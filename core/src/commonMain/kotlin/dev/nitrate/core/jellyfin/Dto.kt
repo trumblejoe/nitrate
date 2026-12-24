@@ -157,6 +157,8 @@ internal data class MediaStreamDto(
     val averageFrameRate: Float? = null,
     val level: Double? = null,
     val refFrames: Int? = null,
+    /** The track's own bits per second; absent when the server doesn't know it. */
+    val bitRate: Int? = null,
 )
 
 @Serializable

@@ -121,7 +121,11 @@ public class ConversionReaderTests
         Assert.Empty(cpu.HardwareDecodes);
         Assert.Equal("processor", cpu.ToneMapping);
 
-        var off = ServerEncoders.From(new MediaBrowser.Model.Configuration.EncodingOptions { EnableTonemapping = false, EnableVppTonemapping = false, EnableVideoToolboxTonemapping = false });
+        // On the processor Jellyfin tone-maps whatever the setting says; on a graphics chip the setting counts.
+        var always = ServerEncoders.From(new MediaBrowser.Model.Configuration.EncodingOptions { EnableTonemapping = false, EnableVppTonemapping = false, EnableVideoToolboxTonemapping = false });
+        Assert.Equal("processor", always.ToneMapping);
+
+        var off = ServerEncoders.From(new MediaBrowser.Model.Configuration.EncodingOptions { HardwareAccelerationType = MediaBrowser.Model.Entities.HardwareAccelerationType.qsv, EnableTonemapping = false, EnableVppTonemapping = false, EnableVideoToolboxTonemapping = false });
         Assert.Equal("off", off.ToneMapping);
         Assert.Equal(string.Empty, off.ToneMapWith);
     }

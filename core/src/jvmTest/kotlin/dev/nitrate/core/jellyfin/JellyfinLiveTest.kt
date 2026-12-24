@@ -743,22 +743,84 @@ class JellyfinLiveTest {
         assertTrue("Converted to HEVC: ${hdr.url}", Regex("(?i)VideoCodec=hevc").containsMatchIn(hdr.url))
         assertTrue("HDR10 asked for from an HDR screen: ${ranges(hdr)}", ranges(hdr)?.contains("HDR10") == true)
         assertTrue("No HDR10 asked for from a screen without HDR: ${ranges(sdr)}", ranges(sdr)?.contains("HDR10") != true)
-        // The converted video itself, on the test server only (its HEVC encoding is turned on for this, then put back).
+        // The converted video itself, on the test server only, with its tone mapping on, then off: on the
+        // processor Jellyfin tone-maps either way (`ServerEncoders` says so; on a graphics chip the setting counts).
         if (System.getenv("JELLYFIN_FIXTURE") == null) return@runBlocking
-        val admin = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-encoding", "Encoding"), MemorySessionStorage(), { box(emptySet()) }, settings)
-        admin.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
-        val before = http(admin, "$url/System/Configuration/encoding").decodeToString()
-        val allowed = Regex("\"AllowHevcEncoding\":(true|false)").replace(before, "\"AllowHevcEncoding\":true")
-        assertTrue("The server's HEVC encoding setting: $before", "\"AllowHevcEncoding\":true" in allowed)
+        val client = signedIn("hdr-video", box(setOf("HDR10", "HLG")))
+        val source = brightness(http(client, client.resolvePlayback(client.search("Zenith HDR").movies.first().id, false, 0, deviceCaps = caps()).url))
+        for (toneMapping in listOf(true, false)) withEncoding(client, "AllowHevcEncoding" to true, "EnableTonemapping" to toneMapping) {
+            val received = received(client, converted(setOf("HDR10", "HLG"))!!)
+            println("HDR10 converted, tone mapping $toneMapping: $received (the file's brightness $source)")
+            assertEquals("HEVC: $received", "hevc", received.video["codec_name"])
+            assertEquals("8-bit: $received", "yuv420p", received.video["pix_fmt"])
+            assertEquals("SDR: $received", "bt709", received.video["color_transfer"])
+            assertTrue("The picture itself was tone-mapped, not only labelled SDR: $source -> ${received.brightness}", kotlin.math.abs(received.brightness - source) > 5)
+        }
+    }
+
+    /**
+     * Only the sound converted: the picture must come through as it is in the file, 10-bit HDR10 included,
+     * on a screen smaller than it too. The fixture's picture has no bitrate Jellyfin knows, which made it
+     * re-encode the picture as well (`ConversionSize.keepPicture`).
+     */
+    @Test
+    fun `converting only the sound leaves a 10-bit HDR10 picture as it is`() = runBlocking {
+        assumeTrue("Needs the test server's library", url != null && System.getenv("JELLYFIN_FIXTURE") != null)
+        val client = signedIn("sound-only", caps())
+        val film = client.search("Zenith HDR").movies.first()
+        for (screen in listOf(caps(), caps().copy(displayWidth = 320, displayHeight = 180))) {
+            val plan = client.resolvePlayback(film.id, false, 0, convert = setOf("aac"), deviceCaps = screen)
+            val received = received(client, plan)
+            println("Sound converted, ${screen.displayWidth}-wide screen: ${plan.method} ${plan.transcodeReasons} $received")
+            assertTrue("The sound was converted: $received", received.audio["codec_name"] !in setOf(null, "aac"))
+            assertEquals("$received", "hevc", received.video["codec_name"])
+            assertEquals("$received", "Main 10", received.video["profile"])
+            assertEquals("$received", "yuv420p10le", received.video["pix_fmt"])
+            assertEquals("$received", "smpte2084", received.video["color_transfer"])
+            assertEquals("$received", "640x360", received.size)
+        }
+    }
+
+    /**
+     * 10-bit H.264 for hardware that decodes only 8-bit H.264 (a Fire TV): what comes back is 8-bit, in
+     * a profile that hardware takes, as H.264 and, where the server may encode it, as HEVC. HEVC comes as
+     * 8-bit Main though Main 10 is asked for first (jellyfin#18923): when that's fixed, this says so.
+     */
+    @Test
+    fun `10-bit H264 is converted to what the hardware takes`() = runBlocking {
+        assumeTrue("Needs the test server's library", url != null && System.getenv("JELLYFIN_FIXTURE") != null)
+        val box = caps(video = listOf(dev.nitrate.core.playback.video("h264", tenBit = false), dev.nitrate.core.playback.video("hevc")))
+        val client = signedIn("ten-bit", box)
+        val film = client.search("Zenith Ten").movies.first()
+        for (hevc in listOf(false, true)) withEncoding(client, "AllowHevcEncoding" to hevc) {
+            val plan = client.resolvePlayback(film.id, false, 0)
+            val received = received(client, plan)
+            println("10-bit H.264, HEVC encoding $hevc: ${plan.method} ${plan.transcodeReasons} $received")
+            assertEquals(dev.nitrate.core.model.PlayMethod.TRANSCODE, plan.method)
+            assertEquals("$received", if (hevc) "hevc" else "h264", received.video["codec_name"])
+            assertEquals("$received", if (hevc) "Main" else "High", received.video["profile"])
+            assertEquals("$received", "yuv420p", received.video["pix_fmt"])
+        }
+    }
+
+    private suspend fun signedIn(device: String, caps: dev.nitrate.core.playback.DeviceCapabilities): JellyfinClient =
+        JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-$device", device), MemorySessionStorage(), { caps }, settings)
+            .also { it.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty()) }
+
+    /** [block] with the server's conversion settings changed (yes or no ones), then put back. */
+    private suspend fun withEncoding(client: JellyfinClient, vararg changes: Pair<String, Boolean>, block: suspend () -> Unit) {
+        val address = "$url/System/Configuration/encoding"
+        val before = http(client, address).decodeToString()
+        val changed = changes.fold(before) { json, (name, on) ->
+            val setting = Regex("\"$name\":(true|false)")
+            assertTrue("The server's $name setting: $before", setting.containsMatchIn(json))
+            setting.replace(json, "\"$name\":$on")
+        }
         try {
-            http(admin, "$url/System/Configuration/encoding", allowed)
-            val video = convertedVideo(admin, converted(setOf("HDR10", "HLG"))!!)
-            println("Converted video: $video")
-            assertEquals("HEVC: $video", "hevc", video["codec_name"])
-            assertEquals("8-bit: $video", "yuv420p", video["pix_fmt"])
-            assertEquals("SDR: $video", "bt709", video["color_transfer"])
+            http(client, address, changed)
+            block()
         } finally {
-            http(admin, "$url/System/Configuration/encoding", before)
+            http(client, address, before)
         }
     }
 
@@ -775,18 +837,37 @@ class JellyfinLiveTest {
             inputStream.use { it.readBytes() }
         }
 
-    /** The first piece of the video a conversion sends, as ffprobe reads it: codec_name, profile, pix_fmt, color_transfer. */
-    private fun convertedVideo(client: JellyfinClient, plan: dev.nitrate.core.model.PlaybackPlan): Map<String, String> {
-        // The address, then its first playlist, then that one's first piece.
-        fun next(playlist: String) = java.net.URI(playlist).resolve(http(client, playlist).decodeToString().lines().first { it.isNotBlank() && !it.startsWith("#") }).toString()
-        val piece = java.io.File.createTempFile("converted", ".ts")
+    /** What a conversion really sent, read from the video itself: its playlist can claim something else. */
+    private data class Received(val video: Map<String, String>, val audio: Map<String, String>, val brightness: Double) {
+        val size get() = "${video["width"]}x${video["height"]}"
+    }
+
+    /** The first piece of what [plan]'s conversion sends, as ffprobe reads it. */
+    private fun received(client: JellyfinClient, plan: dev.nitrate.core.model.PlaybackPlan): Received {
+        fun lines(playlist: String) = http(client, playlist).decodeToString().lines()
+        fun first(playlist: String) = java.net.URI(playlist).resolve(lines(playlist).first { it.isNotBlank() && !it.startsWith("#") }).toString()
+        val media = first(plan.url)
+        // Fragmented MP4 pieces need the header their playlist names; MPEG-TS ones stand alone.
+        val header = lines(media).firstNotNullOfOrNull { Regex("#EXT-X-MAP:URI=\"([^\"]+)\"").find(it)?.groupValues?.get(1) }
+            ?.let { http(client, java.net.URI(media).resolve(it).toString()) } ?: ByteArray(0)
+        val bytes = header + http(client, first(media))
+        fun stream(kind: String) = ffprobe(bytes) { listOf("-select_streams", "$kind:0", "-show_entries", "stream=codec_name,profile,pix_fmt,color_transfer,width,height", "-of", "default=nw=1", it) }
+            .filter { "=" in it }.associate { it.substringBefore("=") to it.substringAfter("=") }
+        return Received(stream("v"), stream("a"), brightness(bytes))
+    }
+
+    /** The first picture's average brightness on the 8-bit scale, whatever its depth. */
+    private fun brightness(video: ByteArray): Double =
+        ffprobe(video) { listOf("-f", "lavfi", "-i", "movie=$it,format=yuv420p,signalstats", "-read_intervals", "%+#1", "-show_entries", "frame_tags=lavfi.signalstats.YAVG", "-of", "csv=p=0") }.first().trim(',').toDouble()
+
+    private fun ffprobe(video: ByteArray, arguments: (String) -> List<String>): List<String> {
+        val file = java.io.File.createTempFile("received", ".video")
         try {
-            piece.writeBytes(http(client, next(next(plan.url))))
-            val probe = ProcessBuilder("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name,profile,pix_fmt,color_transfer", "-of", "default=nw=1", piece.path)
-                .redirectError(ProcessBuilder.Redirect.DISCARD).start()
-            return probe.inputStream.bufferedReader().readLines().filter { "=" in it }.associate { it.substringBefore("=") to it.substringAfter("=") }
+            file.writeBytes(video)
+            val probe = ProcessBuilder(listOf("ffprobe", "-v", "error") + arguments(file.path)).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            return probe.inputStream.bufferedReader().readLines().filter { it.isNotBlank() }
         } finally {
-            piece.delete()
+            file.delete()
         }
     }
 
@@ -872,6 +953,11 @@ class JellyfinLiveTest {
         println("Master playlist: ${playlist.lines().filter { "RESOLUTION" in it }}")
         val resolution = Regex("RESOLUTION=(\\d+)x(\\d+)").find(playlist)
         if (resolution != null) assertTrue(playlist, resolution.groupValues[1].toInt() <= 320 && resolution.groupValues[2].toInt() <= 180)
+        // And the video itself is that size.
+        if (System.getenv("JELLYFIN_FIXTURE") != null) received(client, plan).let {
+            println("Sized video: $it")
+            assertEquals("$it", "320x180", it.size)
+        }
         // A film that already fits the screen is left as the server sizes it.
         val same = client.resolvePlayback(film.id, false, 0, forceTranscode = true, deviceCaps = caps().copy(displayWidth = 1920, displayHeight = 1080))
         assertTrue(same.url, !Regex("[?&]MaxWidth=320(&|$)", RegexOption.IGNORE_CASE).containsMatchIn(same.url))

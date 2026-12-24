@@ -51,6 +51,8 @@ data class MediaStream(
     val level: Int? = null,
     /** Reference frames (H.264): what the decoder must hold at once. */
     val refFrames: Int? = null,
+    /** The track's own bits per second; null when the server doesn't know it. */
+    val bitrate: Int? = null,
 )
 
 @Serializable

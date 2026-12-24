@@ -186,5 +186,5 @@ internal fun pictureConverted(plan: PlaybackPlan?, report: ServerConversion?): B
     if (plan?.method != PlayMethod.TRANSCODE) return false
     report?.videoDirect?.let { return !it }
     if (plan.transcodeReasons.isEmpty()) return true
-    return plan.transcodeReasons.any { it.startsWith("Video") || it.startsWith("Subtitle") || "Bitrate" in it || it == "DirectPlayError" || it == "UnknownVideoStreamInfo" }
+    return plan.transcodeReasons.any { it.startsWith("Subtitle") } || ConversionSize.pictureReason(plan.transcodeReasons)
 }

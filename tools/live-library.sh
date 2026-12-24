@@ -63,6 +63,14 @@ if grep -q libx265 <<< "$encoders"; then
 <movie><title>Zenith HDR</title><year>2023</year><premiered>2023-06-01</premiered></movie>
 EOF
 fi
+# A 10-bit H.264 film, for the check of what it's converted to for hardware that takes only 8-bit.
+mkdir -p "$dir/movies/Zenith Ten (2024)"
+ffmpeg -loglevel error -y -f lavfi -i testsrc=duration=10:size=640x360:rate=24 -f lavfi -i sine=frequency=440:duration=10 \
+  -c:v libx264 -preset ultrafast -profile:v high10 -pix_fmt yuv420p10le -c:a aac "$dir/movies/Zenith Ten (2024)/Zenith Ten (2024).mkv"
+cat > "$dir/movies/Zenith Ten (2024)/Zenith Ten (2024).nfo" <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<movie><title>Zenith Ten</title><year>2024</year><premiered>2024-06-01</premiered></movie>
+EOF
 # A Blu-ray-style picture subtitle (PGS) inside the third film: written as a .sup (ffmpeg makes no
 # PGS of its own, but copies one), two pictures and a clear, then muxed in beside picture and sound.
 sup=$(mktemp --suffix=.sup)

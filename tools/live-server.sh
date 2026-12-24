@@ -11,6 +11,10 @@ companion=${2:-}
 url=http://127.0.0.1:8096
 mkdir -p "$dir"/{data,cache,config,log,media}
 curl -sSL https://repo.jellyfin.org/files/server/linux/latest-stable/amd64/jellyfin_12.4-amd64.tar.xz | tar -xJ -C "$dir"
+# Jellyfin's own FFmpeg, as its packages install (12.4 recommends jellyfin-ffmpeg8): a distribution's
+# has no tone mapping (tonemapx), so conversions of HDR would differ from a real server's.
+mkdir -p "$dir/ffmpeg"
+curl -sSL https://repo.jellyfin.org/files/ffmpeg/linux/8.x/8.1.3-2/amd64/jellyfin-ffmpeg_8.1.3-2_portable_linux64-gpl.tar.xz | tar -xJ -C "$dir/ffmpeg"
 "$(dirname "$0")/live-library.sh" "$dir/media"
 if [ -n "$companion" ]; then
   version=$(unzip -p "$companion" meta.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')
@@ -19,7 +23,7 @@ if [ -n "$companion" ]; then
   echo "Companion $version installed"
 fi
 "$dir/jellyfin/jellyfin" --datadir "$dir/data" --cachedir "$dir/cache" --configdir "$dir/config" --logdir "$dir/log" \
-  --ffmpeg "$(command -v ffmpeg)" --nowebclient > "$dir/log/console.log" 2>&1 &
+  --ffmpeg "$dir/ffmpeg/ffmpeg" --nowebclient > "$dir/log/console.log" 2>&1 &
 # The public info answers while the server is still setting itself up (its first-run migrations);
 # the startup wizard's own address answers once it's ready.
 for _ in $(seq 1 120); do curl -sf "$url/Startup/Configuration" > /dev/null && break; sleep 2; done
@@ -47,12 +51,13 @@ add Shows tvshows "$dir/media/shows"
 add Music music "$dir/media/music"
 echo "Libraries:"; curl -sf "$url/Library/VirtualFolders" -H "$auth" | python3 -c 'import json,sys; [print(" ", f["Name"], f.get("CollectionType"), f.get("Locations")) for f in json.load(sys.stdin)]'
 step -X POST "$url/Library/Refresh" -H "$auth"
-# Scanned: the three films, all five episodes and both songs known.
+# Scanned: every film, episode and song the library has.
+all=$(find "$dir/media" -name '*.mkv' -o -name '*.mp3' | wc -l)
 for _ in $(seq 1 90); do
   n=$(curl -sf "$url/Items?recursive=true&includeItemTypes=Episode,Movie,Audio&enableTotalRecordCount=true&limit=0" -H "$auth" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("TotalRecordCount",0))' || echo 0)
-  [ "$n" -ge 10 ] && { echo "Scanned: $n items"; exit 0; }
+  [ "$n" -ge "$all" ] && { echo "Scanned: $n items"; exit 0; }
   sleep 2
 done
-echo "Library scan didn't finish: $n items"
+echo "Library scan didn't finish: $n of $all items"
 curl -s "$url/Items?recursive=true&fields=Path&enableTotalRecordCount=true" -H "$auth" | python3 -c 'import json,sys; d=json.load(sys.stdin); [print(" ", i.get("Type"), i.get("Name"), i.get("Path")) for i in d.get("Items",[])]'
 exit 1

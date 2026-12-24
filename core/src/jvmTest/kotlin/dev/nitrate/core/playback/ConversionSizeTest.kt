@@ -31,6 +31,19 @@ class ConversionSizeTest {
         assertTrue(ConversionSize.reencoded(listOf("VideoRangeTypeNotSupported"), forced = false, subtitlesBurnedIn = false))
     }
 
+    /** Direct play turned off so that only the sound is converted: the picture is copied, and must be neither sized nor limited. */
+    @Test fun convertingOnlyTheSoundNeverTouchesThePicture() {
+        assertTrue(!ConversionSize.reencoded(listOf("AudioCodecNotSupported", "DirectPlayError"), forced = false, subtitlesBurnedIn = false))
+        assertTrue(ConversionSize.reencoded(listOf("DirectPlayError"), forced = false, subtitlesBurnedIn = false))
+        // A picture of unknown rate isn't copied while there's a limit: left out where the file is within it.
+        assertEquals(null, param(ConversionSize.keepPicture(url, null, 20_000_000, 60_000_000, reencoded = false), "VideoBitrate"))
+        assertEquals("hevc,h264", param(ConversionSize.keepPicture(url, null, 20_000_000, 60_000_000, reencoded = false), "VideoCodec"))
+        assertEquals(url, ConversionSize.keepPicture(url, 15_000_000, 20_000_000, 60_000_000, reencoded = false))
+        assertEquals(url, ConversionSize.keepPicture(url, null, 80_000_000, 60_000_000, reencoded = false))
+        assertEquals(url, ConversionSize.keepPicture(url, null, null, 60_000_000, reencoded = false))
+        assertEquals(url, ConversionSize.keepPicture(url, null, 20_000_000, 60_000_000, reencoded = true))
+    }
+
     @Test fun phonesAreHeldLandscapeAndMissingParamsAreAdded() {
         assertEquals(2400 to 1080, ConversionSize.box(1080, 2400, ConvertSize.SCREEN))
         val bare = "http://s/videos/1/master.m3u8?VideoCodec=h264"

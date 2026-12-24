@@ -18,8 +18,28 @@ object ConversionSize {
         "VideoCodecNotSupported", "VideoProfileNotSupported", "VideoLevelNotSupported", "VideoCodecTagNotSupported",
         "VideoResolutionNotSupported", "VideoBitDepthNotSupported", "VideoRangeTypeNotSupported", "VideoFramerateNotSupported",
         "RefFramesNotSupported", "AnamorphicVideoNotSupported", "InterlacedVideoNotSupported", "VideoRotationNotSupported",
-        "VideoBitrateNotSupported", "ContainerBitrateExceedsLimit", "UnknownVideoStreamInfo", "DirectPlayError",
+        "VideoBitrateNotSupported", "ContainerBitrateExceedsLimit", "UnknownVideoStreamInfo",
     )
+
+    /**
+     * Whether Jellyfin's [transcodeReasons] mean the picture is re-encoded. "DirectPlayError" says only
+     * that direct play was turned off (as when Nitrate asks for just the sound to be converted), so
+     * beside another reason it says nothing about the picture.
+     */
+    fun pictureReason(transcodeReasons: Collection<String>): Boolean =
+        transcodeReasons.any { it in PICTURE_REASONS } || transcodeReasons.isNotEmpty() && transcodeReasons.all { it == "DirectPlayError" }
+
+    /**
+     * The conversion's stream address [url] when only the sound (or the container) is to change, for a
+     * picture whose own rate the server doesn't know: without its VideoBitrate limit. Jellyfin 12.4 never
+     * copies a picture of unknown rate while there's a limit, so it was re-encoded to 8-bit SDR for the
+     * sound's sake. Unchanged when the picture is [reencoded] anyway, its rate [videoBps] is known, or the
+     * whole file's [sourceBps] isn't known to be within [maxBps].
+     */
+    fun keepPicture(url: String, videoBps: Int?, sourceBps: Int?, maxBps: Int, reencoded: Boolean): String {
+        if (reencoded || videoBps != null || sourceBps == null || sourceBps > maxBps) return url
+        return url.replace(Regex("&VideoBitrate=[^&]*", RegexOption.IGNORE_CASE), "")
+    }
 
     /** Below this the rate isn't lowered further (a 720p picture still needs room). */
     const val MIN_BPS = 4_000_000L
@@ -63,7 +83,7 @@ object ConversionSize {
 
     /** Whether the server re-encodes the picture: told to, a picture reason, or subtitles drawn into it. */
     fun reencoded(transcodeReasons: List<String>, forced: Boolean, subtitlesBurnedIn: Boolean): Boolean =
-        forced || subtitlesBurnedIn || transcodeReasons.any { it in PICTURE_REASONS }
+        forced || subtitlesBurnedIn || pictureReason(transcodeReasons)
 
     private fun param(url: String, name: String): String? =
         Regex("[?&]$name=([^&]*)", RegexOption.IGNORE_CASE).find(url)?.groupValues?.get(1)

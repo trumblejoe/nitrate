@@ -32,7 +32,10 @@ class SoftwareVideoProfileTest {
 
     @Test
     fun `software decoders keep to 1080p and leave interlaced video to the server`() {
-        val vc1 = profile.codecProfiles.single { it.codec == "vc1" }.conditions.associate { it.property to (it.condition to it.value) }
+        val rules = profile.codecProfiles.filter { it.codec == "vc1" }
+        val vc1 = rules.single { it.container == null }.conditions.associate { it.property to (it.condition to it.value) }
+        // Only SDR is played as it is by Nitrate's decoder, which doesn't tone-map.
+        assertEquals("VideoRangeType", rules.single { it.container == "-ts" }.conditions.single().property)
         assertEquals("LessThanEqual" to "1080", vc1["Height"])
         assertEquals("NotEquals" to "true", vc1["IsInterlaced"])
         // Hardware decoders deinterlace themselves.

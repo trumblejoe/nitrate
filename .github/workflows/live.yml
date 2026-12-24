@@ -15,6 +15,7 @@ on:
       - 'core/src/jvmTest/kotlin/dev/nitrate/core/jellyfin/JellyfinLiveTest.kt'
       - 'tools/live-*.sh'
       - '.github/workflows/live.yml'
+      - 'core/src/commonMain/kotlin/dev/nitrate/core/playback/ConversionSize.kt'
 jobs:
   live:
     runs-on: ubuntu-latest

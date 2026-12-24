@@ -74,7 +74,9 @@ data class ServerEncoders(
             val onChip = (flag("EnableVppTonemapping") && accel in setOf("qsv", "vaapi")) || (flag("EnableVideoToolboxTonemapping") && accel == "videotoolbox")
             val toneMapping = when {
                 onChip -> "hardware"
-                flag("EnableTonemapping") -> if (hardware) "hardware" else "processor"
+                // On the processor Jellyfin tone-maps whatever the setting says (12.4; the live check sees it).
+                !hardware -> "processor"
+                flag("EnableTonemapping") -> "hardware"
                 else -> "off"
             }
             return ServerEncoders(

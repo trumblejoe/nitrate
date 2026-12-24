@@ -204,6 +204,7 @@ internal fun MediaStreamDto.toMediaStream() = MediaStream(
     refFrames = refFrames?.takeIf { it > 0 },
     isInterlaced = isInterlaced,
     dvProfile = dvProfile,
+    bitrate = bitRate,
 )
 
 internal fun MediaSourceDto.toMediaSource() = MediaSource(

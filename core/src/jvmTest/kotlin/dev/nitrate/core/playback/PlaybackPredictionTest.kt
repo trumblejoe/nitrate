@@ -135,6 +135,10 @@ class PlaybackPredictionTest {
         ) as kotlinx.serialization.json.JsonObject
         val e = ServerEncoders.of(json)
         assertEquals(ServerEncoders("none", false, emptyList(), false, hevc = false, av1 = false, toneMapping = "processor", toneMapWith = "bt2390", preset = "veryfast"), e)
+        // The processor tone-maps whatever the setting says; a graphics chip only when it's on.
+        fun toneMapping(accel: String) = ServerEncoders.of(kotlinx.serialization.json.Json.parseToJsonElement("""{"HardwareAccelerationType":"$accel","EnableTonemapping":false}""") as kotlinx.serialization.json.JsonObject).toneMapping
+        assertEquals("processor", toneMapping("none"))
+        assertEquals("off", toneMapping("qsv"))
         assertEquals("Read and encoded to H.264 on the processor", e.conversion("hevc", true, e.encodesTo(true)))
     }
 

@@ -35,11 +35,13 @@ public sealed record ServerEncoders(
         var acceleration = options.HardwareAccelerationType;
         var hardware = acceleration != HardwareAccelerationType.none;
         // Jellyfin tone-maps on the graphics chip (OpenCL/CUDA, or Intel's VPP, or VideoToolbox) when
-        // there's acceleration; without it, "Enable tone mapping" runs its processor filter instead.
+        // there's acceleration and it's turned on; without acceleration its processor filter always runs,
+        // whatever "Enable tone mapping" says (12.4's IsSwTonemapAvailable never reads it).
         var chip = (options.EnableVppTonemapping && acceleration is HardwareAccelerationType.qsv or HardwareAccelerationType.vaapi)
             || (options.EnableVideoToolboxTonemapping && acceleration == HardwareAccelerationType.videotoolbox);
         var toneMapping = chip ? "hardware"
-            : options.EnableTonemapping ? (hardware ? "hardware" : "processor")
+            : !hardware ? "processor"
+            : options.EnableTonemapping ? "hardware"
             : "off";
         return new ServerEncoders(
             acceleration.ToString().ToLowerInvariant(),

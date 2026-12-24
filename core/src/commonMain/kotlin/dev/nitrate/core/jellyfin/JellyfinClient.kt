@@ -1932,9 +1932,10 @@ class JellyfinClient(
                 val video = streams.firstOrNull { it.kind == StreamKind.VIDEO }
                 val burnIn = streams.any { it.kind == StreamKind.SUBTITLE && it.index == chosenSubtitle && it.delivery == SubtitleDelivery.ENCODE }
                 val reencoded = !isAudio && how == PlayMethod.TRANSCODE &&
-                    dev.nitrate.core.playback.ConversionSize.reencoded(transcodeReasons(transcodingUrl), forceTranscode, burnIn)
+                    dev.nitrate.core.playback.ConversionSize.reencoded(transcodeReasons(transcodingUrl), forceTranscode || !directStream, burnIn)
                 val box = dev.nitrate.core.playback.ConversionSize.box(caps.displayWidth, caps.displayHeight, settings.convertSize)
-                dev.nitrate.core.playback.ConversionSize.fit(absoluteUrl(transcodingUrl), video?.width, video?.height, source.bitrate?.toLong(), box, reencoded) to how
+                val address = dev.nitrate.core.playback.ConversionSize.keepPicture(absoluteUrl(transcodingUrl), video?.bitrate, source.bitrate, settings.maxBitrate, reencoded || video == null)
+                dev.nitrate.core.playback.ConversionSize.fit(address, video?.width, video?.height, source.bitrate?.toLong(), box, reencoded) to how
             }
             else -> throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("play_no_way"))
         }

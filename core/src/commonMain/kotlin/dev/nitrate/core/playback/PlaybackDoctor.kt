@@ -375,9 +375,7 @@ object PlaybackDoctor {
         return PlaybackDiagnosis(quality, summary, findings.filter { plan.method != PlayMethod.DIRECT_PLAY || it.fixes.isNotEmpty() })
     }
 
-    private val VIDEO_REASONS = ConversionSize.PICTURE_REASONS
-
-    private fun videoTouched(reasons: Set<String>, burnIn: Boolean, forced: Boolean) = burnIn || forced || reasons.any { it in VIDEO_REASONS }
+    private fun videoTouched(reasons: Set<String>, burnIn: Boolean, forced: Boolean) = burnIn || forced || ConversionSize.pictureReason(reasons)
 
     private fun codecName(codec: String?): Any = when (codec?.lowercase()) {
         null -> words("doctor_format")
