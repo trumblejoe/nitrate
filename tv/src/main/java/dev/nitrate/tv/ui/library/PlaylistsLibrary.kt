@@ -156,7 +156,7 @@ fun PlaylistsLibrary(
     }
     fun tile(s: PlaylistStack) = PlaylistStackTile(s.card { repository.imageUrl(it, ImageKind.THUMB, 400) != null || repository.backdropUrl(it) != null || repository.imageUrl(it, ImageKind.PRIMARY, 400) != null }, s)
     val tiles = remember(stacks) { stacks.map(::tile) }
-    val underWay = remember(stacks) { PlaylistStacks.underWay(stacks, dev.nitrate.android.nowMs()).map(::tile) }
+    val underWay = remember(stacks) { PlaylistStacks.underWay(stacks).map(::tile) }
     val playVersion: (PlaylistVersion) -> Unit = { v ->
         val next = v.carryOn
         if (next != null && onPlayFrom != null) onPlayFrom(v.playlist, next) else onPlay(v.playlist)

@@ -71,11 +71,11 @@ object PlaylistStacks {
 
     /**
      * The versions being watched, each on its own under its stack's name, the last played first: what the page
-     * begins with. As Home's "Continue your playlists": played from lately ([PlaylistPlaces.ACTIVE_MS]) and not finished.
+     * begins with. Played from and not finished, however long ago (Home's row keeps to the last 60 days).
      */
-    fun underWay(stacks: List<PlaylistStack>, nowMs: Long, max: Int = 12): List<PlaylistStack> =
-        stacks.flatMap { s -> s.versions.filter { it.carryOn != null && (it.lastPlayedMs ?: 0L) >= nowMs - PlaylistPlaces.ACTIVE_MS }.map { PlaylistStack(s.name, listOf(it)) } }
-            .sortedByDescending { it.front.lastPlayedMs ?: 0L }.take(max)
+    fun underWay(stacks: List<PlaylistStack>): List<PlaylistStack> =
+        stacks.flatMap { s -> s.versions.filter { it.carryOn != null }.map { PlaylistStack(s.name, listOf(it)) } }
+            .sortedByDescending { it.front.lastPlayedMs ?: 0L }
 
     private fun together(baseA: String, baseB: String, firstA: String, firstB: String, a: Set<String>?, b: Set<String>?): Boolean {
         val sameName = baseA.isNotEmpty() && baseA == baseB

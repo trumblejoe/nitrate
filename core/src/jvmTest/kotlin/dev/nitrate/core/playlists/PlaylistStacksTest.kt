@@ -88,9 +88,8 @@ class PlaylistStacksTest {
             Triple("c", "Marvel", sat(marvel, 99 * day)), Triple("d", "Rainy day", sat(listOf(film("r1", 1), film("r2", 2)), 98 * day, done = true)),
             Triple("e", "Long ago", sat(listOf(film("l1", 1), film("l2", 2)), 1 * day)),
         )
-        val under = PlaylistStacks.underWay(s, nowMs = 100 * day)
-        assertEquals(listOf("Marvel/Marvel", "DC/Chronological", "DC/Release"), under.map { "${it.name}/${it.front.name}" })
-        assertEquals(1, PlaylistStacks.underWay(s, nowMs = 100 * day, max = 1).size)
+        val under = PlaylistStacks.underWay(s)
+        assertEquals(listOf("Marvel/Marvel", "DC/Chronological", "DC/Release", "Long ago/Long ago"), under.map { "${it.name}/${it.front.name}" })
     }
 
     @Test fun oneDateOutOfPlaceIsStillReleaseOrder() {

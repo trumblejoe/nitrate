@@ -123,7 +123,7 @@ internal fun PlaylistsPage(actions: AppActions, library: MediaItem, options: Boo
     LaunchedEffect(state.sort) { vm.loadAll() }
     val view = playlistsView(actions, library.id)
     val stacks = playlistStacks(actions, library.id, state, view)
-    val under = remember(stacks) { PlaylistStacks.underWay(stacks, dev.nitrate.android.nowMs()) }
+    val under = remember(stacks) { PlaylistStacks.underWay(stacks) }
     val grid = rememberLazyGridState()
     // The row can come after the tiles (what's in each is read once they're listed), and the grid would keep
     // to the first tile: until the page is scrolled, it's shown from its top.
