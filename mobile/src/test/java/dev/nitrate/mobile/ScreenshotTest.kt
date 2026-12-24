@@ -1103,9 +1103,10 @@ class ScreenshotTest {
         }, wholeScreen = true) { MainScreen(it) {} }
         compose.onNodeWithText("Edit rows").assertExists()
         compose.onNodeWithText("Artwork rows").performClick()
-        compose.waitForIdle(); settle(800)
-        val saved = kotlinx.coroutines.runBlocking { shot!!.displaySettings.prefs("user-1").first() }
-        check(saved.mobileHome == dev.nitrate.core.pages.MobileHome.ARTWORK_ROWS) { "saved ${saved.mobileHome}" }
+        // Saved on a real thread, however long the disk takes.
+        settleUntil("Artwork rows wasn't saved") {
+            kotlinx.coroutines.runBlocking { shot!!.displaySettings.prefs("user-1").first() }.mobileHome == dev.nitrate.core.pages.MobileHome.ARTWORK_ROWS
+        }
     }
 
     /** A tablet held upright: the large title above, the rows a little larger. */
