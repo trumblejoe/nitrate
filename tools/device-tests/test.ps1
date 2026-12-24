@@ -88,6 +88,8 @@ Reset-Tv; Start-Run
 Assert-Equal 1 (Said '^install -r') 'the checks are installed'
 Assert-Equal 0 (Said 'install.*dev\.nitrate\.tv') 'and Nitrate itself is left alone'
 Assert-Equal 1 (Said 'am instrument .*-e app dev\.nitrate\.tv\.dev ') 'they run in the Nitrate on the TV'
+Assert-Equal 1 (Said '^shell run-as dev\.nitrate\.devicecheck tar ') 'the results are read as the checks'' own app'
+Assert-Equal 2 (Said '^shell rm -rf /data/local/tmp/nitrate-device-checks$') 'and no copy is left on the TV'
 Assert-Equal 1 (Said 'KEYCODE_WAKEUP') 'a sleeping TV is woken'
 Assert-Equal 1 (Said 'KEYCODE_SLEEP') 'and put back to sleep'
 Assert-Equal $true (Test-Path (Join-Path $Folder 'Latest results.zip')) 'the results are zipped'

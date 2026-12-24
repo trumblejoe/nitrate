@@ -139,12 +139,18 @@ function Invoke-Checks($Build) {
     # Never into an earlier run's folder: its report would be taken for this one's.
     while (Test-Path -LiteralPath $results) { $results += '+' }
     New-Item -ItemType Directory -Force -Path $results | Out-Null
-    # The same folder on every run, so an old report is never taken for this one's.
-    $there = "/sdcard/Android/data/$($script:CheckId)/files/run"
+    # The checks keep their results in their own app's folder (Fire OS lets ADB into no other of its folders);
+    # run-as reads them there, and they are copied through $there. Both emptied first, so an old report is
+    # never taken for this one's.
+    $there = '/data/local/tmp/nitrate-device-checks'
+    [void](Get-Shell "run-as $($script:CheckId) rm -rf files/run")
     [void](Get-Shell "rm -rf $there")
     Write-Line 'Running the checks (about a quarter of an hour). Please leave the remote alone; opening another app stops them.'
     $run = Invoke-Adb "shell am instrument -w -r -e class dev.nitrate.devicecheck.DeviceChecks -e app $app $More $($script:CheckId)/androidx.test.runner.AndroidJUnitRunner" 3600
+    [void](Get-Shell "mkdir -p $there")
+    $copied = Get-Shell "run-as $($script:CheckId) tar -c -C files/run . | tar -x -C $there" 300
     [void](Invoke-Adb "pull $there/. `"$results`"" 300)
+    [void](Get-Shell "rm -rf $there")
     $file = Join-Path $results 'report.json'
     $report = $null
     if (Test-Path -LiteralPath $file) { $report = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json }
@@ -155,7 +161,7 @@ function Invoke-Checks($Build) {
         [void](Get-Shell $(if ($asleep) { 'input keyevent KEYCODE_SLEEP' } else { 'input keyevent KEYCODE_HOME' }))
     }
     if (-not $report) {
-        $run.Text | Set-Content -LiteralPath (Join-Path $results 'output.txt') -Encoding UTF8
+        "$($run.Text)`n$copied" | Set-Content -LiteralPath (Join-Path $results 'output.txt') -Encoding UTF8
         throw "The checks left no report; what they said is in $results"
     }
     [pscustomobject]@{ Folder = $results; Report = $report; InUse = $inUse }

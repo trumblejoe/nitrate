@@ -22,7 +22,8 @@ class DeviceChecks {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val args = InstrumentationRegistry.getArguments()
     private val app = arg("app")
-    private val folder = File(instrumentation.context.getExternalFilesDir(null), "run").apply { deleteRecursively(); mkdirs() }
+    // The app's own folder: Fire OS lets nobody else, ADB included, into the one on shared storage.
+    private val folder = File(instrumentation.context.filesDir, "run").apply { deleteRecursively(); mkdirs() }
     private val remote = Remote(app, instrumentation, folder)
     private val ways = Ways(remote)
     private val door = Door(app, remote::shell)
@@ -39,7 +40,7 @@ class DeviceChecks {
         var finished = false
         try {
             // Without these two there's nothing further to check.
-            val started = check("Opens") { opens() } && check("Reaches Home") { reachesHome() }
+            val started = check("Opens", restarts = true) { opens() } && check("Reaches Home") { reachesHome() }
             if (started) {
                 val titles = door.ask("titles")
                 fun title(what: String) = titles.optJSONObject(what)?.let { it.getString("id") to it.getString("name") }
@@ -72,11 +73,14 @@ class DeviceChecks {
         if (report.failed.isNotEmpty()) fail(report.markdown(finished))
     }
 
-    /** Runs one check: its finding, or a failure with a picture; true when it didn't fail. Someone using the TV ends the run. */
-    private fun check(name: String, body: () -> Finding): Boolean {
+    /**
+     * Runs one check: its finding, or a failure with a picture; true when it didn't fail. Someone using the TV ends
+     * the run. [restarts] is for a check that closes Nitrate itself, which is then no failure.
+     */
+    private fun check(name: String, restarts: Boolean = false, body: () -> Finding): Boolean {
         say(name)
         val crashesBefore = crashes()
-        val pid = remote.pid()
+        val pid = if (restarts) "" else remote.pid()
         val finding = try {
             body().copy(check = name)
         } catch (e: TvInUse) {

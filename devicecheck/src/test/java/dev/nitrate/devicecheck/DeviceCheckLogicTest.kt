@@ -21,6 +21,18 @@ class DeviceCheckLogicTest {
         assertEquals("Token=\"…\"", clean("Token=\"secret123\""))
     }
 
+    @Test fun aLibraryIsFoundInItsMenuGroup() {
+        assertEquals("Anime", MenuNames.closedGroup("Anime  ▸"))
+        assertEquals("Anime", MenuNames.openGroup("Anime  ▾"))
+        assertEquals(null, MenuNames.closedGroup("Movies"))
+        assertEquals(true, MenuNames.isStop("Movies", "Anime Movies", "Anime"))
+        assertEquals(true, MenuNames.isStop("Studio Ghibli", "Studio Ghibli", "Anime"))
+        assertEquals(false, MenuNames.isStop("Movies", "Anime Movies", null))
+        assertEquals(false, MenuNames.isStop("Movies", "Anime Movies", "Kids"))
+        // A group isn't the library it shares its name with.
+        assertEquals(false, MenuNames.isStop("Anime  ▸", "Anime", null))
+    }
+
     @Test fun aVersionWithoutTheDoorSaysSo() {
         val e = assertThrows(IllegalStateException::class.java) { Door("a") { "[ERROR] Could not find provider: a.devicecheck" }.ask("about") }
         assertEquals(true, "newest version" in e.message!!)

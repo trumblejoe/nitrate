@@ -10,6 +10,7 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import java.io.File
+import kotlin.math.abs
 
 /** Someone is using the TV: the checks stop at once and leave it to them. */
 class TvInUse(other: String) : Exception("Another app came to the front ($other)")
@@ -56,6 +57,24 @@ class Remote(private val app: String, private val instrumentation: Instrumentati
     fun ok() = press(KeyEvent.KEYCODE_DPAD_CENTER, 700)
     fun back() = press(KeyEvent.KEYCODE_BACK, 900)
     fun menu() = press(KeyEvent.KEYCODE_MENU, 900)
+
+    /**
+     * Back, to close a menu. Where the menu had closed already, Back on Home closes Nitrate: that was the
+     * checks and not someone using the TV, so it's opened again.
+     */
+    fun closeMenu() {
+        back()
+        if (!waitFor(2_000) { openActivity().let { it == null || it == app } }) open()
+    }
+
+    /** Whether what has focus is on one line with the button described as [words], at the top of the screen. */
+    fun onTopLineWith(words: String): Boolean = runCatching {
+        fresh()
+        val focused = device.findObjects(By.pkg(app).focused(true)).lastOrNull()?.visibleBounds
+        val button = device.findObject(By.pkg(app).desc(words))?.visibleBounds
+        focused != null && button != null && button.centerY() < device.displayHeight / 6 &&
+            abs(focused.centerY() - button.centerY()) < button.height() / 2
+    }.getOrDefault(false)
 
     fun stillOurs() {
         if (pid().isEmpty()) throw AppGone()
