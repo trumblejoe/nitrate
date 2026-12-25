@@ -4481,8 +4481,8 @@ class TvScreenshotTest {
         return checkNotNull(last) { "nothing has focus" }
     }
 
-    /** Whether the menu (overlay or rail) is open: its "Customize this page" stop is on screen. */
-    private fun menuOpen() = compose.onAllNodes(androidx.compose.ui.test.hasText("Customize this page")).fetchSemanticsNodes().isNotEmpty()
+    /** Whether the menu is open: its "Customize this page" stop ("Customize" on the Top bar) is on screen. */
+    private fun menuOpen() = compose.onAllNodes(androidx.compose.ui.test.hasText("Customize this page") or androidx.compose.ui.test.hasText("Customize")).fetchSemanticsNodes().isNotEmpty()
 
     private fun focusedHasDescription(text: String) =
         compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription(text, substring = false)).fetchSemanticsNodes().isNotEmpty()
@@ -7908,8 +7908,8 @@ class TvScreenshotTest {
         check(focusedHasText("Home")) { "Up from the first row reaches the bar" }
         check(!shows("Search") && !shows("Settings") && !shows("Switch user")) { "Search, Settings and Switch user are at the bar's end, not stops too" }
         val stop = focusedBounds()
-        repeat(12) { if (!focusedHasText("Customize this page")) press("right") }
-        check(focusedHasText("Customize this page")) { "the last stop; focused: ${focusedNodes()}" }
+        repeat(12) { if (!focusedHasText("Customize")) press("right") }
+        check(focusedHasText("Customize")) { "the last stop; focused: ${focusedNodes()}" }
         press("right")
         check(focusedSays("Search")) { "▶ past the last stop reaches Search; focused: ${focusedNodes()}" }
         check(kotlin.math.abs(focusedBounds().center.y - stop.center.y) < 2f) { "Search is level with the stops: ${focusedBounds()} vs $stop" }
@@ -7920,7 +7920,7 @@ class TvScreenshotTest {
         check(focusedSays("Joe, account")) { "▶ past the avatar goes nowhere; focused: ${focusedNodes()}" }
         press("left", "left")
         settle(200)
-        check(focusedHasText("Customize this page")) { "◀ from Search comes back to the last stop; focused: ${focusedNodes()}" }
+        check(focusedHasText("Customize")) { "◀ from Search comes back to the last stop; focused: ${focusedNodes()}" }
         press("right", "down")
         check(somethingFocused() && !focusedSays("Search")) { "▼ from the bar's end goes to the page; focused: ${focusedNodes()}" }
     }

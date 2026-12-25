@@ -592,8 +592,8 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
     val customize = remember { dev.nitrate.tv.ui.pages.CustomizeHost() }
     // "Customize" (a pencil) just before Settings (at the end where Settings is in the corner) on
     // every page with a layout of its own: the way to change the page without knowing to hold OK
-    // on a row. Not in easy mode.
-    val customizeStop = if (pageKey != null && !prefs.easyMode) NavEntry(stringResource(R.string.tv_menu_customize_page), NavIcons.customize, id = CUSTOMIZE_STOP, about = stringResource(R.string.menu_about_customize), onClick = { customize.openPage() }) else null
+    // on a row. Not in easy mode. Just "Customize" on the Top bar, where room is short.
+    val customizeStop = if (pageKey != null && !prefs.easyMode) NavEntry(stringResource(if (style == TvMenuStyle.TOP) R.string.tv_menu_customize_bar else R.string.tv_menu_customize_page), NavIcons.customize, id = CUSTOMIZE_STOP, about = stringResource(R.string.menu_about_customize), onClick = { customize.openPage() }) else null
     // The overlay's pop-up shows More's stops in a section of their own, so it has no More stop.
     val popup = style == TvMenuStyle.OVERLAY
     // The open page's sections, as the page tells them (which shows, switching in place), over the

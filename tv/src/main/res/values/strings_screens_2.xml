@@ -121,6 +121,7 @@
     <string name="tv_menu_menu">Menu</string>
     <string name="tv_menu_account_search">Account and search</string>
     <string name="tv_menu_customize_page">Customize this page</string>
+    <string name="tv_menu_customize_bar">Customize</string>
 
     <!-- Live TV guide -->
     <string name="live_tv_earlier">‹ Earlier</string>
@@ -1063,7 +1064,7 @@
     <string name="pages_grid_details">Library list layout</string>
     <string name="pages_main_menu">Main menu</string>
     <string name="pages_pages_cards">Pages and cards</string>
-    <string name="pages_customize_on_page">Each page is customized on the page itself: press Menu there and choose Customize this page.</string>
+    <string name="pages_customize_on_page">Each page is customized on the page itself: press Menu there and choose Customize.</string>
     <string name="pages_effects">Effects</string>
     <string name="pages_card_titles">Titles under cards</string>
     <string name="pages_theme">Theme</string>
