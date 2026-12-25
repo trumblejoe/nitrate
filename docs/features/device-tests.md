@@ -29,7 +29,7 @@ Each app has a small content provider, `DeviceCheckDoor` (`content://<app id>.de
 - `about`: the version, and whether anyone is signed in.
 - `titles`: a film, a show, its season and its first episode in watch order, the libraries, and one title for each kind of file (core `CheckTitles`).
 - `play?id=` (TV): the playback overview's test play (half a minute, with a jump ahead). It is never reported to the server, so watched marks, resume points and watch groups stay as they are.
-- `player`: the player on screen now: the title, playing or paused, the position, and the chosen audio and subtitle tracks.
+- `player`: the player on screen now: the title, whether it is playing, whether it was paused (waiting for data is neither), the position, and the chosen audio and subtitle tracks.
 - `played?id=` (TV): the player's log, and the result.
 
 ## What is checked

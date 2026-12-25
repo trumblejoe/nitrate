@@ -6,7 +6,10 @@ import org.json.JSONObject
 class PlayerState(json: JSONObject) {
     val open = json.getBoolean("open")
     val id: String = json.optString("id")
+    /** The picture is moving: false while paused, and also while it waits for data. */
     val playing = json.optBoolean("playing")
+    /** Paused by a key or a tap, not only waiting for data (a Nitrate from before it said so: not playing). */
+    val paused = json.optBoolean("paused", !playing)
     val at = json.optLong("positionMs")
     val length = json.optLong("durationMs")
     val audio = json.optInt("audio", -1)
