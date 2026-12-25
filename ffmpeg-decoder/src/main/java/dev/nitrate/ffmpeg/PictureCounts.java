@@ -22,8 +22,11 @@ public final class PictureCounts {
   public final AtomicLong decodeNs = new AtomicLong();
   /** The longest one picture kept it busy. */
   public final AtomicLong worstDecodeNs = new AtomicLong();
-  /** Time spent copying pictures to the screen. */
+  /** Time spent copying pictures to the screen, and the longest one took: long means no room for it there. */
   public final AtomicLong drawNs = new AtomicLong();
+  public final AtomicLong worstDrawNs = new AtomicLong();
+  /** Pictures left out because the screen had no refresh for them ({@link ScreenPace}). */
+  public final AtomicInteger leftOut = new AtomicInteger();
   /** Pictures coded as interlaced, whatever the file says it is: VC-1 decodes those one at a time. */
   public final AtomicInteger interlaced = new AtomicInteger();
 
@@ -36,6 +39,8 @@ public final class PictureCounts {
     decodeNs.set(0);
     worstDecodeNs.set(0);
     drawNs.set(0);
+    worstDrawNs.set(0);
+    leftOut.set(0);
     interlaced.set(0);
   }
 
@@ -54,6 +59,7 @@ public final class PictureCounts {
   void drawn(long ns) {
     shown.incrementAndGet();
     drawNs.addAndGet(ns);
+    raise(worstDrawNs, ns);
   }
 
   private static void raise(AtomicLong most, long value) {

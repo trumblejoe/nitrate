@@ -14,18 +14,23 @@ data class PicturePace(
     val decodeMs: Double,
     val worstDecodeMs: Long,
     val drawMs: Double,
+    /** The longest one picture took to draw: long means the screen had no room for it. */
+    val worstDrawMs: Long,
+    /** Pictures left out because the screen had no refresh for them. */
+    val leftOut: Int,
     val decoded: Int,
     /** Pictures coded as interlaced, whatever the file says it is. */
     val interlaced: Int,
 ) {
     /**
      * "4100 pictures shown, 3900 of them late (up to 12.4 s behind the sound); decoding took 95 ms a
-     * picture (at worst 310 ms) and drawing 6 ms, with 41.7 ms for each". English on purpose: the report.
+     * picture (at worst 310 ms) and drawing 6 ms (at worst 40 ms), with 41.7 ms for each". English on purpose: the report.
      */
     fun line(fps: Float?): String = listOfNotNull(
         "$shown pictures shown, " + if (late == 0) "none late" else "$late of them late (up to ${tenth(worstLateMs / 1000.0)} s behind the sound)",
-        "decoding took ${tenth(decodeMs)} ms a picture (at worst $worstDecodeMs ms) and drawing ${tenth(drawMs)} ms" +
+        "decoding took ${tenth(decodeMs)} ms a picture (at worst $worstDecodeMs ms) and drawing ${tenth(drawMs)} ms (at worst $worstDrawMs ms)" +
             (fps?.takeIf { it > 0 }?.let { ", with ${tenth(1000.0 / it)} ms for each" } ?: ""),
+        "$leftOut left out, as the screen had no refresh for them".takeIf { leftOut > 0 },
         "$interlaced of $decoded pictures are coded as interlaced".takeIf { interlaced > 0 },
     ).joinToString("; ")
 

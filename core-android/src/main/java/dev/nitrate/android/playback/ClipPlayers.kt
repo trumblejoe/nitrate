@@ -57,7 +57,7 @@ object ClipPlayers {
                     wantSdr = { t -> caps != null && dev.nitrate.core.playback.ToneMapping.wantSdr(caps, settings, t) },
                     onToneMapped = onToneMapped,
                 )
-                out += dev.nitrate.ffmpeg.FfmpegVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener, 50)
+                out += dev.nitrate.ffmpeg.FfmpegVideoRenderer(context, allowedVideoJoiningTimeMs, eventHandler, eventListener, 50, dev.nitrate.ffmpeg.PictureCounts())
             }
         }.setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         val http = androidx.media3.datasource.DefaultHttpDataSource.Factory()
