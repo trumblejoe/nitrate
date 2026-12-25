@@ -11,8 +11,10 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -60,7 +62,8 @@ fun PlaybackInfoPanel(
     /** The live channel levels, under the audio's rows (while playing only). */
     meters: (@Composable () -> Unit)? = null,
 ) {
-    val scroll = rememberScrollState()
+    val scroll = rememberLazyListState()
+    val scrolls by remember { derivedStateOf { scroll.canScrollForward || scroll.canScrollBackward } }
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     // Fits the screen whatever the notes: the panel scrolls (▲▼, as it has focus) rather than run off it.
@@ -85,10 +88,11 @@ fun PlaybackInfoPanel(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
             Text(stringResource(R.string.playback_info_panel_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            Text(if (scroll.maxValue > 0) stringResource(R.string.playback_info_panel_hint_scroll) else stringResource(R.string.playback_info_panel_hint), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (scrolls) stringResource(R.string.playback_info_panel_hint_scroll) else stringResource(R.string.playback_info_panel_hint), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Column(Modifier.fadingEdges(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        // A list, so the path is only built once it's scrolled to: the whole page at once held a Fire TV up for over a second.
+        LazyColumn(Modifier.fadingEdges(scroll), scroll, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        item { Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // In the order the picture travels: the file, the server, this device, the screen.
                 val sections = remember(plan, videoDecoder, audioDecoder, audio?.delivery, quality, video) {
@@ -105,13 +109,16 @@ fun PlaybackInfoPanel(
                 InfoRows(sound)
                 meters?.invoke()
             }
-        }
+        } }
         // Every decision from the file to what left the device, and who made it.
         trail?.let {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.playback_info_panel_path), style = MaterialTheme.typography.titleLarge)
-                TrailView(it)
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.playback_info_panel_path), style = MaterialTheme.typography.titleLarge)
+                    TrailSummary(it)
+                }
             }
+            items(it.pairs()) { pair -> TrailPair(pair) }
         }
         }
     }

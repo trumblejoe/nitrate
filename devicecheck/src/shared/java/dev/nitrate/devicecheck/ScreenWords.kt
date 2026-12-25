@@ -29,6 +29,10 @@ object ScreenWords {
         "player_screen_audio" to "Audio",
         "player_screen_subtitles" to "Subtitles",
         "up_next_card_play_now" to "Play now",
+        "player_screen_info" to "Info",
+        "playback_info_panel_title" to "Playback info",
+        "player_screen_more" to "More",
+        "more_sheet_tab_settings" to "Settings",
     )
 
     val connect = entries.getValue("connect_screen_title")
@@ -52,4 +56,8 @@ object ScreenWords {
     val audio = entries.getValue("player_screen_audio")
     val subtitles = entries.getValue("player_screen_subtitles")
     val playNow = entries.getValue("up_next_card_play_now")
+    val info = entries.getValue("player_screen_info")
+    val infoOpen = entries.getValue("playback_info_panel_title")
+    val playerMore = entries.getValue("player_screen_more")
+    val moreOpen = entries.getValue("more_sheet_tab_settings")
 }

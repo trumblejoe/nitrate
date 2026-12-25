@@ -141,8 +141,8 @@ VIDEO_FUNC(jlong, nativeInit, jstring name, jbyteArray extraData, jint threads) 
     return reinterpret_cast<jlong>(d);
 }
 
-// 0: sent, < 0: error. [unshown]: it comes before where playback starts, so it's only decoded if others are made from it.
-VIDEO_FUNC(jint, nativeSend, jlong handle, jobject data, jint size, jlong timeUs, jboolean unshown) {
+// 0: sent, < 0: error.
+VIDEO_FUNC(jint, nativeSend, jlong handle, jobject data, jint size, jlong timeUs) {
     Decoder *d = reinterpret_cast<Decoder *>(handle);
     uint8_t *bytes = static_cast<uint8_t *>(env->GetDirectBufferAddress(data));
     av_packet_unref(d->packet);
@@ -150,7 +150,6 @@ VIDEO_FUNC(jint, nativeSend, jlong handle, jobject data, jint size, jlong timeUs
     memcpy(d->packet->data, bytes, size);
     d->packet->pts = timeUs;
     d->packet->dts = AV_NOPTS_VALUE;
-    d->context->skip_frame = unshown ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
     int r = avcodec_send_packet(d->context, d->packet);
     if (r == AVERROR(EAGAIN)) {
         // Frames waiting: take them, then the packet fits.
@@ -237,9 +236,9 @@ VIDEO_FUNC(void, nativeRelease, jlong handle) {
     delete d;
 }
 
-// Draws 8-bit 4:2:0 planes ([data]: Y, U, V) into [surface] as YV12, to appear at [showAt]
-// (System.nanoTime). Gives the picture's number for nativeShownAt, 0 when it can't be followed, -1: not drawn.
-VIDEO_FUNC(jlong, nativeRender, jobject surface, jobject data, jint width, jint height, jint yStride, jint uvStride, jint colorspace, jlong showAt) {
+// Draws 8-bit 4:2:0 planes ([data]: Y, U, V) into [surface] as YV12.
+// Gives the picture's number for nativeShownAt, 0 when it can't be followed, -1: not drawn.
+VIDEO_FUNC(jlong, nativeRender, jobject surface, jobject data, jint width, jint height, jint yStride, jint uvStride, jint colorspace) {
     ANativeWindow *window = ANativeWindow_fromSurface(env, surface);
     if (!window) return -1;
     uint8_t *src = static_cast<uint8_t *>(env->GetDirectBufferAddress(data));
@@ -250,7 +249,6 @@ VIDEO_FUNC(jlong, nativeRender, jobject surface, jobject data, jint width, jint 
             int32_t space = colorspace == kColorspaceBt2020 ? 0x10C60000 : colorspace == kColorspaceBt601 ? 0x10C20000 : 0x10C10000;
             set(window, space);
         }
-        screen_times::setTime(window, showAt > 0 ? showAt : screen_times::kAuto);
         ANativeWindow_Buffer buffer;
         if (ANativeWindow_lock(window, &buffer, nullptr) == 0) {
             int h = buffer.height < height ? buffer.height : height;
@@ -273,15 +271,6 @@ VIDEO_FUNC(jlong, nativeRender, jobject surface, jobject data, jint width, jint 
     }
     ANativeWindow_release(window);
     return frame;
-}
-
-// Room on [surface] for [pictures] in all, so that they can wait there for their moment.
-VIDEO_FUNC(jboolean, nativeMakeRoom, jobject surface, jint pictures) {
-    ANativeWindow *window = ANativeWindow_fromSurface(env, surface);
-    if (!window) return JNI_FALSE;
-    bool ok = screen_times::setRoom(window, static_cast<size_t>(pictures));
-    ANativeWindow_release(window);
-    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 // When picture [frame] appeared on [surface] (System.nanoTime), or screen_times' kPending or kUnknown.

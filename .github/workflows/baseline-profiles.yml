@@ -12,6 +12,10 @@ on:
         type: choice
         options: [both, tv, mobile]
         default: both
+      only:
+        description: One part alone (startup, pages or player); its rules are then added to the checked-in profile by hand
+        type: string
+        default: ''
 jobs:
   profiles:
     runs-on: ubuntu-latest
@@ -34,6 +38,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Jellyfin 12.4 with the test library
         run: tools/live-server.sh "$RUNNER_TEMP/jellyfin"
+        env:
+          # Long enough to open everything in the player (TvBaselineProfile.player) before Up Next comes.
+          LIVE_SECONDS: "600"
       - name: Emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -51,7 +58,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
           # The emulator reaches the runner's Jellyfin at 10.0.2.2.
-          script: ./gradlew :${{ matrix.app }}:generateBaselineProfile -Pandroid.testInstrumentationRunnerArguments.server=10.0.2.2:8096 -Pandroid.testInstrumentationRunnerArguments.user=nitrate -Pandroid.testInstrumentationRunnerArguments.password=nitrate-live
+          script: ./gradlew :${{ matrix.app }}:generateBaselineProfile -Pandroid.testInstrumentationRunnerArguments.server=10.0.2.2:8096 -Pandroid.testInstrumentationRunnerArguments.user=nitrate -Pandroid.testInstrumentationRunnerArguments.password=nitrate-live ${{ inputs.only && format('-Pandroid.testInstrumentationRunnerArguments.class=dev.nitrate.baselineprofile.{0}BaselineProfile#{1}', matrix.app == 'tv' && 'Tv' || 'Mobile', inputs.only) || '' }}
       - name: Where the journeys stopped
         if: always()
         run: find . -path '*connected_android_test_additional_output*' -name '*.txt' -newer settings.gradle.kts | head -20; grep -rh "Journey stopped" --include='*logcat*' . 2>/dev/null | head || true

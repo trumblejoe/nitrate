@@ -5,6 +5,7 @@ import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.nitrate.devicecheck.Door
+import dev.nitrate.devicecheck.PlayerKeys
 import dev.nitrate.devicecheck.Remote
 import dev.nitrate.devicecheck.ScreenWords
 import dev.nitrate.devicecheck.Ways
@@ -17,7 +18,8 @@ import java.io.File
 /**
  * The TV app's baseline profile, recorded with the remote's keys on tools/live-server.sh's Jellyfin
  * (.github/workflows/baseline-profiles.yml passes `server`, `user` and `password`): [startup] is opening
- * the app to Home, [pages] moving through Home, the libraries and the details pages. The way there is the
+ * the app to Home, [pages] moving through Home, the libraries and the details pages, [player] a title playing with its
+ * controls, lists, Info and More opened. The way there is the
  * device checks' own (devicecheck/src/shared). A page that can't be reached fails the run: stopping
  * quietly there once left a profile of the sign-in page alone, and nobody noticed for weeks.
  */
@@ -56,6 +58,22 @@ class TvBaselineProfile {
             Thread.sleep(3_000)
             walk(remote, down = 6, right = 2)
             remote.back()
+        }
+    }
+
+    @Test
+    fun player() = rule.collect(packageName = APP, maxIterations = 3, includeInStartupProfile = false) {
+        val (remote, _) = openHome()
+        val door = Door(APP, remote::shell)
+        val episode = door.ask("titles").optJSONObject("start") ?: error("The server has no show to play")
+        val keys = PlayerKeys(remote, door)
+        try {
+            keys.starts(episode.getString("id"))
+            keys.pausesAndSkips()
+            keys.playsOn()
+            keys.menus()
+        } finally {
+            runCatching { keys.close() }
         }
     }
 
