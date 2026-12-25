@@ -51,6 +51,7 @@ class PlaybackSummaryTest {
                 "with 41.7 ms for each; on the screen, 1598 of them followed: 2 never appeared, 7 came unevenly, on average 15.8 ms before their moment (at worst 90 ms after), 104.2 ms after they were handed over; 1601 of 1601 pictures are coded as interlaced; the file stores decoding times, put in display order here", s["Keeping up"],
         )
         has(PicturePace(4800, 0, 0, 20.0, 60, 6.0, 9, 4800, 0).line(null), "none late; decoding took 20.0 ms a picture (at worst 60 ms) and drawing 6.0 ms (at worst 9 ms)")
+        has(PicturePace(4800, 0, 0, 20.0, 60, 6.0, 9, 4800, 0, start = PicturePace.Start(640, 380, 9)).line(null), "the first picture was drawn after 640 ms, and playback waited 380 ms more, for 9 decoded ahead")
     }
 
     @Test fun latePicturesCountAsMissedForTheStutterOffer() {

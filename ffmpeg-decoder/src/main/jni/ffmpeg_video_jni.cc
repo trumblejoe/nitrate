@@ -141,8 +141,8 @@ VIDEO_FUNC(jlong, nativeInit, jstring name, jbyteArray extraData, jint threads) 
     return reinterpret_cast<jlong>(d);
 }
 
-// 0: sent, < 0: error.
-VIDEO_FUNC(jint, nativeSend, jlong handle, jobject data, jint size, jlong timeUs) {
+// 0: sent, < 0: error. [unshown]: it comes before where playback starts, so it's only decoded if others are made from it.
+VIDEO_FUNC(jint, nativeSend, jlong handle, jobject data, jint size, jlong timeUs, jboolean unshown) {
     Decoder *d = reinterpret_cast<Decoder *>(handle);
     uint8_t *bytes = static_cast<uint8_t *>(env->GetDirectBufferAddress(data));
     av_packet_unref(d->packet);
@@ -150,6 +150,7 @@ VIDEO_FUNC(jint, nativeSend, jlong handle, jobject data, jint size, jlong timeUs
     memcpy(d->packet->data, bytes, size);
     d->packet->pts = timeUs;
     d->packet->dts = AV_NOPTS_VALUE;
+    d->context->skip_frame = unshown ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
     int r = avcodec_send_packet(d->context, d->packet);
     if (r == AVERROR(EAGAIN)) {
         // Frames waiting: take them, then the packet fits.

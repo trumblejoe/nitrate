@@ -45,6 +45,8 @@ public final class FfmpegVideoDecoder
   private long handle;
   private volatile @C.VideoOutputMode int outputMode = C.VIDEO_OUTPUT_MODE_NONE;
   private final PictureCounts counts;
+  /** Pictures before where playback starts that no other is made from are left undecoded: H.264 marks them. */
+  private final boolean skipsUnshown;
   /** For the formats whose files may store decoding times; null for the rest. */
   @Nullable private final PictureTimes times;
   /** The frame just received: width, height, colour space, 1 when coded as interlaced, 1 for a B picture. */
@@ -57,6 +59,7 @@ public final class FfmpegVideoDecoder
     String name = codecName(format.sampleMimeType);
     if (name == null || !FfmpegLibrary.isAvailable()) throw new Error("No software decoder for " + format.sampleMimeType);
     codec = name;
+    skipsUnshown = MimeTypes.VIDEO_H264.equals(format.sampleMimeType);
     boolean mayStoreDecodingTimes = MimeTypes.VIDEO_VC1.equals(format.sampleMimeType) || MimeTypes.VIDEO_MP4V.equals(format.sampleMimeType);
     times = mayStoreDecodingTimes ? new PictureTimes() : null;
     this.threads = threads;
@@ -156,7 +159,8 @@ public final class FfmpegVideoDecoder
     ByteBuffer data = input.data;
     if (data != null && data.limit() > 0) {
       if (times != null) times.sent(input.timeUs);
-      int result = nativeSend(handle, data, data.limit(), input.timeUs);
+      int result = nativeSend(handle, data, data.limit(), input.timeUs,
+          skipsUnshown && !isAtLeastOutputStartTimeUs(input.timeUs));
       if (result < 0) return new Error("Decoding failed (" + result + ")");
     }
     // Frames come out in display order, some packets later (B-frames, threads): one per call.
@@ -243,7 +247,7 @@ public final class FfmpegVideoDecoder
 
   private static native long nativeInit(String name, @Nullable byte[] extraData, int threads);
 
-  private static native int nativeSend(long handle, ByteBuffer data, int size, long timeUs);
+  private static native int nativeSend(long handle, ByteBuffer data, int size, long timeUs, boolean unshown);
 
   private static native int nativeEnd(long handle);
 

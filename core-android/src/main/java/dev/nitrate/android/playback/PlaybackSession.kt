@@ -2272,6 +2272,7 @@ class PlaybackSession(
             decodeMs = pictures.decodeNs.get() / 1e6 / decoded, worstDecodeMs = pictures.worstDecodeNs.get() / 1_000_000,
             drawMs = pictures.drawNs.get() / 1e6 / shown.coerceAtLeast(1), worstDrawMs = pictures.worstDrawNs.get() / 1_000_000,
             decoded = decoded, interlaced = pictures.interlaced.get(), reordered = pictures.reordered,
+            start = pictures.firstPictureMs.takeIf { it >= 0 }?.let { dev.nitrate.core.playback.PicturePace.Start(it, pictures.cushionMs, pictures.cushion) },
             screen = pictures.onScreen.get().takeIf { it > 0 }?.let { seen ->
                 dev.nitrate.core.playback.PicturePace.OnScreen(
                     seen = seen + pictures.neverOnScreen.get(), never = pictures.neverOnScreen.get(), uneven = pictures.uneven.get(),

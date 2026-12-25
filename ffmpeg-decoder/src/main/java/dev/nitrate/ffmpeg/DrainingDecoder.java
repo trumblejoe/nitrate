@@ -1,5 +1,6 @@
 package dev.nitrate.ffmpeg;
 
+import android.os.Process;
 import androidx.annotation.GuardedBy;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
@@ -149,6 +150,13 @@ abstract class DrainingDecoder<O extends DecoderOutputBuffer, E extends DecoderE
     }
   }
 
+  /** The pictures decoded and waiting. */
+  final int waiting() {
+    synchronized (lock) {
+      return queuedOutputs.size();
+    }
+  }
+
   /** Takes back a buffer that has been shown or skipped. */
   final void releaseOutputBuffer(O output) {
     synchronized (lock) {
@@ -192,6 +200,9 @@ abstract class DrainingDecoder<O extends DecoderOutputBuffer, E extends DecoderE
   }
 
   private void run() {
+    // As the codec's own threads have from the player's: at the usual priority, whatever else the app is
+    // doing (a page being built, memory being cleared) takes its turn from the picture.
+    Process.setThreadPriority(Process.THREAD_PRIORITY_VIDEO);
     try {
       while (step()) {}
     } catch (InterruptedException e) {

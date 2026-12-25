@@ -29,8 +29,8 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   private static final int MAX_HEIGHT = 1088;
   /** Later than this, Media3 drops a picture. */
   private static final long MAX_LATE_US = 30_000;
-  /** The longest playback waits for its cushion of pictures: a slow decoder starts with what it has. */
-  private static final long CUSHION_WAIT_MS = 1_000;
+  /** The longest playback waits for its cushion of pictures: any longer is felt, so it starts with what it has. */
+  private static final long CUSHION_WAIT_MS = 400;
 
   private final PictureCounts counts;
   private final ScreenHold<Surface> screen = ScreenHold.ofSurface();
@@ -153,6 +153,11 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
     long now = SystemClock.elapsedRealtime();
     if (waitingSinceMs == 0) waitingSinceMs = now;
     cushioned = decoder.hasWaiting(FfmpegVideoDecoder.CUSHION) || now - waitingSinceMs >= CUSHION_WAIT_MS;
+    if (cushioned) {
+      counts.cushionMs = now - waitingSinceMs;
+      counts.cushion = decoder.waiting();
+      counts.firstPictureMs = waitingSinceMs - beganAtMs;
+    }
     return cushioned;
   }
 
