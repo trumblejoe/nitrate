@@ -25,8 +25,10 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
             remote.ok()
             expect("OK didn't bring the controls back") { controlsUp() }
             if (!now().playing) error("The OK that brings the controls back also paused")
+            // Not looked for again: on a slow emulator they may have hidden by themselves by now, and the next key brings them back.
+        } else {
+            expect("The controls aren't showing") { controlsUp() }
         }
-        expect("The controls aren't showing") { controlsUp() }
     }
 
     /** Focus moved along the controls to the button [words]. */
@@ -39,10 +41,24 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
         if (remote.focus() != words) error("\"$words\" couldn't be reached in the controls (focus is on \"${remote.focus(0) ?: "nothing"}\")")
     }
 
+    /**
+     * OK on the button [words], until it has [worked]. While it plays, the controls hide 5 seconds after a key, and on a slow
+     * emulator finding the button can take that long: that OK only brought them back, so it's pressed again, three times at most.
+     * An OK that came in time and did nothing fails at once.
+     */
+    private fun okOn(words: String, what: String, worked: () -> Boolean) {
+        repeat(3) { attempt ->
+            val playing = now().playing
+            button(words)
+            remote.ok()
+            if (remote.waitFor(5_000, worked)) return
+            if (!playing || remote.gap < CONTROLS_HIDE_MS || attempt == 2) error("$what (focus is on \"${remote.focus(0) ?: "nothing"}\")")
+        }
+    }
+
     private fun pause() {
-        button(ScreenWords.pause)
-        remote.ok()
-        expect("OK on Pause didn't pause") { !now().playing && remote.focus(0) == ScreenWords.play }
+        okOn(ScreenWords.pause, "OK on Pause didn't pause") { !now().playing }
+        expect("Focus didn't stay on the button once paused") { remote.focus(0) == ScreenWords.play }
         val at = now().at
         Thread.sleep(1_500)
         if (now().let { it.playing || it.at != at }) error("It played on while paused")
@@ -99,8 +115,10 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
             // The list opens on the track in use, and the test episode always has another below it.
             remote.down()
             remote.ok()
+            // Focus first: it plays on, so the controls hide by themselves after 5 seconds, which a slow emulator spends on a few looks.
+            expect("Focus didn't go back to $name once a track was chosen") { remote.focus(0) == name }
+            expect("The list under $name didn't close once a track was chosen") { !listOpen() }
             expect("Choosing another track under $name changed nothing") { chosen(now()) != before }
-            expect("Focus didn't go back to $name once a track was chosen") { !listOpen() && remote.focus(0) == name }
             val at = now().at
             expect("It didn't play on after a track was chosen under $name", 15_000) { now().let { it.playing && it.at > at + 1_000 } }
         }
@@ -108,9 +126,7 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
     }
 
     private fun openList(name: String) {
-        button(name)
-        remote.ok()
-        expect("$name didn't open its list") { listOpen() }
+        okOn(name, "$name didn't open its list") { listOpen() }
         Thread.sleep(700) // Focus settling in its window.
     }
 
@@ -132,4 +148,9 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
 
     /** Out of the player however the checks ended. */
     fun close() = repeat(4) { if (now().open) remote.back() }
+
+    private companion object {
+        /** A little under the player's own 5 seconds (`CONTROLS_TIMEOUT_MS`), as a key takes a moment to arrive. */
+        const val CONTROLS_HIDE_MS = 4_500L
+    }
 }

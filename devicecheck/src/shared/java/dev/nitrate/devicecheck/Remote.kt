@@ -1,6 +1,7 @@
 package dev.nitrate.devicecheck
 
 import android.app.Instrumentation
+import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import androidx.test.uiautomator.By
@@ -25,10 +26,17 @@ class Remote(app: String, instrumentation: Instrumentation, folder: File) : Scre
         shell("am start -W -n $app/dev.nitrate.tv.MainActivity -a android.intent.action.SEARCH --es query $word")
     }
 
+    private var lastPress = 0L
+
+    /** How long after the key before it the last key was pressed, in ms. */
+    var gap = 0L
+        private set
+
     /** Presses a key, first making sure it's Nitrate that gets it. */
     fun press(key: Int, wait: Long = 350) {
         stillOurs()
         Log.i("NitrateChecks", "Press: ${KeyEvent.keyCodeToString(key)}")
+        SystemClock.uptimeMillis().let { gap = it - lastPress; lastPress = it }
         device.pressKeyCode(key)
         Thread.sleep(wait)
     }

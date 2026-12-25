@@ -4,6 +4,9 @@
 set -euo pipefail
 results=phone-results
 mkdir -p "$results"
+# The emulator's own apps can freeze as it starts ("Pixel Launcher isn't responding"), and Android's message would cover
+# Nitrate. Nitrate freezing is still found: the checks read that from the device's log.
+adb shell settings put global hide_error_dialogs 1
 adb install -r -g dist/nitrate-phone.apk
 adb install -r -g dist/device-check-tests.apk
 # Signed with the dev key its id ends in .dev.
@@ -13,8 +16,9 @@ test -n "$app"
 timeout 1800 adb shell am instrument -w -r -e class dev.nitrate.devicecheck.PhoneChecks -e app "$app" \
   -e server 10.0.2.2:8096 -e user nitrate -e password nitrate-live \
   dev.nitrate.devicecheck/androidx.test.runner.AndroidJUnitRunner > "$results/output.txt" 2>&1 || true
-adb exec-out run-as dev.nitrate.devicecheck tar -c -C files/run . | tar -x -C "$results" || true
-adb logcat -d -v time > "$results/logcat.txt" || true
+# Each with a limit: with the emulator itself gone, logcat would wait for it until the job ran out of time.
+timeout 60 adb exec-out run-as dev.nitrate.devicecheck tar -c -C files/run . | tar -x -C "$results" || true
+timeout 60 adb logcat -d -v time > "$results/logcat.txt" || true
 if [ ! -f "$results/report.json" ]; then tail -50 "$results/output.txt"; exit 1; fi
 cat "$results/report.md"
 jq -e '.finished and ([.findings[] | select(.outcome == "FAILED")] | length == 0)' "$results/report.json"
