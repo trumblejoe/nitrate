@@ -1,5 +1,6 @@
 package dev.nitrate.ffmpeg;
 
+import android.content.Context;
 import android.os.Handler;
 import android.view.Surface;
 import androidx.annotation.Nullable;
@@ -7,6 +8,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.decoder.CryptoConfig;
+import androidx.media3.decoder.DecoderException;
 import androidx.media3.decoder.VideoDecoderOutputBuffer;
 import androidx.media3.exoplayer.DecoderReuseEvaluation;
 import androidx.media3.exoplayer.ExoPlaybackException;
@@ -24,20 +26,23 @@ import java.util.Objects;
 public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   private static final int MAX_WIDTH = 1920;
   private static final int MAX_HEIGHT = 1088;
+  /** Later than this, Media3 drops a picture. */
+  private static final long MAX_LATE_US = 30_000;
 
   private final PictureCounts counts;
   private final ScreenHold<Surface> screen = ScreenHold.ofSurface();
+  private final ScreenPace pace;
   @Nullable private FfmpegVideoDecoder decoder;
+  /** Where playback was at this look and the last, and when this look began. */
+  private long positionUs = C.TIME_UNSET;
+  private long lastPositionUs = C.TIME_UNSET;
+  private long lookedAtUs;
 
-  public FfmpegVideoRenderer(long allowedJoiningTimeMs, @Nullable Handler eventHandler,
-      @Nullable VideoRendererEventListener eventListener, int maxDroppedFramesToNotify) {
-    this(allowedJoiningTimeMs, eventHandler, eventListener, maxDroppedFramesToNotify, new PictureCounts());
-  }
-
-  public FfmpegVideoRenderer(long allowedJoiningTimeMs, @Nullable Handler eventHandler,
+  public FfmpegVideoRenderer(Context context, long allowedJoiningTimeMs, @Nullable Handler eventHandler,
       @Nullable VideoRendererEventListener eventListener, int maxDroppedFramesToNotify, PictureCounts counts) {
     super(allowedJoiningTimeMs, eventHandler, eventListener, maxDroppedFramesToNotify);
     this.counts = counts;
+    pace = new ScreenPace(context);
   }
 
   @Override
@@ -103,15 +108,59 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
     return count;
   }
 
-  /** Late, but shown so that the screen isn't still for long: counted, as Media3 says nothing of it. */
+  @Override
+  protected void onStarted() {
+    super.onStarted();
+    pace.started();
+  }
+
+  @Override
+  protected void onStopped() {
+    pace.stopped();
+    super.onStopped();
+  }
+
+  @Override
+  protected void onPositionReset(long positionUs, boolean joining, boolean sampleStreamIsResetToKeyFrame) throws ExoPlaybackException {
+    super.onPositionReset(positionUs, joining, sampleStreamIsResetToKeyFrame);
+    pace.moved();
+    this.positionUs = C.TIME_UNSET;
+  }
+
+  @Override
+  public void setPlaybackSpeed(float currentPlaybackSpeed, float targetPlaybackSpeed) throws ExoPlaybackException {
+    super.setPlaybackSpeed(currentPlaybackSpeed, targetPlaybackSpeed);
+    pace.speed(currentPlaybackSpeed);
+  }
+
+  @Override
+  public void render(long positionUs, long elapsedRealtimeUs) throws ExoPlaybackException {
+    lastPositionUs = this.positionUs;
+    this.positionUs = positionUs;
+    lookedAtUs = elapsedRealtimeUs;
+    super.render(positionUs, elapsedRealtimeUs);
+  }
+
+  /**
+   * Media3's own rule for showing a late picture so that the screen isn't still for long, which is
+   * counted, as Media3 says nothing of it; and otherwise whether the picture's moment has come
+   * ({@link ScreenPace}), which can be earlier than Media3's 30 ms ahead.
+   */
   @Override
   protected boolean shouldForceRenderOutputBuffer(long earlyUs, long elapsedSinceLastRenderUs) {
     boolean force = super.shouldForceRenderOutputBuffer(earlyUs, elapsedSinceLastRenderUs);
     if (force) {
       counts.late.incrementAndGet();
       counts.behind(-earlyUs);
+      pace.atOnce();
+      return true;
     }
-    return force;
+    // Too late (Media3 drops it), or playback hasn't got going yet.
+    if (earlyUs < -MAX_LATE_US || lastPositionUs == C.TIME_UNSET || lastPositionUs == positionUs) {
+      pace.atOnce();
+      return false;
+    }
+    return pace.isTime(positionUs + earlyUs, earlyUs, lookedAtUs);
   }
 
   @Override
@@ -119,6 +168,21 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
     boolean drop = super.shouldDropOutputBuffer(earlyUs, elapsedRealtimeUs);
     if (drop) counts.behind(-earlyUs);
     return drop;
+  }
+
+  /** A picture with no refresh of its own is left out: waiting behind the last, it would hold up all that follow. */
+  @Override
+  protected void renderOutputBuffer(VideoDecoderOutputBuffer outputBuffer, long presentationTimeUs, Format outputFormat)
+      throws DecoderException {
+    if (pace.isCrowded()) {
+      counts.leftOut.incrementAndGet();
+      pace.atOnce();
+      skipOutputBuffer(outputBuffer);
+      return;
+    }
+    pace.await();
+    super.renderOutputBuffer(outputBuffer, presentationTimeUs, outputFormat);
+    pace.handed();
   }
 
   @Override

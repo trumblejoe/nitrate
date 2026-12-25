@@ -348,6 +348,9 @@ class PlaybackSession(
     private var lateSeen = 0
     @Volatile private var missedPictures = 0
 
+    /** Dropped before the decoder now playing took over: each counts its own from nothing. */
+    private var droppedBefore = 0
+
     /** Pictures not on screen in time: dropped, or with Nitrate's decoder also those shown late. */
     private val lostPictures: Int get() = maxOf(droppedFrames, missedPictures)
 
@@ -843,7 +846,7 @@ class PlaybackSession(
                         log(if (done) "HDR on a screen without it: the decoder tone-maps it to SDR" else "HDR on a screen without it: the decoder ignored the request for SDR")
                     },
                 )
-                out += dev.nitrate.ffmpeg.FfmpegVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener, 50, pictures)
+                out += dev.nitrate.ffmpeg.FfmpegVideoRenderer(context, allowedVideoJoiningTimeMs, eventHandler, eventListener, 50, pictures)
             }
 
             // Opus with more than two channels: FFmpeg's decoder ahead of the device's own (which on
@@ -1347,6 +1350,10 @@ class PlaybackSession(
         }
         exo.addListener(listener)
         exo.addAnalyticsListener(object : AnalyticsListener {
+            override fun onVideoEnabled(e: AnalyticsListener.EventTime, decoderCounters: androidx.media3.exoplayer.DecoderCounters) {
+                droppedBefore = droppedFrames
+            }
+
             override fun onVideoDecoderInitialized(e: AnalyticsListener.EventTime, name: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
                 // Nitrate's software decoder reads as such in the Info panel and reports.
                 _videoDecoder.value = if (name.startsWith("nitrate.ffmpeg.")) "${dev.nitrate.core.playback.DeviceCapabilities.SOFTWARE_VIDEO_DECODER} ${name.removePrefix("nitrate.ffmpeg.")}" else name
@@ -2235,7 +2242,8 @@ class PlaybackSession(
      */
     private fun lookAtPace(steady: Boolean, ms: Long) {
         if (!decodedByNitrate()) return
-        val shown = pictures.shown.get()
+        // One left out for want of a refresh isn't missed: the screen shows as many as it can.
+        val shown = pictures.shown.get() + pictures.leftOut.get()
         val late = pictures.late.get()
         val missed = if (steady) dev.nitrate.core.playback.PicturePace.missed(pictureRate(), ms, shown - shownSeen, late - lateSeen) else 0
         shownSeen = shown
@@ -2247,7 +2255,7 @@ class PlaybackSession(
     }
 
     /** Every drop so far: Media3 announces them only in fifties, its counters have the rest. */
-    private fun droppedNow(): Int = maxOf(droppedFrames, exo.videoDecoderCounters?.let { it.ensureUpdated(); it.droppedBufferCount } ?: 0)
+    private fun droppedNow(): Int = maxOf(droppedFrames, droppedBefore + (exo.videoDecoderCounters?.let { it.ensureUpdated(); it.droppedBufferCount } ?: 0))
 
     private fun paceNow(): dev.nitrate.core.playback.PicturePace? {
         val decoded = pictures.decoded.get().takeIf { it > 0 && decodedByNitrate() } ?: return null
@@ -2255,7 +2263,8 @@ class PlaybackSession(
         return dev.nitrate.core.playback.PicturePace(
             shown = shown, late = pictures.late.get(), worstLateMs = pictures.worstLateUs.get() / 1000,
             decodeMs = pictures.decodeNs.get() / 1e6 / decoded, worstDecodeMs = pictures.worstDecodeNs.get() / 1_000_000,
-            drawMs = pictures.drawNs.get() / 1e6 / shown.coerceAtLeast(1), decoded = decoded, interlaced = pictures.interlaced.get(),
+            drawMs = pictures.drawNs.get() / 1e6 / shown.coerceAtLeast(1), worstDrawMs = pictures.worstDrawNs.get() / 1_000_000,
+            leftOut = pictures.leftOut.get(), decoded = decoded, interlaced = pictures.interlaced.get(),
         )
     }
 
@@ -2302,6 +2311,7 @@ class PlaybackSession(
         closePlay()
         videoFormat = null
         droppedFrames = 0
+        droppedBefore = 0
         missedPictures = 0
         pictures.reset()
         shownSeen = 0
