@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -204,6 +205,7 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
                     items(state.each, key = { it.id }) { of ->
                         val t = of.titles.first()
                         val name = groupTitleName(of)
+                        Column(Modifier.width(104.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(
                             Modifier.width(104.dp).height(156.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable(onClickLabel = name) { openInGroup(actions, of.id, t.id) }.semantics { contentDescription = name },
@@ -211,6 +213,12 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
                             actions.server.imageUrl(dev.nitrate.core.model.MediaItem(t.id, t.name, dev.nitrate.core.model.ItemKind.SERIES), ImageKind.PRIMARY, 320)?.let {
                                 AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             }
+                        }
+                        // One title both ways has the same poster twice: said under them (the poster itself is read out by it).
+                        if (state.each.size > 1) Text(
+                            name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.clearAndSetSemantics {},
+                        )
                         }
                     }
                 }

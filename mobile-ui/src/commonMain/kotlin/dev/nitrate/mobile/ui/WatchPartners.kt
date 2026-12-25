@@ -781,8 +781,7 @@ fun StartTogetherDialog(actions: AppActions, onDismiss: () -> Unit) = GroupSetup
 @Composable
 fun groupLine(g: dev.nitrate.core.partners.WatchGroup, withNames: Boolean = true): String {
     val s = g.schedule ?: dev.nitrate.core.partners.GroupSchedule()
-    val pace = s.copy(together = false, party = null).label
-    return listOfNotNull(if (withNames) stringResource(Res.string.watch_partners_with, g.label.text()) else null, pace.text(), s.partyLabel?.text(), if (s.together) stringResource(Res.string.watch_partners_together_on) else stringResource(Res.string.watch_partners_together_off)).joinToString(" · ")
+    return listOfNotNull(if (withNames) stringResource(Res.string.watch_partners_with, g.label.text()) else null, g.paceLine.text(), s.partyLabel?.text(), if (s.together) stringResource(Res.string.watch_partners_together_on) else stringResource(Res.string.watch_partners_together_off)).joinToString(" · ")
 }
 
 /**

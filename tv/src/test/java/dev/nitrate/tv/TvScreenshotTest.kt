@@ -6908,7 +6908,7 @@ class TvScreenshotTest {
     @Test fun scheduleBesideAGroupsOwnPace() = shoot("tv-schedule-group-beside", settleMs = 2_000, server = dev.nitrate.testing.PlaylistsServer().apply { starts = 14; groupOnBothWays() },
         setup = { c -> c.refreshCompanionForTests(); c.refreshPartners(); c.playlists.loadSchedules() }, act = {
             listOf("Will (broadcast schedule)", "1 of 10 watched", "2 to catch up on").forEach { w -> check(shows(w)) { "on the schedule: $w" } }
-            chooseIcon("Will (broadcast schedule)  ▾"); settle(600)
+            choose("Will (broadcast schedule)  ▾"); settle(600)
             check(shows("Individual")) { "the choices" }
         }) { c ->
         var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>("g1~reel-all~broadcast") }

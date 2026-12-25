@@ -130,6 +130,16 @@ data class WatchGroup(
     /** "Sam", "Frank, Tommy and Jane"; "Sam (broadcast schedule)" where they watch the title at their own pace too. */
     val label: Words get() = WatchPartners.names(others.map { it.name }).let { if (besideOwnPace) words("partners_on_broadcast", it) else it }
 
+    /** How its title here is paced ("Every Thursday, 7pm", "Broadcast schedule"): the schedule's words without what goes only for the group's other titles. */
+    val paceLine: Words get() {
+        val s = (schedule ?: GroupSchedule()).copy(together = false, party = null)
+        return when {
+            titles.size > 1 -> s.label
+            broadcastYear != null -> words("partners_pace_label_broadcast")
+            else -> s.copy(broadcasts = emptyMap()).label
+        }
+    }
+
     /** "Severance and The Bear". */
     val titleNames: Words get() = WatchPartners.names(titles.distinctBy { it.id }.map { it.name })
 

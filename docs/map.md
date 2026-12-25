@@ -50,6 +50,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Hide watched titles in playlists** | The playlist's page → More → Hide watched titles | The same |
 | **Reset a playlist's watched status** | The playlist's page → More → Reset watched status | The same |
 | **Recommended, breaks in a playlist** | Set in Jellyfin: the Watch Order Playlists plugin's settings. A break's details: OK on its line, or on "Break: 6 days left" | The same; a tap on either |
+| **Go between a playlist's own pace and its broadcast schedule** | The playlist's page → the pill "Your own pace" / "Broadcast schedule" (in a group, the viewing pill); each has a card on Home | The same |
 | **Follow a playlist's broadcast schedule** | The playlist's page → More → Follow the broadcast schedule (for you, or viewed as a group, proposed to it); a group's schedule; starting a group | The same |
 | **What comes round on it** | The playlist's date line → Coming weeks; You → Coming up; its card in "Continue your playlists" when something is due | The same |
 | **Playlist** | Its card; "Continue your playlists"; a menu stop after "Add to the menu"; a Home section after "Pin to Home" | Its card; "Continue your playlists"; Home's section list when pinned |

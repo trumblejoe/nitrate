@@ -193,6 +193,8 @@ object Viewing {
 
     /** The groups [item]'s title is in (the pill's choices besides Individual), in the order they hold it. */
     fun groupsOn(item: dev.nitrate.core.model.MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): List<WatchGroup> {
+        // One of their titles itself, also while nothing is known of its progress yet (just added).
+        info?.on(item.id)?.takeIf { it.isNotEmpty() }?.let { return it }
         val title = TogetherRow.titleOf(item, standings) ?: return emptyList()
         return info?.on(title).orEmpty()
     }
