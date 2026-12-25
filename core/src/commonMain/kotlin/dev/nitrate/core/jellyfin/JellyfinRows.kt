@@ -260,7 +260,7 @@ internal fun JellyfinClient.homeJobList(fresh: Boolean, skip: Set<String>, combi
                 val resume = async { ownResume() }
                 val next = async { nextUp() }
                 dev.nitrate.core.rows.ContinueAndNext.merge(resume.await(), next.await()).let {
-                    if (it.isEmpty()) emptyList() else listOf(MediaRow(dev.nitrate.core.rows.ContinueAndNext.KEY, dev.nitrate.core.rows.ContinueAndNext.TITLE, it, WIDE_DEFAULT))
+                    if (it.isEmpty()) emptyList() else listOf(MediaRow(dev.nitrate.core.rows.ContinueAndNext.KEY, dev.nitrate.core.rows.ContinueAndNext.TITLE, it, WIDE_DEFAULT, mixesNext = true))
                 }
             }
         },

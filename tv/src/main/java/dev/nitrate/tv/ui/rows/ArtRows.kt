@@ -183,6 +183,7 @@ fun FilmStripRow(row: MediaRow, repository: MediaServer, actions: RowActions, si
                                 ) {
                                     AsyncImage(repository.artwork(item), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
                                     Canvas(Modifier.fillMaxSize()) { drawWornFrame() }
+                                    dev.nitrate.tv.ui.components.InProgressLabel(item, Modifier.align(Alignment.TopStart).padding(6.dp), style = MaterialTheme.typography.labelMedium.copy(fontSize = 16.sp, lineHeight = 20.sp))
                                 }
                                 Text(
                                     "${24 + i * 2}  ▸  ${item.displayTitle.uppercase()}",
@@ -275,8 +276,10 @@ private fun DoubleBill(row: MediaRow, left: MediaItem, right: MediaItem, reposit
         Column(Modifier.align(Alignment.TopStart).zIndex(2f).padding(22.dp).fillMaxWidth(0.46f)) {
             Text(left.displayTitle.uppercase(), color = Color.White, fontSize = 34.sp, lineHeight = 37.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(left.episodeLabel ?: left.productionYear?.toString().orEmpty(), color = Color.White.copy(alpha = 0.8f), fontSize = 22.sp)
+            dev.nitrate.tv.ui.components.InProgressLabel(left, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium.copy(fontSize = 22.sp, lineHeight = 26.sp))
         }
         Column(Modifier.align(Alignment.BottomEnd).zIndex(2f).padding(22.dp).fillMaxWidth(0.46f), horizontalAlignment = Alignment.End) {
+            dev.nitrate.tv.ui.components.InProgressLabel(right, Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.labelMedium.copy(fontSize = 22.sp, lineHeight = 26.sp))
             Text(right.displayTitle.uppercase(), color = Color.White, fontSize = 34.sp, lineHeight = 37.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(right.episodeLabel ?: right.productionYear?.toString().orEmpty(), color = Color.White.copy(alpha = 0.8f), fontSize = 22.sp)
         }
@@ -295,6 +298,7 @@ private fun SingleBill(row: MediaRow, item: MediaItem, repository: MediaServer, 
     ) {
         AsyncImage(repository.artwork(item), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to dev.nitrate.tv.ui.theme.scrim(0.80f))))
+        dev.nitrate.tv.ui.components.InProgressLabel(item, Modifier.align(Alignment.TopStart).padding(22.dp), style = MaterialTheme.typography.labelMedium.copy(fontSize = 22.sp, lineHeight = 26.sp))
         Text(item.displayTitle.uppercase(), color = Color.White, fontSize = 38.sp, lineHeight = 41.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).padding(22.dp))
     }
 }
@@ -337,6 +341,7 @@ fun CressidaRow(row: MediaRow, repository: MediaServer, actions: RowActions, dis
                         maxLines = 1, softWrap = false, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 14.dp).sideways(),
                     )
                     Column(Modifier.align(Alignment.BottomEnd).padding(20.dp).fillMaxWidth(0.48f), horizontalAlignment = Alignment.End) {
+                        dev.nitrate.tv.ui.components.InProgressLabel(item, Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.labelMedium.copy(fontSize = 22.sp, lineHeight = 26.sp))
                         item.episodeLabel?.let { Text(it, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold) }
                         val facts = dev.nitrate.tv.ui.components.factsOf(item).take(3)
                         if (facts.isNotEmpty()) Text(facts.joinToString(" · "), color = Color.White.copy(alpha = 0.85f), fontSize = 22.sp, maxLines = 1)

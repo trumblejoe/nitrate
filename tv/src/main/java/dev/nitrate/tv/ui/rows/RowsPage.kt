@@ -542,6 +542,7 @@ fun RowsPage(
                         val actions = fx?.wrap(rowActions) ?: rowActions
                         androidx.compose.runtime.CompositionLocalProvider(
                             dev.nitrate.tv.ui.effects.LocalCardFx provides fx,
+                            dev.nitrate.tv.ui.components.LocalInProgressLabels provides dev.nitrate.core.rows.ContinueAndNext.marks(row, LocalDisplayPrefs.current),
                             // The card left in this row takes a requester: the page's own (for the menu) when it
                             // was the last card anywhere, else the row's (for coming back into the row).
                             LocalReturnTarget provides (lastCard?.takeIf { it.first == rowIndex }?.let { ReturnTarget(it.second, returnRequester) }

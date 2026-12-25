@@ -2301,6 +2301,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_titles_under_cards_find">names labels</string>
     <string name="ssearch_continue_watching_and_next">Continue Watching and Next Up as one row</string>
     <string name="ssearch_continue_watching_and_next_find">combine merge home rows</string>
+    <string name="ssearch_in_progress_labels">In-progress labels on Continue Watching</string>
+    <string name="ssearch_in_progress_labels_find">pill started part way resume next up home</string>
     <string name="ssearch_group_chat">Group chat</string>
     <string name="ssearch_group_chat_find">chat watch group conversation messages player</string>
     <string name="ssearch_while_watching">While watching</string>
@@ -3566,6 +3568,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="row_because_you_watched_name">Because you watched %1$s</string>
     <string name="row_because_you_watched_slot">Because you watched…</string>
     <string name="row_continue_and_next">Continue Watching and Next Up</string>
+    <string name="row_in_progress_label">In progress</string>
     <!-- Row titles: Watching together -->
     <string name="row_watching_together">Watching together</string>
     <!-- Row titles: the job loading every library's latest row -->

@@ -429,7 +429,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     // Every style says where the user stands on a shared title (the Watching together row's cards), not just Poster and Artwork.
     // A keyboard's [ ] over this row: its previous or next look (as the TV's ⏪ ⏩ on a row).
     val keys = with(RowStyleKeys) { Modifier.hovered(display, onDisplay) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalCardLine provides ::line) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalCardLine provides ::line, LocalInProgressLabels provides dev.nitrate.core.rows.ContinueAndNext.marks(row, LocalDisplayPrefs.current)) {
         // Cards hidden: the whole screen, with its own header over the artwork.
         if (display.cardsHidden) {
             Box(keys) { FullShowcaseRow(row, display, actions) }
@@ -613,6 +613,7 @@ private fun FullShowcasePage(item: MediaItem, sharedKey: String, display: RowDis
                 Text(item.displayTitle, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             item.episodeLabel?.let { Text(it, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.titleSmall) }
+            InProgressLabel(item)
             LocalCardLine.current(item)?.let { Text(it.text(), color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
             if (options.showDetails) {
                 val facts = factsOf(item, ratings = options.showRatings)

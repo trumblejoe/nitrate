@@ -197,6 +197,8 @@ data class MediaRow(
     val defaultDisplay: RowDisplay,
     /** How to fetch more of this row (`MediaServer.moreOfRow`); null when it can't. */
     val more: RowMore? = null,
+    /** Started titles and next episodes together (`ContinueAndNext`), wherever the row is shown. */
+    val mixesNext: Boolean = false,
 )
 
 /**

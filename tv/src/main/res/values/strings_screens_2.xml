@@ -959,6 +959,8 @@
     <string name="pages_easy_mode_detail">Bigger text · fewer buttons</string>
     <string name="pages_combine_rows">Continue Watching and Next Up in one row</string>
     <string name="pages_on_home">On Home</string>
+    <string name="pages_in_progress_labels">In-progress labels on Continue Watching</string>
+    <string name="pages_in_progress_labels_detail">Marks titles you have started, to tell them from the next episodes</string>
     <string name="pages_true_black">True black</string>
     <string name="pages_true_black_detail">For OLED</string>
     <string name="pages_credit_scenes">Skip to scenes in the credits</string>

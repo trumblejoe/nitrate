@@ -199,8 +199,12 @@ class RowsViewModel(
                 server.stopsSettled()
                 val check = runCatching { dev.nitrate.core.diagnostics.withQueryOrigin(origin) { server.changeCheck(stamps) } }.getOrNull()
                 check?.let { checked(it.token) }
+                // One row or two for Continue Watching and Next Up: rows loaded under the other choice are never kept
+                // (they'd stand beside the new ones), so the page loads whole, in its own order.
+                val combine = (userId?.let { id -> runCatching { store.prefs(id).first() }.getOrNull() } ?: dev.nitrate.core.pages.DisplayPrefs()).combineContinueNextUp
                 val before = lastRows.orEmpty()
-                val kept = if (!checked || check == null || stamps == null) emptyList() else {
+                val fits = dev.nitrate.core.rows.ContinueAndNext.fits(before, combine)
+                val kept = if (!checked || !fits || check == null || stamps == null) emptyList() else {
                     val keep = dev.nitrate.core.rows.RowChanges.keepable(before, check.changed)
                     if (keep.isNotEmpty() && dev.nitrate.core.rows.ChangeArea.WATCH in check.changed)
                         dev.nitrate.core.diagnostics.withQueryOrigin(origin) { server.withFreshMarks(keep) } else keep
@@ -337,7 +341,7 @@ class RowsViewModel(
                     is RowSource.Playlist -> server.moreOfPlaylist(src.id)
                     else -> null
                 } ?: app?.more
-                items?.let { e.id to MediaRow(e.rowKey, e.title?.takeIf { it.isNotBlank() }?.let(Words::plain) ?: app?.title ?: defaultTitle(e), it, (e.display ?: app?.defaultDisplay ?: PageComposer.defaultDisplay(e.source)).normalized(), more) }
+                items?.let { e.id to MediaRow(e.rowKey, e.title?.takeIf { it.isNotBlank() }?.let(Words::plain) ?: app?.title ?: defaultTitle(e), it, (e.display ?: app?.defaultDisplay ?: PageComposer.defaultDisplay(e.source)).normalized(), more, mixesNext = app?.mixesNext == true) }
             }
         }.awaitAll().filterNotNull().toMap()
         if (token != null) (kept.keys + loaded.keys).forEach { id -> entries.firstOrNull { it.id == id }?.let { customStamps[id] = dev.nitrate.core.rows.RowChanges.stampOf(it.source, token) } }
@@ -415,7 +419,7 @@ fun homeRowsLoader(
     val key = dev.nitrate.android.playlists.PlaylistPlaying.ROW_KEY
     val title = dev.nitrate.core.words.words("row_continue_playlists")
     kotlinx.coroutines.flow.channelFlow {
-        val combine = server.userId?.let { runCatching { store.prefs(it).first().combineContinueNextUp }.getOrNull() } ?: false
+        val combine = server.userId?.let { runCatching { store.prefs(it).first() }.getOrNull() }.let { (it ?: dev.nitrate.core.pages.DisplayPrefs()).combineContinueNextUp }
         val lock = kotlinx.coroutines.sync.Mutex()
         var latest: dev.nitrate.core.rows.RowsProgress? = null
         var extra: MediaRow? = null

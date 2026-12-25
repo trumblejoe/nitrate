@@ -15,6 +15,8 @@ import dev.nitrate.mobile.ui.res.settings_pages_look_your_own
 import dev.nitrate.mobile.ui.res.settings_pages_look_top
 import dev.nitrate.mobile.ui.res.settings_pages_look_title
 import dev.nitrate.mobile.ui.res.settings_pages_look_play
+import dev.nitrate.mobile.ui.res.settings_pages_in_progress_labels
+import dev.nitrate.mobile.ui.res.settings_pages_in_progress_labels_detail
 import dev.nitrate.mobile.ui.res.settings_pages_row_titles
 import dev.nitrate.mobile.ui.res.settings_pages_row_titles_detail
 import dev.nitrate.mobile.ui.res.settings_pages_show_layout
@@ -777,6 +779,7 @@ internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPre
     }
     // A Home layout choice (it was in What's shown).
     item(key = "combine") { Toggle(stringResource(Res.string.settings_pages_combine_continue), stringResource(Res.string.settings_pages_combine_continue_detail), prefs.combineContinueNextUp) { v -> update { it.copy(combineContinueNextUp = v) } } }
+    if (prefs.combineContinueNextUp) item(key = "in-progress-labels") { Toggle(stringResource(Res.string.settings_pages_in_progress_labels), stringResource(Res.string.settings_pages_in_progress_labels_detail), prefs.inProgressLabels) { v -> update { it.copy(inProgressLabels = v) } } }
     item(key = "row-titles") {
         // Every page's rows: how many titles each loads at first (`rows/RowTitles`).
         val titles = dev.nitrate.core.rows.RowTitles.of(prefs.rowTitles)

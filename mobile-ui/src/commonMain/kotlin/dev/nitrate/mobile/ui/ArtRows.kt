@@ -134,6 +134,7 @@ fun FilmStripRow(row: MediaRow, actions: AppActions) {
                                 Box(Modifier.padding(horizontal = 7.dp).fillMaxWidth().height(118.dp).clip(RoundedCornerShape(3.dp)).alpha(if (inGate) 1f else 0.55f)) {
                                     AsyncImage(actions.artwork(item), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().sharedArtwork("${row.key}-${item.id}").spoilerBlur(item))
                                     Canvas(Modifier.fillMaxSize()) { drawWornFrame() }
+                                    InProgressLabel(item, Modifier.align(Alignment.TopStart).padding(6.dp))
                                 }
                                 Text(
                                     "${24 + i * 2}  ▸  ${item.displayTitle.uppercase()}",
@@ -200,9 +201,11 @@ private fun DoubleBill(left: MediaItem, right: MediaItem, actions: AppActions, m
         Column(Modifier.align(Alignment.TopStart).padding(20.dp).fillMaxWidth(0.48f)) {
             Text(left.displayTitle.uppercase(), color = Color.White, fontSize = 24.sp, lineHeight = 26.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TitleOverArt)
             Text(listOfNotNull(left.episodeLabel ?: left.productionYear?.toString()).joinToString(), color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
+            InProgressLabel(left, Modifier.padding(top = 6.dp))
             LocalCardLine.current(left)?.let { Text(it.text(), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2) }
         }
         Column(Modifier.align(Alignment.BottomEnd).padding(20.dp).fillMaxWidth(0.48f), horizontalAlignment = Alignment.End) {
+            InProgressLabel(right, Modifier.padding(bottom = 6.dp))
             Text(right.displayTitle.uppercase(), color = Color.White, fontSize = 24.sp, lineHeight = 26.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TitleOverArt)
             Text(listOfNotNull(right.episodeLabel ?: right.productionYear?.toString()).joinToString(), color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
             LocalCardLine.current(right)?.let { Text(it.text(), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2) }
@@ -217,6 +220,7 @@ private fun SingleBill(item: MediaItem, actions: AppActions, modifier: Modifier)
         AsyncImage(actions.artwork(item), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to scrim(0.80f))))
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+            InProgressLabel(item, Modifier.padding(bottom = 6.dp))
             Text(item.displayTitle.uppercase(), color = Color.White, fontSize = 24.sp, lineHeight = 26.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
             LocalCardLine.current(item)?.let { Text(it.text(), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2) }
             PillButton(playLabel(item), Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) }, modifier = Modifier.padding(top = 10.dp))
@@ -275,6 +279,7 @@ fun CressidaCard(item: MediaItem, actions: AppActions, sharedKey: String, displa
             )
         }
         Column(Modifier.align(Alignment.BottomEnd).padding(18.dp).fillMaxWidth(0.5f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            InProgressLabel(item)
             item.episodeLabel?.let { Text(it, color = Color.White, style = MaterialTheme.typography.labelLarge) }
             LocalCardLine.current(item)?.let { Text(it.text(), color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.End) }
             val facts = factsOf(item).take(3)
