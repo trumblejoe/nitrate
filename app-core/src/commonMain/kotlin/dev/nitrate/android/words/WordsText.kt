@@ -39,7 +39,7 @@ suspend fun Words.string(): String {
 private fun written(arg: Any): Any = when (arg) {
     is Clock -> clockText(arg.hour, arg.minute)
     is Weekday -> weekdayText(arg.day, arg.short)
-    is DayDate -> dateText(arg.epochDay)
+    is DayDate -> dateText(arg.epochDay, arg.short)
     else -> arg
 }
 
@@ -50,7 +50,7 @@ expect fun clockText(hour: Int, minute: Int): String
 expect fun weekdayText(day: Int, short: Boolean): String
 
 /** A day (since 1 January 1970) with its weekday in the user's language ("Tuesday 12 October"), and its year when that isn't this one. */
-expect fun dateText(epochDay: Long): String
+expect fun dateText(epochDay: Long, short: Boolean): String
 
 /**
  * A lookup of [all] in the app's language, for matching what someone types (settings search): read

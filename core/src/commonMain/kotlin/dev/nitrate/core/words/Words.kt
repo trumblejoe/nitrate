@@ -40,7 +40,7 @@ data class Clock(val hour: Int, val minute: Int)
 data class Weekday(val day: Int, val short: Boolean = false)
 
 /** A day ([epochDay]: days since 1 January 1970), written the platform's way for the user's language with its weekday: "Tuesday 12 October", and its year when that isn't this one. */
-data class DayDate(val epochDay: Long)
+data class DayDate(val epochDay: Long, val short: Boolean = false)
 
 /** Several [Words] one after another, with [separator] between them (by default " · "). */
 fun List<Words>.joined(separator: Words = words("words_dot")): Words =

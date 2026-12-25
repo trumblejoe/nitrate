@@ -102,7 +102,8 @@ public class BroadcastDatesTests
         var titles = new[] { T("2016-11-28"), T("2016-11-30"), T("2016-11-29"), T(null), T("2016-12-05") }.ToList();
         var parts = BroadcastDates.Place(titles, 2028);
         Assert.Equal(titles.Select(t => t.Id), parts.Select(p => p.Id));
-        Assert.Equal(parts[1].Day, parts[3].Day > parts[2].Day ? parts[1].Day : parts[3].Day);
+        // The undated one on the same night as the one before it, never earlier.
+        Assert.Equal(parts[2].Day, parts[3].Day);
         Assert.Null(parts[3].Aired);
         Assert.All(parts.Zip(parts.Skip(1)), p => Assert.True(p.Second.Day >= p.First.Day));
     }

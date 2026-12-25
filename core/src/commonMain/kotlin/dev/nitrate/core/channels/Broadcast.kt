@@ -60,6 +60,9 @@ object BroadcastWords {
     val watchWith = words("broadcast_watch_with")
     val edit = words("broadcast_edit")
 
+    /** Adding a channel to a group with other titles. */
+    val ownGroup = words("broadcast_own_group")
+
     /** "Start in 2027". */
     fun startsIn(year: Int) = words("broadcast_start_in", year)
     val earlier = words("broadcast_year_earlier")

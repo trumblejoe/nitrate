@@ -66,7 +66,11 @@ fun ChannelsScreen(
     admin: Boolean,
     onPlayQueue: (List<String>) -> Unit,
     onEdit: (channelId: String?) -> Unit,
+    /** Opens the page of a channel at broadcast pace: it has a place of its own for everyone, nothing to tune in to. */
+    onOpen: (channelId: String) -> Unit = {},
+    playlists: dev.nitrate.android.playlists.PlaylistPlaying? = null,
 ) {
+    val reader = dev.nitrate.android.playlists.followPauses(playlists)
     val vm = viewModel(key = "house-channels") { ChannelsViewModel(server) }
     val state by vm.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -81,7 +85,9 @@ fun ChannelsScreen(
         vm.refresh()
         onPauseOrDispose {}
     }
-    fun tuneIn(g: ChannelGuide) = scope.launch { vm.tune(g.channel)?.let(onPlayQueue) }
+    fun tuneIn(g: ChannelGuide) {
+        if (g.channel.isBroadcast) onOpen(g.channel.id) else scope.launch { vm.tune(g.channel)?.let(onPlayQueue) }
+    }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 32.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
@@ -124,7 +130,8 @@ fun ChannelsScreen(
                         focus = if (g == guides.first()) first else null,
                         onChannel = { tuneIn(g) },
                         onEdit = if (admin) ({ onEdit(g.channel.id) }) else null,
-                        onProgram = { p -> if (p.isOn(state.nowMs)) tuneIn(g) else chosen = g to p },
+                        offAir = reader.channelLine(g.channel.id)?.text(),
+                        onProgram = { p -> if (g.channel.isBroadcast || p.isOn(state.nowMs)) tuneIn(g) else chosen = g to p },
                     )
                 }
             }
@@ -181,6 +188,8 @@ private fun ChannelRow(
     focus: FocusRequester?,
     onChannel: () -> Unit,
     onEdit: (() -> Unit)?,
+    /** What an empty stretch says: a channel at broadcast pace, when its next title comes round. */
+    offAir: String?,
     onProgram: (ChannelProgram) -> Unit,
 ) {
     val programs = remember(guide) { Channels.asTvPrograms(guide) }
@@ -199,7 +208,7 @@ private fun ChannelRow(
         BoxWithConstraints(Modifier.padding(start = 8.dp).fillMaxSize()) {
             val total = maxWidth
             val cells = Guide.cells(programs, fromMs, toMs)
-            if (cells.isEmpty()) Text(stringResource(R.string.channels_screen_off_air), Modifier.align(Alignment.CenterStart), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (cells.isEmpty()) Text(offAir ?: stringResource(R.string.channels_screen_off_air), Modifier.align(Alignment.CenterStart), color = MaterialTheme.colorScheme.onSurfaceVariant)
             cells.forEach { cell ->
                 val program = guide.programs.first { it.startMs == cell.program.startMs }
                 val on = program.isOn(nowMs)

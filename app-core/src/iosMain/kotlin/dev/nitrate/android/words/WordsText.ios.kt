@@ -23,11 +23,11 @@ actual fun weekdayText(day: Int, short: Boolean): String {
     return names.getOrNull(day.mod(7)) as? String ?: ""
 }
 
-actual fun dateText(epochDay: Long): String {
+actual fun dateText(epochDay: Long, short: Boolean): String {
     // Noon UTC, written in UTC: the day itself wherever the device is.
     val date = NSDate.dateWithTimeIntervalSince1970(epochDay * 86_400.0 + 43_200.0)
     val utc = NSTimeZone.timeZoneForSecondsFromGMT(0)
     fun year(d: NSDate) = NSCalendar.currentCalendar.apply { timeZone = utc }.component(NSCalendarUnitYear, fromDate = d)
-    val template = if (year(date) == year(NSDate())) "EEEEdMMMM" else "EEEEdMMMMyyyy"
+    val template = (if (short) "EEEdMMM" else "EEEEdMMMM") + if (year(date) == year(NSDate())) "" else "yyyy"
     return NSDateFormatter().apply { timeZone = utc; setLocalizedDateFormatFromTemplate(template) }.stringFromDate(date)
 }

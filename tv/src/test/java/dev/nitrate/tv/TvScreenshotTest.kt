@@ -6745,6 +6745,49 @@ class TvScreenshotTest {
     })
     @Test fun playlistBreakDetails() = playlistBreak("-details", { press("ok"); settle(800) })
     @Test fun playlistBreakInTheList() = playlistBreak("-list", { repeat(4) { press("down"); settle(300) }; check(shows("1-week break")) { "in the list, after its title" } })
+    /** Presses a round button by the name it's read out as. */
+    private fun chooseIcon(name: String) = compose.onNode(androidx.compose.ui.test.hasClickAction() and (androidx.compose.ui.test.hasContentDescription(name) or androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription(name)))).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    private fun channelPage(name: String, startedDaysAgo: Int, watched: String?, server: dev.nitrate.testing.PlaylistsServer = dev.nitrate.testing.PlaylistsServer(), page: String = dev.nitrate.testing.PlaylistsServer.CHANNEL, act: () -> Unit) =
+        shoot("tv-channel-$name", server = server.apply { channelOn(startedDaysAgo) }, settleMs = 2_000, setup = { c ->
+            c.refreshAccount(); c.refreshCompanionForTests()
+            if (watched != null) c.playlists.markUpTo(dev.nitrate.testing.PlaylistsServer.CHANNEL, watched, true)
+        }, act = act) { c ->
+            WithMenu(c) { dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, page, onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists) }
+        }
+    /** A channel at broadcast pace: titles waiting are Continue's, with how many, and joining late can start from what's on now. */
+    @Test fun channelToCatchUpOn() = channelPage("catch-up", startedDaysAgo = 14, watched = null) {
+        check(shows("Continue") && shows("3 to catch up on") && !shows("Play from the start")) { "what's waiting" }
+        chooseIcon("3 to catch up on"); settle(800)
+        check(shows("Coming weeks") && shows("Start from what is on now") && shows("Night Reel S1:E4")) { "the coming weeks" }
+        choose("Start from what is on now"); settle(1_000)
+        check(shows("2 of 10 watched") && shows("Due tonight")) { "from what's on now" }
+    }
+    /** Nothing due: when the next one is stands in Continue's place, and it can still be watched ahead. */
+    @Test fun channelWaiting() = channelPage("waiting", startedDaysAgo = 1, watched = "reel1") {
+        check(shows("Next: ") && !shows("Continue")) { "when the next is" }
+        press("ok"); settle(800)
+        check(shows("Watch S1:E2 now")) { "and watching ahead" }
+    }
+    @Test fun followAtBroadcastPace() {
+        val server = dev.nitrate.testing.PlaylistsServer()
+        channelPage("follow", startedDaysAgo = 1, watched = null, server = server, page = "reel-all") {
+            chooseIcon("More"); settle(600)
+            choose("Follow at broadcast pace"); settle(1_200)
+            check(shows("Night Reel, as it aired") && shows("March 8")) { "the one there is, and a new one's dates" }
+        }
+        choose("Create channel"); settle(1_000)
+        check(server.saved.single().let { it.startYear != null && it.sources.single().id == "reel-all" }) { "made: ${server.saved}" }
+    }
+    /** Watched with others, a channel's dates are the group's schedule: one choice, already made. */
+    @Test fun channelWithAGroup() = shoot("tv-channel-group", settleMs = 1_500, server = dev.nitrate.testing.PlaylistsServer().apply { channelOn(1) }) { c ->
+        dev.nitrate.tv.ui.partners.GroupSetupDialog(c, dev.nitrate.core.partners.GroupSetup(step = dev.nitrate.core.partners.GroupSetup.Step.PACE).toggle(MediaItem(dev.nitrate.testing.PlaylistsServer.CHANNEL, "Night Reel, as it aired", ItemKind.PLAYLIST, isBroadcast = true))) {}
+    }
+    @Test fun channelsWithOneAtBroadcastPace() = shoot("tv-channels-broadcast", server = dev.nitrate.testing.PlaylistsServer().apply { channelOn(1) }, act = { check(shows("Next: ")) { "when its next title comes round" } }) { c ->
+        dev.nitrate.tv.ui.channels.ChannelsScreen(c.server, admin = true, onPlayQueue = {}, onEdit = {}, playlists = c.playlists)
+    }
+    @Test fun channelEditorBroadcast() = shoot("tv-channel-editor-broadcast", settleMs = 2_000, server = dev.nitrate.testing.PlaylistsServer().apply { channelOn(1) }, act = {
+        check(shows("Start in 2026") && shows("March 8")) { "just what it follows and its start" }
+    }) { c -> dev.nitrate.tv.ui.channels.ChannelEditorScreen(c.server, dev.nitrate.testing.PlaylistsServer.CHANNEL, c) {} }
     private fun groupBreak(name: String, finish: dev.nitrate.core.partners.GroupFinish, act: (dev.nitrate.testing.PlaylistsServer) -> Unit) {
         val server = dev.nitrate.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10"); groupOn("booth-timeline", listOf("saga12", "saga11", "saga10"), finish) }
         shoot("tv-playlist-group-break$name", server = server, settleMs = 2_000, setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }, act = { act(server) }) { c ->

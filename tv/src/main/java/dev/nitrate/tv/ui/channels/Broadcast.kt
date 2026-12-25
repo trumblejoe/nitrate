@@ -1,0 +1,143 @@
+package dev.nitrate.tv.ui.channels
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ListItem
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import dev.nitrate.android.AppContainer
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.string
+import dev.nitrate.android.words.text
+import dev.nitrate.core.channels.BroadcastChannel
+import dev.nitrate.core.channels.BroadcastPace
+import dev.nitrate.core.channels.BroadcastPreview
+import dev.nitrate.core.channels.BroadcastWords
+import dev.nitrate.core.channels.ChannelSource
+import dev.nitrate.core.channels.Channels
+import dev.nitrate.core.channels.HouseChannel
+import dev.nitrate.core.channels.SourceKind
+import dev.nitrate.core.effects.Day
+import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.words.DayDate
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.tv.ui.lists.TakeFocus
+import dev.nitrate.tv.ui.lists.TvDialog
+import dev.nitrate.tv.ui.theme.Button
+import dev.nitrate.tv.ui.theme.OutlinedButton
+import kotlinx.coroutines.launch
+
+/**
+ * A broadcast channel's coming weeks, opened from the line saying where the user is: what comes round
+ * each day, watching the next one ahead of its day, and, joining late, starting from what's on now.
+ */
+@Composable
+internal fun BroadcastDialog(pace: BroadcastPace, today: Long, onWatchNow: ((MediaItem) -> Unit)?, onJoinNow: ((MediaItem) -> Unit)?, onDismiss: () -> Unit) {
+    val first = remember { FocusRequester() }
+    TvDialog(onDismiss, width = 640) {
+        Text(BroadcastWords.coming.text(), style = MaterialTheme.typography.headlineSmall)
+        Text(pace.line.text(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        pace.coming.forEach { d ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text((if (d.day == today) BroadcastWords.today else Words("", listOf(DayDate(d.day, short = true)))).text(), Modifier.width(190.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(d.items.joinToString(", ") { BroadcastWords.title(it) }, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        val join = pace.joinAfter
+        if (join != null && onJoinNow != null) ListItem(
+            selected = false, onClick = { onJoinNow(join) }, headlineContent = { Text(BroadcastWords.joinNow.text()) }, supportingContent = { Text(BroadcastWords.joinNote.text()) },
+        )
+        val next = pace.next
+        if (next != null && onWatchNow != null && !pace.isDue) ListItem(selected = false, onClick = { onWatchNow(next) }, headlineContent = { Text(BroadcastWords.watchNow(next).text()) })
+        OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(androidx.compose.ui.res.stringResource(dev.nitrate.tv.R.string.close)) }
+        TakeFocus(first)
+    }
+}
+
+/** A start year and what it gives: earlier or later, the first day and the last (or that it doesn't suit). */
+@Composable
+internal fun StartYear(container: AppContainer?, source: ChannelSource?, year: Int, onYear: (Int) -> Unit, onSuits: (Boolean) -> Unit, first: Modifier = Modifier) {
+    var preview by remember(source?.id) { mutableStateOf<BroadcastPreview?>(null) }
+    LaunchedEffect(source?.id, year) {
+        // A few presses in a row ask once.
+        kotlinx.coroutines.delay(250)
+        preview = if (source == null || container == null) null else runCatching { container.server.broadcastPreview(source, year) }.getOrNull()
+        onSuits(preview?.suits == true)
+    }
+    val years = BroadcastChannel.years(Day.fromEpochDay(container?.playlists?.today() ?: 0).year)
+    val earlier = BroadcastWords.earlier.text()
+    val later = BroadcastWords.later.text()
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(onClick = { if (year > years.first) onYear(year - 1) }, modifier = first.semantics { contentDescription = earlier }) { Text("−") }
+        Text(BroadcastWords.startsIn(year).text(), style = MaterialTheme.typography.titleMedium)
+        OutlinedButton(onClick = { if (year < years.last) onYear(year + 1) }, modifier = Modifier.semantics { contentDescription = later }) { Text("+") }
+    }
+    preview?.let { p ->
+        if (!p.suits) Text(BroadcastWords.notSuited.text(), color = MaterialTheme.colorScheme.error)
+        else BroadcastWords.dates(p)?.let { Text(it.text(), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+/**
+ * "Follow at broadcast pace" on a playlist's page: the channels already made from it to open, and, for
+ * administrators ([canMake]), a new one with its start year. The playlist itself stays as it is.
+ */
+@Composable
+internal fun FollowBroadcastDialog(container: AppContainer, playlist: MediaItem, channels: List<HouseChannel>, canMake: Boolean, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val first = remember { FocusRequester() }
+    var year by remember { mutableIntStateOf(Day.fromEpochDay(container.playlists.today()).year) }
+    var suits by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val source = remember(playlist.id) { ChannelSource(SourceKind.PLAYLIST, playlist.id, playlist.name) }
+    fun make() {
+        if (busy || !suits) return
+        busy = true
+        scope.launch {
+            runCatching {
+                val all = container.server.houseChannels()
+                container.server.saveChannel(HouseChannel(name = playlist.name, number = Channels.nextNumber(all), sources = listOf(source), startYear = year))
+                    .also { container.playlists.channelsChanged(it.id) }
+            }.onSuccess { onOpen(it.id) }.onFailure { error = it.said() ?: words("action_did_not_work").string() }
+            busy = false
+        }
+    }
+    TvDialog(onDismiss, width = 640) {
+        Text(BroadcastWords.follow.text(), style = MaterialTheme.typography.headlineSmall)
+        Text(BroadcastWords.about.text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        channels.forEachIndexed { i, c ->
+            ListItem(
+                selected = false, onClick = { onOpen(c.id) }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                headlineContent = { Text(c.name) }, supportingContent = c.startYear?.let { y -> { Text(BroadcastWords.startsIn(y).text()) } },
+            )
+        }
+        if (canMake) {
+            if (channels.isNotEmpty()) Text(BroadcastWords.newChannel.text(), style = MaterialTheme.typography.titleMedium)
+            StartYear(container, source, year, { year = it }, { suits = it }, if (channels.isEmpty()) Modifier.focusRequester(first) else Modifier)
+            // Kept focusable while it can't be pressed, so focus never falls out of the dialog.
+            Button(onClick = ::make) { Text(BroadcastWords.create.text()) }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        TakeFocus(first)
+    }
+}

@@ -295,6 +295,9 @@
     <string name="channels_edit_title">Edit channel</string>
     <string name="channels_name">Channel name</string>
     <string name="channels_number">Channel %1$d</string>
+    <string name="channels_kind_ordinary">Always on</string>
+    <string name="channels_kind_broadcast">At broadcast pace</string>
+    <string name="channels_section_follows">Playlist or show to follow</string>
     <string name="channels_section_lineup">Lineup</string>
     <string name="channels_section_turns">Taking turns</string>
     <string name="channels_section_start">Programmes start</string>

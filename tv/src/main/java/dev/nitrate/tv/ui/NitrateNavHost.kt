@@ -270,6 +270,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 header = header,
                 pinning = pinning,
                 focusOn = at,
+                onOpenChannel = { id -> nav.navigate(PlaylistRoute(id)) },
+                onEditChannel = { id -> nav.navigate(ChannelEditorRoute(id)) },
                 onContinue = { pl, next, rest ->
                     scope.launch {
                         // Played through as a queue: each one a sitting of the playlist.
@@ -668,6 +670,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     admin = account?.isAdmin == true,
                     onPlayQueue = { ids -> nav.playQueue(ids) },
                     onEdit = { id -> nav.navigate(ChannelEditorRoute(id.orEmpty())) },
+                    onOpen = { id -> nav.navigate(PlaylistRoute(id)) },
+                    playlists = container.playlists,
                 )
             }
         }
@@ -678,7 +682,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         }
         composable<ChannelEditorRoute> { entry ->
             val id = entry.toRoute<ChannelEditorRoute>().channelId.ifEmpty { null }
-            dev.nitrate.tv.ui.channels.ChannelEditorScreen(container.server, id) { nav.popBackStack() }
+            dev.nitrate.tv.ui.channels.ChannelEditorScreen(container.server, id, container) { nav.popBackStack() }
         }
         composable<PluginsRoute> { PluginsScreen(container.plugins, TV_PLUGIN_UI, pluginContext) }
         composable<PluginScreenRoute> { entry ->

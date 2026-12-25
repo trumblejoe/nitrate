@@ -379,6 +379,9 @@ data class GroupSchedule(
         /** What Separate and Sequential mean, and when a playlist is better. */
         val ORDER_NOTE = words("partners_order_note")
 
+        /** What following a channel's own dates means, in place of the pickers. */
+        val BROADCAST_NOTE = words("partners_broadcast_note")
+
         /** The days of the week, Sunday first (0), for the weekly pickers. */
         val DAYS = (0..6).map { Weekday(it) }
 

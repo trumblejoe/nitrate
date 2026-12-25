@@ -381,6 +381,12 @@ fun PacePicker(schedule: dev.nitrate.core.partners.GroupSchedule, titles: List<d
     val g = dev.nitrate.core.partners.GroupSchedule
     @Composable fun label(text: String) = Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
     label(stringResource(Res.string.watch_partners_release_schedule))
+    // A channel at broadcast pace has its own dates: the one choice, already made.
+    if (schedule.isBroadcast) {
+        Text(schedule.paceLabel.text(), style = MaterialTheme.typography.titleMedium)
+        Text(g.BROADCAST_NOTE.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         g.CADENCES.forEach { (id, name) -> FilterChip(g.pickerCadence(schedule.cadence) == id, { onChange(schedule.picked(id)) }, label = { Text(name.text()) }) }
     }
@@ -1069,6 +1075,7 @@ fun AddTitlesPage(actions: AppActions, group: dev.nitrate.core.partners.WatchGro
             TitlePicker(actions, { id -> picked.any { it.id == id } || group.holds(id) }, picked.map { it.name }) { s ->
                 if (!group.holds(s.id)) picked = if (picked.any { it.id == s.id }) picked.filter { it.id != s.id } else picked + s
             }
+            if (picked.any { it.isBroadcast }) Text(dev.nitrate.core.channels.BroadcastWords.ownGroup.text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {

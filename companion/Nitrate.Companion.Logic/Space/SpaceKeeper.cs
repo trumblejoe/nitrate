@@ -45,6 +45,7 @@ public class SpaceKeeper
     private readonly PartnerHub _partners;
     private readonly PlaylistRecordBook _playlists;
     private readonly PeopleRecords _records;
+    private readonly Channels.ChannelHub _channels;
     private readonly ILogger<SpaceKeeper> _log;
 
     /// <summary>Initializes a new instance of the <see cref="SpaceKeeper"/> class.</summary>
@@ -57,6 +58,7 @@ public class SpaceKeeper
         PartnerHub partners,
         PlaylistRecordBook playlists,
         PeopleRecords records,
+        Channels.ChannelHub channels,
         ILogger<SpaceKeeper> log)
     {
         _library = library;
@@ -67,6 +69,7 @@ public class SpaceKeeper
         _partners = partners;
         _playlists = playlists;
         _records = records;
+        _channels = channels;
         _log = log;
     }
 
@@ -213,6 +216,9 @@ public class SpaceKeeper
         watches.AddRange(groups.Watched.Select(w => new SpaceWatch(w.ItemId, w.At?.ToUnixTimeMilliseconds(), w.Member)));
         held.UnionWith(groups.Resuming);
         held.UnionWith(groups.Titles);
+
+        // A show a channel follows at broadcast pace comes round for years.
+        held.UnionWith(_channels.List(Guid.Empty, admin: true).Where(c => c.StartYear is not null).SelectMany(c => c.Sources).Select(s => s.Id));
 
         // Whatever is on a playlist (an episode there keeps its show), and what a group's collection holds.
         var lists = _library.GetItemList(new InternalItemsQuery { IncludeItemTypes = new[] { BaseItemKind.Playlist }, Recursive = true }).OfType<Folder>()

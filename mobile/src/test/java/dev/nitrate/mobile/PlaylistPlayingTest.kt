@@ -80,6 +80,34 @@ class PlaylistPlayingTest {
         following.cancel()
     }
 
+    /** A channel at broadcast pace: on Home once something is due, playback stops at a title not out yet, and its record is its own. */
+    @Test
+    fun aChannelIsOnHomeWhenSomethingIsDueAndStopsAtItsNextDate() = runBlocking {
+        var clock = now
+        val first = now / day
+        val source = dev.nitrate.core.channels.ChannelSource(dev.nitrate.core.channels.SourceKind.PLAYLIST, "p1", "Playlist 1")
+        val dated = object : MediaServer by server {
+            override suspend fun broadcastChannels() = listOf(dev.nitrate.core.channels.BroadcastChannel(
+                dev.nitrate.core.channels.HouseChannel("ch", "Reel, as it aired", 4, listOf(source), startYear = 2027),
+                (1..4).map { dev.nitrate.core.channels.BroadcastPart("s1e$it", first + (it - 1) * 7) },
+            ))
+            override suspend fun playlistItems(playlistId: String) = if (playlistId == "ch") (1..4).map { episode(1, it, null) } else server.playlistItems(playlistId)
+        }
+        val playing = PlaylistPlaying(dated, null, nowMs = { clock })
+        assertEquals("on its first night", listOf("ch" to "s1e1"), playing.continueRow()!!.items.map { it.playlistId to it.id })
+        playing.startedFrom("ch", "s1e1")
+        assertEquals("the next is a week off", null, playing.contextOf(episode(1, 1, null))!!.next)
+        playing.markUpTo("ch", "s1e1", true)
+        playing.stoppedOffline("ch", "s1e1", 1_200_000, 1_200_000, played = true)
+        assertEquals("nothing due", null, playing.continueRow())
+        clock = now + 14 * day
+        assertEquals("two waiting: the earlier first", "s1e2", playing.continueRow()!!.items.single().id)
+        playing.startedFrom("ch", "s1e2")
+        assertEquals("caught up in order", "s1e3", playing.contextOf(episode(1, 2, null))!!.next?.id)
+        // The playlist's own place didn't move.
+        assertTrue(playing.entries("p1").none { it.user.played })
+    }
+
     /** A week off after S1 E3: playback stops there, Home leaves the playlist out until it's over, and marking it watched passes it. */
     @Test
     fun aBreakStopsPlaybackAndKeepsThePlaylistOffHomeUntilItIsOver() = runBlocking {

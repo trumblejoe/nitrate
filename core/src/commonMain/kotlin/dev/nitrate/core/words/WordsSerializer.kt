@@ -27,7 +27,7 @@ import kotlinx.serialization.json.put
 /**
  * [Words] kept as JSON (in stored results and reports): `{"k": key, "a": [args], "n": count, "o": otherwise}`, an
  * argument a string or number as it is, more words as `{"w": …}`, a [Clock] as `{"clock": [h, m]}`,
- * a [Weekday] as `{"day": d, "short": true}` and a [DayDate] as `{"date": n}`; a plain string reads as [Words.plain]. JSON only.
+ * a [Weekday] as `{"day": d, "short": true}` and a [DayDate] as `{"date": n, "short": true}`; a plain string reads as [Words.plain]. JSON only.
  */
 object WordsSerializer : KSerializer<Words> {
     override val descriptor: SerialDescriptor = SerialDescriptor("dev.nitrate.core.words.Words", JsonObject.serializer().descriptor)
@@ -65,7 +65,7 @@ object WordsSerializer : KSerializer<Words> {
         is Words -> buildJsonObject { put("w", toJson(a)) }
         is Clock -> buildJsonObject { put("clock", JsonArray(listOf(JsonPrimitive(a.hour), JsonPrimitive(a.minute)))) }
         is Weekday -> buildJsonObject { put("day", a.day); if (a.short) put("short", true) }
-        is DayDate -> buildJsonObject { put("date", a.epochDay) }
+        is DayDate -> buildJsonObject { put("date", a.epochDay); if (a.short) put("short", true) }
         is Number -> JsonPrimitive(a)
         is Boolean -> JsonPrimitive(a)
         else -> JsonPrimitive(a.toString())
@@ -76,7 +76,7 @@ object WordsSerializer : KSerializer<Words> {
             "w" in e -> fromJson(e.getValue("w").jsonObject)
             "clock" in e -> e.getValue("clock").jsonArray.let { Clock(it[0].jsonPrimitive.int, it[1].jsonPrimitive.int) }
             "day" in e -> Weekday(e.getValue("day").jsonPrimitive.int, e["short"]?.jsonPrimitive?.booleanOrNull == true)
-            "date" in e -> DayDate(e.getValue("date").jsonPrimitive.long)
+            "date" in e -> DayDate(e.getValue("date").jsonPrimitive.long, e["short"]?.jsonPrimitive?.booleanOrNull == true)
             else -> e.toString()
         }
         is JsonPrimitive -> when {

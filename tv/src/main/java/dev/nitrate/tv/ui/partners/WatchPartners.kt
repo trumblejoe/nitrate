@@ -282,6 +282,12 @@ fun PacePicker(
     val g = dev.nitrate.core.partners.GroupSchedule
     val row = Arrangement.spacedBy(8.dp)
     Text(stringResource(R.string.watch_partners_release_schedule), style = MaterialTheme.typography.titleSmall)
+    // A channel at broadcast pace has its own dates: the one choice, already made.
+    if (schedule.isBroadcast) {
+        FilterChip(true, {}, first) { Text(schedule.paceLabel.text()) }
+        Text(g.BROADCAST_NOTE.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
     FlowRow(horizontalArrangement = row, verticalArrangement = row) {
         g.CADENCES.forEachIndexed { i, (id, name) -> FilterChip(g.pickerCadence(schedule.cadence) == id, { onChange(schedule.picked(id)) }, if (i == 0) first else Modifier) { Text(name.text()) } }
     }
@@ -1037,6 +1043,7 @@ fun AddTitlesDialog(container: AppContainer, group: dev.nitrate.core.partners.Wa
             { s -> if (!group.holds(s.id)) picked = if (picked.any { it.id == s.id }) picked.filter { it.id != s.id } else picked + s },
             Modifier.focusRequester(focus),
         )
+        if (picked.any { it.isBroadcast }) Text(dev.nitrate.core.channels.BroadcastWords.ownGroup.text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = { scope.launch { val e = container.addGroupTitles(group.id, picked); if (e != null) error = e else onDismiss() } }, enabled = picked.isNotEmpty()) { Text(stringResource(R.string.watch_partners_add)) }

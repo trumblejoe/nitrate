@@ -1888,6 +1888,55 @@ class ScreenshotTest {
             compose.onAllNodesWithText("1-week break").onFirst().performClick(); settle(600)
         }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "booth-timeline") }
     }
+    private fun channelPage(name: String, startedDaysAgo: Int, watched: String?, server: dev.nitrate.testing.PlaylistsServer = dev.nitrate.testing.PlaylistsServer(), page: String = dev.nitrate.testing.PlaylistsServer.CHANNEL, act: () -> Unit) =
+        shoot("phone-channel-$name", server = server.apply { channelOn(startedDaysAgo) }, setup = { c ->
+            c.refreshAccount(); c.refreshCompanionForTests()
+            if (watched != null) c.playlists.markUpTo(dev.nitrate.testing.PlaylistsServer.CHANNEL, watched, true)
+        }, act = act) { dev.nitrate.mobile.ui.PlaylistScreen(it, page) }
+    /** A channel at broadcast pace: titles waiting are Continue's, with how many, and joining late can start from what's on now. */
+    @Test fun channelToCatchUpOn() = channelPage("catch-up", startedDaysAgo = 14, watched = null) {
+        check(saysAny("Continue") && saysAny("3 to catch up on") && !saysAny("Play from the start")) { "what's waiting" }
+        compose.onAllNodesWithText("3 to catch up on").onFirst().performClick(); settle(800)
+        check(saysAny("Coming weeks") && saysAny("Start from what is on now") && saysAny("Night Reel S1:E4")) { "the coming weeks" }
+        compose.onAllNodesWithText("Start from what is on now").onFirst().performClick(); settle(1_000)
+        check(saysAny("2 of 10 watched") && saysAny("Due tonight")) { "from what's on now" }
+    }
+    /** Nothing due: when the next one is stands in Continue's place, and it can still be watched ahead. */
+    @Test fun channelWaiting() = channelPage("waiting", startedDaysAgo = 1, watched = "reel1") {
+        check(saysAny("Next: ") && !saysAny("Continue")) { "when the next is" }
+        compose.onAllNodesWithText("Next: ", substring = true).onFirst().performClick(); settle(800)
+        check(saysAny("Watch S1:E2 now")) { "and watching ahead" }
+    }
+    /** Nothing on a channel's page edits the playlist it follows; it can be watched as a group. */
+    @Test fun channelMore() = channelPage("more", startedDaysAgo = 1, watched = "reel1") {
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performClick(); settle(600)
+        check(saysAny("Watch with a group") && saysAny("Edit this channel") && !saysAny("Rename") && !saysAny("Delete")) { "its own choices" }
+        compose.onAllNodesWithText("Watch with a group").onFirst().performClick(); settle(800)
+    }
+    /** From a playlist's page: a channel already made from it, or a new one with its start year. */
+    @Test fun followAtBroadcastPace() {
+        val server = dev.nitrate.testing.PlaylistsServer()
+        channelPage("follow", startedDaysAgo = 1, watched = null, server = server, page = "reel-all") {
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performClick(); settle(600)
+            compose.onAllNodesWithText("Follow at broadcast pace").onFirst().performClick(); settle(1_200)
+            check(saysAny("Night Reel, as it aired") && saysAny("March 8")) { "the one there is, and a new one's dates" }
+        }
+        compose.onAllNodesWithText("Create channel").onFirst().performClick(); settle(1_000)
+        check(server.saved.single().let { it.startYear != null && it.sources.single().id == "reel-all" }) { "made: ${server.saved}" }
+    }
+    /** One in story order has no broadcast dates to follow: said so, and nothing to press. */
+    @Test fun followAtBroadcastPaceRefused() = channelPage("refused", startedDaysAgo = 1, watched = null, page = "booth-timeline") {
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performClick(); settle(600)
+        compose.onAllNodesWithText("Follow at broadcast pace").onFirst().performClick(); settle(1_200)
+        check(saysAny("This is not in release order")) { "why not" }
+    }
+    @Test fun channelsWithOneAtBroadcastPace() = shoot("phone-channels-broadcast", server = dev.nitrate.testing.PlaylistsServer().apply { channelOn(1) }, setup = { c -> c.refreshAccount(); c.refreshCompanionForTests() }, act = {
+        check(saysAny("Next: ")) { "when its next title comes round" }
+    }) { dev.nitrate.mobile.ui.ChannelsScreen(it) }
+    @Test fun channelEditorBroadcast() = shoot("phone-channel-editor-broadcast", server = dev.nitrate.testing.PlaylistsServer().apply { channelOn(1) }, setup = { c -> c.refreshAccount(); c.refreshCompanionForTests() }, act = {
+        settle(1_200)
+        check(saysAny("Start in 2026") && saysAny("March 8") && !saysAny("Taking turns")) { "just what it follows and its start" }
+    }) { dev.nitrate.mobile.ui.ChannelEditorScreen(it, dev.nitrate.testing.PlaylistsServer.CHANNEL) }
     /** A group's playlist: the break counts from when the last of them finished, and marked watched it's passed for all of them. */
     @Test fun playlistGroupBreak() {
         val server = dev.nitrate.testing.PlaylistsServer().apply {

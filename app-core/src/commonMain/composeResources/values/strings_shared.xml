@@ -37,6 +37,7 @@
     <string name="partners_pace_label_monthly">Monthly on day %1$d, %2$s</string>
     <string name="partners_pace_label_binge">Binge</string>
     <string name="partners_pace_at_a_time">%1$d at a time</string>
+    <string name="partners_broadcast_note">Each title opens on its own day on the channel. The group keeps its own record of it.</string>
     <string name="partners_pace_label_broadcast">Broadcast pace</string>
     <string name="partners_terms_pace">Pace: %1$s</string>
     <string name="partners_terms_first_locked">The first part opens on the first release</string>
@@ -4019,6 +4020,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="broadcast_join_now">Start from what is on now</string>
     <string name="broadcast_join_note">Earlier titles are marked as watched on this channel only.</string>
     <string name="broadcast_watch_with">Watch with a group</string>
+    <string name="broadcast_own_group">The channel becomes a group of its own with the same people.</string>
     <string name="broadcast_edit">Edit this channel</string>
     <string name="broadcast_start_in">Start in %1$d</string>
     <string name="broadcast_year_earlier">A year earlier</string>
