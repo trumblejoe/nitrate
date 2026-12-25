@@ -106,7 +106,6 @@ import dev.nitrate.core.model.MediaKind
 import dev.nitrate.core.model.PlayMethod
 import dev.nitrate.core.model.SubtitleDelivery
 
-private const val CONTROLS_TIMEOUT_MS = 5_000L
 
 
 private enum class Panel { NONE, AUDIO, SUBTITLES, INFO, MORE, FIX, GROUP, CHAT }
@@ -375,7 +374,7 @@ fun PlayerScreen(
     }
 
     var controlsVisible by remember { mutableStateOf(true) }
-    var lastInput by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val controlsTimer = remember { ControlsTimer() }
     var panel by remember { mutableStateOf(Panel.NONE) }
     val panelNow = androidx.compose.runtime.rememberUpdatedState(panel)
     // Left open as the player moved on: open again for the next one (this run only).
@@ -417,7 +416,7 @@ fun PlayerScreen(
     }
 
     fun touch() {
-        lastInput = System.currentTimeMillis()
+        controlsTimer.touched()
         controlsVisible = true
     }
 
@@ -442,7 +441,7 @@ fun PlayerScreen(
             position = player.currentPosition
             duration = player.duration.coerceAtLeast(0L)
             playing = player.isPlaying
-            if (controlsVisible && playing && panel == Panel.NONE && person == null && System.currentTimeMillis() - lastInput > CONTROLS_TIMEOUT_MS) {
+            if (controlsTimer.over(listOpen = panel != Panel.NONE || person != null) && controlsVisible && playing) {
                 controlsVisible = false
                 // Only take focus from the controls themselves (not a banner, Up Next or a side panel).
                 if (controlsHaveFocus) runCatching { rootFocus.requestFocus() }
