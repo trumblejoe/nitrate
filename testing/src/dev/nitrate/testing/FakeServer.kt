@@ -520,6 +520,7 @@ class FakeServer : MediaServer {
     override suspend fun recentEpisodes(limit: Int) = recent
     override suspend fun followedSeries() = setOf("series-1")
     override suspend fun watchedSeries() = setOf("series-1")
+    override suspend fun switchAccount(key: String) = SessionState.VALID
     override suspend fun savedAccounts() = listOf(
         dev.nitrate.core.model.SavedAccount("home|joe", "http://192.168.1.20:8096", "Home", "user-1", "Joe", null),
         dev.nitrate.core.model.SavedAccount("home|sam", "http://192.168.1.20:8096", "Home", "user-2", "Sam", null),
@@ -938,6 +939,21 @@ class FakeServer : MediaServer {
             ),
         )
     }
+    /** Devices trusted to sign back in; one of them waiting for approval. */
+    var trusted = listOf(
+        dev.nitrate.core.account.TrustedDevice("u3", "mom", "tv-9", "Family room TV", "Nitrate TV", auto = false, canAuto = true, askedAtMs = System.currentTimeMillis() - 12 * 60_000),
+        dev.nitrate.core.account.TrustedDevice("u2", "sam", "tv-2", "Bedroom TV", "Nitrate TV", auto = true, canAuto = true, returnedAtMs = System.currentTimeMillis() - 26 * 3_600_000, returnedAlone = true, returns = 2),
+        dev.nitrate.core.account.TrustedDevice("u1", "joe", "tv-1", "Living room", "Nitrate TV", auto = false, canAuto = false),
+    )
+    override suspend fun trustedDevices() = trusted
+
+    /** What each try at coming back finds, in turn (the last one stays). */
+    val comeBacks = ArrayDeque(listOf(dev.nitrate.core.account.ComeBack.WAITING))
+    override suspend fun comeBack(key: String) = if (comeBacks.size > 1) comeBacks.removeFirst() else comeBacks.first()
+    override suspend fun setTrustedAuto(userId: String, deviceId: String, on: Boolean) { trusted = trusted.map { if (it.key == "$userId|$deviceId") it.copy(auto = on) else it } }
+    override suspend fun approveTrusted(userId: String, deviceId: String) { trusted = trusted.map { if (it.key == "$userId|$deviceId") it.copy(approved = true) else it } }
+    override suspend fun removeTrusted(userId: String, deviceId: String) { trusted = trusted.filter { it.key != "$userId|$deviceId" } }
+
     override suspend fun householdDevices(): List<dev.nitrate.core.playback.HouseholdDevice> {
         val avatar = dev.nitrate.core.playback.SummaryTitle("m1", "Northern Lights (2021)", dev.nitrate.core.words.Words.plain("Picture converted by the server"), dev.nitrate.core.words.Words.plain("Dolby Vision is tone-mapped to SDR by the server: the display doesn't report Dolby Vision"))
         val reel = dev.nitrate.core.playback.SummaryTitle("m5", "Old Reel (1987)", dev.nitrate.core.words.Words.plain("Picture converted by the server"), dev.nitrate.core.words.Words.plain("MPEG-4 video isn't something this device decodes"))

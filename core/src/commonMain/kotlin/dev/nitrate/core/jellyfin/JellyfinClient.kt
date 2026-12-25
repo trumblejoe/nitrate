@@ -142,6 +142,8 @@ class JellyfinClient(
     internal val textCache: dev.nitrate.core.cache.TextCache? = null,
     /** Every request made, for the query analyzer. */
     override val queryLog: dev.nitrate.core.diagnostics.QueryLog = dev.nitrate.core.diagnostics.QueryLog(),
+    /** This device's own keys, for coming back after losing its sign-in; null where the platform keeps none. */
+    deviceKeys: dev.nitrate.core.account.DeviceKeys? = null,
 ) : MediaServer {
     /** The device's time zone, ms east of UTC (set by the app): which day is today, for what's coming up. */
     var utcOffsetMs: () -> Long = { 0L }
@@ -232,6 +234,7 @@ class JellyfinClient(
             }.joinToString("/")
             val params = request.url.parameters.build().entries().associate { it.key to it.value.joinToString(",") }
             // Long polls wait on purpose: not costs.
+            val sentAuth = request.headers[HttpHeaders.Authorization]
             val counted = params.keys.none { it.equals("waitMs", ignoreCase = true) }
             fun record(outcome: dev.nitrate.core.diagnostics.QueryOutcome, status: Int?, bytes: Long?, error: String? = null) {
                 if (!counted) return
@@ -255,12 +258,14 @@ class JellyfinClient(
             } catch (e: Throwable) {
                 // Refused: the server's status (the response check throws before it's returned here); else why nothing came back.
                 val refused = (e as? io.ktor.client.plugins.ResponseException)?.response?.status?.value
+                if (refused == 401) noticeRefused(sentAuth)
                 record(dev.nitrate.core.diagnostics.QueryOutcome.FAILED, refused, null, if (refused == null) (e::class.simpleName ?: "error") + (e.message?.let { ": " + it.take(80) } ?: "") else null)
                 throw e
             }
             val status = call.response.status.value
             val bytes = if (counted) runCatching { call.response.readRawBytes().size.toLong() }.getOrNull() else null
             record(if (status < 400) dev.nitrate.core.diagnostics.QueryOutcome.FETCHED else dev.nitrate.core.diagnostics.QueryOutcome.FAILED, status, bytes)
+            if (status == 401) noticeRefused(sentAuth)
             // Something sent: lists whose titles depend on watch state go now; the server's
             // UserDataChanged then fixes the marks in the rest.
             if (method != "GET" && status < 400) {
@@ -541,6 +546,7 @@ class JellyfinClient(
         val session = sessionStorage.all().firstOrNull { it.key == key } ?: return
         sessionStorage.remove(key)
         forgetRemembered(key)
+        trusted?.forget(session, session.serverUrl)
         // Revoke its token so the server's device list stays tidy; fine if the server is away.
         runCatching {
             http.post("${session.serverUrl.trimEnd('/')}/Sessions/Logout") {
@@ -553,8 +559,9 @@ class JellyfinClient(
         get("Users", "Me")
         SessionState.VALID
     } catch (e: ClientRequestException) {
-        // The server answered: the token was revoked or the user removed.
-        if (e.response.status.value == 401 || e.response.status.value == 403) SessionState.EXPIRED else SessionState.UNREACHABLE
+        // The server answered: the token was revoked or the user removed. Only a 401 says so: a 403 comes
+        // with a good sign-in (an access schedule, no remote access, a proxy in between), and passes.
+        if (e.response.status.value == 401) SessionState.EXPIRED else SessionState.UNREACHABLE
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -658,6 +665,26 @@ class JellyfinClient(
     private fun token(value: String) {
         token = value
     }
+
+    // ---- Trusted devices (Nitrate Companion) ----
+
+    private val trusted = deviceKeys?.let { JellyfinTrusted(this, identity, sessionStorage, it) }
+    // An administrator's own device may keep no keys.
+    private val trustedAdmin by lazy { trusted ?: JellyfinTrusted(this, identity, sessionStorage, NoDeviceKeys) }
+
+    override var refusedListener: (() -> Unit)? = null
+
+    /** A request answered with 401: news only when it was sent with the open account's own sign-in. */
+    private fun noticeRefused(sentAuth: String?) {
+        if (token != null && sentAuth == authHeader(token)) refusedListener?.invoke()
+    }
+
+    override suspend fun trustThisDevice() { trusted?.trust() }
+    override suspend fun comeBack(key: String) = trustedAdmin.comeBack(key)
+    override suspend fun trustedDevices() = if (companionHas(dev.nitrate.core.account.TrustedDevice.FEATURE)) trustedAdmin.all() else emptyList()
+    override suspend fun setTrustedAuto(userId: String, deviceId: String, on: Boolean) = trustedAdmin.setAuto(userId, deviceId, on)
+    override suspend fun approveTrusted(userId: String, deviceId: String) = trustedAdmin.approve(userId, deviceId)
+    override suspend fun removeTrusted(userId: String, deviceId: String) = trustedAdmin.remove(userId, deviceId)
 
     // ---- Live TV ----
 
@@ -854,7 +881,10 @@ class JellyfinClient(
         val accessToken = (result.accessToken ?: throw WordsException(words("signin_no_token")))
         val user = (result.user ?: throw WordsException(words("signin_no_user")))
         val serverName = runCatching { get("System", "Info", "Public").decode<PublicSystemInfoDto>().serverName }.getOrNull().orEmpty()
-        val session = StoredSession(base(), accessToken, normalizeId(user.id), user.name.orEmpty(), serverName, user.primaryImageTag)
+        val fresh = StoredSession(base(), accessToken, normalizeId(user.id), user.name.orEmpty(), serverName, user.primaryImageTag)
+        // Signing in again (or as someone else on the same server) keeps the server's addresses: home, VPN and away.
+        val known = sessionStorage.all().let { all -> all.firstOrNull { it.key == fresh.key } ?: all.firstOrNull { it.sameServer(fresh) } }
+        val session = if (known == null) fresh else fresh.copy(localUrl = known.localUrl, vpnUrl = known.vpnUrl, remoteUrl = known.remoteUrl, serverId = known.serverId, primary = known.primary)
         use(session)
         sessionStorage.save(session)
     }
@@ -869,6 +899,7 @@ class JellyfinClient(
 
     override suspend fun logout() {
         accountKey?.let { forgetRemembered(it) }
+        current?.takeIf { it.key == accountKey }?.let { trusted?.forget(it, baseUrl ?: it.serverUrl) }
         runCatching { post<Unit>("Sessions", "Logout") }
         sessionStorage.clear()
         token = null
@@ -1785,7 +1816,7 @@ class JellyfinClient(
 
     override fun fileUrl(itemId: String): String = url("Items", itemId, "Download")
 
-    private fun authHeader(token: String?): String = buildString {
+    internal fun authHeader(token: String?): String = buildString {
         fun param(name: String, value: String) = append(name).append("=\"").append(value.encodeURLParameter()).append('"')
         append("MediaBrowser ")
         param("Client", identity.clientName); append(", ")

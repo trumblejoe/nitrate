@@ -147,6 +147,11 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Devices.DeviceHub(
             new Nitrate.Companion.Storage.DbDeviceReportStorage(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(), Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "devices.json")),
             sp.GetRequiredService<TimeProvider>()));
+        // Devices that can prove who they are after losing their sign-in.
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Trusted.TrustedDevices(
+            sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
+            new Nitrate.Companion.Trusted.JellyfinTrustedAccounts(sp.GetRequiredService<IUserManager>(), sp.GetRequiredService<IDeviceManager>(), sp.GetRequiredService<ISessionManager>()),
+            sp.GetRequiredService<TimeProvider>()));
         // Problem reports from the household's devices, with the server's own log lines from those minutes.
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Reports.ReportHub(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),

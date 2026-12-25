@@ -106,6 +106,8 @@ class AndroidPlatform(context: Context, clientName: String, version: String) : A
 
     override fun epubReader(): dev.nitrate.android.comics.EpubReaderHost = dev.nitrate.android.books.AndroidEpubReader(appContext, deviceKind == DeviceKind.TV)
 
+    override fun deviceKeys(): dev.nitrate.core.account.DeviceKeys = AndroidDeviceKeys()
+
     override fun updater() = AndroidUpdater(appContext, appKind).also { AndroidUpdater.current = it }
 
     override fun watchNetwork(onChange: () -> Unit) {

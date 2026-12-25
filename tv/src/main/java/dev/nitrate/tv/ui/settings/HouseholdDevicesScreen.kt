@@ -51,9 +51,13 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
     var devices by remember { mutableStateOf<List<HouseholdDevice>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var open by remember { mutableStateOf<HouseholdDevice?>(null) }
+    var trusted by remember { mutableStateOf(emptyList<dev.nitrate.core.account.TrustedDevice>()) }
+    var openTrusted by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
     val context = LocalContext.current
+    fun loadTrusted() { scope.launch { runCatching { container.server.trustedDevices() }.onSuccess { trusted = it } } }
     fun load() {
+        loadTrusted()
         scope.launch {
             runCatching { container.server.householdDevices() }
                 .onSuccess { devices = it; error = null }
@@ -74,6 +78,7 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
                 OutlinedButton(onClick = ::load, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.household_devices_read_again)) }
             }
         }
+        trustedDevices(trusted, now) { openTrusted = it.key }
         val list = devices.orEmpty()
         val common = Household.mostConverted(list)
         if (common.isNotEmpty()) {
@@ -128,6 +133,10 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
         }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+
+    trusted.firstOrNull { it.key == openTrusted }?.let { d ->
+        TrustedDeviceDialog(container.server, d, now, onChanged = ::loadTrusted, onDismiss = { openTrusted = null })
+    }
 
     open?.let { d ->
         dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { open = null }, width = 900) {

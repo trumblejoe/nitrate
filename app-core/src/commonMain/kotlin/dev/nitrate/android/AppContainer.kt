@@ -185,6 +185,7 @@ class AppContainer(
         capabilities = { capabilities },
         playbackSettings = playbackSettings,
         textCache = dataCache.text,
+        deviceKeys = platform.deviceKeys(),
     ).also { it.utcOffsetMs = platform::utcOffsetMs }
 
     val settingsSync = SettingsSync(server, displaySettings)
@@ -539,6 +540,9 @@ class AppContainer(
         if (answer.isFailure) { retryCompanion(); return }
         companionCheckedAt = nowMs()
         companionState.value = answer.getOrNull()
+        if (companionState.value?.features?.contains(dev.nitrate.core.account.TrustedDevice.FEATURE) == true) {
+            networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Trusted devices")) { trustDevice(); refreshReturns() }
+        }
         if (companionState.value?.features?.contains("scripts") == true) syncScripts()
         if (companionState.value?.features?.contains(dev.nitrate.core.partners.WatchPartners.FEATURE) == true) {
             refreshPartners()
@@ -573,7 +577,10 @@ class AppContainer(
      */
     fun onAppShown() {
         appShownState.value = nowMs()
+        networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Trusted devices")) { refreshReturns() }
         if (server.currentAccountKey == null || nowMs() - companionCheckedAt < 10 * 60_000L) return
+        // Its answer isn't needed: a sign-in gone while the app was away is noticed by it (confirmRefused).
+        networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Signed in?")) { server.checkSession() }
         networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Companion")) { refreshCompanion() }
     }
 
@@ -726,6 +733,7 @@ class AppContainer(
         networkScope.launch {
             remote.inviteNews.collect {
                 runCatching { refreshPartners() }
+                refreshReturns()
                 pagesChanged()
                 runCatching { newEpisodes.checkInvites() }
             }
@@ -2344,6 +2352,7 @@ class AppContainer(
      * leaves the first-run setup alone: it belongs to signing in, not to opening the app.
      */
     suspend fun onSignedIn(offerSetup: Boolean = true) {
+        refusedState.value = null
         settingsSync.pull()
         writingSyncJob?.cancel()
         writingSyncJob = writingSync.start(networkScope) { server.userId }
@@ -2444,6 +2453,80 @@ class AppContainer(
         return state
     }
 
+    // ---- Trusted devices: coming back after a lost sign-in ----
+
+    private var trustedFor: String? = null
+
+    /** Leaves this device's key with the server, once per account and run. */
+    private suspend fun trustDevice() {
+        val key = server.currentAccountKey ?: return
+        if (trustedFor == key) return
+        runCatching { server.trustThisDevice() }.onSuccess { trustedFor = key }
+    }
+
+    private val returnsState = MutableStateFlow<List<dev.nitrate.core.account.TrustedDevice>>(emptyList())
+
+    /** Devices waiting for this administrator's approval to sign back in. */
+    val returnsWaiting: StateFlow<List<dev.nitrate.core.account.TrustedDevice>> = returnsState
+
+    /** Looks for devices waiting (administrators only; nothing is asked for anyone else). */
+    suspend fun refreshReturns() {
+        if (companionState.value?.features?.contains(dev.nitrate.core.account.TrustedDevice.FEATURE) != true) { returnsState.value = emptyList(); return }
+        if (accountState.value == null) refreshAccount()
+        if (accountState.value?.isAdmin != true) { returnsState.value = emptyList(); return }
+        val account = server.currentAccountKey
+        runCatching { server.trustedDevices() }.onSuccess { all -> if (server.currentAccountKey == account) returnsState.value = all.filter { it.waiting } }
+    }
+
+    private val refusedState = MutableStateFlow<dev.nitrate.core.model.SavedAccount?>(null)
+
+    /** The open account, once its sign-in stopped working while the app was open: its app shows it being brought back. */
+    val refused: StateFlow<dev.nitrate.core.model.SavedAccount?> = refusedState
+    private var refusedJob: kotlinx.coroutines.Job? = null
+
+    /** A request was refused: asks once more whether the sign-in itself is gone (some requests are refused for less). */
+    private fun confirmRefused() {
+        if (refusedJob?.isActive == true || refusedState.value != null) return
+        refusedJob = networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Signed in?")) {
+            val key = server.currentAccountKey ?: return@launch
+            if (server.checkSession() == SessionState.EXPIRED && server.currentAccountKey == key) {
+                // It may be trusted afresh after signing in again.
+                trustedFor = null
+                refusedState.value = refusedAccount()
+            } else kotlinx.coroutines.delay(30_000)
+        }
+    }
+
+    init { server.refusedListener = ::confirmRefused }
+
+    /** The saved account the server just refused, to bring back at start; null when there's none. */
+    suspend fun refusedAccount(): dev.nitrate.core.model.SavedAccount? =
+        server.currentAccountKey?.let { key -> server.savedAccounts().firstOrNull { it.key == key } }
+
+    /**
+     * Brings the saved account [key] back, for as long as it takes (until cancelled): the sign-in
+     * tried again, else this device's proof, sooner at first. [onState] says where it stands; returns
+     * once the account is open.
+     */
+    suspend fun bringBack(key: String, onState: (dev.nitrate.core.account.ComeBack) -> Unit) {
+        var tries = 0
+        while (true) {
+            val state = server.comeBack(key)
+            if (state == dev.nitrate.core.account.ComeBack.BACK) {
+                if (switchAccount(key) == SessionState.VALID) return
+                onState(dev.nitrate.core.account.ComeBack.AWAY)
+            } else onState(state)
+            tries++
+            kotlinx.coroutines.delay(
+                when {
+                    state == dev.nitrate.core.account.ComeBack.NOT_TRUSTED -> 60_000L
+                    tries < 24 -> 5_000L
+                    else -> 20_000L
+                },
+            )
+        }
+    }
+
     /** Switches to a saved account; on VALID everything follows the new user. */
     suspend fun switchAccount(key: String): SessionState {
         val previous = server.currentAccountKey
@@ -2497,6 +2580,8 @@ class AppContainer(
         // The music belongs to the account that's leaving (its reports, its library).
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { listening?.stop() }
         family.forgetServer()
+        returnsState.value = emptyList()
+        trustedFor = null
         accountState.value = null
         companionState.value = null; companionCheckedAt = 0L; companionRetry?.cancel()
         companionUpdatesState.value = null

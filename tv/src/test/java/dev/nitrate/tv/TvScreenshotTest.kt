@@ -2907,6 +2907,39 @@ class TvScreenshotTest {
 
     @Test fun householdDevices() = shoot("tv-household-devices") { c -> dev.nitrate.tv.ui.settings.HouseholdDevicesScreen(c, onOpen = {}) }
 
+    /** A device that lost its sign-in: what to do with it, approving first. */
+    @Test fun trustedDevice() {
+        val server = FakeServer()
+        fun ok(words: String) = compose.onNode(androidx.compose.ui.test.hasText(words).and(androidx.compose.ui.test.hasClickAction())).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        shoot("tv-trusted-device", server = server, act = {
+            ok("Family room TV (mom)")
+            settle(1_000)
+            ok("Remove and sign out")
+            settle(500)
+            ok("Keep")
+            settle(500)
+            ok("Sign back in without asking")
+            settle(500)
+            check(server.trusted.first().auto)
+        }) { c -> dev.nitrate.tv.ui.settings.HouseholdDevicesScreen(c, onOpen = {}) }
+    }
+
+    private val lost = dev.nitrate.tv.ui.ComeBackRoute("http://192.168.1.20:8096|u3", "http://192.168.1.20:8096", "Home", "mom")
+
+    @Test fun comeBackWaiting() = shoot("tv-come-back-waiting") { c -> dev.nitrate.tv.ui.login.ComeBackScreen(c, lost, onBack = { error("not yet") }, onSignIn = {}) }
+
+    @Test fun comeBackSignedOut() = shoot("tv-come-back-signed-out") { _ ->
+        dev.nitrate.tv.ui.login.ComeBackPage(dev.nitrate.core.account.ComeBack.NOT_TRUSTED, "Home", "mom", onSignIn = {})
+    }
+
+    /** Approved while the page waits: it opens by itself, with nothing pressed. */
+    @Test fun comeBackOpensByItself() {
+        var back = 0
+        val server = FakeServer().apply { comeBacks.addAll(listOf(dev.nitrate.core.account.ComeBack.AWAY, dev.nitrate.core.account.ComeBack.BACK)) }
+        shoot("tv-come-back-returned", server = server, settleMs = 12_000) { c -> dev.nitrate.tv.ui.login.ComeBackScreen(c, lost, onBack = { back++ }, onSignIn = { error("not asked") }) }
+        check(back == 1) { "came back $back times" }
+    }
+
     /** Library images overview: total space, per kind of picture and of title, what to look at (episodes by number only), biggest files. */
     @Test fun imagesOverview() = shoot("tv-images-overview", setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.ImageGuide.FEATURE

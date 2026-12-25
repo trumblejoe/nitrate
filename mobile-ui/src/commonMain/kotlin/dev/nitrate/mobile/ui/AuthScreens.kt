@@ -97,7 +97,7 @@ import dev.nitrate.mobile.ui.res.auth_screens_writing
 
 /** Centred, width-limited column so forms read well on tablets too. */
 @Composable
-private fun FormPage(content: @Composable () -> Unit) {
+internal fun FormPage(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = 520.dp).fillMaxWidth().fadingScroll().padding(24.dp),
@@ -170,8 +170,8 @@ fun ConnectScreen(actions: AppActions, onConnected: (serverUrl: String, serverNa
 }
 
 @Composable
-fun LoginScreen(actions: AppActions, serverUrl: String, serverName: String, onLoggedIn: () -> Unit) {
-    var username by remember { mutableStateOf("") }
+fun LoginScreen(actions: AppActions, serverUrl: String, serverName: String, userName: String = "", onLoggedIn: () -> Unit) {
+    var username by remember { mutableStateOf(userName) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
