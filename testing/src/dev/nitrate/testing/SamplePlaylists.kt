@@ -26,6 +26,7 @@ class PlaylistsServer(private val base: FakeServer = FakeServer()) : MediaServer
     private fun art(id: String) = when {
         id.startsWith("booth") || id.startsWith("saga") -> "m1"
         id.startsWith("reel") -> "series-1"
+        id == "reel-channel" -> "series-1"
         id == "halloween" -> "m2"
         id == "rainy" -> "m3"
         id == "road" -> "m4"
@@ -62,6 +63,24 @@ class PlaylistsServer(private val base: FakeServer = FakeServer()) : MediaServer
         )
     }
 
+    /** Will's group watches the series at its own pace (three in) and on its broadcast schedule (one in), and the films it shares with another playlist apart. */
+    fun groupOnBothWays() {
+        val will = listOf(dev.nitrate.core.writing.UserRef("will", "Will"))
+        val titles = listOf(
+            dev.nitrate.core.partners.GroupTitle("reel-all", "Night Reel Complete"), dev.nitrate.core.partners.GroupTitle("reel-all", "Night Reel Complete", broadcastYear = thisYear),
+            dev.nitrate.core.partners.GroupTitle("reel-films", "Night Reel Essentials"),
+        )
+        val schedule = dev.nitrate.core.partners.GroupSchedule().broadcasting("reel-all", thisYear)
+        base.partnerInfo = dev.nitrate.core.partners.PartnersInfo(
+            groups = listOf("g1~reel-all" to 3, "g1~reel-all~broadcast" to 1, "g1~reel-films" to 0).mapIndexed { i, (id, seen) ->
+                dev.nitrate.core.partners.WatchGroup(
+                    id, titles[i].id, titles[i].name, will, 0, schedule, ownRecord = (1..seen).map { "reel$it" }.toSet(), titleList = listOf(titles[i]), groupTitles = titles,
+                )
+            },
+            incoming = emptyList(), outgoing = emptyList(),
+        )
+    }
+
     /** Marks made in groups, as asked. */
     val marked get() = base.groupMarks.toList()
 
@@ -72,9 +91,26 @@ class PlaylistsServer(private val base: FakeServer = FakeServer()) : MediaServer
         base.partnerInfo = base.partnerInfo.copy(groups = base.partnerInfo.groups.map { if (it.id != groupId) it else it.copy(breaksPassed = if (passed) it.breaksPassed + afterId else it.breaksPassed - afterId) })
     }
 
+    private val today get() = Math.floorDiv(System.currentTimeMillis() + java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()), 86_400_000L)
+    val thisYear get() = dev.nitrate.core.effects.Day.fromEpochDay(today).year
+    /** How long ago the first title came round, for a schedule from this year; null: on 8 March of its year. */
+    var starts: Int? = null
+
+    init { base.companionFeatures += dev.nitrate.core.playlists.BroadcastSchedule.FEATURE }
+
+    override suspend fun broadcastSchedule(titleId: String, startYear: Int): dev.nitrate.core.playlists.BroadcastSchedule {
+        // Only the release orders and the series suit, as on a real server.
+        if (titleId == "booth-chrono" || titleId == "booth-timeline") return dev.nitrate.core.playlists.BroadcastSchedule(titleId, startYear, emptyList(), suits = false)
+        val first = starts?.takeIf { startYear == thisYear }?.let { today - it } ?: dev.nitrate.core.effects.Day(startYear, 3, 8).epochDay
+        val items = lists.firstOrNull { it.first == titleId }?.third ?: series
+        return dev.nitrate.core.playlists.BroadcastSchedule(titleId, startYear, items.mapIndexed { i, e -> dev.nitrate.core.playlists.BroadcastPart(e.id, first + i * 7L) })
+    }
+
+    override suspend fun titleItems(titleId: String) = playlistItems(titleId)
     override suspend fun playlistItems(playlistId: String) = lists.first { it.first == playlistId }.third
     override suspend fun getItem(itemId: String) = if (itemId == library.id) library else lists.firstOrNull { it.first == itemId }?.let { MediaItem(it.first, it.second, ItemKind.PLAYLIST) } ?: base.getItem(itemId)
     override fun imageUrl(item: MediaItem, kind: ImageKind, maxHeight: Int) = base.imageUrl(item.copy(id = art(item.id)), kind, maxHeight)
     override fun backdropUrl(item: MediaItem) = base.backdropUrl(item.copy(id = art(item.id)))
     override fun backdropUrl(item: MediaItem, maxWidth: Int) = backdropUrl(item)
+
 }

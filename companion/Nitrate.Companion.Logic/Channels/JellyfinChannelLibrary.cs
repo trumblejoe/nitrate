@@ -4,11 +4,12 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
+using Nitrate.Companion.Playlists;
 
 namespace Nitrate.Companion.Channels;
 
 /// <summary>The Jellyfin library, as channels read it (from the server's database; files are never touched).</summary>
-public class JellyfinChannelLibrary : IChannelLibrary
+public class JellyfinChannelLibrary : IChannelLibrary, IBroadcastLibrary
 {
     private readonly ILibraryManager _library;
     private readonly IUserManager _users;
@@ -35,6 +36,15 @@ public class JellyfinChannelLibrary : IChannelLibrary
             _ => Playable(item),
         };
     }
+
+    /// <inheritdoc />
+    public IReadOnlyList<BroadcastTitle> Titles(Guid titleId) =>
+        (_library.GetItemById(titleId) is { } title ? Playable(title) : Array.Empty<PlayItem>()).DistinctBy(p => p.Id).Select(p => _library.GetItemById(p.Id) is { } item
+            ? new BroadcastTitle(p.Id, Premiere(item), (item as Episode)?.SeriesId, (item as Episode)?.ParentIndexNumber, p.RuntimeMs)
+            : null).OfType<BroadcastTitle>().ToList();
+
+    /// <summary>The day it first came out, as Jellyfin shows it (it keeps the day as midnight UTC).</summary>
+    private static DateOnly? Premiere(BaseItem item) => item.PremiereDate is { Year: > 1880 } d ? DateOnly.FromDateTime(d) : null;
 
     /// <inheritdoc />
     public bool CanSee(Guid itemId, Guid userId)

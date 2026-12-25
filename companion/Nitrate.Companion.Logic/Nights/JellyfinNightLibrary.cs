@@ -113,10 +113,12 @@ public class JellyfinNightLibrary : INightLibrary
             return held;
         }
 
-        // Playlists they're partway through, by each one's own record: the entries after its next one.
-        foreach (var record in _playlists.All(user))
+        // Playlists they're partway through, by each one's own record: the entries after its next one
+        // (on a broadcast schedule of it they no longer follow, nothing waits).
+        var records = _playlists.All(user);
+        foreach (var record in records)
         {
-            if (record.Watched.Count == 0 && record.Resume.Count == 0)
+            if ((record.Watched.Count == 0 && record.Resume.Count == 0) || (record.Broadcast && record.StartYear is null))
             {
                 continue;
             }
@@ -129,7 +131,9 @@ public class JellyfinNightLibrary : INightLibrary
             // A whole show in the playlist stands for its episodes in watch order, as the apps play it.
             var watched = record.Watched.ToHashSet();
             var ahead = playlist.GetLinkedChildren().SelectMany(Entries).Where(id => !watched.Contains(id)).Skip(1);
-            held.UnionWith(ahead.Where(wanted.Contains));
+            // Watched in it the other way already: nothing to wait for.
+            var seen = records.Where(r => r.PlaylistId == record.PlaylistId).SelectMany(r => r.Watched).ToHashSet();
+            held.UnionWith(ahead.Where(id => wanted.Contains(id) && !seen.Contains(id)));
         }
 
         // Collections they're partway through (one film watched, not all): the films after their next.

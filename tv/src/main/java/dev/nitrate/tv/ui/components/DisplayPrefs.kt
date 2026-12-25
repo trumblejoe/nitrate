@@ -1,12 +1,16 @@
 package dev.nitrate.tv.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.dp
 import dev.nitrate.android.AppContainer
+import dev.nitrate.android.words.text
 import dev.nitrate.core.pages.DisplayPrefs
 import kotlinx.coroutines.flow.flowOf
 
@@ -19,6 +23,20 @@ val LocalGroupStandings = compositionLocalOf { emptyMap<String, dev.nitrate.core
 /** The user's watch groups and invites (null: none known, or no watch partners). */
 /** Cards drawn in the Watching together row (its invites and start card say so on the card); false everywhere else. */
 val LocalInTogetherRow = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** Cards drawn in a row whose started titles say "In progress" (core `ContinueAndNext.marks`); false everywhere else. */
+val LocalInProgressLabels = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** "In progress" on a started title, in a row that labels them ([LocalInProgressLabels]); else nothing. */
+@Composable
+fun InProgressLabel(item: dev.nitrate.core.model.MediaItem, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, style: androidx.compose.ui.text.TextStyle = androidx.tv.material3.MaterialTheme.typography.labelMedium) {
+    if (!LocalInProgressLabels.current || !dev.nitrate.core.rows.ContinueAndNext.started(item)) return
+    val scheme = androidx.tv.material3.MaterialTheme.colorScheme
+    androidx.tv.material3.Text(
+        dev.nitrate.core.rows.ContinueAndNext.IN_PROGRESS.text(), style = style, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = scheme.onPrimary, maxLines = 1, softWrap = false,
+        modifier = modifier.background(scheme.primary, dev.nitrate.tv.ui.theme.pillShape()).padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
 
 val LocalPartnersInfo = compositionLocalOf<dev.nitrate.core.partners.PartnersInfo?> { null }
 

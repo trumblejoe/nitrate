@@ -70,7 +70,10 @@ class RowChangesPageTest {
 
     @Test fun onlyWhatChangedIsAskedFor() = withContainer { c ->
         val account = server.currentAccountKey ?: "${server.serverUrl}|${server.userId}"
-        runBlocking { c.dataCache.write(account, PageKeys.HOME, CachedPage(listOf(row("home/latest/m", "Latest"), row("home/continue_watching", "Continue")), stamps = t1)) }
+        runBlocking {
+            c.displaySettings.savePrefs(server.userId!!, dev.nitrate.core.pages.DisplayPrefs(combineContinueNextUp = false))
+            c.dataCache.write(account, PageKeys.HOME, CachedPage(listOf(row("home/latest/m", "Latest"), row("home/continue_watching", "Continue")), stamps = t1))
+        }
         val vm = RowsViewModel(PageKeys.HOME, { emptyList() }, c.displaySettings, server, cache = c.dataCache, loadProgressSkipping = loader)
         val titles = settle(vm) { "Continue new" in it }
         // Only the user's watching changed: "Latest in…" is kept (its marks read afresh) and never asked for.
@@ -79,6 +82,15 @@ class RowChangesPageTest {
         // The new counters are kept with the page for next time.
         val saved = runBlocking { c.dataCache.read(account, PageKeys.HOME) }
         assertEquals(t2, saved?.stamps)
+    }
+
+    /** Kept from before Continue Watching and Next Up became one row: the page loads whole, never the old rows beside the new. */
+    @Test fun rowsFromTheOtherChoiceAreLoadedAgain() = withContainer { c ->
+        val account = server.currentAccountKey ?: "${server.serverUrl}|${server.userId}"
+        runBlocking { c.dataCache.write(account, PageKeys.HOME, CachedPage(listOf(row("home/continue_watching", "Continue"), row("home/latest/m", "Latest")), stamps = t1)) }
+        val vm = RowsViewModel(PageKeys.HOME, { emptyList() }, c.displaySettings, server, cache = c.dataCache, loadProgressSkipping = loader)
+        settle(vm) { "Latest new" in it }
+        assertTrue("home/latest/m" !in asked.single())
     }
 
     @Test fun pullingToRefreshLoadsEverything() = withContainer { c ->

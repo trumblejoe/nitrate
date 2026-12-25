@@ -309,7 +309,7 @@ private fun HomeHero(titles: List<Pair<MediaItem, MediaRow>>, rowActions: AppAct
     // Its right edge melts into the page's colour rather than ending on a line beside the rows.
     val pointer = remember { MutableInteractionSource() }
     Box(modifier.fadeEnd().hoverable(pointer)) { AlwaysDark { Box(Modifier.fillMaxSize()) {
-        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].id }) { page ->
+        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), key = { "$it:${items[it].id}" }) { page ->
             val item = items[page]
             val actions = actionsFor(titles[page].second)
             val sharedKey = "hero-${item.id}"
@@ -417,7 +417,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     val partnersInfo by rowActions.container.partners.collectAsState()
     val standings by rowActions.container.groupStandings.collectAsState()
     // A group's card in another row (half-watched with the group, Watching together hidden) says so too.
-    fun line(item: dev.nitrate.core.model.MediaItem) = if ((cards == null || !cards.shares(item)) && item.watchGroupId == null) null else dev.nitrate.core.partners.TogetherRow.line(item, partnersInfo, standings)?.short
+    fun line(item: dev.nitrate.core.model.MediaItem) = if ((cards == null || !cards.shares(item)) && item.watchGroupId == null && !dev.nitrate.core.partners.TogetherRow.onSchedule(item)) null else dev.nitrate.core.partners.TogetherRow.line(item, partnersInfo, standings)?.short
     // Retired styles show as what replaced them (Showcase as Artwork, Full Showcase with the cards hidden).
     val display = shownAs.normalized()
     // Poster and Artwork rows: the next cards' pictures load before they scroll in (the other styles do their own).
@@ -429,7 +429,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     // Every style says where the user stands on a shared title (the Watching together row's cards), not just Poster and Artwork.
     // A keyboard's [ ] over this row: its previous or next look (as the TV's ⏪ ⏩ on a row).
     val keys = with(RowStyleKeys) { Modifier.hovered(display, onDisplay) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalCardLine provides ::line) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalCardLine provides ::line, LocalInProgressLabels provides dev.nitrate.core.rows.ContinueAndNext.marks(row, LocalDisplayPrefs.current)) {
         // Cards hidden: the whole screen, with its own header over the artwork.
         if (display.cardsHidden) {
             Box(keys) { FullShowcaseRow(row, display, actions) }
@@ -532,7 +532,7 @@ private fun Modifier.rowCustomize(row: MediaRow, actions: AppActions): Modifier 
 @Composable
 private fun WatchGroupsLink(actions: AppActions) {
     val info by actions.container.partners.collectAsState()
-    val count = info?.groups.orEmpty().size
+    val count = info?.whole.orEmpty().size
     if (count == 0) return
     androidx.compose.material3.TextButton(onClick = { openWatchGroups(actions) }) {
         Text(if (count == 1) stringResource(Res.string.watch_groups_heading_one) else stringResource(Res.string.watch_groups_heading_many))
@@ -613,6 +613,7 @@ private fun FullShowcasePage(item: MediaItem, sharedKey: String, display: RowDis
                 Text(item.displayTitle, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             item.episodeLabel?.let { Text(it, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.titleSmall) }
+            InProgressLabel(item)
             LocalCardLine.current(item)?.let { Text(it.text(), color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
             if (options.showDetails) {
                 val facts = factsOf(item, ratings = options.showRatings)

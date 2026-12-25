@@ -31,11 +31,31 @@ public record ScheduleChangeView(Guid Id, string FromName, GroupSchedule Propose
 /// One of a group's titles as a member sees it: what isn't out yet by the group's schedule
 /// (<paramref name="LockedFromId"/> and everything after it; it opens at <paramref name="OpensAt"/>,
 /// or once someone watches the part before it), and with Together on the first part nobody in the
-/// group has watched with it (<paramref name="TogetherFromId"/>). Nothing is ever refused: the
-/// apps say when it opens and ask first.
+/// group has watched with it (<paramref name="TogetherFromId"/>). On its broadcast schedule it opens
+/// on the day <paramref name="OpensOn"/> (counted from 1 January 1970), and <paramref name="Order"/>
+/// is the order its parts come round in where that isn't the title's own (null: it is). Nothing is ever
+/// refused: the apps say when it opens and ask first.
 /// </summary>
-public record TitleView(Guid Id, string Name, Guid? LockedFromId = null, DateTimeOffset? OpensAt = null, int? OpensDay = null, Guid? TogetherFromId = null)
+public record TitleView(Guid Id, string Name, Guid? LockedFromId = null, DateTimeOffset? OpensAt = null, int? OpensDay = null, Guid? TogetherFromId = null, int? OpensOn = null, IReadOnlyList<Guid>? Order = null)
 {
+    /// <summary>Gets what progress in it is counted by: a title has its own, and its broadcast schedule another.</summary>
+    public GroupRef RunId { get; init; }
+
+    /// <summary>Gets the year its broadcast schedule starts in, when the group follows it on that (null: at the group's own pace).</summary>
+    public int? BroadcastYear { get; init; }
+
+    /// <summary>Gets what the caller watched of it as far as this group goes.</summary>
+    public IReadOnlyList<Guid> Mine { get; init; } = Array.Empty<Guid>();
+
+    /// <summary>Gets the caller's resume points in it (parts stopped part-way while watching for the group), newest first.</summary>
+    public IReadOnlyList<ResumeView> Resume { get; init; } = Array.Empty<ResumeView>();
+
+    /// <summary>Gets the parts the caller finished lately, each with when the whole group had: where a break in a playlist is counted from.</summary>
+    public IReadOnlyList<FinishedView> Finished { get; init; } = Array.Empty<FinishedView>();
+
+    /// <summary>Gets the breaks passed for the whole group, each by the part it comes after.</summary>
+    public IReadOnlyList<Guid> BreaksPassed { get; init; } = Array.Empty<Guid>();
+
     /// <summary>Gets the other members who can't open all of it on this server (library access or parental rating); empty when everyone can.</summary>
     public IReadOnlyList<MemberReach> Reach { get; init; } = Array.Empty<MemberReach>();
 }
@@ -45,27 +65,17 @@ public record MemberReach(string Name, int Parts, int Of);
 
 /// <summary>
 /// A watch group, as one member sees it: the others in it, its titles (<paramref name="Titles"/>,
-/// each with what its schedule holds back now), its schedule and a change waiting for votes. Every
-/// group keeps its own watched record (<paramref name="Record"/> always true now), and
-/// <paramref name="Mine"/> is what the caller watched as far as this group goes.
+/// each with what its schedule holds back now and the caller's progress in it), its schedule and a
+/// change waiting for votes. Every group keeps its own watched record (<paramref name="Record"/>
+/// always true now).
 /// <paramref name="SeriesId"/>/<paramref name="SeriesName"/> and the lock fields are the first
 /// title's, for apps from before groups had several titles.
 /// </summary>
 public record GroupView(
     Guid Id, Guid SeriesId, string SeriesName, IReadOnlyList<MemberView> Others, DateTimeOffset Since,
     GroupSchedule? Schedule = null, ScheduleChangeView? Pending = null, Guid? LockedFromId = null, DateTimeOffset? OpensAt = null, int? OpensDay = null,
-    Guid? TogetherFromId = null, bool Record = false, IReadOnlyList<Guid>? Mine = null, PartyView? Party = null,
-    IReadOnlyList<TitleView>? Titles = null)
-{
-    /// <summary>Gets the caller's resume points in this group (parts stopped part-way while watching for it), newest first.</summary>
-    public IReadOnlyList<ResumeView> Resume { get; init; } = Array.Empty<ResumeView>();
-
-    /// <summary>Gets the parts the caller finished lately, each with when the whole group had: where a break in a playlist is counted from.</summary>
-    public IReadOnlyList<FinishedView> Finished { get; init; } = Array.Empty<FinishedView>();
-
-    /// <summary>Gets the breaks passed for the whole group, each by the part it comes after.</summary>
-    public IReadOnlyList<Guid> BreaksPassed { get; init; } = Array.Empty<Guid>();
-}
+    Guid? TogetherFromId = null, bool Record = false, PartyView? Party = null,
+    IReadOnlyList<TitleView>? Titles = null);
 
 /// <summary>
 /// A part the caller finished in a group: <paramref name="At"/> when the last of the group did
@@ -87,7 +97,11 @@ public record IncomingView(Guid Id, Guid FromId, string FromName, Guid SeriesId,
 public record OutgoingView(Guid Id, string To, Guid SeriesId, string SeriesName, Guid? GroupId, DateTimeOffset At, IReadOnlyList<GroupTitle>? Titles = null);
 
 /// <summary>Where another member of one of the caller's groups is in one title, by the group's record.</summary>
-public record PartnerProgressView(Guid GroupId, Guid UserId, string UserName, IReadOnlyList<Guid> Watched, string? Last, Guid? NextId);
+public record PartnerProgressView(Guid GroupId, Guid UserId, string UserName, IReadOnlyList<Guid> Watched, string? Last, Guid? NextId)
+{
+    /// <summary>Gets which of the group's progress in the title this is: at its own pace, or on the broadcast schedule.</summary>
+    public GroupRef RunId { get; init; }
+}
 
 /// <summary>
 /// Watch groups: people who watch one or more titles together and see each other's progress in
@@ -112,6 +126,7 @@ public partial class PartnerHub
     private readonly IPartnerDirectory _directory;
     private readonly IWatchState _watch;
     private readonly TimeProvider _time;
+    private readonly Playlists.BroadcastSchedules? _broadcasts;
     private readonly object _lock = new();
     private readonly PartnerState _state;
 
@@ -119,15 +134,16 @@ public partial class PartnerHub
     private bool _sharesDue = true;
 
     /// <summary>Live (SyncPlay) sessions started for groups ("Watch now together"), by session key: in memory only.</summary>
-    private readonly Dictionary<string, (HashSet<Guid> Groups, DateTimeOffset At)> _sessions = new();
+    private readonly Dictionary<string, (HashSet<GroupRef> Groups, DateTimeOffset At)> _sessions = new();
 
     /// <summary>Initializes a new instance of the <see cref="PartnerHub"/> class.</summary>
-    public PartnerHub(IPartnerStorage storage, IPartnerDirectory directory, IWatchState watch, TimeProvider time)
+    public PartnerHub(IPartnerStorage storage, IPartnerDirectory directory, IWatchState watch, TimeProvider time, Playlists.BroadcastSchedules? broadcasts = null)
     {
         _storage = storage;
         _directory = directory;
         _watch = watch;
         _time = time;
+        _broadcasts = broadcasts;
         _state = storage.Load();
         if (MoveInTitles(_state))
         {
@@ -156,6 +172,10 @@ public partial class PartnerHub
 
         return changed;
     }
+
+    /// <summary>What [titles] are, each once: as a new group or an invite has them.</summary>
+    private static List<GroupTitle> Names(IEnumerable<GroupTitle> titles) =>
+        titles.DistinctBy(t => t.Id).Select(t => new GroupTitle { Id = t.Id, Name = t.Name }).ToList();
 
     /// <summary>Keeps <c>SeriesId</c>/<c>SeriesName</c> the first title (what older plugins and apps read).</summary>
     private static void FirstTitle(WatchGroup g)
@@ -286,7 +306,7 @@ public partial class PartnerHub
                     }
 
                     var furthest = p.Watched.OrderBy(i => IndexIn(order, i)).LastOrDefault();
-                    entries.AddRange(p.Watched.Select(i => new GroupWatch { Member = m, ItemId = i, At = i == furthest ? p.FurthestAt : null }));
+                    entries.AddRange(p.Watched.Select(i => new GroupWatch { Member = m, ItemId = i, At = i == furthest ? p.FurthestAt : null, TitleId = title }));
                 }
             }
 
@@ -301,7 +321,7 @@ public partial class PartnerHub
             foreach (var g in _state.Groups.Where(g => !g.RecordKept && seeded.ContainsKey(g.Id)))
             {
                 // Anything counted meanwhile stays; the seed fills in the rest.
-                g.Watched = g.Watched.Concat(seeded[g.Id]).DistinctBy(w => (w.Member, w.ItemId)).ToList();
+                g.Watched = g.Watched.Concat(seeded[g.Id]).DistinctBy(w => (w.Member, w.ItemId, w.TitleId, w.Broadcast)).ToList();
                 g.RecordKept = true;
             }
 
@@ -375,6 +395,7 @@ public partial class PartnerHub
     /// </summary>
     public OutgoingView Request(Guid from, Guid? toId, string? toName, Guid seriesId, string seriesName, Guid? groupId = null, GroupSchedule? schedule = null, IReadOnlyList<GroupTitle>? titles = null, Guid? batch = null)
     {
+        RequireSuits(schedule);
         Guid? told = null;
         OutgoingView view;
         lock (_lock)
@@ -418,7 +439,7 @@ public partial class PartnerHub
             {
                 group = _state.Groups.FirstOrDefault(g => g.Id == gid && g.Members.Contains(from))
                     ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_longer_group", "You are no longer in that group."));
-                wanted = group.Titles.Select(t => new GroupTitle { Id = t.Id, Name = t.Name }).ToList();
+                wanted = Names(group.Titles);
             }
 
             if (wanted.Count == 0)
@@ -479,7 +500,8 @@ public partial class PartnerHub
                     Id = Guid.NewGuid(), From = from, To = to, ToLabel = label, GroupId = gidOrEmpty, Batch = batchOrEmpty,
                     SeriesId = first, SeriesName = wanted[0].Name, Titles = wanted, At = _time.GetUtcNow(),
                     // A new group's schedule is the inviter's choice; joining a group takes the group's.
-                    Schedule = group is null && schedule is not null && (schedule.Active || schedule.Party is not null) ? Valid(schedule) : null,
+                    Schedule = group is not null ? null
+                        : schedule is not null && (schedule.Active || schedule.Party is not null) ? Valid(schedule, wanted) : null,
                 };
                 _state.Requests.Add(existing);
                 _storage.Save(_state);
@@ -505,7 +527,7 @@ public partial class PartnerHub
                     var group = r.GroupId == Guid.Empty ? BatchGroup(r) : _state.Groups.FirstOrDefault(g => g.Id == r.GroupId);
                     var willSee = (group?.Members ?? new List<Guid> { r.From }).Append(r.From).Distinct()
                         .Where(id => id != user).Select(id => _directory.NameOf(id)).OfType<string>().ToList();
-                    var titles = (group?.Titles ?? r.Titles).Select(t => new GroupTitle { Id = t.Id, Name = t.Name }).ToList();
+                    var titles = Names(group?.Titles ?? r.Titles);
                     return new IncomingView(
                         r.Id, r.From, _directory.NameOf(r.From) ?? "Someone", titles.FirstOrDefault()?.Id ?? r.SeriesId, titles.FirstOrDefault()?.Name ?? r.SeriesName,
                         group?.Id, willSee, r.At, group?.Schedule ?? r.Schedule, titles);
@@ -553,10 +575,10 @@ public partial class PartnerHub
 
                 group = new WatchGroup
                 {
-                    Id = Guid.NewGuid(), Titles = r.Titles.Select(t => new GroupTitle { Id = t.Id, Name = t.Name }).ToList(),
+                    Id = Guid.NewGuid(), Titles = Names(r.Titles),
                     Members = new() { r.From, user }, CreatedBy = r.From, Since = _time.GetUtcNow(), Schedule = schedule, RecordKept = true, FromBatch = r.Batch,
                 };
-                FirstTitle(group);
+                FollowSchedule(group);
                 _state.Groups.Add(group);
             }
             else
@@ -640,12 +662,17 @@ public partial class PartnerHub
     }
 
     /// <summary>Each of the group's titles in watching order (as <paramref name="user"/> sees the library).</summary>
-    private Dictionary<Guid, IReadOnlyList<Guid>> Orders(WatchGroup g, Guid user) =>
-        g.Titles.Select(t => t.Id).Distinct().ToDictionary(t => t, t => _watch.Order(t, user));
+    private Dictionary<GroupTitle, IReadOnlyList<Guid>> Orders(WatchGroup g, Guid user) =>
+        g.Titles.ToList().ToDictionary(t => t, t => OrderIn(g.Schedule, t, user));
+
+    /// <summary>A title's parts in the order a group with this schedule watches them: as they come round when it's on its broadcast schedule, else its own.</summary>
+    private IReadOnlyList<Guid> OrderIn(GroupSchedule? schedule, GroupTitle title, Guid user) =>
+        title.Broadcast && schedule?.StartYear(title.Id) is { } year && _broadcasts is not null ? _broadcasts.Order(title.Id, year, user) : _watch.Order(title.Id, user);
 
     /// <summary>
     /// Adds a title to the caller's group (any member may; it's a group change everyone sees).
-    /// Already there: nothing changes.
+    /// Already there: nothing changes. There only on its broadcast schedule: the group watches it at
+    /// its own pace as well.
     /// </summary>
     public void AddTitle(Guid user, Guid groupId, Guid titleId, string name)
     {
@@ -658,11 +685,12 @@ public partial class PartnerHub
                 throw new PartnerException(PartnerError.Invalid, Said.It("partner_choose_something_add", "Choose something to add."));
             }
 
-            if (g.HasTitle(titleId))
+            if (g.Titles.Any(t => t.Id == titleId && !t.Broadcast))
             {
                 return;
             }
 
+            SettleOnlyTitle(g);
             g.Titles.Add(new GroupTitle { Id = titleId, Name = (name ?? string.Empty).Trim() });
             FirstTitle(g);
             _storage.Save(_state);
@@ -673,24 +701,32 @@ public partial class PartnerHub
     /// <summary>
     /// Removes a title from the caller's group (any member may, like adding one). A group keeps at
     /// least one title; what was watched of it stays in the record, so adding it back carries on.
+    /// With <paramref name="broadcast"/> said, only its broadcast schedule goes, or only the group's own pace.
     /// </summary>
-    public void RemoveTitle(Guid user, Guid groupId, Guid titleId)
+    public void RemoveTitle(Guid user, Guid groupId, Guid titleId, bool? broadcast = null)
     {
         lock (_lock)
         {
             var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
                 ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
-            if (!g.HasTitle(titleId))
+            var going = g.Titles.Where(t => t.Id == titleId && (broadcast is null || t.Broadcast == broadcast)).ToList();
+            if (going.Count == 0)
             {
                 throw new PartnerException(PartnerError.NotFound, Said.It("partner_not_one_groups_titles", "That is not one of the group's titles."));
             }
 
-            if (g.Titles.Count == 1)
+            if (g.Titles.Count == going.Count)
             {
                 throw new PartnerException(PartnerError.Invalid, Said.It("partner_group_must_keep_least_one", "A group must keep at least one title; leave the group instead."));
             }
 
-            g.Titles.RemoveAll(t => t.Id == titleId);
+            SettleOnlyTitle(g);
+            g.Titles.RemoveAll(going.Contains);
+            if (going.Any(t => t.Broadcast))
+            {
+                g.Schedule?.Broadcasts.RemoveAll(b => b.TitleId == titleId);
+            }
+
             FirstTitle(g);
             _storage.Save(_state);
             _sharesDue = true;
@@ -705,6 +741,7 @@ public partial class PartnerHub
     /// </summary>
     public void ProposeSchedule(Guid user, Guid groupId, GroupSchedule schedule)
     {
+        RequireSuits(schedule);
         lock (_lock)
         {
             PruneChanges();
@@ -715,7 +752,8 @@ public partial class PartnerHub
                 throw new PartnerException(PartnerError.Invalid, Said.It("partner_another_change_waiting_votes_answer", "Another change is waiting for votes: answer that one first."));
             }
 
-            var change = new ScheduleChange { Id = Guid.NewGuid(), From = user, Proposed = Valid(schedule), Yes = new() { user }, At = _time.GetUtcNow() };
+            var proposed = Valid(schedule, g.Titles);
+            var change = new ScheduleChange { Id = Guid.NewGuid(), From = user, Proposed = proposed, Yes = new() { user }, At = _time.GetUtcNow() };
             g.Pending = change;
             if (Settle(g, null) is null)
             {
@@ -765,7 +803,12 @@ public partial class PartnerHub
         {
             var s = p.Proposed.Copy();
             s.Since = _time.GetUtcNow();
-            g.Schedule = s.Cadence == GroupSchedule.Binge && !s.Together && s.Party is null ? null : s;
+            // A title removed while it waited takes its broadcast schedule with it.
+            s.Broadcasts.RemoveAll(b => !g.HasTitle(b.TitleId));
+            g.Schedule = !s.Active && s.Party is null ? null : s;
+            SettleOnlyTitle(g);
+            FollowSchedule(g);
+            _sharesDue = true;
             g.Pending = null;
             outcome = ScheduleNews.Passed;
         }
@@ -801,10 +844,22 @@ public partial class PartnerHub
         }
     }
 
-    /// <summary>A schedule as sent, made sensible: a known cadence, a real time, a known time zone; the old lock choice dropped.</summary>
-    private static GroupSchedule Valid(GroupSchedule s)
+    /// <summary>Refuses broadcast schedules for titles without one to follow (outside the lock: it reads the library).</summary>
+    private void RequireSuits(GroupSchedule? schedule)
     {
+        if (schedule?.Broadcasts is { Count: > 0 } wanted && !wanted.All(b => _broadcasts?.Suits(b.TitleId) == true))
+        {
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_broadcast_not_release_order", "A broadcast schedule needs titles in the order they were released, with their release dates."));
+        }
+    }
+
+    /// <summary>A schedule as sent, made sensible: a known cadence, a real time, a known time zone; the old lock choice dropped.</summary>
+    private static GroupSchedule Valid(GroupSchedule s, IReadOnlyCollection<GroupTitle> titles)
+    {
+        s.Broadcasts ??= new();
         var v = s.Copy();
+        v.Broadcasts = v.Broadcasts.Where(b => titles.Any(t => t.Id == b.TitleId)).DistinctBy(b => b.TitleId)
+            .Select(b => b with { Year = Math.Clamp(b.Year, Playlists.BroadcastSchedules.FirstYear, Playlists.BroadcastSchedules.LastYear) }).ToList();
         if (v.Cadence is not (GroupSchedule.Binge or GroupSchedule.Days2 or GroupSchedule.Days3 or GroupSchedule.Weekly
             or GroupSchedule.Daily or GroupSchedule.EveryFewDays or GroupSchedule.Monthly))
         {
@@ -853,29 +908,27 @@ public partial class PartnerHub
     public IReadOnlyList<PartnerProgressView> Progress(Guid user, Guid seriesId)
     {
         SeedRecords();
-        List<(Guid Group, Guid Member, List<GroupWatch> Record)> members;
+        List<(GroupTitle Title, GroupRef Run, Guid Member, List<GroupWatch> Record, GroupSchedule? Schedule)> members;
         lock (_lock)
         {
-            members = _state.Groups.Where(g => g.HasTitle(seriesId) && g.Members.Contains(user))
-                .SelectMany(g =>
+            members = _state.Groups.Where(g => g.Members.Contains(user))
+                .SelectMany(g => g.Titles.Where(t => t.Id == seriesId).SelectMany(t =>
                 {
-                    var record = g.Watched.ToList();
-                    return g.Members.Where(m => m != user).Select(m => (g.Id, m, record));
-                }).ToList();
+                    var record = RecordOf(t, g.Watched);
+                    var schedule = g.Schedule;
+                    return g.Members.Where(m => m != user).Select(m => (t, RefOf(g, t), m, record, schedule));
+                })).ToList();
         }
 
         var known = members.Where(x => _directory.NameOf(x.Member) is not null).ToList();
-        if (known.Count == 0)
-        {
-            return Array.Empty<PartnerProgressView>();
-        }
 
-        // Outside the lock: the title's order, read once.
-        var order = _watch.Order(seriesId, user);
+        // Outside the lock: the title's order in each group, read once.
+        var orders = new Dictionary<GroupRef, IReadOnlyList<Guid>>();
         return known.Select(x =>
         {
+            var order = orders.TryGetValue(x.Run, out var o) ? o : orders[x.Run] = OrderIn(x.Schedule, x.Title, user);
             var p = FromRecord(order, x.Record, x.Member);
-            return new PartnerProgressView(x.Group, x.Member, _directory.NameOf(x.Member)!, p.Watched, p.Last, p.NextId);
+            return new PartnerProgressView(x.Run.Group, x.Member, _directory.NameOf(x.Member)!, p.Watched, p.Last, p.NextId) { RunId = x.Run };
         }).ToList();
     }
 
@@ -890,34 +943,21 @@ public partial class PartnerHub
     /// <paramref name="groupId"/> (from the group's card): the group's own resume point, apart
     /// from Jellyfin's. 0 or less clears it (finished, or started over).
     /// </summary>
-    public void SetResume(Guid user, Guid groupId, Guid itemId, long positionMs)
+    public void SetResume(Guid user, GroupRef groupId, Guid itemId, long positionMs)
     {
-        List<Guid> titles;
-        lock (_lock)
-        {
-            var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
-                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
-            titles = g.Titles.Select(t => t.Id).ToList();
-        }
-
         // Outside the lock: it reads the library.
-        if (positionMs > 0 && !Holds(titles, itemId, user))
-        {
-            throw new PartnerException(PartnerError.Invalid, Said.It("partner_only_what_groups_titles_resumed", "Only what is in the group's titles can be resumed for it."));
-        }
-
+        var title = RunsFor(user, groupId, new[] { itemId }, Said.It("partner_only_what_groups_titles_resumed", "Only what is in the group's titles can be resumed for it."))[0].Title;
         lock (_lock)
         {
-            var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user));
-            if (g is null)
+            if (_state.Groups.FirstOrDefault(x => x.Id == groupId.Group && x.Members.Contains(user)) is not { } g)
             {
                 return;
             }
 
-            var changed = g.Resume.RemoveAll(r => r.Member == user && r.ItemId == itemId) > 0;
+            var changed = g.Resume.RemoveAll(r => r.Member == user && r.ItemId == itemId && Counts(title, r.TitleId, r.Broadcast)) > 0;
             if (positionMs > 0)
             {
-                g.Resume.Add(new GroupResume { Member = user, ItemId = itemId, PositionMs = positionMs, At = _time.GetUtcNow() });
+                g.Resume.Add(new GroupResume { Member = user, ItemId = itemId, PositionMs = positionMs, At = _time.GetUtcNow(), TitleId = title.Id, Broadcast = title.Broadcast });
                 foreach (var old in g.Resume.Where(r => r.Member == user).OrderByDescending(r => r.At).Skip(ResumeKept).ToList())
                 {
                     g.Resume.Remove(old);
@@ -936,10 +976,10 @@ public partial class PartnerHub
     /// <summary>
     /// Marks parts watched (or, with <paramref name="watched"/> false, not watched) for the caller
     /// in each of <paramref name="groupIds"/> (the caller must be in each, and every part must be
-    /// in one of each group's titles: else nothing changes). Only those groups' records change:
+    /// in one of each group's titles: else nothing changes). Only those records change:
     /// never the caller's own watched state, never anyone else's. Returns the groups marked.
     /// </summary>
-    public IReadOnlyList<Guid> Mark(Guid user, IReadOnlyList<Guid> groupIds, IReadOnlyList<Guid> itemIds, bool watched = true)
+    public IReadOnlyList<GroupRef> Mark(Guid user, IReadOnlyList<GroupRef> groupIds, IReadOnlyList<Guid> itemIds, bool watched = true)
     {
         SeedRecords();
         if (itemIds.Count == 0)
@@ -952,34 +992,34 @@ public partial class PartnerHub
             throw new PartnerException(PartnerError.Invalid, Said.It("partner_choose_group_mark", "Choose a group to mark it for."));
         }
 
-        List<(Guid Id, List<Guid> Titles)> groups;
-        lock (_lock)
-        {
-            groups = groupIds.Distinct().Select(id => _state.Groups.FirstOrDefault(g => g.Id == id && g.Members.Contains(user))
-                    ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group.")))
-                .Select(g => (g.Id, g.Titles.Select(t => t.Id).ToList())).ToList();
-        }
-
         // Outside the lock: it reads the library.
-        foreach (var g in groups)
-        {
-            if (itemIds.Any(i => !Holds(g.Titles, i, user)))
-            {
-                throw new PartnerException(PartnerError.Invalid, Said.It("partner_only_what_groups_titles_marked", "Only what is in the group's titles can be marked for it."));
-            }
-        }
+        var groups = groupIds.Distinct().Select(id => (
+            Id: id,
+            Runs: RunsFor(user, id, itemIds, Said.It("partner_only_what_groups_titles_marked", "Only what is in the group's titles can be marked for it.")))).ToList();
 
         lock (_lock)
         {
             var changed = false;
-            foreach (var g in _state.Groups.Where(g => groups.Any(x => x.Id == g.Id)))
+            foreach (var (id, runs) in groups)
             {
-                changed |= watched
-                    ? CountIn(g, new[] { user }, itemIds)
-                    : g.Watched.RemoveAll(w => w.Member == user && itemIds.Contains(w.ItemId)) > 0;
+                if (_state.Groups.FirstOrDefault(g => g.Id == id.Group && g.Members.Contains(user)) is not { } g)
+                {
+                    continue;
+                }
 
-                // Watched again from there: the breaks after them come back too.
-                changed |= !watched && g.BreaksPassed.RemoveAll(itemIds.Contains) > 0;
+                foreach (var (title, items) in runs)
+                {
+                    if (watched)
+                    {
+                        changed |= CountIn(g, title, new[] { user }, items);
+                        continue;
+                    }
+
+                    changed |= g.Watched.RemoveAll(w => w.Member == user && items.Contains(w.ItemId) && Counts(title, w.TitleId, w.Broadcast)) > 0;
+
+                    // Watched again from there: the breaks after them come back too.
+                    changed |= g.Passed.RemoveAll(p => items.Contains(p.AfterId) && Counts(title, p.TitleId, p.Broadcast)) > 0;
+                }
             }
 
             if (changed)
@@ -991,39 +1031,33 @@ public partial class PartnerHub
         return groups.Select(g => g.Id).ToList();
     }
 
-    /// <summary>Whether one of <paramref name="titles"/> holds <paramref name="itemId"/> (or is it).</summary>
-    private bool Holds(IReadOnlyList<Guid> titles, Guid itemId, Guid user) =>
-        titles.Any(t => t == itemId || _watch.Belongs(t, itemId, user));
+    /// <summary>Under the lock: the caller's group. Throws when they aren't in it.</summary>
+    private WatchGroup Mine(Guid user, GroupRef r) =>
+        _state.Groups.FirstOrDefault(x => x.Id == r.Group && x.Members.Contains(user))
+            ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
 
     /// <summary>
     /// "&lt;names&gt; watched S1:E3 with me": counts the item in the group's record for the caller
     /// and everyone else in it. Only for part of one of the group's titles, and only by a member.
     /// Nobody's own watched state changes. Returns the others it counted for.
     /// </summary>
-    public IReadOnlyList<Guid> MarkTogether(Guid user, Guid itemId, Guid groupId)
+    public IReadOnlyList<Guid> MarkTogether(Guid user, Guid itemId, GroupRef groupId)
     {
         SeedRecords();
         List<Guid> others;
-        List<Guid> titles;
         lock (_lock)
         {
-            var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user));
+            var g = _state.Groups.FirstOrDefault(x => x.Id == groupId.Group && x.Members.Contains(user));
             if (g is null)
             {
                 // Not a member of that group: nobody to mark it for.
                 return Array.Empty<Guid>();
             }
 
-            titles = g.Titles.Select(t => t.Id).ToList();
             others = g.Members.Where(m => m != user && _directory.NameOf(m) is not null).ToList();
         }
 
-        if (!Holds(titles, itemId, user))
-        {
-            throw new PartnerException(PartnerError.Invalid, Said.It("partner_only_group_titles_marked_together", "Only what is in a group's titles can be marked together."));
-        }
-
-        Count(groupId, others.Append(user).ToList(), new[] { itemId });
+        Count(user, groupId, others.Append(user).ToList(), new[] { itemId });
         return others;
     }
 
@@ -1032,7 +1066,7 @@ public partial class PartnerHub
     /// the caller's group ("Watch now together" from its card or its question): what's played to
     /// the end in it counts for that group (<see cref="RecordLive"/>). Kept in memory for 12 hours.
     /// </summary>
-    public void SessionFor(Guid user, Guid groupId, string sessionId)
+    public void SessionFor(Guid user, GroupRef groupId, string sessionId)
     {
         if (string.IsNullOrWhiteSpace(sessionId))
         {
@@ -1041,7 +1075,7 @@ public partial class PartnerHub
 
         lock (_lock)
         {
-            if (!_state.Groups.Any(g => g.Id == groupId && g.Members.Contains(user)))
+            if (!_state.Groups.Any(g => g.Id == groupId.Group && g.Members.Contains(user)))
             {
                 throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
             }
@@ -1053,7 +1087,7 @@ public partial class PartnerHub
             }
 
             var key = SessionKey(sessionId);
-            var groups = _sessions.TryGetValue(key, out var x) ? x.Groups : new HashSet<Guid>();
+            var groups = _sessions.TryGetValue(key, out var x) ? x.Groups : new HashSet<GroupRef>();
             groups.Add(groupId);
             _sessions[key] = (groups, now);
         }
@@ -1095,11 +1129,11 @@ public partial class PartnerHub
     public IReadOnlyList<Guid> RecordLive(Guid itemId, IReadOnlyCollection<Guid> present, string? sessionId = null)
     {
         SeedRecords();
-        List<(Guid Id, List<Guid> Titles, List<Guid> Here, List<GroupWatch>? Record)> candidates;
+        List<(GroupRef Run, List<GroupTitle> Titles, List<Guid> Here, List<GroupWatch>? Record, GroupSchedule? Schedule)> candidates;
         lock (_lock)
         {
             var key = sessionId is null ? null : SessionKey(sessionId);
-            var known = new HashSet<Guid>();
+            var known = new HashSet<GroupRef>();
             if (key is not null)
             {
                 if (_sessions.TryGetValue(key, out var s))
@@ -1107,16 +1141,16 @@ public partial class PartnerHub
                     known.UnionWith(s.Groups);
                 }
 
-                known.UnionWith(_state.Parties.Where(n => n.SessionId is { } id && SessionKey(id) == key).Select(n => n.GroupId));
+                known.UnionWith(_state.Parties.Where(n => n.SessionId is { } id && SessionKey(id) == key && known.All(k => k.Group != n.GroupId)).Select(n => new GroupRef(n.GroupId)));
             }
 
             candidates = known.Count > 0
-                ? _state.Groups.Where(g => known.Contains(g.Id))
-                    .Select(g => (g.Id, g.Titles.Select(t => t.Id).ToList(), g.Members.Where(present.Contains).ToList(), (List<GroupWatch>?)null))
+                ? known.SelectMany(k => _state.Groups.Where(g => g.Id == k.Group)
+                        .Select(g => (k, g.Titles.ToList(), g.Members.Where(present.Contains).ToList(), (List<GroupWatch>?)null, g.Schedule)))
                     .Where(x => x.Item3.Count > 0).ToList()
                 : present.Count >= 2
                     ? _state.Groups.Where(g => present.All(g.Members.Contains))
-                        .Select(g => (g.Id, g.Titles.Select(t => t.Id).ToList(), present.ToList(), (List<GroupWatch>?)g.Watched.ToList())).ToList()
+                        .Select(g => (new GroupRef(g.Id), g.Titles.ToList(), present.ToList(), (List<GroupWatch>?)g.Watched.ToList(), g.Schedule)).ToList()
                     : new();
         }
 
@@ -1124,24 +1158,25 @@ public partial class PartnerHub
         var counted = new List<Guid>();
         foreach (var c in candidates)
         {
-            var title = c.Titles.Cast<Guid?>().FirstOrDefault(t => t == itemId || _watch.Belongs(t!.Value, itemId, c.Here[0]));
-            if (title is not { } t)
+            var holding = c.Titles.Where(t => t.Id == itemId || _watch.Belongs(t.Id, itemId, c.Here[0])).ToList();
+            if (c.Record is { } record)
+            {
+                // Nobody said which group: only where it's the next part for everyone there.
+                holding = holding.Where(t =>
+                {
+                    var order = OrderIn(c.Schedule, t, c.Here[0]);
+                    var its = RecordOf(t, record);
+                    return c.Here.All(m => order.FirstOrDefault(i => !its.Any(w => w.Member == m && w.ItemId == i)) == itemId);
+                }).Take(1).ToList();
+            }
+
+            if (holding.Count == 0)
             {
                 continue;
             }
 
-            if (c.Record is { } record)
-            {
-                // Nobody said which group: only where it's the next part for everyone there.
-                var order = _watch.Order(t, c.Here[0]);
-                if (c.Here.Any(m => order.FirstOrDefault(i => !record.Any(w => w.Member == m && w.ItemId == i)) != itemId))
-                {
-                    continue;
-                }
-            }
-
-            Count(c.Id, c.Here, new[] { itemId });
-            counted.Add(c.Id);
+            Count(c.Here[0], c.Record is null ? c.Run : new GroupRef(c.Run.Group, holding[0].Id, holding[0].Broadcast), c.Here, new[] { itemId });
+            counted.Add(c.Run.Group);
         }
 
         return counted;
@@ -1153,15 +1188,13 @@ public partial class PartnerHub
     /// counts as there). It counts in the group's record for everyone there; nobody's own watched
     /// state changes. Returns who it counted for, the caller included.
     /// </summary>
-    public IReadOnlyList<Guid> WatchedWith(Guid user, Guid groupId, IReadOnlyList<Guid> itemIds, IReadOnlyCollection<Guid> present)
+    public IReadOnlyList<Guid> WatchedWith(Guid user, GroupRef groupId, IReadOnlyList<Guid> itemIds, IReadOnlyCollection<Guid> present)
     {
         SeedRecords();
-        List<Guid> titles;
         List<Guid> here;
         lock (_lock)
         {
-            var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
-                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
+            var g = Mine(user, groupId);
             if (itemIds.Count == 0)
             {
                 throw new PartnerException(PartnerError.Invalid, Said.It("partner_choose_what_watched", "Choose what you watched."));
@@ -1172,34 +1205,41 @@ public partial class PartnerHub
             {
                 throw new PartnerException(PartnerError.Invalid, Said.It("partner_only_people_group_counted_as", "Only people in the group can be counted as present."));
             }
-
-            titles = g.Titles.Select(t => t.Id).ToList();
         }
 
-        // Outside the lock: it reads the library.
-        if (itemIds.Any(i => !Holds(titles, i, user)))
-        {
-            throw new PartnerException(PartnerError.Invalid, Said.It("partner_only_group_titles_marked_together", "Only what is in a group's titles can be marked together."));
-        }
-
-        Count(groupId, here, itemIds);
+        Count(user, groupId, here, itemIds);
         return here;
     }
 
-    /// <summary>Adds <paramref name="items"/> to a group's record for those of <paramref name="members"/> still in it.</summary>
-    private void Count(Guid groupId, IReadOnlyList<Guid> members, IReadOnlyList<Guid> items)
+    /// <summary>
+    /// Adds <paramref name="items"/> to a group's record for those of <paramref name="members"/> still in
+    /// it, in the title <paramref name="user"/> watches them in (<see cref="RunsFor"/>; outside the lock).
+    /// </summary>
+    private void Count(Guid user, GroupRef run, IReadOnlyList<Guid> members, IReadOnlyList<Guid> items)
     {
+        var runs = RunsFor(user, run, items, Said.It("partner_only_group_titles_marked_together", "Only what is in a group's titles can be marked together."));
         lock (_lock)
         {
-            if (_state.Groups.FirstOrDefault(x => x.Id == groupId) is { } g && CountIn(g, members, items))
+            if (_state.Groups.FirstOrDefault(x => x.Id == run.Group) is not { } g)
+            {
+                return;
+            }
+
+            var changed = false;
+            foreach (var (title, its) in runs)
+            {
+                changed |= CountIn(g, title, members, its);
+            }
+
+            if (changed)
             {
                 _storage.Save(_state);
             }
         }
     }
 
-    /// <summary>Under the lock: adds what isn't there yet; returns whether anything was.</summary>
-    private bool CountIn(WatchGroup g, IReadOnlyList<Guid> members, IReadOnlyList<Guid> items)
+    /// <summary>Under the lock: adds what isn't there yet to the progress in <paramref name="title"/>; returns whether anything was.</summary>
+    private bool CountIn(WatchGroup g, GroupTitle title, IReadOnlyList<Guid> members, IReadOnlyList<Guid> items)
     {
         var now = _time.GetUtcNow();
         var changed = false;
@@ -1207,14 +1247,14 @@ public partial class PartnerHub
         {
             foreach (var i in items)
             {
-                if (!g.Watched.Any(w => w.Member == m && w.ItemId == i))
+                if (!g.Watched.Any(w => w.Member == m && w.ItemId == i && Counts(title, w.TitleId, w.Broadcast)))
                 {
-                    g.Watched.Add(new GroupWatch { Member = m, ItemId = i, At = now });
+                    g.Watched.Add(new GroupWatch { Member = m, ItemId = i, At = now, TitleId = title.Id, Broadcast = title.Broadcast });
                     changed = true;
                 }
 
                 // Watched with the group: nothing left to resume there.
-                changed |= g.Resume.RemoveAll(r => r.Member == m && r.ItemId == i) > 0;
+                changed |= g.Resume.RemoveAll(r => r.Member == m && r.ItemId == i && Counts(title, r.TitleId, r.Broadcast)) > 0;
             }
         }
 
@@ -1282,7 +1322,7 @@ public partial class PartnerHub
     /// The group as [user] sees it; [orders] (each title's parts in order, null: not read) gives
     /// each title what its schedule holds back now, by the group's record.
     /// </summary>
-    private GroupView View(WatchGroup g, Guid user, IReadOnlyList<GroupWatch> record, IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>? orders)
+    private GroupView View(WatchGroup g, Guid user, IReadOnlyList<GroupWatch> whole, IReadOnlyDictionary<GroupTitle, IReadOnlyList<Guid>>? orders)
     {
         string Name(Guid m) => _directory.NameOf(m) ?? "Former account";
         var pending = g.Pending is { } p
@@ -1290,11 +1330,23 @@ public partial class PartnerHub
             : null;
         // Sequential: the titles go one after another, the pace counting across them (what holds
         // each one back is worked out over the whole run, below).
-        var run = SequentialLocks(g, record, orders);
-        var titles = g.Titles.Select(t => WithReach(g, user, t.Id, TitleOf(t))).ToList();
-        TitleView TitleOf(GroupTitle t)
+        var run = SequentialLocks(g, whole, orders);
+        var titles = g.Titles.Select(t =>
         {
-            if (g.Schedule is not { Active: true } || orders is null || !orders.TryGetValue(t.Id, out var order) || order.Count == 0)
+            var record = RecordOf(t, whole);
+            return WithReach(g, user, t.Id, TitleOf(t, record)) with
+            {
+                RunId = RefOf(g, t),
+                BroadcastYear = t.Broadcast ? g.Schedule?.StartYear(t.Id) : null,
+                Mine = record.Where(w => w.Member == user).Select(w => w.ItemId).Distinct().ToList(),
+                Resume = g.Resume.Where(r => r.Member == user && Counts(t, r.TitleId, r.Broadcast)).OrderByDescending(r => r.At).Select(r => new ResumeView(r.ItemId, r.PositionMs, r.At)).ToList(),
+                Finished = FinishedIn(g, user, record, Name),
+                BreaksPassed = g.Passed.Where(p => Counts(t, p.TitleId, p.Broadcast)).Select(p => p.AfterId).ToList(),
+            };
+        }).ToList();
+        TitleView TitleOf(GroupTitle t, IReadOnlyList<GroupWatch> record)
+        {
+            if (g.Schedule is not { Active: true } || orders is null || !orders.TryGetValue(t, out var order) || order.Count == 0)
             {
                 return new TitleView(t.Id, t.Name);
             }
@@ -1308,6 +1360,17 @@ public partial class PartnerHub
             {
                 // Counted from before the schedule (or the record's seed): the next part is out now.
                 at = null;
+            }
+
+            if (t.Broadcast && g.Schedule.StartYear(t.Id) is { } year && _broadcasts is not null)
+            {
+                // Its own dates; what someone here has watched already stays open.
+                var next = _broadcasts.NextToOpen(t.Id, year, user, frontier);
+                Guid? unwatched = g.Schedule.Together && frontier + 1 < order.Count ? order[frontier + 1] : null;
+                return new TitleView(
+                    t.Id, t.Name, next?.Id, next is null ? null : _broadcasts.Opens(next.Day), null, unwatched,
+                    next is null ? null : next.Day.DayNumber - new DateOnly(1970, 1, 1).DayNumber,
+                    order.SequenceEqual(_watch.Order(t.Id, user)) ? null : order);
             }
 
             var l = ScheduleRules.Of(g.Schedule, order, frontier, at, _time.GetUtcNow());
@@ -1325,12 +1388,7 @@ public partial class PartnerHub
             g.Id, first?.Id ?? g.SeriesId, first?.Name ?? g.SeriesName,
             g.Members.Where(m => m != user).Select(m => new MemberView(m, Name(m))).ToList(),
             g.Since, g.Schedule, pending, first?.LockedFromId, first?.OpensAt, first?.OpensDay, first?.TogetherFromId,
-            true, record.Where(w => w.Member == user).Select(w => w.ItemId).Distinct().ToList(), null, titles)
-        {
-            Resume = g.Resume.Where(r => r.Member == user).OrderByDescending(r => r.At).Select(r => new ResumeView(r.ItemId, r.PositionMs, r.At)).ToList(),
-            Finished = FinishedIn(g, user, record, Name),
-            BreaksPassed = g.BreaksPassed.ToList(),
-        };
+            true, null, titles);
     }
 
     /// <summary>
@@ -1353,33 +1411,21 @@ public partial class PartnerHub
     /// Passes the break after <paramref name="afterId"/> in one of the group's playlists for everyone in
     /// the group (any member may), or brings it back.
     /// </summary>
-    public void PassBreak(Guid user, Guid groupId, Guid afterId, bool passed)
+    public void PassBreak(Guid user, GroupRef groupId, Guid afterId, bool passed)
     {
-        List<Guid> titles;
-        lock (_lock)
-        {
-            var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
-                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
-            titles = g.Titles.Select(t => t.Id).ToList();
-        }
-
         // Outside the lock: it reads the library.
-        if (passed && !Holds(titles, afterId, user))
-        {
-            throw new PartnerException(PartnerError.Invalid, Said.It("partner_only_what_groups_titles_marked", "Only what is in the group's titles can be marked for it."));
-        }
-
+        var title = RunsFor(user, groupId, new[] { afterId }, Said.It("partner_only_what_groups_titles_marked", "Only what is in the group's titles can be marked for it."))[0].Title;
         lock (_lock)
         {
-            if (_state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user)) is not { } g)
+            if (_state.Groups.FirstOrDefault(x => x.Id == groupId.Group && x.Members.Contains(user)) is not { } g)
             {
                 return;
             }
 
-            var changed = g.BreaksPassed.Remove(afterId);
+            var changed = g.Passed.RemoveAll(p => p.AfterId == afterId && Counts(title, p.TitleId, p.Broadcast)) > 0;
             if (passed)
             {
-                g.BreaksPassed.Add(afterId);
+                g.Passed.Add(new GroupBreak(title.Id, title.Broadcast, afterId));
                 changed = true;
             }
 
@@ -1397,32 +1443,48 @@ public partial class PartnerHub
     /// run put back on the title it falls in; titles after it wait from their first part until the
     /// one before is done, titles before it are open.
     /// </summary>
-    private Dictionary<Guid, ScheduleLock>? SequentialLocks(WatchGroup g, IReadOnlyList<GroupWatch> record, IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>? orders)
+    private Dictionary<Guid, ScheduleLock>? SequentialLocks(WatchGroup g, IReadOnlyList<GroupWatch> record, IReadOnlyDictionary<GroupTitle, IReadOnlyList<Guid>>? orders)
     {
         var s = g.Schedule;
-        if (s is not { Sequential: true, Limits: true } || orders is null || g.Titles.Count < 2)
+        if (s is not { Sequential: true, Paced: true } || orders is null || g.Titles.Count < 2)
         {
             return null;
         }
 
-        var ordered = ScheduleRules.InOrder(s, g.Titles.Select(t => t.Id).ToList())
-            .Select(id => (Id: id, Order: orders.TryGetValue(id, out var o) ? o : Array.Empty<Guid>())).Where(x => x.Order.Count > 0).ToList();
-        var whole = ordered.SelectMany(x => x.Order).ToList();
+        // Each part by its place in the run: one in two of the titles has a place, and its progress, in each.
+        var own = g.Titles.Where(t => !t.Broadcast).ToDictionary(t => t.Id);
+        var ordered = ScheduleRules.InOrder(s, own.Keys.ToList())
+            .Select(id => (Title: own[id], Parts: (orders.TryGetValue(own[id], out var o) ? o : Array.Empty<Guid>()).Select(part => (Part: part, Place: Guid.NewGuid())).ToList()))
+            .Where(x => x.Parts.Count > 0).ToList();
+        var whole = ordered.SelectMany(x => x.Parts).ToList();
         if (whole.Count == 0)
         {
             return null;
         }
 
-        var everyone = g.Members.Select(m => FromRecord(whole, record, m)).ToList();
-        var reach = everyone.Select(x => (Furthest: x.Watched.Select(id => IndexIn(whole, id)).DefaultIfEmpty(-1).Max(), x.FurthestAt)).ToList();
-        var frontier = reach.Max(r => r.Furthest);
-        var at = reach.Where(r => r.Furthest == frontier && frontier >= 0).Select(r => r.FurthestAt).Where(x => x != null).DefaultIfEmpty(null).Min();
-        if (reach.Any(r => r.Furthest == frontier && frontier >= 0 && r.FurthestAt is null))
+        var reach = g.Members.Select(m =>
         {
-            at = null;
-        }
+            (int Furthest, DateTimeOffset? At) at = (-1, null);
+            var before = 0;
+            foreach (var (title, parts) in ordered)
+            {
+                var watched = RecordOf(title, record).Where(w => w.Member == m).ToLookup(w => w.ItemId);
+                var last = parts.FindLastIndex(p => watched.Contains(p.Part));
+                at = last < 0 ? at : (before + last, watched[parts[last].Part].First().At);
+                before += parts.Count;
+            }
 
-        return ScheduleRules.Spread(ScheduleRules.Of(s, whole, frontier, at, _time.GetUtcNow()), ordered);
+            return at;
+        }).ToList();
+        var frontier = reach.Max(r => r.Furthest);
+        var there = reach.Where(r => r.Furthest == frontier && frontier >= 0).Select(r => r.At).ToList();
+
+        // Counted from before the schedule (or the record's seed) by any of them: the next part is out now.
+        var since = there.Count == 0 || there.Contains(null) ? null : there.Min();
+        var run = ScheduleRules.Of(s, whole.Select(x => x.Place).ToList(), frontier, since, _time.GetUtcNow());
+        var partAt = whole.ToDictionary(x => x.Place, x => (Guid?)x.Part);
+        return ScheduleRules.Spread(run, ordered.Select(x => (x.Title.Id, (IReadOnlyList<Guid>)x.Parts.Select(y => y.Place).ToList())).ToList())
+            .ToDictionary(x => x.Key, x => x.Value with { LockedFromId = x.Value.LockedFromId is { } place ? partAt[place] : null });
     }
 
     /// <summary>
@@ -1479,7 +1541,7 @@ public partial class PartnerHub
     }
 
     private static OutgoingView Outgoing(PartnerRequest r) =>
-        new(r.Id, r.ToLabel, r.SeriesId, r.SeriesName, r.GroupId == Guid.Empty ? null : r.GroupId, r.At, r.Titles.Select(t => new GroupTitle { Id = t.Id, Name = t.Name }).ToList());
+        new(r.Id, r.ToLabel, r.SeriesId, r.SeriesName, r.GroupId == Guid.Empty ? null : r.GroupId, r.At, Names(r.Titles));
 
     private void Prune()
     {

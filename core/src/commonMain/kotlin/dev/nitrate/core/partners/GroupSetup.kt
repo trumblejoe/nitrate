@@ -58,7 +58,7 @@ data class GroupSetup(
 
     /** Picks [item] as one of the titles, or drops it when it was picked. */
     fun toggle(item: MediaItem): GroupSetup =
-        if (picked(item.id)) copy(titles = titles.filter { it.id != item.id }) else copy(titles = titles + GroupTitle(item.id, item.name))
+        if (picked(item.id)) copy(titles = titles.filter { it.id != item.id }, schedule = schedule.broadcasting(item.id, null)) else copy(titles = titles + GroupTitle(item.id, item.name))
 
     /** Whether a title, or someone listed, is picked. */
     fun picked(id: String): Boolean = titles.any { it.id == id } || id in people

@@ -87,10 +87,16 @@ public class CompanionController : ControllerBase
         // (POST /Nitrate/Partners/Groups/{id}/Mark, /Nitrate/Partners/Mark), the Together switch, sessions said to be for a group.
         features.Add("groupwatch");
         features.Add("invitebatch");
+        // Broadcast schedules: a playlist's or show's dates (GET /Nitrate/Playlists/{id}/Broadcast), followed by a person
+        // (PlaylistRecord.StartYear) or by a watch group (GroupSchedule.Broadcasts), beside their own pace:
+        // records and progress of its own (Records/{id}?broadcast=true, TitleView.RunId).
+        features.Add("broadcastschedules");
         // A schedule's "If someone plays ahead: Ask first / Don't allow" (GroupSchedule.Locked), kept and voted with the rest.
         features.Add("schedulelock");
         // Group Watch Sessions (/Nitrate/Sessions): start together at a countdown, each player its own, pause/jump/drift told to the others.
         features.Add("sessions");
+        // A group tuning in to an ordinary channel live (/Nitrate/Sessions/Channel), from program to program (/Sessions/{id}/Next).
+        features.Add("channelsessions");
         // Asks to watch together (/Nitrate/Sessions/Asks): the group asked to start a session, now or a postpone step later; the first to take it hosts.
         features.Add("asks");
         // Movie nights: the apps' Tonight, votes from phones, and guests by a code.

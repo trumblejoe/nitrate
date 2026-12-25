@@ -10,6 +10,13 @@ public class GroupTitle
 
     /// <summary>Gets or sets its name.</summary>
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the group follows it on its broadcast schedule
+    /// (<see cref="GroupSchedule.Broadcasts"/> has the year). The same title can be in a group twice,
+    /// at the group's own pace and on its broadcast schedule, each with progress of its own.
+    /// </summary>
+    public bool Broadcast { get; set; }
 }
 
 /// <summary>
@@ -56,7 +63,7 @@ public class WatchGroup
 
     /// <summary>
     /// Gets or sets the group's own watched record: which parts of its titles each member watched
-    /// as far as this group goes. Every group keeps one; Jellyfin keeps one watched state per
+    /// as far as this group goes, for each title apart. Every group keeps one; Jellyfin keeps one watched state per
     /// person, so someone in several groups on one title is counted per group here, and group
     /// marks never change anyone's own (Jellyfin) watched state or another group's record.
     /// </summary>
@@ -79,14 +86,20 @@ public class WatchGroup
     /// Gets or sets the breaks in the group's playlists someone in it passed for everyone, each by
     /// the part it comes after.
     /// </summary>
-    public List<Guid> BreaksPassed { get; set; } = new();
+    public List<GroupBreak> Passed { get; set; } = new();
 
     /// <summary>Whether <paramref name="titleId"/> is one of its titles.</summary>
     public bool HasTitle(Guid titleId) => Titles.Any(t => t.Id == titleId);
 
     /// <summary>"Severance & The Bear".</summary>
-    public string TitleNames => Titles.Count == 0 ? SeriesName : string.Join(" & ", Titles.Select(t => t.Name));
+    public string TitleNames => Titles.Count == 0 ? SeriesName : string.Join(" & ", Titles.DistinctBy(t => t.Id).Select(t => t.Name));
 }
+
+/// <summary>A break in one of a group's playlists passed for everyone in it.</summary>
+/// <param name="TitleId">The playlist.</param>
+/// <param name="Broadcast">Passed on its broadcast schedule, rather than at the group's own pace.</param>
+/// <param name="AfterId">The part it comes after.</param>
+public record GroupBreak(Guid TitleId, bool Broadcast, Guid AfterId);
 
 /// <summary>One part (an episode, a film of a list) a member watched as far as a group goes.</summary>
 public class GroupWatch
@@ -99,6 +112,12 @@ public class GroupWatch
 
     /// <summary>Gets or sets when it was first counted; null when the record was started from what had already been watched (before the schedule).</summary>
     public DateTimeOffset? At { get; set; }
+
+    /// <summary>Gets or sets which of the group's titles it was watched in (empty: kept from before they were apart).</summary>
+    public Guid TitleId { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether that was on the title's broadcast schedule.</summary>
+    public bool Broadcast { get; set; }
 }
 
 /// <summary>Where a member stopped a part part-way, watching it for a group.</summary>
@@ -115,6 +134,12 @@ public class GroupResume
 
     /// <summary>Gets or sets when.</summary>
     public DateTimeOffset At { get; set; }
+
+    /// <summary>Gets or sets which of the group's titles it was watched in (empty: kept from before they were apart).</summary>
+    public Guid TitleId { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether that was on the title's broadcast schedule.</summary>
+    public bool Broadcast { get; set; }
 }
 
 /// <summary>A request to watch a show together, waiting for the other person.</summary>

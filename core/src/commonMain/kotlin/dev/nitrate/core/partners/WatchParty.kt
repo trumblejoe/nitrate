@@ -97,6 +97,8 @@ data class WatchParty(
     val sessionId: String? = null,
     val nextAtMs: Long = atMs + 7 * PartyTime.DAY_MS,
     val offsetMinutes: Int = 0,
+    /** Which of the group's progress [partId] is next in ([GroupIds]); null: not known. */
+    val runId: String? = null,
 ) {
     /** "8:00", "8:15" (the group's time, as set). */
     val clock: Words get() = clockAt(startsAtMs, offsetMinutes)
@@ -281,4 +283,4 @@ sealed interface PartyChoice {
 }
 
 /** What joining tonight's party means: start it (the user's first), or join the live session already going (null while its starter sets it up). */
-data class PartyJoin(val start: Boolean, val sessionId: String?, val partId: String?)
+data class PartyJoin(val start: Boolean, val sessionId: String?, val partId: String?, val runId: String? = null)

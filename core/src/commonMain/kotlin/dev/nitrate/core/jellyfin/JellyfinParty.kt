@@ -14,7 +14,7 @@ import kotlinx.serialization.Serializable
     val groupId: String, val at: String, val startsAt: String, val partId: String? = null, val partLabel: String? = null,
     val pushes: List<PartyDelayDto> = emptyList(), val canPushBack: Boolean = false, val request: PartyAskDto? = null,
     val cantMake: List<String> = emptyList(), val iCantMake: Boolean = false, val skipped: Boolean = false, val started: Boolean = false,
-    val startedBy: String? = null, val sessionId: String? = null, val nextAt: String? = null, val offsetMinutes: Int = 0,
+    val startedBy: String? = null, val sessionId: String? = null, val nextAt: String? = null, val offsetMinutes: Int = 0, val runId: String? = null,
 ) {
     fun toModel(): dev.nitrate.core.partners.WatchParty {
         val at = partyMs(at)
@@ -22,7 +22,7 @@ import kotlinx.serialization.Serializable
             normalizeId(groupId), at, partyMs(startsAt), partId?.let(::normalizeId), partLabel,
             pushes.map { dev.nitrate.core.partners.PartyDelay(it.name, it.minutes, it.mine) }, canPushBack,
             request?.let { dev.nitrate.core.partners.PartyAsk(it.id, it.fromName, it.kind, it.minutes, it.yes, it.no, it.voted, it.mine) },
-            cantMake, iCantMake, skipped, started, startedBy, sessionId, nextAt?.let(::partyMs) ?: (at + 7 * dev.nitrate.core.partners.PartyTime.DAY_MS), offsetMinutes,
+            cantMake, iCantMake, skipped, started, startedBy, sessionId, nextAt?.let(::partyMs) ?: (at + 7 * dev.nitrate.core.partners.PartyTime.DAY_MS), offsetMinutes, runId,
         )
     }
 }
@@ -33,7 +33,7 @@ import kotlinx.serialization.Serializable
     fun toModel() = dev.nitrate.core.partners.PartyNews(kind, normalizeId(groupId), seriesName, others, byName, byMe, minutes, party?.toModel())
 }
 @Serializable internal data class PartyTimeDto(val days: List<Int> = emptyList(), val hour: Int = 20, val minute: Int = 0)
-@Serializable internal data class PartyJoinDto(val start: Boolean = false, val sessionId: String? = null, val partId: String? = null)
+@Serializable internal data class PartyJoinDto(val start: Boolean = false, val sessionId: String? = null, val partId: String? = null, val runId: String? = null)
 
 private fun partyMs(iso: String): Long = runCatching { kotlin.time.Instant.parse(iso).toEpochMilliseconds() }.getOrDefault(0L)
 
@@ -60,6 +60,7 @@ internal fun ScheduleDto.toScheduleModel() = dev.nitrate.core.partners.GroupSche
     locked = locked,
     weekdays = weekdays, everyWeeks = everyWeeks, everyDays = everyDays, monthDay = monthDay, perRelease = perRelease,
     firstLocked = firstLocked, sequential = sequential, titleOrder = titleOrder.map(::normalizeId),
+    broadcasts = broadcasts.associate { normalizeId(it.titleId) to it.year },
 )
 
 /** A "Nitrate.Party" message's schedule news (null when it's party news, or not a message at all). */

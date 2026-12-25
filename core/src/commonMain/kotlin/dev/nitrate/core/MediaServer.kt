@@ -377,8 +377,8 @@ interface MediaServer {
     /** A show's next episode still to air (the earliest unaired one the server knows of), for its page's airing line. */
     suspend fun nextAiring(seriesId: String): MediaItem? = null
 
-    /** The episodes airing today and in the [days] - 1 days after it, as far as the server knows of them, and whether the user follows each show. */
-    suspend fun comingUp(days: Int): List<dev.nitrate.core.comingup.UpcomingEpisode> = emptyList()
+    /** The episodes airing on [from] (days since 1 January 1970; null: today) and in the [days] - 1 days after it, as far as the server knows of them, and whether the user follows each show. */
+    suspend fun comingUp(days: Int, from: Long? = null): List<dev.nitrate.core.comingup.UpcomingEpisode> = emptyList()
 
     /**
      * Who is in each of a show's episodes (episode id → its people), for "Cast so far" with spoilers
@@ -1115,7 +1115,13 @@ interface MediaServer {
     suspend fun startWatchSessionNow(sessionId: String): dev.nitrate.core.partners.GroupWatchSession = unsupported()
 
     /** Where this player is (every 10 s, and at once with [event] "pause"/"play"/"seek"). */
-    suspend fun reportWatchSession(sessionId: String, positionMs: Long, paused: Boolean, event: String? = null): dev.nitrate.core.partners.GroupWatchSession = unsupported()
+    suspend fun reportWatchSession(sessionId: String, positionMs: Long, paused: Boolean, event: String? = null, program: Int = 0): dev.nitrate.core.partners.GroupWatchSession = unsupported()
+
+    /** Tunes in to an ordinary channel live with a group, where it has got to (or joins the group's live session). */
+    suspend fun startChannelSession(groupId: String, channelId: String): dev.nitrate.core.partners.SessionJoin = unsupported()
+
+    /** This player finished [program] of a channel's session: on to the next with the group (not joined any more: nothing follows). */
+    suspend fun nextInWatchSession(sessionId: String, program: Int): dev.nitrate.core.partners.SessionJoin = unsupported()
 
     /** Leaves a Group Watch Session (the last one out ends it). */
     suspend fun leaveWatchSession(sessionId: String): Unit = unsupported()
@@ -1252,6 +1258,12 @@ interface MediaServer {
     suspend fun saveChannel(channel: dev.nitrate.core.channels.HouseChannel, startOver: Boolean = false): dev.nitrate.core.channels.HouseChannel = unsupported()
 
     suspend fun deleteChannel(channelId: String): Unit = unsupported()
+
+    /**
+     * The broadcast schedule of [titleId] (a playlist, collection or show) starting in [startYear], as far
+     * as the user can watch it (Companion feature [dev.nitrate.core.playlists.BroadcastSchedule.FEATURE]; null without it).
+     */
+    suspend fun broadcastSchedule(titleId: String, startYear: Int): dev.nitrate.core.playlists.BroadcastSchedule? = null
 
     /**
      * Chat messages in a watch-together group after [after] (-1: the recent ones), waiting up to

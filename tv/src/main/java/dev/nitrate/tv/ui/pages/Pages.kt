@@ -518,6 +518,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
         }
         // A Home layout choice (it was in What's shown).
         item { Toggle(stringResource(R.string.pages_combine_rows), stringResource(R.string.pages_on_home), prefs.combineContinueNextUp) { update { it.copy(combineContinueNextUp = !it.combineContinueNextUp) } } }
+        if (prefs.combineContinueNextUp) item { Toggle(stringResource(R.string.pages_in_progress_labels), stringResource(R.string.pages_in_progress_labels_detail), prefs.inProgressLabels) { update { it.copy(inProgressLabels = !it.inProgressLabels) } } }
                 item(key = "accent") {
                     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.pages_accent), style = MaterialTheme.typography.titleMedium, )

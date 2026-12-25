@@ -177,10 +177,12 @@ object TogetherRow {
     fun cardsOf(show: SharedShow): List<TogetherCard> =
         show.groupIds.mapNotNull { g ->
             val turn = turnIn(show.keepUp, setOf(g))
-            val mine = show.keepUp.mineIn(g)
-            val next = show.series?.takeIf { g in show.onBreak } ?: real(show.episodes).firstOrNull { it.id !in mine } ?: show.series?.takeIf { turn == Turn.WAITING }
+            val next = show.series?.takeIf { g in show.onBreak } ?: nextOf(show, g) ?: show.series?.takeIf { turn == Turn.WAITING }
             next?.let { TogetherCard(it.copy(watchGroupId = g), g, show.keepUp.seriesId, turn) }
         }.sortedBy { it.turn.ordinal }
+
+    /** The user's next part of a title with group [g], in the order that group watches it. */
+    private fun nextOf(show: SharedShow, g: String): MediaItem? = show.keepUp.nextIn(g)?.let { id -> show.episodes.firstOrNull { it.id == id } }
 
     /** A title's first card: the user's next part of it in one of their groups, else (waiting, all seen) the title. */
     fun card(show: SharedShow): MediaItem? = cardsOf(show).firstOrNull()?.item
@@ -211,10 +213,15 @@ object TogetherRow {
 
     /**
      * The group title a card belongs to: the title itself, else the shared title holding it (its
-     * show first), else its show.
+     * show first), else its show. A part in several is in the one group [groupId]'s progress is of
+     * (its card's group, by default).
      */
-    fun titleOf(item: MediaItem, standings: Map<String, KeepUp>): String? {
+    fun titleOf(item: MediaItem, standings: Map<String, KeepUp>, groupId: String? = item.watchGroupId): String? {
         if (item.id in standings) return item.id
+        if (groupId != null) {
+            GroupIds.title(groupId)?.takeIf { item.id in standings[it]?.order.orEmpty() }?.let { return it }
+            standings.values.firstOrNull { groupId in it.own && item.id in it.order }?.let { return it.seriesId }
+        }
         item.seriesId?.let { s -> standings[s]?.takeIf { item.id in it.order }?.let { return s } }
         standings.entries.firstOrNull { item.id in it.value.order }?.let { return it.key }
         return if (item.kind == ItemKind.SERIES) item.id else item.seriesId
@@ -253,6 +260,8 @@ object TogetherRow {
             return listOf(TogetherChoice.Accept(r), TogetherChoice.Decline(r), TogetherChoice.OpenShow(series, words("partners_choice_open_it")))
         }
         val groups = info?.on(series).orEmpty().filter { item.watchGroupId == null || it.id == item.watchGroupId }
+        // What belongs to the group's people is offered once, whichever of its progress in the title.
+        val people = groups.distinctBy { it.wholeId }
         val ids = groups.map { it.id }.toSet()
         val several = groups.size > 1
         fun whose(g: WatchGroup) = Viewing.group(g)
@@ -261,20 +270,20 @@ object TogetherRow {
         val out = mutableListOf<TogetherChoice>()
         val ordered = real(episodes)
         // Changes to a group's schedule waiting for the user's vote come first, then each group's Group Watch Session.
-        groups.forEach { g ->
+        people.forEach { g ->
             val p = g.pending ?: return@forEach
             if (!p.voted) {
                 out += TogetherChoice.Vote(g.id, p.id, yes = true, proposed = p.proposed, from = p.fromName)
                 out += TogetherChoice.Vote(g.id, p.id, yes = false, proposed = p.proposed, from = p.fromName)
             }
         }
-        groups.forEach { g -> g.party?.let { out += TogetherChoice.Party(g, it, nowMs) } }
+        people.forEach { g -> g.party?.let { out += TogetherChoice.Party(g, it, nowMs) } }
         if (groupPages) groups.forEach { g -> out += TogetherChoice.GroupPage(g.id, series, tag(words("partners_choice_group_page"), g)) }
         // The part each group's choices are about: the item itself, else the user's next part with that group.
         fun partOf(g: WatchGroup): MediaItem? = when {
             keepUp == null -> item.takeIf { it.isPlayable }
             item.id in keepUp.order -> ordered.firstOrNull { it.id == item.id } ?: item
-            else -> ordered.firstOrNull { it.id !in keepUp.mineIn(g.id) }
+            else -> keepUp.nextIn(g.id)?.let { id -> ordered.firstOrNull { it.id == id } }
         }
         // Where the user stands isn't known yet: the part itself can still be marked for the group.
         if (keepUp == null) groups.forEach { g ->
@@ -288,14 +297,15 @@ object TogetherRow {
             if (part.id in mine) out += TogetherChoice.Mark(g.id, listOf(part.id), watched = false, words("partners_choice_mark_unwatched", what, whose(g)))
             else {
                 out += TogetherChoice.Mark(g.id, listOf(part.id), watched = true, words("partners_choice_mark_watched", what, whose(g)))
-                val upTo = keepUp.order.indexOf(part.id).takeIf { it >= 0 }?.let { at -> keepUp.order.take(at + 1).filter { it !in mine } }.orEmpty()
+                val order = keepUp.orderIn(g.id)
+                val upTo = order.indexOf(part.id).takeIf { it >= 0 }?.let { at -> order.take(at + 1).filter { it !in mine } }.orEmpty()
                 if (upTo.size > 1) out += TogetherChoice.Mark(g.id, upTo, watched = true, tag(words("partners_choice_mark_up_to", WatchPartners.count(upTo.size, keepUp.noun)), g))
             }
         }
         if (keepUp != null) {
             // Each partner against the user's place in their group (its own record).
             keepUp.progress.filter { it.groupId in ids }.distinctBy { it.userId }
-                .map { p -> p to keepUp.order.filter { it in p.watched && it !in keepUp.mineIn(p.groupId) } }
+                .map { p -> p to keepUp.orderIn(p.groupId).filter { it in p.watched && it !in keepUp.mineIn(p.groupId) } }
                 .filter { it.second.isNotEmpty() }
                 .sortedByDescending { it.second.size }
                 .forEach { (p, ids) -> out += TogetherChoice.CatchUp(p.userName, ids, keepUp.noun, p.groupId.takeIf { it in keepUp.own }) }
@@ -306,16 +316,16 @@ object TogetherRow {
             if (canWatchNow && canAsk) out += TogetherChoice.AskToWatch(part, g.id, g.label)
             out += TogetherChoice.InTheRoom(g.id, series, part, g.others.map { it.id }, tag(words("partners_choice_in_room"), g))
         }
-        groups.forEach { g -> out += TogetherChoice.Invite(g.id, g.label) }
-        groups.forEach { g -> if (g.pending == null) out += TogetherChoice.ChangeSchedule(g, several) }
+        people.forEach { g -> out += TogetherChoice.Invite(g.id, g.label) }
+        people.forEach { g -> if (g.pending == null) out += TogetherChoice.ChangeSchedule(g, several) }
         groups.forEach { g ->
-            out += TogetherChoice.AddTitle(g, tag(words("partners_choice_add_title"), g))
-            if (g.titles.size > 1) g.titles.firstOrNull { it.id == series }?.let { t -> out += TogetherChoice.RemoveTitle(g, t.id, t.name, tag(words("partners_choice_remove_title", t.name), g)) }
+            if (g in people) out += TogetherChoice.AddTitle(g, tag(words("partners_choice_add_title"), g))
+            if (g.allTitles.size > 1) g.titles.firstOrNull { it.id == series }?.let { t -> out += TogetherChoice.RemoveTitle(g, t.id, t.name, tag(words("partners_choice_remove_title", t.name), g)) }
         }
         if (isShow && groups.any { it.together }) out += TogetherChoice.OwnSpoilers(series, on = series !in ownSpoilers)
         out += TogetherChoice.OpenShow(series, if (isShow) words("partners_choice_open_show") else words("partners_choice_open_it"), item.watchGroupId)
         out += TogetherChoice.Start
-        groups.forEach { g -> out += TogetherChoice.Leave(g) }
+        people.forEach { g -> out += TogetherChoice.Leave(g) }
         return out
     }
 
@@ -325,13 +335,36 @@ object TogetherRow {
      * group carries just the people mark ([Viewing.withAGroup]), never "Level" or "Behind".
      */
     fun cardLine(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>, inTogetherRow: Boolean): Standing? =
-        if (item.watchGroupId != null || inTogetherRow && (isStart(item) || inviteFor(item, info) != null)) line(item, info, standings) else null
+        if (item.watchGroupId != null || onSchedule(item) || inTogetherRow && (isStart(item) || inviteFor(item, info) != null)) line(item, info, standings) else null
 
     /**
      * The line under a card: the start card's hint, an invite ("Sam invites you"), else where the
      * user stands in the shared show ([WatchPartners.standing]).
      */
     fun line(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Standing? {
+        val st = standingOf(item, info, standings) ?: return null
+        val which = which(item, info, standings) ?: return st
+        return st.copy(short = listOf(st.short, which).joined(), partners = listOf(st.partners, which).joined())
+    }
+
+    /** Whether [item] is a playlist's card for its broadcast schedule: it says so, the user's own pace having a card of its own. */
+    fun onSchedule(item: MediaItem): Boolean = item.playlistCard && item.playlistId?.let(dev.nitrate.core.playlists.PlaylistRuns::isBroadcast) == true
+
+    /** What tells a group's card from its others: its broadcast schedule, or the title, where another of the group's titles holds the same part. */
+    private fun which(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Words? {
+        val g = info?.group(item.watchGroupId ?: return null) ?: return null
+        val title = g.titles.firstOrNull() ?: return null
+        val several = g.allTitles.any { it.id != title.id && item.id in standings[it.id]?.order.orEmpty() }
+        return when {
+            several && g.besideOwnPace -> words("partners_on_broadcast", title.name)
+            several -> Words.plain(title.name)
+            g.besideOwnPace -> dev.nitrate.core.playlists.BroadcastWords.runSchedule
+            else -> null
+        }
+    }
+
+    private fun standingOf(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Standing? {
+        if (onSchedule(item)) return Standing(dev.nitrate.core.playlists.BroadcastWords.runSchedule, dev.nitrate.core.playlists.BroadcastWords.runSchedule, catchUp = false)
         if (isStart(item)) return Standing(
             words("partners_start_short"), words("partners_start_long"), catchUp = false, word = words("partners_start_word"), partners = words("partners_start_partners"),
         )
@@ -361,7 +394,7 @@ object TogetherRow {
 
     /** The part that's next in [k] for each of [groupIds] (by each group's record), or the user's own next with none. */
     fun nextParts(k: KeepUp, groupIds: Set<String>): Set<String> =
-        (if (groupIds.isEmpty()) listOf(k.mine) else groupIds.map(k::mineIn)).mapNotNull { seen -> k.order.firstOrNull { it !in seen } }.toSet()
+        if (groupIds.isEmpty()) setOfNotNull(k.nextIn(null)) else groupIds.mapNotNull(k::nextIn).toSet()
 
     /** The group whose schedule hasn't let [item] out yet, if any; Together's question is [PartLock]'s. */
     fun lockOf(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): WatchGroup? =

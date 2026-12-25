@@ -7,7 +7,7 @@ package dev.nitrate.core.words
  * `Words.text()` in a composable and `Words.string()` elsewhere).
  *
  * [args] are names and numbers (from the server, the file or the user), more [Words] (put into words
- * first), a [Clock] or a [Weekday] (written the platform's way for the user's language). With a
+ * first), a [Clock], a [Weekday] or a [DayDate] (written the platform's way for the user's language). With a
  * [count] the entry is a plural (`<plurals>`), chosen by it. A [key] that's empty joins its [args]
  * as they are ([plain], [joined]). [otherwise] is shown where the strings file has no [key] (words
  * whose code came from elsewhere: the Companion's refusals, `srv_` entries, from a newer Companion).
@@ -38,6 +38,9 @@ data class Clock(val hour: Int, val minute: Int)
 
 /** A day of the week (0 = Sunday), written in the user's language, in full or [short] ("Thursday", "Thu"). */
 data class Weekday(val day: Int, val short: Boolean = false)
+
+/** A day ([epochDay]: days since 1 January 1970), written the platform's way for the user's language with its weekday: "Tuesday 12 October", and its year when that isn't this one. */
+data class DayDate(val epochDay: Long, val short: Boolean = false)
 
 /** Several [Words] one after another, with [separator] between them (by default " · "). */
 fun List<Words>.joined(separator: Words = words("words_dot")): Words =

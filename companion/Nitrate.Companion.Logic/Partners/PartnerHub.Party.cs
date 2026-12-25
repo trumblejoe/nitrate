@@ -182,7 +182,8 @@ public partial class PartnerHub
                 join = new PartyJoin(false, n.SessionId, null);
             }
         });
-        return join! with { PartId = Party(user, groupId)?.PartId };
+        var party = Party(user, groupId);
+        return join! with { PartId = party?.PartId, RunId = party?.RunId };
     }
 
     /// <summary>The starter says which live session tonight's party is (later joiners join it; what it plays counts for the group).</summary>
@@ -411,17 +412,18 @@ public partial class PartnerHub
     /// most lately that still has a part to play (else the first such title), the first part not
     /// everyone has watched (so nobody misses one); labelled "S1:E4" or by name.
     /// </summary>
-    private PartyView WithPart(PartyView stub, WatchGroup g, IReadOnlyList<GroupWatch> record, IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> orders)
+    private PartyView WithPart(PartyView stub, WatchGroup g, IReadOnlyList<GroupWatch> record, IReadOnlyDictionary<GroupTitle, IReadOnlyList<Guid>> orders)
     {
         var together = g.Schedule?.Together == true;
-        var parts = g.Titles.Select(t => orders.TryGetValue(t.Id, out var order) ? order : Array.Empty<Guid>())
-            .Where(order => order.Count > 0)
-            .Select(order => (
-                Part: PartOf(together, g.Members.Select(m => FromRecord(order, record, m)).ToList()),
-                Latest: record.Where(w => order.Contains(w.ItemId)).Select(w => w.At ?? DateTimeOffset.MinValue).DefaultIfEmpty(DateTimeOffset.MinValue).Max()))
+        var parts = g.Titles.Select(t => (Title: t, Order: orders.TryGetValue(t, out var order) ? order : Array.Empty<Guid>(), Record: RecordOf(t, record)))
+            .Where(x => x.Order.Count > 0)
+            .Select(x => (
+                x.Title,
+                Part: PartOf(together, g.Members.Select(m => FromRecord(x.Order, x.Record, m)).ToList()),
+                Latest: x.Record.Where(w => x.Order.Contains(w.ItemId)).Select(w => w.At ?? DateTimeOffset.MinValue).DefaultIfEmpty(DateTimeOffset.MinValue).Max()))
             .Where(x => x.Part is not null).ToList();
-        var part = parts.OrderByDescending(x => x.Latest).Select(x => x.Part).FirstOrDefault();
-        return stub with { PartId = part, PartLabel = part is { } p ? Short(_watch.Label(p)) : null };
+        return parts.OrderByDescending(x => x.Latest).Select(x => stub with { PartId = x.Part, PartLabel = Short(_watch.Label(x.Part!.Value)), RunId = RefOf(g, x.Title) }).FirstOrDefault()
+            ?? stub with { PartId = null, PartLabel = null };
     }
 
     /// <summary>The session's part in one title (see <see cref="WithPart"/>; <paramref name="record"/>: Together on); null when everyone's seen everything.</summary>

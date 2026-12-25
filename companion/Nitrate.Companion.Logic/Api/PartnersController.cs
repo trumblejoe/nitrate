@@ -33,10 +33,10 @@ public record GroupResumePut(Guid ItemId, long PositionMs);
 /// <summary>A break in one of the group's playlists, by the part it comes after: passed for the whole group, or brought back.</summary>
 public record GroupBreakPut(Guid AfterId, bool Passed);
 
-public record GroupMarkPost(IReadOnlyList<Guid>? ItemIds, bool Watched = true, IReadOnlyList<Guid>? GroupIds = null);
+public record GroupMarkPost(IReadOnlyList<Guid>? ItemIds, bool Watched = true, IReadOnlyList<GroupRef>? GroupIds = null);
 
 /// <summary>The groups it was marked in.</summary>
-public record GroupMarkOut(IReadOnlyList<Guid> GroupIds);
+public record GroupMarkOut(IReadOnlyList<GroupRef> GroupIds);
 
 /// <summary>The live (SyncPlay) session started for a group.</summary>
 public record GroupSessionPut(string SessionId);
@@ -45,7 +45,7 @@ public record GroupSessionPut(string SessionId);
 public record VotePost(bool Yes);
 
 /// <summary>An episode watched together with a group.</summary>
-public record TogetherPost(Guid ItemId, Guid GroupId);
+public record TogetherPost(Guid ItemId, GroupRef GroupId);
 
 /// <summary>Who an episode was marked watched for.</summary>
 public record TogetherOut(IReadOnlyList<Guid> MarkedFor);
@@ -69,7 +69,7 @@ public record PartySessionPut(string SessionId);
 /// <param name="ItemId">The part playing.</param>
 /// <param name="GroupIds">The groups it's watched for (the caller must be in each); empty: it's the caller's own after all.</param>
 /// <param name="Before">The caller's own state for it before the playback.</param>
-public record GroupPlayPost(Guid ItemId, IReadOnlyList<Guid>? GroupIds, OwnState? Before);
+public record GroupPlayPost(Guid ItemId, IReadOnlyList<GroupRef>? GroupIds, OwnState? Before);
 
 /// <summary>Watch partners and private accounts (see <see cref="PartnerHub"/>).</summary>
 [ApiController]
@@ -130,9 +130,9 @@ public class PartnersController : ControllerBase
     [HttpPost("Partners/Groups/{id}/Titles")]
     public ActionResult AddTitle([FromRoute] Guid id, [FromBody] GroupTitlePost body) => Done(me => _partners.AddTitle(me, id, body.Id, body.Name ?? string.Empty));
 
-    /// <summary>Removes a title from the caller's group (any member may; a group keeps at least one).</summary>
+    /// <summary>Removes a title from the caller's group (any member may; a group keeps at least one): its broadcast schedule only, the group's own pace only, or both when not said.</summary>
     [HttpDelete("Partners/Groups/{id}/Titles/{titleId}")]
-    public ActionResult RemoveTitle([FromRoute] Guid id, [FromRoute] Guid titleId) => Done(me => _partners.RemoveTitle(me, id, titleId));
+    public ActionResult RemoveTitle([FromRoute] Guid id, [FromRoute] Guid titleId, [FromQuery] bool? broadcast = null) => Done(me => _partners.RemoveTitle(me, id, titleId, broadcast));
 
     /// <summary>
     /// A playback the caller is watching for groups (said as it starts, or when they change who it counts
@@ -143,7 +143,7 @@ public class PartnersController : ControllerBase
     [HttpPost("Partners/GroupPlay")]
     public ActionResult GroupPlay([FromBody] GroupPlayPost body) => Done(me =>
     {
-        var groups = (body.GroupIds ?? Array.Empty<Guid>()).Distinct().ToList();
+        var groups = (body.GroupIds ?? Array.Empty<GroupRef>()).Select(g => g.Group).Distinct().ToList();
         if (groups.Count == 0)
         {
             _groupPlays.NotForGroups(me, body.ItemId);
@@ -168,25 +168,25 @@ public class PartnersController : ControllerBase
 
     /// <summary>The caller's resume point in a group (a part stopped part-way while watching it for the group).</summary>
     [HttpPut("Partners/Groups/{id}/Resume")]
-    public ActionResult GroupResume([FromRoute] Guid id, [FromBody] GroupResumePut body) => Done(me => _partners.SetResume(me, id, body.ItemId, body.PositionMs));
+    public ActionResult GroupResume([FromRoute] GroupRef id, [FromBody] GroupResumePut body) => Done(me => _partners.SetResume(me, id, body.ItemId, body.PositionMs));
 
     /// <summary>Passes a break in one of the group's playlists for everyone in the group, or brings it back.</summary>
     [HttpPut("Partners/Groups/{id}/Break")]
-    public ActionResult GroupBreak([FromRoute] Guid id, [FromBody] GroupBreakPut body) => Done(me => _partners.PassBreak(me, id, body.AfterId, body.Passed));
+    public ActionResult GroupBreak([FromRoute] GroupRef id, [FromBody] GroupBreakPut body) => Done(me => _partners.PassBreak(me, id, body.AfterId, body.Passed));
 
     /// <summary>Marks parts watched or not for the caller in one group's own record only.</summary>
     [HttpPost("Partners/Groups/{id}/Mark")]
-    public ActionResult<GroupMarkOut> Mark([FromRoute] Guid id, [FromBody] GroupMarkPost body) =>
+    public ActionResult<GroupMarkOut> Mark([FromRoute] GroupRef id, [FromBody] GroupMarkPost body) =>
         Run(me => new GroupMarkOut(_partners.Mark(me, new[] { id }, body.ItemIds ?? Array.Empty<Guid>(), body.Watched)));
 
     /// <summary>Marks parts watched or not for the caller in several of their groups at once ("All groups where it's next").</summary>
     [HttpPost("Partners/Mark")]
     public ActionResult<GroupMarkOut> MarkMany([FromBody] GroupMarkPost body) =>
-        Run(me => new GroupMarkOut(_partners.Mark(me, body.GroupIds ?? Array.Empty<Guid>(), body.ItemIds ?? Array.Empty<Guid>(), body.Watched)));
+        Run(me => new GroupMarkOut(_partners.Mark(me, body.GroupIds ?? Array.Empty<GroupRef>(), body.ItemIds ?? Array.Empty<Guid>(), body.Watched)));
 
     /// <summary>Says which live session was started for the group ("Watch now together"): what it plays counts for the group.</summary>
     [HttpPut("Partners/Groups/{id}/Session")]
-    public ActionResult GroupSession([FromRoute] Guid id, [FromBody] GroupSessionPut body) => Done(me => _partners.SessionFor(me, id, body.SessionId ?? string.Empty));
+    public ActionResult GroupSession([FromRoute] GroupRef id, [FromBody] GroupSessionPut body) => Done(me => _partners.SessionFor(me, id, body.SessionId ?? string.Empty));
 
     /// <summary>Asks the group to change its schedule (it takes effect once more than half agree).</summary>
     [HttpPost("Partners/Groups/{id}/Schedule")]
@@ -231,7 +231,7 @@ public class PartnersController : ControllerBase
     /// the group's own record. Members only.
     /// </summary>
     [HttpPost("Partners/Groups/{id}/Watched")]
-    public ActionResult<WatchedWithOut> WatchedWith([FromRoute] Guid id, [FromBody] WatchedWithPost body) =>
+    public ActionResult<WatchedWithOut> WatchedWith([FromRoute] GroupRef id, [FromBody] WatchedWithPost body) =>
         Run(me => new WatchedWithOut(_partners.WatchedWith(me, id, body.ItemIds ?? Array.Empty<Guid>(), body.Present ?? Array.Empty<Guid>())));
 
     /// <summary>The group's next (or current) Group Watch Session; 204 when it has no time set.</summary>

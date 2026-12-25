@@ -78,7 +78,7 @@ object NightCandidates {
                 val (g, titleId) = gt
                 async {
                     runCatching { server.getItem(id) }.getOrNull()?.let { first ->
-                        val rest = k.order.drop(k.order.indexOf(id) + 1).take(NightTime.MOST_PARTS - 1)
+                        val rest = k.orderIn(g.id).let { it.drop(it.indexOf(id) + 1) }.take(NightTime.MOST_PARTS - 1)
                         // An episode's own rating is often empty: its show's stands for it (one lookup per title, only where it's needed).
                         val showRating = first.seriesId?.takeIf { first.officialRating.isNullOrBlank() }?.let { runCatching { server.getItem(it).officialRating }.getOrNull() }
                         Candidate(listOf(first) + rest.mapNotNull { r -> runCatching { server.getItem(r) }.getOrNull() }, groupId = g.id, groupName = g.label, groupTitleId = titleId, showRating = showRating)

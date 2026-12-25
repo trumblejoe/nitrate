@@ -355,6 +355,8 @@ fun PlayerScreen(
         inPlaylist = false
         upNextFrom = null
         if (clipEndMs != null) return@LaunchedEffect
+        // A channel with a group: the channel says what follows, once this ends.
+        if (watchGroups?.groupSessions?.rollsOn(current.id) == true) return@LaunchedEffect
         // A sitting of a playlist (started from it: its page, its card, the one before it in it; queues
         // too, so the playlist's own record counts it): its order decides what's next. Asked first.
         val inList = playlistNext?.let { runCatching { it(current) }.getOrNull() }
@@ -924,7 +926,7 @@ fun PlayerScreen(
         // The Group Watch Session: the countdown in the middle, the others' news top right; neither ever takes focus.
         SessionCountdown(
             sessionCountdown,
-            if (sessionWaiting) groupSession?.let { s -> dev.nitrate.core.partners.SessionPrompt.waiting(s, watchGroups?.partners?.value?.groups?.firstOrNull { it.id == s.groupId }) }?.text() else null,
+            if (sessionWaiting) groupSession?.let { s -> dev.nitrate.core.partners.SessionPrompt.waiting(s, watchGroups?.partners?.value?.wholeGroup(s.groupId)) }?.text() else null,
             starter = groupSession?.startedByMe == true,
             modifier = Modifier.align(Alignment.Center),
         )

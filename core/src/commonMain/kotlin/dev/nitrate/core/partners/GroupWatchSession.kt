@@ -50,6 +50,18 @@ data class GroupWatchSession(
     /** Whether the user is in it. */
     val joined: Boolean,
     val serverTimeMs: Long,
+    /**
+     * The ordinary channel it watches live (Companion feature [CHANNEL_FEATURE]; null: one part of the
+     * group's titles). [title] is then the channel's name, [partLabel] the program's, and it goes from
+     * program to program by itself; nothing in it counts for the group.
+     */
+    val channelId: String? = null,
+    /** Which of the channel's programs, counted from where the group tuned in. */
+    val program: Int = 0,
+    /** This device is still finishing [program] while the group has gone on to the next (`GroupSessions`). */
+    val finishing: Boolean = false,
+    /** Which of the group's progress it counts for ([GroupIds]): [itemId]'s in the title it was started from. */
+    val runId: String = groupId,
 ) {
     val live: Boolean get() = state != ENDED
 
@@ -64,8 +76,8 @@ data class GroupWatchSession(
     /** Who sets the pace. */
     val leader: SessionMember? get() = members.firstOrNull { it.leader }
 
-    /** What it plays, for prompts: "S1:E4 of The Bear", or the title. */
-    val what: Words get() = SessionWords.what(partLabel, title)
+    /** What it plays, for prompts: "S1:E4 of The Bear", "The Bear on Comedy" (a channel), or the title. */
+    val what: Words get() = if (channelId != null && !partLabel.isNullOrEmpty()) words("partners_on_channel", partLabel, title) else SessionWords.what(partLabel, title)
 
     companion object {
         const val WAITING = "waiting"
@@ -75,6 +87,9 @@ data class GroupWatchSession(
 
         /** The Companion feature. */
         const val FEATURE = "sessions"
+
+        /** The Companion feature for watching a channel in one. */
+        const val CHANNEL_FEATURE = "channelsessions"
 
         /** How long one started from a phone's remote waits for the group (its starter says when with Start now). */
         const val REMOTE_GATHER_MINUTES = 15
@@ -109,6 +124,9 @@ data class SessionNews(
         const val PLAY = "play"
         const val SEEK = "seek"
         const val ENDED = "ended"
+
+        /** A channel's next program, for those who have finished the last. */
+        const val NEXT = "next"
 
         fun decode(text: String): SessionNews? = dev.nitrate.core.jellyfin.decodeSessionNews(text)
     }
@@ -260,7 +278,7 @@ object SessionSync {
      * its own notice).
      */
     fun drift(s: GroupWatchSession, myPositionMs: Long, @Suppress("UNUSED_PARAMETER") myPaused: Boolean, serverNowMs: Long): SessionNotice.Drift? {
-        if (!s.live || !started(s, serverNowMs)) return null
+        if (!s.live || s.finishing || !started(s, serverNowMs)) return null
         val ref = reference(s, serverNowMs) ?: return null
         if (ref.paused) return null
         val theirs = positionOf(s, ref, serverNowMs)
@@ -356,7 +374,8 @@ data class SessionPrompt(val sessionId: String, val title: Words, val text: Word
                 val join = SessionChoice.Join(words("partners_session_join_at", SessionSync.clock(at)))
                 SessionPrompt(
                     s.id, TITLE, words("partners_session_they_are_at", started, SessionSync.clock(at)),
-                    if (easy) listOf(join, SessionChoice.NotNow)
+                    // A channel is watched live: never from the beginning.
+                    if (easy || s.channelId != null) listOf(join, SessionChoice.NotNow)
                     else listOf(join, SessionChoice.FromStart, SessionChoice.NotNow),
                 )
             }
@@ -371,6 +390,7 @@ data class SessionPrompt(val sessionId: String, val title: Words, val text: Word
          */
         fun waiting(s: GroupWatchSession, group: WatchGroup?): Words? {
             if (s.state != GroupWatchSession.WAITING) return null
+            if (s.program > 0) return words("partners_session_waiting_finish")
             val inIt = s.members.map { it.id }.toSet()
             val missing = group?.others.orEmpty().filter { it.id !in inIt }.map { it.name }
             return if (missing.isEmpty()) words("partners_session_starting_together") else words("partners_session_waiting_join", WatchPartners.names(missing))
@@ -439,6 +459,8 @@ data class WatchAsk(
     /** Who said Not now. */
     val declined: List<String>,
     val serverTimeMs: Long,
+    /** Which of the group's progress it's for ([GroupIds]). */
+    val runId: String = groupId,
 ) {
     /** What it plays: "S1:E4 of The Bear", or the title. */
     val what: Words get() = SessionWords.what(partLabel, title)

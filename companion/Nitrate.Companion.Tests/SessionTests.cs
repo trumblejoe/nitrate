@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Nitrate.Companion.Tests;
 
-public class SessionTests
+public partial class SessionTests
 {
     private static readonly Guid Joe = Guid.NewGuid();
     private static readonly Guid Sam = Guid.NewGuid();

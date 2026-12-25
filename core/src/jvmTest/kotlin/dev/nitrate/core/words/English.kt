@@ -37,6 +37,7 @@ fun Words.english(): String {
             is Words -> arg.english()
             is Clock -> LocalTime.of(arg.hour, arg.minute).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.US)).replace(' ', ' ')
             is Weekday -> DayOfWeek.of(if (arg.day.mod(7) == 0) 7 else arg.day.mod(7)).getDisplayName(if (arg.short) TextStyle.SHORT else TextStyle.FULL, Locale.US)
+            is DayDate -> java.time.LocalDate.ofEpochDay(arg.epochDay).format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.US))
             else -> arg.toString()
         }
     }

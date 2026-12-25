@@ -48,7 +48,7 @@ fun YouScreen(container: AppContainer, actions: YouActions) {
     val account = rememberCornerAccount()
     val partners by container.partners.collectAsState()
     val first = remember { FocusRequester() }
-    val groups = partners?.groups.orEmpty().size
+    val groups = partners?.whole.orEmpty().size
     val lines = buildList {
         add(Triple(stringResource(R.string.you_coming_up), stringResource(R.string.you_coming_up_detail), actions.onComingUp))
         add(Triple(stringResource(R.string.you_your_year), stringResource(R.string.you_your_year_detail), actions.onYear))

@@ -77,7 +77,7 @@ class GroupSessions(
         val s = news.session
         val mine = currentState.value
         if (mine != null && mine.id == s.id) {
-            currentState.value = if (s.live) s.copy(joined = true) else null
+            update(s)
             newsFlow.tryEmit(news)
             return
         }
@@ -99,6 +99,51 @@ class GroupSessions(
         val j = timed { if (gatherMinutes > 0) server.startWatchSession(groupId, itemId, startMs, gatherMinutes) else server.startWatchSession(groupId, itemId, startMs) }
         took(j)
         return j
+    }
+
+    /**
+     * Tunes in to channel [channelId] live with [groupId] and opens its program, where the group is
+     * (or joins the session the group has on it). Returns what went wrong, null when nothing did.
+     */
+    suspend fun tuneIn(groupId: String, channelId: String): String? {
+        if (!joining.tryLock()) return null
+        return try {
+            runCatching {
+                val wasIn = currentState.value?.id
+                val j = timed { server.startChannelSession(groupId, channelId) }
+                if (j.session.channelId != channelId) {
+                    // The group's live session is on something else: that one's to join, not this channel.
+                    if (wasIn != j.session.id) server.leaveWatchSession(j.session.id)
+                    return words("party_other_title_running").string()
+                }
+                took(j)
+                opens.tryEmit(SessionOpen(j.session.itemId, j.startMs))
+                Unit
+            }.exceptionOrNull()?.let { it.said() ?: words("partners_error_join").string() }
+        } finally { joining.unlock() }
+    }
+
+    /** Whether [itemId], ending in this device's player, is a channel's program with the group: [next] says what follows. */
+    fun rollsOn(itemId: String): Boolean = currentState.value?.let { it.channelId != null && it.itemId == itemId } == true
+
+    /** On the way from one of a channel's programs to the next: the ended player says nothing more. */
+    internal var movingOn = false
+        private set
+
+    /**
+     * This device's player finished its program of the channel: opens the next one with the group.
+     * False when nothing follows (the player closes, which leaves the session).
+     */
+    suspend fun next(): Boolean {
+        val s = currentState.value ?: return false
+        if (movingOn) return true
+        movingOn = true
+        return try {
+            val j = runCatching { timed { server.nextInWatchSession(s.id, s.program) } }.getOrNull()
+            if (j == null || !j.session.live || !j.session.joined || currentState.value?.id != s.id) return false
+            took(j)
+            opens.tryEmit(SessionOpen(j.session.itemId, j.startMs))
+        } finally { movingOn = false }
     }
 
     /** The prompt's answer: join (together, or late at the group's position / from the beginning), then the player opens. */
@@ -138,7 +183,7 @@ class GroupSessions(
     /** Where this player is (every [SessionSync.REPORT_MS], and at once with [event]); the session as it stands comes back. */
     suspend fun report(positionMs: Long, paused: Boolean, event: String? = null): GroupWatchSession? {
         val s = currentState.value ?: return null
-        return runCatching { timed { server.reportWatchSession(s.id, positionMs, paused, event) } }.getOrNull()?.also { update(it) }
+        return runCatching { timed { server.reportWatchSession(s.id, positionMs, paused, event, s.program) } }.getOrNull()?.also { if (currentState.value?.id == s.id) update(it) }
     }
 
     /** Leaves this device's session (the player closed or moved on). */
@@ -171,12 +216,19 @@ class GroupSessions(
     private fun took(j: SessionJoin) {
         startMs = j.startMs
         together = j.together
-        update(j.session.copy(joined = true))
+        take(j.session)
         askingState.value = null
     }
 
     private fun update(s: GroupWatchSession) {
         if (!s.live) { currentState.value = null; gatherJob?.cancel(); return }
+        val mine = currentState.value
+        // A channel's session goes on ahead of a player still finishing: this device stays on its program until it ends.
+        if (mine != null && mine.id == s.id && s.program > mine.program) currentState.value = mine.copy(finishing = true, members = s.members)
+        else take(s)
+    }
+
+    private fun take(s: GroupWatchSession) {
         currentState.value = s.copy(joined = true)
         // While it gathers, look again now and then in case the countdown's news is missed (it normally comes at once).
         if (s.state == GroupWatchSession.WAITING && gatherJob?.isActive != true) gatherJob = scope.launch {
@@ -249,13 +301,15 @@ class SessionPlayback(
     private var settleUntil = 0L
     private var driftQuietUntil = 0L
     private var noticeJob: Job? = null
+    /** Which of a channel's programs this player is on. */
+    private val program = sessions.current.value?.program ?: 0
     private var lastPos = -1L
     private var lastAt = 0L
     private var lastPaused = false
     private var holding = false
 
     /** Whether this player belongs to this device's session. */
-    val active: Boolean get() = sessions.current.value?.itemId == itemId
+    val active: Boolean get() = sessions.current.value?.let { it.itemId == itemId && it.program == program } == true
 
     /** The session this player began in: closing leaves only that one, never one joined since. */
     private var joinedId: String? = null
@@ -321,7 +375,7 @@ class SessionPlayback(
     }
 
     private fun heard(news: SessionNews) {
-        if (news.session.itemId != itemId) return
+        if (news.session.itemId != itemId || news.session.program != program) return
         SessionSync.noticeOf(news)?.let(::show)
     }
 
@@ -329,7 +383,7 @@ class SessionPlayback(
     private suspend fun gate() {
         while (true) {
             val s = sessions.current.value ?: break
-            if (s.itemId != itemId || !s.live) break
+            if (s.itemId != itemId || s.program != program || !s.live) break
             val serverNow = sessions.serverNow()
             waitingState.value = s.state == GroupWatchSession.WAITING
             val started = SessionSync.started(s, serverNow)
@@ -363,7 +417,7 @@ class SessionPlayback(
     private suspend fun watch() {
         while (true) {
             delay(WATCH_MS)
-            if (holding || !active) continue
+            if (holding || !active || sessions.movingOn) continue
             val p = position()
             val isPaused = paused()
             val t = now()
@@ -375,7 +429,7 @@ class SessionPlayback(
                     kotlin.math.abs(p - expected) > JUMP_MS -> SessionNews.SEEK
                     else -> null
                 }
-                if (event != null && t >= settleUntil) {
+                if (event != null && t >= settleUntil && sessions.current.value?.finishing != true) {
                     sessions.report(p, isPaused, event)
                     if (event == SessionNews.SEEK) settleUntil = t + SessionSync.SETTLE_MS
                 }
@@ -393,7 +447,7 @@ class SessionPlayback(
     private suspend fun reports() {
         while (true) {
             delay(SessionSync.REPORT_MS)
-            if (holding || !active) continue
+            if (holding || !active || sessions.movingOn) continue
             val s = sessions.report(position(), paused()) ?: continue
             val t = now()
             if (t < settleUntil || t < driftQuietUntil) continue

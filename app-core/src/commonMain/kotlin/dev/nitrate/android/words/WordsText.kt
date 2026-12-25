@@ -8,6 +8,7 @@ import dev.nitrate.app.words.res.Res
 import dev.nitrate.app.words.res.allPluralStringResources
 import dev.nitrate.app.words.res.allStringResources
 import dev.nitrate.core.words.Clock
+import dev.nitrate.core.words.DayDate
 import dev.nitrate.core.words.Weekday
 import dev.nitrate.core.words.Words
 import org.jetbrains.compose.resources.getPluralString
@@ -34,10 +35,11 @@ suspend fun Words.string(): String {
     return getString(entry, *parts.toTypedArray())
 }
 
-/** A [Clock] or [Weekday] the platform's way for the user's language; anything else as it is. */
+/** A [Clock], [Weekday] or [DayDate] the platform's way for the user's language; anything else as it is. */
 private fun written(arg: Any): Any = when (arg) {
     is Clock -> clockText(arg.hour, arg.minute)
     is Weekday -> weekdayText(arg.day, arg.short)
+    is DayDate -> dateText(arg.epochDay, arg.short)
     else -> arg
 }
 
@@ -46,6 +48,9 @@ expect fun clockText(hour: Int, minute: Int): String
 
 /** A day of the week (0 = Sunday) in the user's language, in full or short. */
 expect fun weekdayText(day: Int, short: Boolean): String
+
+/** A day (since 1 January 1970) with its weekday in the user's language ("Tuesday 12 October"), and its year when that isn't this one. */
+expect fun dateText(epochDay: Long, short: Boolean): String
 
 /**
  * A lookup of [all] in the app's language, for matching what someone types (settings search): read

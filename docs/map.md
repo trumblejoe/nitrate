@@ -50,6 +50,9 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Hide watched titles in playlists** | The playlist's page → More → Hide watched titles | The same |
 | **Reset a playlist's watched status** | The playlist's page → More → Reset watched status | The same |
 | **Recommended, breaks in a playlist** | Set in Jellyfin: the Watch Order Playlists plugin's settings. A break's details: OK on its line, or on "Break: 6 days left" | The same; a tap on either |
+| **Go between a playlist's own pace and its broadcast schedule** | The playlist's page → the pill "Your own pace" / "Broadcast schedule" (in a group, the viewing pill); each has a card on Home | The same |
+| **Follow a playlist's broadcast schedule** | The playlist's page → More → Follow the broadcast schedule (for you, or viewed as a group, proposed to it); a group's schedule; starting a group | The same |
+| **What comes round on it** | The playlist's date line → Coming weeks; You → Coming up; its card in "Continue your playlists" when something is due | The same |
 | **Playlist** | Its card; "Continue your playlists"; a menu stop after "Add to the menu"; a Home section after "Pin to Home" | Its card; "Continue your playlists"; Home's section list when pinned |
 | **Your pages / custom page** | Menu stop "Your pages" (in More); a stop of its own after "Add to the menu" (or via Menu stops); a Home section after "Pin to Home" | Library tab "Your pages"; pinned to Home's section list |
 | **Customize a page** (on the page only; Display says so) | Menu stop "Customize this page"; hold OK on any card | The sliders at the top of Home, a library or your own page (on a full list: Sort & filter → View); "Edit sections"; Library tab "Arrange" (the libraries' order) |
@@ -65,6 +68,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Invites and privacy** (keep private, invitations to answer, the user's own waiting) | Settings → Your watching → "Watch group invites and privacy"; "Invites and privacy" on the list and on each group's page | Settings → Your watching → "Watch group invites and privacy"; Settings → Plugins; "Invites and privacy" on the list and on each group's page; the invite notification |
 | **Together choices** (mark, catch up, ask, in the room) | Hold OK on a Watching together card; Details More "Watch group…" | Long-press or right-click a Watching together card; Details More "Watch group…"; group page "Watch together" |
 | **Group Watch Session** | The group page; prompts; notifications | "Group Watch Session" on the group page; long-press choices; prompts; notifications |
+| **A channel live with a group** | The channels page: Individual / the group's name, then the channel; "Join Will on Comedy" there; prompts | The channels page: Individual / the group's name, then Tune in; "Join Will on Comedy" there; prompts |
 | **Conversation** | Group page → "Open the whole conversation"; the player's Chat | Group page → "Open the whole conversation" (Home → Group pages → group → it); the player's Chat; Details "Chat" pill; More "Group notes" |
 | **Channels** | Menu stop (in More; Companion and plugin) | Library tab card; Settings → Plugins → "Channels" |
 | **Comic catalogs** | Menu stop "Comic catalogs" (in More); Settings → Your watching → "Comic catalogs" | Library tab card (when the server has catalogs, not in easy mode); Settings → Your watching → "Comic catalogs" |

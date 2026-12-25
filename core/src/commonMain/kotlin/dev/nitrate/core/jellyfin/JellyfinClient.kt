@@ -1103,7 +1103,7 @@ class JellyfinClient(
         return companionApi.pinNote(
             NotePostDto(
                 dashless(listOf(itemId)), positionMs, text, if (kind == dev.nitrate.core.companion.ChatKind.REACTION) "Reaction" else "Text", sessionId,
-                groupIds = groupIds?.takeIf { companionHas("notegroups") }?.map { dashless(listOf(it)) },
+                groupIds = groupIds?.takeIf { companionHas("notegroups") }?.map { dashless(listOf(wholeGroup(it))) }?.distinct(),
                 replyTo = answering?.let { dashless(listOf(it.id)) }, replyItemId = answering?.let { dashless(listOf(it.itemId)) },
             ),
         ).toNote()
@@ -1161,7 +1161,7 @@ class JellyfinClient(
             http.put(url("Nitrate", "Threads", dashless(listOf(threadId)), "Share")) {
                 auth()
                 contentType(ContentType.Application.Json)
-                setBody(SharePostDto(groupIds.map { dashless(listOf(it)) }, userIds.map { dashless(listOf(it)) }, userNames))
+                setBody(SharePostDto(groupIds.map { dashless(listOf(wholeGroup(it))) }, userIds.map { dashless(listOf(it)) }, userNames))
             }
         }
     }
@@ -1173,7 +1173,7 @@ class JellyfinClient(
             http.delete(url("Nitrate", "Threads", dashless(listOf(threadId)), "Share")) {
                 auth()
                 contentType(ContentType.Application.Json)
-                setBody(SharePostDto(groupIds?.map { dashless(listOf(it)) }, userIds?.map { dashless(listOf(it)) }, all = all))
+                setBody(SharePostDto(groupIds?.map { dashless(listOf(wholeGroup(it))) }, userIds?.map { dashless(listOf(it)) }, all = all))
             }
         }
     }
@@ -1203,7 +1203,7 @@ class JellyfinClient(
         if (!companionHas("groupconversation")) return null
         val page = try {
             get(
-                "Nitrate", "Groups", dashless(listOf(groupId)), "Conversation",
+                "Nitrate", "Groups", dashless(listOf(wholeGroup(groupId))), "Conversation",
                 query = listOfNotNull("titleId" to dashless(listOf(titleId)), threadId?.let { "threadId" to dashless(listOf(it)) }).toMap(),
             ).decode<ConversationPageDto>()
         } catch (e: io.ktor.client.plugins.ClientRequestException) {
@@ -1223,7 +1223,7 @@ class JellyfinClient(
         return companionApi.pinNote(
             NotePostDto(
                 dashless(listOf(titleId)), -1, text, if (kind == dev.nitrate.core.companion.ChatKind.REACTION) "Reaction" else "Text",
-                groupIds = listOf(dashless(listOf(groupId))), between = true,
+                groupIds = listOf(dashless(listOf(wholeGroup(groupId)))), between = true,
                 replyTo = answering?.let { dashless(listOf(it.id)) }, replyItemId = answering?.let { dashless(listOf(it.itemId)) },
             ),
         ).toNote()
@@ -1250,7 +1250,7 @@ class JellyfinClient(
     override suspend fun markConversationRead(groupId: String, titleId: String, upToMs: Long) {
         if (!companionHas("groupconversation") || upToMs <= 0) return
         runCatching {
-            http.put(url("Nitrate", "Groups", dashless(listOf(groupId)), "Conversation", "Read")) {
+            http.put(url("Nitrate", "Groups", dashless(listOf(wholeGroup(groupId))), "Conversation", "Read")) {
                 auth()
                 contentType(ContentType.Application.Json)
                 setBody(ConversationReadPostDto(dashless(listOf(titleId)), upToMs))
@@ -1258,13 +1258,16 @@ class JellyfinClient(
         }
     }
 
+    /** What's the whole group's goes by its own id ([dev.nitrate.core.partners.GroupIds]). */
+    private fun wholeGroup(groupId: String) = dev.nitrate.core.partners.GroupIds.whole(groupId)
+
     override suspend fun startThread(itemId: String, groupId: String) {
         if (!companionHas("threads")) throw WordsException(words("server_unsupported"))
         try {
             http.post(url("Nitrate", "Threads", "New")) {
                 auth()
                 contentType(ContentType.Application.Json)
-                setBody(ThreadPostDto(dashless(listOf(itemId)), dashless(listOf(groupId))))
+                setBody(ThreadPostDto(dashless(listOf(itemId)), dashless(listOf(wholeGroup(groupId)))))
             }
         } catch (e: io.ktor.client.plugins.ClientRequestException) {
             if (e.response.status == HttpStatusCode.Forbidden || e.response.status == HttpStatusCode.NotFound) throw dev.nitrate.core.companion.ChatForbidden()
@@ -1403,7 +1406,7 @@ class JellyfinClient(
             rows.CONTINUE_AND_NEXT -> coroutineScope {
                 val resume = async { resumeItems(libraryId, null) }
                 val next = async { items("Shows", "NextUp", query = nextUpQuery) }
-                row(dev.nitrate.core.rows.ContinueAndNext.merge(resume.await(), next.await()), dev.nitrate.core.rows.ContinueAndNext.TITLE)
+                row(dev.nitrate.core.rows.ContinueAndNext.merge(resume.await(), next.await()), dev.nitrate.core.rows.ContinueAndNext.TITLE)?.copy(mixesNext = true)
             }
             rows.BECAUSE_1, rows.BECAUSE_2 -> {
                 val slot = if (key == rows.BECAUSE_1) 0 else 1
@@ -1565,8 +1568,8 @@ class JellyfinClient(
         )).firstOrNull()
 
     @OptIn(ExperimentalTime::class)
-    override suspend fun comingUp(days: Int): List<dev.nitrate.core.comingup.UpcomingEpisode> {
-        val from = dev.nitrate.core.comingup.ComingUp.today(nowEpochMs(), utcOffsetMs()) * 86_400_000L
+    override suspend fun comingUp(days: Int, from: Long?): List<dev.nitrate.core.comingup.UpcomingEpisode> {
+        val from = (from ?: dev.nitrate.core.comingup.ComingUp.today(nowEpochMs(), utcOffsetMs())) * 86_400_000L
         fun iso(ms: Long) = Instant.fromEpochMilliseconds(ms).toString()
         // Whole days, so the same question all day (and its answer shared).
         val episodes = items(
@@ -2256,7 +2259,9 @@ class JellyfinClient(
     override suspend fun watchSession(sessionId: String) = sessionsApi.get(sessionId)
     override suspend fun joinWatchSession(sessionId: String, fromStart: Boolean) = sessionsApi.join(sessionId, fromStart)
     override suspend fun startWatchSessionNow(sessionId: String) = sessionsApi.startNow(sessionId)
-    override suspend fun reportWatchSession(sessionId: String, positionMs: Long, paused: Boolean, event: String?) = sessionsApi.report(sessionId, positionMs, paused, event)
+    override suspend fun reportWatchSession(sessionId: String, positionMs: Long, paused: Boolean, event: String?, program: Int) = sessionsApi.report(sessionId, positionMs, paused, event, program)
+    override suspend fun startChannelSession(groupId: String, channelId: String) = sessionsApi.startChannel(groupId, channelId)
+    override suspend fun nextInWatchSession(sessionId: String, program: Int) = sessionsApi.next(sessionId, program)
     override suspend fun leaveWatchSession(sessionId: String) = sessionsApi.leave(sessionId)
     override suspend fun endWatchSession(sessionId: String) = sessionsApi.end(sessionId)
     override suspend fun proposeSchedule(groupId: String, schedule: dev.nitrate.core.partners.GroupSchedule) = partnersApi.proposeSchedule(groupId, schedule)
@@ -3178,8 +3183,8 @@ class JellyfinClient(
             post<PlaylistSittingDto>(
                 "Nitrate", "Playlists", "Sitting",
                 body = PlaylistSittingDto(
-                    dashless(listOf(itemId)), dashless(listOf(playlistId)),
-                    OwnStateDto(before.played, before.positionMs, before.playCount, before.lastPlayedMs),
+                    dashless(listOf(itemId)), dashless(listOf(dev.nitrate.core.playlists.PlaylistRuns.playlist(playlistId))),
+                    OwnStateDto(before.played, before.positionMs, before.playCount, before.lastPlayedMs), dev.nitrate.core.playlists.PlaylistRuns.isBroadcast(playlistId),
                 ),
             )
         }.isSuccess
@@ -3211,13 +3216,13 @@ class JellyfinClient(
         get("Nitrate", "Playlists", "Records").decode<List<PlaylistRecordDto>>().map { it.toRecord() }
 
     override suspend fun playlistRecord(playlistId: String): dev.nitrate.core.playlists.PlaylistRecord? = try {
-        get("Nitrate", "Playlists", "Records", dashless(listOf(playlistId))).decode<PlaylistRecordDto>().toRecord(playlistId)
+        get("Nitrate", "Playlists", "Records", dashless(listOf(dev.nitrate.core.playlists.PlaylistRuns.playlist(playlistId))), query = mapOf("broadcast" to dev.nitrate.core.playlists.PlaylistRuns.isBroadcast(playlistId))).decode<PlaylistRecordDto>().toRecord(playlistId)
     } catch (e: io.ktor.client.plugins.ClientRequestException) {
         if (e.response.status == HttpStatusCode.NotFound) null else throw e
     }
 
     override suspend fun putPlaylistRecord(record: dev.nitrate.core.playlists.PlaylistRecord): dev.nitrate.core.playlists.PlaylistRecord =
-        http.put(url("Nitrate", "Playlists", "Records", dashless(listOf(record.playlistId)))) {
+        http.put(url("Nitrate", "Playlists", "Records", dashless(listOf(dev.nitrate.core.playlists.PlaylistRuns.playlist(record.playlistId))), query = mapOf("broadcast" to dev.nitrate.core.playlists.PlaylistRuns.isBroadcast(record.playlistId)))) {
             auth()
             contentType(ContentType.Application.Json)
             setBody(
@@ -3226,9 +3231,18 @@ class JellyfinClient(
                     resume = record.resume.mapKeys { dashless(listOf(it.key)) },
                     lastId = record.lastId?.let { dashless(listOf(it)) },
                     lastAtMs = record.lastAtMs,
+                    startYear = record.startYear,
                 ),
             )
         }.decode<PlaylistRecordDto>().toRecord(record.playlistId)
+
+    override suspend fun broadcastSchedule(titleId: String, startYear: Int): dev.nitrate.core.playlists.BroadcastSchedule? {
+        if (!companionHas(dev.nitrate.core.playlists.BroadcastSchedule.FEATURE)) return null
+        val s = get("Nitrate", "Playlists", dashless(listOf(dev.nitrate.core.playlists.PlaylistRuns.playlist(titleId))), "Broadcast", query = mapOf("year" to startYear)).decode<BroadcastDto>()
+        return dev.nitrate.core.playlists.BroadcastSchedule(
+            titleId, startYear, s.parts.map { dev.nitrate.core.playlists.BroadcastPart(normalizeId(it.id), it.day, it.aired) }, s.suits,
+        )
+    }
 
     /** Until when the Watch Order Playlists plugin isn't asked again, by account: it answered that it isn't there. */
     private var noGuidesUntil: Pair<String?, kotlin.time.TimeMark>? = null

@@ -100,12 +100,12 @@ class NotificationChecks(
             if ("a:" + a.id !in notified) show.social("a:" + a.id, title.string(), words("notify_ask_text", text).string(), SocialKind.REQUEST, openInvites = true)
         }
         // Schedule changes waiting for the user's yes or no (never their own: the asker counts as a yes).
-        if (requestsOn) partners?.groups.orEmpty().forEach { g ->
+        if (requestsOn) partners?.whole.orEmpty().forEach { g ->
             val ask = ScheduleNews.askOf(g) ?: return@forEach
             fresh += "s:" + ask.changeId
             if ("s:" + ask.changeId !in notified) SchedulePrompt.of(ask)?.let { show.scheduleAsk(ask, it.title.string(), it.text.string()) }
         }
-        if (partyOn) partners?.groups.orEmpty().forEach { g ->
+        if (partyOn) partners?.whole.orEmpty().forEach { g ->
             val ask = g.party?.ask?.takeIf { !it.voted && !it.mine } ?: return@forEach
             fresh += "p:" + ask.id
             if ("p:" + ask.id !in notified) show.partyAsk(g, ask, words("partners_party_with", PartyPrompt.names(g.others.map { it.name })).string(), words("partners_party_agree", ask.text).string())

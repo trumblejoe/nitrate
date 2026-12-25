@@ -26,6 +26,7 @@
     <string name="partners_pace_binge">binge</string>
     <string name="partners_schedule_together">keep pace</string>
     <string name="partners_schedule_locked">locked</string>
+    <string name="partners_schedule_broadcast">broadcast schedule</string>
     <string name="partners_schedule_session">Group Watch Session %1$s</string>
     <string name="partners_pace_label_daily">Daily, %1$s</string>
     <string name="partners_pace_label_every_days">Every %1$d days, %2$s</string>
@@ -36,7 +37,9 @@
     <string name="partners_pace_label_monthly">Monthly on day %1$d, %2$s</string>
     <string name="partners_pace_label_binge">Binge</string>
     <string name="partners_pace_at_a_time">%1$d at a time</string>
+    <string name="partners_pace_label_broadcast">Broadcast schedule</string>
     <string name="partners_terms_pace">Pace: %1$s</string>
+    <string name="partners_terms_broadcast">Broadcast schedule: each part opens on its original weekday and time of year</string>
     <string name="partners_terms_first_locked">The first part opens on the first release</string>
     <string name="partners_terms_sequential">Titles: one after another</string>
     <string name="partners_terms_ahead_no">Playing ahead: no · each part opens on the schedule</string>
@@ -186,6 +189,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_count_all">All groups where it is next</string>
     <string name="partners_viewing_individual">Individual</string>
     <string name="partners_viewing_group">Group</string>
+    <string name="partners_on_broadcast">%1$s (broadcast schedule)</string>
+    <string name="partners_on_title">%1$s (%2$s)</string>
     <string name="partners_viewing_group_named">Group · %1$s</string>
     <string name="partners_viewing_explained">Group viewing is kept apart from Individual.</string>
     <!-- Watch groups: Group Watch Sessions (core partners/WatchParty) -->
@@ -273,6 +278,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_session_not_now">Not now</string>
     <string name="partners_session_start_now">Start now</string>
     <string name="partners_part_of">%1$s of %2$s</string>
+    <string name="partners_on_channel">%1$s on %2$s</string>
     <string name="partners_something">something</string>
     <string name="partners_session_you_started">You started a Group Watch Session · %1$s</string>
     <string name="partners_session_started">%1$s started a Group Watch Session · %2$s</string>
@@ -281,6 +287,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_session_with">with %1$s</string>
     <string name="partners_session_starting_together">Starting together…</string>
     <string name="partners_session_waiting_join">Waiting for %1$s to join</string>
+    <string name="partners_session_waiting_finish">Waiting for everyone to finish the last program</string>
+    <string name="channels_join_group">Join %1$s on %2$s</string>
     <string name="partners_status_waiting">Waiting for %1$s</string>
     <string name="partners_status_everyone">Everyone has joined</string>
     <string name="partners_status_is_in">%1$s is in</string>
@@ -2293,6 +2301,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_titles_under_cards_find">names labels</string>
     <string name="ssearch_continue_watching_and_next">Continue Watching and Next Up as one row</string>
     <string name="ssearch_continue_watching_and_next_find">combine merge home rows</string>
+    <string name="ssearch_in_progress_labels">In-progress labels on Continue Watching</string>
+    <string name="ssearch_in_progress_labels_find">pill started part way resume next up home</string>
     <string name="ssearch_group_chat">Group chat</string>
     <string name="ssearch_group_chat_find">chat watch group conversation messages player</string>
     <string name="ssearch_while_watching">While watching</string>
@@ -3558,6 +3568,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="row_because_you_watched_name">Because you watched %1$s</string>
     <string name="row_because_you_watched_slot">Because you watched…</string>
     <string name="row_continue_and_next">Continue Watching and Next Up</string>
+    <string name="row_in_progress_label">In progress</string>
     <!-- Row titles: Watching together -->
     <string name="row_watching_together">Watching together</string>
     <!-- Row titles: the job loading every library's latest row -->
@@ -4004,6 +4015,42 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="channel_weekends">Weekends</string>
     <string name="channel_slot_time">%1$s %2$s–%3$s</string>
     <string name="channel_problem_name">Give the channel a name.</string>
+    <string name="broadcast_follow">Follow the broadcast schedule</string>
+    <string name="broadcast_about">Each title comes round on its original weekday and time of year, starting in the year you choose. The schedule has progress of its own, beside watching at your own pace, which carries on as it is.</string>
+    <string name="broadcast_title">Schedule</string>
+    <string name="broadcast_own_pace">Watch at your own pace</string>
+    <string name="broadcast_own_pace_note">The next title is always ready, in the order of the playlist.</string>
+    <string name="broadcast_group_pace_note">The next part opens at the pace the group has chosen.</string>
+    <string name="broadcast_change">Change the schedule</string>
+    <string name="broadcast_run_own_pace">Your own pace</string>
+    <string name="broadcast_run_schedule">Broadcast schedule</string>
+    <string name="broadcast_begin_fresh">Begin fresh</string>
+    <string name="broadcast_carry_over">Carry over what has been watched</string>
+    <string name="broadcast_stop_note">This ends the broadcast schedule and its progress. What was watched at your own pace stays as it is.</string>
+    <string name="broadcast_ask_group">Propose to the group</string>
+    <string name="broadcast_asked">The group has been asked. The schedule changes once everyone agrees.</string>
+    <string name="broadcast_save">Save</string>
+    <string name="broadcast_not_suited">This is not in release order, or too few of its titles have release dates, so it has no broadcast schedule to follow.</string>
+    <string name="broadcast_coming">Coming weeks</string>
+    <string name="broadcast_today">Today</string>
+    <string name="broadcast_join_now">Start from what is on now</string>
+    <string name="broadcast_join_note">Earlier titles are marked as watched in this playlist only.</string>
+    <string name="broadcast_start_in">Start in %1$d</string>
+    <string name="broadcast_year_earlier">A year earlier</string>
+    <string name="broadcast_year_later">A year later</string>
+    <string name="broadcast_dates">%1$s to %2$s</string>
+    <string name="broadcast_watch_now">Watch %1$s now</string>
+    <string name="broadcast_finished">You have watched everything on this schedule</string>
+    <string name="broadcast_due_tonight">Due tonight</string>
+    <plurals name="broadcast_catch_up">
+        <item quantity="one">%1$d to catch up on</item>
+        <item quantity="other">%1$d to catch up on</item>
+    </plurals>
+    <string name="broadcast_next">Next: %1$s</string>
+    <string name="broadcast_premieres">Premieres %1$s</string>
+    <string name="broadcast_season_premieres">Season %1$d premieres %2$s</string>
+    <string name="broadcast_show_premieres">%1$s premieres %2$s</string>
+    <string name="broadcast_show_season_premieres">%1$s season %2$d premieres %3$s</string>
     <string name="channel_problem_sources">Add something for the channel to play.</string>
     <string name="channel_problem_days">Each time slot needs at least one day.</string>
     <string name="channel_problem_who">Choose who can watch it, or allow everyone.</string>
@@ -4709,6 +4756,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_mkv_track_list_not_found">The file's track list could not be found before its first audio and video.</string>
     <string name="srv_mkv_track_list_unreadable">The file's track list could not be read.</string>
     <string name="srv_mkv_tracks_tag_unexpected_size_file">A track's tag has an unexpected size, so the file is left as it is.</string>
+    <string name="srv_partner_broadcast_not_release_order">A broadcast schedule needs titles in the order they were released, with their release dates.</string>
     <string name="srv_partner_already_in_group">%1$s is already in this group.</string>
     <string name="srv_partner_another_change_waiting_votes_answer">Another change is waiting for votes: answer that one first.</string>
     <string name="srv_partner_ask_now_15_30_60">Ask for now, or in 15, 30 or 60 minutes.</string>
@@ -4727,6 +4775,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_partner_group_no_group_watch_session">This group has no Group Watch Session time.</string>
     <string name="srv_partner_group_no_longer_exists">That group no longer exists.</string>
     <string name="srv_partner_group_watch_session_ended">That Group Watch Session has ended.</string>
+    <string name="srv_partner_channel_nothing_on">Nothing on this channel is available to you right now.</string>
+    <string name="srv_partner_channel_program_unavailable">The program on now is not available to you. Join again when the next one starts.</string>
     <string name="srv_partner_have_already_pushed_back_once">You have already pushed it back once tonight.</string>
     <string name="srv_partner_have_too_many_invites_waiting">You have too many invites waiting. Cancel some first.</string>
     <string name="srv_partner_host_cannot_leave_end_night">The host cannot leave; end the night instead.</string>
@@ -5099,6 +5149,19 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="coming_not_going">You are not attending</string>
     <string name="coming_opens">Next part of %1$s opens</string>
     <string name="coming_group">Watch group with %1$s</string>
+    <string name="coming_month">%1$s %2$d</string>
+    <string name="month_1">January</string>
+    <string name="month_2">February</string>
+    <string name="month_3">March</string>
+    <string name="month_4">April</string>
+    <string name="month_5">May</string>
+    <string name="month_6">June</string>
+    <string name="month_7">July</string>
+    <string name="month_8">August</string>
+    <string name="month_9">September</string>
+    <string name="month_10">October</string>
+    <string name="month_11">November</string>
+    <string name="month_12">December</string>
     <!-- Free up space (core admin/FreeSpace) -->
     <string name="space_age_half_year">6 months</string>
     <string name="space_age_year">1 year</string>

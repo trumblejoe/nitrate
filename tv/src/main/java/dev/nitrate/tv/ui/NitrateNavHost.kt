@@ -133,7 +133,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         else toPlayer(item, fromStart)
     }
     // On from one player to the next, never by way of the page underneath.
-    val rolling = remember(nav) { RollingOn(nav) }
+    val rolling = remember(nav) { RollingOn(nav, onGivenUp = { container.groupSessions.leave() }) }
     // The TV screens of plugins that are switched on.
     val enabledIds by container.plugins.enabledIds.collectAsState(emptySet())
     val enabledPlugins = TV_PLUGIN_UI.filter { it.pluginId in enabledIds }
@@ -216,7 +216,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onTonight = { nav.navigate(MovieNightRoute, fromHome) },
                 // One group: straight to its page; more: the list of them.
                 onWatchGroups = if (watchGroupsOn) ({
-                    val groups = container.partners.value?.groups.orEmpty()
+                    val groups = container.partners.value?.whole.orEmpty()
                     if (groups.size == 1) nav.navigate(GroupRoute(groups.single().id), fromHome) else nav.navigate(WatchGroupsRoute, fromHome)
                 }) else null,
                 onComics = { nav.navigate(CatalogsRoute, fromHome) },
@@ -256,8 +256,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             // Entered from a watch group (PlaylistRoute.group): its parts open in the group.
             val openGroup = LocalOpenGroup.current
             val pinning = dev.nitrate.tv.ui.playlist.PlaylistPinning(
-                onHome = playlistId in storedPrefs.homePlaylists,
-                inMenu = playlistId in storedPrefs.menuPlaylists,
+                onHome = dev.nitrate.core.playlists.PlaylistRuns.playlist(playlistId) in storedPrefs.homePlaylists,
+                inMenu = dev.nitrate.core.playlists.PlaylistRuns.playlist(playlistId) in storedPrefs.menuPlaylists,
                 setHome = { id, name, on -> savePrefs { p -> p.copy(homePlaylists = if (on) p.homePlaylists + (id to name) else p.homePlaylists - id) } },
                 setMenu = { id, name, on -> savePrefs { p -> p.copy(menuPlaylists = if (on) p.menuPlaylists + (id to name) else p.menuPlaylists - id) } },
             )
@@ -268,7 +268,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 playlistId = playlistId,
                 onPlayQueue = { items -> listen(items) },
                 // Opened from the playlist: plays from its page stay sittings of the playlist.
-                onOpen = { item -> nav.openItem(item.copy(playlistId = playlistId), openGroup ?: item.watchGroupId) },
+                onOpen = { item -> nav.openItem(item.copy(playlistId = item.playlistId ?: playlistId), openGroup ?: item.watchGroupId) },
                 onDeleted = onDeleted,
                 header = header,
                 pinning = pinning,
@@ -395,7 +395,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 // Its Play counts as this page's does (the group, the playlist it was opened from).
                 dev.nitrate.tv.ui.player.LocalOpenCatchUp provides { next ->
                     val group = (container.detailsOrigin(viewing, next) as? dev.nitrate.core.partners.PlayOrigin.GroupCard)?.groupId
-                    container.openingCatchUp(next.inPlaylist(route.playlist).copy(watchGroupId = group), route.playlist?.takeIf { it in displayPrefs.recapPlaylists })
+                    container.openingCatchUp(next.inPlaylist(route.playlist).copy(watchGroupId = group), route.playlist?.takeIf { dev.nitrate.core.playlists.PlaylistRuns.playlist(it) in displayPrefs.recapPlaylists })
                     nav.navigate(CatchUpRoute)
                 }) {
             DetailsScreen(
@@ -542,7 +542,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     onDiary = if (companion?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true) ({ nav.navigate(DiaryRoute) }) else null,
                     // As the menu's stop: one group opens its page, more (or none yet) the list.
                     onWatchGroups = if (partnersOn) ({
-                        val groups = container.partners.value?.groups.orEmpty()
+                        val groups = container.partners.value?.whole.orEmpty()
                         if (groups.size == 1) nav.navigate(GroupRoute(groups.single().id)) else nav.navigate(WatchGroupsRoute)
                     }) else null,
             ))
@@ -554,7 +554,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             dev.nitrate.tv.ui.settings.DiaryScreen(container.server, groups)
         }
         composable<ComingUpRoute> {
-            dev.nitrate.tv.ui.home.ComingUpScreen(container, onOpenShow = { nav.navigate(DetailsRoute(it)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) })
+            dev.nitrate.tv.ui.home.ComingUpScreen(container, onOpenShow = { nav.navigate(DetailsRoute(it)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }, onOpenPlaylist = { id, at -> nav.navigate(PlaylistRoute(id, at = at)) })
         }
         composable<ServerSettingsRoute> { dev.nitrate.tv.ui.settings.ServerSettingsScreen(container) }
         composable<DisplayProfilesRoute> {
@@ -691,6 +691,9 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     admin = account?.isAdmin == true,
                     onPlayQueue = { ids -> nav.playQueue(ids) },
                     onEdit = { id -> nav.navigate(ChannelEditorRoute(id.orEmpty())) },
+                    groups = container.partners.collectAsState().value?.whole.orEmpty(),
+                    onTuneTogether = container.groupSessions::tuneIn,
+                    onJoin = container.groupSessions::offer,
                 )
             }
         }
@@ -730,8 +733,9 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     playlists = container.playlists,
                     onPlayFrom = { pl, item ->
                         scope.launch {
-                            container.playlists.startedFrom(pl.id, item.id)
-                            gate.play(item.copy(playlistId = pl.id))
+                            val run = container.playlists.currentRun(pl.id)
+                            container.playlists.startedFrom(run, item.id)
+                            gate.play(item.copy(playlistId = run))
                         }
                     },
                     onOpen = nav::openItem,
@@ -750,7 +754,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             dev.nitrate.tv.ui.partners.ProvideGroupMarks(container, viewing, onSwitch = { viewing = it }, onOpenGroup = { g, t -> nav.navigate(GroupRoute(g, t)) }) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalOpenGroup provides viewing) {
                     playlistPage(id, null, route.at) {
-                        savePrefs { p -> p.copy(homePlaylists = p.homePlaylists - id, menuPlaylists = p.menuPlaylists - id) }
+                        val own = dev.nitrate.core.playlists.PlaylistRuns.playlist(id)
+                        savePrefs { p -> p.copy(homePlaylists = p.homePlaylists - own, menuPlaylists = p.menuPlaylists - own) }
                         nav.popBackStack()
                     }
                 }
@@ -824,7 +829,12 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 // The cast pop-up's way to the full person page: the player closes first (its place is kept as on any exit).
                 onOpenPerson = if (route.clipEndMs < 0 && !route.test) { p -> nav.popBackStack(); nav.navigate(PersonRoute(p.id, p.name)) } else null,
                 testPlay = if (route.test) { result -> scope.launch { container.saveTestPlay(result) } } else null,
-                onEnded = {
+                onEnded = onEnded@{
+                    // A channel watched live with a group: on to its next program with them.
+                    if (container.groupSessions.rollsOn(route.itemId)) {
+                        scope.launch { if (!container.groupSessions.next() && nav.currentBackStackEntry == entry) nav.popBackStack() }
+                        return@onEnded
+                    }
                     val next = route.queue.split(',').filter(String::isNotBlank)
                     if (route.test && next.isNotEmpty()) {
                         // A sample test: on to the next kind of file.
@@ -1001,7 +1011,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         container.groupSessions.openRequests.collect { open ->
             val item = runCatching { container.server.getItem(open.itemId) }.getOrNull() ?: return@collect
             // Joined from inside a player: it closes (its place kept) for the session's part.
-            val groupId = container.groupSessions.current.value?.groupId
+            val groupId = container.groupSessions.current.value?.runId
             rolling.play { gate.play(item.copy(watchGroupId = groupId ?: item.watchGroupId), startMs = open.startMs, origin = groupId?.let { dev.nitrate.core.partners.PlayOrigin.GroupCard(it) }) }
         }
     }
@@ -1116,7 +1126,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     }
     LaunchedEffect(Unit) {
         container.remote.sessionStarts.collect { ask ->
-            val group = container.partners.value?.groups?.firstOrNull { it.id == ask.groupId }
+            val group = container.partners.value?.wholeGroup(ask.groupId)
             val item = runCatching { container.server.getItem(ask.itemId) }.getOrNull()
             val error = if (item == null) context.getString(R.string.nitrate_nav_host_title_missing) else
                 container.startWatchingNow(item, group, gatherMinutes = dev.nitrate.core.partners.GroupWatchSession.REMOTE_GATHER_MINUTES)
@@ -1124,7 +1134,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 message = context.getString(R.string.nitrate_nav_host_session_failed) to (error ?: "")
             } else {
                 // In place of a player already open (Back doesn't return to it).
-                rolling.play { gate.play(item.copy(watchGroupId = ask.groupId)) }
+                rolling.play { gate.play(item.copy(watchGroupId = container.groupSessions.current.value?.runId ?: ask.groupId)) }
             }
         }
     }

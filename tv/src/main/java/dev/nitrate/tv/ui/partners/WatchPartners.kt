@@ -168,8 +168,8 @@ fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String?
     val scope = rememberCoroutineScope()
     val info by container.partners.collectAsState()
     val people by produceState(emptyList<dev.nitrate.core.writing.UserRef>()) { value = runCatching { container.server.partnerPeople() }.getOrDefault(emptyList()) }
-    val groups = info?.on(series.id).orEmpty()
-    var target by remember { mutableStateOf(groupId) }
+    val groups = info?.whole.orEmpty().filter { it.holds(series.id) }
+    var target by remember { mutableStateOf(groupId?.let(dev.nitrate.core.partners.GroupIds::whole)) }
     var chosen by remember { mutableStateOf<String?>(null) }
     var typed by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<String?>(null) }
@@ -183,7 +183,7 @@ fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String?
     fun send() {
         error = null
         scope.launch {
-            val titles = groups.firstOrNull { it.id == target }?.titles ?: listOf(dev.nitrate.core.partners.GroupTitle(series.id, series.name))
+            val titles = groups.firstOrNull { it.id == target }?.titles?.distinctBy { it.id } ?: listOf(dev.nitrate.core.partners.GroupTitle(series.id, series.name))
             runCatching { container.server.askPartner(chosen, typed.takeIf { chosen == null }, series.id, series.name, target, schedule.takeIf { target == null }, titles) }
                 .onSuccess { result = sentText; container.refreshPartners() }
                 .onFailure { error = it.said() }
@@ -234,8 +234,8 @@ fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String?
  * they mean.
  */
 @Composable
-fun SchedulePicker(schedule: dev.nitrate.core.partners.GroupSchedule, lockable: Boolean = true, titles: List<dev.nitrate.core.partners.GroupTitle> = emptyList(), onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
-    PacePicker(schedule, onChange, titles = titles)
+fun SchedulePicker(schedule: dev.nitrate.core.partners.GroupSchedule, lockable: Boolean = true, titles: List<dev.nitrate.core.partners.GroupTitle> = emptyList(), started: Set<String> = emptySet(), onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
+    PacePicker(schedule, onChange, titles = titles, started = started)
     PartyTimePicker(schedule, onChange)
     TogetherSwitch(schedule, onChange)
     if (lockable) PlayAheadPicker(schedule, onChange)
@@ -270,14 +270,28 @@ fun PlayAheadPicker(schedule: dev.nitrate.core.partners.GroupSchedule, onChange:
  * other week) or Monthly (a day of the month); the time new parts open (an hour back or on, and the
  * minutes in 15-minute steps), how many each release opens, whether the first part waits for the
  * first release, and with several [titles] Separate or Sequential (in an order set here with ▲ ▼).
+ * Then the titles followed on their broadcast schedule instead, each from its own year.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PacePicker(
     schedule: dev.nitrate.core.partners.GroupSchedule,
     onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit,
     first: Modifier = Modifier,
     titles: List<dev.nitrate.core.partners.GroupTitle> = emptyList(),
+    /** Those the group has watched some of at its own pace: their broadcast schedule can begin with that. */
+    started: Set<String> = emptySet(),
+) {
+    PaceChoices(schedule, onChange, first, titles)
+    dev.nitrate.tv.ui.playlist.BroadcastPicker(schedule, titles, started, onChange)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PaceChoices(
+    schedule: dev.nitrate.core.partners.GroupSchedule,
+    onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit,
+    first: Modifier,
+    titles: List<dev.nitrate.core.partners.GroupTitle>,
 ) {
     val g = dev.nitrate.core.partners.GroupSchedule
     val row = Arrangement.spacedBy(8.dp)
@@ -285,7 +299,7 @@ fun PacePicker(
     FlowRow(horizontalArrangement = row, verticalArrangement = row) {
         g.CADENCES.forEachIndexed { i, (id, name) -> FilterChip(g.pickerCadence(schedule.cadence) == id, { onChange(schedule.picked(id)) }, if (i == 0) first else Modifier) { Text(name.text()) } }
     }
-    if (!schedule.limits) return
+    if (!schedule.paced) return
     when (g.pickerCadence(schedule.cadence)) {
         g.EVERY_FEW_DAYS -> {
             val every = when (schedule.cadence) { g.DAYS2 -> 2; g.DAYS3 -> 3; else -> schedule.everyDays }
@@ -366,13 +380,15 @@ fun TogetherSwitch(schedule: dev.nitrate.core.partners.GroupSchedule, onChange: 
 @Composable
 fun ScheduleChangeDialog(container: AppContainer, group: dev.nitrate.core.partners.WatchGroup, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
+    // The whole group's, whichever of its titles this was opened from.
+    @Suppress("NAME_SHADOWING") val group = remember { container.partners.value?.wholeGroup(group.id) ?: group }
     var schedule by remember { mutableStateOf(group.schedule ?: dev.nitrate.core.partners.GroupSchedule()) }
     var error by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
     TvDialog(onDismiss, width = 900) {
         Text(stringResource(R.string.watch_partners_change_schedule, group.titleNames.text()), style = MaterialTheme.typography.headlineSmall)
         Text((group.schedule?.label?.text() ?: stringResource(R.string.watch_partners_binge)).let { now -> if (group.others.size == 1) stringResource(R.string.watch_partners_now_one_agrees, now, group.label.text()) else stringResource(R.string.watch_partners_now_most_agree, now) }, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SchedulePicker(schedule, lockable(container), group.titles) { schedule = it }
+        SchedulePicker(schedule, lockable(container), group.titles.distinctBy { it.id }, remember(group) { container.startedInGroup(group) }) { schedule = it }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = { scope.launch { val e = container.proposeSchedule(group.id, schedule); if (e != null) error = e else onDismiss() } }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.watch_partners_ask_group)) }
@@ -646,7 +662,7 @@ fun TogetherChoicesDialog(
     adding?.let { g -> AddTitlesDialog(container, g) { adding = null; onDismiss() }; return }
     if (leaving == null && inviting == null) TvDialog(onDismiss, width = 720) {
         Text(item.seriesName ?: item.name, style = MaterialTheme.typography.headlineSmall)
-        info?.groups?.filter { it.holds(series ?: "") && (item.watchGroupId == null || it.id == item.watchGroupId) }?.forEach { g ->
+        info?.groups?.filter { it.holds(series ?: "") && (item.watchGroupId == null || it.id == item.watchGroupId) }?.distinctBy { it.wholeId }?.forEach { g ->
             Text(stringResource(R.string.watch_partners_with_line, g.label.text(), groupLine(g, withNames = false)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         dev.nitrate.core.partners.TogetherRow.line(item, info, standings)?.let { Text(it.long.text(), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -661,8 +677,8 @@ fun TogetherChoicesDialog(
     TakeFocus(focus, choices.size, leaving, inviting)
     leaving?.let { g -> LeaveGroupDialog(container, g, onDismiss = { leaving = null }, onLeft = { leaving = null; onDismiss() }) }
     inviting?.let { groupId ->
-        val name = info?.groups?.firstOrNull { it.id == groupId }?.seriesName ?: item.seriesName ?: item.name
-        WatchWithDialog(container, MediaItem(info?.groups?.firstOrNull { it.id == groupId }?.seriesId ?: series ?: item.id, name, dev.nitrate.core.model.ItemKind.SERIES), groupId) { inviting = null; onDismiss() }
+        val name = info?.group(groupId)?.seriesName ?: item.seriesName ?: item.name
+        WatchWithDialog(container, MediaItem(info?.group(groupId)?.seriesId ?: series ?: item.id, name, dev.nitrate.core.model.ItemKind.SERIES), groupId) { inviting = null; onDismiss() }
     }
 }
 
@@ -674,8 +690,7 @@ fun StartTogetherDialog(container: AppContainer, onDismiss: () -> Unit) = GroupS
 @Composable
 fun groupLine(g: dev.nitrate.core.partners.WatchGroup, withNames: Boolean = true): String {
     val s = g.schedule ?: dev.nitrate.core.partners.GroupSchedule()
-    val pace = s.copy(together = false, party = null).label
-    return listOfNotNull(if (withNames) stringResource(R.string.watch_partners_with_label, g.label.text()) else null, pace.text(), s.partyLabel?.text(), if (s.together) stringResource(R.string.watch_partners_together_on_short) else stringResource(R.string.watch_partners_together_off_short)).joinToString(" · ")
+    return listOfNotNull(if (withNames) stringResource(R.string.watch_partners_with_label, g.label.text()) else null, g.paceLine.text(), s.partyLabel?.text(), if (s.together) stringResource(R.string.watch_partners_together_on_short) else stringResource(R.string.watch_partners_together_off_short)).joinToString(" · ")
 }
 
 /**
@@ -1033,8 +1048,8 @@ fun AddTitlesDialog(container: AppContainer, group: dev.nitrate.core.partners.Wa
     TvDialog(onDismiss, width = 900) {
         Text(stringResource(R.string.watch_partners_add_to_group, group.titleNames.text(), group.label.text()), style = MaterialTheme.typography.headlineSmall)
         TitlePicker(
-            container, { id -> picked.any { it.id == id } || group.holds(id) }, picked.map { it.name },
-            { s -> if (!group.holds(s.id)) picked = if (picked.any { it.id == s.id }) picked.filter { it.id != s.id } else picked + s },
+            container, { id -> picked.any { it.id == id } || group.hasAtOwnPace(id) }, picked.map { it.name },
+            { s -> if (!group.hasAtOwnPace(s.id)) picked = if (picked.any { it.id == s.id }) picked.filter { it.id != s.id } else picked + s },
             Modifier.focusRequester(focus),
         )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

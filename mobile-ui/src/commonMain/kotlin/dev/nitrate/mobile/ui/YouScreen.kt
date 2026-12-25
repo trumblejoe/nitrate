@@ -99,7 +99,7 @@ fun YouScreen(actions: AppActions) {
         }
         item("trips") { Link(stringResource(Res.string.you_trips), stringResource(Res.string.you_trips_detail)) { actions.nav.navigate(TripsRoute) } }
         if (groupsOn) item("groups") {
-            val n = partners?.groups.orEmpty().size
+            val n = partners?.whole.orEmpty().size
             Link(
                 stringResource(Res.string.you_watch_groups),
                 if (n == 0) stringResource(Res.string.you_watch_groups_none) else pluralStringResource(Res.plurals.you_watch_groups_count, n, n),

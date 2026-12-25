@@ -108,7 +108,7 @@ class WatchParties(
         if (j.start) {
             val partId = j.partId ?: news.party?.partId ?: return PartyOutcome.Failed(words("partners_error_all_seen", news.seriesName).string())
             val item = server.getItem(partId)
-            val group = groups().firstOrNull { it.id == news.groupId }
+            val group = groups().firstOrNull { dev.nitrate.core.partners.GroupIds.same(it.id, news.groupId) }
             val people = group?.others ?: emptyList()
             return PartyOutcome.Start(news.groupId, TogetherChoice.WatchNow(item, news.groupId, people.map { it.id }, PartyPrompt.names(people.map { it.name })))
         }

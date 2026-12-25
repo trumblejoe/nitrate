@@ -203,7 +203,7 @@ data class Pick(
 
     /** "Group · Tommy" for a group's part ([groups]: the user's), else "Individual" (core `Viewing`). */
     fun viewing(groups: List<WatchGroup>): Words =
-        groups.firstOrNull { it.id == groupId }?.let { dev.nitrate.core.partners.Viewing.group(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL
+        with(dev.nitrate.core.partners.GroupIds) { groups.firstOrNull { it.id == groupId } ?: groups.firstOrNull { same(it.id, groupId) } }?.let { dev.nitrate.core.partners.Viewing.group(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL
 
     /** "then S2:E2, S2:E3" for a show's further parts; null for one part. */
     val then: Words? get() = parts.drop(1).takeIf { it.isNotEmpty() }?.let { rest -> words("night_then", rest.joinToString(", ") { "S${it.seasonNumber ?: "?"}:E${it.indexNumber ?: "?"}" }) }
@@ -391,7 +391,7 @@ object Votes {
 object GroupPlace {
     /** The id of the part to deal for [group] on [title], or null (all watched, or held back by the schedule). */
     fun next(group: WatchGroup, title: GroupTitle, keepUp: KeepUp): String? {
-        val order = keepUp.order
+        val order = keepUp.orderIn(group.id)
         val mine = keepUp.mineIn(group.id)
         val others = keepUp.progress.filter { it.groupId == group.id }
         val first = order.firstOrNull { id -> id !in mine || others.any { id !in it.watched } } ?: return null

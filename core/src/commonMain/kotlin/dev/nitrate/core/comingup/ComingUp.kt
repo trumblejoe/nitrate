@@ -1,11 +1,13 @@
 package dev.nitrate.core.comingup
 
+import dev.nitrate.core.effects.Day
 import dev.nitrate.core.model.AirDates
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.partners.PartyTime
 import dev.nitrate.core.partners.WatchGroup
 import dev.nitrate.core.partners.WatchParty
 import dev.nitrate.core.partners.WithChip
+import dev.nitrate.core.playlists.BroadcastWords
 import dev.nitrate.core.rows.MediaRow
 import dev.nitrate.core.rows.RowDisplay
 import dev.nitrate.core.words.Words
@@ -60,6 +62,34 @@ data class PartOpens(override val day: Long, val groupId: String, val group: Wor
     override val key get() = "opens/$groupId/$titleId"
 }
 
+/** Titles coming round that day on a playlist's or show's broadcast schedule, the user's own or (with [groupId]) a watch group's. */
+data class TitlesComeRound(override val day: Long, val titleId: String, val titleName: String, val groupId: String?, val group: Words?, val items: List<MediaItem>) : ComingUpEntry {
+    override val key get() = "round/$day/${groupId.orEmpty()}/$titleId"
+}
+
+/** What comes round (each title with its day) on the broadcast schedule of [titleId], followed by [group] or (null) the user. */
+data class ScheduledPlaylist(val titleId: String, val name: String, val group: WatchGroup?, val items: List<Pair<Long, MediaItem>>)
+
+/** A month of the calendar. */
+data class ComingUpMonth(val year: Int, val month: Int) {
+    val firstDay: Long get() = Day(year, month, 1).epochDay
+    val length: Int get() = Day.monthLength(year, month)
+    fun plus(months: Int): ComingUpMonth = (year * 12 + month - 1 + months).let { ComingUpMonth(it / 12, it % 12 + 1) }
+
+    /** "October 2027". */
+    val label: Words get() = words("coming_month", AirDates.monthName(month), year)
+
+    /** Its weeks, Sunday first: each day, or null before the first and after the last. */
+    val weeks: List<List<Long?>> get() {
+        val before = Day(year, month, 1).dayOfWeek % 7
+        return (List<Long?>(before) { null } + List(length) { firstDay + it }).chunked(7).map { it + List(7 - it.size) { null } }
+    }
+
+    companion object {
+        fun of(day: Long): ComingUpMonth = Day.fromEpochDay(day).let { ComingUpMonth(it.year, it.month) }
+    }
+}
+
 data class ComingUpDay(val day: Long, val entries: List<ComingUpEntry>)
 
 /**
@@ -72,6 +102,9 @@ object ComingUp {
     /** How far ahead the page looks. */
     const val DAYS = 28
 
+    /** How far ahead the months go: a long playlist's broadcast schedule runs for years. */
+    const val MONTHS = 360
+
     /** How far ahead Home's row looks. */
     const val ROW_DAYS = 7
 
@@ -83,11 +116,17 @@ object ComingUp {
     /** Today where the user is, [offsetMs] east of UTC. */
     fun today(nowMs: Long, offsetMs: Long): Long = AirDates.dayNumber(nowMs, offsetMs)
 
-    /** The page: [today] and the days after it that have something, each day's group plans first. */
-    fun days(upcoming: List<UpcomingEpisode>, groups: List<WatchGroup>, nowMs: Long, today: Long, everyShow: Boolean = false, days: Int = DAYS): List<ComingUpDay> {
+    /**
+     * The page: the [days] days from [today] on (a month's first day, when it shows one to come) that have
+     * something, each day's group plans first, then what comes round on broadcast schedules ([schedules]).
+     */
+    fun days(
+        upcoming: List<UpcomingEpisode>, groups: List<WatchGroup>, nowMs: Long, today: Long, everyShow: Boolean = false, days: Int = DAYS,
+        schedules: List<ScheduledPlaylist> = emptyList(),
+    ): List<ComingUpDay> {
         val window = today until today + days
         val entries = groups.flatMap { sessions(it, nowMs, window) + opens(it, nowMs, window) }.sortedBy(::at) +
-            airing(upcoming.filter { everyShow || it.followed }, window)
+            schedules.flatMap { comingRound(it, window) } + airing(upcoming.filter { everyShow || it.followed }, window)
         return entries.groupBy { it.day }.entries.sortedBy { it.key }.map { (day, of) -> ComingUpDay(day, of) }
     }
 
@@ -130,6 +169,11 @@ object ComingUp {
                 EpisodesAiring(at.first, first.seriesId, first.seriesName ?: first.name, of.map { it.episode }, of.any { it.followed })
             }
 
+    private fun comingRound(schedule: ScheduledPlaylist, window: LongRange): List<TitlesComeRound> =
+        schedule.items.filter { it.first in window }.groupBy({ it.first }, { it.second }).map { (day, items) ->
+            TitlesComeRound(day, schedule.titleId, schedule.name, schedule.group?.id, schedule.group?.let(WithChip::nameOf), items)
+        }
+
     private fun sessions(group: WatchGroup, nowMs: Long, window: LongRange): List<SessionPlanned> {
         val party = group.party ?: return emptyList()
         val offsetMs = party.offsetMinutes * 60_000L
@@ -157,21 +201,28 @@ object ComingUp {
             val utc = AirDates.dayNumber(at)
             val day = listOf(utc, utc - 1, utc + 1).firstOrNull { PartyTime.weekday(it) == t.opensDay } ?: utc
             PartOpens(day, group.id, WithChip.nameOf(group), t.id, t.name, at, schedule.clock).takeIf { it.day in window }
-        }
+        }.distinctBy { it.key }
     }
 
     private fun at(entry: ComingUpEntry): Long = when (entry) {
         is SessionPlanned -> entry.startsAtMs
         is PartOpens -> entry.opensAtMs
         is EpisodesAiring -> entry.day * DAY_MS
+        is TitlesComeRound -> entry.day * DAY_MS
     }
 }
 
-/** What the Coming up page shows: the episodes, and the user's groups with their titles ([titles], by id, for their pictures). */
-data class ComingUpPage(val upcoming: List<UpcomingEpisode>, val groups: List<WatchGroup>, val titles: Map<String, MediaItem>) {
+/**
+ * What the Coming up page shows: the episodes, the user's groups with their titles ([titles], by id, for
+ * their pictures), and what comes round on the broadcast schedules they follow.
+ */
+data class ComingUpPage(
+    val upcoming: List<UpcomingEpisode>, val groups: List<WatchGroup>, val titles: Map<String, MediaItem>, val schedules: List<ScheduledPlaylist> = emptyList(),
+) {
     /** The title whose picture stands for [entry]. */
     fun pictureOf(entry: ComingUpEntry): MediaItem? = when (entry) {
         is EpisodesAiring -> entry.episodes.first()
+        is TitlesComeRound -> entry.items.first()
         is PartOpens -> titles[entry.titleId]
         is SessionPlanned -> groups.firstOrNull { it.id == entry.groupId }?.titles?.firstNotNullOfOrNull { titles[it.id] }
     }
@@ -182,11 +233,13 @@ fun ComingUpEntry.detail(name: String? = null): Words = when (this) {
     is EpisodesAiring -> listOfNotNull(numbers, name?.takeIf { it.isNotBlank() && single != null }?.let(Words::plain), words("coming_here").takeIf { here }).joined()
     is SessionPlanned -> listOfNotNull(words("coming_session"), clock, part?.let(Words::plain), words("coming_not_going").takeIf { !going }).joined()
     is PartOpens -> listOf(words("coming_opens", titleName), clock).joined()
+    is TitlesComeRound -> listOfNotNull(Words.plain(titleName), group?.let { words("coming_group", it) }).joined()
 }
 
-/** An entry's name: the show, or the watch group. */
+/** An entry's name: the show, the watch group, or what comes round ("The Night Reel S1:E3", never an episode's name). */
 val ComingUpEntry.title: Words get() = when (this) {
     is EpisodesAiring -> Words.plain(seriesName)
     is SessionPlanned -> words("coming_group", group)
     is PartOpens -> words("coming_group", group)
+    is TitlesComeRound -> Words.plain(items.joinToString(", ") { BroadcastWords.title(it) })
 }

@@ -15,6 +15,11 @@ class GroupSetupTest {
     private val severance = MediaItem("sev", "Severance", ItemKind.SERIES)
     private val bear = MediaItem("bear", "The Bear", ItemKind.SERIES)
 
+    @Test fun aTitleLeftOutTakesItsBroadcastScheduleWithIt() {
+        val s = GroupSetup().toggle(severance).toggle(bear).let { it.copy(schedule = it.schedule.broadcasting("sev", 2027).broadcasting("bear", 2030)) }
+        assertEquals(mapOf("bear" to 2030), s.toggle(severance).schedule.broadcasts)
+    }
+
     @Test fun stepsOnlyGoOnWithWhatTheyNeedAndBackStepsBack() {
         var s = GroupSetup()
         assertEquals("Step 1 of 5 · What to watch", s.heading?.english())

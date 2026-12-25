@@ -106,7 +106,7 @@ fun rememberSessionPlayback(
     val current by container.groupSessions.current.collectAsState()
     val inIt = current?.itemId == itemId
     val scope = rememberCoroutineScope()
-    val playback = remember(itemId, inIt) {
+    val playback = remember(itemId, inIt, current?.program) {
         if (!inIt) null else SessionPlayback(container.groupSessions, scope, itemId, { dev.nitrate.android.nowMs() }, position, paused, play, pause, seekTo)
     }
     DisposableEffect(playback) {
@@ -132,7 +132,7 @@ fun SessionOverlay(playback: SessionPlayback?, container: AppContainer, modifier
     androidx.compose.foundation.layout.Box(modifier) {
         SessionCountdown(
             countdown,
-            if (waiting) session?.let { s -> SessionPrompt.waiting(s, groups?.groups?.firstOrNull { it.id == s.groupId }) }?.text() else null,
+            if (waiting) session?.let { s -> SessionPrompt.waiting(s, groups?.wholeGroup(s.groupId)) }?.text() else null,
             onStartNow = if (waiting && session?.startedByMe == true) p::startNow else null,
             modifier = Modifier.align(Alignment.Center),
         )

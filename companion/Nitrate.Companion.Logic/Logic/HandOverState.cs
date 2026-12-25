@@ -60,7 +60,7 @@ namespace Nitrate.Companion.Partners
     /// <param name="Key">The session key (<see cref="PartnerHub.SessionKey"/>).</param>
     /// <param name="Groups">The groups it was started for.</param>
     /// <param name="At">When the app last said so.</param>
-    public record GroupSessionState(string Key, IReadOnlyList<Guid> Groups, DateTimeOffset At);
+    public record GroupSessionState(string Key, IReadOnlyList<GroupRef> Groups, DateTimeOffset At);
 }
 
 namespace Nitrate.Companion.QueryTimes

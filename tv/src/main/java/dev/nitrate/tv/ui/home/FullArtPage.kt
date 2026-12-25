@@ -190,7 +190,7 @@ fun FullArtPage(
             .focusRequester(pageFocus)
             .focusable(),
     ) {
-      androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.effects.LocalCardFx provides fx) {
+      androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.effects.LocalCardFx provides fx, dev.nitrate.tv.ui.components.LocalInProgressLabels provides dev.nitrate.core.rows.ContinueAndNext.marks(row, prefs)) {
         // Sparks over the whole picture, under the caption.
         Box(Modifier.fillMaxSize().then(Modifier.cardFx(item.id, click = false)))
 
@@ -213,7 +213,7 @@ fun FullArtPage(
                     it, label = dev.nitrate.tv.ui.components.rowCaptionLabel(row.title.text(), current + 1, row.items.size), end = end,
                     logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, it, showcase.showLogo, captionSize), size = captionSize,
                     showDetails = showcase.showDetails, showRatings = showcase.showRatings, showOverview = showcase.showOverview,
-                    inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred,
+                    inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true,
                     modifier = Modifier.align(when { corner.centred -> Alignment.BottomCenter; capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
                         .cardFx(it.id, spark = false)
                         .then(pad).padding(top = if (capTop) 84.dp + insets.top else 0.dp, bottom = if (capTop) 0.dp else 56.dp + insets.bottom),

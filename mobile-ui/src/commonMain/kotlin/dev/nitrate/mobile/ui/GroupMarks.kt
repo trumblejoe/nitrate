@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.partners.withId
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
@@ -111,7 +112,7 @@ class Viewing(val groupId: String?, val switch: (String?) -> Unit)
 fun groupWatching(actions: AppActions, titleId: String): dev.nitrate.core.partners.WatchGroup? {
     val info by actions.container.partners.collectAsState()
     val viewing = LocalViewing.current?.groupId ?: return null
-    return info?.groups?.firstOrNull { it.id == viewing && it.holds(titleId) }
+    return info?.on(titleId)?.withId(viewing)
 }
 
 /** The page's viewing (null: a page with no pill). */
@@ -129,14 +130,29 @@ fun ViewingPill(actions: AppActions, item: MediaItem) {
     val standings by actions.container.groupStandings.collectAsState()
     val groups = dev.nitrate.core.partners.Viewing.groupsOn(item, info, standings)
     if (groups.isEmpty()) return
-    val current = groups.firstOrNull { it.id == viewing.groupId }
-    var open by remember { mutableStateOf(false) }
-    val viewingLabel = stringResource(Res.string.group_marks_viewing, (current?.let { dev.nitrate.core.partners.Viewing.group(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL).text())
+    val current = groups.withId(viewing.groupId)
     androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+    ViewingChoice(groups, current, viewing.switch)
+    // The page is the group's: its group page (titles, where everyone is, the conversation), on this title.
+    if (current != null) androidx.compose.material3.AssistChip(
+        onClick = { actions.nav.navigate(GroupRoute(current.id, dev.nitrate.core.partners.TogetherRow.titleOf(item, standings))) },
+        label = { Text(stringResource(Res.string.viewing_group_page)) },
+    )
+    }
+}
+
+/** The pill itself: Individual, or [current] of [groups]. A tap flips with one group, lists them with several ([onPick]: a group's id, null for Individual). */
+@Composable
+fun ViewingChoice(groups: List<dev.nitrate.core.partners.WatchGroup>, current: dev.nitrate.core.partners.WatchGroup?, onPick: (String?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    // The same people for two titles holding this one: each says which title.
+    val named = dev.nitrate.core.partners.Viewing.names(groups)
+    val name = (current?.let { named.getOrNull(groups.indexOf(it)) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL).text()
+    val viewingLabel = stringResource(Res.string.group_marks_viewing, if (current != null) dev.nitrate.core.words.words("partners_viewing_group_named", name).text() else name)
     androidx.compose.foundation.layout.Box {
         androidx.compose.material3.AssistChip(
-            onClick = { if (groups.size == 1) viewing.switch(if (current == null) groups[0].id else null) else open = true },
-            label = { Text((current?.let { dev.nitrate.core.partners.Viewing.name(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL).text() + "  ▾") },
+            onClick = { if (groups.size == 1) onPick(if (current == null) groups[0].id else null) else open = true },
+            label = { Text(name + "  ▾") },
             leadingIcon = { Icon(if (current != null) NitrateIcons.Group else androidx.compose.material.icons.Icons.Default.Check, null, Modifier.size(18.dp)) },
             modifier = Modifier.semantics { contentDescription = viewingLabel },
         )
@@ -144,21 +160,15 @@ fun ViewingPill(actions: AppActions, item: MediaItem) {
             androidx.compose.material3.DropdownMenuItem(
                 text = { Text(dev.nitrate.core.partners.Viewing.INDIVIDUAL.text()) },
                 leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.Check, null) },
-                onClick = { open = false; if (current != null) viewing.switch(null) },
+                onClick = { open = false; if (current != null) onPick(null) },
             )
-            groups.forEach { g ->
+            groups.forEachIndexed { i, g ->
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(dev.nitrate.core.partners.Viewing.name(g).text()) },
+                    text = { Text(named[i].text()) },
                     leadingIcon = { Icon(NitrateIcons.Group, null) },
-                    onClick = { open = false; if (g.id != current?.id) viewing.switch(g.id) },
+                    onClick = { open = false; if (g.id != current?.id) onPick(g.id) },
                 )
             }
         }
-    }
-    // The page is the group's: its group page (titles, where everyone is, the conversation), on this title.
-    if (current != null) androidx.compose.material3.AssistChip(
-        onClick = { actions.nav.navigate(GroupRoute(current.id, dev.nitrate.core.partners.TogetherRow.titleOf(item, standings))) },
-        label = { Text(stringResource(Res.string.viewing_group_page)) },
-    )
     }
 }

@@ -287,7 +287,7 @@ internal fun titleWords(items: List<MediaItem>, rowActions: AppActions): List<Ti
             item.user.positionMs > 0 -> resume
             else -> play
         }
-        val group = if (item.watchGroupId != null || together?.shares?.invoke(item) == true) TogetherRow.line(item, partners, standings)?.short?.text() else null
+        val group = if (item.watchGroupId != null || TogetherRow.onSchedule(item) || together?.shares?.invoke(item) == true) TogetherRow.line(item, partners, standings)?.short?.text() else null
         val facts = if (item.isEpisode) listOfNotNull(item.episodeLabel) else listOfNotNull(
             prefs.yearOf(item),
             item.runtimeMs?.takeIf { prefs.runtime && item.kind != ItemKind.SERIES }?.let { formatRuntime(it).text() },

@@ -123,7 +123,8 @@ private val ALIGN_CHOICES = listOf(0 to Res.string.channels_align_back_to_back, 
 /**
  * The household's channels on the phone: each channel with what's on and what's next. Tune in
  * plays what's on from its beginning, then the channel in order; a later program can be watched
- * from there on. Admins can make and change channels.
+ * from there on. With a watch group chosen in the page's pill (Individual / Will), Tune in joins
+ * the channel live with them, where it has got to, in a Group Watch Session. Admins can make and change channels.
  */
 @Composable
 fun ChannelsScreen(actions: AppActions) {
@@ -134,16 +135,32 @@ fun ChannelsScreen(actions: AppActions) {
     val scope = rememberCoroutineScope()
     var chosen by remember { mutableStateOf<Pair<ChannelGuide, ChannelProgram>?>(null) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        vm.refresh()
+        vm.shown()
         onPauseOrDispose {}
     }
-    fun tuneIn(g: ChannelGuide) = scope.launch { vm.tune(g.channel)?.let(actions::playQueue) }
+    val groups = actions.container.partners.collectAsStateWithLifecycle().value?.groups.orEmpty()
+    var viewing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val company = Channels.groupsToTuneInWith(groups).takeIf { state.withGroups }.orEmpty()
+    val with = company.firstOrNull { it.id == viewing }
+    fun tuneIn(g: ChannelGuide) {
+        when {
+            with != null -> scope.launch { vm.say(actions.container.groupSessions.tuneIn(with.id, g.channel.id)) }
+            else -> scope.launch { vm.tune(g.channel)?.let(actions::playQueue) }
+        }
+    }
     val guides = state.guides
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(Res.string.channels_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
                 if (admin) OutlinedButton(onClick = { actions.nav.navigate(ChannelEditorRoute()) }) { Text(stringResource(Res.string.channels_new)) }
+                if (company.isNotEmpty()) ViewingChoice(company, with) { viewing = it }
+                // A group already watching one: straight in with them.
+                state.live.forEach { s ->
+                    groups.firstOrNull { it.id == s.groupId }?.let { g ->
+                        Button(onClick = { actions.container.groupSessions.offer(s) }) { Text(dev.nitrate.core.words.words("channels_join_group", dev.nitrate.core.partners.Viewing.name(g), s.title).text()) }
+                    }
+                }
                 state.message?.let { Text(it, color = accentColor()) }
             }
         }
@@ -173,7 +190,7 @@ fun ChannelsScreen(actions: AppActions) {
                 }
             },
             confirmButton = {
-                if (p.available) TextButton(onClick = {
+                if (p.available && with == null) TextButton(onClick = {
                     chosen = null
                     actions.playQueue(g.programs.filter { it.startMs >= p.startMs && it.available }.map { it.itemId })
                 }) { Text(stringResource(Res.string.channels_watch_from_here)) }

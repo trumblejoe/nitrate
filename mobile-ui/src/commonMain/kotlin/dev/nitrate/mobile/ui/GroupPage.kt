@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -165,9 +166,9 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
         item("hero") { GroupHero(actions, group, state) }
-        if (group.titles.size > 1) item("titles-tabs") {
-            val ids = group.titles.map { it.id }
-            PillTabs(group.titles.map { it.name }, ids.indexOf(state.titleId).coerceAtLeast(0), { shownTitle = ids[it] }, Modifier.padding(top = 12.dp))
+        if (state.each.size > 1) item("titles-tabs") {
+            val ids = state.each.map { it.id }
+            PillTabs(state.each.map { groupTitleName(it) }, ids.indexOf(group.id).coerceAtLeast(0), { shownTitle = ids[it] }, Modifier.padding(top = 12.dp))
         }
         item("play") {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -201,14 +202,23 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
             Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(Res.string.group_page_titles), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = ScreenPadding))
                 LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(group.titles, key = { it.id }) { t ->
+                    items(state.each, key = { it.id }) { of ->
+                        val t = of.titles.first()
+                        val name = groupTitleName(of)
+                        Column(Modifier.width(104.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(
                             Modifier.width(104.dp).height(156.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable(onClickLabel = t.name) { openInGroup(actions, group.id, t.id) }.semantics { contentDescription = t.name },
+                                .clickable(onClickLabel = name) { openInGroup(actions, of.id, t.id) }.semantics { contentDescription = name },
                         ) {
                             actions.server.imageUrl(dev.nitrate.core.model.MediaItem(t.id, t.name, dev.nitrate.core.model.ItemKind.SERIES), ImageKind.PRIMARY, 320)?.let {
                                 AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             }
+                        }
+                        // One title both ways has the same poster twice: said under them (the poster itself is read out by it).
+                        if (state.each.size > 1) Text(
+                            name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.clearAndSetSemantics {},
+                        )
                         }
                     }
                 }
@@ -227,10 +237,10 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
     if (schedule) ScheduleChangeDialog(actions, group) { schedule = false }
     if (stats) NitrateSheet(onDismissRequest = { stats = false }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) { GroupStatsContent(actions, group.id) }
     if (inviting) WatchWithDialog(actions, dev.nitrate.core.model.MediaItem(group.seriesId, group.seriesName, dev.nitrate.core.model.ItemKind.SERIES), group.id) { inviting = false }
-    if (adding) AddTitlesDialog(actions, group) { adding = false }
+    if (adding) AddTitlesDialog(actions, state.whole ?: group) { adding = false }
     if (leaving) NitrateDialog(
         onDismissRequest = { leaving = false },
-        title = { Text(stringResource(Res.string.watch_partners_leave_title, group.titleNames.text(), group.label.text())) },
+        title = { Text(stringResource(Res.string.watch_partners_leave_title, (state.whole ?: group).titleNames.text(), (state.whole ?: group).label.text())) },
         text = { Text(if (group.others.size == 1) stringResource(Res.string.watch_partners_leave_last) else stringResource(Res.string.watch_partners_leave_others)) },
         confirmButton = {
             TextButton(onClick = {
@@ -257,14 +267,14 @@ private fun GroupHero(actions: AppActions, group: WatchGroup, state: GroupPageSt
         Column(Modifier.align(Alignment.BottomStart).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Avatars(group.others.map { it.name } + stringResource(Res.string.group_page_you))
-                Text(stringResource(Res.string.group_page_watch_group, group.label.text()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.group_page_watch_group, (state.whole ?: group).label.text()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(state.title?.name ?: group.titles.firstOrNull()?.name.orEmpty(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(groupLine(group, withNames = false), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             group.party?.let { p -> Text(p.line(dev.nitrate.android.nowMs()).text(), style = MaterialTheme.typography.bodyMedium, color = accentColor()) }
             group.pending?.let { p -> Text(stringResource(Res.string.watch_partners_asks, p.fromName, p.proposed.label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             // Someone in the group can't open one of its titles here (library access, parental rating).
-            group.titles.mapNotNull { it.reachNote }.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
+            (state.whole ?: group).titles.distinctBy { it.id }.mapNotNull { it.reachNote }.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
         }
     }
 }
@@ -561,7 +571,7 @@ internal fun Reactions(reactions: List<ReactionCount>, onReaction: ((ReactionCou
 
 /** Home's Watching together heading: one group opens its page; more open [WatchGroupsScreen]. */
 fun openWatchGroups(actions: AppActions) {
-    val groups = actions.container.partners.value?.groups.orEmpty()
+    val groups = actions.container.partners.value?.whole.orEmpty()
     if (groups.size == 1) actions.nav.navigate(GroupRoute(groups.single().id)) else actions.nav.navigate(WatchGroupsRoute)
 }
 
@@ -574,7 +584,7 @@ fun openWatchGroups(actions: AppActions) {
 fun WatchGroupsScreen(actions: AppActions) {
     val info by actions.container.partners.collectAsState()
     LaunchedEffect(Unit) { actions.container.refreshPartners() }
-    val groups = info?.groups.orEmpty()
+    val groups = info?.whole.orEmpty()
     var starting by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item("title") { Text(stringResource(Res.string.watch_groups_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
@@ -615,3 +625,8 @@ fun WatchGroupsScreen(actions: AppActions) {
     }
     if (starting) StartTogetherDialog(actions) { starting = false }
 }
+
+/** One of a group's titles as its page lists them: its name, with "(broadcast schedule)" beside one at the group's own pace. */
+@Composable
+private fun groupTitleName(of: WatchGroup): String =
+    of.titles.first().name.let { if (of.besideOwnPace) dev.nitrate.core.words.words("partners_on_broadcast", it).text() else it }

@@ -96,7 +96,7 @@ class AppContainer(
 
     /** Video playlists in their own order: where each was left, what plays next, Home's "Continue your playlists". */
     val playlists: dev.nitrate.android.playlists.PlaylistPlaying by lazy {
-        dev.nitrate.android.playlists.PlaylistPlaying(server, dataCache, ::nowMs, playlistRecords, groups = { partners.value?.groups.orEmpty() }, onMarked = ::pagesChanged).also { p ->
+        dev.nitrate.android.playlists.PlaylistPlaying(server, dataCache, ::nowMs, playlistRecords, groups = { partners.value?.groups.orEmpty() }, onMarked = ::pagesChanged, utcOffsetMs = platform::utcOffsetMs).also { p ->
             // A playlist sitting's stop goes to the playlist's own record; seen in a playlist isn't a spoiler.
             dev.nitrate.core.partners.Spoilers.seenInPlaylists = p::seenInPlaylists
             recordsScope.launch { p.followStops() }
@@ -219,7 +219,7 @@ class AppContainer(
             dl.chooseTracks = { item, source, facts, original -> decideTracks(item, source, facts, original).let { it.audioIndex to it.subtitleIndex } }
             dl.originalLanguageOf = { originalLanguage(it) }
             dl.followed = { settings, playedHere -> keptSources(settings, playedHere) }
-            dl.groupResume = { group, item -> partnersState.value?.groups?.firstOrNull { it.id == group }?.resume?.get(item)?.positionMs ?: 0L }
+            dl.groupResume = { group, item -> partnersState.value?.group(group)?.resume?.get(item)?.positionMs ?: 0L }
             dl.playlistResume = { playlist, item -> playlists.resumeIn(playlist, item) }
             dl.playlistStop = { playlist, item, at, runtime, played -> playlists.stoppedOffline(playlist, item, at, runtime, played) }
         }
@@ -259,7 +259,7 @@ class AppContainer(
             val standings = server.groupStandings()
             for (g in info.groups) for (t in g.titles) {
                 val k = standings[t.id] ?: continue
-                val ids = keeping.groupNext(k, g.id, count + 5).filterNot { g.locks(it, k.order) }.take(count)
+                val ids = keeping.groupNext(k, g.id, count + 5).filterNot { g.locks(it, k.orderIn(g.id)) }.take(count)
                 if (ids.isEmpty()) continue
                 val items = if (k.noun == "episode") server.allEpisodes(t.id).associateBy { it.id }.let { byId -> ids.mapNotNull(byId::get) }
                     else ids.mapNotNull { id -> runCatching { server.getItem(id) }.getOrNull() }
@@ -449,9 +449,9 @@ class AppContainer(
      */
     suspend fun startAsked(ask: dev.nitrate.core.partners.WatchAsk): Pair<dev.nitrate.core.model.MediaItem?, String?> {
         val item = runCatching { server.getItem(ask.itemId) }.getOrNull() ?: return null to words("ask_title_not_on_server").string()
-        val group = partners.value?.groups?.firstOrNull { it.id == ask.groupId } ?: run { refreshPartners(); partners.value?.groups?.firstOrNull { it.id == ask.groupId } }
+        val group = partners.value?.group(ask.runId) ?: run { refreshPartners(); partners.value?.group(ask.runId) }
         val error = startWatchingNow(item, group)
-        return (if (error == null) item.copy(watchGroupId = ask.groupId) else null) to error
+        return (if (error == null) item.copy(watchGroupId = ask.runId) else null) to error
     }
 
     /** Whether the server has Group Watch Sessions ("Start a Group Watch Session"; older plugins: hidden). */
@@ -634,7 +634,7 @@ class AppContainer(
 
     /** What there is to flip through before [ask]'s title, or null: only what was watched, and nothing locked on this device. */
     suspend fun catchUp(ask: CatchUpAsk): dev.nitrate.core.recap.CatchUp? =
-        dev.nitrate.core.recap.CatchUps.before(server, ask.next, ask.playlistId?.let { playlists.entries(it) }) { !family.isLocked(it) }
+        dev.nitrate.core.recap.CatchUps.before(server, ask.next, ask.playlistId?.let { playlists.inOrder(it) }) { !family.isLocked(it) }
 
     /** The next one to play in a video playlist, when there's something before it to catch up on (its page's More). */
     fun canCatchUp(entries: List<MediaItem>, next: MediaItem?): Boolean =
@@ -651,7 +651,7 @@ class AppContainer(
     /** Marks a playlist "in story order" (Catch up then goes by it), or not. Shared on every device. */
     suspend fun setRecapPlaylist(playlistId: String, on: Boolean) {
         val user = server.userId ?: return
-        displaySettings.updatePrefs(user) { it.copy(recapPlaylists = if (on) it.recapPlaylists + playlistId else it.recapPlaylists - playlistId) }
+        displaySettings.updatePrefs(user) { it.copy(recapPlaylists = dev.nitrate.core.playlists.PlaylistRuns.playlist(playlistId).let { id -> if (on) it.recapPlaylists + id else it.recapPlaylists - id }) }
     }
 
     /** Watching shows with partners (see [dev.nitrate.core.partners.WatchPartnersPlugin]). */
@@ -699,10 +699,10 @@ class AppContainer(
     val parties by lazy {
         dev.nitrate.android.partners.WatchParties(
             server,
-            groups = { partnersState.value?.groups.orEmpty() },
+            groups = { partnersState.value?.whole.orEmpty() },
             updated = { groupId, party ->
                 partnersState.value = partnersState.value?.let { info ->
-                    info.copy(groups = info.groups.map { if (it.id == groupId) it.copy(party = party) else it })
+                    info.copy(groups = info.groups.map { if (dev.nitrate.core.partners.GroupIds.same(it.id, groupId)) it.copy(party = party) else it })
                 }
                 partiesChanged()
             },
@@ -743,14 +743,14 @@ class AppContainer(
     /** The groups' parties changed: a phone moves its own reminders (TVs show the prompts only while open). */
     private fun partiesChanged() {
         if (deviceKind == dev.nitrate.core.pages.DeviceKind.TV) return
-        val groups = partnersState.value?.groups ?: return
+        val groups = partnersState.value?.whole ?: return
         saveScope.launch { runCatching { newEpisodes.scheduleParties(groups, nowMs()) } }
     }
 
     /** Opens [groupId]'s watch party (a tapped reminder): one quick look at it, then its prompt. */
     suspend fun openParty(groupId: String) {
         if (partnersState.value == null) refreshPartners()
-        val group = partnersState.value?.groups?.firstOrNull { it.id == groupId } ?: return
+        val group = partnersState.value?.wholeGroup(groupId) ?: return
         val party = runCatching { server.watchParty(groupId) }.getOrNull() ?: group.party ?: return
         parties.open(group.copy(party = party))
     }
@@ -758,7 +758,7 @@ class AppContainer(
     /** Opens [groupId]'s waiting schedule change (a tapped notification): the groups looked at once, then its Yes/No. */
     suspend fun openScheduleAsk(groupId: String) {
         refreshPartners()
-        partnersState.value?.groups?.firstOrNull { it.id == groupId }?.let { scheduleAsks.open(it) }
+        partnersState.value?.wholeGroup(groupId)?.let { scheduleAsks.open(it) }
     }
 
     /**
@@ -891,13 +891,13 @@ class AppContainer(
             val features = companionState.value?.features
             features?.contains("notes") == true && (
                 if (groupId == null) features.contains("solothreads")
-                else partners.value?.on(item.seriesId ?: item.id)?.any { it.id == groupId } == true
+                else partners.value?.on(item.seriesId ?: item.id)?.any { dev.nitrate.core.partners.GroupIds.same(it.id, groupId) } == true
             )
         },
         threads = { item ->
             if (companionState.value?.features?.contains("threads") != true) dev.nitrate.core.companion.ChatLists()
             else runCatching { server.titleThreads(item.id) }.getOrNull().let { page ->
-                if (groupId != null) dev.nitrate.core.companion.ChatLists(page?.threads.orEmpty().filter { it.groupId == groupId })
+                if (groupId != null) dev.nitrate.core.companion.ChatLists(page?.threads.orEmpty().filter { dev.nitrate.core.partners.GroupIds.same(it.groupId, groupId) })
                 else dev.nitrate.core.companion.ChatLists(
                     emptyList(),
                     page?.solo.orEmpty(),
@@ -943,6 +943,14 @@ class AppContainer(
         pagesChanged()
         return r.exceptionOrNull()?.let { it.said() ?: words("action_did_not_work").string() }
     }
+
+    /** Which of [group]'s titles anyone in it has watched some of at its own pace: a broadcast schedule can begin fresh or carry that over. */
+    fun startedInGroup(group: dev.nitrate.core.partners.WatchGroup): Set<String> =
+        partners.value?.each(group.wholeId).orEmpty().filter { it.broadcastYear == null }.flatMap { g ->
+            g.titles.filter { t ->
+                !g.ownRecord.isNullOrEmpty() || g.resume.isNotEmpty() || groupStandings.value[t.id]?.progress.orEmpty().any { it.groupId == g.id && it.watched.isNotEmpty() }
+            }.map { it.id }
+        }.toSet()
 
     /** Asks [groupId] to change its schedule (it takes effect once most of the group agrees). Returns an error, if any. */
     suspend fun proposeSchedule(groupId: String, schedule: dev.nitrate.core.partners.GroupSchedule): String? {
@@ -1166,8 +1174,8 @@ class AppContainer(
 
     /** The group's title [item] is watched from when that's a list rather than the item itself or its show (which decide by themselves what follows). */
     private fun groupPlaylistOf(groupId: String, item: dev.nitrate.core.model.MediaItem): String? {
-        val group = partners.value?.groups?.firstOrNull { it.id == groupId } ?: return null
-        item.playlistId?.takeIf(group::holds)?.let { return it }
+        val group = partners.value?.group(groupId) ?: return null
+        item.playlistId?.let(dev.nitrate.core.playlists.PlaylistRuns::playlist)?.takeIf(group::holds)?.let { return it }
         if (group.holds(item.id) || item.seriesId?.let(group::holds) == true) return null
         return group.titles.firstOrNull { t -> groupStandings.value[t.id]?.order?.contains(item.id) == true }?.id
     }
@@ -1214,7 +1222,7 @@ class AppContainer(
     fun groupStartMs(origin: dev.nitrate.core.partners.PlayOrigin?, item: dev.nitrate.core.model.MediaItem): Long? {
         val card = origin as? dev.nitrate.core.partners.PlayOrigin.GroupCard ?: return null
         if (companion.value?.features?.contains(dev.nitrate.core.partners.WatchPartners.RESUME_FEATURE) != true) return null
-        val group = partnersState.value?.groups?.firstOrNull { it.id == card.groupId } ?: return null
+        val group = partnersState.value?.group(card.groupId) ?: return null
         return group.resume[item.id]?.positionMs ?: 0L
     }
 
@@ -1277,7 +1285,7 @@ class AppContainer(
 
     /** "Add them to the group too?": the usual watch-group invite of [userIds] into [group] (each reads "sent"). */
     suspend fun inviteToGroup(group: dev.nitrate.core.partners.WatchGroup, userIds: List<String>): String? {
-        val r = runCatching { userIds.forEach { server.askPartner(it, null, group.seriesId, group.seriesName, group.id, titles = group.titles) } }
+        val r = runCatching { userIds.forEach { server.askPartner(it, null, group.seriesId, group.seriesName, group.id, titles = group.allTitles.distinctBy { it.id }) } }
         refreshPartners()
         return r.exceptionOrNull()?.let { it.said() ?: words("invites_send_failed").string() }
     }
@@ -1967,13 +1975,14 @@ class AppContainer(
         server.imageOverview(ask).also { lastImageOverview = ask to it }
 
     /** The Coming up page: what airs in the next weeks and what the user's watch groups have planned. */
-    suspend fun comingUp(): dev.nitrate.core.comingup.ComingUpPage = kotlinx.coroutines.coroutineScope {
-        val upcoming = async { server.comingUp(dev.nitrate.core.comingup.ComingUp.DAYS) }
-        val groups = partners.value?.groups.orEmpty()
+    suspend fun comingUp(from: Long = playlists.today(), days: Int = dev.nitrate.core.comingup.ComingUp.DAYS): dev.nitrate.core.comingup.ComingUpPage = kotlinx.coroutines.coroutineScope {
+        val upcoming = async { server.comingUp(days, from) }
+        val schedules = async { runCatching { playlists.comingRound(from, days) }.getOrDefault(emptyList()) }
+        val groups = partners.value?.whole.orEmpty()
         // Through the usual lists, so a title locked on this device is never named here.
         val ids = groups.flatMap { g -> g.titles.map { it.id } }.distinct()
         val titles = (if (ids.isEmpty()) emptyList() else runCatching { server.cardsFor(ids) }.getOrDefault(emptyList())).associateBy { it.id }
-        dev.nitrate.core.comingup.ComingUpPage(upcoming.await(), dev.nitrate.core.comingup.ComingUp.shownGroups(groups, titles.keys), titles)
+        dev.nitrate.core.comingup.ComingUpPage(upcoming.await(), dev.nitrate.core.comingup.ComingUp.shownGroups(groups, titles.keys), titles, schedules.await())
     }
 
     /** The last Server stats, kept while the app runs (admins; Companion feature `serverstats`). */

@@ -61,7 +61,7 @@ fun RemoteSessionCard(actions: AppActions, sessionId: String, deviceName: String
     val container = actions.container
     if (!container.sessionsAvailable()) return
     val info by container.partners.collectAsState()
-    val groups = info?.groups.orEmpty()
+    val groups = info?.whole.orEmpty()
     if (groups.isEmpty()) return
     var tick by remember { mutableIntStateOf(0) }
     val live by produceState<GroupWatchSession?>(null, tick) {

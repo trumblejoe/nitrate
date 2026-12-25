@@ -173,6 +173,9 @@ object Channels {
         else -> null
     }
 
+    /** The groups to watch a channel live with. */
+    fun groupsToTuneInWith(groups: List<dev.nitrate.core.partners.WatchGroup>) = groups.filter { it.others.isNotEmpty() }
+
     /** The next free channel number. */
     fun nextNumber(channels: List<HouseChannel>) = (channels.maxOfOrNull { it.number } ?: 0) + 1
 }

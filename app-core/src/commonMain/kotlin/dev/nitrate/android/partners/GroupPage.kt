@@ -13,6 +13,7 @@ import dev.nitrate.core.partners.GroupMarks
 import dev.nitrate.core.partners.KeepUp
 import dev.nitrate.core.partners.PartnerProgress
 import dev.nitrate.core.partners.TogetherRow
+import dev.nitrate.core.partners.GroupIds
 import dev.nitrate.core.partners.WatchGroup
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.WordsException
@@ -38,7 +39,12 @@ data class MemberPlace(
 
 /** What a watch group's page shows for one of its titles. */
 data class GroupPageState(
+    /** The group, with its progress in the title shown. */
     val group: WatchGroup? = null,
+    /** The group once for each of its titles (twice for one watched both at its own pace and on its broadcast schedule), to choose from. */
+    val each: List<WatchGroup> = emptyList(),
+    /** The whole group with all its titles: its people, schedule and invites. */
+    val whole: WatchGroup? = null,
     /** The title shown (one of the group's titles). */
     val titleId: String? = null,
     val title: MediaItem? = null,
@@ -70,7 +76,7 @@ class GroupPage(private val container: AppContainer, private val groupId: String
     private var titleId: String? = null
     private var job: Job? = null
 
-    /** Shows [title] (one of the group's titles; null: its first) and keeps the conversation fresh until [stop]. */
+    /** Shows [title] (one of the group's titles, or the id of one of [GroupPageState.each]; null: the one the page was opened for, else its first) and keeps the conversation fresh until [stop]. */
     fun follow(title: String? = null) {
         job?.cancel()
         job = scope.launch {
@@ -88,11 +94,12 @@ class GroupPage(private val container: AppContainer, private val groupId: String
     }
 
     private suspend fun load(title: String?) {
-        val group = container.partners.value?.groups?.firstOrNull { it.id == groupId }
-            ?: run { container.refreshPartners(); container.partners.value?.groups?.firstOrNull { it.id == groupId } }
-        val id = title?.takeIf { t -> group?.holds(t) == true } ?: group?.titles?.firstOrNull()?.id
+        val whole = GroupIds.whole(groupId)
+        val each = (container.partners.value?.each(whole)?.ifEmpty { null } ?: run { container.refreshPartners(); container.partners.value?.each(whole) }).orEmpty()
+        val group = each.firstOrNull { it.id == title } ?: each.filter { title == null || it.holds(title) }.ifEmpty { each }.let { of -> of.firstOrNull { it.id == groupId } ?: of.firstOrNull() }
+        val id = group?.titles?.firstOrNull()?.id
         titleId = id
-        _state.value = GroupPageState(group = group, titleId = id, loading = group != null && id != null)
+        _state.value = GroupPageState(group = group, each = each, whole = container.partners.value?.wholeGroup(groupId), titleId = id, loading = group != null && id != null)
         if (group == null || id == null) return
         val server = container.server
         val item = runCatching { server.getItem(id) }.getOrNull()
@@ -100,8 +107,8 @@ class GroupPage(private val container: AppContainer, private val groupId: String
         val parts = runCatching {
             when {
                 item?.kind == ItemKind.SERIES -> server.allEpisodes(id)
-                item?.kind == ItemKind.PLAYLIST -> server.playlistItems(id)
-                keepUp != null && keepUp.order.isNotEmpty() -> server.cardsFor(keepUp.order)
+                item?.kind == ItemKind.PLAYLIST && group.titles.none { it.id == id && it.order != null } -> server.playlistItems(id)
+                keepUp != null && keepUp.order.isNotEmpty() -> server.cardsFor(keepUp.orderIn(group.id))
                 else -> listOfNotNull(item)
             }
         }.getOrDefault(listOfNotNull(item))

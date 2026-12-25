@@ -406,8 +406,16 @@ fun PlaylistScreen(actions: AppActions, playlistId: String, group: String? = nul
 }
 
 @Composable
-private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = null) {
+private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = null) {
     val server = actions.server
+    val playlistId = dev.nitrate.core.playlists.PlaylistRuns.playlist(openedAs)
+    // At the user's own pace, or on its broadcast schedule, each with a record of its own: a card says which,
+    // else the one watched last; the page's switch changes it.
+    val records by actions.container.playlists.recordsNow.collectAsStateWithLifecycle()
+    var chosenRun by androidx.compose.runtime.saveable.rememberSaveable(openedAs) { mutableStateOf(openedAs.takeIf { at != null || dev.nitrate.core.playlists.PlaylistRuns.isBroadcast(it) }) }
+    val sitting = remember(records, chosenRun, playlistId) {
+        (chosenRun ?: actions.container.playlists.currentRun(playlistId)).takeIf { it == playlistId || actions.container.playlists.followedFrom(it) != null } ?: playlistId
+    }
     val scope = rememberCoroutineScope()
     // Entered from a watch group (its card, or Watch groups): each part has the group's own mark too.
     val marker = rememberGroupMarker(actions)
@@ -417,24 +425,36 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
     var playlist by retained<MediaItem?>("playlist/$playlistId") { null }
     var items by retained<List<MediaItem>?>("playlist-items/$playlistId") { null }
     // A video playlist's whole run (shows put in whole as their episodes), for where the user is.
-    var entries by retained<List<MediaItem>?>("playlist-entries/$playlistId") { null }
-    LaunchedEffect(playlistId, refresh) {
+    var entries by retained<List<MediaItem>?>("playlist-entries/$sitting") { null }
+    LaunchedEffect(playlistId, sitting, refresh) {
         runCatching { server.getItem(playlistId) }.getOrNull()?.let { playlist = it }
         items = runCatching { server.playlistItems(playlistId) }.getOrElse { items ?: emptyList() }
         if (items.orEmpty().any { it.mediaKind != MediaKind.AUDIO }) {
             val playing = actions.container.playlists
-            if (entries == null) entries = playing.cached(playlistId)
-            entries = runCatching { playing.entries(playlistId, fresherThanMs = if (refresh > 0) 0 else dev.nitrate.android.playlists.PlaylistPlaying.KEEP_MS) }.getOrNull() ?: entries
+            if (entries == null) entries = playing.cached(sitting)
+            entries = runCatching { playing.entries(sitting, fresherThanMs = if (refresh > 0) 0 else dev.nitrate.android.playlists.PlaylistPlaying.KEEP_MS) }.getOrNull() ?: entries
         }
     }
     // Recommended and the breaks the Watch Order Playlists plugin puts in (core `PlaylistGuide`); one counting down stands in Continue's place.
-    val reader = dev.nitrate.android.playlists.followPauses(actions.container.playlists, fresh = true)
     // Watched in a group: its marks say what's watched and what's next; else the playlist's own record.
     val group = groupWatching(actions, playlistId)
-    val run = entries?.let { if (group != null) dev.nitrate.core.partners.GroupMarks.playlistAsGroupSees(group, it) else it }
-    val pauses = reader.of(playlistId, run, group)
+    val reader = dev.nitrate.android.playlists.followPauses(actions.container.playlists, fresh = true, group = group)
+    val marked = entries?.let { if (group != null) dev.nitrate.core.partners.GroupMarks.playlistAsGroupSees(group, it) else it }
+    // On its broadcast schedule (the user's, or the group's): in the order titles come round, its dates saying what's next.
+    val pace = reader.pace(sitting, marked, group)
+    val run = pace?.entries ?: marked
+    val pauses = reader.of(sitting, run, group)
+    // While its broadcast schedule is followed, Individual is one of two: that, or the user's own pace.
+    val runPill: @Composable () -> Unit = { if (group == null && reader.followedFrom(playlistId) != null) RunPill(sitting) { chosenRun = it } }
     val recommended = reader.recommended(playlistId)
     val missing = reader.missing(playlistId)
+    val companion by actions.container.companion.collectAsStateWithLifecycle()
+    val schedules = companion?.features?.contains(dev.nitrate.core.playlists.BroadcastSchedule.FEATURE) == true
+    var comingShown by remember { mutableStateOf(false) }
+    var scheduling by remember { mutableStateOf(false) }
+    // Nothing due: when the next one is, in Continue's place, opening the coming weeks.
+    val waits = pace != null && !pace.isDue
+    val paceLine = pace?.line?.text()
     var breakShown by remember { mutableStateOf<dev.nitrate.core.playlists.PlaylistBreak?>(null) }
     var menuFor by remember { mutableStateOf<MediaItem?>(null) }
     var editing by remember { mutableStateOf(false) }
@@ -452,7 +472,8 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
     val lookStyle = LocalDisplayPrefs.current.detailsStyle.takeIf { playlist != null && dev.nitrate.core.details.LookPages.draws(it, dev.nitrate.core.details.LookPage.PLAYLIST) }
     val lookArt = playlist?.let { pl -> dev.nitrate.core.details.LookPages.listArt(pl, items.orEmpty(), null) { server.backdropUrl(it) != null } }
     PlaylistFrame(actions, lookStyle, lookArt, playlist?.name ?: "") { padding ->
-        val list = items
+        // On its broadcast schedule, the titles stand as they come round; put in order as the playlist itself is.
+        val list = pace?.entries?.takeIf { !editing } ?: items
         if (list == null) {
             ListPlaceholder(Modifier.padding(padding))
             return@PlaylistFrame
@@ -463,9 +484,9 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
         fun playFrom(item: MediaItem) {
             scope.launch {
                 // Watched in a group, the play is the group's (said as it starts, `playStartMs`).
-                if (group == null) actions.container.playlists.startedFrom(playlistId, item.id)
+                if (group == null) actions.container.playlists.startedFrom(sitting, item.id)
                 // A sitting of the playlist: at its own resume point, counted in its own record.
-                actions.play(item.copy(playlistId = playlistId), false)
+                actions.play(item.copy(playlistId = sitting), false)
             }
         }
         // Where the user is: how much is watched and what's next (carrying on from the entry played most recently, in any app).
@@ -497,19 +518,22 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
         // A video playlist carries on from where it was left; in story order, from its first unwatched.
         val next = if (video) videoNext else list.firstOrNull { !it.user.played }
         val notTheStart = if (video) placeAt != null || next?.id != all.firstOrNull()?.id else next != list.firstOrNull()
-        val canContinue = !editing && playlist != null && next != null && notTheStart && (video || inOrder)
+        val canContinue = !editing && playlist != null && next != null && (notTheStart || pace != null) && (video || inOrder)
         fun fromStart() { if (video) playFrom(list.first()) else actions.playItems(list) }
         fun carryOn(n: MediaItem) {
             if (video) playFrom(n) else actions.playQueue(list.dropWhile { it.id != n.id }.map { it.id })
         }
         // From the start, Shuffle, then More (editing, story order, renaming, deleting).
         val otherButtons: @Composable () -> Unit = {
-            if (canContinue) RoundAction(Icons.Default.Refresh, stringResource(Res.string.library_screens_from_start), iconOnly = true, onClick = ::fromStart)
-            if (list.isNotEmpty()) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.library_screens_shuffle), iconOnly = true, onClick = { actions.playItems(list, shuffle = true) })
+            if (!waits && paceLine != null) RoundAction(Icons.Default.DateRange, paceLine, onClick = { comingShown = true })
+            if (canContinue && pace == null) RoundAction(Icons.Default.Refresh, stringResource(Res.string.library_screens_from_start), iconOnly = true, onClick = ::fromStart)
+            if (list.isNotEmpty() && pace == null) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.library_screens_shuffle), iconOnly = true, onClick = { actions.playItems(list, shuffle = true) })
             var more by remember { mutableStateOf(false) }
             RoundAction(Icons.Default.MoreVert, stringResource(Res.string.library_screens_more), iconOnly = true, onClick = { more = true })
             if (more) PlaylistMoreSheet(
-                onCatchUp = videoNext?.takeIf { actions.container.canCatchUp(all, it) }?.let { n -> { actions.container.openingCatchUp(n, playlistId); actions.nav.navigate(CatchUpRoute) } },
+                scheduled = reader.followedFrom(playlistId, group) != null,
+                onSchedule = if (video && schedules) ({ scheduling = true }) else null,
+                onCatchUp = videoNext?.takeIf { actions.container.canCatchUp(all, it) }?.let { n -> { actions.container.openingCatchUp(n, sitting); actions.nav.navigate(CatchUpRoute) } },
                 storyOrder = inOrder,
                 onStoryOrder = { on -> playlist?.let { pl -> scope.launch { actions.container.setRecapPlaylist(pl.id, on) } } },
                 apart = playlistId in prefs.apartPlaylists,
@@ -555,9 +579,10 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         },
                         actions = {
-                            ViewingPill(actions, pl)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { ViewingPill(actions, pl); runPill() }
                             when {
                                 editing -> LookPlayButton(stringResource(Res.string.library_screens_done_editing), null, null) { editing = false }
+                                waits -> LookPlayButton(paceLine!!, null, null, icon = Icons.Default.DateRange) { comingShown = true }
                                 pauses.now != null -> LookPlayButton(pauses.nowLine!!.text(), null, null, icon = Icons.Default.DateRange) { breakShown = pauses.now?.pause }
                                 canContinue -> LookPlayButton(
                                     stringResource(Res.string.library_screens_continue, dev.nitrate.core.recap.CatchUps.label(next!!).text()),
@@ -584,7 +609,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                         }
                     }
                     // Group or Individual: the playlist's pill (in one of the user's groups).
-                    playlist?.let { ViewingPill(actions, it) }
+                    playlist?.let { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { ViewingPill(actions, it); runPill() } }
                     GuidePills(recommended, missing)
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     status?.takeIf { it.total > 0 }?.let { s ->
@@ -598,6 +623,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                     }
                     when {
                         editing -> PillButton(stringResource(Res.string.library_screens_done_editing), Icons.Default.Check, primary = true, onClick = { editing = false }, modifier = Modifier.fillMaxWidth())
+                        waits -> PillButton(paceLine!!, Icons.Default.DateRange, primary = true, modifier = Modifier.fillMaxWidth(), onClick = { comingShown = true })
                         pauses.now != null -> PillButton(pauses.nowLine!!.text(), Icons.Default.DateRange, primary = true, modifier = Modifier.fillMaxWidth(), onClick = { breakShown = pauses.now?.pause })
                         canContinue -> PillButton(stringResource(Res.string.library_screens_continue, dev.nitrate.core.recap.CatchUps.label(next!!).text()), Icons.Default.PlayArrow, primary = true, modifier = Modifier.fillMaxWidth(), onClick = { carryOn(next) })
                         list.isNotEmpty() -> PillButton(if (video) stringResource(Res.string.library_screens_play_from_start) else stringResource(Res.string.library_screens_play_all), Icons.Default.PlayArrow, primary = true, onClick = ::fromStart, modifier = Modifier.fillMaxWidth())
@@ -632,7 +658,11 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                         }
                     },
                     headlineContent = { Text(item.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = { Text(item.episodeLabel ?: item.productionYear?.toString().orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = {
+                        // On its broadcast schedule, the day it comes round first.
+                        val airs = pace?.schedule?.dayOf(item.id)?.let { dev.nitrate.core.words.Words("", listOf(dev.nitrate.core.words.DayDate(it, short = true))).text() }
+                        Text(listOfNotNull(airs, item.episodeLabel ?: item.productionYear?.toString()).joinToString(" · "), maxLines = if (airs != null) 2 else 1, overflow = TextOverflow.Ellipsis)
+                    },
                     trailingContent = {
                         if (editing && entry != null) {
                             Row {
@@ -673,13 +703,31 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
             }
         }
     }
+    if (comingShown && pace != null) BroadcastSheet(
+        pace, actions.container.playlists.today(),
+        onWatchNow = { item ->
+            scope.launch {
+                if (group == null) actions.container.playlists.startedFrom(sitting, item.id)
+                actions.play(item.copy(playlistId = sitting), false)
+            }
+        },
+        onJoinNow = { item ->
+            change {
+                if (group != null) actions.container.markUpToForGroup(group.id, run.orEmpty(), item.id, true).getOrThrow()
+                else actions.container.playlists.markUpTo(sitting, item.id, true)
+            }
+        },
+        onChange = { scheduling = true },
+        onDismiss = { comingShown = false },
+    )
+    playlist?.takeIf { scheduling }?.let { pl -> PlaylistScheduleSheet(actions.container, pl, group, onChanged = { following -> chosenRun = if (following) dev.nitrate.core.playlists.PlaylistRuns.broadcast(playlistId) else playlistId }) { scheduling = false } }
     // As it is now: changed meanwhile, or gone.
     breakShown?.let { b -> pauses.guide?.breaks?.firstOrNull { it.id == b.id } }?.let { b ->
         BreakSheet(
             b, pauses,
             onWatched = { watched ->
                 if (group != null) change { actions.container.passGroupBreak(group.id, b.afterId, watched).getOrThrow() }
-                else scope.launch { actions.container.playlists.markBreak(playlistId, b.id, watched) }
+                else scope.launch { actions.container.playlists.markBreak(sitting, b.id, watched) }
             },
             onDismiss = { breakShown = null },
         )
@@ -688,11 +736,11 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
         val playing = actions.container.playlists
         // In the group's record on its page, else the playlist's own.
         suspend fun markUpTo(watched: Boolean) {
-            if (group != null) actions.container.markUpToForGroup(group.id, run ?: items.orEmpty(), item.id, watched).getOrThrow() else playing.markUpTo(playlistId, item.id, watched)
+            if (group != null) actions.container.markUpToForGroup(group.id, run ?: items.orEmpty(), item.id, watched).getOrThrow() else playing.markUpTo(sitting, item.id, watched)
         }
         ChoiceSheet(item.displayTitle, onDismiss = { menuFor = null }) { choice ->
-            choice(stringResource(Res.string.library_screens_play_from_here), null) { scope.launch { if (group == null) playing.startedFrom(playlistId, item.id); actions.play(item.copy(playlistId = playlistId), false) } }
-            choice(stringResource(Res.string.library_screens_open), null) { actions.open(item.copy(playlistId = playlistId)) }
+            choice(stringResource(Res.string.library_screens_play_from_here), null) { scope.launch { if (group == null) playing.startedFrom(sitting, item.id); actions.play(item.copy(playlistId = sitting), false) } }
+            choice(stringResource(Res.string.library_screens_open), null) { actions.open(item.copy(playlistId = sitting)) }
             choice(stringResource(Res.string.library_screens_mark_watched_up_to), null) { change { markUpTo(true) } }
             choice(stringResource(Res.string.library_screens_mark_unwatched_from), null) { change { markUpTo(false) } }
         }
@@ -723,7 +771,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                     resetting = false
                     change {
                         if (group != null) actions.container.resetForGroup(group, run.orEmpty(), pauses.guide?.breaks.orEmpty().map { it.afterId }).getOrThrow()
-                        else actions.container.playlists.reset(playlistId)
+                        else actions.container.playlists.reset(sitting)
                     }
                 }) { Text(stringResource(Res.string.library_screens_reset_confirm)) }
             },
@@ -769,30 +817,34 @@ private fun PlaylistFrame(actions: AppActions, look: dev.nitrate.core.details.De
 /** A playlist's More: Catch up, editing it, story order, resetting what was watched in it, renaming and deleting. */
 @Composable
 private fun PlaylistMoreSheet(
+    /** At one's own pace, or on its broadcast schedule ([scheduled]: it is); null: music, or a server without them. */
+    scheduled: Boolean,
+    onSchedule: (() -> Unit)?,
     onCatchUp: (() -> Unit)?,
     storyOrder: Boolean,
-    onStoryOrder: (Boolean) -> Unit,
+    onStoryOrder: ((Boolean) -> Unit)?,
     /** Kept out of the Playlists page's stacks (core `PlaylistStacks`); null: music, which never stacks. */
     apart: Boolean,
     /** Watched titles left out of every video playlist's page; null: music. */
     hideWatched: Boolean,
     onHideWatched: ((Boolean) -> Unit)?,
     onApart: ((Boolean) -> Unit)?,
-    onEdit: () -> Unit,
+    onEdit: (() -> Unit)?,
     /** From the beginning again; null: nothing watched in it. */
     onReset: (() -> Unit)?,
-    onRename: () -> Unit,
-    onDelete: () -> Unit,
+    onRename: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     ChoiceSheet(stringResource(Res.string.library_screens_playlist_more), onDismiss) { choice ->
+        if (onSchedule != null) choice((if (scheduled) dev.nitrate.core.playlists.BroadcastWords.change else dev.nitrate.core.playlists.BroadcastWords.follow).text(), null, onSchedule)
         if (onCatchUp != null) choice(stringResource(Res.string.catch_up_screen_name), null, onCatchUp)
-        choice(stringResource(Res.string.library_screens_edit_order), null, onEdit)
-        choice(if (storyOrder) stringResource(Res.string.library_screens_story_order_on) else stringResource(Res.string.library_screens_story_order_off), null) { onStoryOrder(!storyOrder) }
+        if (onEdit != null) choice(stringResource(Res.string.library_screens_edit_order), null, onEdit)
+        if (onStoryOrder != null) choice(if (storyOrder) stringResource(Res.string.library_screens_story_order_on) else stringResource(Res.string.library_screens_story_order_off), null) { onStoryOrder(!storyOrder) }
         if (onHideWatched != null) choice(if (hideWatched) stringResource(Res.string.library_screens_hide_watched_on) else stringResource(Res.string.library_screens_hide_watched_off), null) { onHideWatched(!hideWatched) }
         if (onApart != null) choice(if (apart) stringResource(Res.string.playlists_page_apart_on) else stringResource(Res.string.playlists_page_apart_off), null) { onApart(!apart) }
         if (onReset != null) choice(stringResource(Res.string.library_screens_reset), null, onReset)
-        choice(stringResource(Res.string.library_screens_rename), null, onRename)
-        choice(stringResource(Res.string.library_screens_delete_playlist), null, onDelete)
+        if (onRename != null) choice(stringResource(Res.string.library_screens_rename), null, onRename)
+        if (onDelete != null) choice(stringResource(Res.string.library_screens_delete_playlist), null, onDelete)
     }
 }

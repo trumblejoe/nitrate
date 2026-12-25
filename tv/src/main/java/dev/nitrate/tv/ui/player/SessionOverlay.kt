@@ -45,7 +45,7 @@ internal fun rememberSessionPlayback(container: AppContainer?, itemId: String?, 
     val current by container.groupSessions.current.collectAsState()
     val inIt = current?.itemId == itemId
     val scope = rememberCoroutineScope()
-    val playback = remember(itemId, inIt) {
+    val playback = remember(itemId, inIt, current?.program) {
         if (!inIt) null else SessionPlayback(
             container.groupSessions, scope, itemId, System::currentTimeMillis,
             position = { player.currentPosition }, paused = { !player.playWhenReady },
