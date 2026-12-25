@@ -23,7 +23,7 @@ line of the pop-up. Search, Settings and Switch user are stops on the Dial only:
 Top bar at its end and the rail in the profile corner (Search, and the avatar for the other two). Easy mode keeps Home,
 Search, Movie night, Watch groups, libraries, Settings, Switch user and More. A page's sections (a library's
 Recommended, All…; Home's pinned pages) are changed from the page's own switcher at its top left ("MOVIES /
-RECOMMENDED ⌄", ▲ from the top of the page, as the phone's "Movies ⌄"), from the menu's pills under the page's
+RECOMMENDED ⌄", ▲ from the top of the page, as the phone's "Movies ⌄"), with the Top bar from the page's own stop ("Movies · All ⌄", OK), from the menu's pills under the page's
 stop, or with the Channel keys.
 
 **Phone and tablet.** Tabs: Home, Remote (opens a device picker, not a page), Library, Downloads, Writing

@@ -80,6 +80,7 @@ import dev.nitrate.core.pages.TvMenuStyle
 import dev.nitrate.core.pages.MenuStops
 import dev.nitrate.core.pages.CustomPage
 import dev.nitrate.core.pages.DisplayPrefs
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
@@ -312,12 +313,14 @@ private fun MenuPanelItem(
  * The top bar, one line: the stops with the current page underlined, then Search and the avatar at its
  * end ([corner], given the way back to the stops). ▶ from the last stop goes on to them
  * ([cornerFocus]), ◀ comes back, ▼ from anywhere goes to the page, and ▲ nowhere: there's nothing above.
- * The page's sections aren't here: its own switcher, just below, has them.
+ * The open page's stop is its section switcher too: it says the section showing ("Movies · All ⌄") and
+ * OK on it lists them ([onSections], given where the stop is); other stops stay one word.
  */
 @Composable
 internal fun MenuBar(
     entries: List<NavEntry>, overlay: Boolean, menuFocus: FocusRequester, toContent: () -> Unit, modifier: Modifier,
     corner: (@Composable (toStops: () -> Unit) -> Unit)? = null, cornerFocus: FocusRequester? = null,
+    onSections: (NavEntry, androidx.compose.ui.geometry.Rect?) -> Unit = { _, _ -> },
 ) {
     val shade = dev.nitrate.tv.ui.theme.scrim(0.6f)
     val background = when {
@@ -391,7 +394,7 @@ internal fun MenuBar(
                 if (group) entry.copy(label = entry.label + if (isOpen(entry)) "  ▾" else "  ▸", onClick = {
                     if (openGroup == entry.id) openGroup = null else { openGroup = entry.id; focusFirst = true }
                 }) else entry,
-                emphasis = member,
+                emphasis = member, onSections = onSections,
                 modifier = Modifier.onFocusChanged { if (it.isFocused) focusedId = entry.id }
                     .then(if (firstOfGroup) Modifier.focusRequester(firstChild) else Modifier)
                     .then(if (focusTarget) Modifier.focusRequester(menuFocus) else Modifier)
@@ -404,10 +407,18 @@ internal fun MenuBar(
 }
 
 @Composable
-internal fun BarItem(entry: NavEntry, emphasis: Boolean = false, modifier: Modifier = Modifier) {
+internal fun BarItem(
+    entry: NavEntry, emphasis: Boolean = false, modifier: Modifier = Modifier,
+    onSections: (NavEntry, androidx.compose.ui.geometry.Rect?) -> Unit = { _, _ -> },
+) {
+    val switcher = entry.selected && entry.children.isEmpty() && entry.sections.size > 1
+    // Home itself is just "Home ⌄"; its pinned pages are named after it.
+    val section = if (switcher) entry.sections.firstOrNull { it.selected && it.id != dev.nitrate.core.pages.PageSection.HOME }?.label else null
+    var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val changeLabel = androidx.compose.ui.res.stringResource(dev.nitrate.tv.R.string.section_switcher_change)
     val accent = MaterialTheme.colorScheme.primary
     Surface(
-        onClick = entry.onClick,
+        onClick = if (switcher) ({ onSections(entry, bounds) }) else entry.onClick,
         onLongClick = entry.onLongClick,
         shape = ClickableSurfaceDefaults.shape(dev.nitrate.tv.ui.theme.pillShape()),
         colors = ClickableSurfaceDefaults.colors(
@@ -417,13 +428,21 @@ internal fun BarItem(entry: NavEntry, emphasis: Boolean = false, modifier: Modif
             focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-        modifier = modifier,
+        modifier = if (switcher) modifier.onGloballyPositionedBounds { bounds = it }.semantics { onClick(changeLabel) { onSections(entry, bounds); true } } else modifier,
     ) {
         // The underline sits under the words without pushing them up: every stop, Search and the avatar share one centre line.
         Box {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StopIcon(entry, Modifier.size(20.dp))
                 Text(entry.label, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                if (switcher) {
+                    val ink = androidx.tv.material3.LocalContentColor.current
+                    if (section != null) Text("·  $section", style = MaterialTheme.typography.titleSmall, maxLines = 1, color = ink.copy(alpha = 0.7f))
+                    androidx.tv.material3.Icon(
+                        androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = null,
+                        tint = ink.copy(alpha = 0.8f), modifier = Modifier.size(18.dp),
+                    )
+                }
             }
             if (entry.selected) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).width(24.dp).height(2.dp).background(accent, RoundedCornerShape(1.dp)))
         }

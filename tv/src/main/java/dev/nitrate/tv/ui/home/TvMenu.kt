@@ -288,6 +288,8 @@ fun TvMenu(
     wantPreview: ((String) -> Unit)? = null,
     /** Up off the page's top: the page's own top first (its section switcher); says whether it went there. */
     toPageTop: () -> Boolean = { false },
+    /** Whether the Top bar is on screen (one that fades in, or over full-screen art, comes and goes). */
+    onBarShown: (Boolean) -> Unit = {},
     content: @Composable (MenuInsets) -> Unit,
 ) {
     // A hidden menu takes no room of its own: it fades in over the page on every page, not only
@@ -363,6 +365,21 @@ fun TvMenu(
     LaunchedEffect(panelOpen, inMenu, accountOpen) {
         if (panelOpen && !inMenu && !accountOpen) { kotlinx.coroutines.delay(250); if (!inMenu && !accountOpen) panelOpen = false }
     }
+    // The Top bar: the open page's stop and where it is, while its sections are listed under it.
+    var sectionsOf by remember { mutableStateOf<Pair<NavEntry, androidx.compose.ui.geometry.Rect?>?>(null) }
+    val openSections: (NavEntry, androidx.compose.ui.geometry.Rect?) -> Unit = { entry, at -> sectionsOf = entry to at }
+    sectionsOf?.let { (entry, at) ->
+        SectionList(
+            entry.label, entry.sections.map { it.id to it.label }, entry.sections.firstOrNull { it.selected }?.id, at,
+            onDismiss = { sectionsOf = null },
+            onChoose = { id ->
+                sectionsOf = null
+                // A new section takes focus itself as it opens; the one already showing gets it back.
+                val chosen = entry.sections.firstOrNull { it.id == id }
+                if (chosen == null || chosen.selected) toContent() else { forcedTop = false; chosen.onClick() }
+            },
+        )
+    }
     BackHandler(enabled = inMenu || dialOpen || panelOpen || inCorner, onBack = toContent)
 
     val side: (Key) -> Boolean = { key ->
@@ -423,7 +440,7 @@ fun TvMenu(
             LocalCornerRoom provides if (showCorner || (bar && autoHide && corner != null)) CornerRoom else 0.dp,
         ) { content(insets) }
     }
-    val shown by animateFloatAsState(if (!autoHide || inMenu) 1f else 0f, label = "menu-fade")
+    val shown by animateFloatAsState(if (!autoHide || inMenu || sectionsOf != null) 1f else 0f, label = "menu-fade")
     val trackMenu = Modifier.alpha(shown).onFocusChanged { inMenu = it.hasFocus; if (!it.hasFocus) forcedTop = false }
     val account = if (corner != null) rememberCornerAccount() else null
 
@@ -474,15 +491,16 @@ fun TvMenu(
                 if (overlay) {
                     // Over full-screen artwork: on the first row, or brought in by Menu; kept while it (or
                     // the account panel it opened) is in use.
-                    val barShown = onFirst || forcedTop || inMenu || accountOpen
+                    val barShown = onFirst || forcedTop || inMenu || accountOpen || sectionsOf != null
+                    androidx.compose.runtime.SideEffect { onBarShown(barShown && (!autoHide || inMenu || sectionsOf != null)) }
                     Box(Modifier.fillMaxSize()) {
                         page(if (autoHide || !barShown) MenuInsets() else MenuInsets(top = BarHeight))
-                        if (barShown) MenuBar(stops, overlay = true, menuFocus, toContent, Modifier.align(Alignment.TopStart).then(trackMenu), barCorner, cornerFocus)
+                        if (barShown) MenuBar(stops, overlay = true, menuFocus, toContent, Modifier.align(Alignment.TopStart).then(trackMenu), barCorner, cornerFocus, openSections)
                     }
                 } else {
                     // The classic rows scroll on their own, so the bar stays at the top.
                     Column(Modifier.fillMaxSize()) {
-                        MenuBar(stops, overlay = false, menuFocus, toContent, trackMenu, barCorner, cornerFocus)
+                        MenuBar(stops, overlay = false, menuFocus, toContent, trackMenu, barCorner, cornerFocus, openSections)
                         Box(Modifier.weight(1f)) { page(MenuInsets()) }
                     }
                 }
@@ -581,6 +599,9 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
     // The open page's sections, as the page tells them (which shows, switching in place), over the
     // stored ones the catalog has for its stop.
     val sectionHost = remember { SectionHost() }
+    val bar = style == TvMenuStyle.TOP
+    val barFades = prefs.tvMenuAutoHide || prefs.tvMenu == TvMenuStyle.FADE
+    remember(bar, barFades) { sectionHost.inBar = bar; sectionHost.barHides = barFades; sectionHost.barShown = !barFades }
     val liveSections = sectionHost.sections
     val liveCurrent = sectionHost.current
     val say = rememberSay(*dev.nitrate.core.pages.PageSections.labelKeys)
@@ -597,6 +618,12 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
     val more = if (popup) marked.more(prefs).map { it.live() } else emptyList()
     val stops = marked.stops(prefs).map { it.live() }
         .let { s -> if (popup) s.filter { it.id != MenuStops.MORE } else s }
+        // A page kept in More has no stop of its own: on the bar it gets one before More while it's open, to say its section and change it.
+        .let { s ->
+            val here = marked.entries[current]
+            if (!bar || here == null || s.any { it.id == current || it.children.any { c -> c.id == current } }) s
+            else s.indexOfFirst { it.id == MenuStops.MORE }.let { at -> if (at < 0) s + here.live() else s.take(at) + here.live() + s.drop(at).map { it.copy(selected = false) } }
+        }
         .let { s -> if (customizeStop == null) s else s.indexOfFirst { it.id == dev.nitrate.core.pages.MenuStops.SETTINGS }.let { at -> if (at < 0) s + customizeStop else s.take(at) + customizeStop + s.drop(at) } }
         .let { s -> if (music && marked.nowPlaying != null) listOf(marked.nowPlaying) + s else s }
     // The profile corner: Search, and the account panel's Switch user, Settings and Sign out.
@@ -611,7 +638,8 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
         )
     }
     TvMenu(
-        style, stops, marked.dial(prefs).map { it?.live() }, overlay, autoHide = prefs.tvMenuAutoHide || prefs.tvMenu == TvMenuStyle.FADE, corner = corner,
+        style, stops, marked.dial(prefs).map { it?.live() }, overlay, autoHide = barFades, corner = corner,
+        onBarShown = { sectionHost.barShown = it },
         more = more, railStays = prefs.tvRailStays, openTitle = marked.openTitle, playTitle = marked.playTitle, wantPreview = marked.wantPreview,
         toPageTop = sectionHost::toSwitcher,
     ) { insets ->

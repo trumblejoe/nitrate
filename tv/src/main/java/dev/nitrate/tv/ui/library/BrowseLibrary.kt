@@ -349,12 +349,14 @@ fun BrowseLibrary(
     // The tabs keep their whole width; when the buttons don't fit beside them (many tabs, filters
     // on), the buttons go on a line of their own below, never squeezing the tabs onto two lines.
     val clockRoom = dev.nitrate.tv.ui.components.LocalClockRoom.current
+    val named = sectionHost?.namedByBar == true
     val bar: @Composable () -> Unit = {
         TabsAndButtons(
             Modifier.fillMaxWidth().focusProperties { if (downToGrid) down = gridEntry },
             // Inside the tabs' own scroll (a focus group of its own) the rule must be said again.
             tabs = { Box(Modifier.focusProperties { if (downToGrid) down = gridEntry }) { header() } },
-            buttons = { Box(Modifier.padding(start = PagePadding, end = PagePadding + clockRoom)) { buttons() } },
+            // Under a Top bar that names the page there's no label to give the line its height.
+            buttons = { Box(Modifier.padding(start = PagePadding, end = PagePadding + clockRoom, top = if (named) 14.dp else 0.dp)) { buttons() } },
         )
     }
     // The same keys in every view: ⏪ ⏩ the view, number keys a letter; Back (nothing open in the view) to the jump bar.
@@ -486,7 +488,15 @@ fun BrowseLibrary(
             end = if (!wordsEnd && !(lettersBeside && letterPlace == dev.nitrate.core.pages.LetterBarPlace.RIGHT)) PagePadding - SteadyPostersSide else 0.dp,
         ) else Modifier,
     )) {
-    if (!steady) bar()
+    // Under a Top bar that names the page, the focused title takes the label's place, level with the buttons.
+    val titleLine = options.view == BrowseView.GRID && !music && !details && !steady
+    if (named && titleLine) Row(
+        Modifier.fillMaxWidth().padding(top = 14.dp).focusProperties { if (downToGrid) down = gridEntry },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f)) { FocusedTitleLine(shown, PagePadding) }
+        Box(Modifier.padding(end = PagePadding + clockRoom)) { buttons() }
+    } else if (!steady) bar()
     if (details) {
         val tall = prefs.tvCaptionSize == dev.nitrate.core.pages.CaptionSize.NORMAL
         Box(Modifier.fillMaxWidth().height(if (tall) 156.dp else 112.dp).padding(start = PagePadding, end = PagePadding, bottom = 10.dp), contentAlignment = Alignment.BottomStart) {
@@ -495,7 +505,7 @@ fun BrowseLibrary(
                 logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, shown),
             )
         }
-    } else if (options.view == BrowseView.GRID && !music) FocusedTitleLine(shown, PagePadding)
+    } else if (titleLine && !named) FocusedTitleLine(shown, PagePadding)
     if (lettersOnTop && !details) Box(Modifier.padding(start = PagePadding, top = 4.dp).then(afterTitles).focusProperties { up = sortButton }) { JumpRow(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo) }
     val aspect = if (options.view == BrowseView.LIST) null else if (music) 1f else if (options.view == BrowseView.ARTWORK) 16f / 9f else 2f / 3f
     WholeRows(
@@ -849,13 +859,15 @@ internal fun androidx.compose.foundation.layout.ColumnScope.WholeRows(
         }
     }
     val spec = remember(room, peek) { RowsInSight(room, with(density) { peek.toPx() }) { measured?.first } }
+    val heldWords = remember(aspect) { arrayOfNulls<Float>(1) }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val sidePx = with(density) { side.toPx() }
             val width = constraints.maxWidth - 2 * sidePx
             val height = constraints.maxHeight - with(density) { peek.toPx() }
             // What a card has besides its picture (its words under it), measured: the same at any card size.
-            val words = measured?.let { (r, w) -> if (aspect == null) 0f else (r.height - w / aspect).coerceAtLeast(0f) }
+            // Held steady against rounding to whole pixels, or a grid could go on resizing itself by one for ever.
+            val words = measured?.let { (r, w) -> if (aspect == null) 0f else RowsInSight.steadyWords(heldWords[0], (r.height - w / aspect).coerceAtLeast(0f)).also { heldWords[0] = it } }
             val auto = if (chosen == null && autoRows != null && aspect != null && words != null) RowsInSight.autoColumns(width, height, autoRows, across, room, aspect, words, choices) else null
             val columns = chosen ?: auto?.first ?: fallback
             val inset = when {
@@ -941,6 +953,14 @@ internal class RowsInSight(private val room: Float, private val peek: Float = 0f
             if (narrower <= 0f || narrower < cardWidth * 0.85f) return 0f
             return ((width - columns * narrower - (columns - 1) * across) / 2).coerceAtLeast(0f)
         }
+
+        /**
+         * The words' height to size cards by, from the one [held] and the one just measured ([now]). Cards
+         * are measured in whole pixels, so the same words come out a pixel or two apart as cards change
+         * size; following each reading changed the size again. Taller is always taken, shorter only when
+         * it's more than rounding.
+         */
+        fun steadyWords(held: Float?, now: Float): Float = if (held == null || now > held || now < held - 4f) now else held
 
         /** As many whole rows as fit in [available], with [room] above and below. */
         fun height(available: Float, r: RowSize, room: Float): Float {
