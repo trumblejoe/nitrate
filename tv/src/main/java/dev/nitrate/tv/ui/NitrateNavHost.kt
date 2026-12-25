@@ -132,7 +132,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         else toPlayer(item, fromStart)
     }
     // On from one player to the next, never by way of the page underneath.
-    val rolling = remember(nav) { RollingOn(nav) }
+    val rolling = remember(nav) { RollingOn(nav, onGivenUp = { container.groupSessions.leave() }) }
     // The TV screens of plugins that are switched on.
     val enabledIds by container.plugins.enabledIds.collectAsState(emptySet())
     val enabledPlugins = TV_PLUGIN_UI.filter { it.pluginId in enabledIds }
@@ -674,6 +674,9 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     onEdit = { id -> nav.navigate(ChannelEditorRoute(id.orEmpty())) },
                     onOpen = { id -> nav.navigate(PlaylistRoute(id)) },
                     playlists = container.playlists,
+                    groups = container.partners.collectAsState().value?.groups.orEmpty(),
+                    onTuneTogether = container.groupSessions::tuneIn,
+                    onJoin = container.groupSessions::offer,
                 )
             }
         }
@@ -807,7 +810,12 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 // The cast pop-up's way to the full person page: the player closes first (its place is kept as on any exit).
                 onOpenPerson = if (route.clipEndMs < 0 && !route.test) { p -> nav.popBackStack(); nav.navigate(PersonRoute(p.id, p.name)) } else null,
                 testPlay = if (route.test) { result -> scope.launch { container.saveTestPlay(result) } } else null,
-                onEnded = {
+                onEnded = onEnded@{
+                    // A channel watched live with a group: on to its next program with them.
+                    if (container.groupSessions.rollsOn(route.itemId)) {
+                        scope.launch { if (!container.groupSessions.next() && nav.currentBackStackEntry == entry) nav.popBackStack() }
+                        return@onEnded
+                    }
                     val next = route.queue.split(',').filter(String::isNotBlank)
                     if (route.test && next.isNotEmpty()) {
                         // A sample test: on to the next kind of file.

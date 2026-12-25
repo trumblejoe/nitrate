@@ -32,10 +32,12 @@ public record SessionMemberView(Guid Id, string Name, bool Me, long PositionMs, 
 /// <param name="Members">Who's in it now (not those who left).</param>
 /// <param name="Joined">Whether the caller is in it.</param>
 /// <param name="ServerTime">The server's clock as it answered.</param>
+/// <param name="ChannelId">The channel being watched live (null: one part of the group's titles); <paramref name="Title"/> is then its name and <paramref name="PartLabel"/> the program's.</param>
+/// <param name="Program">Which program of the channel it's on, counted from 0 where the group tuned in.</param>
 public record SessionView(
     Guid Id, Guid GroupId, Guid ItemId, string? PartLabel, string Title, string StartedBy, bool StartedByMe, string State,
     DateTimeOffset? StartAt, long StartMs, long PositionMs, bool Paused, DateTimeOffset GatherUntil,
-    IReadOnlyList<SessionMemberView> Members, bool Joined, DateTimeOffset ServerTime);
+    IReadOnlyList<SessionMemberView> Members, bool Joined, DateTimeOffset ServerTime, Guid? ChannelId = null, int Program = 0);
 
 /// <summary>A join's answer: the session, and where the caller's player starts.</summary>
 /// <param name="Session">The session as the caller sees it now.</param>
@@ -66,10 +68,13 @@ public record SessionAnnouncement(Guid SessionId, Guid GroupId, string Event, Gu
 /// <param name="Ended">When it ended (null: live).</param>
 /// <param name="Members">Its members.</param>
 /// <param name="GatherFor">How long it gathers before starting by itself (null: <see cref="WatchSessions.Gather"/>; older logic didn't say).</param>
+/// <param name="Channel">The channel it watches, if it does.</param>
+/// <param name="Program">Which of the channel's programs it's on.</param>
+/// <param name="GatherFrom">Since when it gathers (null: since it was started).</param>
 public record WatchSessionState(
     Guid Id, Guid GroupId, Guid ItemId, Guid StartedBy, DateTimeOffset Created, DateTimeOffset? StartAt, long StartMs,
     DateTimeOffset AnchorAt, long AnchorMs, bool Paused, DateTimeOffset? Ended, IReadOnlyList<SessionMemberState> Members,
-    TimeSpan? GatherFor = null);
+    TimeSpan? GatherFor = null, SessionChannel? Channel = null, int Program = 0, DateTimeOffset? GatherFrom = null);
 
 /// <summary>One member as handed over.</summary>
 /// <param name="UserId">The member.</param>
@@ -79,7 +84,33 @@ public record WatchSessionState(
 /// <param name="ReportedAt">When they last reported.</param>
 /// <param name="Left">Whether they left.</param>
 /// <param name="Together">Whether they joined in time to start together.</param>
-public record SessionMemberState(Guid UserId, DateTimeOffset JoinedAt, long PositionMs, bool Paused, DateTimeOffset ReportedAt, bool Left, bool Together);
+public record SessionMemberState(Guid UserId, DateTimeOffset JoinedAt, long PositionMs, bool Paused, DateTimeOffset ReportedAt, bool Left, bool Together, int Program = 0);
+
+/// <summary>A channel's program as a session plays it.</summary>
+/// <param name="ItemId">The episode or film.</param>
+/// <param name="Title">The show's or film's name.</param>
+/// <param name="Start">When the guide has it start.</param>
+/// <param name="End">When the guide has it end.</param>
+public record SessionProgram(Guid ItemId, string Title, DateTimeOffset Start, DateTimeOffset End);
+
+/// <summary>A channel tuned in to: what's on now and what follows, as its starter found it.</summary>
+/// <param name="Id">The channel.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Programs">What's on now (or next), then what follows.</param>
+public record SessionChannel(Guid Id, string Name, IReadOnlyList<SessionProgram> Programs);
+
+/// <summary>What sessions ask of the household's channels.</summary>
+public interface ISessionChannels
+{
+    /// <summary>The channel as <paramref name="user"/> tunes in now. Throws a <see cref="PartnerException"/> when they can't.</summary>
+    SessionChannel Tune(Guid channel, Guid user);
+
+    /// <summary>Whether the channel is there and granted to <paramref name="user"/>.</summary>
+    bool CanWatch(Guid channel, Guid user);
+
+    /// <summary>Whether <paramref name="user"/> may play the title.</summary>
+    bool CanSee(Guid itemId, Guid user);
+}
 
 /// <summary>
 /// Group Watch Sessions: a watch group watching one part (an episode or film) at the same moment,
@@ -94,6 +125,9 @@ public record SessionMemberState(Guid UserId, DateTimeOffset JoinedAt, long Posi
 /// app reports where it is every ten seconds and on a pause or a jump. A part counts for each member
 /// who played it to the end (<see cref="TogetherRecorder"/>). Only the group's members see its
 /// sessions. Kept in memory (handed to the next logic), gone a few hours after they end.
+/// A session can also watch a channel live (<see cref="StartChannel"/>): it starts where the program
+/// on now has got to, and goes from one program to the next (<see cref="Next"/>), starting each
+/// together. Only members the channel is granted to see it, and it counts for no group's record.
 /// </summary>
 public class WatchSessions
 {
@@ -133,6 +167,18 @@ public class WatchSessions
     /// <summary>The session ended (to the whole group).</summary>
     public const string EventEnded = "ended";
 
+    /// <summary>A channel's next program (to who's in; each goes on to it as their own player ends the last).</summary>
+    public const string EventNext = "next";
+
+    /// <summary>How long a channel's next program waits for those still finishing the last.</summary>
+    public static readonly TimeSpan GatherNext = TimeSpan.FromSeconds(30);
+
+    /// <summary>Whoever hasn't reported for this long isn't waited for at a channel's next program.</summary>
+    public static readonly TimeSpan Quiet = TimeSpan.FromMinutes(1);
+
+    /// <summary>With less than this left of what's on, a group tuning in starts with the next program.</summary>
+    public static readonly TimeSpan NearlyOver = TimeSpan.FromMinutes(1);
+
     /// <summary>How long after it starts joining still starts together.</summary>
     public static readonly TimeSpan Gather = TimeSpan.FromMinutes(1);
 
@@ -150,12 +196,14 @@ public class WatchSessions
 
     private readonly PartnerHub _partners;
     private readonly TimeProvider _time;
+    private readonly ISessionChannels? _channels;
     private readonly object _lock = new();
     private readonly Dictionary<Guid, Session> _sessions = new();
 
     /// <summary>Initializes a new instance of the <see cref="WatchSessions"/> class.</summary>
-    public WatchSessions(PartnerHub partners, TimeProvider time)
+    public WatchSessions(PartnerHub partners, TimeProvider time, ISessionChannels? channels = null)
     {
+        _channels = channels;
         _partners = partners;
         _time = time;
     }
@@ -197,7 +245,7 @@ public class WatchSessions
                 var now = _time.GetUtcNow();
                 var s = new Session
                 {
-                    Id = Guid.NewGuid(), GroupId = groupId, ItemId = itemId, StartedBy = user, Created = now,
+                    Id = Guid.NewGuid(), GroupId = groupId, ItemId = itemId, StartedBy = user, Created = now, GatherFrom = now,
                     StartMs = Math.Max(0, startMs), AnchorMs = Math.Max(0, startMs), AnchorAt = now, GatherFor = gatherFor,
                 };
                 _sessions[s.Id] = s;
@@ -220,6 +268,129 @@ public class WatchSessions
     }
 
     /// <summary>
+    /// Group <paramref name="groupId"/> tunes in to a channel together: at the point the program on
+    /// now has got to (the caller's player starts at once, the others join there), or, between
+    /// programs, at the next one's beginning once the group has gathered. The group's live session,
+    /// if it has one already, is joined instead.
+    /// </summary>
+    public SessionJoinView StartChannel(Guid user, Guid groupId, Guid channelId)
+    {
+        if (_channels is null)
+        {
+            throw NoSuchChannel();
+        }
+
+        // Outside the lock: they read the groups and the library.
+        _partners.SessionMembers(user, groupId);
+        var channel = _channels.Tune(channelId, user);
+        Guid id;
+        lock (_lock)
+        {
+            if (LiveOf(groupId) is { } live)
+            {
+                id = live.Id;
+            }
+            else
+            {
+                var now = _time.GetUtcNow();
+                if (channel.Programs.Count > 1 && channel.Programs[0].End - now < NearlyOver)
+                {
+                    channel = channel with { Programs = channel.Programs.Skip(1).ToList() };
+                }
+
+                if (channel.Programs.Count == 0)
+                {
+                    throw new PartnerException(PartnerError.Invalid, Said.It("partner_channel_nothing_on", "Nothing on this channel is available to you right now."));
+                }
+
+                var first = channel.Programs[0];
+                var at = (long)Math.Max(0, (now - first.Start).TotalMilliseconds);
+                var s = new Session
+                {
+                    Id = Guid.NewGuid(), GroupId = groupId, ItemId = first.ItemId, Channel = channel, StartedBy = user, Created = now, GatherFrom = now,
+                    StartMs = at, AnchorMs = at, AnchorAt = now, StartAt = at > 0 ? now : null,
+                };
+                _sessions[s.Id] = s;
+                id = s.Id;
+                Prune(now);
+                s.Members[user] = new Member { UserId = user, JoinedAt = now, ReportedAt = now, PositionMs = at, Together = at == 0 };
+                Tell(new SessionAnnouncement(s.Id, groupId, EventStarted, user, at, true));
+                if (s.StartAt is null && Audience(s).Count <= 1)
+                {
+                    SetStart(s, now, null);
+                }
+
+                return new SessionJoinView(View(s, user, now), at, at == 0);
+            }
+        }
+
+        return Join(user, id, false);
+    }
+
+    /// <summary>
+    /// The caller's player finished program <paramref name="program"/> of a channel's session. The
+    /// first one there moves the group on to the next program everyone in it may watch; it starts
+    /// together once those still finishing have come too, or after <see cref="GatherNext"/>. Later
+    /// ones join it where it is. With nothing left to play the caller is out of it (<see cref="SessionView.Joined"/>), and the last one out ends it.
+    /// </summary>
+    public SessionJoinView Next(Guid user, Guid sessionId, int program)
+    {
+        lock (_lock)
+        {
+            var now = _time.GetUtcNow();
+            var s = Visible(user, sessionId, now);
+            if (s.Channel is null || !s.Members.TryGetValue(user, out var m) || m.Left)
+            {
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_join_group_watch_session_first", "Join the Group Watch Session first."));
+            }
+
+            m.ReportedAt = now;
+            if (s.Ended is null && program >= s.Program)
+            {
+                var here = Present(s, now);
+                var next = Enumerable.Range(s.Program + 1, Math.Max(0, s.Channel.Programs.Count - s.Program - 1))
+                    .Where(i => here.All(x => _channels!.CanSee(s.Channel.Programs[i].ItemId, x.UserId)))
+                    .Select(i => (int?)i).FirstOrDefault();
+                if (next is not { } n)
+                {
+                    // The others may still be finishing this one: the last out ends it.
+                    m.Left = true;
+                    if (s.Members.Values.All(x => x.Left))
+                    {
+                        End(s, now, null);
+                    }
+
+                    return new SessionJoinView(View(s, user, now), 0, false);
+                }
+
+                s.Program = n;
+                s.ItemId = s.Channel.Programs[n].ItemId;
+                s.StartAt = null;
+                s.StartMs = 0;
+                s.AnchorAt = now;
+                s.AnchorMs = 0;
+                s.Paused = false;
+                s.GatherFrom = now;
+                s.GatherFor = GatherNext;
+                Tell(new SessionAnnouncement(s.Id, s.GroupId, EventNext, user, 0, false));
+            }
+
+            var together = s.StartAt is null || now < s.StartAt;
+            var position = together ? s.StartMs : Position(s, now);
+            m.Program = s.Program;
+            m.PositionMs = position;
+            m.Paused = false;
+            m.Together = together;
+            if (s.Ended is null && s.StartAt is null && Present(s, now).All(x => x.Program == s.Program))
+            {
+                SetStart(s, now, null);
+            }
+
+            return new SessionJoinView(View(s, user, now), position, together);
+        }
+    }
+
+    /// <summary>
     /// Joins a session of one of the caller's groups: while it gathers (or before its start
     /// moment) to start together; later at where the group is now, or from its start when
     /// <paramref name="fromStart"/>. Once everyone in the group is in, the start moment is set.
@@ -235,16 +406,22 @@ public class WatchSessions
                 throw new PartnerException(PartnerError.Invalid, Said.It("partner_group_watch_session_ended", "That Group Watch Session has ended."));
             }
 
+            if (s.Channel is not null && _channels?.CanSee(s.ItemId, user) != true)
+            {
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_channel_program_unavailable", "The program on now is not available to you. Join again when the next one starts."));
+            }
+
             var together = s.StartAt is null || now < s.StartAt;
-            var position = together ? s.StartMs : fromStart ? 0 : Position(s, now);
+            // A channel is watched live: always where the group is.
+            var position = together ? s.StartMs : fromStart && s.Channel is null ? 0 : Position(s, now);
             var already = s.Members.TryGetValue(user, out var m) && !m.Left;
-            s.Members[user] = new Member { UserId = user, JoinedAt = already ? m!.JoinedAt : now, ReportedAt = now, PositionMs = position, Together = together };
+            s.Members[user] = new Member { UserId = user, JoinedAt = already ? m!.JoinedAt : now, ReportedAt = now, PositionMs = position, Together = together, Program = s.Program };
             if (!already)
             {
                 Tell(new SessionAnnouncement(s.Id, s.GroupId, EventJoined, user, position, false));
             }
 
-            if (s.StartAt is null && _partners.MembersOf(s.GroupId).All(g => s.Members.TryGetValue(g, out var x) && !x.Left))
+            if (s.StartAt is null && (s.Program > 0 ? Present(s, now).All(x => x.Program == s.Program) : Audience(s).All(g => In(s, g))))
             {
                 SetStart(s, now, null);
             }
@@ -279,13 +456,18 @@ public class WatchSessions
     /// after one, or a jump: <paramref name="happened"/>). The leader's reports move the group's
     /// clock; events are told to the others, who are offered the same (never made to).
     /// </summary>
-    public SessionView Report(Guid user, Guid sessionId, long positionMs, bool paused, string? happened)
+    /// <remarks><paramref name="program"/>: which of a channel's programs the caller's player is on (null: the session's); still finishing an earlier one, it only says they're there.</remarks>
+    public SessionView Report(Guid user, Guid sessionId, long positionMs, bool paused, string? happened, int? program = null)
     {
         lock (_lock)
         {
             var now = _time.GetUtcNow();
             var s = Visible(user, sessionId, now);
-            if (s.Ended is null && s.Members.TryGetValue(user, out var m) && !m.Left)
+            if (s.Ended is null && s.Members.TryGetValue(user, out var late) && !late.Left && program is { } on && on != s.Program)
+            {
+                late.ReportedAt = now;
+            }
+            else if (s.Ended is null && s.Members.TryGetValue(user, out var m) && !m.Left)
             {
                 m.PositionMs = Math.Max(0, positionMs);
                 m.Paused = paused;
@@ -366,14 +548,15 @@ public class WatchSessions
         {
             var now = _time.GetUtcNow();
             Due(now);
-            return _sessions.Values.Where(s => s.Ended is null && _partners.MembersOf(s.GroupId).Contains(user))
+            return _sessions.Values.Where(s => s.Ended is null && Audience(s).Contains(user))
                 .Select(s => View(s, user, now)).ToList();
         }
     }
 
     /// <summary>
     /// Whoever was in a session on <paramref name="itemId"/> with <paramref name="user"/> (live,
-    /// or ended lately): the session and its group, for counting what they played to the end.
+    /// or ended lately): the session and its group, for counting what they played to the end. Not a
+    /// channel's: what happens to be on is no progress of the group's.
     /// </summary>
     public (Guid Id, Guid GroupId)? SessionOn(Guid user, Guid itemId)
     {
@@ -381,7 +564,7 @@ public class WatchSessions
         {
             var now = _time.GetUtcNow();
             return _sessions.Values
-                .Where(s => s.ItemId == itemId && s.Members.ContainsKey(user) && (s.Ended is null || now - s.Ended < KeepEnded))
+                .Where(s => s.Channel is null && s.ItemId == itemId && s.Members.ContainsKey(user) && (s.Ended is null || now - s.Ended < KeepEnded))
                 .OrderBy(s => s.Ended is null ? 0 : 1).ThenByDescending(s => s.Created)
                 .Select(s => ((Guid, Guid)?)(s.Id, s.GroupId)).FirstOrDefault();
         }
@@ -444,8 +627,8 @@ public class WatchSessions
         {
             return _sessions.Values.Select(s => new WatchSessionState(
                 s.Id, s.GroupId, s.ItemId, s.StartedBy, s.Created, s.StartAt, s.StartMs, s.AnchorAt, s.AnchorMs, s.Paused, s.Ended,
-                s.Members.Values.Select(m => new SessionMemberState(m.UserId, m.JoinedAt, m.PositionMs, m.Paused, m.ReportedAt, m.Left, m.Together)).ToList(),
-                s.GatherFor)).ToList();
+                s.Members.Values.Select(m => new SessionMemberState(m.UserId, m.JoinedAt, m.PositionMs, m.Paused, m.ReportedAt, m.Left, m.Together, m.Program)).ToList(),
+                s.GatherFor, s.Channel, s.Program, s.GatherFrom)).ToList();
         }
     }
 
@@ -460,11 +643,11 @@ public class WatchSessions
                 {
                     Id = x.Id, GroupId = x.GroupId, ItemId = x.ItemId, StartedBy = x.StartedBy, Created = x.Created, StartAt = x.StartAt,
                     StartMs = x.StartMs, AnchorAt = x.AnchorAt, AnchorMs = x.AnchorMs, Paused = x.Paused, Ended = x.Ended,
-                    GatherFor = x.GatherFor ?? Gather,
+                    GatherFor = x.GatherFor ?? Gather, Channel = x.Channel, Program = x.Program, GatherFrom = x.GatherFrom ?? x.Created,
                 };
                 foreach (var m in x.Members)
                 {
-                    s.Members[m.UserId] = new Member { UserId = m.UserId, JoinedAt = m.JoinedAt, PositionMs = m.PositionMs, Paused = m.Paused, ReportedAt = m.ReportedAt, Left = m.Left, Together = m.Together };
+                    s.Members[m.UserId] = new Member { UserId = m.UserId, JoinedAt = m.JoinedAt, PositionMs = m.PositionMs, Paused = m.Paused, ReportedAt = m.ReportedAt, Left = m.Left, Together = m.Together, Program = m.Program };
                 }
 
                 _sessions[s.Id] = s;
@@ -488,9 +671,21 @@ public class WatchSessions
 
     private static bool In(Session s, Guid user) => s.Members.TryGetValue(user, out var m) && !m.Left;
 
-    /// <summary>Who sets the pace: the starter while they're in it, else whoever joined first.</summary>
+    /// <summary>Who sets the pace: the starter while they're in it, else whoever joined first (on a channel, of those who have reached its program).</summary>
     private static Guid? Leader(Session s) =>
-        In(s, s.StartedBy) ? s.StartedBy : s.Members.Values.Where(m => !m.Left).OrderBy(m => m.JoinedAt).Select(m => (Guid?)m.UserId).FirstOrDefault();
+        In(s, s.StartedBy) && s.Members[s.StartedBy].Program == s.Program ? s.StartedBy : s.Members.Values.Where(m => !m.Left && m.Program == s.Program).OrderBy(m => m.JoinedAt).Select(m => (Guid?)m.UserId).FirstOrDefault();
+
+    /// <summary>Who may see and join it: its group, for a channel only those it's granted to.</summary>
+    private IReadOnlyList<Guid> Audience(Session s)
+    {
+        var members = _partners.MembersOf(s.GroupId);
+        return s.Channel is { } c ? members.Where(m => _channels?.CanWatch(c.Id, m) == true).ToList() : members.ToList();
+    }
+
+    /// <summary>Those in it whose players are still there.</summary>
+    private static List<Member> Present(Session s, DateTimeOffset now) => s.Members.Values.Where(m => !m.Left && now - m.ReportedAt < Quiet).ToList();
+
+    private static PartnerException NoSuchChannel() => new(PartnerError.NotFound, Said.It("channel_no_such_channel", "No such channel."));
 
     private Session? LiveOf(Guid groupId) => _sessions.Values.FirstOrDefault(s => s.GroupId == groupId && s.Ended is null);
 
@@ -498,7 +693,7 @@ public class WatchSessions
     private Session Visible(Guid user, Guid sessionId, DateTimeOffset now)
     {
         Due(now);
-        if (!_sessions.TryGetValue(sessionId, out var s) || !(_partners.MembersOf(s.GroupId).Contains(user) || s.Members.ContainsKey(user)))
+        if (!_sessions.TryGetValue(sessionId, out var s) || !(Audience(s).Contains(user) || s.Members.ContainsKey(user)))
         {
             throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group_watch_session", "No such Group Watch Session."));
         }
@@ -533,7 +728,7 @@ public class WatchSessions
             {
                 End(s, now, null);
             }
-            else if (s.StartAt is null && now - s.Created >= s.GatherFor)
+            else if (s.StartAt is null && now - s.GatherFrom >= s.GatherFor)
             {
                 SetStart(s, now, null);
             }
@@ -563,10 +758,11 @@ public class WatchSessions
                 m.Paused, m.UserId == leader, m.Together))
             .ToList();
         var state = s.Ended is not null ? Ended : s.StartAt is null ? Waiting : now < s.StartAt ? Starting : Playing;
-        var title = _partners.Names(user, s.GroupId)?.Title ?? string.Empty;
+        var title = s.Channel?.Name ?? _partners.Names(user, s.GroupId)?.Title ?? string.Empty;
+        var part = s.Channel is { } c ? c.Programs[s.Program].Title : _partners.PartLabel(s.ItemId);
         return new SessionView(
-            s.Id, s.GroupId, s.ItemId, _partners.PartLabel(s.ItemId), title, _partners.NameOf(s.StartedBy) ?? "Former account", s.StartedBy == user, state,
-            s.StartAt, s.StartMs, Position(s, now), s.Paused, s.Created + s.GatherFor, members, In(s, user), now);
+            s.Id, s.GroupId, s.ItemId, part, title, _partners.NameOf(s.StartedBy) ?? "Former account", s.StartedBy == user, state,
+            s.StartAt, s.StartMs, Position(s, now), s.Paused, s.GatherFrom + s.GatherFor, members, In(s, user), now, s.Channel?.Id, s.Program);
     }
 
     private void Tell(SessionAnnouncement a)
@@ -588,7 +784,13 @@ public class WatchSessions
 
         public Guid GroupId { get; init; }
 
-        public Guid ItemId { get; init; }
+        public Guid ItemId { get; set; }
+
+        public SessionChannel? Channel { get; init; }
+
+        public int Program { get; set; }
+
+        public DateTimeOffset GatherFrom { get; set; }
 
         public Guid StartedBy { get; init; }
 
@@ -596,9 +798,9 @@ public class WatchSessions
 
         public DateTimeOffset? StartAt { get; set; }
 
-        public long StartMs { get; init; }
+        public long StartMs { get; set; }
 
-        public TimeSpan GatherFor { get; init; } = Gather;
+        public TimeSpan GatherFor { get; set; } = Gather;
 
         public DateTimeOffset AnchorAt { get; set; }
 
@@ -625,6 +827,8 @@ public class WatchSessions
 
         public bool Left { get; set; }
 
-        public bool Together { get; init; }
+        public bool Together { get; set; }
+
+        public int Program { get; set; }
     }
 }

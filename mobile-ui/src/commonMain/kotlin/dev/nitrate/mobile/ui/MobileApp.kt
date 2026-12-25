@@ -478,7 +478,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 }
         }
         // On from one player to the next, never by way of the page underneath.
-        val rolling = remember(nav) { RollingOn(nav) }
+        val rolling = remember(nav) { RollingOn(nav, onGivenUp = { container.groupSessions.leave() }) }
 
         val actions = remember(nav) {
             AppActions(
@@ -667,7 +667,12 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     // Playlists queue their own next item; single episodes get Up Next (not a "Watch from here" stretch).
                     onPlayNext = if (route.queue.isBlank() && route.clipEndMs < 0 && !route.test) { next -> rolling.play { guarded(next, false, null, container.upNextOrigin(next)) } } else null,
                     onExit = { nav.popBackStack() },
-                    onEnded = {
+                    onEnded = onEnded@{
+                        // A channel watched live with a group: on to its next program with them.
+                        if (container.groupSessions.rollsOn(route.itemId)) {
+                            appScope.launch { if (!container.groupSessions.next() && nav.currentBackStackEntry == entry) nav.popBackStack() }
+                            return@onEnded
+                        }
                         val next = route.queue.split(',').filter(String::isNotBlank)
                         nav.popBackStack()
                         // A sample test goes on to the next kind of file; a queue plays on.
@@ -795,9 +800,21 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
         // A Group Watch Session joined: its part plays (through the guards) from where this player starts, waiting for the countdown.
         LaunchedEffect(Unit) {
             container.groupSessions.openRequests.collect { open ->
-                val item = runCatching { container.server.getItem(open.itemId) }.getOrNull() ?: return@collect
+                val session = container.groupSessions.current.value
+                val item = runCatching { container.server.getItem(open.itemId) }.getOrNull()
+                if (item == null) {
+                    // Nothing to play: out of the session, and the ended player of a channel's last program closes.
+                    container.groupSessions.leave()
+                    if (session?.channelId != null) rolling.play { null }
+                    return@collect
+                }
+                // A channel's program counts for nobody's record: neither the group's nor the user's own.
+                if (session?.channelId != null) {
+                    rolling.play { guarded(item, false, open.startMs, dev.nitrate.core.partners.PlayOrigin.ForMyself) }
+                    return@collect
+                }
                 // Joined from inside a player: it closes (its place kept) for the session's part.
-                val groupId = container.groupSessions.current.value?.groupId
+                val groupId = session?.groupId
                 rolling.play { guarded(item.copy(watchGroupId = groupId ?: item.watchGroupId), false, open.startMs, groupId?.let { dev.nitrate.core.partners.PlayOrigin.GroupCard(it) }) }
             }
         }

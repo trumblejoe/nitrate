@@ -175,6 +175,35 @@ class WithChipTest {
         assertTrue(said.none { it.startsWith("solo") })
     }
 
+    /** A channel watched live is no group's progress and no history of the user's, even for a title they'd chosen a group on. */
+    @Test fun aChannelsProgramCountsForNobody() = runTest(UnconfinedTestDispatcher()) {
+        val st = standings(tommySuzy, kim)
+        val written = mutableListOf<String>()
+        val said = mutableListOf<String>()
+        val live = MutableStateFlow<GroupWatchSession?>(session("e4", "Tommy").copy(channelId = "c1", groupId = "ts"))
+        val company = WatchCompany(
+            backgroundScope, MutableStateFlow(info(tommySuzy, kim)), MutableStateFlow(st), live, { "Me" },
+            chosen = { WatchingWith.Group("ts") },
+            mark = { g, items -> written += "$g $items" }, resume = { g, item, _ -> written += "$g $item" },
+            forGroups = { item, groups, _ -> said += "$item $groups" },
+        )
+        company.start(eps[3], st)
+        advanceUntilIdle()
+        // The server puts the user's own state back when it stops, as for any group watch.
+        assertEquals(listOf("e4 [ts]"), said)
+        company.playing("e4", 58_000, 60_000)
+        // On to the next program before this player has closed.
+        live.value = live.value!!.copy(itemId = "x", program = 1)
+        advanceUntilIdle()
+        company.left("e4", 60_000, 60_000, ended = true)
+        advanceUntilIdle()
+        assertEquals(1, said.size)
+        // Closed part-way: no resume point of the group's either.
+        company.left("e4", 40_000, 60_000)
+        advanceUntilIdle()
+        assertTrue(written.isEmpty())
+    }
+
     @Test fun fromAGroupsCardItCountsThereAndAsksAboutTheOthersOnce() = runTest(UnconfinedTestDispatcher()) {
         // Episode 4 is next with Tommy & Suzy and with Kim; played from Tommy & Suzy's card.
         val st = standings(tommySuzy, kim)

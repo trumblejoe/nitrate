@@ -259,6 +259,9 @@ class WatchCompany(
     private val inRoom = MutableStateFlow<SameRoom?>(null)
     private val origin = MutableStateFlow<PlayOrigin>(PlayOrigin.Elsewhere)
     private val counted = mutableSetOf<String>()
+
+    /** Programs watched live on a channel with a group: progress of no group's, whatever was chosen on their titles. */
+    private val onChannel = mutableSetOf<String>()
     private var titleId: String? = null
 
     private val inputs = combine(item, with, inRoom, origin) { i, w, r, o -> Inputs(i, w, r, o) }
@@ -277,6 +280,10 @@ class WatchCompany(
                 .collect { now ->
                     val (playing, groups) = now ?: return@collect
                     val last = said
+                    // A channel's session gone on to its next program, this one's player about to close: it was watched with the group.
+                    val live = session.value
+                    if (live?.channelId != null && live.itemId == playing.id) onChannel += playing.id
+                    if (live?.channelId != null && live.itemId != playing.id && last?.first == playing.id) return@collect
                     // A new item that's the user's own: nothing to say.
                     if (groups.isEmpty() && last?.first != playing.id) return@collect
                     if (last == playing.id to groups) return@collect
@@ -353,6 +360,7 @@ class WatchCompany(
      */
     fun counting(playing: MediaItem? = item.value): Counting? {
         val i = playing ?: return null
+        if (i.id in onChannel) return null
         if (session.value?.let { it.live && it.itemId == i.id } == true || inRoom.value != null) return null
         val info = partners.value
         return when (val w = with.value) {
@@ -385,7 +393,7 @@ class WatchCompany(
         }
         // Left part-way while watching for a group (its card, or the room): the group's own
         // resume point, so its card carries on from here whatever the user plays on their own.
-        if (itemId in counted) return
+        if (itemId in counted || itemId in onChannel) return
         val playing = item.value?.takeIf { it.id == itemId } ?: return
         if (positionMs < RESUME_FROM) return
         val group = inRoom.value?.groupId ?: counting(playing)?.groups?.singleOrNull()?.id ?: return
@@ -397,7 +405,7 @@ class WatchCompany(
 
     /** [itemId] watched: counted once, for everyone in the room, else for the groups it counts for. */
     private fun count(itemId: String) {
-        if (itemId in counted) return
+        if (itemId in counted || itemId in onChannel) return
         val r = inRoom.value
         if (r != null) {
             counted += itemId

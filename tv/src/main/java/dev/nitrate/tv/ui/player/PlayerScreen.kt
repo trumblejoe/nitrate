@@ -355,6 +355,8 @@ fun PlayerScreen(
         inPlaylist = false
         upNextFrom = null
         if (clipEndMs != null) return@LaunchedEffect
+        // A channel with a group: the channel says what follows, once this ends.
+        if (watchGroups?.groupSessions?.rollsOn(current.id) == true) return@LaunchedEffect
         // A sitting of a playlist (started from it: its page, its card, the one before it in it; queues
         // too, so the playlist's own record counts it): its order decides what's next. Asked first.
         val inList = playlistNext?.let { runCatching { it(current) }.getOrNull() }

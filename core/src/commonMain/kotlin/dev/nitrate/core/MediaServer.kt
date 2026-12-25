@@ -1092,7 +1092,13 @@ interface MediaServer {
     suspend fun startWatchSessionNow(sessionId: String): dev.nitrate.core.partners.GroupWatchSession = unsupported()
 
     /** Where this player is (every 10 s, and at once with [event] "pause"/"play"/"seek"). */
-    suspend fun reportWatchSession(sessionId: String, positionMs: Long, paused: Boolean, event: String? = null): dev.nitrate.core.partners.GroupWatchSession = unsupported()
+    suspend fun reportWatchSession(sessionId: String, positionMs: Long, paused: Boolean, event: String? = null, program: Int = 0): dev.nitrate.core.partners.GroupWatchSession = unsupported()
+
+    /** Tunes in to an ordinary channel live with a group, where it has got to (or joins the group's live session). */
+    suspend fun startChannelSession(groupId: String, channelId: String): dev.nitrate.core.partners.SessionJoin = unsupported()
+
+    /** This player finished [program] of a channel's session: on to the next with the group (not joined any more: nothing follows). */
+    suspend fun nextInWatchSession(sessionId: String, program: Int): dev.nitrate.core.partners.SessionJoin = unsupported()
 
     /** Leaves a Group Watch Session (the last one out ends it). */
     suspend fun leaveWatchSession(sessionId: String): Unit = unsupported()

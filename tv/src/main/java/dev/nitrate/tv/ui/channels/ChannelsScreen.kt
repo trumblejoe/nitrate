@@ -58,7 +58,9 @@ private fun time(ms: Long) = DateFormat.getTimeInstance(DateFormat.SHORT).format
 /**
  * The household's channels on TV: a guide of the next three hours. Selecting a channel (or
  * what's on) tunes in: what's on plays from its beginning, then the rest of the lineup in order.
- * A later program can be watched from there on. Admins hold OK on a channel to edit it.
+ * A later program can be watched from there on. With a watch group chosen in the page's pill
+ * (Individual / Will), tuning in joins the channel live with them: where it has got to, in a
+ * Group Watch Session that goes from program to program. Admins hold OK on a channel to edit it.
  */
 @Composable
 fun ChannelsScreen(
@@ -69,6 +71,12 @@ fun ChannelsScreen(
     /** Opens the page of a channel at broadcast pace: it has a place of its own for everyone, nothing to tune in to. */
     onOpen: (channelId: String) -> Unit = {},
     playlists: dev.nitrate.android.playlists.PlaylistPlaying? = null,
+    /** The user's watch groups, to tune in with. */
+    groups: List<dev.nitrate.core.partners.WatchGroup> = emptyList(),
+    /** Tunes a group (its id) in to a channel (its id) live and plays it; returns what went wrong. */
+    onTuneTogether: suspend (groupId: String, channelId: String) -> String? = { _, _ -> null },
+    /** Offers joining a group already watching a channel. */
+    onJoin: (dev.nitrate.core.partners.GroupWatchSession) -> Unit = {},
 ) {
     val reader = dev.nitrate.android.playlists.followPauses(playlists)
     val vm = viewModel(key = "house-channels") { ChannelsViewModel(server) }
@@ -82,11 +90,18 @@ fun ChannelsScreen(
     val slots = (windowMs / Guide.SLOT_MS).toInt()
     // Back from the editor (or the player): the guide may have changed.
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        vm.refresh()
+        vm.shown()
         onPauseOrDispose {}
     }
+    var viewing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val company = dev.nitrate.core.channels.Channels.groupsToTuneInWith(groups).takeIf { state.withGroups }.orEmpty()
+    val with = company.firstOrNull { it.id == viewing }
     fun tuneIn(g: ChannelGuide) {
-        if (g.channel.isBroadcast) onOpen(g.channel.id) else scope.launch { vm.tune(g.channel)?.let(onPlayQueue) }
+        when {
+            g.channel.isBroadcast -> onOpen(g.channel.id)
+            with != null -> scope.launch { vm.say(onTuneTogether(with.id, g.channel.id)) }
+            else -> scope.launch { vm.tune(g.channel)?.let(onPlayQueue) }
+        }
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 32.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -97,13 +112,24 @@ fun ChannelsScreen(
         }
         item {
             Row(Modifier.padding(horizontal = PagePadding, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (company.isNotEmpty()) dev.nitrate.tv.ui.partners.ViewingChoice(company, with) { viewing = it }
                 OutlinedButton(onClick = { vm.shift(-slots / 2) }, enabled = state.windowStartMs > Guide.windowStart(state.nowMs)) { Text(stringResource(R.string.channels_screen_earlier)) }
                 OutlinedButton(onClick = { vm.shift(slots / 2) }) { Text(stringResource(R.string.channels_screen_later)) }
                 if (admin) OutlinedButton(onClick = { onEdit(null) }) { Text(stringResource(R.string.channels_screen_new)) }
                 // The visible way to what holding OK on a channel does.
                 if (admin && !guides.isNullOrEmpty()) OutlinedButton(onClick = { pickingEdit = true }) { Text(stringResource(R.string.channels_screen_edit_a_channel)) }
                 Text("${time(state.windowStartMs)} – ${time(state.windowStartMs + windowMs)}", style = MaterialTheme.typography.titleMedium)
-                state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+            }
+        }
+        // On a line of its own: the buttons can fill theirs.
+        state.message?.let { said -> item { Text(said, Modifier.padding(horizontal = PagePadding, vertical = 4.dp), color = MaterialTheme.colorScheme.primary) } }
+        // A group already watching one: straight in with them.
+        val watching = state.live.mapNotNull { s -> groups.firstOrNull { it.id == s.groupId }?.let { it to s } }
+        if (watching.isNotEmpty()) item {
+            Row(Modifier.padding(horizontal = PagePadding, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                watching.forEach { (g, s) ->
+                    Button(onClick = { onJoin(s) }) { Text(dev.nitrate.core.words.words("channels_join_group", dev.nitrate.core.partners.Viewing.name(g), s.title).text()) }
+                }
             }
         }
         when {
@@ -148,12 +174,12 @@ fun ChannelsScreen(
             Text("${g.channel.name} · ${time(p.startMs)} – ${time(p.endMs)}" + (p.block?.let { " · $it" } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!p.available) Text(stringResource(R.string.channels_screen_not_available), color = MaterialTheme.colorScheme.error)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (p.available) Button(onClick = {
+                if (p.available && with == null) Button(onClick = {
                     chosen = null
                     // From this program on, in the channel's order.
                     onPlayQueue(g.programs.filter { it.startMs >= p.startMs && it.available }.map { it.itemId })
                 }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.channels_screen_watch_from_here)) }
-                OutlinedButton(onClick = { chosen = null; tuneIn(g) }, modifier = if (p.available) Modifier else Modifier.focusRequester(focus)) {
+                OutlinedButton(onClick = { chosen = null; tuneIn(g) }, modifier = if (p.available && with == null) Modifier else Modifier.focusRequester(focus)) {
                     Text(now?.let { stringResource(R.string.channels_screen_tune_in_now, it.shownTitle.text()) } ?: stringResource(R.string.channels_screen_tune_in))
                 }
                 if (admin) OutlinedButton(onClick = { chosen = null; onEdit(g.channel.id) }) { Text(stringResource(R.string.channels_screen_edit_this)) }

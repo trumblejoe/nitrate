@@ -26,18 +26,21 @@ import kotlin.time.Instant
     val startedBy: String = "", val startedByMe: Boolean = false, val state: String = GroupWatchSession.WAITING,
     val startAt: String? = null, val startMs: Long = 0, val positionMs: Long = 0, val paused: Boolean = false,
     val gatherUntil: String? = null, val members: List<SessionMemberDto> = emptyList(), val joined: Boolean = false, val serverTime: String? = null,
+    val channelId: String? = null, val program: Int = 0,
 ) {
     fun toModel() = GroupWatchSession(
         normalizeId(id), normalizeId(groupId), normalizeId(itemId), partLabel, title, startedBy, startedByMe, state,
         startAt?.let(::sessionMs), startMs, positionMs, paused, gatherUntil?.let(::sessionMs) ?: 0L,
         members.map { SessionMember(normalizeId(it.id), it.name, it.me, it.positionMs, it.paused, it.leader, it.together) },
-        joined, serverTime?.let(::sessionMs) ?: 0L,
+        joined, serverTime?.let(::sessionMs) ?: 0L, channelId?.let(::normalizeId), program,
     )
 }
 @Serializable internal data class SessionJoinDto(val session: SessionDto, val startMs: Long = 0, val together: Boolean = true)
 @Serializable internal data class SessionPostDto(val groupId: String, val itemId: String, val startMs: Long = 0, val gatherMinutes: Int = 0)
 @Serializable internal data class SessionJoinPostDto(val fromStart: Boolean = false)
-@Serializable internal data class SessionReportDto(val positionMs: Long, val paused: Boolean = false, val event: String? = null)
+@Serializable internal data class SessionReportDto(val positionMs: Long, val paused: Boolean = false, val event: String? = null, val program: Int = 0)
+@Serializable internal data class SessionChannelPostDto(val groupId: String, val channelId: String)
+@Serializable internal data class SessionNextPostDto(val program: Int)
 @Serializable internal class SessionEmptyDto
 @Serializable internal data class SessionNewsDto(
     val kind: String, val groupId: String, val seriesName: String = "", val others: List<String> = emptyList(),
@@ -85,6 +88,12 @@ internal class JellyfinSessions(private val client: JellyfinClient) {
     suspend fun start(groupId: String, itemId: String, startMs: Long, gatherMinutes: Int = 0): SessionJoin =
         call { client.http.post(client.url("Nitrate", "Sessions")) { json(SessionPostDto(groupId, itemId, startMs, gatherMinutes)) } }.decode<SessionJoinDto>().toModel()
 
+    suspend fun startChannel(groupId: String, channelId: String): SessionJoin =
+        call { client.http.post(client.url("Nitrate", "Sessions", "Channel")) { json(SessionChannelPostDto(groupId, channelId)) } }.decode<SessionJoinDto>().toModel()
+
+    suspend fun next(id: String, program: Int): SessionJoin =
+        call { client.http.post(client.url("Nitrate", "Sessions", id, "Next")) { json(SessionNextPostDto(program)) } }.decode<SessionJoinDto>().toModel()
+
     suspend fun get(id: String): GroupWatchSession = call { client.get("Nitrate", "Sessions", id) }.decode<SessionDto>().toModel()
 
     suspend fun join(id: String, fromStart: Boolean): SessionJoin =
@@ -93,8 +102,8 @@ internal class JellyfinSessions(private val client: JellyfinClient) {
     suspend fun startNow(id: String): GroupWatchSession =
         call { client.http.post(client.url("Nitrate", "Sessions", id, "Start")) { json(SessionEmptyDto()) } }.decode<SessionDto>().toModel()
 
-    suspend fun report(id: String, positionMs: Long, paused: Boolean, event: String?): GroupWatchSession =
-        call { client.http.post(client.url("Nitrate", "Sessions", id, "Report")) { json(SessionReportDto(positionMs, paused, event)) } }.decode<SessionDto>().toModel()
+    suspend fun report(id: String, positionMs: Long, paused: Boolean, event: String?, program: Int = 0): GroupWatchSession =
+        call { client.http.post(client.url("Nitrate", "Sessions", id, "Report")) { json(SessionReportDto(positionMs, paused, event, program)) } }.decode<SessionDto>().toModel()
 
     suspend fun leave(id: String) {
         call { client.http.post(client.url("Nitrate", "Sessions", id, "Leave")) { json(SessionEmptyDto()) } }

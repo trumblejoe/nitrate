@@ -91,6 +91,8 @@ public class CompanionController : ControllerBase
         features.Add("schedulelock");
         // Group Watch Sessions (/Nitrate/Sessions): start together at a countdown, each player its own, pause/jump/drift told to the others.
         features.Add("sessions");
+        // A group tuning in to an ordinary channel live (/Nitrate/Sessions/Channel), from program to program (/Sessions/{id}/Next).
+        features.Add("channelsessions");
         // Asks to watch together (/Nitrate/Sessions/Asks): the group asked to start a session, now or a postpone step later; the first to take it hosts.
         features.Add("asks");
         // Movie nights: the apps' Tonight, votes from phones, and guests by a code.

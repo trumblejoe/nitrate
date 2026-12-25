@@ -2719,6 +2719,29 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.channels.ChannelsScreen(c.server, admin = true, onPlayQueue = {}, onEdit = {})
     }
 
+    /** With a group chosen in the pill, a channel is tuned in to with them; without, on your own. A group already watching one is a press away. */
+    @Test fun channelsWithAGroup() {
+        val tuned = mutableListOf<String>()
+        val joined = mutableListOf<String>()
+        val alone = mutableListOf<List<String>>()
+        shoot("tv-channels-group", server = FakeServer().apply { watchSessionState = sampleChannelSession("c2") }, act = {
+            choose("Comfort TV"); settle(600)
+            check(alone.size == 1 && tuned.isEmpty()) { "Individual: as before" }
+            choose("Individual  ▾"); settle(600)
+            choose("Frank, Tommy"); settle(600)
+            choose("Comfort TV"); settle(600)
+            check(tuned == listOf("g2 c1") && alone.size == 1) { "with the group: $tuned" }
+            check(shows("The group is watching something else.")) { "what went wrong is said" }
+            choose("Join Will on Movie Night"); settle(300)
+            check(joined == listOf("c2")) { "$joined" }
+        }) { c ->
+            dev.nitrate.tv.ui.channels.ChannelsScreen(
+                c.server, admin = true, onPlayQueue = { alone += it }, onEdit = {}, groups = (c.server as FakeServer).partnerInfo.groups,
+                onTuneTogether = { g, ch -> tuned += "$g $ch"; "The group is watching something else." }, onJoin = { joined += it.channelId!! },
+            )
+        }
+    }
+
     @Test fun channelEditor() = shoot("tv-channel-editor") { c ->
         dev.nitrate.tv.ui.channels.ChannelEditorScreen(c.server, "c1") {}
     }

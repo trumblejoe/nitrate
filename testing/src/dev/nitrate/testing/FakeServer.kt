@@ -645,7 +645,26 @@ class FakeServer : MediaServer {
         return dev.nitrate.core.partners.SessionJoin(s.copy(joined = true), if (s.startsTogether) s.startMs else if (fromStart) 0 else s.positionMs, s.startsTogether)
     }
     override suspend fun startWatchSessionNow(sessionId: String) = watchSessionState ?: error("No such Group Watch Session")
-    override suspend fun reportWatchSession(sessionId: String, positionMs: Long, paused: Boolean, event: String?) = watchSessionState ?: error("No such Group Watch Session")
+    override suspend fun reportWatchSession(sessionId: String, positionMs: Long, paused: Boolean, event: String?, program: Int) = watchSessionState ?: error("No such Group Watch Session")
+    /** The programs a channel's session goes through, after the first. */
+    var nextPrograms: List<String> = emptyList()
+    override suspend fun startChannelSession(groupId: String, channelId: String): dev.nitrate.core.partners.SessionJoin {
+        val s = watchSessionState ?: sampleChannelSession(channelId, groupId, joined = true, startedByMe = true).also { watchSessionState = it }
+        return dev.nitrate.core.partners.SessionJoin(s.copy(joined = true), s.positionMs, false)
+    }
+    override suspend fun nextInWatchSession(sessionId: String, program: Int): dev.nitrate.core.partners.SessionJoin {
+        val s = watchSessionState ?: error("No such Group Watch Session")
+        if (program < s.program) return dev.nitrate.core.partners.SessionJoin(s.copy(joined = true), s.startMs, true)
+        val item = nextPrograms.getOrNull(program) ?: return dev.nitrate.core.partners.SessionJoin(s.copy(joined = false), 0, false)
+        val on = s.copy(itemId = item, program = program + 1, state = dev.nitrate.core.partners.GroupWatchSession.WAITING, startAtMs = null, startMs = 0, positionMs = 0)
+        watchSessionState = on
+        return dev.nitrate.core.partners.SessionJoin(on.copy(joined = true), 0, true)
+    }
+
+    /** Will's group on a channel, ten minutes into The Night Reel. */
+    fun sampleChannelSession(channelId: String = "c1", groupId: String = "g1", joined: Boolean = false, startedByMe: Boolean = false) =
+        sampleSession(positionMs = 600_000, groupId = groupId, joined = joined, startedByMe = startedByMe)
+            .copy(channelId = channelId, title = houseChannels.first { it.id == channelId }.name, partLabel = "The Night Reel")
     override suspend fun leaveWatchSession(sessionId: String) {}
     override suspend fun endWatchSession(sessionId: String) { watchSessionState = null }
 
@@ -983,7 +1002,7 @@ class FakeServer : MediaServer {
     )
 
     /** The Companion's features; tests add `notes` for group chat pinned to the timeline. */
-    var companionFeatures = setOf(dev.nitrate.core.companion.CompanionInfo.CHAT, "scripts", "channels", "partners", "diary", "lines", "invitebatch", "schedulelock")
+    var companionFeatures = setOf(dev.nitrate.core.companion.CompanionInfo.CHAT, "scripts", "channels", "partners", "diary", "lines", "invitebatch", "schedulelock", "channelsessions")
 
     /** A file per surround format for the audio timing check (one watched, as the Companion picks). */
     override suspend fun soundFiles(codecs: Collection<String>) = listOf(

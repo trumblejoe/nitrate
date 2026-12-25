@@ -837,6 +837,16 @@ class ScreenshotTest {
 
     @Test fun channels() = shoot("phone-channels") { dev.nitrate.mobile.ui.ChannelsScreen(it) }
 
+    /** With a group chosen in the pill, a channel is tuned in to with them; one they already watch is a tap away. */
+    @Test fun channelsWithAGroup() {
+        var app: dev.nitrate.android.AppContainer? = null
+        shoot("phone-channels-group", server = FakeServer().apply { watchSessionState = sampleChannelSession("c2") }, setup = { c -> app = c; c.refreshAccount(); c.refreshCompanionForTests(); c.refreshPartners() }, act = {
+            check(saysAny("Join Will on Movie Night")) { "already watching" }
+            compose.onAllNodesWithText("Join Will on Movie Night").onFirst().performClick(); settle(600)
+            check(app!!.groupSessions.asking.value?.channelId == "c2") { "offered" }
+        }) { dev.nitrate.mobile.ui.ChannelsScreen(it) }
+    }
+
     @Test fun channelEditor() = shoot("phone-channel-editor") { dev.nitrate.mobile.ui.ChannelEditorScreen(it, "c1") }
 
     /** A watch party's reminder as the in-app sheet shows it, and simply in easy mode. */

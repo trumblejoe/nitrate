@@ -13,6 +13,15 @@ namespace Nitrate.Companion.Api;
 /// <param name="GatherMinutes">How long it waits for the group before starting by itself (0: the usual minute; a phone's remote asks for longer).</param>
 public record SessionPost(Guid GroupId, Guid ItemId, long StartMs = 0, int GatherMinutes = 0);
 
+/// <summary>Tune in to a channel live with a group.</summary>
+/// <param name="GroupId">The watch group.</param>
+/// <param name="ChannelId">The channel.</param>
+public record SessionChannelPost(Guid GroupId, Guid ChannelId);
+
+/// <summary>The caller finished a program of the session's channel.</summary>
+/// <param name="Program">Which one (<see cref="SessionView.Program"/>).</param>
+public record SessionNextPost(int Program);
+
 /// <summary>Join a session: at where the group is now, or (<paramref name="FromStart"/>) from the beginning, when it's already playing.</summary>
 /// <param name="FromStart">Start from the beginning.</param>
 public record SessionJoinPost(bool FromStart = false);
@@ -21,7 +30,8 @@ public record SessionJoinPost(bool FromStart = false);
 /// <param name="PositionMs">The caller's position.</param>
 /// <param name="Paused">Whether they're paused.</param>
 /// <param name="Event">"pause", "play" or "seek" when that just happened.</param>
-public record SessionReportPost(long PositionMs, bool Paused = false, string? Event = null);
+/// <param name="Program">Which of a channel's programs the caller is on.</param>
+public record SessionReportPost(long PositionMs, bool Paused = false, string? Event = null, int? Program = null);
 
 /// <summary>Ask the group to start a session: now (0) or one of the postpone steps later (15, 30, 60 minutes).</summary>
 /// <param name="GroupId">The watch group.</param>
@@ -77,6 +87,14 @@ public class SessionsController : ControllerBase
     [HttpPost("Sessions")]
     public ActionResult<SessionJoinView> Start([FromBody] SessionPost body) => Run(me => _sessions.Start(me, body.GroupId, body.ItemId, body.StartMs, body.GatherMinutes));
 
+    /// <summary>Tunes in to a channel live with a group (or joins the group's live session).</summary>
+    [HttpPost("Sessions/Channel")]
+    public ActionResult<SessionJoinView> StartChannel([FromBody] SessionChannelPost body) => Run(me => _sessions.StartChannel(me, body.GroupId, body.ChannelId));
+
+    /// <summary>On to the channel's next program, the caller's player having finished one.</summary>
+    [HttpPost("Sessions/{id}/Next")]
+    public ActionResult<SessionJoinView> Next([FromRoute] Guid id, [FromBody] SessionNextPost body) => Run(me => _sessions.Next(me, id, body.Program));
+
     /// <summary>One session, as the caller sees it.</summary>
     [HttpGet("Sessions/{id}")]
     public ActionResult<SessionView> Get([FromRoute] Guid id) => Run(me => _sessions.Get(me, id));
@@ -91,7 +109,7 @@ public class SessionsController : ControllerBase
 
     /// <summary>Where the caller is (every ten seconds, and on a pause, play or jump).</summary>
     [HttpPost("Sessions/{id}/Report")]
-    public ActionResult<SessionView> Report([FromRoute] Guid id, [FromBody] SessionReportPost body) => Run(me => _sessions.Report(me, id, body.PositionMs, body.Paused, body.Event));
+    public ActionResult<SessionView> Report([FromRoute] Guid id, [FromBody] SessionReportPost body) => Run(me => _sessions.Report(me, id, body.PositionMs, body.Paused, body.Event, body.Program));
 
     /// <summary>The caller leaves (the last one out ends it).</summary>
     [HttpPost("Sessions/{id}/Leave")]

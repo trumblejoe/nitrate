@@ -11,6 +11,7 @@ import dev.nitrate.core.channels.ChannelGuide
 import dev.nitrate.core.channels.HouseChannel
 import dev.nitrate.core.livetv.Guide
 import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.partners.GroupWatchSession
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +26,10 @@ data class ChannelsState(
     val nowMs: Long = 0,
     val error: String? = null,
     val message: String? = null,
+    /** The Companion can tune a group in to a channel together ([GroupWatchSession.CHANNEL_FEATURE]). */
+    val withGroups: Boolean = false,
+    /** Channels the user's groups are watching live now, without them. */
+    val live: List<GroupWatchSession> = emptyList(),
 )
 
 /**
@@ -46,6 +51,12 @@ class ChannelsViewModel(private val server: MediaServer, private val now: () -> 
         }
     }
 
+    /** The page is shown (again): the guide, and who's watching. */
+    fun shown() {
+        refresh()
+        lookForGroups()
+    }
+
     fun refresh() {
         viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Channels")) {
             val s = _state.value
@@ -54,6 +65,18 @@ class ChannelsViewModel(private val server: MediaServer, private val now: () -> 
                 .onFailure { e -> val why = e.said() ?: words("channels_failed_to_load").string(); _state.update { it.copy(guides = it.guides ?: emptyList(), error = why) } }
         }
     }
+
+    /** Which channels the user's groups are watching live, to join from the guide. */
+    private fun lookForGroups() {
+        viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Channels")) {
+            val can = runCatching { server.companion() }.getOrNull()?.features?.contains(GroupWatchSession.CHANNEL_FEATURE) == true
+            val live = if (can) runCatching { server.watchSessions() }.getOrDefault(emptyList()).filter { it.channelId != null && it.live && !it.joined } else emptyList()
+            _state.update { it.copy(withGroups = can, live = live) }
+        }
+    }
+
+    /** Says [text] on the page (null: nothing). */
+    fun say(text: String?) = _state.update { it.copy(message = text) }
 
     /** Moves the guide by [slots] half hours (never before the current half hour). */
     fun shift(slots: Int) {

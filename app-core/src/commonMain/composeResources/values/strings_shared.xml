@@ -276,6 +276,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_session_not_now">Not now</string>
     <string name="partners_session_start_now">Start now</string>
     <string name="partners_part_of">%1$s of %2$s</string>
+    <string name="partners_on_channel">%1$s on %2$s</string>
     <string name="partners_something">something</string>
     <string name="partners_session_you_started">You started a Group Watch Session · %1$s</string>
     <string name="partners_session_started">%1$s started a Group Watch Session · %2$s</string>
@@ -284,6 +285,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_session_with">with %1$s</string>
     <string name="partners_session_starting_together">Starting together…</string>
     <string name="partners_session_waiting_join">Waiting for %1$s to join</string>
+    <string name="partners_session_waiting_finish">Waiting for everyone to finish the last program</string>
+    <string name="channels_join_group">Join %1$s on %2$s</string>
     <string name="partners_status_waiting">Waiting for %1$s</string>
     <string name="partners_status_everyone">Everyone has joined</string>
     <string name="partners_status_is_in">%1$s is in</string>
@@ -4745,6 +4748,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_partner_group_no_group_watch_session">This group has no Group Watch Session time.</string>
     <string name="srv_partner_group_no_longer_exists">That group no longer exists.</string>
     <string name="srv_partner_group_watch_session_ended">That Group Watch Session has ended.</string>
+    <string name="srv_partner_channel_nothing_on">Nothing on this channel is available to you right now.</string>
+    <string name="srv_partner_channel_program_unavailable">The program on now is not available to you. Join again when the next one starts.</string>
+    <string name="srv_partner_channel_has_group">A channel at broadcast pace is followed with a watch group of its own.</string>
     <string name="srv_partner_have_already_pushed_back_once">You have already pushed it back once tonight.</string>
     <string name="srv_partner_have_too_many_invites_waiting">You have too many invites waiting. Cancel some first.</string>
     <string name="srv_partner_host_cannot_leave_end_night">The host cannot leave; end the night instead.</string>

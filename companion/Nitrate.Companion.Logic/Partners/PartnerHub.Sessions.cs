@@ -28,6 +28,16 @@ public partial class PartnerHub
         return result;
     }
 
+    /// <summary>The members of one of the caller's groups. Throws when they aren't in it.</summary>
+    public IReadOnlyList<Guid> SessionMembers(Guid user, Guid groupId)
+    {
+        lock (_lock)
+        {
+            return (_state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
+                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."))).Members.ToList();
+        }
+    }
+
     /// <summary>Someone's name as the groups show it (null: no such account).</summary>
     public string? NameOf(Guid user) => _directory.NameOf(user);
 

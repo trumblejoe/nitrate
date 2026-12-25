@@ -283,6 +283,18 @@ public class ChannelHub
         }
     }
 
+    /// <summary>Whether <paramref name="itemId"/> is in the library and open to <paramref name="userId"/>.</summary>
+    public bool CanSee(Guid itemId, Guid userId) => _library.CanSee(itemId, userId);
+
+    /// <summary>Whether the channel is there and granted to <paramref name="userId"/>.</summary>
+    public bool Granted(Guid id, Guid userId, bool admin)
+    {
+        lock (_lock)
+        {
+            return _channels.TryGetValue(id, out var c) && CanWatch(c, userId, admin);
+        }
+    }
+
     /// <summary>Whether <paramref name="id"/> is a broadcast channel (whoever asks).</summary>
     public bool IsBroadcast(Guid id)
     {

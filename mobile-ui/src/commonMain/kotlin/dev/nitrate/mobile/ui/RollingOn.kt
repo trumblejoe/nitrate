@@ -25,7 +25,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * page it was opened from never shows in between. Whatever then opens takes the dark page's place
  * ([inPlace]); when nothing does (turned down, or Back), it closes and leaves that page.
  */
-class RollingOn(private val nav: NavController) {
+class RollingOn(
+    private val nav: NavController,
+    /** Back was pressed before the next player opened: a Group Watch Session it was opening for is left. */
+    private val onGivenUp: () -> Unit = {},
+) {
     private var work: Job? = null
 
     /** Runs [play] (a play through the guards), behind the dark page when a player is open. */
@@ -44,6 +48,7 @@ class RollingOn(private val nav: NavController) {
     /** Back: the play is given up. */
     internal fun giveUp() {
         work?.cancel()
+        onGivenUp()
         close()
     }
 

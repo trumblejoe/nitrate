@@ -181,6 +181,9 @@ object Channels {
     /** What a channel at broadcast pace can follow: one playlist or one show. */
     val BROADCAST_SOURCES = setOf(SourceKind.PLAYLIST, SourceKind.SERIES)
 
+    /** The groups to watch an ordinary channel live with (one following a broadcast channel is only for that). */
+    fun groupsToTuneInWith(groups: List<dev.nitrate.core.partners.WatchGroup>) = groups.filter { !it.followsBroadcast && it.others.isNotEmpty() }
+
     /** The next free channel number. */
     fun nextNumber(channels: List<HouseChannel>) = (channels.maxOfOrNull { it.number } ?: 0) + 1
 }

@@ -106,7 +106,7 @@ fun rememberSessionPlayback(
     val current by container.groupSessions.current.collectAsState()
     val inIt = current?.itemId == itemId
     val scope = rememberCoroutineScope()
-    val playback = remember(itemId, inIt) {
+    val playback = remember(itemId, inIt, current?.program) {
         if (!inIt) null else SessionPlayback(container.groupSessions, scope, itemId, { dev.nitrate.android.nowMs() }, position, paused, play, pause, seekTo)
     }
     DisposableEffect(playback) {

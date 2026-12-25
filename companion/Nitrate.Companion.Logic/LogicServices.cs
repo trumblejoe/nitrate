@@ -91,7 +91,9 @@ public static class LogicServices
                 id => sp.GetRequiredService<IUserManager>().GetUserById(id)?.HasPermission(PermissionKind.IsAdministrator) == true),
             sp.GetRequiredService<TimeProvider>()));
         // Group Watch Sessions: a group watching one part at the same moment, each on their own player.
-        serviceCollection.AddSingleton(sp => new WatchSessions(sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<TimeProvider>()));
+        serviceCollection.AddSingleton(sp => new WatchSessions(
+            sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<TimeProvider>(),
+            new SessionChannels(sp.GetRequiredService<ChannelHub>(), id => sp.GetRequiredService<IUserManager>().GetUserById(id)?.HasPermission(PermissionKind.IsAdministrator) == true)));
         // Asks to watch together: a member asks the group to start a session, someone else hosts it.
         serviceCollection.AddSingleton(sp => new WatchAsks(sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<TimeProvider>()));
         // Movie nights (the apps' Tonight): who's here, three picks, votes and guests, held for one evening.

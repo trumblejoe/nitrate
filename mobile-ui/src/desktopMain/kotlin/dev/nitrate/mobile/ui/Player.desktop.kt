@@ -364,6 +364,8 @@ fun DesktopPlayer(
     LaunchedEffect(item?.id) {
         val current = item ?: return@LaunchedEffect
         upNextFrom = null
+        // A channel with a group: the channel says what follows, once this ends.
+        if (container.groupSessions.rollsOn(current.id)) return@LaunchedEffect
         // A sitting of a playlist (started from it; queues too, so its own record counts it): its order decides. Asked first.
         val ctx = if (!local && clipEndMs == null && !testPlay) runCatching { container.playlists.contextOf(current) }.getOrNull() else null
         if (onPlayNext == null) return@LaunchedEffect
