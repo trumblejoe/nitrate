@@ -25,18 +25,6 @@ object ReadAhead {
         return (heapBytes * share).toLong().coerceIn(FLOOR.toLong(), CEILING.toLong()).toInt()
     }
 
-    /** With Nitrate's decoder: what's held ahead at first and how long that lasts. */
-    private const val EASY_START_MS = 8_000L
-    private const val EASY_FOR_MS = 10_000L
-
-    /**
-     * How far ahead to load, [sinceMs] into a title Nitrate's decoder plays: a few seconds at first, then a
-     * second more each second. Filling the whole read-ahead at once takes the processor from the decoder just
-     * as it starts, when a box has least to spare, and pictures are dropped. [speed]: faster play uses it up sooner.
-     */
-    fun easedMs(sinceMs: Long, speed: Float): Long =
-        ((EASY_START_MS + (sinceMs - EASY_FOR_MS).coerceAtLeast(0)) * speed.coerceAtLeast(1f)).toLong()
-
     /** "Up to 90 MB ahead (of 256 MB the app may use)", for the playback log. */
     fun describe(target: Int, heapBytes: Long): String = "Read-ahead: up to ${target / MB} MB (of ${heapBytes / MB} MB the app may use)"
 }

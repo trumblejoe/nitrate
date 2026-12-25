@@ -23,8 +23,6 @@ data class PicturePace(
     val reordered: Boolean = false,
     /** What the screen itself says of them; null when it can't. */
     val screen: OnScreen? = null,
-    /** How the title started; null when it hasn't yet. */
-    val start: Start? = null,
 ) {
     /**
      * "4100 pictures shown, 3900 of them late (up to 12.4 s behind the sound); decoding took 95 ms a
@@ -39,13 +37,9 @@ data class PicturePace(
                 "on average ${tenth(kotlin.math.abs(it.behindMs))} ms ${if (it.behindMs < 0) "before" else "after"} their moment (at worst ${it.worstBehindMs} ms after), " +
                 "${tenth(it.waitedMs)} ms after they were handed over"
         } ?: "the screen doesn't say when they appeared",
-        start?.let { "the first picture was drawn after ${it.firstMs} ms, and playback waited ${it.waitedMs} ms more, for ${it.pictures} decoded ahead" },
         "$interlaced of $decoded pictures are coded as interlaced".takeIf { interlaced > 0 },
         "the file stores decoding times, put in display order here".takeIf { reordered },
     ).joinToString("; ")
-
-    /** From opening the decoder to its first picture, and the wait after that for [pictures] decoded ahead. */
-    data class Start(val firstMs: Long, val waitedMs: Long, val pictures: Int)
 
     /** When pictures appeared, as Android reports it: handed over in time isn't yet seen in time. */
     data class OnScreen(

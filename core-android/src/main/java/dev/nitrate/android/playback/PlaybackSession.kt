@@ -346,7 +346,6 @@ class PlaybackSession(
     private val pictures = dev.nitrate.ffmpeg.PictureCounts()
     private var shownSeen = 0
     private var lateSeen = 0
-    private var neverSeen = 0
     @Volatile private var missedPictures = 0
 
     /** Dropped before the decoder now playing took over: each counts its own from nothing. */
@@ -824,9 +823,6 @@ class PlaybackSession(
     /** The mime types the device's decoders are skipped for: the formats set to Nitrate's decoder, and those tried with it. */
     @Volatile private var nitrateMimes: Set<String> = emptySet()
 
-    /** Nitrate's own video renderer, made with the player; it's in use only for what it decodes. */
-    @Volatile private var nitrateVideo: dev.nitrate.ffmpeg.FfmpegVideoRenderer? = null
-
     private val exo: ExoPlayer = run {
         // The auth header covers direct play, HLS playlists and segments, and subtitle files.
         val http = DefaultHttpDataSource.Factory()
@@ -850,7 +846,7 @@ class PlaybackSession(
                         log(if (done) "HDR on a screen without it: the decoder tone-maps it to SDR" else "HDR on a screen without it: the decoder ignored the request for SDR")
                     },
                 )
-                out += dev.nitrate.ffmpeg.FfmpegVideoRenderer(context, allowedVideoJoiningTimeMs, eventHandler, eventListener, 50, pictures).also { nitrateVideo = it }
+                out += dev.nitrate.ffmpeg.FfmpegVideoRenderer(context, allowedVideoJoiningTimeMs, eventHandler, eventListener, 50, pictures)
             }
 
             // Opus with more than two channels: FFmpeg's decoder ahead of the device's own (which on
@@ -942,7 +938,7 @@ class PlaybackSession(
         log(dev.nitrate.core.playback.ReadAhead.describe(readAhead, heap))
         readAheadBytes = readAhead.toLong()
         ExoPlayer.Builder(context)
-            .setLoadControl(EasedLoadControl(readAhead) { nitrateVideo?.sinceBeganMs() ?: -1 })
+            .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setTargetBufferBytes(readAhead).setPrioritizeTimeOverSizeThresholds(false).build())
             .setRenderersFactory(renderers)
             // DefaultDataSource sends http(s) through the authorised source and reads downloaded
             // files (file://) and their subtitles itself; the http source alone can't open files.
@@ -1363,7 +1359,6 @@ class PlaybackSession(
                 _videoDecoder.value = if (name.startsWith("nitrate.ffmpeg.")) "${dev.nitrate.core.playback.DeviceCapabilities.SOFTWARE_VIDEO_DECODER} ${name.removePrefix("nitrate.ffmpeg.")}" else name
                 applyFrameRateHint()
                 log("Video decoder: ${dev.nitrate.core.playback.Decoders.tierOf(name).name.lowercase()} ($name, ${initializationDurationMs}ms to start)")
-                if (decodedByNitrate()) log("Read-ahead: filled a little at a time as it starts, for Nitrate's decoder") // English on purpose: the playback log
             }
 
             override fun onAudioDecoderInitialized(e: AnalyticsListener.EventTime, name: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
@@ -2249,10 +2244,7 @@ class PlaybackSession(
         if (!decodedByNitrate()) return
         val shown = pictures.shown.get()
         val late = pictures.late.get()
-        // Those the screen never showed are missed too, though handed over in time.
-        val never = if (pictures.onScreen.get() > 0) pictures.neverOnScreen.get() else 0
-        val missed = if (steady) dev.nitrate.core.playback.PicturePace.missed(pictureRate(), ms, shown - shownSeen - (never - neverSeen).coerceAtLeast(0), late - lateSeen) else 0
-        neverSeen = never
+        val missed = if (steady) dev.nitrate.core.playback.PicturePace.missed(pictureRate(), ms, shown - shownSeen, late - lateSeen) else 0
         shownSeen = shown
         lateSeen = late
         if (missed == 0) return
@@ -2272,7 +2264,6 @@ class PlaybackSession(
             decodeMs = pictures.decodeNs.get() / 1e6 / decoded, worstDecodeMs = pictures.worstDecodeNs.get() / 1_000_000,
             drawMs = pictures.drawNs.get() / 1e6 / shown.coerceAtLeast(1), worstDrawMs = pictures.worstDrawNs.get() / 1_000_000,
             decoded = decoded, interlaced = pictures.interlaced.get(), reordered = pictures.reordered,
-            start = pictures.firstPictureMs.takeIf { it >= 0 }?.let { dev.nitrate.core.playback.PicturePace.Start(it, pictures.cushionMs, pictures.cushion) },
             screen = pictures.onScreen.get().takeIf { it > 0 }?.let { seen ->
                 dev.nitrate.core.playback.PicturePace.OnScreen(
                     seen = seen + pictures.neverOnScreen.get(), never = pictures.neverOnScreen.get(), uneven = pictures.uneven.get(),
@@ -2331,7 +2322,6 @@ class PlaybackSession(
         pictures.reset()
         shownSeen = 0
         lateSeen = 0
-        neverSeen = 0
         stutterWatch.reset()
         stutterOffered = false
         _stutterOffer.value = null

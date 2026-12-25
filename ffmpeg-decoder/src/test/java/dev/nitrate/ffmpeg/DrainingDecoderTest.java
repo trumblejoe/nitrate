@@ -1,7 +1,6 @@
 package dev.nitrate.ffmpeg;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -162,32 +161,6 @@ public class DrainingDecoderTest {
       assertEquals("held " + held, times(0, 30), play(decoder, 0, 30));
       decoder.release();
     }
-  }
-
-  /** Waits, as the player does, until [count] pictures are ready or the stream has given all it has. */
-  private static boolean waits(FakeDecoder decoder, int count) throws Exception {
-    long deadline = System.currentTimeMillis() + LIMIT_MS;
-    while (!decoder.hasWaiting(count) && System.currentTimeMillis() < deadline) Thread.sleep(1);
-    return decoder.hasWaiting(count);
-  }
-
-  @Test
-  public void playbackCanWaitForPictures() throws Exception {
-    decoder = new FakeDecoder(0);
-    assertFalse(decoder.hasWaiting(1));
-    for (int i = 0; i < 3; i++) queue(decoder, i, false);
-    assertTrue(waits(decoder, 3));
-    assertFalse(decoder.hasWaiting(4));
-    decoder.flush();
-    assertFalse(decoder.hasWaiting(1));
-  }
-
-  @Test
-  public void aStreamThatEndsSoonIsNotWaitedFor() throws Exception {
-    decoder = new FakeDecoder(1);
-    queue(decoder, 0, false);
-    queue(decoder, 0, true);
-    assertTrue(waits(decoder, 100));
   }
 
   @Test

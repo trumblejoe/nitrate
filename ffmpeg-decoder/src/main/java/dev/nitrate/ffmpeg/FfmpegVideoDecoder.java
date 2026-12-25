@@ -34,19 +34,13 @@ public final class FfmpegVideoDecoder
     }
   }
 
-  private static final int PACKETS = 8;
-  /** Pictures decoded ahead: half a second of film, about 37 MB at 1080p. */
-  private static final int PICTURES = 12;
-  /** Those to have waiting before playback starts: all but the one the player holds and the one being decoded. */
-  static final int CUSHION = PICTURES - 2;
+  private static final int BUFFERS = 8;
 
   private final String codec;
   private final int threads;
   private long handle;
   private volatile @C.VideoOutputMode int outputMode = C.VIDEO_OUTPUT_MODE_NONE;
   private final PictureCounts counts;
-  /** Pictures before where playback starts that no other is made from are left undecoded: H.264 marks them. */
-  private final boolean skipsUnshown;
   /** For the formats whose files may store decoding times; null for the rest. */
   @Nullable private final PictureTimes times;
   /** The frame just received: width, height, colour space, 1 when coded as interlaced, 1 for a B picture. */
@@ -54,12 +48,11 @@ public final class FfmpegVideoDecoder
   private final long[] time = new long[1];
 
   public FfmpegVideoDecoder(Format format, int threads, PictureCounts counts) throws Error {
-    super(PACKETS);
+    super(BUFFERS);
     this.counts = counts;
     String name = codecName(format.sampleMimeType);
     if (name == null || !FfmpegLibrary.isAvailable()) throw new Error("No software decoder for " + format.sampleMimeType);
     codec = name;
-    skipsUnshown = MimeTypes.VIDEO_H264.equals(format.sampleMimeType);
     boolean mayStoreDecodingTimes = MimeTypes.VIDEO_VC1.equals(format.sampleMimeType) || MimeTypes.VIDEO_MP4V.equals(format.sampleMimeType);
     times = mayStoreDecodingTimes ? new PictureTimes() : null;
     this.threads = threads;
@@ -67,7 +60,7 @@ public final class FfmpegVideoDecoder
     if (handle == 0) throw new Error("Couldn't open the " + name + " decoder");
     int size = format.maxInputSize != Format.NO_VALUE ? format.maxInputSize : 1024 * 1024;
     List<VideoDecoderOutputBuffer> outputs = new ArrayList<>();
-    for (int i = 0; i < PICTURES; i++) outputs.add(new VideoDecoderOutputBuffer(this::releaseOutputBuffer));
+    for (int i = 0; i < BUFFERS; i++) outputs.add(new VideoDecoderOutputBuffer(this::releaseOutputBuffer));
     start(outputs, size);
   }
 
@@ -159,8 +152,7 @@ public final class FfmpegVideoDecoder
     ByteBuffer data = input.data;
     if (data != null && data.limit() > 0) {
       if (times != null) times.sent(input.timeUs);
-      int result = nativeSend(handle, data, data.limit(), input.timeUs,
-          skipsUnshown && !isAtLeastOutputStartTimeUs(input.timeUs));
+      int result = nativeSend(handle, data, data.limit(), input.timeUs);
       if (result < 0) return new Error("Decoding failed (" + result + ")");
     }
     // Frames come out in display order, some packets later (B-frames, threads): one per call.
@@ -216,17 +208,12 @@ public final class FfmpegVideoDecoder
     return null;
   }
 
-  /** Draws a decoded frame into [surface]. */
-  public static long renderToSurface(VideoDecoderOutputBuffer frame, Surface surface, long showAtNs) throws Error {
+  /** Draws a decoded frame into [surface]. Gives its number for {@link #shownAt}, 0 when it can't be followed. */
+  public static long renderToSurface(VideoDecoderOutputBuffer frame, Surface surface) throws Error {
     if (frame.data == null || frame.yuvStrides == null) return 0;
-    long number = nativeRender(surface, frame.data, frame.width, frame.height, frame.yuvStrides[0], frame.yuvStrides[1], frame.colorspace, showAtNs);
+    long number = nativeRender(surface, frame.data, frame.width, frame.height, frame.yuvStrides[0], frame.yuvStrides[1], frame.colorspace);
     if (number < 0) throw new Error("Couldn't draw the frame");
     return number;
-  }
-
-  /** Gives [surface] room for [pictures], shown, waiting and being drawn. False: it keeps what it has. */
-  static boolean makeRoom(Surface surface, int pictures) {
-    return nativeMakeRoom(surface, pictures);
   }
 
   /** When the picture {@link #renderToSurface} gave this number appeared, or {@link ScreenWatch}'s PENDING or UNKNOWN. */
@@ -247,7 +234,7 @@ public final class FfmpegVideoDecoder
 
   private static native long nativeInit(String name, @Nullable byte[] extraData, int threads);
 
-  private static native int nativeSend(long handle, ByteBuffer data, int size, long timeUs, boolean unshown);
+  private static native int nativeSend(long handle, ByteBuffer data, int size, long timeUs);
 
   private static native int nativeEnd(long handle);
 
@@ -260,9 +247,7 @@ public final class FfmpegVideoDecoder
   private static native void nativeRelease(long handle);
 
   private static native long nativeRender(
-      Surface surface, ByteBuffer data, int width, int height, int yStride, int uvStride, int colorspace, long showAtNs);
-
-  private static native boolean nativeMakeRoom(Surface surface, int pictures);
+      Surface surface, ByteBuffer data, int width, int height, int yStride, int uvStride, int colorspace);
 
   private static native long nativeShownAt(Surface surface, long frame);
 }
