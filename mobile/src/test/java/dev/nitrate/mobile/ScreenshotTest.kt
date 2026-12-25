@@ -555,12 +555,12 @@ class ScreenshotTest {
         compose.onNodeWithText("Approve").assertDoesNotExist()
     }
 
-    @Test fun trustedDevice() = shoot("phone-trusted-device", wholeScreen = true, act = {
+    @Test fun trustedDevice() = shoot("phone-trusted-device", server = FakeServer().apply { companionFeatures += dev.nitrate.core.account.TrustedDevice.FEATURE }, wholeScreen = true, act = {
         compose.onNodeWithText("Bedroom TV (sam)").performClick()
         settle(1_000)
     }) { dev.nitrate.mobile.ui.HouseholdDevicesScreen(it) }
 
-    @Test fun householdDevices() = shoot("phone-household-devices") { dev.nitrate.mobile.ui.HouseholdDevicesScreen(it) }
+    @Test fun householdDevices() = shoot("phone-household-devices", server = FakeServer().apply { companionFeatures += dev.nitrate.core.account.TrustedDevice.FEATURE }) { dev.nitrate.mobile.ui.HouseholdDevicesScreen(it) }
 
     /** Library images overview: total space, per kind of picture and of title. */
     @Test fun imagesOverview() = shoot("phone-images-overview", setup = { c ->

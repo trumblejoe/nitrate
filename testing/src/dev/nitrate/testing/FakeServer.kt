@@ -964,7 +964,7 @@ class FakeServer : MediaServer {
         dev.nitrate.core.account.TrustedDevice("u2", "sam", "tv-2", "Bedroom TV", "Nitrate TV", auto = true, canAuto = true, returnedAtMs = System.currentTimeMillis() - 26 * 3_600_000, returnedAlone = true, returns = 2),
         dev.nitrate.core.account.TrustedDevice("u1", "joe", "tv-1", "Living room", "Nitrate TV", auto = false, canAuto = false),
     )
-    override suspend fun trustedDevices() = trusted
+    override suspend fun trustedDevices() = if (dev.nitrate.core.account.TrustedDevice.FEATURE in companionFeatures) trusted else emptyList()
 
     /** What each try at coming back finds, in turn (the last one stays). */
     val comeBacks = ArrayDeque(listOf(dev.nitrate.core.account.ComeBack.WAITING))
