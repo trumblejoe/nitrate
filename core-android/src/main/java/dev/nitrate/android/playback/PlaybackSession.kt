@@ -824,6 +824,9 @@ class PlaybackSession(
     /** The mime types the device's decoders are skipped for: the formats set to Nitrate's decoder, and those tried with it. */
     @Volatile private var nitrateMimes: Set<String> = emptySet()
 
+    /** Nitrate's own video renderer, made with the player; it's in use only for what it decodes. */
+    @Volatile private var nitrateVideo: dev.nitrate.ffmpeg.FfmpegVideoRenderer? = null
+
     private val exo: ExoPlayer = run {
         // The auth header covers direct play, HLS playlists and segments, and subtitle files.
         val http = DefaultHttpDataSource.Factory()
@@ -847,7 +850,7 @@ class PlaybackSession(
                         log(if (done) "HDR on a screen without it: the decoder tone-maps it to SDR" else "HDR on a screen without it: the decoder ignored the request for SDR")
                     },
                 )
-                out += dev.nitrate.ffmpeg.FfmpegVideoRenderer(context, allowedVideoJoiningTimeMs, eventHandler, eventListener, 50, pictures)
+                out += dev.nitrate.ffmpeg.FfmpegVideoRenderer(context, allowedVideoJoiningTimeMs, eventHandler, eventListener, 50, pictures).also { nitrateVideo = it }
             }
 
             // Opus with more than two channels: FFmpeg's decoder ahead of the device's own (which on
@@ -939,7 +942,7 @@ class PlaybackSession(
         log(dev.nitrate.core.playback.ReadAhead.describe(readAhead, heap))
         readAheadBytes = readAhead.toLong()
         ExoPlayer.Builder(context)
-            .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setTargetBufferBytes(readAhead).setPrioritizeTimeOverSizeThresholds(false).build())
+            .setLoadControl(EasedLoadControl(readAhead) { nitrateVideo?.sinceBeganMs() ?: -1 })
             .setRenderersFactory(renderers)
             // DefaultDataSource sends http(s) through the authorised source and reads downloaded
             // files (file://) and their subtitles itself; the http source alone can't open files.
@@ -1360,6 +1363,7 @@ class PlaybackSession(
                 _videoDecoder.value = if (name.startsWith("nitrate.ffmpeg.")) "${dev.nitrate.core.playback.DeviceCapabilities.SOFTWARE_VIDEO_DECODER} ${name.removePrefix("nitrate.ffmpeg.")}" else name
                 applyFrameRateHint()
                 log("Video decoder: ${dev.nitrate.core.playback.Decoders.tierOf(name).name.lowercase()} ($name, ${initializationDurationMs}ms to start)")
+                if (decodedByNitrate()) log("Read-ahead: filled a little at a time as it starts, for Nitrate's decoder") // English on purpose: the playback log
             }
 
             override fun onAudioDecoderInitialized(e: AnalyticsListener.EventTime, name: String, initializedTimestampMs: Long, initializationDurationMs: Long) {

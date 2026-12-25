@@ -34,7 +34,11 @@ public final class FfmpegVideoDecoder
     }
   }
 
-  private static final int BUFFERS = 8;
+  private static final int PACKETS = 8;
+  /** Pictures decoded ahead: half a second of film, about 37 MB at 1080p. */
+  private static final int PICTURES = 12;
+  /** Those to have waiting before playback starts: all but the one the player holds and the one being decoded. */
+  static final int CUSHION = PICTURES - 2;
 
   private final String codec;
   private final int threads;
@@ -48,7 +52,7 @@ public final class FfmpegVideoDecoder
   private final long[] time = new long[1];
 
   public FfmpegVideoDecoder(Format format, int threads, PictureCounts counts) throws Error {
-    super(BUFFERS);
+    super(PACKETS);
     this.counts = counts;
     String name = codecName(format.sampleMimeType);
     if (name == null || !FfmpegLibrary.isAvailable()) throw new Error("No software decoder for " + format.sampleMimeType);
@@ -60,7 +64,7 @@ public final class FfmpegVideoDecoder
     if (handle == 0) throw new Error("Couldn't open the " + name + " decoder");
     int size = format.maxInputSize != Format.NO_VALUE ? format.maxInputSize : 1024 * 1024;
     List<VideoDecoderOutputBuffer> outputs = new ArrayList<>();
-    for (int i = 0; i < BUFFERS; i++) outputs.add(new VideoDecoderOutputBuffer(this::releaseOutputBuffer));
+    for (int i = 0; i < PICTURES; i++) outputs.add(new VideoDecoderOutputBuffer(this::releaseOutputBuffer));
     start(outputs, size);
   }
 

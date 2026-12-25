@@ -2,6 +2,7 @@ package dev.nitrate.ffmpeg;
 
 import android.content.Context;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.view.Surface;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
@@ -28,6 +29,8 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   private static final int MAX_HEIGHT = 1088;
   /** Later than this, Media3 drops a picture. */
   private static final long MAX_LATE_US = 30_000;
+  /** The longest playback waits for its cushion of pictures: a slow decoder starts with what it has. */
+  private static final long CUSHION_WAIT_MS = 1_000;
 
   private final PictureCounts counts;
   private final ScreenHold<Surface> screen = ScreenHold.ofSurface();
@@ -40,6 +43,12 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   private long positionUs = C.TIME_UNSET;
   private long lastPositionUs = C.TIME_UNSET;
   private long lookedAtUs;
+  /** Playback here has its cushion of decoded pictures, or has started without it. */
+  private boolean cushioned;
+  /** When all but the cushion was ready, or 0. */
+  private long waitingSinceMs;
+  /** When this title, or the place moved to in it, began (elapsedRealtime); 0 while this renderer isn't the one in use. */
+  private volatile long beganAtMs;
 
   public FfmpegVideoRenderer(Context context, long allowedJoiningTimeMs, @Nullable Handler eventHandler,
       @Nullable VideoRendererEventListener eventListener, int maxDroppedFramesToNotify, PictureCounts counts) {
@@ -113,8 +122,41 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   }
 
   @Override
+  protected void onEnabled(boolean joining, boolean mayRenderStartOfStream) throws ExoPlaybackException {
+    super.onEnabled(joining, mayRenderStartOfStream);
+    beganAtMs = SystemClock.elapsedRealtime();
+  }
+
+  @Override
+  protected void onDisabled() {
+    beganAtMs = 0;
+    super.onDisabled();
+  }
+
+  /** How long ago the title, or the place moved to in it, began playing here; -1 when it isn't decoded here. Any thread. */
+  public long sinceBeganMs() {
+    long began = beganAtMs;
+    return began == 0 ? -1 : SystemClock.elapsedRealtime() - began;
+  }
+
+  /**
+   * Media3 is ready with one picture drawn. The first seconds are the hardest (the download, the page and
+   * the decoder all want the processor), so playback starts with a cushion of decoded pictures instead.
+   */
+  @Override
+  public boolean isReady() {
+    if (!super.isReady()) return false;
+    if (cushioned || getState() == STATE_STARTED || decoder == null) return true;
+    long now = SystemClock.elapsedRealtime();
+    if (waitingSinceMs == 0) waitingSinceMs = now;
+    cushioned = decoder.hasWaiting(FfmpegVideoDecoder.CUSHION) || now - waitingSinceMs >= CUSHION_WAIT_MS;
+    return cushioned;
+  }
+
+  @Override
   protected void onStarted() {
     super.onStarted();
+    cushioned = true;
     pace.started();
   }
 
@@ -131,6 +173,9 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
     pace.moved();
     watch.moved();
     this.positionUs = C.TIME_UNSET;
+    cushioned = false;
+    waitingSinceMs = 0;
+    beganAtMs = SystemClock.elapsedRealtime();
   }
 
   @Override
@@ -211,6 +256,7 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   @Override
   protected void releaseDecoder() {
     super.releaseDecoder();
+    decoder = null;
     screen.letGo();
   }
 

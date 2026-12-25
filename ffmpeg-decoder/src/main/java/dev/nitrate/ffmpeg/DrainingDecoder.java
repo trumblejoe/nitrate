@@ -142,6 +142,13 @@ abstract class DrainingDecoder<O extends DecoderOutputBuffer, E extends DecoderE
     }
   }
 
+  /** Whether [count] pictures are decoded and waiting, or all there are before the end of the stream. */
+  final boolean hasWaiting(int count) {
+    synchronized (lock) {
+      return queuedOutputs.size() >= count || (!queuedOutputs.isEmpty() && queuedOutputs.getLast().isEndOfStream());
+    }
+  }
+
   /** Takes back a buffer that has been shown or skipped. */
   final void releaseOutputBuffer(O output) {
     synchronized (lock) {
