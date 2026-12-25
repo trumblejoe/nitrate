@@ -174,7 +174,7 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   @Override
   protected void renderOutputBuffer(VideoDecoderOutputBuffer outputBuffer, long presentationTimeUs, Format outputFormat)
       throws DecoderException {
-    if (pace.isCrowded()) {
+    if (pace.leaveOut()) {
       counts.leftOut.incrementAndGet();
       pace.atOnce();
       skipOutputBuffer(outputBuffer);

@@ -41,8 +41,10 @@ public final class FfmpegVideoDecoder
   private long handle;
   private volatile @C.VideoOutputMode int outputMode = C.VIDEO_OUTPUT_MODE_NONE;
   private final PictureCounts counts;
-  /** The frame just received: width, height, colour space, and 1 when coded as interlaced. */
-  private final int[] info = new int[4];
+  /** For the formats whose files may store decoding times; null for the rest. */
+  @Nullable private final PictureTimes times;
+  /** The frame just received: width, height, colour space, 1 when coded as interlaced, 1 for a B picture. */
+  private final int[] info = new int[5];
   private final long[] time = new long[1];
 
   public FfmpegVideoDecoder(Format format, int threads, PictureCounts counts) throws Error {
@@ -51,6 +53,8 @@ public final class FfmpegVideoDecoder
     String name = codecName(format.sampleMimeType);
     if (name == null || !FfmpegLibrary.isAvailable()) throw new Error("No software decoder for " + format.sampleMimeType);
     codec = name;
+    boolean mayStoreDecodingTimes = MimeTypes.VIDEO_VC1.equals(format.sampleMimeType) || MimeTypes.VIDEO_MP4V.equals(format.sampleMimeType);
+    times = mayStoreDecodingTimes ? new PictureTimes() : null;
     this.threads = threads;
     handle = nativeInit(name, extraData(format.initializationData), threads);
     if (handle == 0) throw new Error("Couldn't open the " + name + " decoder");
@@ -128,6 +132,7 @@ public final class FfmpegVideoDecoder
   @Override
   void reset() {
     nativeFlush(handle);
+    if (times != null) times.flush();
   }
 
   @Nullable
@@ -146,6 +151,7 @@ public final class FfmpegVideoDecoder
   private Error decodePacket(DecoderInputBuffer input, VideoDecoderOutputBuffer output) {
     ByteBuffer data = input.data;
     if (data != null && data.limit() > 0) {
+      if (times != null) times.sent(input.timeUs);
       int result = nativeSend(handle, data, data.limit(), input.timeUs);
       if (result < 0) return new Error("Decoding failed (" + result + ")");
     }
@@ -178,7 +184,8 @@ public final class FfmpegVideoDecoder
   /** Copies the frame just received into [output]. */
   @Nullable
   private Error fill(VideoDecoderOutputBuffer output) {
-    long timeUs = time[0];
+    long timeUs = times == null ? time[0] : times.shown(time[0], info[4] != 0);
+    if (times != null && times.inDecodeOrder()) counts.reordered = true;
     output.init(timeUs, outputMode, null);
     if (!isAtLeastOutputStartTimeUs(timeUs)) {
       output.shouldBeSkipped = true;

@@ -183,7 +183,7 @@ VIDEO_FUNC(jint, nativeEnd, jlong handle) {
     return 0;
 }
 
-// 1: a frame is ready ([info]: width, height, colorspace, 1 when coded as interlaced; [time]: µs),
+// 1: a frame is ready ([info]: width, height, colorspace, 1 when coded as interlaced, 1 for a B picture; [time]: µs),
 // 0: none yet.
 VIDEO_FUNC(jint, nativeReceive, jlong handle, jintArray info, jlongArray time) {
     Decoder *d = reinterpret_cast<Decoder *>(handle);
@@ -192,8 +192,9 @@ VIDEO_FUNC(jint, nativeReceive, jlong handle, jintArray info, jlongArray time) {
     d->current = d->frames.front();
     d->frames.pop_front();
     AVFrame *f = d->current;
-    jint values[4] = {f->width, f->height, colorspaceOf(f), f->interlaced_frame ? 1 : 0};
-    env->SetIntArrayRegion(info, 0, 4, values);
+    bool between = f->pict_type == AV_PICTURE_TYPE_B || f->pict_type == AV_PICTURE_TYPE_BI;
+    jint values[5] = {f->width, f->height, colorspaceOf(f), f->interlaced_frame ? 1 : 0, between ? 1 : 0};
+    env->SetIntArrayRegion(info, 0, 5, values);
     jlong pts = f->best_effort_timestamp != AV_NOPTS_VALUE ? f->best_effort_timestamp : f->pts;
     env->SetLongArrayRegion(time, 0, 1, &pts);
     return 1;
