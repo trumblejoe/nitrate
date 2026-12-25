@@ -158,7 +158,8 @@ class TvScreenshotTest {
         c.displaySettings.saveCustomPages("user-1", listOf(CustomPage("pg1", "Friday night")))
     }
 
-    private val rowsHome = dev.nitrate.core.pages.DisplayPrefs(tvArrangement = dev.nitrate.core.pages.PageArrangement.ROWS)
+    /** Rows one at a time, with Continue Watching and Next Up as two rows: tests that move between rows count on both. */
+    private val rowsHome = dev.nitrate.core.pages.DisplayPrefs(tvArrangement = dev.nitrate.core.pages.PageArrangement.ROWS, combineContinueNextUp = false)
 
     private fun fullArt(menu: dev.nitrate.core.pages.TvMenuStyle) =
         shoot("tv-home-full-art-${menu.name.lowercase()}", { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvMenu = menu)) }) { c ->
@@ -1975,7 +1976,7 @@ class TvScreenshotTest {
 
     /** Full art with "Up/Down along the row": ▼▲ step titles, changing rows only past a row's ends. */
     @Test fun fullArtUpDownAlong() = shoot("tv-full-art-up-down-along", setup = { c ->
-        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvUpDownAlong = true))
+        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvUpDownAlong = true, combineContinueNextUp = false))
     }, act = {
         fun label(n: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(n, substring = true)).fetchSemanticsNodes().isNotEmpty()
         settle(500)
@@ -2089,13 +2090,13 @@ class TvScreenshotTest {
         check(!hasWords("Next Up", exact = true)) { "Next Up shouldn't show on its own" }
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
-    /** The combined row's started titles say "In progress" on their cards, and its next episodes don't. */
+    /** The combined row's started titles say "In progress" on their cards; no other row's do. */
     @Test fun inProgressLabelsOnCards() = shoot("tv-in-progress-cards", setup = { c ->
-        c.displaySettings.savePrefs("user-1", rowsHome.copy(tvArrangement = dev.nitrate.core.pages.PageArrangement.STACKED, inProgressLabels = true))
+        c.displaySettings.savePrefs("user-1", rowsHome.copy(tvArrangement = dev.nitrate.core.pages.PageArrangement.STACKED, combineContinueNextUp = true, inProgressLabels = true))
     }, act = {
         settle(800)
         val labels = compose.onAllNodes(androidx.compose.ui.test.hasText("In progress"), useUnmergedTree = true).fetchSemanticsNodes().size
-        check(labels == 1) { "only the started title should be labelled, not $labels" }
+        check(labels == 2) { "the row's two started titles should be labelled, and nothing else: $labels" }
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** Full art: the combined row's long name and place read whole, whichever side the caption is on, with the label under it. */
