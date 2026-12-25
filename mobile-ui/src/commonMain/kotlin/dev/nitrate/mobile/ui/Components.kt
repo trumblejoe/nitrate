@@ -83,6 +83,19 @@ fun MediaServer.cardImage(item: MediaItem, shape: CardShape, height: Int = CARD_
     else -> imageUrl(item, ImageKind.PRIMARY, height)
 }
 
+/** Cards drawn in a row whose started titles say "In progress" (core `ContinueAndNext.marks`); false everywhere else. */
+val LocalInProgressLabels = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** "In progress" on a started title, in a row that labels them ([LocalInProgressLabels]); else nothing. */
+@Composable
+internal fun InProgressLabel(item: MediaItem, modifier: Modifier = Modifier) {
+    if (!LocalInProgressLabels.current || !dev.nitrate.core.rows.ContinueAndNext.started(item)) return
+    Text(
+        dev.nitrate.core.rows.ContinueAndNext.IN_PROGRESS.text(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = contentOn(accentColor()), maxLines = 1, softWrap = false,
+        modifier = modifier.background(accentColor(), pillShape()).padding(horizontal = 7.dp, vertical = 2.dp),
+    )
+}
+
 /** An artwork card with watched tick and progress bar; [width] null fills the parent (grids). */
 @Composable
 fun MediaCard(
@@ -173,16 +186,19 @@ fun MediaCard(
                     Box(Modifier.fillMaxWidth(progress).height(4.dp).background(accentColor()))
                 }
             }
-            if (prefs.qualityBadges) {
-                // The most notable quality label, e.g. 4K or Dolby Vision.
-                item.badges.firstOrNull { it == "4K" || it == "Dolby Vision" || it.startsWith("HDR") }?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(scrim(0.67f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
-                    )
+            Column(Modifier.align(Alignment.TopStart).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                InProgressLabel(item)
+                if (prefs.qualityBadges) {
+                    // The most notable quality label, e.g. 4K or Dolby Vision.
+                    item.badges.firstOrNull { it == "4K" || it == "Dolby Vision" || it.startsWith("HDR") }?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.background(scrim(0.67f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                    }
                 }
             }
             if (onPlay != null) HoverPlay(hovered, item, onPlay, Modifier.align(Alignment.Center), size = if (shape == CardShape.POSTER && (width ?: 200.dp) < 110.dp) 40.dp else 52.dp)

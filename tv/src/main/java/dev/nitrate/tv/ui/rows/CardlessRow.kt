@@ -186,6 +186,7 @@ private fun Collapsed(row: MediaRow, item: MediaItem, artwork: String?, display:
                     },
                 )
             }
+            dev.nitrate.tv.ui.components.InProgressLabel(item, Modifier.align(Alignment.TopStart).padding(12.dp))
             Text(
                 item.displayTitle,
                 style = MaterialTheme.typography.headlineSmall,
@@ -212,7 +213,7 @@ private fun Expanded(row: MediaRow, item: MediaItem, index: Int, repository: Med
             item, label = dev.nitrate.tv.ui.components.rowCaptionLabel(row.title.text(), index + 1, row.items.size), end = end,
             logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, item, size = captionSize).takeIf { options.showLogo }, size = captionSize,
             showDetails = options.showDetails, showRatings = options.showRatings, showOverview = options.showOverview,
-            inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred,
+            inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true,
             modifier = Modifier.align(when { corner.centred -> Alignment.BottomCenter; capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
                 .padding(start = RowPadding, end = RowPadding, top = if (capTop) 72.dp else 0.dp, bottom = if (capTop) 0.dp else 56.dp).cardFx(item.id, spark = false),
         )

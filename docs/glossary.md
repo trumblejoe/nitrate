@@ -29,6 +29,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Favourite** / **Favourites** | The user's own favourites (Jellyfin's row: "Favourites") | Favorite, Liked | `favorites` |
 | **Resume** | The main button for something under way | Continue, Carry on | |
 | **Continue Watching** | Jellyfin's row of titles under way (also its widget and the menu preview) | Continue watching, In progress | `home/continue_watching` |
+| **In progress** | The label on a started title's card in the combined Continue Watching and Next Up row | Started, Part way | `ContinueAndNext.IN_PROGRESS` |
 | **Next Up** | Jellyfin's row of the next episode of each show | Next up, Up next | `home/next_up` |
 | **Up next** | What plays after this one: the card at the end of an episode, the listening queue | Next Up (that's the row) | `UpNext`, `PlaybackMoments.upNextAtMs` |
 | **Watch order** | The order a show's episodes and placed specials play in | Viewing order | `EpisodeOrder` |

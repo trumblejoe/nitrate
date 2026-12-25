@@ -165,8 +165,10 @@ data class DisplayPrefs(
     val tvRowMarker: Boolean = true,
     /** A small clock in the page's top corner. */
     val tvClock: Boolean = false,
-    /** Home: Continue Watching and Next Up as one row (`rows/ContinueAndNext`), on both apps. */
-    val combineContinueNextUp: Boolean = false,
+    /** Home: Continue Watching and Next Up as one row (`rows/ContinueAndNext`), on both apps; on unless turned off. */
+    val combineContinueNextUp: Boolean = true,
+    /** That row's cards already started say "In progress", to tell them from the next episodes (`ContinueAndNext.marks`). */
+    val inProgressLabels: Boolean = false,
     /** How many titles each row loads at first, on every page (`rows/RowTitles`). */
     val rowTitles: Int = dev.nitrate.core.rows.RowTitles.DEFAULT,
     /** TV: a contrast box behind a caption's words instead of the shade along the screen's edge. */

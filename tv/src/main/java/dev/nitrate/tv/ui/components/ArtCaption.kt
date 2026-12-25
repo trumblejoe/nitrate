@@ -60,6 +60,8 @@ fun ArtCaption(
     centred: Boolean = false,
     /** In the Steady frame: the label quiet and as written, the title on one line in the frame's type, and the frame's width. */
     steady: Boolean = false,
+    /** No card is shown beside this caption: it says "In progress" itself, where the row does ([LocalInProgressLabels]). */
+    labelStarted: Boolean = false,
 ) {
     val prefs = LocalDisplayPrefs.current
     val align = if (centred) Alignment.CenterHorizontally else if (end) Alignment.End else Alignment.Start
@@ -69,11 +71,14 @@ fun ArtCaption(
     val pool = dev.nitrate.tv.ui.theme.scrim()
     Column(
         modifier.then(if (boxed) Modifier.background(CaptionBoxColor, MaterialTheme.shapes.large).padding(horizontal = 18.dp, vertical = 12.dp) else if (!steady) Modifier.wordsPool(pool) else Modifier)
-            .widthIn(max = if (steady) SteadyFrame.WordsWidth else captionWidth(compact)),
+            .widthIn(max = if (steady) SteadyFrame.WordsWidth else LabelWidth),
         horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
     ) {
         if (steady) SteadyKicker(label)
-        else label?.let { Text(it.uppercase(), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1) }
+        else label?.let { Text(it.uppercase(), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = textAlign) }
+      // The label may run past the words below it (a long row name on one line); they keep to the caption's width.
+      Column(Modifier.widthIn(max = if (steady) SteadyFrame.WordsWidth else captionWidth(compact)), horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
+        if (labelStarted) InProgressLabel(item, Modifier.padding(vertical = 2.dp))
         var logoFailed by androidx.compose.runtime.remember(logoUrl) { androidx.compose.runtime.mutableStateOf(false) }
         if (logoUrl != null && prefs.logos && !logoFailed) {
             AsyncImage(
@@ -105,6 +110,7 @@ fun ArtCaption(
             Text(it, style = if (steady) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 color = Color.White.copy(alpha = 0.8f), textAlign = textAlign, modifier = Modifier.padding(top = 2.dp))
         }
+      }
     }
 }
 
@@ -112,6 +118,9 @@ fun ArtCaption(
 @Composable
 fun captionLogo(repository: dev.nitrate.core.MediaServer, item: MediaItem, wanted: Boolean = false, size: CaptionSize = LocalDisplayPrefs.current.tvCaptionSize): String? =
     if (wanted || size == CaptionSize.MINIMAL) repository.logoUrl(item) else null
+
+/** How far a caption's label (the row's name and place) may run on one line, where there's room; past it, two lines. */
+private val LabelWidth = 560.dp
 
 /** How wide a caption may run: kept narrow so the picture shows. */
 fun captionWidth(compact: Boolean): Dp = if (compact) 260.dp else 340.dp

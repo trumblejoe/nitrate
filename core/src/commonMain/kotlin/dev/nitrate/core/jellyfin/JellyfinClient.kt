@@ -1403,7 +1403,7 @@ class JellyfinClient(
             rows.CONTINUE_AND_NEXT -> coroutineScope {
                 val resume = async { resumeItems(libraryId, null) }
                 val next = async { items("Shows", "NextUp", query = nextUpQuery) }
-                row(dev.nitrate.core.rows.ContinueAndNext.merge(resume.await(), next.await()), dev.nitrate.core.rows.ContinueAndNext.TITLE)
+                row(dev.nitrate.core.rows.ContinueAndNext.merge(resume.await(), next.await()), dev.nitrate.core.rows.ContinueAndNext.TITLE)?.copy(mixesNext = true)
             }
             rows.BECAUSE_1, rows.BECAUSE_2 -> {
                 val slot = if (key == rows.BECAUSE_1) 0 else 1

@@ -16,4 +16,26 @@ class ContinueAndNextTest {
         // Show "a" appears once (the part-way episode); "b"'s next episode follows.
         assertEquals(listOf("film", "a-s1e3", "b-s2e1"), merged.map { it.id })
     }
+
+    @Test fun startedTitlesAreLabelledOnlyInThisRowAndOnlyWhenAskedFor() {
+        fun row(key: String, mixes: Boolean = false) = MediaRow(key, ContinueAndNext.TITLE, emptyList(), RowDisplay(), mixesNext = mixes)
+        val off = dev.nitrate.core.pages.DisplayPrefs()
+        val on = off.copy(inProgressLabels = true)
+        assertEquals(true, off.combineContinueNextUp)
+        assertEquals(false, ContinueAndNext.marks(row(ContinueAndNext.KEY), off))
+        assertEquals(true, ContinueAndNext.marks(row(ContinueAndNext.KEY), on))
+        assertEquals(true, ContinueAndNext.marks(row("custom/x", mixes = true), on))
+        assertEquals(false, ContinueAndNext.marks(row("home/latest/m"), on))
+        assertEquals(false, ContinueAndNext.started(item("new")))
+        assertEquals(true, ContinueAndNext.started(item("part").let { it.copy(user = it.user.copy(positionMs = 5_000)) }))
+        assertEquals(true, ContinueAndNext.started(item("part").let { it.copy(user = it.user.copy(playedPercentage = 60.0)) }))
+    }
+
+    @Test fun rowsLoadedUnderTheOtherChoiceDontFit() {
+        fun rows(vararg keys: String) = keys.map { MediaRow(it, ContinueAndNext.TITLE, emptyList(), RowDisplay()) }
+        val two = rows("home/continue_watching", "home/next_up", "home/latest/m")
+        val one = rows(ContinueAndNext.KEY, "home/latest/m")
+        assertEquals(listOf(true, false), listOf(ContinueAndNext.fits(one, combine = true), ContinueAndNext.fits(two, combine = true)))
+        assertEquals(listOf(false, true), listOf(ContinueAndNext.fits(one, combine = false), ContinueAndNext.fits(two, combine = false)))
+    }
 }

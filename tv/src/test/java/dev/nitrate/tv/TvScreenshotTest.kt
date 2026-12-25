@@ -2089,6 +2089,29 @@ class TvScreenshotTest {
         check(!hasWords("Next Up", exact = true)) { "Next Up shouldn't show on its own" }
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
+    /** The combined row's started titles say "In progress" on their cards, and its next episodes don't. */
+    @Test fun inProgressLabelsOnCards() = shoot("tv-in-progress-cards", setup = { c ->
+        c.displaySettings.savePrefs("user-1", rowsHome.copy(tvArrangement = dev.nitrate.core.pages.PageArrangement.STACKED, inProgressLabels = true))
+    }, act = {
+        settle(800)
+        val labels = compose.onAllNodes(androidx.compose.ui.test.hasText("In progress"), useUnmergedTree = true).fetchSemanticsNodes().size
+        check(labels == 1) { "only the started title should be labelled, not $labels" }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
+
+    /** Full art: the combined row's long name and place read whole, whichever side the caption is on, with the label under it. */
+    @Test fun fullArtCaptionNamesTheCombinedRowWhole() = shoot("tv-full-art-combined-caption", setup = { c ->
+        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(inProgressLabels = true, tvCaptionSize = dev.nitrate.core.pages.CaptionSize.MINIMAL))
+    }, act = {
+        settle(800)
+        press("right")
+        settle(800)
+        val label = compose.onAllNodes(androidx.compose.ui.test.hasText("CONTINUE WATCHING AND NEXT UP", substring = true), useUnmergedTree = true)
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        label[0].fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(layouts)
+        check(layouts.single().let { !it.hasVisualOverflow && it.lineCount == 1 }) { "the row's name should be on one line, whole" }
+        check(hasWords("In progress")) { "the started episode should say so" }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
+
     /** A row set to load more grows as focus nears its end; wrap round goes from the last card back to the first. */
     @Test fun rowLoadsMoreAndWrapsRound() = shoot("tv-row-load-more", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsHome)

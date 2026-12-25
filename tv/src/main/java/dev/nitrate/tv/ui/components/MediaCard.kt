@@ -146,14 +146,17 @@ fun MediaCard(
                         Box(Modifier.fillMaxWidth(progress).height(4.dp).background(MaterialTheme.colorScheme.primary))
                     }
                 }
-                if (prefs.qualityBadges) {
-                    item.badges.firstOrNull { it == "4K" || it == "Dolby Vision" || it.startsWith("HDR") }?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White,
-                            modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(dev.nitrate.tv.ui.theme.scrim(0.67f), MaterialTheme.shapes.small).padding(horizontal = 5.dp),
-                        )
+                Column(Modifier.align(Alignment.TopStart).padding(6.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                    InProgressLabel(item)
+                    if (prefs.qualityBadges) {
+                        item.badges.firstOrNull { it == "4K" || it == "Dolby Vision" || it.startsWith("HDR") }?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                modifier = Modifier.background(dev.nitrate.tv.ui.theme.scrim(0.67f), MaterialTheme.shapes.small).padding(horizontal = 5.dp),
+                            )
+                        }
                     }
                 }
                 // Watched with a group: the standing (the user's word, each partner's) only on the
