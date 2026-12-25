@@ -1475,6 +1475,7 @@ class JellyfinClient(
     }
 
     override suspend fun getItem(id: String): MediaItem {
+        broadcastKnown(id)?.let { return broadcastItem(it) }
         if (refused("item", id)) return itemById(id) ?: throw dev.nitrate.core.ItemUnavailable(id)
         return try {
             get("Items", id).decode<ItemDto>().toMediaItem()
@@ -1482,6 +1483,11 @@ class JellyfinClient(
             // Jellyfin answers 404 for a playlist someone shared with the user (it checks only the
             // owner there), though lists and the playlist's own items show it: found by id instead.
             if (e.response.status != HttpStatusCode.NotFound) throw e
+            // A channel at broadcast pace no list has named yet (a link to its page, a group on it).
+            if (companionHas(dev.nitrate.core.channels.BroadcastChannel.FEATURE)) {
+                runCatching { houseChannels() }
+                broadcastKnown(id)?.let { return broadcastItem(it) }
+            }
             refuse("item", id)
             itemById(id) ?: throw dev.nitrate.core.ItemUnavailable(id)
         }
@@ -1583,6 +1589,7 @@ class JellyfinClient(
     }
 
     private suspend fun playlistEntries(playlistId: String, fields: String): List<MediaItem> {
+        broadcastKnown(playlistId)?.let { return broadcastItems(it, fields) }
         if (refused("playlist", playlistId)) throw dev.nitrate.core.ItemUnavailable(playlistId)
         return try {
             items("Playlists", playlistId, "Items", query = mapOf("fields" to fields))
@@ -2261,11 +2268,61 @@ class JellyfinClient(
         }.mapNotNull { it.await() }.associateBy { it.seriesId }
     }
 
-    override suspend fun houseChannels() = channelsApi.list()
-    override suspend fun channelGuide(fromMs: Long, toMs: Long) = channelsApi.guide(fromMs, toMs)
+    override suspend fun houseChannels() = channelsApi.list().also(::keepBroadcast)
+    override suspend fun broadcastChannels(): List<dev.nitrate.core.channels.BroadcastChannel> = coroutineScope {
+        if (!companionHas(dev.nitrate.core.channels.BroadcastChannel.FEATURE)) return@coroutineScope emptyList()
+        houseChannels().filter { it.isBroadcast }.map { async { channelsApi.broadcast(it.id) } }.map { it.await() }
+    }
+    override suspend fun broadcastPreview(source: dev.nitrate.core.channels.ChannelSource, year: Int) = channelsApi.preview(source, year)
+
+    /** The account's channels at broadcast pace as last listed (account, then channel by id): their ids are read as a playlist's are. */
+    @kotlin.concurrent.Volatile private var broadcast: Pair<String, Map<String, dev.nitrate.core.channels.HouseChannel>>? = null
+
+    private fun keepBroadcast(all: List<dev.nitrate.core.channels.HouseChannel>) {
+        broadcast = (accountKey ?: "$baseUrl|$userId") to all.filter { it.isBroadcast }.associateBy { it.id }
+    }
+
+    private fun broadcastKnown(id: String): dev.nitrate.core.channels.HouseChannel? =
+        broadcast?.takeIf { it.first == (accountKey ?: "$baseUrl|$userId") }?.second?.get(id)
+
+    /** A channel at broadcast pace as a list of its own: its name, with the artwork of what it follows. */
+    private suspend fun broadcastItem(c: dev.nitrate.core.channels.HouseChannel): MediaItem {
+        val from = c.sources.firstOrNull()?.let { s -> runCatching { getItem(s.id) }.getOrNull() }
+        val art = from?.images
+        return MediaItem(
+            c.id, c.name, ItemKind.PLAYLIST, overview = from?.overview, isBroadcast = true,
+            images = dev.nitrate.core.model.ItemImages(
+                parentBackdropItemId = if (art?.backdrops.isNullOrEmpty()) art?.parentBackdropItemId else from?.id,
+                parentBackdrops = art?.backdrops?.ifEmpty { art.parentBackdrops }.orEmpty(),
+                parentLogoItemId = if (art?.logo == null) art?.parentLogoItemId else from.id,
+                parentLogo = art?.logo ?: art?.parentLogo,
+            ),
+        )
+    }
+
+    /** A broadcast channel's titles in the order they come round, read from what it follows (then any left by id). */
+    private suspend fun broadcastItems(c: dev.nitrate.core.channels.HouseChannel, fields: String): List<MediaItem> {
+        val parts = channelsApi.broadcast(c.id).parts
+        val found = HashMap<String, MediaItem>()
+        c.sources.firstOrNull()?.let { s ->
+            val listed = runCatching { if (s.kind == dev.nitrate.core.channels.SourceKind.SERIES) allEpisodes(s.id) else playlistEntries(s.id, fields) }.getOrDefault(emptyList())
+            listed.forEach { if (it.kind == ItemKind.SERIES) runCatching { allEpisodes(it.id) }.getOrDefault(emptyList()).forEach { e -> found[e.id] = e } else found[it.id] = it }
+        }
+        // A playlist kept to its owner, or a season put in whole.
+        parts.map { it.itemId }.filterNot { it in found }.chunked(100).forEach { ids ->
+            items("Items", query = mapOf("ids" to dashless(ids), "userId" to userId, "fields" to fields, "enableTotalRecordCount" to false)).forEach { found[it.id] = it }
+        }
+        // Not an entry of the playlist here: nothing to move or remove.
+        return parts.mapNotNull { found[it.itemId]?.copy(playlistEntryId = null) }
+    }
+
+    override suspend fun channelGuide(fromMs: Long, toMs: Long) = channelsApi.guide(fromMs, toMs).also { g -> keepBroadcast(g.map { it.channel }) }
     override suspend fun tuneChannel(channelId: String, count: Int) = channelsApi.tune(channelId, count)
-    override suspend fun saveChannel(channel: dev.nitrate.core.channels.HouseChannel, startOver: Boolean) = channelsApi.save(channel, startOver)
-    override suspend fun deleteChannel(channelId: String) = channelsApi.delete(channelId)
+    override suspend fun saveChannel(channel: dev.nitrate.core.channels.HouseChannel, startOver: Boolean) = channelsApi.save(channel, startOver).also { runCatching { houseChannels() } }
+    override suspend fun deleteChannel(channelId: String) {
+        channelsApi.delete(channelId)
+        broadcast = broadcast?.let { it.first to it.second - channelId }
+    }
     override suspend fun companion() = companionApi.info()
     override suspend fun companionUpdates() =
         shared(dev.nitrate.core.cache.AnswerKind.COMPANION, arrayOf("Nitrate", "Updates")) { companionApi.updates() }

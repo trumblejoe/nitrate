@@ -37,6 +37,15 @@ public class JellyfinChannelLibrary : IChannelLibrary
     }
 
     /// <inheritdoc />
+    public IReadOnlyList<BroadcastTitle> Titles(ChannelSource source) =>
+        Expand(source).DistinctBy(p => p.Id).Select(p => _library.GetItemById(p.Id) is { } item
+            ? new BroadcastTitle(p.Id, Premiere(item), (item as Episode)?.SeriesId, (item as Episode)?.ParentIndexNumber, p.RuntimeMs)
+            : null).OfType<BroadcastTitle>().ToList();
+
+    /// <summary>The day it first came out, as Jellyfin shows it (it keeps the day as midnight UTC).</summary>
+    private static DateOnly? Premiere(BaseItem item) => item.PremiereDate is { Year: > 1880 } d ? DateOnly.FromDateTime(d) : null;
+
+    /// <inheritdoc />
     public bool CanSee(Guid itemId, Guid userId)
     {
         var user = _users.GetUserById(userId);

@@ -10,7 +10,16 @@ using Nitrate.Companion.Channels;
 namespace Nitrate.Companion.Api;
 
 /// <summary>A channel; <paramref name="Users"/> (who it's granted to) only for admins.</summary>
-public record ChannelOut(Guid Id, string Name, int Number, IReadOnlyList<ChannelSource> Sources, ChannelMix Mix, int AlignMinutes, IReadOnlyList<ChannelBlock> Blocks, bool Everyone, IReadOnlyList<Guid> Users, DateTimeOffset UpdatedAt);
+public record ChannelOut(Guid Id, string Name, int Number, IReadOnlyList<ChannelSource> Sources, ChannelMix Mix, int AlignMinutes, IReadOnlyList<ChannelBlock> Blocks, bool Everyone, IReadOnlyList<Guid> Users, DateTimeOffset UpdatedAt, int? StartYear);
+
+/// <summary>A title of a broadcast channel; days are counted from 1 January 1970.</summary>
+public record BroadcastPartOut(Guid Id, int Day, int? Aired);
+
+/// <summary>A broadcast channel with its titles the caller can watch, in the order they come round.</summary>
+public record BroadcastOut(ChannelOut Channel, IReadOnlyList<BroadcastPartOut> Parts);
+
+/// <summary>What following a playlist or show at broadcast pace would be.</summary>
+public record BroadcastPreviewOut(bool Suits, int Count, int? First, int? Last);
 
 /// <summary>A channel and its programs in the asked-for time.</summary>
 public record GuideChannel(ChannelOut Channel, IReadOnlyList<GuideProgram> Programs);
@@ -52,6 +61,24 @@ public class ChannelsController : ControllerBase
     public ActionResult<IReadOnlyList<GuideProgram>> Tune([FromRoute] Guid id, [FromQuery] int count = 20) =>
         Run((me, admin) => _channels.Tune(id, me, admin, count));
 
+    /// <summary>A channel at broadcast pace: its titles, each with the day it comes round.</summary>
+    [HttpGet("{id}/Broadcast")]
+    public ActionResult<BroadcastOut> Broadcast([FromRoute] Guid id) =>
+        Run((me, admin) =>
+        {
+            var c = _channels.Get(id, me, admin);
+            return new BroadcastOut(Out(c, admin), _channels.Broadcast(id, me, admin).Select(p => new BroadcastPartOut(p.Id, Epoch(p.Day), p.Aired is { } a ? Epoch(a) : null)).ToList());
+        });
+
+    /// <summary>Whether a playlist or show suits broadcast pace, and its first and last days from <paramref name="year"/> on (admins).</summary>
+    [HttpGet("Broadcast/Preview")]
+    public ActionResult<BroadcastPreviewOut> Preview([FromQuery] SourceKind kind, [FromQuery] Guid id, [FromQuery] int year) =>
+        Run((_, admin) =>
+        {
+            var p = _channels.Preview(new ChannelSource(kind, id, string.Empty), Math.Clamp(year, 1950, 2200), admin);
+            return new BroadcastPreviewOut(p.Suits, p.Count, p.First is { } f ? Epoch(f) : null, p.Last is { } l ? Epoch(l) : null);
+        });
+
     /// <summary>Makes a channel (admins).</summary>
     [HttpPost]
     public ActionResult<ChannelOut> Create([FromBody] ChannelEdit body) =>
@@ -76,7 +103,9 @@ public class ChannelsController : ControllerBase
     }
 
     private static ChannelOut Out(StoredChannel c, bool admin) =>
-        new(c.Id, c.Name, c.Number, c.Sources, c.Mix, c.AlignMinutes, c.Blocks, c.Everyone, admin ? c.Users : Array.Empty<Guid>(), c.UpdatedAt);
+        new(c.Id, c.Name, c.Number, c.Sources, c.Mix, c.AlignMinutes, c.Blocks, c.Everyone, admin ? c.Users : Array.Empty<Guid>(), c.UpdatedAt, c.StartYear);
+
+    private static int Epoch(DateOnly day) => day.DayNumber - new DateOnly(1970, 1, 1).DayNumber;
 
     private ActionResult<T> Run<T>(Func<Guid, bool, T> action)
     {

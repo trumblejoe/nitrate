@@ -58,7 +58,19 @@ data class GroupSetup(
 
     /** Picks [item] as one of the titles, or drops it when it was picked. */
     fun toggle(item: MediaItem): GroupSetup =
-        if (picked(item.id)) copy(titles = titles.filter { it.id != item.id }) else copy(titles = titles + GroupTitle(item.id, item.name))
+        when {
+            picked(item.id) -> copy(titles = titles.filter { it.id != item.id }, schedule = paced(broadcast = false))
+            // A channel at broadcast pace is followed on its own, by its own dates.
+            item.isBroadcast -> copy(titles = listOf(GroupTitle(item.id, item.name)), schedule = paced(broadcast = true))
+            schedule.isBroadcast -> copy(titles = listOf(GroupTitle(item.id, item.name)), schedule = paced(broadcast = false))
+            else -> copy(titles = titles + GroupTitle(item.id, item.name))
+        }
+
+    private fun paced(broadcast: Boolean): GroupSchedule = when {
+        broadcast -> schedule.copy(cadence = GroupSchedule.BROADCAST)
+        schedule.isBroadcast -> schedule.copy(cadence = GroupSchedule.BINGE)
+        else -> schedule
+    }
 
     /** Whether a title, or someone listed, is picked. */
     fun picked(id: String): Boolean = titles.any { it.id == id } || id in people

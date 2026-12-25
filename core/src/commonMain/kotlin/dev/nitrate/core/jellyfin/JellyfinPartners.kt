@@ -44,7 +44,7 @@ import kotlin.time.Instant
 @Serializable internal data class GroupBreakDto(val afterId: String, val passed: Boolean)
 @Serializable internal data class ResumeDto(val itemId: String, val positionMs: Long = 0, val at: String? = null)
 @Serializable internal data class ResumePutDto(val itemId: String, val positionMs: Long)
-@Serializable internal data class TitleDto(val id: String, val name: String = "", val lockedFromId: String? = null, val opensAt: String? = null, val opensDay: Int? = null, val togetherFromId: String? = null, val reach: List<ReachDto> = emptyList())
+@Serializable internal data class TitleDto(val id: String, val name: String = "", val lockedFromId: String? = null, val opensAt: String? = null, val opensDay: Int? = null, val togetherFromId: String? = null, val reach: List<ReachDto> = emptyList(), val opensOn: Long? = null)
 
 @Serializable internal data class ReachDto(val name: String = "", val parts: Int = 0, val of: Int = 0)
 @Serializable internal data class TitleRefDto(val id: String, val name: String = "")
@@ -227,7 +227,7 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
         finished = finished.associate { normalizeId(it.itemId) to dev.nitrate.core.partners.GroupFinish(it.at?.let(::ms), it.waiting) },
         breaksPassed = breaksPassed.map(::normalizeId).toSet(),
         titleList = titles.orEmpty().map {
-            dev.nitrate.core.partners.GroupTitle(normalizeId(it.id), it.name, it.lockedFromId?.let(::normalizeId), it.opensAt?.let(::ms), it.opensDay, it.togetherFromId?.let(::normalizeId), it.reach.map { r -> dev.nitrate.core.partners.MemberReach(r.name, r.parts, r.of) })
+            dev.nitrate.core.partners.GroupTitle(normalizeId(it.id), it.name, it.lockedFromId?.let(::normalizeId), it.opensAt?.let(::ms), it.opensDay, it.togetherFromId?.let(::normalizeId), it.reach.map { r -> dev.nitrate.core.partners.MemberReach(r.name, r.parts, r.of) }, it.opensOn)
         },
     )
 

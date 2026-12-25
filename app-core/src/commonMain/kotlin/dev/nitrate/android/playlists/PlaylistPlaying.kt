@@ -37,6 +37,8 @@ class PlaylistPlaying(
     private val groups: () -> List<dev.nitrate.core.partners.WatchGroup> = { emptyList() },
     /** The user marked something in a playlist (or reset it): Home's "Continue your playlists" is made again. */
     private val onMarked: () -> Unit = {},
+    /** How far east of UTC the user is: a channel at broadcast pace goes by their day. */
+    private val utcOffsetMs: () -> Long = { 0L },
 ) {
     // ---- Each playlist's own record ----
 
@@ -78,6 +80,52 @@ class PlaylistPlaying(
             }
         }
         guidesKept.value
+    }
+
+    private val broadcastsKept = kotlinx.coroutines.flow.MutableStateFlow<Map<String, dev.nitrate.core.channels.BroadcastChannel>>(emptyMap())
+    private val broadcastsLock = Mutex()
+    private var broadcastsFor: String? = null
+    private var broadcastsAtMs = 0L
+
+    /** The channels at broadcast pace the user can watch, by id, as last read ([loadBroadcasts]): lists like playlists, each title with its day. */
+    val broadcasts: kotlinx.coroutines.flow.StateFlow<Map<String, dev.nitrate.core.channels.BroadcastChannel>> get() = broadcastsKept
+
+    /** Reads [broadcasts] when not read lately (or [fresh]); kept as they were when the server can't be asked. */
+    suspend fun loadBroadcasts(fresh: Boolean = false): Map<String, dev.nitrate.core.channels.BroadcastChannel> = broadcastsLock.withLock {
+        val account = server.currentAccountKey
+        if (broadcastsFor != account) {
+            broadcastsKept.value = emptyMap()
+            broadcastsFor = account
+            broadcastsAtMs = 0L
+        }
+        if (fresh || nowMs() - broadcastsAtMs >= GUIDES_MS) {
+            try {
+                broadcastsKept.value = server.broadcastChannels().associateBy { it.id }
+                broadcastsAtMs = nowMs()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Offline: as last read.
+            }
+        }
+        broadcastsKept.value
+    }
+
+    /** Where the user (or, given a group's [entries], the group) is with channel [channelId] today; null: it isn't a channel at broadcast pace. */
+    fun paceOf(channelId: String, entries: List<MediaItem>): dev.nitrate.core.channels.BroadcastPace? =
+        broadcastsKept.value[channelId]?.let { dev.nitrate.core.channels.BroadcastPace(it, entries, today()) }
+
+    private fun day(atMs: Long) = dev.nitrate.core.comingup.ComingUp.today(atMs, utcOffsetMs())
+
+    /** Today where the user is, as [paceOf] reads it (days since 1 January 1970). */
+    fun today() = day(nowMs())
+
+    /** An administrator made, changed or removed a channel: read again, its titles too. */
+    suspend fun channelsChanged(channelId: String?) {
+        playlistsChanged()
+        if (channelId != null) forget(channelId)
+        loadBroadcasts(fresh = true)
+        onMarked()
     }
 
     /** [playlistId]'s breaks as they stand now ([entries] by its own record, or by [group]'s on a page watched in it). */
@@ -296,6 +344,8 @@ class PlaylistPlaying(
         // A break comes next: playback stops there, and the playlist's page says how long it is.
         val group = groupId?.let { id -> groups().firstOrNull { it.id == id } }
         if (dev.nitrate.core.playlists.PlaylistBreaks.stopsAfter(loadGuides()[playlistId], entries, at, if (groupId == null) watchedIn(playlistId) else emptySet(), group)) return PlaylistContext(playlistId, at, entries.size, null, nameOf(playlistId))
+        // A channel at broadcast pace stops at a title whose day hasn't come.
+        if (entries.getOrNull(at + 1)?.let { loadBroadcasts()[playlistId]?.let { c -> dev.nitrate.core.channels.BroadcastPace(c, entries, today()).isOut(it.id) } } == false) return PlaylistContext(playlistId, at, entries.size, null, nameOf(playlistId))
         // Entries from the Companion's facts are ids and watch state only: the next one is read whole.
         val next = entries.getOrNull(at + 1)?.let { n -> if (n.name.isNotEmpty()) n else runCatching { server.getItem(n.id) }.getOrDefault(n) }
             ?.copy(playlistId = playlistId, watchGroupId = groupId)
@@ -370,20 +420,35 @@ class PlaylistPlaying(
     suspend fun continueRow(max: Int = 12): MediaRow? {
         val since = nowMs() - PlaylistPlaces.ACTIVE_MS
         val (active, guides) = activeRecords(since)
-        val items = active.mapNotNull { r ->
+        val due = dueOnChannels().map { (id, pace) -> pace.next!!.copy(playlistId = id, playlistCard = true) }
+        val items = due + active.mapNotNull { r ->
             val entries = runCatching { entries(r.playlistId, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return@mapNotNull null
             val place = entries.indexOfFirst { it.id == r.lastId }.takeIf { it >= 0 } ?: return@mapNotNull null
             // On a break: back on Home when it's over (the Playlists page keeps it meanwhile, with how long is left).
             if (rested(r, guides[r.playlistId], entries, place, since)) return@mapNotNull null
             // Opening the card opens the playlist at this entry; playing it is a sitting of it.
             PlaylistPlaces.continueFrom(entries, place)?.copy(playlistId = r.playlistId, playlistCard = true)
-        }.distinctBy { it.id }.take(max)
-        return if (items.isEmpty()) null else MediaRow(ROW_KEY, dev.nitrate.core.words.words("row_continue_playlists"), items, RowDisplay())
+        }
+        val shown = items.distinctBy { it.id }.take(max)
+        return if (shown.isEmpty()) null else MediaRow(ROW_KEY, dev.nitrate.core.words.words("row_continue_playlists"), shown, RowDisplay())
+    }
+
+    /** The channels at broadcast pace with something due that the user follows (or that have just premiered), the latest due first. */
+    private suspend fun dueOnChannels(): List<Pair<String, dev.nitrate.core.channels.BroadcastPace>> {
+        val today = today()
+        return loadBroadcasts().values.filter { c -> c.parts.any { it.day <= today } }.mapNotNull { c ->
+            val entries = runCatching { entries(c.id, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return@mapNotNull null
+            val sat = recordFor(c.id, null)?.takeIf { it.lastId != null }?.lastAtMs?.let(::day)
+            dev.nitrate.core.channels.BroadcastPace(c, entries, today).takeIf { it.onHome(sat) }?.let { c.id to it }
+        }.sortedByDescending { it.second.nextDay }
     }
 
     /** The records sat in since [since], the latest first (with a break after it, counted from when that ends), and what the plugin says. */
     private suspend fun activeRecords(since: Long): Pair<List<dev.nitrate.core.playlists.PlaylistRecord>, Map<String, dev.nitrate.core.playlists.PlaylistGuide>> {
-        val all = loadRecords().filter { it.lastId != null }
+        // A channel at broadcast pace goes by its dates ([dueOnChannels]), not by when it was last watched.
+        val records = loadRecords().filter { it.lastId != null }
+        val channels = loadBroadcasts().keys
+        val all = records.filter { it.playlistId !in channels }
         val guides = if (all.isEmpty()) emptyMap() else loadGuides()
         fun longest(id: String) = guides[id]?.breaks.orEmpty().maxOfOrNull { it.lengthMs } ?: 0L
         return all.filter { it.lastAtMs + longest(it.playlistId) >= since }.sortedByDescending { it.lastAtMs }.take(LOOK_IN) to guides
@@ -402,7 +467,11 @@ class PlaylistPlaying(
     suspend fun underWay(): List<dev.nitrate.core.nights.PlaylistUnderWay> {
         val since = nowMs() - PlaylistPlaces.ACTIVE_MS
         val (active, guides) = activeRecords(since)
-        return active.mapNotNull { r ->
+        val due = dueOnChannels().mapNotNull { (id, pace) ->
+            val next = pace.next!!.copy(playlistId = id)
+            dev.nitrate.core.nights.PlaylistUnderWay(nameOf(id) ?: return@mapNotNull null, next, pace.ahead)
+        }
+        return due + active.mapNotNull { r ->
             val entries = runCatching { entries(r.playlistId, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return@mapNotNull null
             val place = entries.indexOfFirst { it.id == r.lastId }.takeIf { it >= 0 } ?: return@mapNotNull null
             if (rested(r, guides[r.playlistId], entries, place, since)) return@mapNotNull null

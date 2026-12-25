@@ -33,6 +33,12 @@ public class GroupSchedule
     /// <summary>Once a month, on <see cref="MonthDay"/>.</summary>
     public const string Monthly = "monthly";
 
+    /// <summary>
+    /// A household channel at broadcast pace: each part opens on its own day (<see cref="IWatchState.NextToOpen"/>),
+    /// and the times below mean nothing. Always and only the schedule of a group following one, which holds nothing else.
+    /// </summary>
+    public const string Broadcast = "broadcast";
+
     /// <summary>Gets or sets the cadence: <see cref="Binge"/>, <see cref="Daily"/>, <see cref="EveryFewDays"/>, <see cref="Weekly"/>, <see cref="Monthly"/> (and the older <see cref="Days2"/>, <see cref="Days3"/>).</summary>
     public string Cadence { get; set; } = Binge;
 
@@ -100,7 +106,7 @@ public class GroupSchedule
     public DateTimeOffset Since { get; set; }
 
     /// <summary>Gets a value indicating whether anything is rationed.</summary>
-    public bool Limits => Cadence is Days2 or Days3 or Weekly or Daily or EveryFewDays or Monthly;
+    public bool Limits => Cadence is Days2 or Days3 or Weekly or Daily or EveryFewDays or Monthly or Broadcast;
 
     /// <summary>Gets a value indicating whether it holds anything back: paced, or Together on.</summary>
     public bool Active => Limits || Together;

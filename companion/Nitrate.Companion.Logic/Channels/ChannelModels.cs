@@ -120,6 +120,9 @@ public class Playout
 /// <summary>A channel, as kept on the server.</summary>
 public class StoredChannel
 {
+    /// <summary>Gets or sets the year a channel at broadcast pace starts in (null: an ordinary channel, on the air round the clock).</summary>
+    public int? StartYear { get; set; }
+
     /// <summary>Gets or sets its id.</summary>
     public Guid Id { get; set; }
 
@@ -168,6 +171,9 @@ public interface IChannelLibrary
 {
     /// <summary>What <paramref name="source"/> plays, in its own order.</summary>
     IReadOnlyList<PlayItem> Expand(ChannelSource source);
+
+    /// <summary>What <paramref name="source"/> plays, each with the day it came out, for its broadcast dates.</summary>
+    IReadOnlyList<BroadcastTitle> Titles(ChannelSource source);
 
     /// <summary>Whether <paramref name="userId"/> may watch the title (it exists and their access and parental controls allow it).</summary>
     bool CanSee(Guid itemId, Guid userId);

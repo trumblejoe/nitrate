@@ -96,7 +96,7 @@ class AppContainer(
 
     /** Video playlists in their own order: where each was left, what plays next, Home's "Continue your playlists". */
     val playlists: dev.nitrate.android.playlists.PlaylistPlaying by lazy {
-        dev.nitrate.android.playlists.PlaylistPlaying(server, dataCache, ::nowMs, playlistRecords, groups = { partners.value?.groups.orEmpty() }, onMarked = ::pagesChanged).also { p ->
+        dev.nitrate.android.playlists.PlaylistPlaying(server, dataCache, ::nowMs, playlistRecords, groups = { partners.value?.groups.orEmpty() }, onMarked = ::pagesChanged, utcOffsetMs = platform::utcOffsetMs).also { p ->
             // A playlist sitting's stop goes to the playlist's own record; seen in a playlist isn't a spoiler.
             dev.nitrate.core.partners.Spoilers.seenInPlaylists = p::seenInPlaylists
             recordsScope.launch { p.followStops() }
@@ -951,8 +951,12 @@ class AppContainer(
     suspend fun togetherShows(query: String): List<dev.nitrate.core.model.MediaItem> = runCatching {
         // Titles locked on this device are already left out by the server's lists (`FamilyLock.shown`).
         if (query.isBlank()) server.recentlyWatched(20)
-        else server.findTitles(query, dev.nitrate.core.partners.TogetherRow.KINDS, 40)
+        else channelsNamed(query) + server.findTitles(query, dev.nitrate.core.partners.TogetherRow.KINDS, 40)
     }.getOrDefault(emptyList())
+
+    /** The channels at broadcast pace whose name matches [query], to follow as a group. */
+    private suspend fun channelsNamed(query: String): List<dev.nitrate.core.model.MediaItem> =
+        playlists.loadBroadcasts().values.filter { it.channel.name.contains(query.trim(), ignoreCase = true) }.mapNotNull { runCatching { server.getItem(it.id) }.getOrNull() }
 
     /**
      * The title picker's places to browse (core `partners/TitleBrowse`): from the library list kept on

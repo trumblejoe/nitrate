@@ -1231,6 +1231,16 @@ interface MediaServer {
     suspend fun deleteChannel(channelId: String): Unit = unsupported()
 
     /**
+     * The channels at broadcast pace this user can watch, each with its titles' days (Companion feature
+     * [dev.nitrate.core.channels.BroadcastChannel.FEATURE]; none without it). [getItem] and [playlistItems]
+     * answer for a channel's id as for a playlist's: its titles in the order they come round.
+     */
+    suspend fun broadcastChannels(): List<dev.nitrate.core.channels.BroadcastChannel> = emptyList()
+
+    /** What [source] would be at broadcast pace from [year] (admins, making a channel). */
+    suspend fun broadcastPreview(source: dev.nitrate.core.channels.ChannelSource, year: Int): dev.nitrate.core.channels.BroadcastPreview = unsupported()
+
+    /**
      * Chat messages in a watch-together group after [after] (-1: the recent ones), waiting up to
      * [waitMs] for one when there are none (long polling). Throws [dev.nitrate.core.companion.ChatForbidden]
      * when this user isn't watching in the group.

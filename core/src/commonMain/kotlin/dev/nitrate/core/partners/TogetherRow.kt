@@ -179,7 +179,9 @@ object TogetherRow {
             val turn = turnIn(show.keepUp, setOf(g))
             val mine = show.keepUp.mineIn(g)
             val next = show.series?.takeIf { g in show.onBreak } ?: real(show.episodes).firstOrNull { it.id !in mine } ?: show.series?.takeIf { turn == Turn.WAITING }
-            next?.let { TogetherCard(it.copy(watchGroupId = g), g, show.keepUp.seriesId, turn) }
+            // On a channel, the part is the channel's (the same title may be in a playlist the group watches too).
+            val from = show.keepUp.seriesId.takeIf { show.keepUp.broadcast }
+            next?.let { TogetherCard(it.copy(watchGroupId = g, playlistId = from ?: it.playlistId), g, show.keepUp.seriesId, turn) }
         }.sortedBy { it.turn.ordinal }
 
     /** A title's first card: the user's next part of it in one of their groups, else (waiting, all seen) the title. */
@@ -211,12 +213,14 @@ object TogetherRow {
 
     /**
      * The group title a card belongs to: the title itself, else the shared title holding it (its
-     * show first), else its show.
+     * show first), else its show. On a channel at broadcast pace, only what's watched from it.
      */
     fun titleOf(item: MediaItem, standings: Map<String, KeepUp>): String? {
         if (item.id in standings) return item.id
+        item.playlistId?.let { p -> standings[p]?.takeIf { item.id in it.order }?.let { return p } }
         item.seriesId?.let { s -> standings[s]?.takeIf { item.id in it.order }?.let { return s } }
-        standings.entries.firstOrNull { item.id in it.value.order }?.let { return it.key }
+        standings.entries.firstOrNull { !it.value.broadcast && item.id in it.value.order }?.let { return it.key }
+        item.watchGroupId?.let { g -> standings.entries.firstOrNull { it.value.broadcast && g in it.value.own && item.id in it.value.order }?.let { return it.key } }
         return if (item.kind == ItemKind.SERIES) item.id else item.seriesId
     }
 
@@ -309,7 +313,7 @@ object TogetherRow {
         groups.forEach { g -> out += TogetherChoice.Invite(g.id, g.label) }
         groups.forEach { g -> if (g.pending == null) out += TogetherChoice.ChangeSchedule(g, several) }
         groups.forEach { g ->
-            out += TogetherChoice.AddTitle(g, tag(words("partners_choice_add_title"), g))
+            if (!g.followsBroadcast) out += TogetherChoice.AddTitle(g, tag(words("partners_choice_add_title"), g))
             if (g.titles.size > 1) g.titles.firstOrNull { it.id == series }?.let { t -> out += TogetherChoice.RemoveTitle(g, t.id, t.name, tag(words("partners_choice_remove_title", t.name), g)) }
         }
         if (isShow && groups.any { it.together }) out += TogetherChoice.OwnSpoilers(series, on = series !in ownSpoilers)
@@ -371,7 +375,7 @@ object TogetherRow {
     fun kindLabel(item: MediaItem): Words? = when (item.kind) {
         ItemKind.SERIES -> words("partners_kind_show")
         ItemKind.MOVIE -> words("partners_kind_film")
-        ItemKind.PLAYLIST -> words("partners_kind_playlist")
+        ItemKind.PLAYLIST -> if (item.isBroadcast) words("partners_kind_channel") else words("partners_kind_playlist")
         ItemKind.BOX_SET -> words("partners_kind_collection")
         else -> null
     }

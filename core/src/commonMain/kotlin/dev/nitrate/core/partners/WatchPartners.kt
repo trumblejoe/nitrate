@@ -1,6 +1,7 @@
 package dev.nitrate.core.partners
 
 import dev.nitrate.core.words.Clock
+import dev.nitrate.core.words.DayDate
 import dev.nitrate.core.words.Weekday
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.joined
@@ -34,6 +35,8 @@ data class GroupTitle(
     val togetherFromId: String? = null,
     /** The other members who can't open all of it on this server (empty: everyone can). */
     val reach: List<MemberReach> = emptyList(),
+    /** A channel at broadcast pace: the day [lockedFromId] comes round on it (days since 1 January 1970). */
+    val opensOn: Long? = null,
 ) {
     /**
      * "Sam can't open The Bear on this server…" for each member short of it, or null: what the
@@ -125,10 +128,16 @@ data class WatchGroup(
 
     /** When the title holding [itemId] lets its next part out: "Thursday 7pm" (null: once someone watches the open one). */
     fun opensLabelFor(itemId: String, order: List<String>): Words? =
-        titles.firstOrNull { from(it.lockedFromId, itemId, order) }?.let { t -> opens(t.opensDay) }
+        titles.firstOrNull { from(it.lockedFromId, itemId, order) }?.let(::opens)
 
     /** When the first held-back part opens: "Thursday 7pm". */
-    val opensLabel: Words? get() = opens(titles.firstOrNull { it.lockedFromId != null }?.opensDay ?: opensDay)
+    val opensLabel: Words? get() = titles.firstOrNull { it.lockedFromId != null }.let { if (it != null) opens(it) else opens(opensDay) }
+
+    /** Whether it follows a channel at broadcast pace (its one title, the channel's dates its schedule). */
+    val followsBroadcast: Boolean get() = schedule?.isBroadcast == true
+
+    private fun opens(title: GroupTitle): Words? =
+        if (followsBroadcast) title.opensOn?.let { Words("", listOf(DayDate(it))) } else opens(title.opensDay ?: opensDay)
 
     private fun opens(day: Int?): Words? = schedule?.let { s -> day?.let { words("partners_opens_at", Weekday(it), Clock(s.hour, s.minute)) } }
 
@@ -182,6 +191,9 @@ data class GroupSchedule(
 ) {
     val limits get() = cadence in PACED
 
+    /** The dates of the channel at broadcast pace the group follows: never picked, never changed. */
+    val isBroadcast get() = cadence == BROADCAST
+
     /** [WEEKLY]'s days, the older single [day] when none are listed. */
     val days: List<Int> get() = weekdays.ifEmpty { listOf(day.coerceIn(0, 6)) }.sorted()
 
@@ -202,6 +214,7 @@ data class GroupSchedule(
         EVERY_FEW_DAYS -> words("partners_pace_every_days", everyDays.coerceIn(2, 7))
         WEEKLY -> if (everyWeeks >= 2) words("partners_pace_every_other_week") else words("partners_pace_weekly")
         MONTHLY -> words("partners_pace_monthly")
+        BROADCAST -> words("partners_pace_broadcast")
         else -> words("partners_pace_binge")
     }
 
@@ -236,6 +249,7 @@ data class GroupSchedule(
                 }
             }
             MONTHLY -> words("partners_pace_label_monthly", monthDay.coerceIn(1, 28), clock)
+            BROADCAST -> words("partners_pace_label_broadcast")
             else -> words("partners_pace_label_binge")
         },
         words("partners_pace_at_a_time", perRelease.coerceIn(1, 3)).takeIf { limits && perRelease > 1 },
@@ -336,9 +350,10 @@ data class GroupSchedule(
         const val DAILY = "daily"
         const val EVERY_FEW_DAYS = "days"
         const val MONTHLY = "monthly"
+        const val BROADCAST = "broadcast"
 
         /** Every pace that rations parts (the older every-2 and every-3 days included). */
-        val PACED = setOf(DAILY, DAYS2, DAYS3, EVERY_FEW_DAYS, WEEKLY, MONTHLY)
+        val PACED = setOf(DAILY, DAYS2, DAYS3, EVERY_FEW_DAYS, WEEKLY, MONTHLY, BROADCAST)
 
         /** The paces offered, in order (every 2 and 3 days are now Every few days). */
         val CADENCES = listOf(BINGE to words("partners_cadence_binge"), DAILY to words("partners_cadence_daily"), EVERY_FEW_DAYS to words("partners_cadence_every_few_days"), WEEKLY to words("partners_cadence_weekly"), MONTHLY to words("partners_cadence_monthly"))
@@ -524,6 +539,8 @@ data class KeepUp(
      * ([mineIn] only; these groups don't hold the title and get no card for it).
      */
     val otherRecords: Map<String, Set<String>> = emptyMap(),
+    /** A channel at broadcast pace: its titles are its own only when watched on it, never when the same title is met elsewhere. */
+    val broadcast: Boolean = false,
 ) {
     /** One film on its own (nothing to keep pace through, only who's seen it). */
     val single get() = order.size == 1
@@ -549,7 +566,7 @@ data class KeepUp(
             val ids = real.map { it.id }
             val (holding, others) = groups.filter { it.ownRecord != null }.partition { it.holds(seriesId) }
             fun records(list: List<WatchGroup>) = list.associate { g -> g.id to g.ownRecord!!.filter { it in ids }.toSet() }
-            return KeepUp(seriesId, ids, real.filter { it.user.played }.map { it.id }.toSet(), progress, noun, records(holding), records(others))
+            return KeepUp(seriesId, ids, real.filter { it.user.played }.map { it.id }.toSet(), progress, noun, records(holding), records(others), broadcast = holding.any { it.followsBroadcast })
         }
     }
 }
@@ -878,7 +895,8 @@ data class PartLock(val group: WatchGroup, val together: Boolean, val opens: Wor
             val title = TogetherRow.titleOf(item, standings) ?: return null
             val order = standings[title]?.order ?: return null
             item.watchGroupId?.let { id -> return of(item.id, order, info.groups.filter { it.id == id }, together = false) }
-            return of(item.id, order, info.on(title))
+            // A channel's group asks only of what's watched with it.
+            return of(item.id, order, info.on(title).filterNot { it.followsBroadcast })
         }
     }
 }
@@ -1040,6 +1058,8 @@ class WatchPartnersPlugin : PlaybackGuard {
         val asking = info.groups.filter { g ->
             when {
                 !held(g) && !unseen(g) -> false
+                // A channel is apart from its playlist and from everyone's own watching: only the group's own card asks.
+                g.followsBroadcast && card != g.id -> false
                 g.locked -> true
                 mine -> false
                 card != null -> g.id == card && held(g)

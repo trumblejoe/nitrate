@@ -12,3 +12,10 @@ actual fun clockText(hour: Int, minute: Int): String =
 
 actual fun weekdayText(day: Int, short: Boolean): String =
     DayOfWeek.of(if (day.mod(7) == 0) 7 else day.mod(7)).getDisplayName(if (short) TextStyle.SHORT else TextStyle.FULL, Locale.getDefault())
+
+actual fun dateText(epochDay: Long): String {
+    val day = java.time.LocalDate.ofEpochDay(epochDay)
+    val locale = Locale.getDefault()
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, if (day.year == java.time.LocalDate.now().year) "EEEEdMMMM" else "EEEEdMMMMyyyy")
+    return day.format(DateTimeFormatter.ofPattern(pattern, locale))
+}

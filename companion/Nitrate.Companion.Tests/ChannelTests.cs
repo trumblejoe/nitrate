@@ -51,6 +51,8 @@ public class ChannelTests
 
         public IReadOnlyList<PlayItem> Expand(ChannelSource source) => Sources.GetValueOrDefault(source.Id) ?? new List<PlayItem>();
 
+        public IReadOnlyList<BroadcastTitle> Titles(ChannelSource source) => Array.Empty<BroadcastTitle>();
+
         public bool CanSee(Guid itemId, Guid userId) => userId != Kid || !HiddenFromKid.Contains(itemId);
 
         public ProgramLabel? Describe(Guid itemId) => Names.TryGetValue(itemId, out var n) ? new ProgramLabel(n, null, "Episode") : null;

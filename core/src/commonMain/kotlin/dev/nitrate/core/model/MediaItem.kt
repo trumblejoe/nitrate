@@ -115,6 +115,8 @@ data class MediaItem(
      * opening it opens that playlist's page at this entry. False everywhere else.
      */
     val playlistCard: Boolean = false,
+    /** A household channel at broadcast pace (core `channels/BroadcastChannel`), listed and played as a playlist is. */
+    val isBroadcast: Boolean = false,
 ) {
     val isEpisode get() = kind == ItemKind.EPISODE
     /** How many episodes its file holds: 2 for a double (S01E01-E02), else 1. Every count of episodes goes by this. */

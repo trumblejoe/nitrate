@@ -31,10 +31,11 @@ public record ScheduleChangeView(Guid Id, string FromName, GroupSchedule Propose
 /// One of a group's titles as a member sees it: what isn't out yet by the group's schedule
 /// (<paramref name="LockedFromId"/> and everything after it; it opens at <paramref name="OpensAt"/>,
 /// or once someone watches the part before it), and with Together on the first part nobody in the
-/// group has watched with it (<paramref name="TogetherFromId"/>). Nothing is ever refused: the
-/// apps say when it opens and ask first.
+/// group has watched with it (<paramref name="TogetherFromId"/>). For a channel at broadcast pace
+/// it opens on the day <paramref name="OpensOn"/> (counted from 1 January 1970). Nothing is ever
+/// refused: the apps say when it opens and ask first.
 /// </summary>
-public record TitleView(Guid Id, string Name, Guid? LockedFromId = null, DateTimeOffset? OpensAt = null, int? OpensDay = null, Guid? TogetherFromId = null)
+public record TitleView(Guid Id, string Name, Guid? LockedFromId = null, DateTimeOffset? OpensAt = null, int? OpensDay = null, Guid? TogetherFromId = null, int? OpensOn = null)
 {
     /// <summary>Gets the other members who can't open all of it on this server (library access or parental rating); empty when everyone can.</summary>
     public IReadOnlyList<MemberReach> Reach { get; init; } = Array.Empty<MemberReach>();
@@ -426,6 +427,13 @@ public partial class PartnerHub
                 throw new PartnerException(PartnerError.Invalid, Said.It("partner_choose_something_watch_together", "Choose something to watch together."));
             }
 
+            // A channel at broadcast pace has dates of its own: a group follows it and nothing else.
+            var broadcast = wanted.Any(t => _watch.IsBroadcast(t.Id));
+            if (broadcast && wanted.Count > 1)
+            {
+                throw BroadcastAlone();
+            }
+
             if (_state.Requests.Count(r => r.From == from) >= MaxOutgoing)
             {
                 throw new PartnerException(PartnerError.Invalid, Said.It("partner_have_too_many_invites_waiting", "You have too many invites waiting. Cancel some first."));
@@ -479,7 +487,9 @@ public partial class PartnerHub
                     Id = Guid.NewGuid(), From = from, To = to, ToLabel = label, GroupId = gidOrEmpty, Batch = batchOrEmpty,
                     SeriesId = first, SeriesName = wanted[0].Name, Titles = wanted, At = _time.GetUtcNow(),
                     // A new group's schedule is the inviter's choice; joining a group takes the group's.
-                    Schedule = group is null && schedule is not null && (schedule.Active || schedule.Party is not null) ? Valid(schedule) : null,
+                    Schedule = group is not null ? null
+                        : broadcast ? BroadcastSchedule(schedule)
+                        : schedule is not null && (schedule.Active || schedule.Party is not null) ? Valid(schedule) : null,
                 };
                 _state.Requests.Add(existing);
                 _storage.Save(_state);
@@ -645,7 +655,9 @@ public partial class PartnerHub
 
     /// <summary>
     /// Adds a title to the caller's group (any member may; it's a group change everyone sees).
-    /// Already there: nothing changes.
+    /// Already there: nothing changes. A channel at broadcast pace becomes a group of its own with
+    /// the same people: its dates are its schedule, and what they watch on it counts apart from the
+    /// playlist it's made from.
     /// </summary>
     public void AddTitle(Guid user, Guid groupId, Guid titleId, string name)
     {
@@ -660,6 +672,35 @@ public partial class PartnerHub
 
             if (g.HasTitle(titleId))
             {
+                return;
+            }
+
+            if (g.Titles.Any(t => _watch.IsBroadcast(t.Id)))
+            {
+                throw BroadcastAlone();
+            }
+
+            if (_watch.IsBroadcast(titleId))
+            {
+                if (_state.Groups.Any(x => x.HasTitle(titleId) && x.Members.ToHashSet().SetEquals(g.Members)))
+                {
+                    return;
+                }
+
+                var now = _time.GetUtcNow();
+                var schedule = BroadcastSchedule(null);
+                schedule.Together = g.Schedule?.Together == true;
+                schedule.Locked = g.Schedule?.Locked == true;
+                schedule.TimeZone = g.Schedule?.TimeZone ?? string.Empty;
+                schedule.Since = now;
+                var own = new WatchGroup
+                {
+                    Id = Guid.NewGuid(), Titles = new() { new GroupTitle { Id = titleId, Name = (name ?? string.Empty).Trim() } },
+                    Members = g.Members.ToList(), CreatedBy = user, Since = now, Schedule = schedule, RecordKept = true,
+                };
+                FirstTitle(own);
+                _state.Groups.Add(own);
+                _storage.Save(_state);
                 return;
             }
 
@@ -715,7 +756,8 @@ public partial class PartnerHub
                 throw new PartnerException(PartnerError.Invalid, Said.It("partner_another_change_waiting_votes_answer", "Another change is waiting for votes: answer that one first."));
             }
 
-            var change = new ScheduleChange { Id = Guid.NewGuid(), From = user, Proposed = Valid(schedule), Yes = new() { user }, At = _time.GetUtcNow() };
+            var proposed = g.Titles.Any(t => _watch.IsBroadcast(t.Id)) ? BroadcastSchedule(schedule) : Valid(schedule);
+            var change = new ScheduleChange { Id = Guid.NewGuid(), From = user, Proposed = proposed, Yes = new() { user }, At = _time.GetUtcNow() };
             g.Pending = change;
             if (Settle(g, null) is null)
             {
@@ -800,6 +842,22 @@ public partial class PartnerHub
             _storage.Save(_state);
         }
     }
+
+    /// <summary>The schedule of a group following a channel at broadcast pace: the channel's dates, with [asked]'s other choices.</summary>
+    private static GroupSchedule BroadcastSchedule(GroupSchedule? asked)
+    {
+        var s = asked?.Copy() ?? new GroupSchedule();
+        s.Cadence = GroupSchedule.Binge;
+        s = Valid(s);
+        s.Cadence = GroupSchedule.Broadcast;
+        s.PerRelease = 1;
+        s.FirstLocked = false;
+        s.Sequential = false;
+        return s;
+    }
+
+    private static PartnerException BroadcastAlone() =>
+        new(PartnerError.Invalid, Said.It("partner_broadcast_alone", "A group following a channel at broadcast pace watches only that channel. Use another group for other titles."));
 
     /// <summary>A schedule as sent, made sensible: a known cadence, a real time, a known time zone; the old lock choice dropped.</summary>
     private static GroupSchedule Valid(GroupSchedule s)
@@ -1317,7 +1375,16 @@ public partial class PartnerHub
                 l = held with { TogetherFromId = l.TogetherFromId };
             }
 
-            return new TitleView(t.Id, t.Name, l.LockedFromId, l.OpensAt, l.OpensDay(g.Schedule), l.TogetherFromId);
+            int? opensOn = null;
+            if (g.Schedule.Cadence == GroupSchedule.Broadcast)
+            {
+                // The channel's own dates; what someone here has watched already stays open.
+                var next = _watch.NextToOpen(t.Id, user, frontier);
+                l = new ScheduleLock(next?.Part, next?.OpensAt, l.TogetherFromId);
+                opensOn = next is { } n ? n.Day.DayNumber - new DateOnly(1970, 1, 1).DayNumber : null;
+            }
+
+            return new TitleView(t.Id, t.Name, l.LockedFromId, l.OpensAt, l.OpensDay(g.Schedule), l.TogetherFromId, opensOn);
         }
 
         var first = titles.FirstOrDefault();
