@@ -50,6 +50,11 @@ android {
         }
     }
 
+    // The shared words' file stays uncompressed in the app: each entry is read from its place in it, on the
+    // main thread, and compressed, everything before that place is unpacked first, every time (the 49 of the
+    // player's Path took 70 ms on a fast PC; opening Info froze a Fire TV long enough to drop pictures).
+    androidResources { noCompress += "cvr" }
+
     compileOptions {
         // Readium (EPUB books) uses newer Java library parts than older Android versions have.
         isCoreLibraryDesugaringEnabled = true
