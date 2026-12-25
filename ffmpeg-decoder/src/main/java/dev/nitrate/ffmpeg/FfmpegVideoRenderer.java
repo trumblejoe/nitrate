@@ -32,6 +32,7 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   private final PictureCounts counts;
   private final ScreenHold<Surface> screen = ScreenHold.ofSurface();
   private final ScreenPace pace;
+  private final ScreenWatch watch;
   @Nullable private FfmpegVideoDecoder decoder;
   /** Where playback was at this look and the last, and when this look began. */
   private long positionUs = C.TIME_UNSET;
@@ -43,6 +44,7 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
     super(allowedJoiningTimeMs, eventHandler, eventListener, maxDroppedFramesToNotify);
     this.counts = counts;
     pace = new ScreenPace(context);
+    watch = new ScreenWatch(counts);
   }
 
   @Override
@@ -117,6 +119,7 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   @Override
   protected void onStopped() {
     pace.stopped();
+    watch.moved();
     super.onStopped();
   }
 
@@ -124,6 +127,7 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   protected void onPositionReset(long positionUs, boolean joining, boolean sampleStreamIsResetToKeyFrame) throws ExoPlaybackException {
     super.onPositionReset(positionUs, joining, sampleStreamIsResetToKeyFrame);
     pace.moved();
+    watch.moved();
     this.positionUs = C.TIME_UNSET;
   }
 
@@ -170,28 +174,18 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
     return drop;
   }
 
-  /** A picture with no refresh of its own is left out: waiting behind the last, it would hold up all that follow. */
-  @Override
-  protected void renderOutputBuffer(VideoDecoderOutputBuffer outputBuffer, long presentationTimeUs, Format outputFormat)
-      throws DecoderException {
-    if (pace.leaveOut()) {
-      counts.leftOut.incrementAndGet();
-      pace.atOnce();
-      skipOutputBuffer(outputBuffer);
-      return;
-    }
-    pace.await();
-    super.renderOutputBuffer(outputBuffer, presentationTimeUs, outputFormat);
-    pace.handed();
-  }
-
   @Override
   protected void renderOutputBufferToSurface(VideoDecoderOutputBuffer outputBuffer, Surface surface)
       throws FfmpegVideoDecoder.Error {
     long start = System.nanoTime();
     try {
-      FfmpegVideoDecoder.renderToSurface(outputBuffer, screen.on(surface));
+      Surface to = screen.on(surface);
+      long frame = FfmpegVideoDecoder.renderToSurface(outputBuffer, to, pace.showAtNs());
       counts.drawn(System.nanoTime() - start);
+      // Only pictures with a moment of their own are measured against it.
+      if (pace.dueNs() == 0) watch.moved();
+      else watch.handed(frame, pace.dueNs(), pace.refreshNs(), f -> FfmpegVideoDecoder.shownAt(to, f));
+      pace.atOnce();
     } finally {
       outputBuffer.release();
     }
@@ -200,7 +194,10 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   /** The player gave another screen, or took this one away: someone else may want it. */
   @Override
   public void handleMessage(int messageType, @Nullable Object message) throws ExoPlaybackException {
-    if (messageType == MSG_SET_VIDEO_OUTPUT) screen.letGo();
+    if (messageType == MSG_SET_VIDEO_OUTPUT) {
+      screen.letGo();
+      watch.moved();
+    }
     super.handleMessage(messageType, message);
   }
 

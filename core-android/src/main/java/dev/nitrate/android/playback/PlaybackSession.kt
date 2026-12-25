@@ -2242,8 +2242,7 @@ class PlaybackSession(
      */
     private fun lookAtPace(steady: Boolean, ms: Long) {
         if (!decodedByNitrate()) return
-        // One left out for want of a refresh isn't missed: the screen shows as many as it can.
-        val shown = pictures.shown.get() + pictures.leftOut.get()
+        val shown = pictures.shown.get()
         val late = pictures.late.get()
         val missed = if (steady) dev.nitrate.core.playback.PicturePace.missed(pictureRate(), ms, shown - shownSeen, late - lateSeen) else 0
         shownSeen = shown
@@ -2264,7 +2263,13 @@ class PlaybackSession(
             shown = shown, late = pictures.late.get(), worstLateMs = pictures.worstLateUs.get() / 1000,
             decodeMs = pictures.decodeNs.get() / 1e6 / decoded, worstDecodeMs = pictures.worstDecodeNs.get() / 1_000_000,
             drawMs = pictures.drawNs.get() / 1e6 / shown.coerceAtLeast(1), worstDrawMs = pictures.worstDrawNs.get() / 1_000_000,
-            leftOut = pictures.leftOut.get(), decoded = decoded, interlaced = pictures.interlaced.get(), reordered = pictures.reordered,
+            decoded = decoded, interlaced = pictures.interlaced.get(), reordered = pictures.reordered,
+            screen = pictures.onScreen.get().takeIf { it > 0 }?.let { seen ->
+                dev.nitrate.core.playback.PicturePace.OnScreen(
+                    seen = seen + pictures.neverOnScreen.get(), never = pictures.neverOnScreen.get(), uneven = pictures.uneven.get(),
+                    behindMs = pictures.behindNs.get() / 1e6 / seen, worstBehindMs = pictures.worstBehindNs.get() / 1_000_000,
+                )
+            },
         )
     }
 

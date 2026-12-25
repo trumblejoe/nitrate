@@ -16,13 +16,13 @@ data class PicturePace(
     val drawMs: Double,
     /** The longest one picture took to draw: long means the screen had no room for it. */
     val worstDrawMs: Long,
-    /** Pictures left out because the screen had no refresh for them. */
-    val leftOut: Int,
     val decoded: Int,
     /** Pictures coded as interlaced, whatever the file says it is. */
     val interlaced: Int,
     /** The file stores when pictures are decoded, not shown: put in display order here. */
     val reordered: Boolean = false,
+    /** What the screen itself says of them; null when it can't. */
+    val screen: OnScreen? = null,
 ) {
     /**
      * "4100 pictures shown, 3900 of them late (up to 12.4 s behind the sound); decoding took 95 ms a
@@ -32,10 +32,24 @@ data class PicturePace(
         "$shown pictures shown, " + if (late == 0) "none late" else "$late of them late (up to ${tenth(worstLateMs / 1000.0)} s behind the sound)",
         "decoding took ${tenth(decodeMs)} ms a picture (at worst $worstDecodeMs ms) and drawing ${tenth(drawMs)} ms (at worst $worstDrawMs ms)" +
             (fps?.takeIf { it > 0 }?.let { ", with ${tenth(1000.0 / it)} ms for each" } ?: ""),
-        "$leftOut left out, as the screen had no refresh for them".takeIf { leftOut > 0 },
+        screen?.let {
+            "on the screen, ${it.seen} of them followed: ${it.never} never appeared, ${it.uneven} came unevenly, " +
+                "on average ${tenth(it.behindMs)} ms after their moment (at worst ${it.worstBehindMs} ms)"
+        } ?: "the screen doesn't say when they appeared",
         "$interlaced of $decoded pictures are coded as interlaced".takeIf { interlaced > 0 },
         "the file stores decoding times, put in display order here".takeIf { reordered },
     ).joinToString("; ")
+
+    /** When pictures appeared, as Android reports it: handed over in time isn't yet seen in time. */
+    data class OnScreen(
+        val seen: Int,
+        val never: Int,
+        /** Those a refresh or so too soon or too late after the one before. */
+        val uneven: Int,
+        /** How long after their moment by the sound's clock. */
+        val behindMs: Double,
+        val worstBehindMs: Long,
+    )
 
     companion object {
         /** Pictures a steady stretch may be short by before any count as missed: where its two looks fell. */

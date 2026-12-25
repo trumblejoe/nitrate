@@ -21,6 +21,7 @@ extern "C" {
 }
 
 #include "picture_convert.h"
+#include "screen_times.h"
 
 #define LOG_TAG "NitrateFfmpegVideo"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
@@ -235,18 +236,20 @@ VIDEO_FUNC(void, nativeRelease, jlong handle) {
     delete d;
 }
 
-// Draws 8-bit 4:2:0 planes ([data]: Y, U, V) into [surface] as YV12.
-VIDEO_FUNC(jboolean, nativeRender, jobject surface, jobject data, jint width, jint height, jint yStride, jint uvStride, jint colorspace) {
+// Draws 8-bit 4:2:0 planes ([data]: Y, U, V) into [surface] as YV12, to appear at [showAt]
+// (System.nanoTime). Gives the picture's number for nativeShownAt, 0 when it can't be followed, -1: not drawn.
+VIDEO_FUNC(jlong, nativeRender, jobject surface, jobject data, jint width, jint height, jint yStride, jint uvStride, jint colorspace, jlong showAt) {
     ANativeWindow *window = ANativeWindow_fromSurface(env, surface);
-    if (!window) return JNI_FALSE;
+    if (!window) return -1;
     uint8_t *src = static_cast<uint8_t *>(env->GetDirectBufferAddress(data));
-    bool ok = false;
+    jlong frame = -1;
     if (src && ANativeWindow_setBuffersGeometry(window, width, height, kYv12) == 0) {
         if (SetDataSpace set = setDataSpace()) {
             // ADATASPACE_BT709 / BT601_625 / BT2020 (limited range).
             int32_t space = colorspace == kColorspaceBt2020 ? 0x10C60000 : colorspace == kColorspaceBt601 ? 0x10C20000 : 0x10C10000;
             set(window, space);
         }
+        screen_times::setTime(window, showAt > 0 ? showAt : screen_times::kAuto);
         ANativeWindow_Buffer buffer;
         if (ANativeWindow_lock(window, &buffer, nullptr) == 0) {
             int h = buffer.height < height ? buffer.height : height;
@@ -263,10 +266,19 @@ VIDEO_FUNC(jboolean, nativeRender, jobject surface, jobject data, jint width, ji
                 memcpy(dstU + y * dstUv, srcU + y * uvStride, uvw);
                 memcpy(dstV + y * dstUv, srcV + y * uvStride, uvw);
             }
-            ANativeWindow_unlockAndPost(window);
-            ok = true;
+            jlong number = screen_times::nextFrame(window);
+            if (ANativeWindow_unlockAndPost(window) == 0) frame = number;
         }
     }
     ANativeWindow_release(window);
-    return ok;
+    return frame;
+}
+
+// When picture [frame] appeared on [surface] (System.nanoTime), or screen_times' kPending or kUnknown.
+VIDEO_FUNC(jlong, nativeShownAt, jobject surface, jlong frame) {
+    ANativeWindow *window = ANativeWindow_fromSurface(env, surface);
+    if (!window) return screen_times::kUnknown;
+    jlong at = screen_times::shownAt(window, frame);
+    ANativeWindow_release(window);
+    return at;
 }

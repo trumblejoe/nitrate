@@ -209,11 +209,16 @@ public final class FfmpegVideoDecoder
   }
 
   /** Draws a decoded frame into [surface]. */
-  public static void renderToSurface(VideoDecoderOutputBuffer frame, Surface surface) throws Error {
-    if (frame.data == null || frame.yuvStrides == null) return;
-    if (!nativeRender(surface, frame.data, frame.width, frame.height, frame.yuvStrides[0], frame.yuvStrides[1], frame.colorspace)) {
-      throw new Error("Couldn't draw the frame");
-    }
+  public static long renderToSurface(VideoDecoderOutputBuffer frame, Surface surface, long showAtNs) throws Error {
+    if (frame.data == null || frame.yuvStrides == null) return 0;
+    long number = nativeRender(surface, frame.data, frame.width, frame.height, frame.yuvStrides[0], frame.yuvStrides[1], frame.colorspace, showAtNs);
+    if (number < 0) throw new Error("Couldn't draw the frame");
+    return number;
+  }
+
+  /** When the picture {@link #renderToSurface} gave this number appeared, or {@link ScreenWatch}'s PENDING or UNKNOWN. */
+  static long shownAt(Surface surface, long frame) {
+    return nativeShownAt(surface, frame);
   }
 
   @Override
@@ -241,6 +246,8 @@ public final class FfmpegVideoDecoder
 
   private static native void nativeRelease(long handle);
 
-  private static native boolean nativeRender(
-      Surface surface, ByteBuffer data, int width, int height, int yStride, int uvStride, int colorspace);
+  private static native long nativeRender(
+      Surface surface, ByteBuffer data, int width, int height, int yStride, int uvStride, int colorspace, long showAtNs);
+
+  private static native long nativeShownAt(Surface surface, long frame);
 }

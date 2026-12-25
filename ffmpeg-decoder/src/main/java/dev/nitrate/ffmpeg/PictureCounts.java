@@ -25,8 +25,14 @@ public final class PictureCounts {
   /** Time spent copying pictures to the screen, and the longest one took: long means no room for it there. */
   public final AtomicLong drawNs = new AtomicLong();
   public final AtomicLong worstDrawNs = new AtomicLong();
-  /** Pictures left out because the screen had no refresh for them ({@link ScreenPace}). */
-  public final AtomicInteger leftOut = new AtomicInteger();
+  /** What the screen itself says ({@link ScreenWatch}): pictures seen to appear, and those that never did. */
+  public final AtomicInteger onScreen = new AtomicInteger();
+  public final AtomicInteger neverOnScreen = new AtomicInteger();
+  /** Those that appeared a refresh or more too soon or too late after the one before. */
+  public final AtomicInteger uneven = new AtomicInteger();
+  /** How long after their moment by the sound's clock they appeared: all together, and the longest. */
+  public final AtomicLong behindNs = new AtomicLong();
+  public final AtomicLong worstBehindNs = new AtomicLong();
   /** Pictures coded as interlaced, whatever the file says it is: VC-1 decodes those one at a time. */
   public final AtomicInteger interlaced = new AtomicInteger();
 
@@ -43,7 +49,11 @@ public final class PictureCounts {
     worstDecodeNs.set(0);
     drawNs.set(0);
     worstDrawNs.set(0);
-    leftOut.set(0);
+    onScreen.set(0);
+    neverOnScreen.set(0);
+    uneven.set(0);
+    behindNs.set(0);
+    worstBehindNs.set(0);
     interlaced.set(0);
     reordered = false;
   }
@@ -64,6 +74,13 @@ public final class PictureCounts {
     shown.incrementAndGet();
     drawNs.addAndGet(ns);
     raise(worstDrawNs, ns);
+  }
+
+  void appeared(long behind, boolean unevenly) {
+    onScreen.incrementAndGet();
+    if (unevenly) uneven.incrementAndGet();
+    behindNs.addAndGet(behind);
+    raise(worstBehindNs, behind);
   }
 
   private static void raise(AtomicLong most, long value) {
