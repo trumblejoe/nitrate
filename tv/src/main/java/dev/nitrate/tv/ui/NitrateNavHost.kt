@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.rememberCoroutineScope
@@ -102,35 +103,36 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         val listening = container.listening
         if (listening != null && items.isNotEmpty() && items.all { it.kind == dev.nitrate.core.model.ItemKind.AUDIO }) {
             listening.play(items, start, shuffle)
-            nav.navigate(NowPlayingRoute) { launchSingleTop = true }
+            nav.navigate(NowPlayingRoute) { launchSingleTop = true; RollingOn.inPlace(this) }
         } else nav.playQueue((if (shuffle) items.drop(start).shuffled() else items.drop(start)).map { it.id })
     }
     // To the player, by way of the user's pre-rolls when it starts from the top.
     suspend fun toPlayer(item: dev.nitrate.core.model.MediaItem, fromStart: Boolean) {
         val steps = if (displayPrefs.easyMode) emptyList() else dev.nitrate.tv.ui.preroll.planPrerolls(container, context, item, displayPrefs.prerolls, fromStart)
-        if (steps.isEmpty()) nav.navigate(PlayerRoute(item.id, fromStart))
-        else { dev.nitrate.tv.ui.preroll.PrerollPlan.steps = steps; nav.navigate(PrerollRoute(item.id, fromStart)) }
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        if (steps.isEmpty()) nav.navigate(PlayerRoute(item.id, fromStart), RollingOn.inPlace)
+        else { dev.nitrate.tv.ui.preroll.PrerollPlan.steps = steps; nav.navigate(PrerollRoute(item.id, fromStart), RollingOn.inPlace) }
     }
     val gate = rememberPlaybackGate(container.plugins, container::playStartMs, container::playTurnedDown, unlock = { container.mayPlay(it) }) { item, fromStart, startMs ->
-        scope.launch {
-            // A book opens in the reader, from wherever Play was pressed.
-            if (item.kind == dev.nitrate.core.model.ItemKind.BOOK) nav.navigate(ComicRoute(item.id))
-            // A book carries on where it was left in the listening player.
-            else if (item.kind == dev.nitrate.core.model.ItemKind.AUDIOBOOK && container.listening != null) {
-                container.listening!!.play(listOf(item), startMs = if (fromStart || item.user.played) 0L else item.user.positionMs)
-                nav.navigate(NowPlayingRoute) { launchSingleTop = true }
-            }
-            // A song plays in the listening player, its album queued around it.
-            else if (item.kind == dev.nitrate.core.model.ItemKind.AUDIO && container.listening != null) {
-                val album = item.albumId?.let { runCatching { container.server.albumTracks(it) }.getOrNull() }.orEmpty()
-                listen(album.ifEmpty { listOf(item) }, album.indexOfFirst { it.id == item.id }.coerceAtLeast(0))
-            }
-            else if (startMs != null) nav.navigate(PlayerRoute(item.id, fromStart = false, startMs = startMs))
-            // After a break, the Catch up page first.
-            else if (!fromStart && container.catchUpDue(item)) nav.navigate(CatchUpRoute)
-            else toPlayer(item, fromStart)
+        // A book opens in the reader, from wherever Play was pressed.
+        if (item.kind == dev.nitrate.core.model.ItemKind.BOOK) nav.navigate(ComicRoute(item.id), RollingOn.inPlace)
+        // A book carries on where it was left in the listening player.
+        else if (item.kind == dev.nitrate.core.model.ItemKind.AUDIOBOOK && container.listening != null) {
+            container.listening!!.play(listOf(item), startMs = if (fromStart || item.user.played) 0L else item.user.positionMs)
+            nav.navigate(NowPlayingRoute) { launchSingleTop = true; RollingOn.inPlace(this) }
         }
+        // A song plays in the listening player, its album queued around it.
+        else if (item.kind == dev.nitrate.core.model.ItemKind.AUDIO && container.listening != null) {
+            val album = item.albumId?.let { runCatching { container.server.albumTracks(it) }.getOrNull() }.orEmpty()
+            listen(album.ifEmpty { listOf(item) }, album.indexOfFirst { it.id == item.id }.coerceAtLeast(0))
+        }
+        else if (startMs != null) nav.navigate(PlayerRoute(item.id, fromStart = false, startMs = startMs), RollingOn.inPlace)
+        // After a break, the Catch up page first.
+        else if (!fromStart && container.catchUpDue(item)) nav.navigate(CatchUpRoute, RollingOn.inPlace)
+        else toPlayer(item, fromStart)
     }
+    // On from one player to the next, never by way of the page underneath.
+    val rolling = remember(nav) { RollingOn(nav) }
     // The TV screens of plugins that are switched on.
     val enabledIds by container.plugins.enabledIds.collectAsState(emptySet())
     val enabledPlugins = TV_PLUGIN_UI.filter { it.pluginId in enabledIds }
@@ -738,6 +740,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             if (listening == null) LaunchedEffect(Unit) { nav.popBackStack() }
             else dev.nitrate.tv.ui.music.NowPlayingScreen(listening, container.server, onBack = { nav.popBackStack() }, bookmarkStore = container.bookmarks)
         }
+        rollingOnPage(rolling, container.playersOpen)
         composable<PlayerRoute> { entry ->
             LaunchedEffect(Unit) {
                 container.themeMusic.stop()
@@ -782,7 +785,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 subtitleIndex = route.subtitleIndex.takeIf { it != NO_TRACK },
                 describedAudio = container::prefersDescribedAudio,
                 // Up Next (episodes, a film's collection) only outside queues and "Watch from here".
-                onPlayNext = if (route.queue.isBlank() && route.clipEndMs < 0 && !route.test) { next -> nav.popBackStack(); gate.play(next, origin = container.upNextOrigin(next)) } else null,
+                onPlayNext = if (route.queue.isBlank() && route.clipEndMs < 0 && !route.test) { next -> rolling.play { gate.play(next, origin = container.upNextOrigin(next)) } } else null,
                 syncPlay = container.syncPlay.takeIf { !route.test },
                 stillWatching = container.stillWatching,
                 skipWatch = container.skipWatch,
@@ -853,25 +856,25 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     if (companion?.features?.contains("together") == true) dev.nitrate.tv.ui.together.WatchInvitePrompt(container)
     // Watch parties: what the Companion sends as it happens; in the player only a quiet note, never taking focus.
     if (companion?.features?.contains("party") == true) {
-        val inPlayer = nav.currentBackStackEntryAsState().value?.destination?.hasRoute(PlayerRoute::class) == true
+        val inPlayer = nav.currentBackStackEntryAsState().value?.destination?.isPlayer() == true
         // Starting the party from inside a player: it closes (its place kept) for the party's part.
-        dev.nitrate.tv.ui.partners.WatchPartyPrompt(container, inPlayer, displayPrefs.easyMode) { item -> if (inPlayer) nav.popBackStack(); gate.play(item) }
+        dev.nitrate.tv.ui.partners.WatchPartyPrompt(container, inPlayer, displayPrefs.easyMode) { item -> rolling.play { gate.play(item) } }
     }
     // Group Watch Sessions someone in a group started ("Tommy started a Group Watch Session · Join"); in the player only a quiet note.
     if (companion?.features?.contains(dev.nitrate.core.partners.GroupWatchSession.FEATURE) == true) {
-        val inPlayer = nav.currentBackStackEntryAsState().value?.destination?.hasRoute(PlayerRoute::class) == true
+        val inPlayer = nav.currentBackStackEntryAsState().value?.destination?.isPlayer() == true
         dev.nitrate.tv.ui.partners.SessionJoinPrompt(container, inPlayer, displayPrefs.easyMode)
         // Asks to watch together: over the player too, taking focus; "Start it" hosts it here (in place of a player open).
-        dev.nitrate.tv.ui.partners.WatchAskPrompt(container) { item -> if (inPlayer) nav.popBackStack(); gate.play(item) }
+        dev.nitrate.tv.ui.partners.WatchAskPrompt(container) { item -> rolling.play { gate.play(item) } }
     }
     // Schedule changes someone in a group asked for (Yes/No), and how they went; never over the player.
     if (companion?.features?.contains("partners") == true) {
-        val inPlayer = nav.currentBackStackEntryAsState().value?.destination?.hasRoute(PlayerRoute::class) == true
+        val inPlayer = nav.currentBackStackEntryAsState().value?.destination?.isPlayer() == true
         dev.nitrate.tv.ui.partners.ScheduleChangePrompt(container, inPlayer)
     }
     // "Also count it for Suzy, where it's next too?": once the player has closed (it never interrupts one).
     run {
-        val inPlayer = nav.currentBackStackEntryAsState().value?.destination?.hasRoute(PlayerRoute::class) == true
+        val inPlayer = nav.currentBackStackEntryAsState().value?.destination?.isPlayer() == true
         if (!inPlayer) dev.nitrate.tv.ui.partners.CountingPrompt(container)
     }
     LaunchedEffect(Unit) { container.updater.checkIfDue() }
@@ -928,7 +931,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         userId?.let { id -> container.displaySettings.prefs(id).map { it.tvAmbientMinutes } } ?: kotlinx.coroutines.flow.flowOf(0)
     }.collectAsState(0)
     var ambient by remember { mutableStateOf<List<dev.nitrate.core.ambient.AmbientSlide>?>(null) }
-    val watching = currentEntry?.destination?.let { it.hasRoute(PlayerRoute::class) || it.hasRoute(CatchUpRoute::class) } == true
+    val watching = currentEntry?.destination?.let { it.isPlayer() || it.hasRoute(CatchUpRoute::class) } == true
     val signedInNow = currentEntry != null && nav.currentBackStack.value.any { it.destination.hasRoute(HomeRoute::class) }
     // Leaving the app closes the screensaver, so coming back never finds it on (it used to come on
     // while the app was in the background and still be showing on return).
@@ -963,7 +966,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         homeChannels.schedule()
         homeChannels.refreshSoon()
     }
-    val leftPlayer = currentEntry?.destination?.hasRoute(PlayerRoute::class) == false
+    val leftPlayer = currentEntry?.destination?.isPlayer() == false
     LaunchedEffect(leftPlayer) { if (leftPlayer) homeChannels.refreshSoon() }
     // On the way out to the home screen: what was marked, locked or set to hide spoilers in the meantime.
     LaunchedEffect(appVisible) { if (!appVisible) homeChannels.refreshSoon() }
@@ -972,9 +975,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         container.groupSessions.openRequests.collect { open ->
             val item = runCatching { container.server.getItem(open.itemId) }.getOrNull() ?: return@collect
             // Joined from inside a player: it closes (its place kept) for the session's part.
-            if (nav.currentBackStackEntry?.destination?.hasRoute(PlayerRoute::class) == true) nav.popBackStack()
             val groupId = container.groupSessions.current.value?.groupId
-            gate.play(item.copy(watchGroupId = groupId ?: item.watchGroupId), startMs = open.startMs, origin = groupId?.let { dev.nitrate.core.partners.PlayOrigin.GroupCard(it) })
+            rolling.play { gate.play(item.copy(watchGroupId = groupId ?: item.watchGroupId), startMs = open.startMs, origin = groupId?.let { dev.nitrate.core.partners.PlayOrigin.GroupCard(it) }) }
         }
     }
     // SyncPlay, kept for compatibility (an older app's group this TV joined): it started something while no player was open.
@@ -1096,8 +1098,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 message = context.getString(R.string.nitrate_nav_host_session_failed) to (error ?: "")
             } else {
                 // In place of a player already open (Back doesn't return to it).
-                if (nav.currentBackStackEntry?.destination?.hasRoute(PlayerRoute::class) == true) nav.popBackStack()
-                gate.play(item.copy(watchGroupId = ask.groupId))
+                rolling.play { gate.play(item.copy(watchGroupId = ask.groupId)) }
             }
         }
     }

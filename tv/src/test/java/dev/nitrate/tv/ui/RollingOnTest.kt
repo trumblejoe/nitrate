@@ -1,0 +1,88 @@
+package dev.nitrate.tv.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** From one episode to the next, the page the player was opened from never shows in between. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = android.app.Application::class)
+class RollingOnTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private lateinit var nav: NavHostController
+    private lateinit var rolling: RollingOn
+    private var homeDrawn = 0
+    private val checks = CompletableDeferred<Boolean>()
+    private val open = MutableStateFlow(0)
+
+    /** Home, an episode playing on it, and the next one's checks under way. */
+    private fun rollOn() {
+        compose.setContent {
+            nav = rememberNavController()
+            rolling = RollingOn(nav)
+            NavHost(nav, startDestination = HomeRoute) {
+                composable<HomeRoute> { SideEffect { homeDrawn++ } }
+                rollingOnPage(rolling, open)
+                composable<PlayerRoute> { }
+            }
+        }
+        compose.runOnIdle { nav.navigate(PlayerRoute("one")) }
+        compose.waitForIdle()
+        homeDrawn = 0
+        compose.runOnIdle {
+            rolling.play { CoroutineScope(Dispatchers.Main).launch { if (checks.await()) nav.navigate(PlayerRoute("two"), RollingOn.inPlace) } }
+        }
+        compose.waitForIdle()
+        assertTrue(nav.currentBackStackEntry!!.destination.hasRoute(RollingOnRoute::class))
+        assertEquals("counted as a player", 1, open.value)
+        assertEquals("Home stays covered while the next one is checked", 0, homeDrawn)
+    }
+
+    private fun atHome() {
+        compose.waitForIdle()
+        assertTrue(nav.currentBackStackEntry!!.destination.hasRoute(HomeRoute::class))
+    }
+
+    @Test fun nextEpisodeOpensWithoutHome() {
+        rollOn()
+        compose.runOnIdle { checks.complete(true) }
+        compose.waitForIdle()
+        assertEquals("two", nav.currentBackStackEntry!!.toRoute<PlayerRoute>().itemId)
+        assertEquals(0, homeDrawn)
+        assertEquals(0, open.value)
+        // Back from it leads home, not to the dark page.
+        compose.runOnIdle { nav.popBackStack() }
+        atHome()
+    }
+
+    @Test fun turnedDownGoesHome() {
+        rollOn()
+        compose.runOnIdle { checks.complete(false) }
+        atHome()
+    }
+
+    @Test fun backGivesItUp() {
+        rollOn()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.runOnIdle { checks.complete(true) }
+        atHome()
+    }
+}
