@@ -39,7 +39,7 @@ class PhonePlayer(private val touch: Touch, private val door: Door) {
     /** Leaves it paused, the controls up. */
     fun pausesAndSkips(): String {
         press(PAUSE)
-        expect("Pause didn't pause") { !now().playing && touch.exactly(PLAY) }
+        expect("Pause didn't pause") { now().paused && touch.exactly(PLAY) }
         val from = now().at
         Thread.sleep(1_500)
         if (now().let { it.playing || it.at != from }) error("It played on while paused")

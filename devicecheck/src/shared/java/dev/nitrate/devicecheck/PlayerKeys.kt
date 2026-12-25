@@ -24,7 +24,7 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
             expect("The controls didn't hide by themselves while playing", 12_000) { !controlsUp() }
             remote.ok()
             expect("OK didn't bring the controls back") { controlsUp() }
-            if (!now().playing) error("The OK that brings the controls back also paused")
+            if (now().paused) error("The OK that brings the controls back also paused")
             // Not looked for again: on a slow emulator they may have hidden by themselves by now, and the next key brings them back.
         } else {
             expect("The controls aren't showing") { controlsUp() }
@@ -48,16 +48,16 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
      */
     private fun okOn(words: String, what: String, worked: () -> Boolean) {
         repeat(3) { attempt ->
-            val playing = now().playing
+            val paused = now().paused
             button(words)
             remote.ok()
             if (remote.waitFor(5_000, worked)) return
-            if (!playing || remote.gap < CONTROLS_HIDE_MS || attempt == 2) error("$what (focus is on \"${remote.focus(0) ?: "nothing"}\")")
+            if (paused || remote.gap < CONTROLS_HIDE_MS || attempt == 2) error("$what (focus is on \"${remote.focus(0) ?: "nothing"}\")")
         }
     }
 
     private fun pause() {
-        okOn(ScreenWords.pause, "OK on Pause didn't pause") { !now().playing }
+        okOn(ScreenWords.pause, "OK on Pause didn't pause") { now().paused }
         expect("Focus didn't stay on the button once paused") { remote.focus(0) == ScreenWords.play }
         val at = now().at
         Thread.sleep(1_500)

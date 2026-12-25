@@ -29,7 +29,7 @@ Each app has a small content provider, `DeviceCheckDoor` (`content://<app id>.de
 - `about`: the version, and whether anyone is signed in.
 - `titles`: a film, a show, its season and its first episode in watch order, the libraries, and one title for each kind of file (core `CheckTitles`).
 - `play?id=` (TV): the playback overview's test play (half a minute, with a jump ahead). It is never reported to the server, so watched marks, resume points and watch groups stay as they are.
-- `player`: the player on screen now: the title, playing or paused, the position, and the chosen audio and subtitle tracks.
+- `player`: the player on screen now: the title, whether it is playing, whether it was paused (waiting for data is neither), the position, and the chosen audio and subtitle tracks.
 - `played?id=` (TV): the player's log, and the result.
 
 ## What is checked
@@ -49,7 +49,7 @@ On the emulator only, the TV's home screen must have titles from Nitrate (the Pl
 
 ## The phone app
 
-`PhoneChecks`, on a Pixel 6 emulator in the same workflow (job `phone`, results in the `phone-results` artifact), each night main has changed. It plays for real, so it is never run on anyone's own phone or server. A crash or "not responding" fails the check it happened in, and a frame of 0.7 s or more while moving is a warning, as on the TV.
+`PhoneChecks`, on a Pixel 6 emulator in the same workflow (job `phone`, results in the `phone-results` artifact), each night main has changed. It plays for real, so it is never run on anyone's own phone or server. A crash or "not responding" fails the check it happened in, and a frame of 0.7 s or more while moving is a warning, as on the TV. If the emulator itself dies partway, the artifact says what happened around it: `logcat.txt` (written as it goes), `machine.txt` (memory and the largest processes every 10 seconds) and `kernel.txt` (whether Linux killed it or it crashed).
 
 - Nitrate opens, and reaches Home through the real sign-in page and setup.
 - Home, moved down and back up, then held sideways and upright again.

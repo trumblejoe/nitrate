@@ -88,6 +88,8 @@ abstract class CheckDoor(private val version: String) : ContentProvider() {
         val session = container.remote.active as? PlaybackSession
         val now = session?.nowPlaying() ?: return@withContext JSONObject().put("open", session != null)
         JSONObject().put("open", true).put("id", now.item.id).put("name", now.item.name).put("playing", now.playing)
+            // Paused by someone, unlike a moment's wait for data, when it isn't playing either.
+            .put("paused", !session.player.playWhenReady)
             .put("positionMs", now.positionMs).put("durationMs", now.durationMs).apply {
                 session.plan.value?.let { put("audio", it.audioIndex ?: -1).put("subtitle", it.subtitleIndex) }
             }
