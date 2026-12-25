@@ -63,6 +63,24 @@ class PlaylistsServer(private val base: FakeServer = FakeServer()) : MediaServer
         )
     }
 
+    /** Will's group watches the series at its own pace (three in) and on its broadcast schedule (one in), and the films it shares with another playlist apart. */
+    fun groupOnBothWays() {
+        val will = listOf(dev.nitrate.core.writing.UserRef("will", "Will"))
+        val titles = listOf(
+            dev.nitrate.core.partners.GroupTitle("reel-all", "Night Reel Complete"), dev.nitrate.core.partners.GroupTitle("reel-all", "Night Reel Complete", broadcastYear = thisYear),
+            dev.nitrate.core.partners.GroupTitle("reel-films", "Night Reel Essentials"),
+        )
+        val schedule = dev.nitrate.core.partners.GroupSchedule().broadcasting("reel-all", thisYear)
+        base.partnerInfo = dev.nitrate.core.partners.PartnersInfo(
+            groups = listOf("g1~reel-all" to 3, "g1~reel-all~broadcast" to 1, "g1~reel-films" to 0).mapIndexed { i, (id, seen) ->
+                dev.nitrate.core.partners.WatchGroup(
+                    id, titles[i].id, titles[i].name, will, 0, schedule, ownRecord = (1..seen).map { "reel$it" }.toSet(), titleList = listOf(titles[i]), groupTitles = titles,
+                )
+            },
+            incoming = emptyList(), outgoing = emptyList(),
+        )
+    }
+
     /** Marks made in groups, as asked. */
     val marked get() = base.groupMarks.toList()
 

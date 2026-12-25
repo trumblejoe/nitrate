@@ -335,13 +335,36 @@ object TogetherRow {
      * group carries just the people mark ([Viewing.withAGroup]), never "Level" or "Behind".
      */
     fun cardLine(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>, inTogetherRow: Boolean): Standing? =
-        if (item.watchGroupId != null || inTogetherRow && (isStart(item) || inviteFor(item, info) != null)) line(item, info, standings) else null
+        if (item.watchGroupId != null || onSchedule(item) || inTogetherRow && (isStart(item) || inviteFor(item, info) != null)) line(item, info, standings) else null
 
     /**
      * The line under a card: the start card's hint, an invite ("Sam invites you"), else where the
      * user stands in the shared show ([WatchPartners.standing]).
      */
     fun line(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Standing? {
+        val st = standingOf(item, info, standings) ?: return null
+        val which = which(item, info, standings) ?: return st
+        return st.copy(short = listOf(st.short, which).joined(), partners = listOf(st.partners, which).joined())
+    }
+
+    /** Whether [item] is a playlist's card for its broadcast schedule: it says so, the user's own pace having a card of its own. */
+    fun onSchedule(item: MediaItem): Boolean = item.playlistCard && item.playlistId?.let(dev.nitrate.core.playlists.PlaylistRuns::isBroadcast) == true
+
+    /** What tells a group's card from its others: its broadcast schedule, or the title, where another of the group's titles holds the same part. */
+    private fun which(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Words? {
+        val g = info?.group(item.watchGroupId ?: return null) ?: return null
+        val title = g.titles.firstOrNull() ?: return null
+        val several = g.allTitles.any { it.id != title.id && item.id in standings[it.id]?.order.orEmpty() }
+        return when {
+            several && g.besideOwnPace -> words("partners_on_broadcast", title.name)
+            several -> Words.plain(title.name)
+            g.besideOwnPace -> dev.nitrate.core.playlists.BroadcastWords.runSchedule
+            else -> null
+        }
+    }
+
+    private fun standingOf(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Standing? {
+        if (onSchedule(item)) return Standing(dev.nitrate.core.playlists.BroadcastWords.runSchedule, dev.nitrate.core.playlists.BroadcastWords.runSchedule, catchUp = false)
         if (isStart(item)) return Standing(
             words("partners_start_short"), words("partners_start_long"), catchUp = false, word = words("partners_start_word"), partners = words("partners_start_partners"),
         )

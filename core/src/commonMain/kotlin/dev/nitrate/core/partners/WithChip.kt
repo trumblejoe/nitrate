@@ -37,7 +37,7 @@ data class WithChip(
     /** The names of who's in the room besides the user (by the room's group's members). */
     val roomNames: List<String> get() {
         val r = room ?: return emptyList()
-        val members = groups.firstOrNull { it.id == r.groupId }?.others.orEmpty()
+        val members = groups.firstOrNull { GroupIds.same(it.id, r.groupId) }?.others.orEmpty()
         return r.present.mapNotNull { id -> members.firstOrNull { it.id == id }?.name }
     }
 
@@ -134,7 +134,7 @@ data class WithChip(
             val groups = context.titleId?.let { info?.on(it) }.orEmpty()
             val chip = WithChip(
                 context, groups, inSession = inIt != null, session = others,
-                room = room?.takeIf { r -> groups.any { it.id == r.groupId } && r.present.isNotEmpty() }, startedByMe = inIt?.startedByMe == true,
+                room = room?.takeIf { r -> groups.any { GroupIds.same(it.id, r.groupId) } && r.present.isNotEmpty() }, startedByMe = inIt?.startedByMe == true,
             )
             return chip.takeIf { it.shown }
         }

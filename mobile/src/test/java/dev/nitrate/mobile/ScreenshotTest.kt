@@ -1921,14 +1921,15 @@ class ScreenshotTest {
         }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "booth-timeline") }
     }
     /** Night Reel Complete, on its broadcast schedule for the user where it's [followed], its first title [startedDaysAgo] days ago. */
-    private fun schedulePage(name: String, startedDaysAgo: Int = 1, watched: String? = null, followed: Boolean = true, page: String = "reel-all", act: (AppContainer) -> Unit) {
+    private fun schedulePage(name: String, startedDaysAgo: Int = 1, watched: String? = null, followed: Boolean = true, own: String? = null, page: String = "reel-all", act: (AppContainer) -> Unit) {
         lateinit var kept: AppContainer
         val server = dev.nitrate.testing.PlaylistsServer().apply { if (followed) starts = startedDaysAgo }
         shoot("phone-schedule-$name", server = server, setup = { c ->
             kept = c
             c.refreshCompanionForTests()
+            if (own != null) c.playlists.markUpTo("reel-all", own, true)
             if (followed) c.playlists.follow("reel-all", server.thisYear)
-            if (watched != null) c.playlists.markUpTo("reel-all", watched, true)
+            if (watched != null) c.playlists.markUpTo(dev.nitrate.core.playlists.PlaylistRuns.broadcast("reel-all"), watched, true)
         }, act = { act(kept) }) { dev.nitrate.mobile.ui.PlaylistScreen(it, page) }
     }
     /** On its broadcast schedule: titles waiting are Continue's, with how many, and joining late can start from what's on now. */
@@ -1954,8 +1955,23 @@ class ScreenshotTest {
         compose.onAllNodesWithText("Save").onFirst().performClick(); settle(1_000)
         val today = java.time.LocalDate.now()
         val expected = if (today > java.time.LocalDate.of(today.year, 3, 8)) today.year + 1 else today.year
-        check(c.playlists.startYearOf("reel-all") == expected) { "followed from ${c.playlists.startYearOf("reel-all")}" }
+        check(c.playlists.followedFrom("reel-all") == expected) { "followed from ${c.playlists.followedFrom("reel-all")}" }
         check(saysAny("Premieres")) { "the page says when" }
+    }
+    /** Both ways at once: the page's switch goes between them, each with its own progress. */
+    @Test fun scheduleBesideOwnPace() = schedulePage("beside", startedDaysAgo = 14, own = "reel5") {
+        check(saysAny("Broadcast schedule") && saysAny("3 to catch up on") && !saysAny("5 of 10 watched")) { "the schedule, begun fresh" }
+        compose.onAllNodesWithText("Broadcast schedule", substring = true).onFirst().performClick(); settle(1_200)
+        check(saysAny("Your own pace") && saysAny("5 of 10 watched") && !saysAny("to catch up on")) { "the user's own pace, as it was" }
+    }
+    /** Starting it with something watched already: begun fresh unless that's carried over. */
+    @Test fun scheduleCarriedOver() = schedulePage("carry", followed = false, own = "reel3") {
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performClick(); settle(600)
+        compose.onAllNodesWithText("Follow the broadcast schedule").onFirst().performClick(); settle(800)
+        compose.onAllNodesWithText("Follow the broadcast schedule").onFirst().performClick(); settle(1_500)
+        compose.onAllNodesWithText("Carry over what has been watched").onFirst().performClick(); settle(300)
+        compose.onAllNodesWithText("Save").onFirst().performClick(); settle(1_200)
+        check(saysAny("Broadcast schedule") && saysAny("3 of 10 watched")) { "on the schedule, from there" }
     }
     /** One in story order has no broadcast schedule to follow: said so, and nothing to press. */
     @Test fun scheduleRefused() = schedulePage("refused", followed = false, page = "booth-timeline") {
@@ -1963,6 +1979,22 @@ class ScreenshotTest {
         compose.onAllNodesWithText("Follow the broadcast schedule").onFirst().performClick(); settle(800)
         compose.onAllNodesWithText("Follow the broadcast schedule").onFirst().performClick(); settle(1_500)
         check(saysAny("This is not in release order")) { "why not" }
+    }
+    /** A group's playlist both ways: the page's pill chooses between them, each with its own progress. */
+    @Test fun scheduleBesideAGroupsOwnPace() {
+        val server = dev.nitrate.testing.PlaylistsServer().apply { starts = 14; groupOnBothWays() }
+        shoot("phone-schedule-group-beside", server = server, setup = { c -> c.refreshCompanionForTests(); c.refreshPartners(); c.playlists.loadSchedules() }, act = {
+            listOf("Will (broadcast schedule)", "1 of 10 watched", "2 to catch up on").forEach { w -> check(saysAny(w)) { "on the schedule: $w" } }
+            compose.onAllNodesWithText("Will (broadcast schedule)", substring = true).onFirst().performClick(); settle(600)
+        }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "reel-all", group = "g1~reel-all~broadcast") }
+        compose.onAllNodesWithText("Will").onFirst().performClick(); settle(1_200)
+        check(saysAny("3 of 10 watched") && !saysAny("to catch up on")) { "at the group's own pace" }
+    }
+    /** The group's page has a title once for each way, and progress of its own in each. */
+    @Test fun groupPageOfSeveralTitles() {
+        val server = dev.nitrate.testing.PlaylistsServer().apply { starts = 14; groupOnBothWays() }
+        shoot("phone-group-page-titles", server = server, setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }) { dev.nitrate.mobile.ui.GroupScreen(it, "g1~reel-films") }
+        check(saysAny("Night Reel Complete (broadcast schedule)") && saysAny("Night Reel Essentials")) { "its titles" }
     }
     /** On a group's page, the schedule is the group's to agree: proposed, never the user's own. */
     @Test fun scheduleProposedToAGroup() {

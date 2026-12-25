@@ -94,7 +94,7 @@ class BroadcastScheduleTest {
     private val sam = UserRef("u2", "Sam")
     private fun group(id: String, schedule: GroupSchedule, watched: Set<String>, title: GroupTitle) =
         WatchGroup(id, "p", "p", listOf(sam), 0, schedule, ownRecord = watched, titleList = listOf(title))
-    private val following = group("g-dates", GroupSchedule().broadcasting("p", 2027), setOf("show-s1e1"), GroupTitle("p", "p", "show-s1e3", opensOn = day("2027-03-22")))
+    private val following = group("g-dates", GroupSchedule().broadcasting("p", 2027), setOf("show-s1e1"), GroupTitle("p", "p", "show-s1e3", opensOn = day("2027-03-22"), broadcastYear = 2027))
     private val ownPace = group("g-own", GroupSchedule(), setOf("show-s1e1", "show-s1e2"), GroupTitle("p", "p"))
     private val groups = listOf(following, ownPace)
     private val info = PartnersInfo(groups, emptyList(), emptyList())

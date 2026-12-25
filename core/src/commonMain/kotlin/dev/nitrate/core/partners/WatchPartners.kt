@@ -1154,7 +1154,7 @@ class WatchPartnersPlugin : PlaybackGuard {
             val room = roomOn(host, title)
             val verdicts = asking.filter { it.asksAbout(title, card) }.mapNotNull { g ->
                 // With someone from the group, in a live session or the same room (or a session started for it): that's watching together.
-                val withThem = g.others.any { it.name.lowercase() in present || (room?.groupId == g.id && it.id in room.present) } ||
+                val withThem = g.others.any { it.name.lowercase() in present || (GroupIds.same(room?.groupId, g.id) && it.id in room!!.present) } ||
                     (session != null && liveFor.value[key(host, "live:${g.wholeId}")] == session)
                 verdict(g, item, order, card, mine, withThem)
             }

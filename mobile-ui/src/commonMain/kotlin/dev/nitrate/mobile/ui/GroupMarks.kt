@@ -145,11 +145,14 @@ fun ViewingPill(actions: AppActions, item: MediaItem) {
 @Composable
 fun ViewingChoice(groups: List<dev.nitrate.core.partners.WatchGroup>, current: dev.nitrate.core.partners.WatchGroup?, onPick: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val viewingLabel = stringResource(Res.string.group_marks_viewing, (current?.let { dev.nitrate.core.partners.Viewing.group(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL).text())
+    // The same people for two titles holding this one: each says which title.
+    val named = dev.nitrate.core.partners.Viewing.names(groups)
+    val name = (current?.let { named.getOrNull(groups.indexOf(it)) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL).text()
+    val viewingLabel = stringResource(Res.string.group_marks_viewing, if (current != null) dev.nitrate.core.words.words("partners_viewing_group_named", name).text() else name)
     androidx.compose.foundation.layout.Box {
         androidx.compose.material3.AssistChip(
             onClick = { if (groups.size == 1) onPick(if (current == null) groups[0].id else null) else open = true },
-            label = { Text((current?.let { dev.nitrate.core.partners.Viewing.name(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL).text() + "  ▾") },
+            label = { Text(name + "  ▾") },
             leadingIcon = { Icon(if (current != null) NitrateIcons.Group else androidx.compose.material.icons.Icons.Default.Check, null, Modifier.size(18.dp)) },
             modifier = Modifier.semantics { contentDescription = viewingLabel },
         )
@@ -159,9 +162,9 @@ fun ViewingChoice(groups: List<dev.nitrate.core.partners.WatchGroup>, current: d
                 leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.Check, null) },
                 onClick = { open = false; if (current != null) onPick(null) },
             )
-            groups.forEach { g ->
+            groups.forEachIndexed { i, g ->
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(dev.nitrate.core.partners.Viewing.name(g).text()) },
+                    text = { Text(named[i].text()) },
                     leadingIcon = { Icon(NitrateIcons.Group, null) },
                     onClick = { open = false; if (g.id != current?.id) onPick(g.id) },
                 )

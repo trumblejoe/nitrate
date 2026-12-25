@@ -417,7 +417,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     val partnersInfo by rowActions.container.partners.collectAsState()
     val standings by rowActions.container.groupStandings.collectAsState()
     // A group's card in another row (half-watched with the group, Watching together hidden) says so too.
-    fun line(item: dev.nitrate.core.model.MediaItem) = if ((cards == null || !cards.shares(item)) && item.watchGroupId == null) null else dev.nitrate.core.partners.TogetherRow.line(item, partnersInfo, standings)?.short
+    fun line(item: dev.nitrate.core.model.MediaItem) = if ((cards == null || !cards.shares(item)) && item.watchGroupId == null && !dev.nitrate.core.partners.TogetherRow.onSchedule(item)) null else dev.nitrate.core.partners.TogetherRow.line(item, partnersInfo, standings)?.short
     // Retired styles show as what replaced them (Showcase as Artwork, Full Showcase with the cards hidden).
     val display = shownAs.normalized()
     // Poster and Artwork rows: the next cards' pictures load before they scroll in (the other styles do their own).

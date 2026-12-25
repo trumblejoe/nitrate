@@ -3008,7 +3008,7 @@ class TvScreenshotTest {
             press("down"); settle(300)
             press("ok"); settle(800)
             press("ok"); settle(300)
-            check(opened?.startsWith("reel-all reel") == true) { "a day's line opens the playlist there: $opened; focused: ${focusedNodes()}" }
+            check(opened?.startsWith("reel-all~broadcast reel") == true) { "a day's line opens the playlist there: $opened; focused: ${focusedNodes()}" }
         }) { c -> dev.nitrate.tv.ui.home.ComingUpScreen(c, onOpenShow = {}, onOpenGroup = { _, _ -> }, onOpenPlaylist = { id, at -> opened = "$id $at" }) }
     }
 
@@ -6833,13 +6833,14 @@ class TvScreenshotTest {
     /** Presses a round button by the name it's read out as. */
     private fun chooseIcon(name: String) = compose.onNode(androidx.compose.ui.test.hasClickAction() and (androidx.compose.ui.test.hasContentDescription(name) or androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription(name)))).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
     /** Night Reel Complete, on its broadcast schedule for the user where it's [followed], its first title [startedDaysAgo] days ago. */
-    private fun schedulePage(name: String, startedDaysAgo: Int = 1, watched: String? = null, followed: Boolean = true, server: dev.nitrate.testing.PlaylistsServer = dev.nitrate.testing.PlaylistsServer(), act: (AppContainer) -> Unit) {
+    private fun schedulePage(name: String, startedDaysAgo: Int = 1, watched: String? = null, followed: Boolean = true, own: String? = null, server: dev.nitrate.testing.PlaylistsServer = dev.nitrate.testing.PlaylistsServer(), act: (AppContainer) -> Unit) {
         lateinit var kept: AppContainer
         shoot("tv-schedule-$name", server = server.apply { if (followed) starts = startedDaysAgo }, settleMs = 2_000, setup = { c ->
             kept = c
             c.refreshCompanionForTests()
+            if (own != null) c.playlists.markUpTo("reel-all", own, true)
             if (followed) c.playlists.follow("reel-all", server.thisYear)
-            if (watched != null) c.playlists.markUpTo("reel-all", watched, true)
+            if (watched != null) c.playlists.markUpTo(dev.nitrate.core.playlists.PlaylistRuns.broadcast("reel-all"), watched, true)
         }, act = { act(kept) }) { c ->
             WithMenu(c) { dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "reel-all", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists) }
         }
@@ -6861,7 +6862,7 @@ class TvScreenshotTest {
         check(focusedHasText("Follow the broadcast schedule")) { "the choice made has focus: ${focusedNodes()}" }
         choose("Watch at your own pace"); settle(300)
         choose("Save"); settle(1_000)
-        check(c.playlists.startYearOf("reel-all") == null && shows("Continue") && !shows("Next: ") && shows("1 of 10 watched")) { "their own pace, from where they were" }
+        check(c.playlists.followedFrom("reel-all") == null && shows("Continue") && !shows("Next: ") && shows("1 of 10 watched")) { "their own pace, from where they were" }
     }
     /** From a playlist's More: its dates from a year chosen, saved for the user alone. */
     @Test fun scheduleFollowed() = schedulePage("follow", followed = false) { c ->
@@ -6873,9 +6874,27 @@ class TvScreenshotTest {
         followedIn = c
     }.also {
         choose("Save"); settle(1_000)
-        check(followedIn!!.playlists.startYearOf("reel-all") != null) { "followed" }
+        check(followedIn!!.playlists.followedFrom("reel-all") != null) { "followed" }
     }
     private var followedIn: AppContainer? = null
+    /** Both ways at once: the page's switch goes between them, each with its own progress. */
+    @Test fun scheduleBesideOwnPace() = schedulePage("beside", startedDaysAgo = 14, own = "reel5") {
+        check(shows("Broadcast schedule") && shows("3 to catch up on") && !shows("5 of 10 watched")) { "the schedule, begun fresh" }
+        choose("Broadcast schedule"); settle(1_200)
+        check(shows("Your own pace") && shows("5 of 10 watched") && !shows("to catch up on")) { "the user's own pace, as it was" }
+    }
+    /** Starting it with something watched already: begun fresh unless that's carried over. */
+    @Test fun scheduleCarriedOver() = schedulePage("carry", followed = false, own = "reel3") { c ->
+        chooseIcon("More"); settle(600)
+        choose("Follow the broadcast schedule"); settle(600)
+        choose("Follow the broadcast schedule"); settle(1_500)
+        check(shows("Begin fresh")) { "asked which" }
+        choose("Carry over what has been watched"); settle(300)
+        followedIn = c
+    }.also {
+        choose("Save"); settle(1_200)
+        check(followedIn!!.playlists.followedFrom("reel-all") != null && shows("Broadcast schedule") && shows("3 of 10 watched")) { "on the schedule, from there" }
+    }
     /** A group's schedule: each title can follow its broadcast schedule, from a year of the group's own. */
     @Test fun scheduleOfAGroup() = shoot("tv-schedule-group", settleMs = 1_500, server = dev.nitrate.testing.PlaylistsServer(), setup = { c -> c.refreshCompanionForTests() }, act = {
         choose("Night Reel Complete"); settle(1_200)
@@ -6885,6 +6904,27 @@ class TvScreenshotTest {
         WithMenu(c) { dev.nitrate.tv.ui.partners.GroupSetupDialog(c, dev.nitrate.core.partners.GroupSetup(step = dev.nitrate.core.partners.GroupSetup.Step.PACE)
             .toggle(MediaItem("reel-all", "Night Reel Complete", ItemKind.PLAYLIST)).toggle(MediaItem("booth-timeline", "Booth in story order", ItemKind.PLAYLIST))) {} }
     }
+    /** A group's playlist both ways: the page's pill chooses between them, and each has its own progress. */
+    @Test fun scheduleBesideAGroupsOwnPace() = shoot("tv-schedule-group-beside", settleMs = 2_000, server = dev.nitrate.testing.PlaylistsServer().apply { starts = 14; groupOnBothWays() },
+        setup = { c -> c.refreshCompanionForTests(); c.refreshPartners(); c.playlists.loadSchedules() }, act = {
+            listOf("Will (broadcast schedule)", "1 of 10 watched", "2 to catch up on").forEach { w -> check(shows(w)) { "on the schedule: $w" } }
+            chooseIcon("Will (broadcast schedule)  ▾"); settle(600)
+            check(shows("Individual")) { "the choices" }
+        }) { c ->
+        var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>("g1~reel-all~broadcast") }
+        WithMenu(c) { dev.nitrate.tv.ui.partners.ProvideGroupMarks(c, on, onSwitch = { on = it }, onOpenGroup = { _, _ -> }) {
+            dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "reel-all", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists)
+        } }
+    }
+    /** The group's page has a title once for each way, and progress of its own in each. */
+    @Test fun groupPageOfSeveralTitles() = shoot("tv-group-page-titles", settleMs = 1_500, server = dev.nitrate.testing.PlaylistsServer().apply { starts = 14; groupOnBothWays() },
+        setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }, act = {
+            compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("titles")
+            settle(300)
+            listOf("Night Reel Complete", "Night Reel Complete (broadcast schedule)", "Night Reel Essentials").forEach { w ->
+                check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription(w)).fetchSemanticsNodes().isNotEmpty()) { "its title $w" }
+            }
+        }) { c -> dev.nitrate.tv.ui.partners.GroupScreen(c, "g1~reel-films", null, onPlay = {}) { _, _ -> } }
     private fun groupBreak(name: String, finish: dev.nitrate.core.partners.GroupFinish, act: (dev.nitrate.testing.PlaylistsServer) -> Unit) {
         val server = dev.nitrate.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10"); groupOn("booth-timeline", listOf("saga12", "saga11", "saga10"), finish) }
         shoot("tv-playlist-group-break$name", server = server, settleMs = 2_000, setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }, act = { act(server) }) { c ->

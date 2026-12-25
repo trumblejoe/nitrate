@@ -124,6 +124,8 @@ fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier) {
 /** The pill itself: Individual, or [current] of [groups]. OK flips with one group, lists them with several ([onPick]: a group's id, null for Individual). */
 @Composable
 fun ViewingChoice(groups: List<WatchGroup>, current: WatchGroup?, onPick: (String?) -> Unit) {
+    // The same people for two titles holding this one: each says which title.
+    val named = dev.nitrate.core.partners.Viewing.names(groups)
     var choosing by remember { mutableStateOf(false) }
     dev.nitrate.tv.ui.theme.OutlinedButton(
         onClick = { if (groups.size == 1) onPick(if (current == null) groups[0].id else null) else choosing = true },
@@ -131,7 +133,7 @@ fun ViewingChoice(groups: List<WatchGroup>, current: WatchGroup?, onPick: (Strin
     ) {
         if (current != null) androidx.tv.material3.Icon(GroupIcon, null, Modifier.padding(end = 6.dp).size(18.dp))
         else androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.Check, null, Modifier.padding(end = 6.dp).size(18.dp))
-        Text((current?.let { dev.nitrate.core.partners.Viewing.name(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL).text() + "  ▾")
+        Text((current?.let { named.getOrNull(groups.indexOf(it)) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL).text() + "  ▾")
     }
     if (choosing) dev.nitrate.tv.ui.lists.TvDialog({ choosing = false }, width = 520) {
         val first = remember { FocusRequester() }
@@ -142,10 +144,10 @@ fun ViewingChoice(groups: List<WatchGroup>, current: WatchGroup?, onPick: (Strin
                 androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.Check, null, Modifier.padding(end = 8.dp).size(18.dp))
                 Text(dev.nitrate.core.partners.Viewing.INDIVIDUAL.text().let { if (current == null) stringResource(R.string.group_marks_viewing_now, it) else it })
             }
-            groups.forEach { g ->
+            groups.forEachIndexed { i, g ->
                 OutlinedButton(onClick = { pick(g.id) }) {
                     androidx.tv.material3.Icon(GroupIcon, null, Modifier.padding(end = 8.dp).size(18.dp))
-                    Text(dev.nitrate.core.partners.Viewing.name(g).text().let { if (g.id == current?.id) stringResource(R.string.group_marks_viewing_now, it) else it })
+                    Text(named[i].text().let { if (g.id == current?.id) stringResource(R.string.group_marks_viewing_now, it) else it })
                 }
             }
         }

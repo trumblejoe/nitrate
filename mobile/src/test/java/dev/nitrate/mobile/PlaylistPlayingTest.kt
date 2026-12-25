@@ -80,39 +80,84 @@ class PlaylistPlayingTest {
         following.cancel()
     }
 
-    /** On its broadcast schedule: on Home once something is due, in the order titles come round, playback stopping at one not out yet; the record is the same either way. */
+    /** On its broadcast schedule: on Home once something is due, in the order titles come round, playback stopping at one not out yet; stopped, with nothing watched at the user's own pace, that carries on from there. */
     @Test
     fun aPlaylistOnItsBroadcastScheduleGoesByItsDates() = runBlocking {
         var clock = now
         val first = now / day
-        val dated = object : MediaServer by server {
-            // The film came out between the first two episodes.
-            override suspend fun broadcastSchedule(titleId: String, startYear: Int) = dev.nitrate.core.playlists.BroadcastSchedule(
-                titleId, startYear, listOf("s1e1", "m1", "s1e2", "s1e3", "s1e4").mapIndexed { i, id -> dev.nitrate.core.playlists.BroadcastPart(id, first + i * 7) },
-            )
-            override suspend fun titleItems(titleId: String) = server.playlistItems(titleId).filter { it.kind != ItemKind.SERIES } + server.allEpisodes("series-1")
-        }
         val playing = PlaylistPlaying(dated, null, nowMs = { clock })
         playing.follow("p1", 2027)
-        assertEquals("on its first night", listOf("p1" to "s1e1"), playing.continueRow()!!.items.map { it.playlistId to it.id })
-        assertEquals(listOf("s1e1", "m1", "s1e2", "s1e3", "s1e4"), playing.inOrder("p1").map { it.id })
-        playing.startedFrom("p1", "s1e1")
+        assertEquals("on its first night", listOf(run to "s1e1"), playing.continueRow()!!.items.map { it.playlistId to it.id })
+        assertEquals(listOf("s1e1", "m1", "s1e2", "s1e3", "s1e4"), playing.inOrder(run).map { it.id })
+        playing.startedFrom(run, "s1e1")
         assertEquals("the next is a week off", null, playing.contextOf(episode(1, 1, null))!!.next)
-        playing.markUpTo("p1", "s1e1", true)
-        playing.stoppedOffline("p1", "s1e1", 1_200_000, 1_200_000, played = true)
+        playing.markUpTo(run, "s1e1", true)
+        playing.stoppedOffline(run, "s1e1", 1_200_000, 1_200_000, played = true)
         assertEquals("nothing due", null, playing.continueRow())
         clock = now + 14 * day
         assertEquals("two waiting: the earlier first", "m1", playing.continueRow()!!.items.single().id)
         assertEquals("the coming month", listOf("s1e2", "s1e3", "s1e4"), playing.comingRound(first + 14, 28).single().items.map { it.second.id })
-        // At their own pace again: the same place, in the playlist's own order.
+        // Stopped, with nothing watched at their own pace: that carries on from there, in the playlist's own order.
         playing.follow("p1", null)
-        assertEquals(null, playing.scheduleOf("p1"))
+        assertEquals(null, playing.scheduleOf(run))
         assertEquals(setOf("s1e1"), playing.entries("p1").filter { it.user.played }.map { it.id }.toSet())
         assertEquals("m1", playing.inOrder("p1").first().id)
         // Begun again, the schedule stays as it was chosen.
         playing.follow("p1", 2027)
-        playing.reset("p1")
-        assertEquals(2027, playing.startYearOf("p1"))
+        playing.reset(run)
+        assertEquals(2027, playing.startYearOf(run))
+    }
+
+    private val run = dev.nitrate.core.playlists.PlaylistRuns.broadcast("p1")
+
+    /** One title a week from today; the film came out between the first two episodes. */
+    private val dated = object : MediaServer by server {
+        override suspend fun broadcastSchedule(titleId: String, startYear: Int) = dev.nitrate.core.playlists.BroadcastSchedule(
+            titleId, startYear, listOf("s1e1", "m1", "s1e2", "s1e3", "s1e4").mapIndexed { i, id -> dev.nitrate.core.playlists.BroadcastPart(id, now / day + i * 7) },
+        )
+        override suspend fun titleItems(titleId: String) = server.playlistItems(titleId).filter { it.kind != ItemKind.SERIES } + server.allEpisodes("series-1")
+    }
+
+    private suspend fun PlaylistPlaying.seen(id: String) = entries(id).filter { it.user.played }.map { it.id }.toSet()
+
+    /** Both ways at once: each has its own progress and its own card, whichever is watched. */
+    @Test
+    fun aPlaylistIsWatchedAtOnesOwnPaceAndOnItsScheduleSideBySide() = runBlocking {
+        val playing = PlaylistPlaying(dated, null, nowMs = { now })
+        playing.startedFrom("p1", "s1e2")
+        playing.markUpTo("p1", "s1e2", true)
+        playing.stoppedOffline("p1", "s1e2", 1_200_000, 1_200_000, played = true)
+        playing.follow("p1", 2027)
+        assertEquals("begun fresh", emptySet<String>(), playing.seen(run))
+        assertEquals("own pace as it was", setOf("m1", "s1e1", "s1e2"), playing.seen("p1"))
+        assertEquals(listOf(run to "s1e1", "p1" to "s1e3"), playing.continueRow()!!.items.map { it.playlistId to it.id })
+        // Watched on the schedule: only that moves on; what follows stays on it.
+        playing.stoppedOffline(run, "s1e1", 1_200_000, 1_200_000, played = true)
+        assertEquals(setOf("s1e1"), playing.seen(run))
+        assertEquals(setOf("m1", "s1e1", "s1e2"), playing.seen("p1"))
+        assertEquals("p1" to "s1e3", playing.continueRow()!!.items.single().let { it.playlistId to it.id })
+        // Stopped: the own pace keeps its own; started again, it's fresh.
+        playing.follow("p1", null)
+        assertEquals(setOf("m1", "s1e1", "s1e2"), playing.seen("p1"))
+        assertEquals("p1", playing.currentRun("p1"))
+        playing.follow("p1", 2028)
+        assertEquals(emptySet<String>(), playing.seen(run))
+    }
+
+    /** Started with what was watched so far carried over; from then on each goes its own way, and another year keeps it. */
+    @Test
+    fun aScheduleCanStartWithWhatWasWatched() = runBlocking {
+        val playing = PlaylistPlaying(dated, null, nowMs = { now })
+        assertEquals("nothing to carry", false, playing.canCarryOver("p1"))
+        playing.markUpTo("p1", "s1e1", true)
+        assertTrue(playing.canCarryOver("p1"))
+        playing.follow("p1", 2027, carry = true)
+        assertEquals(setOf("m1", "s1e1"), playing.seen(run))
+        playing.markUpTo("p1", "s1e4", true)
+        assertEquals(setOf("m1", "s1e1"), playing.seen(run))
+        playing.follow("p1", 2028)
+        assertEquals("another year keeps it", setOf("m1", "s1e1"), playing.seen(run))
+        assertEquals(2028, playing.followedFrom("p1"))
     }
 
     /** A week off after S1 E3: playback stops there, Home leaves the playlist out until it's over, and marking it watched passes it. */
