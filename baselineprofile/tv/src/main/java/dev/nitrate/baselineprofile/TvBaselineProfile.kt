@@ -71,8 +71,7 @@ class TvBaselineProfile {
             keys.starts(episode.getString("id"))
             keys.pausesAndSkips()
             keys.playsOn()
-            keys.infoAndMore()
-            keys.backs()
+            keys.menus()
         } finally {
             runCatching { keys.close() }
         }

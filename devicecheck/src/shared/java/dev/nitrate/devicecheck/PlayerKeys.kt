@@ -138,8 +138,8 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
 
     private fun listOpen() = remote.shows(OTHER_LANGUAGE)
 
-    /** Info read to its end, then along More's tabs and into each: for the baseline profile, so they open fast. */
-    fun infoAndMore() {
+    /** Info read to its end, along More's tabs, then the subtitles' list, whatever is in it: for the baseline profile, so they open fast. */
+    fun menus() {
         okOn(ScreenWords.info, "Info didn't open") { remote.shows(ScreenWords.infoOpen) }
         repeat(24) { remote.down() }
         remote.back()
@@ -149,6 +149,9 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
         remote.down()
         remote.back()
         expect("Back didn't close More") { !remote.shows(ScreenWords.moreOpen) }
+        okOn(ScreenWords.subtitles, "Subtitles didn't open its list") { remote.focus(0).let { it != null && it != ScreenWords.subtitles } }
+        remote.down()
+        remote.back()
     }
 
     /** Back closes the list, then hides the controls, then leaves. Paused, so the controls don't hide by themselves. */
