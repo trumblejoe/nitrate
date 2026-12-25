@@ -274,6 +274,15 @@ VIDEO_FUNC(jlong, nativeRender, jobject surface, jobject data, jint width, jint 
     return frame;
 }
 
+// Room on [surface] for [pictures] in all, so that they can wait there for their moment.
+VIDEO_FUNC(jboolean, nativeMakeRoom, jobject surface, jint pictures) {
+    ANativeWindow *window = ANativeWindow_fromSurface(env, surface);
+    if (!window) return JNI_FALSE;
+    bool ok = screen_times::setRoom(window, static_cast<size_t>(pictures));
+    ANativeWindow_release(window);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
 // When picture [frame] appeared on [surface] (System.nanoTime), or screen_times' kPending or kUnknown.
 VIDEO_FUNC(jlong, nativeShownAt, jobject surface, jlong frame) {
     ANativeWindow *window = ANativeWindow_fromSurface(env, surface);

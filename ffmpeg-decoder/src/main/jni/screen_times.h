@@ -12,7 +12,7 @@ constexpr int64_t kAuto = INT64_MIN;
 constexpr int64_t kPending = -2;
 constexpr int64_t kUnknown = -1;
 
-enum { kSetTimestamp = 7, kNextFrameId = 24, kEnableFrameTimes = 25, kFrameTimes = 27 };
+enum { kSetBufferCount = 4, kSetTimestamp = 7, kNextFrameId = 24, kEnableFrameTimes = 25, kFrameTimes = 27 };
 enum { kSupportsPresent = 18 };
 
 struct Window {
@@ -39,6 +39,12 @@ inline const Window *of(ANativeWindow *window) {
     const Window *w = reinterpret_cast<const Window *>(window);
     constexpr int magic = ('_' << 24) | ('w' << 16) | ('n' << 8) | 'd';
     return w->magic == magic && w->version >= static_cast<int>(sizeof(Window)) && w->perform && w->query ? w : nullptr;
+}
+
+// Room for this many pictures: on the screen, waiting for it and being drawn.
+inline bool setRoom(ANativeWindow *window, size_t pictures) {
+    const Window *w = of(window);
+    return w && w->perform(window, kSetBufferCount, pictures) == 0;
 }
 
 // The next picture drawn is for this moment (System.nanoTime), or as soon as there's room: kAuto.

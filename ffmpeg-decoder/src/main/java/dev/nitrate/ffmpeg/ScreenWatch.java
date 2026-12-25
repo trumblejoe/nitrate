@@ -15,10 +15,10 @@ final class ScreenWatch {
   static final long PENDING = -2;
   static final long UNKNOWN = -1;
   /** Pictures after which one that still hasn't appeared never will. */
-  private static final int GIVEN_UP_AFTER = 6;
+  private static final int GIVEN_UP_AFTER = 7;
 
   private final PictureCounts counts;
-  /** Waiting to appear: the picture's number and its moment by the sound's clock. */
+  /** Waiting to appear: the picture's number, its moment by the sound's clock, and when it was handed over. */
   private final ArrayDeque<long[]> waiting = new ArrayDeque<>();
   private long lastShownNs;
   private long lastDueNs;
@@ -39,9 +39,12 @@ final class ScreenWatch {
       waiting.remove();
       if (at == UNKNOWN) lastShownNs = 0;
       else if (at <= 0) counts.neverOnScreen.incrementAndGet();
-      else appeared(at, next[1], refreshNs);
+      else {
+        counts.waitedNs.addAndGet(at - next[2]);
+        appeared(at, next[1], refreshNs);
+      }
     }
-    waiting.add(new long[] {frame, dueNs});
+    waiting.add(new long[] {frame, dueNs, System.nanoTime()});
   }
 
   private void appeared(long atNs, long dueNs, long refreshNs) {

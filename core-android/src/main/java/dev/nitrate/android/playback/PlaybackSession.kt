@@ -346,6 +346,7 @@ class PlaybackSession(
     private val pictures = dev.nitrate.ffmpeg.PictureCounts()
     private var shownSeen = 0
     private var lateSeen = 0
+    private var neverSeen = 0
     @Volatile private var missedPictures = 0
 
     /** Dropped before the decoder now playing took over: each counts its own from nothing. */
@@ -2244,7 +2245,10 @@ class PlaybackSession(
         if (!decodedByNitrate()) return
         val shown = pictures.shown.get()
         val late = pictures.late.get()
-        val missed = if (steady) dev.nitrate.core.playback.PicturePace.missed(pictureRate(), ms, shown - shownSeen, late - lateSeen) else 0
+        // Those the screen never showed are missed too, though handed over in time.
+        val never = if (pictures.onScreen.get() > 0) pictures.neverOnScreen.get() else 0
+        val missed = if (steady) dev.nitrate.core.playback.PicturePace.missed(pictureRate(), ms, shown - shownSeen - (never - neverSeen).coerceAtLeast(0), late - lateSeen) else 0
+        neverSeen = never
         shownSeen = shown
         lateSeen = late
         if (missed == 0) return
@@ -2268,6 +2272,7 @@ class PlaybackSession(
                 dev.nitrate.core.playback.PicturePace.OnScreen(
                     seen = seen + pictures.neverOnScreen.get(), never = pictures.neverOnScreen.get(), uneven = pictures.uneven.get(),
                     behindMs = pictures.behindNs.get() / 1e6 / seen, worstBehindMs = pictures.worstBehindNs.get() / 1_000_000,
+                    waitedMs = pictures.waitedNs.get() / 1e6 / seen,
                 )
             },
         )
@@ -2321,6 +2326,7 @@ class PlaybackSession(
         pictures.reset()
         shownSeen = 0
         lateSeen = 0
+        neverSeen = 0
         stutterWatch.reset()
         stutterOffered = false
         _stutterOffer.value = null

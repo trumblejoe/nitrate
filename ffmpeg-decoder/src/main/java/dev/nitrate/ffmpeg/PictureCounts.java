@@ -33,6 +33,8 @@ public final class PictureCounts {
   /** How long after their moment by the sound's clock they appeared: all together, and the longest. */
   public final AtomicLong behindNs = new AtomicLong();
   public final AtomicLong worstBehindNs = new AtomicLong();
+  /** Between handing them over and their appearing, all together. */
+  public final AtomicLong waitedNs = new AtomicLong();
   /** Pictures coded as interlaced, whatever the file says it is: VC-1 decodes those one at a time. */
   public final AtomicInteger interlaced = new AtomicInteger();
 
@@ -54,6 +56,7 @@ public final class PictureCounts {
     uneven.set(0);
     behindNs.set(0);
     worstBehindNs.set(0);
+    waitedNs.set(0);
     interlaced.set(0);
     reordered = false;
   }

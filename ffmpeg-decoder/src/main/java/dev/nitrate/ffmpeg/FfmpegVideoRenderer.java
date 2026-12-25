@@ -33,6 +33,8 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   private final ScreenHold<Surface> screen = ScreenHold.ofSurface();
   private final ScreenPace pace;
   private final ScreenWatch watch;
+  /** The screen last given room for pictures to wait on. */
+  @Nullable private Surface roomFor;
   @Nullable private FfmpegVideoDecoder decoder;
   /** Where playback was at this look and the last, and when this look began. */
   private long positionUs = C.TIME_UNSET;
@@ -180,6 +182,10 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
     long start = System.nanoTime();
     try {
       Surface to = screen.on(surface);
+      if (to != roomFor) {
+        pace.room(FfmpegVideoDecoder.makeRoom(to, ScreenPace.ROOM));
+        roomFor = to;
+      }
       long frame = FfmpegVideoDecoder.renderToSurface(outputBuffer, to, pace.showAtNs());
       counts.drawn(System.nanoTime() - start);
       // Only pictures with a moment of their own are measured against it.

@@ -216,6 +216,11 @@ public final class FfmpegVideoDecoder
     return number;
   }
 
+  /** Gives [surface] room for [pictures], shown, waiting and being drawn. False: it keeps what it has. */
+  static boolean makeRoom(Surface surface, int pictures) {
+    return nativeMakeRoom(surface, pictures);
+  }
+
   /** When the picture {@link #renderToSurface} gave this number appeared, or {@link ScreenWatch}'s PENDING or UNKNOWN. */
   static long shownAt(Surface surface, long frame) {
     return nativeShownAt(surface, frame);
@@ -248,6 +253,8 @@ public final class FfmpegVideoDecoder
 
   private static native long nativeRender(
       Surface surface, ByteBuffer data, int width, int height, int yStride, int uvStride, int colorspace, long showAtNs);
+
+  private static native boolean nativeMakeRoom(Surface surface, int pictures);
 
   private static native long nativeShownAt(Surface surface, long frame);
 }

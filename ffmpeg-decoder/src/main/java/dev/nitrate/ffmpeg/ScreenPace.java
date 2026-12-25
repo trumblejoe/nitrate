@@ -18,12 +18,17 @@ import androidx.media3.exoplayer.video.VideoFrameReleaseHelper;
  */
 @UnstableApi
 final class ScreenPace {
-  /** Handed over this long before its moment at the earliest: the screen keeps it until then. */
-  static final long LOOK_AHEAD_NS = 20_000_000;
+  /** Pictures the screen has room for: on it, waiting for it, and the one being drawn. */
+  static final int ROOM = 6;
+  /** Without that room, handing one over sooner would make the playback thread wait for some. */
+  private static final long SHORT_LEAD_NS = 20_000_000;
+  /** As Media3 does for the device's decoders, at the least. */
+  private static final long LEAST_LEAD_NS = 50_000_000;
   private static final long REFRESH_RATE_EVERY_MS = 500;
 
   private final VideoFrameReleaseHelper helper;
   @Nullable private final DisplayManager displays;
+  private boolean roomy;
   private long refreshNs;
   private long refreshReadAtMs;
   /** The picture in turn: its moment on the screen, 0 for at once, and by the sound's clock, 0 when not known. */
@@ -61,7 +66,21 @@ final class ScreenPace {
     long now = System.nanoTime();
     dueNs = now + (earlyUs - (SystemClock.elapsedRealtime() * 1000 - elapsedRealtimeUs)) * 1000;
     showAtNs = helper.adjustReleaseTime(dueNs, timeUs, C.TIME_UNSET, 0);
-    return showAtNs - now <= LOOK_AHEAD_NS;
+    return showAtNs - now <= leadNs(refreshNs(), roomy);
+  }
+
+  /** Whether the screen now drawn to took {@link #ROOM}. */
+  void room(boolean has) {
+    roomy = has;
+  }
+
+  /**
+   * How long before its moment a picture is handed over; the screen keeps it until then. Android collects
+   * pictures once a refresh, up to nearly two before they appear, at a point no app is told: one that comes
+   * just after it leaves the last picture up for two refreshes and is then passed over for the next.
+   */
+  static long leadNs(long refreshNs, boolean roomy) {
+    return roomy ? Math.max(LEAST_LEAD_NS, refreshNs * 5 / 2) : SHORT_LEAD_NS;
   }
 
   /** The picture in turn is to go at once: it's late already, or the first. */

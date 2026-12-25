@@ -34,7 +34,8 @@ data class PicturePace(
             (fps?.takeIf { it > 0 }?.let { ", with ${tenth(1000.0 / it)} ms for each" } ?: ""),
         screen?.let {
             "on the screen, ${it.seen} of them followed: ${it.never} never appeared, ${it.uneven} came unevenly, " +
-                "on average ${tenth(it.behindMs)} ms after their moment (at worst ${it.worstBehindMs} ms)"
+                "on average ${tenth(kotlin.math.abs(it.behindMs))} ms ${if (it.behindMs < 0) "before" else "after"} their moment (at worst ${it.worstBehindMs} ms after), " +
+                "${tenth(it.waitedMs)} ms after they were handed over"
         } ?: "the screen doesn't say when they appeared",
         "$interlaced of $decoded pictures are coded as interlaced".takeIf { interlaced > 0 },
         "the file stores decoding times, put in display order here".takeIf { reordered },
@@ -49,6 +50,8 @@ data class PicturePace(
         /** How long after their moment by the sound's clock. */
         val behindMs: Double,
         val worstBehindMs: Long,
+        /** Between handing them over and their appearing: under about two refreshes risks coming too late. */
+        val waitedMs: Double,
     )
 
     companion object {
