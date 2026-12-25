@@ -41,10 +41,24 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
         if (remote.focus() != words) error("\"$words\" couldn't be reached in the controls (focus is on \"${remote.focus(0) ?: "nothing"}\")")
     }
 
+    /**
+     * OK on the button [words], until it has [worked]. While it plays, the controls hide 5 seconds after a key, and on a slow
+     * emulator finding the button can take that long: that OK only brought them back, so it's pressed again, three times at most.
+     * An OK that came in time and did nothing fails at once.
+     */
+    private fun okOn(words: String, what: String, worked: () -> Boolean) {
+        repeat(3) { attempt ->
+            val playing = now().playing
+            button(words)
+            remote.ok()
+            if (remote.waitFor(5_000, worked)) return
+            if (!playing || remote.gap < CONTROLS_HIDE_MS || attempt == 2) error("$what (focus is on \"${remote.focus(0) ?: "nothing"}\")")
+        }
+    }
+
     private fun pause() {
-        button(ScreenWords.pause)
-        remote.ok()
-        expect("OK on Pause didn't pause") { !now().playing && remote.focus(0) == ScreenWords.play }
+        okOn(ScreenWords.pause, "OK on Pause didn't pause") { !now().playing }
+        expect("Focus didn't stay on the button once paused") { remote.focus(0) == ScreenWords.play }
         val at = now().at
         Thread.sleep(1_500)
         if (now().let { it.playing || it.at != at }) error("It played on while paused")
@@ -112,9 +126,7 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
     }
 
     private fun openList(name: String) {
-        button(name)
-        remote.ok()
-        expect("$name didn't open its list") { listOpen() }
+        okOn(name, "$name didn't open its list") { listOpen() }
         Thread.sleep(700) // Focus settling in its window.
     }
 
@@ -136,4 +148,9 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
 
     /** Out of the player however the checks ended. */
     fun close() = repeat(4) { if (now().open) remote.back() }
+
+    private companion object {
+        /** A little under the player's own 5 seconds (`CONTROLS_TIMEOUT_MS`), as a key takes a moment to arrive. */
+        const val CONTROLS_HIDE_MS = 4_500L
+    }
 }
