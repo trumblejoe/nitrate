@@ -35,4 +35,30 @@ class RowsInSightTest {
         // Only a sliver more: left as it is.
         assertEquals(0f, RowsInSight.fit(width = 4 * 200f + 3 * 20f, available = 400f, columns = 4, across = 20f, room = 20f, aspect = 2f / 3f, words = 0f))
     }
+
+    @Test fun roundingToWholePixelsNeverResizesTheCardsAgain() {
+        // At every height, what the cards measure (whole pixels) must settle on one size.
+        for (height in 700..1000) {
+            var held: Float? = null
+            var last = 0f
+            var changes = 0
+            var width = 200f
+            repeat(40) {
+                val card = Math.round(width)
+                val now = (Math.round(width * 1.5f) - card * 1.5f).coerceAtLeast(0f)
+                held = RowsInSight.steadyWords(held, now)
+                val (count, inset) = RowsInSight.autoColumns(1688f, height.toFloat(), 2, 40f, 48f, 2f / 3f, held!!, 4..10)!!
+                width = (1688f - 2 * inset - (count - 1) * 40f) / count
+                if (it > 10 && width != last) changes++
+                last = width
+            }
+            assertEquals("the cards keep changing size at $height", 0, changes)
+        }
+    }
+
+    @Test fun wordsUnderTheCardsAreStillFollowed() {
+        assertEquals(60f, RowsInSight.steadyWords(20f, 60f))
+        assertEquals(20f, RowsInSight.steadyWords(60f, 20f))
+        assertEquals(41f, RowsInSight.steadyWords(41f, 39.5f))
+    }
 }

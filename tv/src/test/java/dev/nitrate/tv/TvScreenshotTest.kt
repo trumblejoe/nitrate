@@ -220,6 +220,23 @@ class TvScreenshotTest {
         WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}, customPages = pages) }
     }
 
+    /** Home under the Top bar: its stop is "Home ⌄" on Home itself, "Home · Kids ⌄" on a pinned page. */
+    @Test fun homeBarSections() = shoot("tv-home-bar-sections", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome.copy(tvMenu = dev.nitrate.core.pages.TvMenuStyle.TOP)) }, act = {
+        settle(500)
+        press("up", "ok")
+        settle(500)
+        check(shows("Kids")) { "OK on Home lists its pages; focused: ${focusedNodes()}" }
+        press("down", "ok")
+        settle(1_500)
+        check(somethingFocused() && !focusedHasText("Home")) { "focus goes into the page; focused: ${focusedNodes()}" }
+        press("up")
+        settle(300)
+        check(focusedHasText("Home") && focusedHasText("Kids")) { "the stop says the page showing; focused: ${focusedNodes()}" }
+    }) { c ->
+        val pages = listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true), dev.nitrate.core.pages.CustomPage("uhd", "4K films", pinned = true))
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}, customPages = pages) }
+    }
+
     /** A theme far down the list is focused when the picker opens on it, so another can be chosen straight from it. */
     @Test fun themePickerFromLastTheme() {
         var picked: dev.nitrate.core.effects.PageTheme? = null
@@ -868,19 +885,46 @@ class TvScreenshotTest {
     }
 
     /**
-     * The top bar on a library: one line, the page's sections left to its own switcher. Up from the
-     * page reaches the switcher, Up again the library's stop, Down goes back to the page.
+     * The top bar on a library: the open page's stop is its section switcher ("Movies · Recommended ⌄")
+     * and the page draws none of its own. Up from the page reaches it, OK lists the sections under it,
+     * and choosing one sends focus into the page; Down goes back to the page.
      */
-    @Test fun menuBarSections() = libraryShot("tv-menu-bar-sections", rowsLibrary.copy(tvMenu = dev.nitrate.core.pages.TvMenuStyle.TOP)) {
+    @Test fun menuBarSections() = barSections("tv-menu-bar-sections", rowsLibrary)
+    @Test fun menuBarSectionsFullArt() = barSections("tv-menu-bar-sections-art", dev.nitrate.core.pages.DisplayPrefs(tvArrangement = dev.nitrate.core.pages.PageArrangement.FULL_ART))
+    /** Faded away, the page's name is said quietly where the switcher was; the bar takes its place. */
+    @Test fun menuBarSectionsFadeIn() = barSections("tv-menu-bar-sections-fade", rowsLibrary.copy(tvMenuAutoHide = true))
+    private fun barSections(name: String, prefs: dev.nitrate.core.pages.DisplayPrefs) = libraryShot(name, prefs.copy(tvMenu = dev.nitrate.core.pages.TvMenuStyle.TOP)) {
+        val out = "build/outputs/roborazzi/$name"
         settle(500)
-        check(!shows("Recommended")) { "the bar doesn't repeat the page's sections" }
-        repeat(3) { if (!focusedHasText("Movies")) press("up") }
-        check(focusedHasText("Movies")) { "Up should reach the library's stop; focused: ${focusedNodes()}" }
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-menu-bar-sections-open.png")
+        compose.onRoot().captureRoboImage("$out-rest.png")
+        press("up")
+        settle(300)
+        check(focusedHasText("Movies") && focusedHasText("Recommended")) { "one Up reaches the library's stop, which says its section; focused: ${focusedNodes()}" }
+        compose.onRoot().captureRoboImage("$out-focused.png")
         press("up")
         check(focusedHasText("Movies")) { "there's nothing above the bar; focused: ${focusedNodes()}" }
         press("down")
         check(somethingFocused() && !focusedHasText("Movies")) { "Down goes back to the page; focused: ${focusedNodes()}" }
+        press("up", "ok")
+        settle(500)
+        check(shows("All")) { "OK lists the sections; focused: ${focusedNodes()}" }
+        compose.onRoot().captureRoboImage("$out-list.png")
+        press("down", "ok")
+        settle(1_500)
+        check(somethingFocused() && !focusedHasText("Movies")) { "focus goes into the section chosen; focused: ${focusedNodes()}" }
+    }
+
+    /** A page kept in More gets a stop of its own on the bar while it's open, to say its section and change it. */
+    @Test fun menuBarPageKeptInMore() = libraryShot("tv-menu-bar-from-more", rowsLibrary.copy(
+        tvMenu = dev.nitrate.core.pages.TvMenuStyle.TOP, tvMoreStops = listOf(dev.nitrate.core.pages.MenuStops.library("lib-movies")),
+        tvMenuStops = listOf(dev.nitrate.core.pages.MenuStops.HOME, dev.nitrate.core.pages.MenuStops.library("lib-shows"), dev.nitrate.core.pages.MenuStops.MORE),
+    )) {
+        settle(500)
+        press("up")
+        settle(300)
+        check(focusedHasText("Movies") && focusedHasText("Recommended")) { "Up reaches the open page's own stop; focused: ${focusedNodes()}" }
+        press("right")
+        check(focusedHasText("More")) { "just before More; focused: ${focusedNodes()}" }
     }
 
     /** The dial: the library's spoke says how many sections it has, and OK lists them at the one showing. */
@@ -4501,8 +4545,8 @@ class TvScreenshotTest {
         return checkNotNull(last) { "nothing has focus" }
     }
 
-    /** Whether the menu (overlay or rail) is open: its "Customize this page" stop is on screen. */
-    private fun menuOpen() = compose.onAllNodes(androidx.compose.ui.test.hasText("Customize this page")).fetchSemanticsNodes().isNotEmpty()
+    /** Whether the menu is open: its "Customize this page" stop ("Customize" on the Top bar) is on screen. */
+    private fun menuOpen() = compose.onAllNodes(androidx.compose.ui.test.hasText("Customize this page") or androidx.compose.ui.test.hasText("Customize")).fetchSemanticsNodes().isNotEmpty()
 
     private fun focusedHasDescription(text: String) =
         compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription(text, substring = false)).fetchSemanticsNodes().isNotEmpty()
@@ -8023,8 +8067,8 @@ class TvScreenshotTest {
         check(focusedHasText("Home")) { "Up from the first row reaches the bar" }
         check(!shows("Search") && !shows("Settings") && !shows("Switch user")) { "Search, Settings and Switch user are at the bar's end, not stops too" }
         val stop = focusedBounds()
-        repeat(12) { if (!focusedHasText("Customize this page")) press("right") }
-        check(focusedHasText("Customize this page")) { "the last stop; focused: ${focusedNodes()}" }
+        repeat(12) { if (!focusedHasText("Customize")) press("right") }
+        check(focusedHasText("Customize")) { "the last stop; focused: ${focusedNodes()}" }
         press("right")
         check(focusedSays("Search")) { "▶ past the last stop reaches Search; focused: ${focusedNodes()}" }
         check(kotlin.math.abs(focusedBounds().center.y - stop.center.y) < 2f) { "Search is level with the stops: ${focusedBounds()} vs $stop" }
@@ -8035,7 +8079,7 @@ class TvScreenshotTest {
         check(focusedSays("Joe, account")) { "▶ past the avatar goes nowhere; focused: ${focusedNodes()}" }
         press("left", "left")
         settle(200)
-        check(focusedHasText("Customize this page")) { "◀ from Search comes back to the last stop; focused: ${focusedNodes()}" }
+        check(focusedHasText("Customize")) { "◀ from Search comes back to the last stop; focused: ${focusedNodes()}" }
         press("right", "down")
         check(somethingFocused() && !focusedSays("Search")) { "▼ from the bar's end goes to the page; focused: ${focusedNodes()}" }
     }

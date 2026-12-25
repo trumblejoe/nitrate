@@ -42,6 +42,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
@@ -73,6 +74,18 @@ class SectionHost {
     var sections by mutableStateOf<List<PageSection>>(emptyList())
     var current by mutableStateOf<String?>(null)
     var onSelect: (String) -> Unit = {}
+
+    /**
+     * The Top bar's own stop for the page says its section and changes it (OK lists them), so the page
+     * draws no switcher: nothing under a bar in view, the quiet [SectionLabel] where the bar fades in
+     * ([barHides]) and is away.
+     */
+    internal var inBar by mutableStateOf(false)
+    internal var barHides by mutableStateOf(false)
+    /** Whether the bar is on screen now (Fade in: only while it's in use). */
+    internal var barShown by mutableStateOf(true)
+    /** The bar is always there and names the page, so the page keeps no line of its own for it. */
+    internal val namedByBar: Boolean get() = inBar && !barHides
 
     /** Whether the page shows its [SectionSwitcher] (more than one section). */
     internal var hasSwitcher = false
@@ -182,8 +195,15 @@ fun SectionSwitcher(
     /** The section's name when it's the page's own (Home itself: none shown). */
     sectionName: String? = current.label.text(),
 ) {
-    if (sections.size < 2) { SectionLabel(name, null, modifier); return }
     val host = LocalSectionHost.current
+    if (host?.inBar == true) {
+        // The bar has it. One that fades in leaves the page's name here while it's away (kept in place, so nothing moves).
+        if (host.barHides) SectionLabel(name, sectionName, modifier.graphicsLayer { alpha = if (host.barShown) 0f else 1f })
+        // Only a little room under a bar that stays, so what follows doesn't touch it.
+        else androidx.compose.foundation.layout.Spacer(Modifier.height(14.dp))
+        return
+    }
+    if (sections.size < 2) { SectionLabel(name, null, modifier); return }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     var listOpen by remember { mutableStateOf(false) }
@@ -313,31 +333,41 @@ fun SectionSwitcher(
             )
         }
     }
-    val box = anchor
-    if (listOpen) dev.nitrate.tv.ui.lists.ChoicesPanel(box, onDismiss = { listOpen = false }, width = 380) {
-        val first = remember { androidx.compose.ui.focus.FocusRequester() }
-        androidx.compose.foundation.layout.Column(
-            Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 12.dp, bottom = 6.dp))
-            sections.forEachIndexed { i, s ->
-                val on = s.id == current.id
-                androidx.tv.material3.ListItem(
-                    selected = on,
-                    // Chosen here, focus goes into the page (not back to the switcher as the list closes).
-                    onClick = { listOpen = false; if (!on) { choseFromList[0] = true; host?.armed = false; onSelect(s.id) } },
-                    headlineContent = { Text(s.label.text()) },
-                    trailingContent = if (on) ({ androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp)) }) else null,
-                    modifier = if (i == index) Modifier.focusRequester(first) else Modifier,
-                )
-            }
-        }
-        LaunchedEffect(Unit) { repeat(20) { androidx.compose.runtime.withFrameNanos { }; if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect } }
-    }
+    if (listOpen) SectionList(
+        name, sections.map { it.id to it.label.text() }, current.id, anchor, onDismiss = { listOpen = false },
+        // Chosen here, focus goes into the page (not back to the switcher as the list closes).
+        onChoose = { id -> listOpen = false; if (id != current.id) { choseFromList[0] = true; host?.armed = false; onSelect(id) } },
+    )
 }
 
-private fun Modifier.onGloballyPositionedBounds(onBounds: (androidx.compose.ui.geometry.Rect) -> Unit): Modifier =
+/** A page's sections (id to name) listed beside where they were asked for ([anchor]): the one showing ticked and focused. */
+@Composable
+internal fun SectionList(
+    name: String, sections: List<Pair<String, String>>, current: String?, anchor: androidx.compose.ui.geometry.Rect?,
+    onDismiss: () -> Unit, onChoose: (String) -> Unit,
+) = dev.nitrate.tv.ui.lists.ChoicesPanel(anchor, onDismiss = onDismiss, width = 380) {
+    val first = remember { androidx.compose.ui.focus.FocusRequester() }
+    val index = sections.indexOfFirst { it.first == current }.coerceAtLeast(0)
+    Column(
+        Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 12.dp, bottom = 6.dp))
+        sections.forEachIndexed { i, (id, label) ->
+            val on = id == current
+            androidx.tv.material3.ListItem(
+                selected = on,
+                onClick = { onChoose(id) },
+                headlineContent = { Text(label) },
+                trailingContent = if (on) ({ androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp)) }) else null,
+                modifier = if (i == index) Modifier.focusRequester(first) else Modifier,
+            )
+        }
+    }
+    LaunchedEffect(Unit) { repeat(20) { androidx.compose.runtime.withFrameNanos { }; if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect } }
+}
+
+internal fun Modifier.onGloballyPositionedBounds(onBounds: (androidx.compose.ui.geometry.Rect) -> Unit): Modifier =
     this.then(Modifier.onGloballyPositioned { onBounds(it.boundsInWindow()) })
 
 @Composable

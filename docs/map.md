@@ -17,13 +17,13 @@ stops in `home/MenuCatalog.kt`); the phone's routes in `mobile-ui/.../ui/MobileA
 **TV.** The menu (Overlay by default; Top bar, Dial and rail styles too) has stops: Search, Home, Movie night,
 Watch groups (only with the Companion and at least one group: one group opens its page, more open the list),
 one stop per library, Channels, Your pages, Comic catalogs, More, Settings, Switch user, Now playing (only while
-music plays), and "Customize this page" (Home, libraries and custom pages, not in easy mode). Comic catalogs, Your
+music plays), and "Customize this page" (just "Customize" on the Top bar; Home, libraries and custom pages, not in easy mode). Comic catalogs, Your
 pages, Switch user and the Collections and Playlists libraries start in More; with the Overlay menu, More is a
 line of the pop-up. Search, Settings and Switch user are stops on the Dial only: the Overlay has them in its top row, the
 Top bar at its end and the rail in the profile corner (Search, and the avatar for the other two). Easy mode keeps Home,
 Search, Movie night, Watch groups, libraries, Settings, Switch user and More. A page's sections (a library's
 Recommended, All…; Home's pinned pages) are changed from the page's own switcher at its top left ("MOVIES /
-RECOMMENDED ⌄", ▲ from the top of the page, as the phone's "Movies ⌄"), from the menu's pills under the page's
+RECOMMENDED ⌄", ▲ from the top of the page, as the phone's "Movies ⌄"), with the Top bar from the page's own stop ("Movies · All ⌄", OK), from the menu's pills under the page's
 stop, or with the Channel keys.
 
 **Phone and tablet.** Tabs: Home, Remote (opens a device picker, not a page), Library, Downloads, Writing
