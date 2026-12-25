@@ -66,6 +66,7 @@ class AndroidNewEpisodeNotifier(private val context: Context, private val server
                 SocialKind.INVITE -> postSocial(key, title, text, INVITES_CHANNEL, context.getString(dev.nitrate.android.R.string.notify_channel_invites), openInvites)
                 SocialKind.REQUEST -> postSocial(key, title, text, REQUESTS_CHANNEL, context.getString(dev.nitrate.android.R.string.notify_channel_requests), openInvites)
                 SocialKind.TRIP -> postSocial(key, title, text, TRIPS_CHANNEL, context.getString(dev.nitrate.android.R.string.notify_channel_trips), openInvites)
+                SocialKind.SIGN_IN -> postSocial(key, title, text, SIGN_IN_CHANNEL, context.getString(dev.nitrate.android.R.string.notify_channel_sign_in), openInvites)
             }
             override fun scheduleAsk(ask: dev.nitrate.core.partners.ScheduleNews, title: String, text: String) = postScheduleAsk(ask, title, text)
             override fun partyAsk(group: dev.nitrate.core.partners.WatchGroup, ask: dev.nitrate.core.partners.PartyAsk, title: String, text: String) = postPartyAsk(group, ask, title, text)
@@ -354,6 +355,7 @@ class AndroidNewEpisodeNotifier(private val context: Context, private val server
         private const val REQUESTS_CHANNEL = "partner_requests"
         private const val PARTY_CHANNEL = "watch_party"
         private const val TRIPS_CHANNEL = "trips"
+        private const val SIGN_IN_CHANNEL = "device_sign_in"
         private const val PARTY_TAG = "watch-party"
         internal const val PARTY_GROUP = "group"
         internal const val PARTY_TITLE = "title"

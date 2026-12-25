@@ -61,6 +61,8 @@ class CheckRun(private val app: String, private val instrumentation: Instrumenta
             else -> finding
         }
         report.add(result)
+        // Said at once: should the device die before the end, the failure is still known (rehearse-phone.sh reads this).
+        if (result.outcome == Outcome.FAILED) say("FAILED: $name. ${result.detail}")
         // Up again for the next check.
         if (now.isEmpty()) runCatching { reopen() }
         return result.outcome != Outcome.FAILED

@@ -6,6 +6,7 @@
     <string name="notify_channel_invites">Invites to watch</string>
     <string name="notify_channel_requests">Watch group requests</string>
     <string name="notify_channel_trips">Packing for a trip</string>
+    <string name="notify_channel_sign_in">Devices signing back in</string>
     <string name="notify_channel_party">Group Watch Session reminders</string>
     <string name="notify_action_join">Join</string>
     <string name="notify_action_later">+15 min</string>

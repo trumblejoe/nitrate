@@ -32,7 +32,7 @@ interface NotificationShow {
 }
 
 /** Which list an invite or request goes in (the phone's notification channels). */
-enum class SocialKind { INVITE, REQUEST, TRIP }
+enum class SocialKind { INVITE, REQUEST, TRIP, SIGN_IN }
 
 /** What a device remembers per account between checks: the newest episode looked at, and what's been said. */
 interface NotificationMemory {
@@ -109,6 +109,17 @@ class NotificationChecks(
             val ask = g.party?.ask?.takeIf { !it.voted && !it.mine } ?: return@forEach
             fresh += "p:" + ask.id
             if ("p:" + ask.id !in notified) show.partyAsk(g, ask, words("partners_party_with", PartyPrompt.names(g.others.map { it.name })).string(), words("partners_party_agree", ask.text).string())
+        }
+        // Administrators: devices waiting to sign back in (approved in the app, never from the notification), and ones that did by themselves.
+        val now = dev.nitrate.android.nowMs()
+        dev.nitrate.core.account.TrustedDevice.news(runCatching { server.trustedDevices() }.getOrDefault(emptyList()), now).forEach { d ->
+            val key = if (d.waiting) "d:${d.key}:${d.askedAtMs}" else "b:${d.key}:${d.returnedAtMs}"
+            fresh += key
+            if (key !in notified) {
+                val title = if (d.waiting) words("notify_return_waiting_title") else words("notify_returned_title")
+                val text = if (d.waiting) words("notify_return_waiting_text", d.title) else words("notify_returned_text", d.title)
+                show.social(key, title.string(), text.string(), SocialKind.SIGN_IN)
+            }
         }
         // Keep only what's still open, so the list doesn't grow.
         memory.setNotified(account, fresh)

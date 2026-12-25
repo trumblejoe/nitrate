@@ -72,7 +72,12 @@ import org.jetbrains.compose.resources.stringResource
 
 /** "Who's watching?": the accounts saved on this device. */
 @Serializable object ProfilesRoute
-@Serializable data class LoginRoute(val serverUrl: String, val serverName: String)
+@Serializable data class LoginRoute(val serverUrl: String, val serverName: String, val userName: String = "")
+
+/** Bringing back the saved account [key], whose sign-in the server refused; [picked]: chosen from the accounts, its PIN already asked. */
+@Serializable data class ComeBackRoute(val key: String, val serverUrl: String, val serverName: String, val userName: String, val picked: Boolean = false) {
+    constructor(a: dev.nitrate.core.model.SavedAccount, picked: Boolean) : this(a.key, a.serverUrl, a.serverName, a.userName, picked)
+}
 @Serializable object OfflineRoute
 @Serializable object MainRoute
 @Serializable object StatsRoute
@@ -331,7 +336,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             // The same start as signing in: the account, what the Companion offers, watch groups, the live connection.
             state == SessionState.VALID -> { container.onSignedIn(offerSetup = false); appScope.launch { container.downloads.syncWatchState(); container.downloads.refreshSmart() }; MainRoute }
             state == SessionState.UNREACHABLE -> OfflineRoute
-            else -> ConnectRoute
+            // Refused: the server and account are known, so they're brought back, never asked for.
+            else -> container.refusedAccount()?.let { ComeBackRoute(it, picked = false) } ?: ConnectRoute
         }
     }
 
@@ -516,16 +522,31 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                         appScope.launch { container.downloads.syncWatchState(); container.downloads.refreshSmart() }; container.packForTrips()
                         nav.navigate(MainRoute) { popUpTo(0) { inclusive = true } }
                     },
-                    onSignInAgain = { a -> nav.navigate(LoginRoute(a.serverUrl, a.serverName)) },
+                    onSignInAgain = { a -> nav.navigate(ComeBackRoute(a, picked = true)) },
                     onAdd = { nav.navigate(ConnectRoute) },
                 )
                 }
                 if (inside) dev.nitrate.mobile.ui.family.ParentOnlyOnChild(container, onRefused = { nav.popBackStack() }, content = profilesScreen) else profilesScreen()
             }
             screen<ConnectRoute> { ConnectScreen(actions) { url, name -> nav.navigate(LoginRoute(url, name)) } }
+            screen<ComeBackRoute> { entry ->
+                val route = entry.toRoute<ComeBackRoute>()
+                ComeBackScreen(
+                    actions, route,
+                    onBack = {
+                        appScope.launch { container.downloads.syncWatchState(); container.downloads.refreshSmart() }
+                        scope.launch {
+                            // A locked account still asks for its PIN when it came back at start.
+                            val next: Any = if (!route.picked && container.shouldPickProfile(SessionState.VALID)) ProfilesRoute else MainRoute
+                            nav.navigate(next) { popUpTo(0) { inclusive = true } }
+                        }
+                    },
+                    onSignIn = { nav.navigate(LoginRoute(route.serverUrl, route.serverName, route.userName)) },
+                )
+            }
             screen<LoginRoute> { entry ->
                 val route = entry.toRoute<LoginRoute>()
-                LoginScreen(actions, route.serverUrl, route.serverName) {
+                LoginScreen(actions, route.serverUrl, route.serverName, route.userName) {
                     appScope.launch { container.onSignedIn() }
                     nav.navigate(MainRoute) { popUpTo(0) { inclusive = true } }
                 }
@@ -537,7 +558,11 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                         appScope.launch { container.onSignedIn(offerSetup = false); container.downloads.syncWatchState(); container.downloads.refreshSmart() }
                         nav.navigate(MainRoute) { popUpTo(0) { inclusive = true } }
                     },
-                    onSignedOut = { signedOut() },
+                    onSignedOut = {
+                        scope.launch {
+                            container.refusedAccount()?.let { a -> nav.navigate(ComeBackRoute(a, picked = false)) { popUpTo(0) { inclusive = true } } } ?: signedOut()
+                        }
+                    },
                     onServers = { nav.navigate(ServerAddressesRoute) },
                 )
             }
@@ -760,6 +785,14 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             askNotify { }
         }
 
+        // The sign-in stopped working while the app was open: it's brought back, once out of the player.
+        val refused by container.refused.collectAsState()
+        val refusedEntry by nav.currentBackStackEntryAsState()
+        LaunchedEffect(refused, refusedEntry) {
+            val account = refused ?: return@LaunchedEffect
+            val signedIn = nav.currentBackStack.value.any { it.destination.hasRoute(MainRoute::class) }
+            if (signedIn && refusedEntry?.destination?.isPlayer() == false) nav.navigate(ComeBackRoute(account, picked = true)) { popUpTo(0) { inclusive = true } }
+        }
         // A tapped notification: open its item once signed in (not over the profile picker or sign-in).
         val pendingOpen by openItem.collectAsState()
         val currentEntry by nav.currentBackStackEntryAsState()
@@ -767,7 +800,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             val id = pendingOpen ?: return@LaunchedEffect
             val signedIn = nav.currentBackStack.value.any { it.destination.hasRoute(MainRoute::class) }
             val busy = currentEntry?.destination?.let { d ->
-                d.isPlayer() || d.hasRoute(ProfilesRoute::class) || d.hasRoute(ConnectRoute::class) || d.hasRoute(LoginRoute::class)
+                d.isPlayer() || d.hasRoute(ProfilesRoute::class) || d.hasRoute(ConnectRoute::class) || d.hasRoute(LoginRoute::class) || d.hasRoute(ComeBackRoute::class)
             } == true
             if (signedIn && !busy) {
                 openItem.value = null
@@ -909,6 +942,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             SettingsRepairPrompt(container.repairs)
             SpeakersSetupPrompt(container)
             WatchInvitePrompt(actions)
+            // Administrators: a device that lost its sign-in waits for approval.
+            ReturnPrompt(actions, hidden = currentEntry?.destination?.isPlayer() == true)
             // Watch parties: what the Companion sends as it happens; waits while the player is open.
             WatchPartyPrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)
             // Group Watch Sessions someone in a group started ("Tommy started a Group Watch Session · Join"); waits while the player is open.

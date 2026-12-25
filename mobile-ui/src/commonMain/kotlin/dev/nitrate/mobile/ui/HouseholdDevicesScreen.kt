@@ -79,7 +79,11 @@ fun HouseholdDevicesScreen(actions: AppActions) {
     var devices by remember { mutableStateOf<List<HouseholdDevice>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var open by remember { mutableStateOf<HouseholdDevice?>(null) }
+    var trusted by remember { mutableStateOf(emptyList<dev.nitrate.core.account.TrustedDevice>()) }
+    var openTrusted by remember { mutableStateOf<String?>(null) }
+    fun loadTrusted() { scope.launch { runCatching { actions.server.trustedDevices() }.onSuccess { trusted = it } } }
     fun load() {
+        loadTrusted()
         scope.launch {
             runCatching { actions.server.householdDevices() }
                 .onSuccess { devices = it; error = null }
@@ -102,6 +106,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
                 OutlinedButton(onClick = ::load) { Text(stringResource(Res.string.household_devices_read_again)) }
             }
         }
+        trustedDevices(trusted, now) { openTrusted = it.key }
         if (common.isNotEmpty()) {
             item { SectionHeader(stringResource(Res.string.household_devices_converted_several)) }
             items(common.take(20), key = { "c" + it.first.itemId }) { (title, count) ->
@@ -138,6 +143,10 @@ fun HouseholdDevicesScreen(actions: AppActions) {
             }
         }
         item { androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = NavBarClearance)) }
+    }
+
+    trusted.firstOrNull { it.key == openTrusted }?.let { d ->
+        TrustedDeviceDialog(actions, d, now, onChanged = ::loadTrusted, onDismiss = { openTrusted = null })
     }
 
     open?.let { d ->

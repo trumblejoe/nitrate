@@ -538,6 +538,28 @@ class ScreenshotTest {
         compose.onNodeWithText("VobSub (DVD pictures)").assertExists()
     }) { SettingsPageScreen(it, SettingsPage.ADVANCED) }
 
+    @Test fun comeBackWaiting() = shoot("phone-come-back-waiting") {
+        dev.nitrate.mobile.ui.ComeBackPage(dev.nitrate.core.account.ComeBack.WAITING, "Home", "mom", onSignIn = {})
+    }
+
+    /** An administrator's phone: a TV that lost its sign-in, approved with "without asking" on. */
+    @Test fun returnPrompt() {
+        val server = FakeServer().apply { companionFeatures += dev.nitrate.core.account.TrustedDevice.FEATURE }
+        shoot("phone-return-prompt", server = server, wholeScreen = true, setup = { it.refreshAccount(); it.refreshCompanionForTests(); it.refreshReturns() }, act = {
+            compose.onNodeWithText("Sign back in without asking").performClick()
+            settle(500)
+        }) { dev.nitrate.mobile.ui.ReturnPrompt(it, hidden = false) }
+        compose.onNodeWithText("Approve").performClick()
+        settle(1_000)
+        check(server.trusted.first().let { it.approved && it.auto })
+        compose.onNodeWithText("Approve").assertDoesNotExist()
+    }
+
+    @Test fun trustedDevice() = shoot("phone-trusted-device", wholeScreen = true, act = {
+        compose.onNodeWithText("Bedroom TV (sam)").performClick()
+        settle(1_000)
+    }) { dev.nitrate.mobile.ui.HouseholdDevicesScreen(it) }
+
     @Test fun householdDevices() = shoot("phone-household-devices") { dev.nitrate.mobile.ui.HouseholdDevicesScreen(it) }
 
     /** Library images overview: total space, per kind of picture and of title. */
