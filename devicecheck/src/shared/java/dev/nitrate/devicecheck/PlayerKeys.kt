@@ -64,6 +64,12 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
         if (now().let { it.playing || it.at != at }) error("It played on while paused")
     }
 
+    /** From the seek bar, paused: down to the buttons and Play. */
+    fun playsOn() {
+        remote.down()
+        play()
+    }
+
     private fun play() {
         button(ScreenWords.play)
         remote.ok()
@@ -131,6 +137,19 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
     }
 
     private fun listOpen() = remote.shows(OTHER_LANGUAGE)
+
+    /** Info read to its end, then along More's tabs and into each: for the baseline profile, so they open fast. */
+    fun infoAndMore() {
+        okOn(ScreenWords.info, "Info didn't open") { remote.shows(ScreenWords.infoOpen) }
+        repeat(24) { remote.down() }
+        remote.back()
+        expect("Back didn't close Info") { !remote.shows(ScreenWords.infoOpen) }
+        okOn(ScreenWords.playerMore, "More didn't open") { remote.shows(ScreenWords.moreOpen) }
+        repeat(5) { remote.right(); Thread.sleep(500) }
+        remote.down()
+        remote.back()
+        expect("Back didn't close More") { !remote.shows(ScreenWords.moreOpen) }
+    }
 
     /** Back closes the list, then hides the controls, then leaves. Paused, so the controls don't hide by themselves. */
     fun backs() {

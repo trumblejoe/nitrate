@@ -28,23 +28,34 @@ private val Differs = Color(0xFFFFB74D)
 @Composable
 fun TrailView(trail: PlaybackTrail, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        val differences = trail.differences
-        Text(
-            if (differences.isEmpty()) stringResource(R.string.trail_view_all_as_predicted) else pluralStringResource(R.plurals.trail_view_steps_differ, differences.size, differences.size),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (differences.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else Differs,
-        )
-        // Side by side only where each column still has room for its words; else one under another.
-        androidx.compose.foundation.layout.BoxWithConstraints {
-            val perRow = if (maxWidth >= 840.dp) 2 else 1
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                trail.trails.chunked(perRow).forEach { group ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                        group.forEach { t -> TrailColumn(t, Modifier.weight(1f)) }
-                        if (group.size < perRow) Column(Modifier.weight(1f)) {}
-                    }
-                }
-            }
+        TrailSummary(trail)
+        trail.pairs().forEach { TrailPair(it) }
+    }
+}
+
+/** What is shown side by side: the picture and the sound, then the subtitles and the refresh rate. */
+internal fun PlaybackTrail.pairs(): List<List<Trail>> = trails.chunked(2)
+
+/** Whether every step went as predicted, in a line. */
+@Composable
+internal fun TrailSummary(trail: PlaybackTrail) {
+    val differences = trail.differences
+    Text(
+        if (differences.isEmpty()) stringResource(R.string.trail_view_all_as_predicted) else pluralStringResource(R.plurals.trail_view_steps_differ, differences.size, differences.size),
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (differences.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else Differs,
+    )
+}
+
+/** Side by side only where each column still has room for its words; else one under another. */
+@Composable
+internal fun TrailPair(pair: List<Trail>) {
+    androidx.compose.foundation.layout.BoxWithConstraints {
+        if (maxWidth >= 840.dp) Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            pair.forEach { t -> TrailColumn(t, Modifier.weight(1f)) }
+            if (pair.size < 2) Column(Modifier.weight(1f)) {}
+        } else Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            pair.forEach { t -> TrailColumn(t, Modifier) }
         }
     }
 }

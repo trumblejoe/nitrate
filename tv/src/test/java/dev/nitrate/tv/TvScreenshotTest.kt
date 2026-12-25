@@ -2,6 +2,7 @@ package dev.nitrate.tv
 
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
+import dev.nitrate.android.words.string
 import dev.nitrate.android.words.text
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.playback.TrackPill as P
@@ -5568,7 +5569,17 @@ class TvScreenshotTest {
         dev.nitrate.showviews.ChannelMeterBars(levels.size, { levels[it] }, dev.nitrate.tv.ui.player.channelMeterStyle())
     }
 
-    private fun playbackInfo(name: String, notes: Boolean, converting: Boolean = false, meters: (@androidx.compose.runtime.Composable () -> Unit)? = null) = shoot(name) { c ->
+    /** The path below the rest is built only once scrolled to, and is all there then. */
+    @Test fun playbackInfoPath() {
+        val step = dev.nitrate.testing.sampleTrail().trails.last().steps.last().step
+        playbackInfo("tv-playback-info-path", notes = true, trail = dev.nitrate.testing.sampleTrail(), act = {
+            compose.onNodeWithText("Path").assertDoesNotExist()
+            repeat(30) { compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionDown) }; settle(400) }
+        })
+        compose.onNodeWithText(kotlinx.coroutines.runBlocking { step.string() }, substring = true).assertExists()
+    }
+
+    private fun playbackInfo(name: String, notes: Boolean, converting: Boolean = false, trail: dev.nitrate.core.playback.PlaybackTrail? = null, act: () -> Unit = {}, meters: (@androidx.compose.runtime.Composable () -> Unit)? = null) = shoot(name, act = act) { c ->
         val plan = dev.nitrate.core.model.PlaybackPlan(
             itemId = "m1", url = "", method = if (converting) dev.nitrate.core.model.PlayMethod.TRANSCODE else dev.nitrate.core.model.PlayMethod.DIRECT_PLAY, playSessionId = null,
             source = dev.nitrate.core.model.MediaSource(
@@ -5597,6 +5608,7 @@ class TvScreenshotTest {
                     subtitles = dev.nitrate.core.words.words("subdraw_libass_file"), secondSubtitle = Words.plain("English"),
                     convertingTo = dev.nitrate.core.words.Words.plain("H.264 · up to 1080p · 8.0 Mbps").takeIf { converting }, serverReport = report,
                 ),
+                trail = trail,
                 meters = meters,
             )
         }
