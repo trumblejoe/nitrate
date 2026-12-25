@@ -124,6 +124,8 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   @Override
   protected void onEnabled(boolean joining, boolean mayRenderStartOfStream) throws ExoPlaybackException {
     super.onEnabled(joining, mayRenderStartOfStream);
+    cushioned = false;
+    waitingSinceMs = 0;
     beganAtMs = SystemClock.elapsedRealtime();
   }
 
@@ -141,7 +143,8 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
 
   /**
    * Media3 is ready with one picture drawn. The first seconds are the hardest (the download, the page and
-   * the decoder all want the processor), so playback starts with a cushion of decoded pictures instead.
+   * the decoder all want the processor), so a title starts with a cushion of decoded pictures instead.
+   * Moving about in it doesn't wait for one: a skip is to feel immediate.
    */
   @Override
   public boolean isReady() {
@@ -173,8 +176,6 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
     pace.moved();
     watch.moved();
     this.positionUs = C.TIME_UNSET;
-    cushioned = false;
-    waitingSinceMs = 0;
     beganAtMs = SystemClock.elapsedRealtime();
   }
 
