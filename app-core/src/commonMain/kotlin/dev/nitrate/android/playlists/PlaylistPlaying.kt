@@ -35,6 +35,8 @@ class PlaylistPlaying(
     private val records: PlaylistRecordStore = PlaylistRecordStore.InMemory(),
     /** The user's watch groups as last read, for what a group plays from a playlist. */
     private val groups: () -> List<dev.nitrate.core.partners.WatchGroup> = { emptyList() },
+    /** The user marked something in a playlist (or reset it): Home's "Continue your playlists" is made again. */
+    private val onMarked: () -> Unit = {},
 ) {
     // ---- Each playlist's own record ----
 
@@ -87,6 +89,7 @@ class PlaylistPlaying(
         val raw = rawEntries(playlistId, fresherThanMs = STRUCTURE_MS)
         val record = recordFor(playlistId, raw, fresh = true) ?: return
         save(record.copy(watched = if (watched) record.watched + breakId else record.watched - breakId))
+        onMarked()
     }
 
     private fun knownKey(playlistId: String) = "${server.currentAccountKey.orEmpty()}|$playlistId"
@@ -423,6 +426,18 @@ class PlaylistPlaying(
         // Watched from here again: its breaks too.
         val again = if (watched) emptySet() else dev.nitrate.core.playlists.PlaylistBreaks.from(loadGuides()[playlistId], raw, itemId)
         save(marked.copy(watched = marked.watched - again))
+        onMarked()
+    }
+
+    /**
+     * [playlistId] from the beginning again: its own record emptied (what was watched in it, resume points,
+     * breaks passed and where it was left), so it also leaves "Continue your playlists" until it's played
+     * from again. The user's own marks stay as they are. Throws when it can't be saved, changing nothing.
+     */
+    suspend fun reset(playlistId: String) {
+        val empty = records.put(dev.nitrate.core.playlists.PlaylistRecord(playlistId))
+        known.update { it + (knownKey(playlistId) to empty) }
+        onMarked()
     }
 
     companion object {

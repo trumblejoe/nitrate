@@ -1904,6 +1904,32 @@ class ScreenshotTest {
         check(saysAny("Continue: Booth 9") || saysAny("Booth 9")) { "and what follows is next" }
         check(!saysAny("days left")) { "passed" }
     }
+    /** Hide watched titles: the page begins with what's next, and says what's left out. */
+    @Test fun playlistHideWatched() {
+        shoot("phone-playlist-hide-watched", server = dev.nitrate.testing.PlaylistsServer(), setup = { c ->
+            c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(hideWatchedInPlaylists = true))
+            c.playlists.markUpTo("booth-timeline", "saga11", true)
+            c.playlists.stoppedOffline("booth-timeline", "saga10", 7_200_000, 7_200_000, played = true)
+        }, act = {
+            check(saysAny("3 of 8 watched") && saysAny("Show 3 watched titles") && !saysAny("Booth 12") && saysAny("Booth 9")) { "watched ones left out" }
+        }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "booth-timeline") }
+        compose.onAllNodesWithText("Show 3 watched titles").onFirst().performClick(); settle(1_000)
+        check(saysAny("Booth 12")) { "and back" }
+    }
+    /** More → Reset watched status asks first, then the playlist starts from the beginning. */
+    @Test fun playlistReset() {
+        shoot("phone-playlist-reset", server = dev.nitrate.testing.PlaylistsServer(), setup = { c ->
+            c.playlists.markUpTo("booth-timeline", "saga11", true)
+            c.playlists.stoppedOffline("booth-timeline", "saga10", 7_200_000, 7_200_000, played = true)
+        }, act = {
+            check(saysAny("3 of 8 watched")) { "under way" }
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performClick(); settle(600)
+            compose.onAllNodesWithText("Reset watched status").onFirst().performClick(); settle(600)
+            check(saysAny("Reset watched status?") && saysAny("Your own watched marks elsewhere stay as they are.")) { "asks first" }
+        }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "booth-timeline") }
+        compose.onAllNodesWithText("Reset").onFirst().performClick(); settle(1_000)
+        check(saysAny("0 of 8 watched") && saysAny("Play from the start") && !saysAny("Continue")) { "from the beginning" }
+    }
     /** On the Playlists page a playlist on a break says how long is left where Continue was. */
     @Test fun playlistsOnABreak() {
         val server = dev.nitrate.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10") }

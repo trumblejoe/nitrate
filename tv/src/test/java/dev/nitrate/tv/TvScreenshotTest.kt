@@ -6764,6 +6764,51 @@ class TvScreenshotTest {
         check(shows("Continue: Booth 9")) { "and what follows is next" }
     }
 
+    /** Reset in a group: the user's marks there, and the break back for everyone. */
+    @Test fun playlistGroupReset() = groupBreak("-reset", dev.nitrate.core.partners.GroupFinish(System.currentTimeMillis() - 86_400_000L)) { server ->
+        press("ok"); settle(800); choose("Mark as watched")
+        chooseMore(); choose("Reset watched status")
+        check(shows("unwatched for you in the group")) { "says whose marks" }
+        chooseExact("Reset")
+        check(server.passed.last() == "g1 saga10 false") { "the break comes back: ${server.passed}" }
+        check(server.marked == listOf("[g1] [saga12, saga11, saga10] unwatched")) { "their marks: ${server.marked}" }
+    }
+    private fun chooseMore() {
+        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and (androidx.compose.ui.test.hasContentDescription("More") or androidx.compose.ui.test.hasText("More"))).onFirst()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(800)
+    }
+    /** Hide watched titles: what's next is first; the entry in focus marked watched goes, and focus moves to the one after it. */
+    private fun playlistHideWatched(name: String, prefs: DisplayPrefs) = shoot("tv-playlist-hide-watched$name", server = dev.nitrate.testing.PlaylistsServer(), settleMs = 2_000, setup = { c ->
+        c.displaySettings.savePrefs("user-1", prefs.copy(hideWatchedInPlaylists = true))
+        c.playlists.markUpTo("booth-timeline", "saga11", true)
+        c.playlists.stoppedOffline("booth-timeline", "saga10", 7_200_000, 7_200_000, played = true)
+    }, act = {
+        check(shows("3 watched hidden") && !shows("Booth 12") && shows("Booth 9")) { "watched ones left out" }
+        for (i in 0 until 6) { if (focusedHasText("Booth 9") && !focusedHasText("Continue")) break; press("down"); settle(300) }
+        check(focusedHasText("Booth 9")) { "on the first entry: ${focusedNodes()}" }
+        compose.onAllNodes(androidx.compose.ui.test.isFocused()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick); settle(800)
+        choose("Mark watched up to here"); settle(1_500)
+        check(!shows("Booth 9") && focusedHasText("Booth 8")) { "the one after it: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "booth-timeline", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists, onHideWatched = {}) }
+    @Test fun playlistHideWatchedClassic() = playlistHideWatched("-classic", rowsHome.copy(detailsStyle = dev.nitrate.core.details.DetailsLook.CLASSIC.style))
+    @Test fun playlistHideWatchedInALook() = playlistHideWatched("-look", rowsHome.copy(detailsStyle = dev.nitrate.core.details.DetailsLook.FULL_FRAME.style))
+
+    /** More → Reset watched status asks first (Cancel focused), then the playlist starts from the beginning. */
+    @Test fun playlistReset() {
+        shoot("tv-playlist-reset", server = dev.nitrate.testing.PlaylistsServer(), settleMs = 2_000, setup = { c ->
+            c.playlists.markUpTo("booth-timeline", "saga11", true)
+            c.playlists.stoppedOffline("booth-timeline", "saga10", 7_200_000, 7_200_000, played = true)
+        }, act = {
+            check(shows("3 of 8 watched")) { "under way" }
+            chooseMore(); choose("Reset watched status")
+            check(shows("Reset watched status?") && focusedHasText("Cancel")) { "asks first" }
+        }) { c -> dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "booth-timeline", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists) }
+        chooseExact("Reset"); settle(800)
+        check(shows("0 of 8 watched") && shows("Play from the start") && !shows("Continue")) { "from the beginning" }
+        check(focusedHasText("Play from the start")) { "on the first button: ${focusedNodes()}" }
+    }
+
     /** Will isn't there yet: it says who it's waiting for, and hasn't started. */
     @Test fun playlistGroupBreakWaiting() = groupBreak("-waiting", dev.nitrate.core.partners.GroupFinish(null, listOf("Will"))) {
         check(shows("Break: waiting for Will")) { "who it's waiting for" }

@@ -2264,7 +2264,7 @@ class PlaybackSession(
             shown = shown, late = pictures.late.get(), worstLateMs = pictures.worstLateUs.get() / 1000,
             decodeMs = pictures.decodeNs.get() / 1e6 / decoded, worstDecodeMs = pictures.worstDecodeNs.get() / 1_000_000,
             drawMs = pictures.drawNs.get() / 1e6 / shown.coerceAtLeast(1), worstDrawMs = pictures.worstDrawNs.get() / 1_000_000,
-            leftOut = pictures.leftOut.get(), decoded = decoded, interlaced = pictures.interlaced.get(),
+            leftOut = pictures.leftOut.get(), decoded = decoded, interlaced = pictures.interlaced.get(), reordered = pictures.reordered,
         )
     }
 

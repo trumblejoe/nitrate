@@ -62,6 +62,9 @@ class PlaylistsServer(private val base: FakeServer = FakeServer()) : MediaServer
         )
     }
 
+    /** Marks made in groups, as asked. */
+    val marked get() = base.groupMarks.toList()
+
     /** Breaks passed for a whole group, as asked. */
     val passed = mutableListOf<String>()
     override suspend fun passGroupBreak(groupId: String, afterId: String, passed: Boolean) {

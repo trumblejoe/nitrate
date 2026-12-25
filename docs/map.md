@@ -47,6 +47,8 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Details page** | Any card; seasons; tools that list titles (health, overview, household devices); the screensaver; Android TV's home-screen channel | Any card; the tablet hero's Details; notifications; tools that list titles |
 | **Person page** | Cast on details pages (cards and faces); Search → People; Details More → "More from <studio/year>". The player's Cast tab opens a person pop-up, whose "Open their page" leaves the player for it | Cast on details pages; Look's faces; Search → People; Details More → "More from …" |
 | **Versions of a playlist** | Playlists library → a stacked tile | The same |
+| **Hide watched titles in playlists** | The playlist's page → More → Hide watched titles | The same |
+| **Reset a playlist's watched status** | The playlist's page → More → Reset watched status | The same |
 | **Recommended, breaks in a playlist** | Set in Jellyfin: the Watch Order Playlists plugin's settings. A break's details: OK on its line, or on "Break: 6 days left" | The same; a tap on either |
 | **Playlist** | Its card; "Continue your playlists"; a menu stop after "Add to the menu"; a Home section after "Pin to Home" | Its card; "Continue your playlists"; Home's section list when pinned |
 | **Your pages / custom page** | Menu stop "Your pages" (in More); a stop of its own after "Add to the menu" (or via Menu stops); a Home section after "Pin to Home" | Library tab "Your pages"; pinned to Home's section list |

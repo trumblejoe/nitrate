@@ -44,11 +44,11 @@ class PlaybackSummaryTest {
     /** Slower than about ten pictures a second, the player drops none: the report says they were late. */
     @Test fun aDecoderTooSlowToDropAnythingIsSaidToBeBehind() {
         val v = MediaStream(0, StreamKind.VIDEO, codec = "vc1", profile = "Advanced", width = 1920, height = 1080, bitDepth = 8, rangeType = "SDR", frameRate = 23.976f)
-        val pace = PicturePace(shown = 1600, late = 1590, worstLateMs = 12_440, decodeMs = 124.96, worstDecodeMs = 310, drawMs = 6.2, worstDrawMs = 41, leftOut = 3, decoded = 1601, interlaced = 1601)
+        val pace = PicturePace(shown = 1600, late = 1590, worstLateMs = 12_440, decodeMs = 124.96, worstDecodeMs = 310, drawMs = 6.2, worstDrawMs = 41, leftOut = 3, decoded = 1601, interlaced = 1601, reordered = true)
         val s = lines(plan(v), caps(), VideoPath(inCodec = "vc1", inRange = "SDR", playedMs = 202_000, pace = pace), "FFmpeg (software) vc1")
         assertEquals(
             "1600 pictures shown, 1590 of them late (up to 12.4 s behind the sound); decoding took 125.0 ms a picture (at worst 310 ms) and drawing 6.2 ms (at worst 41 ms), " +
-                "with 41.7 ms for each; 3 left out, as the screen had no refresh for them; 1601 of 1601 pictures are coded as interlaced", s["Keeping up"],
+                "with 41.7 ms for each; 3 left out, as the screen had no refresh for them; 1601 of 1601 pictures are coded as interlaced; the file stores decoding times, put in display order here", s["Keeping up"],
         )
         has(PicturePace(4800, 0, 0, 20.0, 60, 6.0, 9, 0, 4800, 0).line(null), "none late; decoding took 20.0 ms a picture (at worst 60 ms) and drawing 6.0 ms (at worst 9 ms)")
     }

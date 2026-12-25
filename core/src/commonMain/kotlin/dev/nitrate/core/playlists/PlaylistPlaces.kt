@@ -112,6 +112,14 @@ object PlaylistPlaces {
         }
     }
 
+    /** A playlist page's entries to show, each with its place in the playlist: with [hideWatched], only those not watched ([listed] by [asListed]). */
+    fun shown(listed: List<MediaItem>, hideWatched: Boolean): List<IndexedValue<MediaItem>> =
+        listed.withIndex().filterNot { hideWatched && it.value.user.played }
+
+    /** Whether anything in [entries] was watched, part-watched or played from the playlist: there's something to reset. */
+    fun started(entries: List<MediaItem>): Boolean =
+        entries.any { it.user.played || it.user.positionMs > 0 || it.user.lastPlayedMs != null }
+
     /** The entry a playlist page marks NEXT: carrying on from where it was left, else the progress's next. */
     fun nextUp(entries: List<MediaItem>): MediaItem? =
         lastPlayed(entries)?.let { continueFrom(entries, it) } ?: progress(entries).next

@@ -286,6 +286,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                         gate.play(item.copy(playlistId = pl.id, watchGroupId = openGroup))
                     }
                 },
+                onHideWatched = { on -> savePrefs { p -> p.copy(hideWatchedInPlaylists = on) } },
                 onApart = { id, on -> savePrefs { p -> p.copy(apartPlaylists = if (on) p.apartPlaylists + id else p.apartPlaylists - id) } },
             )
     }

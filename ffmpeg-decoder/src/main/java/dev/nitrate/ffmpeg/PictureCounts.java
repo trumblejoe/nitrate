@@ -30,6 +30,9 @@ public final class PictureCounts {
   /** Pictures coded as interlaced, whatever the file says it is: VC-1 decodes those one at a time. */
   public final AtomicInteger interlaced = new AtomicInteger();
 
+  /** The file stores decoding times, put in display order here ({@link PictureTimes}). */
+  public volatile boolean reordered;
+
   /** A new title: starts again from nothing. */
   public void reset() {
     shown.set(0);
@@ -42,6 +45,7 @@ public final class PictureCounts {
     worstDrawNs.set(0);
     leftOut.set(0);
     interlaced.set(0);
+    reordered = false;
   }
 
   void behind(long lateUs) {

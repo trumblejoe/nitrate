@@ -21,6 +21,8 @@ data class PicturePace(
     val decoded: Int,
     /** Pictures coded as interlaced, whatever the file says it is. */
     val interlaced: Int,
+    /** The file stores when pictures are decoded, not shown: put in display order here. */
+    val reordered: Boolean = false,
 ) {
     /**
      * "4100 pictures shown, 3900 of them late (up to 12.4 s behind the sound); decoding took 95 ms a
@@ -32,6 +34,7 @@ data class PicturePace(
             (fps?.takeIf { it > 0 }?.let { ", with ${tenth(1000.0 / it)} ms for each" } ?: ""),
         "$leftOut left out, as the screen had no refresh for them".takeIf { leftOut > 0 },
         "$interlaced of $decoded pictures are coded as interlaced".takeIf { interlaced > 0 },
+        "the file stores decoding times, put in display order here".takeIf { reordered },
     ).joinToString("; ")
 
     companion object {

@@ -29,6 +29,9 @@ final class ScreenPace {
   @Nullable private final DisplayManager displays;
   private long refreshNs;
   private long refreshReadAtMs;
+  /** Pictures to show after leaving one out: more often than this and the times are wrong, not the screen. */
+  static final int BETWEEN_LEAVING_OUT = 24;
+  private int sinceLeftOut = BETWEEN_LEAVING_OUT;
   /** When the last picture was handed over, 0 for none since playing began. */
   private long lastHandedNs;
   /** When the picture in turn is to be handed over, 0 for at once. */
@@ -69,9 +72,16 @@ final class ScreenPace {
     return handAtNs - now <= LOOK_AHEAD_NS;
   }
 
-  /** Whether the picture in turn would only wait behind the last one for the same refresh. */
-  boolean isCrowded() {
-    return handAtNs != 0 && lastHandedNs != 0 && crowded(lastHandedNs, handAtNs, refreshNs());
+  /**
+   * Whether to leave the picture in turn out: it would only wait behind the last one for the same refresh.
+   * A film and a screen at nearly one rate need that now and then; a file whose times bunch up would lose
+   * half its pictures, so never often.
+   */
+  boolean leaveOut() {
+    if (sinceLeftOut < BETWEEN_LEAVING_OUT || handAtNs == 0 || lastHandedNs == 0) return false;
+    if (!crowded(lastHandedNs, handAtNs, refreshNs())) return false;
+    sinceLeftOut = 0;
+    return true;
   }
 
   /** Waits for the picture's moment, a few milliseconds at most. */
@@ -82,6 +92,7 @@ final class ScreenPace {
 
   void handed() {
     lastHandedNs = System.nanoTime();
+    sinceLeftOut++;
     handAtNs = 0;
   }
 

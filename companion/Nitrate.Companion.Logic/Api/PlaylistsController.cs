@@ -37,10 +37,12 @@ public class PlaylistsController : ControllerBase
     private readonly IUserManager _users;
     private readonly Nitrate.Companion.Watched.WatchedQueue _watched;
     private readonly TimeProvider _time;
+    private readonly Nitrate.Companion.Changes.ChangeCounters _changes;
 
     /// <summary>Initializes a new instance of the <see cref="PlaylistsController"/> class.</summary>
-    public PlaylistsController(PlaylistRecordBook book, PlaylistSittings sittings, IUserManager users, Nitrate.Companion.Watched.WatchedQueue watched, TimeProvider time)
+    public PlaylistsController(PlaylistRecordBook book, PlaylistSittings sittings, IUserManager users, Nitrate.Companion.Watched.WatchedQueue watched, TimeProvider time, Nitrate.Companion.Changes.ChangeCounters changes)
     {
+        _changes = changes;
         _watched = watched;
         _time = time;
         _book = book;
@@ -72,7 +74,11 @@ public class PlaylistsController : ControllerBase
 
         try
         {
-            return _book.Put(me, new PlaylistRecord(id, body.Watched ?? Array.Empty<Guid>(), body.Resume ?? new Dictionary<Guid, long>(), body.LastId, body.LastAtMs));
+            var kept = _book.Put(me, new PlaylistRecord(id, body.Watched ?? Array.Empty<Guid>(), body.Resume ?? new Dictionary<Guid, long>(), body.LastId, body.LastAtMs));
+
+            // Jellyfin's own watch state didn't change, but "Continue your playlists" has to be made again, on every device.
+            _changes.WatchChanged(me);
+            return kept;
         }
         catch (ArgumentException e)
         {

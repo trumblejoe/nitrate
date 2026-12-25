@@ -48,6 +48,13 @@ class PlaylistRecordTest {
     }
 
     @Test
+    fun hidingWatchedKeepsEachEntrysPlaceInThePlaylist() {
+        val listed = PlaylistPlaces.asListed(listOf(ep("e1"), ep("e2"), ep("e3")), PlaylistRecords.apply(listOf(ep("e1"), ep("e2"), ep("e3")), PlaylistRecord("pl", watched = setOf("e1", "e3"))))
+        assertEquals(listOf(1 to "e2"), PlaylistPlaces.shown(listed, hideWatched = true).map { it.index to it.value.id })
+        assertEquals(3, PlaylistPlaces.shown(listed, hideWatched = false).size)
+    }
+
+    @Test
     fun aCardFindsItsEntryOnThePlaylistPage() {
         val show = MediaItem("show", "A show", ItemKind.SERIES)
         val film = MediaItem("film", "A film", ItemKind.MOVIE)
