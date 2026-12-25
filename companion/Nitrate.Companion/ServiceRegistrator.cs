@@ -26,6 +26,7 @@ public class ServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton(sp => new LogicHost(sp, sp.GetRequiredService<ILoggerFactory>(), sp.GetRequiredService<LogicStore>()));
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<LogicHost>());
         serviceCollection.AddTransient<Microsoft.AspNetCore.Hosting.IStartupFilter, LogicTimingStartupFilter>();
+        serviceCollection.AddTransient<Microsoft.AspNetCore.Hosting.IStartupFilter, Updates.ShownVersionStartupFilter>();
         // Installs newer versions of the plugin (restart) and swaps in newer logic (no restart).
         // One updater: the hosted loop, and the one the dashboard and apps ask (Updates/UpdatesController).
         serviceCollection.AddSingleton(sp => new Updates.LogicUpdater(

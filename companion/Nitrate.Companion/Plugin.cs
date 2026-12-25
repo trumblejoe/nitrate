@@ -34,6 +34,17 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <inheritdoc />
     public override string Description => "Chat during watch-together sessions, shared screenplays, single sign-on and channels for the Nitrate apps.";
 
+    /// <summary>Gets or sets the updater, once the server has started it: it knows the versions running.</summary>
+    internal Updates.SelfUpdater? Updater { get; set; }
+
+    /// <summary>What Jellyfin's plugin page shows: the version and description with the running logic in them (<see cref="Updates.ShownVersion"/>).</summary>
+    public override PluginInfo GetPluginInfo()
+    {
+        var info = base.GetPluginInfo();
+        Updater?.Show(info);
+        return info;
+    }
+
     /// <inheritdoc />
     public IEnumerable<PluginPageInfo> GetPages() => new[]
     {

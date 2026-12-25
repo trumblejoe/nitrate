@@ -161,6 +161,11 @@ public sealed class SelfUpdater : IHostedService, IDisposable
     /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        if (Plugin.Instance is { } plugin)
+        {
+            plugin.Updater = this;
+        }
+
         _ = Task.Run(() => CheckLoop(_stop.Token), CancellationToken.None);
         _ = Task.Run(() => RestartLoop(_stop.Token), CancellationToken.None);
         return Task.CompletedTask;
@@ -219,6 +224,21 @@ public sealed class SelfUpdater : IHostedService, IDisposable
             LogicNeedsPlugin = _logic.NeedsPlugin,
             LogicUpdates = _logic.Enabled,
         };
+    }
+
+    /// <summary>Puts what's running into what Jellyfin's plugin page shows.</summary>
+    public void Show(MediaBrowser.Model.Plugins.PluginInfo info)
+    {
+        var plugin = info.Version;
+        info.Version = ShownVersion.For(plugin, _logicHost.RunningVersion, Waiting() is not null);
+        info.Description = ShownVersion.Describe(info.Description, plugin, _logicHost.Status.Version, _lastCheckedAt, _lastCheck);
+    }
+
+    /// <summary>The path Jellyfin knows for a request about the shown version (<see cref="ShownVersion.RealPath"/>), or null to leave it.</summary>
+    public string? RealPath(string path)
+    {
+        var copies = Copies().ToList();
+        return ShownVersion.RealPath(path, copies.FirstOrDefault(p => p.Instance is not null)?.Version, _logicHost.RunningVersion, copies.Select(p => p.Version));
     }
 
     /// <summary>

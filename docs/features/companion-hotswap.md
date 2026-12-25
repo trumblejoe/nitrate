@@ -140,6 +140,14 @@ logic that came with their plugin.
 null) and `LogicNeedsPlugin` (a logic version waiting for a newer plugin). The dashboard page shows
 the shell and logic versions and the last swap.
 
+Jellyfin's own plugin page shows the running logic's version when it is the plugin's or newer
+(`Updates/ShownVersion`, through `Plugin.GetPluginInfo`), else the plugin's; also the plugin's while a
+newer plugin waits for a restart, so the two copies stay apart. The description there adds both versions and
+what the last check found. Jellyfin still knows the plugin by its own number (`LocalPlugin.Version`), so its
+updates aren't affected, and `ShownVersionStartupFilter` puts that number back into the page's
+enable, disable and uninstall requests, which carry the shown one. The page finds a version's repository
+by its number, so a logic version (not in the plugin list) shows "Unknown" there.
+
 ## Keeping old logic unloadable
 
 An old logic unloads only when nothing outside its context still points into it. What the logic
