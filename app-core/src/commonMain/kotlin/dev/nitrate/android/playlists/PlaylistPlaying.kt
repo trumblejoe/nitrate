@@ -5,7 +5,9 @@ import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.playlists.BroadcastPace
 import dev.nitrate.core.playlists.BroadcastSchedule
+import dev.nitrate.core.partners.withId
 import dev.nitrate.core.playlists.PlaylistPlaces
+import dev.nitrate.core.playlists.PlaylistRuns
 import dev.nitrate.core.rows.MediaRow
 import dev.nitrate.core.rows.RowDisplay
 import kotlinx.coroutines.async
@@ -28,6 +30,9 @@ data class PlaylistContext(val playlistId: String, val index: Int, val total: In
  * touches a playlist. From the records: what comes next in the player, Home's "Continue your
  * playlists" and each playlist page's Continue. A playlist's contents are kept [STRUCTURE_MS], in
  * memory and on disk, and read again after this app changes a playlist.
+ *
+ * One person can watch a playlist both at their own pace and on its broadcast schedule: an id here names
+ * which (core [PlaylistRuns]), each with its own record, order and card.
  */
 class PlaylistPlaying(
     private val server: MediaServer,
@@ -94,11 +99,33 @@ class PlaylistPlaying(
     /** The broadcast schedules read so far, for pages to follow ([scheduleOf] finds one). */
     val schedules: kotlinx.coroutines.flow.StateFlow<Map<String, BroadcastSchedule>> get() = schedulesKept
 
-    private fun scheduleKey(playlistId: String, year: Int) = "$playlistId|$year"
+    private fun scheduleKey(playlistId: String, year: Int) = "${PlaylistRuns.playlist(playlistId)}|$year"
 
-    /** The year [playlistId]'s broadcast schedule starts in for [group], else for the user; null: watched at their own pace. */
-    fun startYearOf(playlistId: String, group: dev.nitrate.core.partners.WatchGroup? = null): Int? =
-        if (group != null) group.schedule?.broadcasts?.get(playlistId) else known.value[knownKey(playlistId)]?.startYear
+    /** The year [playlistId]'s broadcast schedule starts in for [group], else for the user; null: that's not how it's followed ([playlistId] or [group] at its own pace). */
+    fun startYearOf(playlistId: String, group: dev.nitrate.core.partners.WatchGroup? = null): Int? = when {
+        group != null -> group.titles.firstOrNull { it.id == PlaylistRuns.playlist(playlistId) }?.broadcastYear
+        PlaylistRuns.isBroadcast(playlistId) -> known.value[knownKey(playlistId)]?.startYear
+        else -> null
+    }
+
+    /** The year [group], else the user, follows [playlistId]'s broadcast schedule from, whichever way is being looked at; null: they don't. */
+    fun followedFrom(playlistId: String, group: dev.nitrate.core.partners.WatchGroup? = null): Int? =
+        if (group != null) group.schedule?.broadcasts?.get(PlaylistRuns.playlist(playlistId)) else startYearOf(PlaylistRuns.broadcast(playlistId))
+
+    /**
+     * The way of watching [playlistId] to show where nothing says which: the one watched last, the broadcast
+     * schedule while it's followed and neither has been.
+     */
+    fun currentRun(playlistId: String): String {
+        val own = PlaylistRuns.playlist(playlistId)
+        val broadcast = PlaylistRuns.broadcast(own)
+        val theirs = known.value[knownKey(broadcast)]?.takeIf { it.startYear != null } ?: return own
+        return if ((known.value[knownKey(own)]?.lastAtMs ?: 0L) > theirs.lastAtMs) own else broadcast
+    }
+
+    /** Whether starting [playlistId]'s broadcast schedule has something to carry over: something was watched in it at the user's own pace. */
+    suspend fun canCarryOver(playlistId: String): Boolean =
+        recordFor(PlaylistRuns.playlist(playlistId), emptyList())?.let { it.watched.isNotEmpty() || it.resume.isNotEmpty() } == true
 
     /** The broadcast schedule [group] (else the user) follows [playlistId] on, as last read; null: none, or not read yet. */
     fun scheduleOf(playlistId: String, group: dev.nitrate.core.partners.WatchGroup? = null): BroadcastSchedule? =
@@ -113,7 +140,7 @@ class PlaylistPlaying(
     /** Reads every broadcast schedule the user or one of their groups follows, where it wasn't read lately (or [fresh]). */
     suspend fun loadSchedules(fresh: Boolean = false) {
         val account = server.currentAccountKey.orEmpty() + "|"
-        val own = known.value.filterKeys { it.startsWith(account) }.values.mapNotNull { r -> r.startYear?.let { r.playlistId to it } }
+        val own = known.value.filterKeys { it.startsWith(account) }.values.mapNotNull { r -> r.startYear?.let { PlaylistRuns.playlist(r.playlistId) to it } }
         read((own + groups().flatMap { it.schedule?.broadcasts.orEmpty().toList() }).distinct(), fresh)
     }
 
@@ -151,14 +178,27 @@ class PlaylistPlaying(
         scheduleOf(playlistId, group)?.let { BroadcastPace(it, entries, today()) }
 
     /**
-     * Follows [playlistId] on its broadcast schedule from [year] on, or (null) at the user's own pace
-     * again: what was watched in it stays. Throws when it can't be saved, changing nothing.
+     * Follows [playlistId] on its broadcast schedule from [year] on, beside the user's own pace, or (null)
+     * not any more. Starting it, it has what was watched at their own pace so far ([carry]) or nothing;
+     * another year for one already followed keeps what was watched on it. Their own pace is never touched,
+     * except that stopping hands it what was watched on the schedule when it has nothing of its own.
+     * Throws when it can't be saved, changing nothing.
      */
-    suspend fun follow(playlistId: String, year: Int?) {
-        val record = recordFor(playlistId, emptyList(), fresh = true) ?: return
-        val now = records.put(record.copy(startYear = year))
-        known.update { it + (knownKey(playlistId) to now) }
-        if (year != null) schedule(playlistId)
+    suspend fun follow(playlistId: String, year: Int?, carry: Boolean = false) {
+        val run = PlaylistRuns.broadcast(playlistId)
+        val before = recordFor(run, emptyList(), fresh = true) ?: return
+        if (year == null && !canCarryOver(playlistId) && (before.watched.isNotEmpty() || before.resume.isNotEmpty())) {
+            val own = records.put(before.copy(playlistId = PlaylistRuns.playlist(playlistId), startYear = null))
+            known.update { it + (knownKey(own.playlistId) to own) }
+        }
+        val start = when {
+            year == null || before.startYear != null -> before
+            carry -> recordFor(PlaylistRuns.playlist(playlistId), emptyList(), fresh = true)?.copy(playlistId = run) ?: before
+            else -> dev.nitrate.core.playlists.PlaylistRecord(run)
+        }
+        val now = records.put(start.copy(startYear = year))
+        known.update { it + (knownKey(run) to now) }
+        if (year != null) schedule(run)
         onMarked()
     }
 
@@ -168,7 +208,7 @@ class PlaylistPlaying(
     fun today() = day(nowMs())
 
     /** What the plugin says of [playlistId]'s breaks, for [group] or the user: none on a broadcast schedule, whose dates have the gaps. */
-    private fun guideOf(playlistId: String, group: dev.nitrate.core.partners.WatchGroup?) = guidesKept.value[playlistId].takeIf { startYearOf(playlistId, group) == null }
+    private fun guideOf(playlistId: String, group: dev.nitrate.core.partners.WatchGroup?) = guidesKept.value[PlaylistRuns.playlist(playlistId)].takeIf { startYearOf(playlistId, group) == null }
 
     /** [playlistId]'s breaks as they stand now ([entries] by its own record, or by [group]'s on a page watched in it). */
     fun pausesOf(playlistId: String, entries: List<MediaItem>, group: dev.nitrate.core.partners.WatchGroup? = null): dev.nitrate.core.playlists.PlaylistPauses =
@@ -232,7 +272,7 @@ class PlaylistPlaying(
 
     /** What was shown last time (this device), for opening at once while it's fetched again; with the playlist's own record laid over it. */
     suspend fun cached(playlistId: String): List<MediaItem>? {
-        val raw = lock.withLock { kept[playlistId]?.entries } ?: fromDisk(playlistId)?.entries ?: return null
+        val raw = lock.withLock { kept[PlaylistRuns.playlist(playlistId)]?.entries } ?: fromDisk(PlaylistRuns.playlist(playlistId))?.entries ?: return null
         val record = recordFor(playlistId, null) ?: return raw
         return dev.nitrate.core.playlists.PlaylistRecords.apply(raw, record)
     }
@@ -259,7 +299,8 @@ class PlaylistPlaying(
     }
 
     /** The playlist's entries with the user's own marks, as the server gives them. */
-    private suspend fun rawEntries(playlistId: String, fresherThanMs: Long = KEEP_MS): List<MediaItem> {
+    private suspend fun rawEntries(run: String, fresherThanMs: Long = KEEP_MS): List<MediaItem> {
+        val playlistId = PlaylistRuns.playlist(run)
         fun fresh(atMs: Long) = nowMs() - atMs < fresherThanMs && atMs >= changedAtMs
         lock.withLock { kept[playlistId]?.takeIf { fresh(it.atMs) }?.let { return it.entries } }
         // Kept on disk from an earlier run, still fresh enough.
@@ -290,7 +331,7 @@ class PlaylistPlaying(
 
     /** Lets go of what's kept (watched marks changed): the next ask fetches again. */
     suspend fun forget(playlistId: String? = null) = lock.withLock {
-        if (playlistId == null) kept.clear() else kept.remove(playlistId)
+        if (playlistId == null) kept.clear() else kept.remove(PlaylistRuns.playlist(playlistId))
     }
 
     /**
@@ -298,10 +339,10 @@ class PlaylistPlaying(
      * time at once, then, a few at a time, read again where that's older than [STRUCTURE_MS]. Said whole,
      * so the page doesn't rearrange itself as each arrives, then again when a playlist's own record moves on
      * (the player's stop can arrive after the page is back). One that can't be read is left out; one
-     * holding no video is empty.
+     * holding no video is empty. One watched both ways is as in the one watched last ([currentRun]).
      */
     fun contentsOf(playlistIds: List<String>): kotlinx.coroutines.flow.Flow<Map<String, List<MediaItem>>> = kotlinx.coroutines.flow.flow {
-        val before = playlistIds.mapNotNull { id -> cached(id)?.let { id to arranged(id, it) } }.toMap()
+        val before = playlistIds.mapNotNull { id -> cached(currentRun(id))?.let { id to arranged(currentRun(id), it) } }.toMap()
         if (before.isNotEmpty()) emit(before)
         val few = kotlinx.coroutines.sync.Semaphore(AT_ONCE)
         val now = coroutineScope {
@@ -323,7 +364,7 @@ class PlaylistPlaying(
         loadSchedules()
         val found = now.mapNotNull { (id, entries) -> entries?.let { id to it } }.toMap()
         known.collect { records ->
-            emit(found.mapValues { (id, entries) -> records[knownKey(id)]?.let { arranged(id, dev.nitrate.core.playlists.PlaylistRecords.apply(entries, it)) } ?: entries })
+            emit(found.mapValues { (id, entries) -> records[knownKey(currentRun(id))]?.let { arranged(currentRun(id), dev.nitrate.core.playlists.PlaylistRecords.apply(entries, it)) } ?: entries })
         }
     }
 
@@ -376,7 +417,7 @@ class PlaylistPlaying(
     suspend fun contextOf(item: MediaItem): PlaylistContext? {
         startedInGroup.value[item.id]?.let { (playlistId, groupId) ->
             val listed = runCatching { entries(playlistId, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return null
-            val entries = groups().firstOrNull { it.id == groupId }?.let { schedule(playlistId, it) }?.arrange(listed) ?: listed
+            val entries = groups().withId(groupId)?.let { schedule(playlistId, it) }?.arrange(listed) ?: listed
             val at = entries.indexOfFirst { it.id == item.id }.takeIf { it >= 0 } ?: return null
             return remember(playlistId, entries, at, groupId)
         }
@@ -394,8 +435,8 @@ class PlaylistPlaying(
 
     private suspend fun remember(playlistId: String, entries: List<MediaItem>, at: Int, groupId: String? = null): PlaylistContext {
         // A break comes next: playback stops there, and the playlist's page says how long it is.
-        val group = groupId?.let { id -> groups().firstOrNull { it.id == id } }
-        if (dev.nitrate.core.playlists.PlaylistBreaks.stopsAfter(loadGuides()[playlistId]?.takeIf { startYearOf(playlistId, group) == null }, entries, at, if (groupId == null) watchedIn(playlistId) else emptySet(), group)) return PlaylistContext(playlistId, at, entries.size, null, nameOf(playlistId))
+        val group = groups().withId(groupId)
+        if (dev.nitrate.core.playlists.PlaylistBreaks.stopsAfter(loadGuides()[PlaylistRuns.playlist(playlistId)]?.takeIf { startYearOf(playlistId, group) == null }, entries, at, if (groupId == null) watchedIn(playlistId) else emptySet(), group)) return PlaylistContext(playlistId, at, entries.size, null, nameOf(playlistId))
         // On a broadcast schedule it stops at a title whose day hasn't come.
         if (entries.getOrNull(at + 1)?.let { next -> schedule(playlistId, group)?.dayOf(next.id) }?.let { it > today() } == true) return PlaylistContext(playlistId, at, entries.size, null, nameOf(playlistId))
         // Entries from the Companion's facts are ids and watch state only: the next one is read whole.
@@ -409,7 +450,8 @@ class PlaylistPlaying(
     private val names = HashMap<String, String>()
 
     /** A playlist's name, for "Next in …" (from the list kept, else asked once). */
-    private suspend fun nameOf(playlistId: String): String? {
+    private suspend fun nameOf(run: String): String? {
+        val playlistId = PlaylistRuns.playlist(run)
         lock.withLock { names[playlistId] }?.let { return it }
         val name = runCatching { server.getItem(playlistId).name }.getOrNull() ?: return null
         lock.withLock { names[playlistId] = name }
@@ -481,7 +523,7 @@ class PlaylistPlaying(
             // Opening the card opens the playlist at this entry; playing it is a sitting of it.
             PlaylistPlaces.continueFrom(entries, place)?.copy(playlistId = r.playlistId, playlistCard = true)
         }
-        val shown = items.distinctBy { it.id }.take(max)
+        val shown = items.distinctBy { it.playlistId to it.id }.take(max)
         return if (shown.isEmpty()) null else MediaRow(ROW_KEY, dev.nitrate.core.words.words("row_continue_playlists"), shown, RowDisplay())
     }
 
@@ -508,7 +550,7 @@ class PlaylistPlaying(
         return (own + theirs).mapNotNull { (id, group) ->
             val inside = scheduleOf(id, group)?.parts.orEmpty().filter { it.day in from until from + days }
             if (inside.isEmpty()) return@mapNotNull null
-            val byId = runCatching { server.titleItems(id) }.getOrNull()?.associateBy { it.id } ?: return@mapNotNull null
+            val byId = runCatching { server.titleItems(PlaylistRuns.playlist(id)) }.getOrNull()?.associateBy { it.id } ?: return@mapNotNull null
             val name = group?.titles?.firstOrNull { it.id == id }?.name ?: nameOf(id) ?: return@mapNotNull null
             dev.nitrate.core.comingup.ScheduledPlaylist(id, name, group, inside.mapNotNull { p -> byId[p.itemId]?.let { p.day to it } })
         }
@@ -517,9 +559,9 @@ class PlaylistPlaying(
     /** The records sat in since [since], the latest first (with a break after it, counted from when that ends), and what the plugin says. */
     private suspend fun activeRecords(since: Long): Pair<List<dev.nitrate.core.playlists.PlaylistRecord>, Map<String, dev.nitrate.core.playlists.PlaylistGuide>> {
         // One followed on its broadcast schedule goes by its dates ([dueOnSchedules]), not by when it was last watched.
-        val all = loadRecords().filter { it.lastId != null && it.startYear == null }
+        val all = loadRecords().filter { it.lastId != null && !PlaylistRuns.isBroadcast(it.playlistId) }
         val guides = if (all.isEmpty()) emptyMap() else loadGuides()
-        fun longest(id: String) = guides[id]?.breaks.orEmpty().maxOfOrNull { it.lengthMs } ?: 0L
+        fun longest(id: String) = guides[PlaylistRuns.playlist(id)]?.breaks.orEmpty().maxOfOrNull { it.lengthMs } ?: 0L
         return all.filter { it.lastAtMs + longest(it.playlistId) >= since }.sortedByDescending { it.lastAtMs }.take(LOOK_IN) to guides
     }
 
@@ -562,7 +604,7 @@ class PlaylistPlaying(
         val record = recordFor(playlistId, raw, fresh = true) ?: return
         val marked = dev.nitrate.core.playlists.PlaylistRecords.markUpTo(record, schedule(playlistId)?.arrange(raw) ?: raw, itemId, watched)
         // Watched from here again: its breaks too.
-        val again = if (watched) emptySet() else dev.nitrate.core.playlists.PlaylistBreaks.from(loadGuides()[playlistId], raw, itemId)
+        val again = if (watched) emptySet() else dev.nitrate.core.playlists.PlaylistBreaks.from(loadGuides()[PlaylistRuns.playlist(playlistId)], raw, itemId)
         save(marked.copy(watched = marked.watched - again))
         onMarked()
     }

@@ -1,10 +1,13 @@
 package dev.nitrate.mobile.ui
 
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +41,7 @@ import dev.nitrate.core.partners.WatchGroup
 import dev.nitrate.core.playlists.BroadcastPace
 import dev.nitrate.core.playlists.BroadcastSchedule
 import dev.nitrate.core.playlists.BroadcastWords
+import dev.nitrate.core.playlists.PlaylistRuns
 import dev.nitrate.core.words.DayDate
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
@@ -101,14 +105,18 @@ internal fun StartYear(container: AppContainer, titleId: String, year: Int, onYe
 }
 
 /**
- * A playlist's Schedule: watched at one's own pace, or on its broadcast schedule from a year chosen here,
- * for the user ([group] null) or as a proposal to the group whose page it is. The playlist itself stays as it is.
+ * A playlist's Schedule: only at one's own pace, or on its broadcast schedule from a year chosen here as well,
+ * for the user ([group] null; [onChanged] as they start or stop it) or as a proposal to the group whose page it
+ * is. The playlist itself stays as it is.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun PlaylistScheduleSheet(container: AppContainer, playlist: MediaItem, group: WatchGroup?, onDismiss: () -> Unit) {
+fun PlaylistScheduleSheet(container: AppContainer, playlist: MediaItem, group: WatchGroup?, onChanged: (following: Boolean) -> Unit = {}, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val now = container.playlists.startYearOf(playlist.id, group)
+    val now = container.playlists.followedFrom(playlist.id, group)
+    // Something watched at the own pace: starting the schedule can take it over, or begin fresh.
+    val started by produceState(false) { value = if (group != null) playlist.id in container.startedInGroup(group) else container.playlists.canCarryOver(playlist.id) }
+    var carry by remember { mutableStateOf(false) }
     var follow by remember { mutableStateOf(now != null) }
     var year by remember { mutableIntStateOf(now ?: Day.fromEpochDay(container.playlists.today()).year) }
     var suits by remember { mutableStateOf(false) }
@@ -120,12 +128,12 @@ fun PlaylistScheduleSheet(container: AppContainer, playlist: MediaItem, group: W
         busy = true
         scope.launch {
             val to = year.takeIf { follow }
-            if (group == null) runCatching { container.playlists.follow(playlist.id, to) }
-                .onSuccess { onDismiss() }.onFailure { error = it.said() ?: words("action_did_not_work").string() }
+            if (group == null) runCatching { container.playlists.follow(playlist.id, to, carry && started) }
+                .onSuccess { if (to != now) onChanged(to != null); onDismiss() }.onFailure { error = it.said() ?: words("action_did_not_work").string() }
             else {
-                error = container.proposeSchedule(group.id, (group.schedule ?: GroupSchedule()).broadcasting(playlist.id, to))
+                error = container.proposeSchedule(group.id, (group.schedule ?: GroupSchedule()).broadcasting(playlist.id, to, carried = carry && started && now == null))
                 // With no one else to ask it has changed already.
-                if (error == null) { if (container.playlists.startYearOf(playlist.id, container.partners.value?.groups?.firstOrNull { it.id == group.id }) == to) onDismiss() else asked = true }
+                if (error == null) { if (container.partners.value?.wholeGroup(group.id)?.schedule?.broadcasts?.get(playlist.id) == to) onDismiss() else asked = true }
             }
             busy = false
         }
@@ -139,8 +147,9 @@ fun PlaylistScheduleSheet(container: AppContainer, playlist: MediaItem, group: W
             }
             FilterChip(!follow, { follow = false }, label = { Text(BroadcastWords.ownPace.text()) })
             FilterChip(follow, { follow = true }, label = { Text(BroadcastWords.follow.text()) })
-            Text((if (follow) BroadcastWords.about else if (group != null) BroadcastWords.groupPaceNote else BroadcastWords.ownPaceNote).text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text((if (follow) BroadcastWords.about else if (now != null && started) BroadcastWords.stopNote else if (group != null) BroadcastWords.groupPaceNote else BroadcastWords.ownPaceNote).text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (follow) StartYear(container, playlist.id, year, { year = it }, { suits = it }, fresh = now == null)
+            if (follow && now == null && started) FreshOrCarried(carry) { carry = it }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             androidx.compose.material3.Button(onClick = ::save, enabled = !busy && (!follow || suits), modifier = Modifier.fillMaxWidth()) { Text((if (group != null) BroadcastWords.askGroup else BroadcastWords.save).text()) }
         }
@@ -149,7 +158,7 @@ fun PlaylistScheduleSheet(container: AppContainer, playlist: MediaItem, group: W
 
 /** In a group's schedule: which of its [titles] follow their broadcast schedule, each from its own year. Nothing on a server without them. */
 @Composable
-internal fun BroadcastPicker(schedule: GroupSchedule, titles: List<GroupTitle>, onChange: (GroupSchedule) -> Unit) {
+internal fun BroadcastPicker(schedule: GroupSchedule, titles: List<GroupTitle>, started: Set<String> = emptySet(), onChange: (GroupSchedule) -> Unit) {
     val container = LocalAppContainer.current ?: return
     if (container.companion.collectAsState().value?.features?.contains(BroadcastSchedule.FEATURE) != true || titles.isEmpty()) return
     // Only what has one to follow is offered (a film has none); what follows one already stays, to be taken off.
@@ -162,6 +171,30 @@ internal fun BroadcastPicker(schedule: GroupSchedule, titles: List<GroupTitle>, 
         val fresh = remember(t.id) { t.id !in schedule.broadcasts }
         val year = schedule.broadcasts[t.id]
         FilterChip(year != null, { onChange(schedule.broadcasting(t.id, if (year == null) Day.fromEpochDay(container.playlists.today()).year else null)) }, label = { Text(t.name) })
-        if (year != null) StartYear(container, t.id, year, { onChange(schedule.broadcasting(t.id, it)) }, {}, fresh = fresh)
+        if (year != null) StartYear(container, t.id, year, { onChange(schedule.broadcasting(t.id, it, carried = t.id in schedule.carry)) }, {}, fresh = fresh)
+        if (year != null && fresh && t.id in started) FreshOrCarried(t.id in schedule.carry) { onChange(schedule.broadcasting(t.id, year, carried = it)) }
     }
+}
+
+/** Starting a broadcast schedule where something was watched at the own pace already: fresh, or with that as its progress. */
+@Composable
+private fun FreshOrCarried(carried: Boolean, onChange: (Boolean) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(!carried, { onChange(false) }, label = { Text(BroadcastWords.beginFresh.text()) })
+        FilterChip(carried, { onChange(true) }, label = { Text(BroadcastWords.carryOver.text()) })
+    }
+}
+
+/**
+ * Which way the playlist's page shows while its broadcast schedule is followed: "Your own pace ▾" or
+ * "Broadcast schedule ▾", each with progress of its own. A tap goes to the other.
+ */
+@Composable
+internal fun RunPill(run: String, onRun: (String) -> Unit) {
+    val broadcast = PlaylistRuns.isBroadcast(run)
+    androidx.compose.material3.AssistChip(
+        onClick = { onRun(if (broadcast) PlaylistRuns.playlist(run) else PlaylistRuns.broadcast(run)) },
+        label = { Text((if (broadcast) BroadcastWords.runSchedule else BroadcastWords.runOwnPace).text() + "  ▾") },
+        leadingIcon = { androidx.compose.material3.Icon(if (broadcast) androidx.compose.material.icons.Icons.Default.DateRange else androidx.compose.material.icons.Icons.Default.PlayArrow, null, Modifier.size(18.dp)) },
+    )
 }

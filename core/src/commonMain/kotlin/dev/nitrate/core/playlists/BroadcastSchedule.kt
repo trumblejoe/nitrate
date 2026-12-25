@@ -53,6 +53,17 @@ object BroadcastWords {
     val follow = words("broadcast_follow")
     val change = words("broadcast_change")
 
+    /** The two ways of watching a playlist at once, as its page's switch names them. */
+    val runOwnPace = words("broadcast_run_own_pace")
+    val runSchedule = words("broadcast_run_schedule")
+
+    /** Starting one where something was watched already. */
+    val beginFresh = words("broadcast_begin_fresh")
+    val carryOver = words("broadcast_carry_over")
+
+    /** Stopping one while the own pace has progress of its own. */
+    val stopNote = words("broadcast_stop_note")
+
     /** A group's schedule is changed by vote, like the rest of it. */
     val askGroup = words("broadcast_ask_group")
     val asked = words("broadcast_asked")

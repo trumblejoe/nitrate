@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import androidx.compose.foundation.lazy.itemsIndexed
 import dev.nitrate.android.words.text
 import dev.nitrate.core.pages.cardPicture
 import dev.nitrate.core.pages.yearOf
@@ -241,7 +242,7 @@ fun CardRow(row: MediaRow, style: RowStyle, server: MediaServer, onOpen: (MediaI
     Column {
         SectionTitle(row.title.text())
         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(row.items, key = { it.id }) { item ->
+            itemsIndexed(row.items, key = { i, it -> "$i:${it.id}" }) { _, item ->
                 MediaCard(
                     item = item,
                     imageUrl = server.cardImage(LocalDisplayPrefs.current.cardPicture(item), shape),

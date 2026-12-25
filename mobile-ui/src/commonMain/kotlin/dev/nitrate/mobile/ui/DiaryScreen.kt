@@ -78,7 +78,7 @@ fun DiaryScreen(actions: AppActions) {
     val list = entries?.getOrNull()
     val rewatches = remember(list) { list?.let(Diary::rewatches).orEmpty() }
     val groupsInfo by actions.container.partners.collectAsState()
-    val groupNames = groupsInfo?.groups.orEmpty().associate { it.id to dev.nitrate.core.partners.WithChip.nameOf(it).text() }
+    val groupNames = groupsInfo?.whole.orEmpty().associate { it.id to dev.nitrate.core.partners.WithChip.nameOf(it).text() }
     fun groupName(id: String) = groupNames[id]
     // Playlist sittings say which playlist (asked only when the diary has some).
     val playlistNames by produceState(emptyMap<String, String>(), list) {

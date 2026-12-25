@@ -213,10 +213,15 @@ object TogetherRow {
 
     /**
      * The group title a card belongs to: the title itself, else the shared title holding it (its
-     * show first), else its show.
+     * show first), else its show. A part in several is in the one group [groupId]'s progress is of
+     * (its card's group, by default).
      */
-    fun titleOf(item: MediaItem, standings: Map<String, KeepUp>): String? {
+    fun titleOf(item: MediaItem, standings: Map<String, KeepUp>, groupId: String? = item.watchGroupId): String? {
         if (item.id in standings) return item.id
+        if (groupId != null) {
+            GroupIds.title(groupId)?.takeIf { item.id in standings[it]?.order.orEmpty() }?.let { return it }
+            standings.values.firstOrNull { groupId in it.own && item.id in it.order }?.let { return it.seriesId }
+        }
         item.seriesId?.let { s -> standings[s]?.takeIf { item.id in it.order }?.let { return s } }
         standings.entries.firstOrNull { item.id in it.value.order }?.let { return it.key }
         return if (item.kind == ItemKind.SERIES) item.id else item.seriesId
@@ -255,6 +260,8 @@ object TogetherRow {
             return listOf(TogetherChoice.Accept(r), TogetherChoice.Decline(r), TogetherChoice.OpenShow(series, words("partners_choice_open_it")))
         }
         val groups = info?.on(series).orEmpty().filter { item.watchGroupId == null || it.id == item.watchGroupId }
+        // What belongs to the group's people is offered once, whichever of its progress in the title.
+        val people = groups.distinctBy { it.wholeId }
         val ids = groups.map { it.id }.toSet()
         val several = groups.size > 1
         fun whose(g: WatchGroup) = Viewing.group(g)
@@ -263,14 +270,14 @@ object TogetherRow {
         val out = mutableListOf<TogetherChoice>()
         val ordered = real(episodes)
         // Changes to a group's schedule waiting for the user's vote come first, then each group's Group Watch Session.
-        groups.forEach { g ->
+        people.forEach { g ->
             val p = g.pending ?: return@forEach
             if (!p.voted) {
                 out += TogetherChoice.Vote(g.id, p.id, yes = true, proposed = p.proposed, from = p.fromName)
                 out += TogetherChoice.Vote(g.id, p.id, yes = false, proposed = p.proposed, from = p.fromName)
             }
         }
-        groups.forEach { g -> g.party?.let { out += TogetherChoice.Party(g, it, nowMs) } }
+        people.forEach { g -> g.party?.let { out += TogetherChoice.Party(g, it, nowMs) } }
         if (groupPages) groups.forEach { g -> out += TogetherChoice.GroupPage(g.id, series, tag(words("partners_choice_group_page"), g)) }
         // The part each group's choices are about: the item itself, else the user's next part with that group.
         fun partOf(g: WatchGroup): MediaItem? = when {
@@ -309,16 +316,16 @@ object TogetherRow {
             if (canWatchNow && canAsk) out += TogetherChoice.AskToWatch(part, g.id, g.label)
             out += TogetherChoice.InTheRoom(g.id, series, part, g.others.map { it.id }, tag(words("partners_choice_in_room"), g))
         }
-        groups.forEach { g -> out += TogetherChoice.Invite(g.id, g.label) }
-        groups.forEach { g -> if (g.pending == null) out += TogetherChoice.ChangeSchedule(g, several) }
+        people.forEach { g -> out += TogetherChoice.Invite(g.id, g.label) }
+        people.forEach { g -> if (g.pending == null) out += TogetherChoice.ChangeSchedule(g, several) }
         groups.forEach { g ->
-            out += TogetherChoice.AddTitle(g, tag(words("partners_choice_add_title"), g))
-            if (g.titles.size > 1) g.titles.firstOrNull { it.id == series }?.let { t -> out += TogetherChoice.RemoveTitle(g, t.id, t.name, tag(words("partners_choice_remove_title", t.name), g)) }
+            if (g in people) out += TogetherChoice.AddTitle(g, tag(words("partners_choice_add_title"), g))
+            if (g.allTitles.size > 1) g.titles.firstOrNull { it.id == series }?.let { t -> out += TogetherChoice.RemoveTitle(g, t.id, t.name, tag(words("partners_choice_remove_title", t.name), g)) }
         }
         if (isShow && groups.any { it.together }) out += TogetherChoice.OwnSpoilers(series, on = series !in ownSpoilers)
         out += TogetherChoice.OpenShow(series, if (isShow) words("partners_choice_open_show") else words("partners_choice_open_it"), item.watchGroupId)
         out += TogetherChoice.Start
-        groups.forEach { g -> out += TogetherChoice.Leave(g) }
+        people.forEach { g -> out += TogetherChoice.Leave(g) }
         return out
     }
 

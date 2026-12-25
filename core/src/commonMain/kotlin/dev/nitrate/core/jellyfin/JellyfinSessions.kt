@@ -26,13 +26,13 @@ import kotlin.time.Instant
     val startedBy: String = "", val startedByMe: Boolean = false, val state: String = GroupWatchSession.WAITING,
     val startAt: String? = null, val startMs: Long = 0, val positionMs: Long = 0, val paused: Boolean = false,
     val gatherUntil: String? = null, val members: List<SessionMemberDto> = emptyList(), val joined: Boolean = false, val serverTime: String? = null,
-    val channelId: String? = null, val program: Int = 0,
+    val channelId: String? = null, val program: Int = 0, val runId: String? = null,
 ) {
     fun toModel() = GroupWatchSession(
         normalizeId(id), normalizeId(groupId), normalizeId(itemId), partLabel, title, startedBy, startedByMe, state,
         startAt?.let(::sessionMs), startMs, positionMs, paused, gatherUntil?.let(::sessionMs) ?: 0L,
         members.map { SessionMember(normalizeId(it.id), it.name, it.me, it.positionMs, it.paused, it.leader, it.together) },
-        joined, serverTime?.let(::sessionMs) ?: 0L, channelId?.let(::normalizeId), program,
+        joined, serverTime?.let(::sessionMs) ?: 0L, channelId?.let(::normalizeId), program, runId = runId ?: normalizeId(groupId),
     )
 }
 @Serializable internal data class SessionJoinDto(val session: SessionDto, val startMs: Long = 0, val together: Boolean = true)
@@ -50,11 +50,11 @@ import kotlin.time.Instant
 @Serializable internal data class WatchAskDto(
     val id: String, val groupId: String, val itemId: String = "", val partLabel: String? = null, val title: String = "",
     val fromName: String = "", val fromMe: Boolean = false, val at: String? = null, val state: String = dev.nitrate.core.partners.WatchAsk.OPEN,
-    val takenBy: String? = null, val takenByMe: Boolean = false, val declined: List<String> = emptyList(), val serverTime: String? = null,
+    val takenBy: String? = null, val takenByMe: Boolean = false, val declined: List<String> = emptyList(), val serverTime: String? = null, val runId: String? = null,
 ) {
     fun toModel() = dev.nitrate.core.partners.WatchAsk(
         normalizeId(id), normalizeId(groupId), itemId.takeIf { it.isNotEmpty() }?.let(::normalizeId).orEmpty(), partLabel, title, fromName, fromMe,
-        at?.let(::sessionMs) ?: 0L, state, takenBy, takenByMe, declined, serverTime?.let(::sessionMs) ?: 0L,
+        at?.let(::sessionMs) ?: 0L, state, takenBy, takenByMe, declined, serverTime?.let(::sessionMs) ?: 0L, runId ?: normalizeId(groupId),
     )
 }
 @Serializable internal data class WatchAskPostDto(val groupId: String, val itemId: String, val laterMinutes: Int = 0)
@@ -89,7 +89,7 @@ internal class JellyfinSessions(private val client: JellyfinClient) {
         call { client.http.post(client.url("Nitrate", "Sessions")) { json(SessionPostDto(groupId, itemId, startMs, gatherMinutes)) } }.decode<SessionJoinDto>().toModel()
 
     suspend fun startChannel(groupId: String, channelId: String): SessionJoin =
-        call { client.http.post(client.url("Nitrate", "Sessions", "Channel")) { json(SessionChannelPostDto(groupId, channelId)) } }.decode<SessionJoinDto>().toModel()
+        call { client.http.post(client.url("Nitrate", "Sessions", "Channel")) { json(SessionChannelPostDto(dev.nitrate.core.partners.GroupIds.whole(groupId), channelId)) } }.decode<SessionJoinDto>().toModel()
 
     suspend fun next(id: String, program: Int): SessionJoin =
         call { client.http.post(client.url("Nitrate", "Sessions", id, "Next")) { json(SessionNextPostDto(program)) } }.decode<SessionJoinDto>().toModel()

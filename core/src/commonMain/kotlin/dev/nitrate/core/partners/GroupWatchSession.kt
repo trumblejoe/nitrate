@@ -60,6 +60,8 @@ data class GroupWatchSession(
     val program: Int = 0,
     /** This device is still finishing [program] while the group has gone on to the next (`GroupSessions`). */
     val finishing: Boolean = false,
+    /** Which of the group's progress it counts for ([GroupIds]): [itemId]'s in the title it was started from. */
+    val runId: String = groupId,
 ) {
     val live: Boolean get() = state != ENDED
 
@@ -457,6 +459,8 @@ data class WatchAsk(
     /** Who said Not now. */
     val declined: List<String>,
     val serverTimeMs: Long,
+    /** Which of the group's progress it's for ([GroupIds]). */
+    val runId: String = groupId,
 ) {
     /** What it plays: "S1:E4 of The Bear", or the title. */
     val what: Words get() = SessionWords.what(partLabel, title)

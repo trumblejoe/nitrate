@@ -91,8 +91,9 @@ data class WithChip(
         fun chatWho(chip: WithChip?, chatTitle: String?): Words =
             chip?.group?.let { nameOf(it) } ?: chatTitle?.takeIf { chip == null || chip.isGroup }?.let { Words.plain(it) } ?: Viewing.INDIVIDUAL
 
-        /** A group's line in "Counts for": "Tommy & Suzy". */
-        fun nameOf(g: WatchGroup): Words = if (g.others.isEmpty()) Words.plain(g.seriesName) else and(g.others.map { it.name })
+        /** A group's line in "Counts for": "Tommy & Suzy"; "Tommy (broadcast schedule)" where they watch the title at their own pace too. */
+        fun nameOf(g: WatchGroup): Words =
+            (if (g.others.isEmpty()) Words.plain(g.seriesName) else and(g.others.map { it.name })).let { if (g.besideOwnPace) words("partners_on_broadcast", it) else it }
 
         /** "you and Tommy", "you, Tommy & Suzy", "you, Tommy, Suzy, Kim & 2 more" (who a playback counts for). */
         fun youAnd(names: List<String>): Words = when {
@@ -129,7 +130,7 @@ data class WithChip(
             if (item == null) return null
             val inIt = session?.takeIf { it.live && it.itemId == item.id }
             val others = inIt?.others.orEmpty().map { it.name }.filter { !it.equals(selfName, ignoreCase = true) }.distinct()
-            val context = WatchPartners.contextFor(item, info, standings, others, with, origin)
+            val context = WatchPartners.contextFor(item, info, standings, others, with, origin, liveGroup = inIt?.runId)
             val groups = context.titleId?.let { info?.on(it) }.orEmpty()
             val chip = WithChip(
                 context, groups, inSession = inIt != null, session = others,
@@ -148,7 +149,7 @@ data class WithChip(
  */
 data class CountAsk(val itemIds: List<String>, val what: String, val counting: Counting) {
     /** "Also count it for Suzy, where it is also next?" */
-    val question: Words get() = words("partners_count_ask", WatchPartners.names(counting.alsoNext.map { WithChip.nameOf(it) }))
+    val question: Words get() = words("partners_count_ask", WatchPartners.names(Viewing.names(counting.alsoNext, counting.groups)))
 
     /** The groups "All groups where it's next" adds. */
     val others: List<String> get() = counting.alsoNext.map { it.id }
@@ -174,6 +175,15 @@ object Viewing {
 
     /** "Will", "Tommy & Suzy": a group as its pill and choices name it. */
     fun name(g: WatchGroup): Words = WithChip.nameOf(g)
+
+    /**
+     * [groups] named beside each other ([others] named elsewhere in the same words): the same people's say
+     * which title it is, "Will (Superheroes)", where that's what tells them apart.
+     */
+    fun names(groups: List<WatchGroup>, others: List<WatchGroup> = emptyList()): List<Words> = groups.map { g ->
+        val apart = (groups + others).any { it.wholeId == g.wholeId && it.titles.first().id != g.titles.first().id }
+        if (apart) words("partners_on_title", name(g), g.titles.first().name) else name(g)
+    }
 
     /** "Group · Will", where a sentence names it. */
     fun group(g: WatchGroup): Words = words("partners_viewing_group_named", name(g))
@@ -295,7 +305,7 @@ class WatchCompany(
 
     /** The groups [playing] is watched for now: a live session's, the room's, else what it counts for. */
     private fun groupsFor(playing: MediaItem, live: GroupWatchSession?): List<String> = when {
-        live != null && live.live && live.itemId == playing.id -> listOf(live.groupId)
+        live != null && live.live && live.itemId == playing.id -> listOf(live.runId)
         inRoom.value != null -> listOf(inRoom.value!!.groupId)
         else -> counting(playing)?.groups?.map { it.id }.orEmpty()
     }
@@ -313,8 +323,8 @@ class WatchCompany(
      * on it earlier in this run of the app (a show's next episode keeps it).
      */
     fun start(playing: MediaItem, standings: Map<String, KeepUp>, from: PlayOrigin? = null) {
-        val title = TogetherRow.titleOf(playing, standings) ?: playing.id
         val said = from ?: originOf(playing)
+        val title = TogetherRow.titleOf(playing, standings, (said as? PlayOrigin.GroupCard)?.groupId ?: playing.watchGroupId) ?: playing.id
         if (title != titleId) {
             titleId = title
             with.value = chosen(title)
@@ -365,7 +375,7 @@ class WatchCompany(
         val info = partners.value
         return when (val w = with.value) {
             WatchingWith.JustMe -> Counting(PlayOrigin.ForMyself, emptyList())
-            is WatchingWith.Group -> Counting(PlayOrigin.GroupCard(w.groupId), listOfNotNull(info?.groups?.firstOrNull { it.id == w.groupId }))
+            is WatchingWith.Group -> Counting(PlayOrigin.GroupCard(w.groupId), listOfNotNull(info?.group(w.groupId)))
             null -> WatchPartners.countingFor(origin.value, i, info, standings.value)
         }
     }

@@ -274,8 +274,8 @@ fun WatchWithDialog(actions: AppActions, series: MediaItem, groupId: String? = n
     val scope = rememberCoroutineScope()
     val info by actions.container.partners.collectAsState()
     val people by produceState(emptyList<dev.nitrate.core.writing.UserRef>()) { value = runCatching { actions.server.partnerPeople() }.getOrDefault(emptyList()) }
-    val groups = info?.on(series.id).orEmpty()
-    var target by remember { mutableStateOf(groupId) }
+    val groups = info?.whole.orEmpty().filter { it.holds(series.id) }
+    var target by remember { mutableStateOf(groupId?.let(dev.nitrate.core.partners.GroupIds::whole)) }
     var chosen by remember { mutableStateOf<String?>(null) }
     var typed by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<String?>(null) }
@@ -289,7 +289,7 @@ fun WatchWithDialog(actions: AppActions, series: MediaItem, groupId: String? = n
     fun send() {
         error = null
         scope.launch {
-            val titles = groups.firstOrNull { it.id == target }?.titles ?: listOf(dev.nitrate.core.partners.GroupTitle(series.id, series.name))
+            val titles = groups.firstOrNull { it.id == target }?.titles?.distinctBy { it.id } ?: listOf(dev.nitrate.core.partners.GroupTitle(series.id, series.name))
             runCatching { actions.server.askPartner(chosen, typed.takeIf { chosen == null }, series.id, series.name, target, schedule.takeIf { target == null }, titles) }
                 .onSuccess {
                     result = sentText
@@ -342,8 +342,8 @@ fun WatchWithDialog(actions: AppActions, series: MediaItem, groupId: String? = n
  * they mean.
  */
 @Composable
-fun SchedulePicker(schedule: dev.nitrate.core.partners.GroupSchedule, lockable: Boolean = true, titles: List<dev.nitrate.core.partners.GroupTitle> = emptyList(), onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
-    PacePicker(schedule, titles, onChange)
+fun SchedulePicker(schedule: dev.nitrate.core.partners.GroupSchedule, lockable: Boolean = true, titles: List<dev.nitrate.core.partners.GroupTitle> = emptyList(), started: Set<String> = emptySet(), onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
+    PacePicker(schedule, titles, started, onChange)
     PartyTimePicker(schedule, onChange)
     TogetherSwitch(schedule, onChange)
     if (lockable) PlayAheadPicker(schedule, onChange)
@@ -378,9 +378,9 @@ fun PlayAheadPicker(schedule: dev.nitrate.core.partners.GroupSchedule, onChange:
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PacePicker(schedule: dev.nitrate.core.partners.GroupSchedule, titles: List<dev.nitrate.core.partners.GroupTitle> = emptyList(), onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
+fun PacePicker(schedule: dev.nitrate.core.partners.GroupSchedule, titles: List<dev.nitrate.core.partners.GroupTitle> = emptyList(), started: Set<String> = emptySet(), onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
     PaceChoices(schedule, titles, onChange)
-    BroadcastPicker(schedule, titles, onChange)
+    BroadcastPicker(schedule, titles, started, onChange)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -470,6 +470,8 @@ fun TogetherSwitch(schedule: dev.nitrate.core.partners.GroupSchedule, onChange: 
 @Composable
 fun ScheduleChangeDialog(actions: AppActions, group: dev.nitrate.core.partners.WatchGroup, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
+    // The whole group's, whichever of its titles this was opened from.
+    @Suppress("NAME_SHADOWING") val group = remember { actions.container.partners.value?.wholeGroup(group.id) ?: group }
     var schedule by remember { mutableStateOf(group.schedule ?: dev.nitrate.core.partners.GroupSchedule()) }
     var error by remember { mutableStateOf<String?>(null) }
     NitrateDialog(
@@ -478,7 +480,7 @@ fun ScheduleChangeDialog(actions: AppActions, group: dev.nitrate.core.partners.W
         text = {
             Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(Res.string.watch_partners_schedule_now, group.schedule?.label?.text() ?: stringResource(Res.string.watch_partners_binge)), style = MaterialTheme.typography.bodySmall)
-                SchedulePicker(schedule, lockable(actions), group.titles) { schedule = it }
+                SchedulePicker(schedule, lockable(actions), group.titles.distinctBy { it.id }, remember(group) { actions.container.startedInGroup(group) }) { schedule = it }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
@@ -725,8 +727,8 @@ fun TogetherChoicesSheet(actions: AppActions, item: MediaItem, onStart: () -> Un
         )
     }
     inviting?.let { groupId ->
-        val name = info?.groups?.firstOrNull { it.id == groupId }?.seriesName ?: item.seriesName ?: item.name
-        WatchWithDialog(actions, MediaItem(info?.groups?.firstOrNull { it.id == groupId }?.seriesId ?: series ?: item.id, name, dev.nitrate.core.model.ItemKind.SERIES), groupId) { inviting = null; onDismiss() }
+        val name = info?.group(groupId)?.seriesName ?: item.seriesName ?: item.name
+        WatchWithDialog(actions, MediaItem(info?.group(groupId)?.seriesId ?: series ?: item.id, name, dev.nitrate.core.model.ItemKind.SERIES), groupId) { inviting = null; onDismiss() }
     }
 }
 
@@ -758,7 +760,7 @@ fun TogetherChoicesList(
     val series = dev.nitrate.core.partners.TogetherRow.titleOf(item, standings)
     Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(item.seriesName ?: item.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        info?.groups?.filter { it.holds(series ?: "") && (item.watchGroupId == null || it.id == item.watchGroupId) }?.forEach { g ->
+        info?.groups?.filter { it.holds(series ?: "") && (item.watchGroupId == null || it.id == item.watchGroupId) }?.distinctBy { it.wholeId }?.forEach { g ->
             Text(stringResource(Res.string.watch_partners_with, g.label.text()) + " · " + groupLine(g, withNames = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         dev.nitrate.core.partners.TogetherRow.line(item, info, standings)?.let { Text(it.long.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -1074,8 +1076,8 @@ fun AddTitlesPage(actions: AppActions, group: dev.nitrate.core.partners.WatchGro
             Text(stringResource(Res.string.watch_partners_add_to_title, group.titleNames.text()), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
         }
         Column(Modifier.weight(1f).fadingScroll().padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            TitlePicker(actions, { id -> picked.any { it.id == id } || group.holds(id) }, picked.map { it.name }) { s ->
-                if (!group.holds(s.id)) picked = if (picked.any { it.id == s.id }) picked.filter { it.id != s.id } else picked + s
+            TitlePicker(actions, { id -> picked.any { it.id == id } || group.hasAtOwnPace(id) }, picked.map { it.name }) { s ->
+                if (!group.hasAtOwnPace(s.id)) picked = if (picked.any { it.id == s.id }) picked.filter { it.id != s.id } else picked + s
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }

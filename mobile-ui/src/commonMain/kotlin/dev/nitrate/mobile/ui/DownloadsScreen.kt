@@ -545,7 +545,7 @@ private fun DownloadRecord.title() = if (item.kind == ItemKind.EPISODE) "S${item
 private fun DoneRow(r: DownloadRecord, actions: AppActions, why: String?, onPlay: () -> Unit, onRemove: () -> Unit) {
     val user = r.item.user
     // A group's download: the group's state and its people mark; else the user's own.
-    val group = r.watchGroupId?.let { id -> actions.container.partners.collectAsState().value?.groups?.firstOrNull { it.id == id } }
+    val group = r.watchGroupId?.let { id -> actions.container.partners.collectAsState().value?.group(id) }
     val status = when {
         r.watchGroupId != null -> listOfNotNull(
             (group?.let { dev.nitrate.core.partners.Viewing.group(it) } ?: dev.nitrate.core.partners.Viewing.GROUP).text(),

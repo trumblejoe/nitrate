@@ -348,7 +348,7 @@ class MovieNights(
      */
     fun playAs(pick: Pick): NightPlay {
         val groupId = pick.groupId ?: return NightPlay.Individual(pick)
-        val group = partners()?.groups?.firstOrNull { it.id == groupId } ?: return NightPlay.Individual(pick)
+        val group = partners()?.group(groupId) ?: return NightPlay.Individual(pick)
         val hostId = host()?.first ?: return NightPlay.Individual(pick)
         val present = GroupPlace.present(group, stateFlow.value.here, hostId)
         return NightPlay.InTheRoom(pick, TogetherChoice.InTheRoom(groupId, pick.groupTitleId ?: pick.item.seriesId ?: pick.id, pick.item, present.toList()))

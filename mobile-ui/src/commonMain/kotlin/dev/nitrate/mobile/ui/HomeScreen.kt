@@ -309,7 +309,7 @@ private fun HomeHero(titles: List<Pair<MediaItem, MediaRow>>, rowActions: AppAct
     // Its right edge melts into the page's colour rather than ending on a line beside the rows.
     val pointer = remember { MutableInteractionSource() }
     Box(modifier.fadeEnd().hoverable(pointer)) { AlwaysDark { Box(Modifier.fillMaxSize()) {
-        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].id }) { page ->
+        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), key = { "$it:${items[it].id}" }) { page ->
             val item = items[page]
             val actions = actionsFor(titles[page].second)
             val sharedKey = "hero-${item.id}"
@@ -532,7 +532,7 @@ private fun Modifier.rowCustomize(row: MediaRow, actions: AppActions): Modifier 
 @Composable
 private fun WatchGroupsLink(actions: AppActions) {
     val info by actions.container.partners.collectAsState()
-    val count = info?.groups.orEmpty().size
+    val count = info?.whole.orEmpty().size
     if (count == 0) return
     androidx.compose.material3.TextButton(onClick = { openWatchGroups(actions) }) {
         Text(if (count == 1) stringResource(Res.string.watch_groups_heading_one) else stringResource(Res.string.watch_groups_heading_many))

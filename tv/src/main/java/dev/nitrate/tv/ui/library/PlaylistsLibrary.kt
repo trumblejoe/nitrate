@@ -164,7 +164,7 @@ fun PlaylistsLibrary(
     val playVersion: (PlaylistVersion) -> Unit = { v ->
         val next = v.carryOn
         // On a break: its page, with how long is left and passing it.
-        if (pauses.of(v.playlist.id, v.entries).now != null) onOpen(v.playlist)
+        if (pauses.of(pauses.currentRun(v.playlist.id), v.entries).now != null) onOpen(v.playlist)
         else if (next != null && onPlayFrom != null) onPlayFrom(v.playlist, next) else onPlay(v.playlist)
     }
 
@@ -400,7 +400,7 @@ private fun PlaylistWords(stack: PlaylistStack, progress: PlaylistProgress) {
 
 /** "Break: 6 days left" while one counts down in it. */
 @Composable
-private fun PauseReader.lineOf(version: PlaylistVersion): String? = of(version.playlist.id, version.entries).nowLine?.text()
+private fun PauseReader.lineOf(version: PlaylistVersion): String? = of(currentRun(version.playlist.id), version.entries).nowLine?.text()
 
 /** "64 titles · 55h 30m"; null while what's in it isn't known. */
 @Composable

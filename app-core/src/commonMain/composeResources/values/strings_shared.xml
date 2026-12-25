@@ -189,6 +189,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_count_all">All groups where it is next</string>
     <string name="partners_viewing_individual">Individual</string>
     <string name="partners_viewing_group">Group</string>
+    <string name="partners_on_broadcast">%1$s (broadcast schedule)</string>
+    <string name="partners_on_title">%1$s (%2$s)</string>
     <string name="partners_viewing_group_named">Group · %1$s</string>
     <string name="partners_viewing_explained">Group viewing is kept apart from Individual.</string>
     <!-- Watch groups: Group Watch Sessions (core partners/WatchParty) -->
@@ -4011,12 +4013,17 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="channel_slot_time">%1$s %2$s–%3$s</string>
     <string name="channel_problem_name">Give the channel a name.</string>
     <string name="broadcast_follow">Follow the broadcast schedule</string>
-    <string name="broadcast_about">Each title comes round on its original weekday and time of year, starting in the year you choose. The playlist, its breaks and what has been watched in it stay as they are.</string>
+    <string name="broadcast_about">Each title comes round on its original weekday and time of year, starting in the year you choose. The schedule has progress of its own, beside watching at your own pace, which carries on as it is.</string>
     <string name="broadcast_title">Schedule</string>
     <string name="broadcast_own_pace">Watch at your own pace</string>
     <string name="broadcast_own_pace_note">The next title is always ready, in the order of the playlist.</string>
     <string name="broadcast_group_pace_note">The next part opens at the pace the group has chosen.</string>
     <string name="broadcast_change">Change the schedule</string>
+    <string name="broadcast_run_own_pace">Your own pace</string>
+    <string name="broadcast_run_schedule">Broadcast schedule</string>
+    <string name="broadcast_begin_fresh">Begin fresh</string>
+    <string name="broadcast_carry_over">Carry over what has been watched</string>
+    <string name="broadcast_stop_note">This ends the broadcast schedule and its progress. What was watched at your own pace stays as it is.</string>
     <string name="broadcast_ask_group">Propose to the group</string>
     <string name="broadcast_asked">The group has been asked. The schedule changes once everyone agrees.</string>
     <string name="broadcast_save">Save</string>

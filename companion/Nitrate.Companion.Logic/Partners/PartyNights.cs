@@ -120,10 +120,14 @@ public record PartyRequestView(Guid Id, string FromName, string Kind, int Minute
 public record PartyView(
     Guid GroupId, DateTimeOffset At, DateTimeOffset StartsAt, Guid? PartId, string? PartLabel,
     IReadOnlyList<PartyPushView> Pushes, bool CanPushBack, PartyRequestView? Request, IReadOnlyList<string> CantMake, bool ICantMake,
-    bool Skipped, bool Started, string? StartedBy, string? SessionId, DateTimeOffset NextAt, int OffsetMinutes);
+    bool Skipped, bool Started, string? StartedBy, string? SessionId, DateTimeOffset NextAt, int OffsetMinutes)
+{
+    /// <summary>Gets which of the group's titles <see cref="PartId"/> is from (what it counts in).</summary>
+    public GroupRef? RunId { get; init; }
+}
 
 /// <summary>What joining tonight's party means for the caller: start it (they're first), or join the one already started.</summary>
-public record PartyJoin(bool Start, string? SessionId, Guid? PartId);
+public record PartyJoin(bool Start, string? SessionId, Guid? PartId, GroupRef? RunId = null);
 
 /// <summary>Something about a group's party to tell its members' open apps at once.</summary>
 /// <param name="GroupId">The group.</param>

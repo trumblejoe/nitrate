@@ -278,8 +278,8 @@ public class PartyTests
         _watch.Played.Add((Joe, Ep1));
         _watch.Played.Add((Sam, Ep1));
         Assert.Equal(Ep1, hub.Party(Joe, gid)!.PartId);
-        hub.Mark(Joe, new[] { gid }, new[] { Ep1 });
-        hub.Mark(Sam, new[] { gid }, new[] { Ep1 });
+        hub.Mark(Joe, new GroupRef[] { gid }, new[] { Ep1 });
+        hub.Mark(Sam, new GroupRef[] { gid }, new[] { Ep1 });
         var p = hub.Party(Joe, gid)!;
         Assert.Equal(Ep2, p.PartId);
         Assert.Equal("S1:E2", p.PartLabel);

@@ -926,7 +926,7 @@ fun PlayerScreen(
         // The Group Watch Session: the countdown in the middle, the others' news top right; neither ever takes focus.
         SessionCountdown(
             sessionCountdown,
-            if (sessionWaiting) groupSession?.let { s -> dev.nitrate.core.partners.SessionPrompt.waiting(s, watchGroups?.partners?.value?.groups?.firstOrNull { it.id == s.groupId }) }?.text() else null,
+            if (sessionWaiting) groupSession?.let { s -> dev.nitrate.core.partners.SessionPrompt.waiting(s, watchGroups?.partners?.value?.wholeGroup(s.groupId)) }?.text() else null,
             starter = groupSession?.startedByMe == true,
             modifier = Modifier.align(Alignment.Center),
         )

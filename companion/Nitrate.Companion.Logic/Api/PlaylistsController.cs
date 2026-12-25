@@ -13,7 +13,7 @@ namespace Nitrate.Companion.Api;
 /// <param name="Resume">Where each started entry left off, ms.</param>
 /// <param name="LastId">The entry last played from it.</param>
 /// <param name="LastAtMs">When, epoch ms.</param>
-/// <param name="StartYear">The year its broadcast schedule starts in for them (null: their own pace).</param>
+/// <param name="StartYear">The year its broadcast schedule starts in for them (null: they no longer follow it).</param>
 public record PlaylistRecordPut(IReadOnlyList<Guid>? Watched, Dictionary<Guid, long>? Resume, Guid? LastId, long LastAtMs, int? StartYear = null);
 
 /// <summary>A title on a broadcast schedule; days are counted from 1 January 1970.</summary>
@@ -26,7 +26,8 @@ public record BroadcastOut(bool Suits, IReadOnlyList<BroadcastPartOut> Parts);
 /// <param name="ItemId">What's playing.</param>
 /// <param name="PlaylistId">The playlist it's played from; null: the caller's own after all.</param>
 /// <param name="Before">The caller's own state for it from before.</param>
-public record PlaylistSittingPost(Guid ItemId, Guid? PlaylistId, OwnState? Before);
+/// <param name="Broadcast">Watched on the playlist's broadcast schedule, rather than at their own pace.</param>
+public record PlaylistSittingPost(Guid ItemId, Guid? PlaylistId, OwnState? Before, bool Broadcast = false);
 
 /// <summary>
 /// Each person's playlist records (see <see cref="PlaylistRecordBook"/>) and their playlist sittings
@@ -63,18 +64,18 @@ public class PlaylistsController : ControllerBase
     [HttpGet("Records")]
     public ActionResult<IReadOnlyList<PlaylistRecord>> Records() => Me() is { } me ? Ok(_book.All(me)) : Unauthorized();
 
-    /// <summary>The caller's record of one playlist.</summary>
+    /// <summary>The caller's record of one playlist: at their own pace, or (<paramref name="broadcast"/>) on its broadcast schedule.</summary>
     [HttpGet("Records/{id}")]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public ActionResult<PlaylistRecord> Record([FromRoute] Guid id) =>
-        Me() is not { } me ? Unauthorized() : _book.Get(me, id) is { } r ? r : NotFound();
+    public ActionResult<PlaylistRecord> Record([FromRoute] Guid id, [FromQuery] bool broadcast = false) =>
+        Me() is not { } me ? Unauthorized() : _book.Get(me, id, broadcast) is { } r ? r : NotFound();
 
     /// <summary>
-    /// Keeps the caller's record of one playlist, and gives back what's kept.
+    /// Keeps the caller's record of one playlist (at their own pace, or on its broadcast schedule), and gives back what's kept.
     /// </summary>
     [HttpPut("Records/{id}")]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public ActionResult<PlaylistRecord> Put([FromRoute] Guid id, [FromBody] PlaylistRecordPut body)
+    public ActionResult<PlaylistRecord> Put([FromRoute] Guid id, [FromBody] PlaylistRecordPut body, [FromQuery] bool broadcast = false)
     {
         if (Me() is not { } me)
         {
@@ -83,7 +84,7 @@ public class PlaylistsController : ControllerBase
 
         try
         {
-            var kept = _book.Put(me, new PlaylistRecord(id, body.Watched ?? Array.Empty<Guid>(), body.Resume ?? new Dictionary<Guid, long>(), body.LastId, body.LastAtMs, body.StartYear));
+            var kept = _book.Put(me, new PlaylistRecord(id, body.Watched ?? Array.Empty<Guid>(), body.Resume ?? new Dictionary<Guid, long>(), body.LastId, body.LastAtMs, body.StartYear, broadcast));
 
             // Jellyfin's own watch state didn't change, but "Continue your playlists" has to be made again, on every device.
             _changes.WatchChanged(me);
@@ -138,7 +139,7 @@ public class PlaylistsController : ControllerBase
 
         // A Watched/Unwatched still waiting is saved first, and is what's put back afterwards.
         var before = _watched.SaveNow(me, body.ItemId) is { } pressed ? pressed.Over(body.Before, _time.GetUtcNow().ToUnixTimeMilliseconds()) : body.Before;
-        _sittings.Playing(me, body.ItemId, playlist, before);
+        _sittings.Playing(me, body.ItemId, playlist, before, body.Broadcast);
         return NoContent();
     }
 

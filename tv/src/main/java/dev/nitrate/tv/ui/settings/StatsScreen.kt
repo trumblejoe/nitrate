@@ -70,7 +70,7 @@ fun StatsScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
     val list = remember(loaded) { loaded?.let { (record, diary) -> if (diary == null) record else dev.nitrate.core.diary.Diary.asHistory(diary, record) } }
     val years = remember(list) { list?.let { WatchStatsBuilder.years(it, offset) }.orEmpty() }
     var year by remember(years) { mutableStateOf(years.firstOrNull()) }
-    val groupNames = groups?.groups.orEmpty().associate { it.id to dev.nitrate.core.partners.WithChip.nameOf(it).text() }
+    val groupNames = groups?.whole.orEmpty().associate { it.id to dev.nitrate.core.partners.WithChip.nameOf(it).text() }
     val split = remember(loaded, year, groupNames) {
         loaded?.let { (record, diary) ->
             dev.nitrate.core.stats.SplitStatsBuilder.build(diary, record, year, offset) { id -> groupNames[id] }

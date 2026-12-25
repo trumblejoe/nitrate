@@ -11,7 +11,7 @@ namespace Nitrate.Companion.Api;
 /// <param name="ItemId">The episode or film.</param>
 /// <param name="StartMs">Where it starts (0: the beginning).</param>
 /// <param name="GatherMinutes">How long it waits for the group before starting by itself (0: the usual minute; a phone's remote asks for longer).</param>
-public record SessionPost(Guid GroupId, Guid ItemId, long StartMs = 0, int GatherMinutes = 0);
+public record SessionPost(GroupRef GroupId, Guid ItemId, long StartMs = 0, int GatherMinutes = 0);
 
 /// <summary>Tune in to a channel live with a group.</summary>
 /// <param name="GroupId">The watch group.</param>
@@ -37,7 +37,7 @@ public record SessionReportPost(long PositionMs, bool Paused = false, string? Ev
 /// <param name="GroupId">The watch group.</param>
 /// <param name="ItemId">The episode or film.</param>
 /// <param name="LaterMinutes">0 for now, else 15, 30 or 60.</param>
-public record AskPost(Guid GroupId, Guid ItemId, int LaterMinutes = 0);
+public record AskPost(GroupRef GroupId, Guid ItemId, int LaterMinutes = 0);
 
 /// <summary>Group Watch Sessions (see <see cref="WatchSessions"/>) and asks to start one (<see cref="WatchAsks"/>). Every answer carries the server's clock.</summary>
 [ApiController]

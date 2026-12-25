@@ -29,7 +29,7 @@ import kotlin.time.Instant
     val weekdays: List<Int> = emptyList(), val everyWeeks: Int = 1, val everyDays: Int = 2, val monthDay: Int = 1, val perRelease: Int = 1,
     val firstLocked: Boolean = false, val sequential: Boolean = false, val titleOrder: List<String> = emptyList(), val broadcasts: List<BroadcastStartDto> = emptyList(),
 )
-@Serializable internal data class BroadcastStartDto(val titleId: String, val year: Int)
+@Serializable internal data class BroadcastStartDto(val titleId: String, val year: Int, val carry: Boolean = false)
 @Serializable internal data class ChangeDto(val id: String, val fromName: String = "", val proposed: ScheduleDto = ScheduleDto(), val yes: List<String> = emptyList(), val no: List<String> = emptyList(), val voted: Boolean = false, val at: String? = null)
 @Serializable internal data class GroupDto(
     val id: String, val seriesId: String, val seriesName: String = "", val others: List<PeopleDto> = emptyList(), val since: String? = null,
@@ -38,14 +38,15 @@ import kotlin.time.Instant
     val record: Boolean = false, val mine: List<String>? = null,
     val party: PartyDto? = null,
     val titles: List<TitleDto>? = null,
-    val resume: List<ResumeDto> = emptyList(),
-    val finished: List<FinishedDto> = emptyList(), val breaksPassed: List<String> = emptyList(),
 )
 @Serializable internal data class FinishedDto(val itemId: String, val at: String? = null, val waiting: List<String> = emptyList())
 @Serializable internal data class GroupBreakDto(val afterId: String, val passed: Boolean)
 @Serializable internal data class ResumeDto(val itemId: String, val positionMs: Long = 0, val at: String? = null)
 @Serializable internal data class ResumePutDto(val itemId: String, val positionMs: Long)
-@Serializable internal data class TitleDto(val id: String, val name: String = "", val lockedFromId: String? = null, val opensAt: String? = null, val opensDay: Int? = null, val togetherFromId: String? = null, val reach: List<ReachDto> = emptyList(), val opensOn: Long? = null, val order: List<String>? = null)
+@Serializable internal data class TitleDto(val id: String, val name: String = "", val lockedFromId: String? = null, val opensAt: String? = null, val opensDay: Int? = null, val togetherFromId: String? = null, val reach: List<ReachDto> = emptyList(), val opensOn: Long? = null, val order: List<String>? = null,
+    /** What the group's progress in it is counted by, the year its broadcast schedule starts in, and the user's progress in it. */
+    val runId: String? = null, val broadcastYear: Int? = null, val mine: List<String> = emptyList(), val resume: List<ResumeDto> = emptyList(),
+    val finished: List<FinishedDto> = emptyList(), val breaksPassed: List<String> = emptyList())
 
 @Serializable internal data class ReachDto(val name: String = "", val parts: Int = 0, val of: Int = 0)
 @Serializable internal data class TitleRefDto(val id: String, val name: String = "")
@@ -57,7 +58,7 @@ import kotlin.time.Instant
 @Serializable internal data class OutgoingDto(val id: String, val to: String = "", val seriesId: String, val seriesName: String = "", val groupId: String? = null, val at: String? = null, val titles: List<TitleRefDto>? = null)
 @Serializable internal data class PartnersDto(val groups: List<GroupDto> = emptyList(), val incoming: List<IncomingDto> = emptyList(), val outgoing: List<OutgoingDto> = emptyList())
 @Serializable internal data class AskDto(val toUserId: String?, val toName: String?, val seriesId: String, val seriesName: String, val groupId: String?, val schedule: ScheduleDto? = null, val titles: List<TitleRefDto>? = null, val batch: String? = null)
-@Serializable internal data class ProgressDto(val groupId: String, val userId: String, val userName: String = "", val watched: List<String> = emptyList(), val last: String? = null, val nextId: String? = null)
+@Serializable internal data class ProgressDto(val groupId: String, val userId: String, val userName: String = "", val watched: List<String> = emptyList(), val last: String? = null, val nextId: String? = null, val runId: String? = null)
 @Serializable internal data class TogetherDto(val itemId: String, val groupId: String)
 @Serializable internal data class TogetherOutDto(val markedFor: List<String> = emptyList())
 @Serializable internal data class WatchedWithDto(val itemIds: List<String>, val present: List<String>)
@@ -82,7 +83,7 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
 
     suspend fun list(): PartnersInfo = call { client.get("Nitrate", "Partners") }.decode<PartnersDto>().let { d ->
         PartnersInfo(
-            d.groups.map { it.toModel() },
+            d.groups.flatMap { it.toModels() },
             d.incoming.map {
                 IncomingRequest(
                     normalizeId(it.id), normalizeId(it.fromId), it.fromName, normalizeId(it.seriesId), it.seriesName, it.groupId?.let(::normalizeId), it.willSee, ms(it.at), it.schedule?.toModel(),
@@ -98,18 +99,25 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
         schedule: dev.nitrate.core.partners.GroupSchedule? = null, titles: List<dev.nitrate.core.partners.GroupTitle>? = null, batch: String? = null,
     ): OutgoingRequest = call {
         client.http.post(client.url("Nitrate", "Partners", "Requests")) {
-            json(AskDto(toUserId, toName?.trim(), seriesId, seriesName, groupId, schedule?.toDto(), titles?.map { TitleRefDto(it.id, it.name) }, batch))
+            json(AskDto(toUserId, toName?.trim(), seriesId, seriesName, groupId?.let(::whole), schedule?.toDto(), titles?.map { TitleRefDto(it.id, it.name) }, batch))
         }
     }.decode<OutgoingDto>().toModel()
 
     /** Adds a title to the group (any member may). */
     suspend fun addTitle(groupId: String, titleId: String, name: String) {
-        call { client.http.post(client.url("Nitrate", "Partners", "Groups", groupId, "Titles")) { json(TitleRefDto(titleId, name)) } }
+        call { client.http.post(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Titles")) { json(TitleRefDto(titleId, name)) } }
     }
 
-    /** Removes a title from the group (any member may; a group keeps at least one). */
+    /** Removes a title from the group (any member may; a group keeps at least one); only its broadcast schedule, or the group's own pace, where [groupId] says which. */
     suspend fun removeTitle(groupId: String, titleId: String) {
-        call { client.http.delete(client.url("Nitrate", "Partners", "Groups", groupId, "Titles", titleId)) { with(client) { auth() } } }
+        call { 
+            client.http.delete(
+                client.url(
+                    "Nitrate", "Partners", "Groups", whole(groupId), "Titles", titleId,
+                    query = if (dev.nitrate.core.partners.GroupIds.title(groupId) == null) emptyMap() else mapOf("broadcast" to dev.nitrate.core.partners.GroupIds.isBroadcast(groupId)),
+                ),
+            ) { with(client) { auth() } }
+        }
     }
 
     /** Marks [itemIds] watched (or not) for the user in each of [groupIds]' own records only; returns the groups marked. */
@@ -134,15 +142,15 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
 
     /** Asks the group to change its schedule (it takes effect once more than half agree). */
     suspend fun proposeSchedule(groupId: String, schedule: dev.nitrate.core.partners.GroupSchedule) {
-        call { client.http.post(client.url("Nitrate", "Partners", "Groups", groupId, "Schedule")) { json(schedule.toDto()) } }
+        call { client.http.post(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Schedule")) { json(schedule.toDto()) } }
     }
 
     /** Says yes or no to the group's waiting schedule change. */
     suspend fun voteSchedule(groupId: String, changeId: String, yes: Boolean) {
-        call { client.http.post(client.url("Nitrate", "Partners", "Groups", groupId, "Schedule", changeId, "Vote")) { json(VoteDto(yes)) } }
+        call { client.http.post(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Schedule", changeId, "Vote")) { json(VoteDto(yes)) } }
     }
 
-    suspend fun accept(id: String): WatchGroup = call { client.http.post(client.url("Nitrate", "Partners", "Requests", id, "Accept")) { with(client) { auth() } } }.decode<GroupDto>().toModel()
+    suspend fun accept(id: String): WatchGroup = call { client.http.post(client.url("Nitrate", "Partners", "Requests", id, "Accept")) { with(client) { auth() } } }.decode<GroupDto>().toModels().first()
 
     suspend fun decline(id: String) {
         call { client.http.post(client.url("Nitrate", "Partners", "Requests", id, "Decline")) { with(client) { auth() } } }
@@ -153,22 +161,22 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
     }
 
     suspend fun leave(groupId: String) {
-        call { client.http.delete(client.url("Nitrate", "Partners", "Groups", groupId)) { with(client) { auth() } } }
+        call { client.http.delete(client.url("Nitrate", "Partners", "Groups", whole(groupId))) { with(client) { auth() } } }
     }
 
     /** The group's own numbers, by this device's days; [me] is the user, told apart from the others. */
     suspend fun stats(groupId: String, offsetMs: Long, me: String?): dev.nitrate.core.stats.GroupStats =
-        call { client.get("Nitrate", "Partners", "Groups", groupId, "Stats", query = mapOf("offsetMinutes" to offsetMs / 60_000)) }.decode<GroupStatsDto>().let { d ->
+        call { client.get("Nitrate", "Partners", "Groups", whole(groupId), "Stats", query = mapOf("offsetMinutes" to offsetMs / 60_000)) }.decode<GroupStatsDto>().let { d ->
             dev.nitrate.core.stats.GroupStats(
                 sinceMs = ms(d.since), parts = d.parts, watchedMs = d.watchedMs, together = d.together, togetherMs = d.togetherMs, togetherDays = d.togetherDays, weekday = d.weekday,
-                titles = d.titles.map { dev.nitrate.core.stats.GroupTitleStats(normalizeId(it.id), it.name, it.parts, it.everyone, it.some) },
+                titles = d.titles.map { dev.nitrate.core.stats.GroupTitleStats(normalizeId(it.id), it.name, it.parts, it.everyone, it.some, it.broadcast) },
                 people = d.members.map { m -> normalizeId(m.id).let { id -> dev.nitrate.core.stats.GroupPersonStats(id.takeIf { it != me?.let(::normalizeId) }, m.name, m.parts) } },
             )
         }
 
     suspend fun progress(seriesId: String): List<PartnerProgress> = try {
         client.get("Nitrate", "Partners", "Progress", query = mapOf("seriesId" to seriesId)).decode<List<ProgressDto>>()
-            .map { PartnerProgress(normalizeId(it.groupId), normalizeId(it.userId), it.userName, it.watched.map(::normalizeId).toSet(), it.last, it.nextId?.let(::normalizeId)) }
+            .map { PartnerProgress(it.runId ?: normalizeId(it.groupId), normalizeId(it.userId), it.userName, it.watched.map(::normalizeId).toSet(), it.last, it.nextId?.let(::normalizeId)) }
     } catch (e: ClientRequestException) {
         // No Companion plugin (or an older one): nobody to keep in step with.
         if (e.response.status == HttpStatusCode.NotFound) emptyList() else throw e
@@ -215,21 +223,40 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
 
     private suspend inline fun <reified T> HttpResponse.decode(): T = JellyfinJson.decodeFromString(bodyAsText())
 
+    /** What's the whole group's goes by its own id ([dev.nitrate.core.partners.GroupIds]). */
+    private fun whole(groupId: String) = dev.nitrate.core.partners.GroupIds.whole(groupId)
+
     private fun ms(iso: String?) = iso?.let { runCatching { Instant.parse(it).toEpochMilliseconds() }.getOrNull() } ?: 0L
 
-    private fun GroupDto.toModel() = WatchGroup(
-        normalizeId(id), normalizeId(seriesId), seriesName, others.map { UserRef(normalizeId(it.id), it.name) }, ms(since),
-        schedule?.toModel(),
-        pending?.let { dev.nitrate.core.partners.ScheduleChange(it.id, it.fromName, it.proposed.toModel(), it.yes, it.no, it.voted, ms(it.at)) },
-        lockedFromId?.let(::normalizeId), opensAt?.let(::ms), opensDay, togetherFromId?.let(::normalizeId),
-        ownRecord = if (record) mine.orEmpty().map(::normalizeId).toSet() else null,
-        party = party?.toModel(),
-        resume = resume.associate { normalizeId(it.itemId) to dev.nitrate.core.partners.GroupResume(it.positionMs, ms(it.at)) },
-        finished = finished.associate { normalizeId(it.itemId) to dev.nitrate.core.partners.GroupFinish(it.at?.let(::ms), it.waiting) },
-        breaksPassed = breaksPassed.map(::normalizeId).toSet(),
-        titleList = titles.orEmpty().map {
-            dev.nitrate.core.partners.GroupTitle(normalizeId(it.id), it.name, it.lockedFromId?.let(::normalizeId), it.opensAt?.let(::ms), it.opensDay, it.togetherFromId?.let(::normalizeId), it.reach.map { r -> dev.nitrate.core.partners.MemberReach(r.name, r.parts, r.of) }, it.opensOn, it.order?.map(::normalizeId))
-        },
+    /** The group once for each of its titles, with the progress in it ([WatchGroup]). */
+    private fun GroupDto.toModels(): List<WatchGroup> {
+        val group = WatchGroup(
+            normalizeId(id), normalizeId(seriesId), seriesName, others.map { UserRef(normalizeId(it.id), it.name) }, ms(since),
+            schedule?.toModel(),
+            pending?.let { dev.nitrate.core.partners.ScheduleChange(it.id, it.fromName, it.proposed.toModel(), it.yes, it.no, it.voted, ms(it.at)) },
+            lockedFromId?.let(::normalizeId), opensAt?.let(::ms), opensDay, togetherFromId?.let(::normalizeId),
+            ownRecord = if (record) mine.orEmpty().map(::normalizeId).toSet() else null,
+            party = party?.toModel(),
+        )
+        val each = titles.orEmpty()
+        val all = each.map { it.toModel() }
+        if (each.isEmpty()) return listOf(group)
+        return each.zip(all) { dto, title ->
+            group.copy(
+                id = dto.runId ?: group.id, seriesId = title.id, seriesName = title.name,
+                lockedFromId = title.lockedFromId, opensAtMs = title.opensAtMs, opensDay = title.opensDay, togetherFromId = title.togetherFromId,
+                ownRecord = if (record) dto.mine.map(::normalizeId).toSet() else null,
+                resume = dto.resume.associate { normalizeId(it.itemId) to dev.nitrate.core.partners.GroupResume(it.positionMs, ms(it.at)) },
+                finished = dto.finished.associate { normalizeId(it.itemId) to dev.nitrate.core.partners.GroupFinish(it.at?.let(::ms), it.waiting) },
+                breaksPassed = dto.breaksPassed.map(::normalizeId).toSet(),
+                titleList = listOf(title), groupTitles = if (all.size > 1) all else emptyList(),
+            )
+        }
+    }
+
+    private fun TitleDto.toModel() = dev.nitrate.core.partners.GroupTitle(
+        normalizeId(id), name, lockedFromId?.let(::normalizeId), opensAt?.let(::ms), opensDay, togetherFromId?.let(::normalizeId),
+        reach.map { r -> dev.nitrate.core.partners.MemberReach(r.name, r.parts, r.of) }, opensOn, order?.map(::normalizeId), broadcastYear,
     )
 
     private fun titles(dtos: List<TitleRefDto>?, seriesId: String, seriesName: String) =
@@ -242,37 +269,37 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
         ScheduleDto(
             cadence, day, hour, minute, softLock, together = together, party = party?.let { PartyTimeDto(it.days, it.hour, it.minute) }, locked = locked,
             weekdays = weekdays, everyWeeks = everyWeeks, everyDays = everyDays, monthDay = monthDay, perRelease = perRelease,
-            firstLocked = firstLocked, sequential = sequential, titleOrder = titleOrder, broadcasts = broadcasts.map { BroadcastStartDto(it.key, it.value) },
+            firstLocked = firstLocked, sequential = sequential, titleOrder = titleOrder, broadcasts = broadcasts.map { BroadcastStartDto(it.key, it.value, it.key in carry) },
         )
 
     // ---- Group Watch Sessions (Companion feature `party`; "party" in the API) ----
 
     /** The group's next (or current) watch party; null when it has none (or the server doesn't have them). */
     suspend fun party(groupId: String): dev.nitrate.core.partners.WatchParty? = try {
-        val r = client.get("Nitrate", "Partners", "Groups", groupId, "Party")
+        val r = client.get("Nitrate", "Partners", "Groups", whole(groupId), "Party")
         if (r.status == HttpStatusCode.NoContent) null else r.bodyAsText().takeIf { it.isNotBlank() && it != "null" }?.let { JellyfinJson.decodeFromString<PartyDto>(it).toModel() }
     } catch (e: ClientRequestException) {
         if (e.response.status == HttpStatusCode.NotFound) null else throw e
     }
 
     suspend fun partyLater(groupId: String, minutes: Int): dev.nitrate.core.partners.WatchParty? =
-        partyCall { client.http.post(client.url("Nitrate", "Partners", "Groups", groupId, "Party", "Later")) { json(PartyLaterDto(minutes)) } }
+        partyCall { client.http.post(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Party", "Later")) { json(PartyLaterDto(minutes)) } }
 
     suspend fun partySkip(groupId: String): dev.nitrate.core.partners.WatchParty? =
-        partyCall { client.http.post(client.url("Nitrate", "Partners", "Groups", groupId, "Party", "Skip")) { json(PartyEmptyDto()) } }
+        partyCall { client.http.post(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Party", "Skip")) { json(PartyEmptyDto()) } }
 
     suspend fun partyCantMake(groupId: String, cant: Boolean): dev.nitrate.core.partners.WatchParty? =
-        partyCall { client.http.post(client.url("Nitrate", "Partners", "Groups", groupId, "Party", "CantMake")) { json(PartyCantDto(cant)) } }
+        partyCall { client.http.post(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Party", "CantMake")) { json(PartyCantDto(cant)) } }
 
     suspend fun partyVote(groupId: String, requestId: String, yes: Boolean): dev.nitrate.core.partners.WatchParty? =
-        partyCall { client.http.post(client.url("Nitrate", "Partners", "Groups", groupId, "Party", "Requests", requestId, "Vote")) { json(VoteDto(yes)) } }
+        partyCall { client.http.post(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Party", "Requests", requestId, "Vote")) { json(VoteDto(yes)) } }
 
     suspend fun partyJoin(groupId: String): dev.nitrate.core.partners.PartyJoin =
-        call { client.http.post(client.url("Nitrate", "Partners", "Groups", groupId, "Party", "Join")) { json(PartyEmptyDto()) } }
-            .decode<PartyJoinDto>().let { dev.nitrate.core.partners.PartyJoin(it.start, it.sessionId, it.partId?.let(::normalizeId)) }
+        call { client.http.post(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Party", "Join")) { json(PartyEmptyDto()) } }
+            .decode<PartyJoinDto>().let { dev.nitrate.core.partners.PartyJoin(it.start, it.sessionId, it.partId?.let(::normalizeId), it.runId) }
 
     suspend fun partySession(groupId: String, sessionId: String) {
-        call { client.http.put(client.url("Nitrate", "Partners", "Groups", groupId, "Party", "Session")) { json(PartySessionDto(sessionId)) } }
+        call { client.http.put(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Party", "Session")) { json(PartySessionDto(sessionId)) } }
     }
 
     private suspend fun partyCall(response: suspend () -> HttpResponse): dev.nitrate.core.partners.WatchParty? =
@@ -282,7 +309,7 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
 }
 
 @Serializable
-internal data class GroupTitleStatsDto(val id: String, val name: String = "", val parts: Int = 0, val everyone: Int = 0, val some: Int = 0)
+internal data class GroupTitleStatsDto(val id: String, val name: String = "", val parts: Int = 0, val everyone: Int = 0, val some: Int = 0, val broadcast: Boolean = false)
 
 @Serializable
 internal data class GroupMemberStatsDto(val id: String, val name: String = "", val parts: Int = 0)

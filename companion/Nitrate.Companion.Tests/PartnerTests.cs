@@ -307,7 +307,7 @@ public class PartnerTests
         // Only what's in the group's titles.
         Assert.Throws<PartnerException>(() => hub.SetResume(Joe, group.Id, Sv1, 10_000));
         // Watched with the group (marked, or counted): nothing left to resume.
-        hub.Mark(Joe, new[] { group.Id }, new[] { Ep2 });
+        hub.Mark(Joe, new GroupRef[] { group.Id }, new[] { Ep2 });
         Assert.Empty(hub.Groups(Joe).Single().Resume);
         // 0 clears it; leaving takes it along.
         hub.SetResume(Joe, group.Id, Ep3, 60_000);
@@ -323,7 +323,7 @@ public class PartnerTests
         var hub = Hub();
         hub.Request(Joe, Sam, null, Bear, "The Bear");
         var group = hub.Accept(Sam, hub.Incoming(Sam).Single().Id);
-        hub.Mark(Joe, new[] { group.Id }, new[] { Ep1 });
+        hub.Mark(Joe, new GroupRef[] { group.Id }, new[] { Ep1 });
         // Joe has finished it, Sam hasn't: nothing counts down yet, and Sam's own list has nothing.
         var joes = hub.Groups(Joe).Single().Finished.Single();
         Assert.Equal((Ep1, (DateTimeOffset?)null), (joes.ItemId, joes.At));
@@ -331,7 +331,7 @@ public class PartnerTests
         Assert.Empty(hub.Groups(Sam).Single().Finished);
         _time.Advance(TimeSpan.FromDays(2));
         var then = _time.GetUtcNow();
-        hub.Mark(Sam, new[] { group.Id }, new[] { Ep1 });
+        hub.Mark(Sam, new GroupRef[] { group.Id }, new[] { Ep1 });
         _time.Advance(TimeSpan.FromDays(1));
         // From the last of them, the same for both.
         foreach (var who in new[] { Joe, Sam })
@@ -347,7 +347,7 @@ public class PartnerTests
         Assert.Empty(hub.Groups(Sam).Single().BreaksPassed);
         // Watched again from there: the break is back. Only members, only the group's titles.
         hub.PassBreak(Joe, group.Id, Ep1, true);
-        hub.Mark(Joe, new[] { group.Id }, new[] { Ep1 }, false);
+        hub.Mark(Joe, new GroupRef[] { group.Id }, new[] { Ep1 }, false);
         Assert.Empty(hub.Groups(Joe).Single().BreaksPassed);
         Assert.Throws<PartnerException>(() => hub.PassBreak(Kid, group.Id, Ep1, true));
         Assert.Throws<PartnerException>(() => hub.PassBreak(Joe, group.Id, Sv1, true));
@@ -580,7 +580,7 @@ public class PartnerTests
         Assert.Equal(GroupSchedule.Weekly, invite.Schedule?.Cadence);
         var gid = hub.Accept(Sam, invite.Id).Id;
         _time.Advance(TimeSpan.FromHours(1));
-        hub.Mark(Joe, new[] { gid }, new[] { Ep1 });
+        hub.Mark(Joe, new GroupRef[] { gid }, new[] { Ep1 });
         _time.Advance(TimeSpan.FromHours(1));
         var g = hub.Groups(Sam).Single();
         Assert.Equal(GroupSchedule.Weekly, g.Schedule?.Cadence);
@@ -777,7 +777,7 @@ public class PartnerTests
         // Only members say what a session is for.
         Assert.Equal(PartnerError.NotFound, Assert.Throws<PartnerException>(() => hub.SessionFor(Hidden, gid, "mine")).Error);
         // Kid catching up counts once Kid marks it for the group (playing from the group's card).
-        hub.Mark(Kid, new[] { gid }, new[] { Ep1 });
+        hub.Mark(Kid, new GroupRef[] { gid }, new[] { Ep1 });
         Assert.Equal(new[] { Ep1 }, hub.Groups(Kid).Single().Mine);
     }
 
@@ -790,8 +790,8 @@ public class PartnerTests
         var early = Pair(hub, Joe, Sam);
         hub.Request(Sam, Joe, null, Bear, "The Bear");
         var later = Pair(hub, Sam, Joe);
-        hub.Mark(Joe, new[] { later }, new[] { Ep1 });
-        hub.Mark(Sam, new[] { later }, new[] { Ep1 });
+        hub.Mark(Joe, new GroupRef[] { later }, new[] { Ep1 });
+        hub.Mark(Sam, new GroupRef[] { later }, new[] { Ep1 });
         // Episode 1 in a session nobody said was for a group: only where it's the next part for both.
         Assert.Equal(new[] { early }, hub.RecordLive(Ep1, new[] { Joe, Sam }, "s"));
         // Episode 2 is next for both in each group now.
@@ -819,10 +819,10 @@ public class PartnerTests
         hub.Request(Joe, Kid, null, Bear, "The Bear");
         var withKid = Pair(hub, Joe, Kid);
         // Episode 1 with Sam, then episodes 2 and 3 with Kid; and Joe watches all three on his own too.
-        hub.Mark(Joe, new[] { withSam }, new[] { Ep1 });
-        hub.Mark(Sam, new[] { withSam }, new[] { Ep1 });
-        hub.Mark(Joe, new[] { withKid }, new[] { Ep1, Ep2, Ep3 });
-        hub.Mark(Kid, new[] { withKid }, new[] { Ep1, Ep2, Ep3 });
+        hub.Mark(Joe, new GroupRef[] { withSam }, new[] { Ep1 });
+        hub.Mark(Sam, new GroupRef[] { withSam }, new[] { Ep1 });
+        hub.Mark(Joe, new GroupRef[] { withKid }, new[] { Ep1, Ep2, Ep3 });
+        hub.Mark(Kid, new GroupRef[] { withKid }, new[] { Ep1, Ep2, Ep3 });
         _watch.Watched(Joe, Ep1, _time.GetUtcNow());
         // Sam sees Joe where they are together: episode 1, not 3.
         var joeForSam = hub.Progress(Sam, Bear).Single(p => p.UserId == Joe);
@@ -848,25 +848,25 @@ public class PartnerTests
         var withKid = Pair(hub, Joe, Kid);
         GroupView G(Guid user, Guid id) => hub.Groups(user).Single(g => g.Id == id);
         // One group: Joe's place there only; Sam's, the other group's and Joe's own watched state stay as they were.
-        Assert.Equal(new[] { withSam }, hub.Mark(Joe, new[] { withSam }, new[] { Ep1 }));
+        Assert.Equal(new GroupRef[] { withSam }, hub.Mark(Joe, new GroupRef[] { withSam }, new[] { Ep1 }));
         Assert.Equal(new[] { Ep1 }, G(Joe, withSam).Mine);
         Assert.Empty(G(Joe, withKid).Mine!);
         Assert.Empty(G(Sam, withSam).Mine!);
         Assert.Empty(_watch.Played);
         // Several groups at once ("All groups where it's next").
-        hub.Mark(Joe, new[] { withSam, withKid }, new[] { Ep2 });
+        hub.Mark(Joe, new GroupRef[] { withSam, withKid }, new[] { Ep2 });
         Assert.Equal(new[] { Ep1, Ep2 }, G(Joe, withSam).Mine);
         Assert.Equal(new[] { Ep2 }, G(Joe, withKid).Mine);
         // Unwatched in one group only.
-        hub.Mark(Joe, new[] { withSam }, new[] { Ep1 }, watched: false);
+        hub.Mark(Joe, new GroupRef[] { withSam }, new[] { Ep1 }, watched: false);
         Assert.Equal(new[] { Ep2 }, G(Joe, withSam).Mine);
         Assert.Equal(new[] { Ep2 }, G(Joe, withKid).Mine);
         // Only the caller's own groups, only what's in their titles; a refused mark changes nothing anywhere.
-        Assert.Equal(PartnerError.NotFound, Assert.Throws<PartnerException>(() => hub.Mark(Sam, new[] { withSam, withKid }, new[] { Ep3 })).Error);
-        Assert.Equal(PartnerError.Invalid, Assert.Throws<PartnerException>(() => hub.Mark(Joe, new[] { withSam }, new[] { Ep3, Sv1 })).Error);
+        Assert.Equal(PartnerError.NotFound, Assert.Throws<PartnerException>(() => hub.Mark(Sam, new GroupRef[] { withSam, withKid }, new[] { Ep3 })).Error);
+        Assert.Equal(PartnerError.Invalid, Assert.Throws<PartnerException>(() => hub.Mark(Joe, new GroupRef[] { withSam }, new[] { Ep3, Sv1 })).Error);
         Assert.Empty(G(Sam, withSam).Mine!);
         Assert.DoesNotContain(Ep3, G(Joe, withSam).Mine!);
-        Assert.Throws<PartnerException>(() => hub.Mark(Joe, new[] { withSam }, Array.Empty<Guid>()));
+        Assert.Throws<PartnerException>(() => hub.Mark(Joe, new GroupRef[] { withSam }, Array.Empty<Guid>()));
     }
 
     [Fact]
@@ -886,7 +886,7 @@ public class PartnerTests
         Assert.Equal(new[] { Bear, Sev }, g.Schedule.TitleOrder);
         // Watching The Bear's first part: its second waits for Thursday, Severance still from its start.
         _time.Advance(TimeSpan.FromHours(1));
-        hub.Mark(Joe, new[] { gid }, new[] { Ep1 });
+        hub.Mark(Joe, new GroupRef[] { gid }, new[] { Ep1 });
         g = hub.Groups(Sam).Single();
         Assert.Equal(Ep2, g.Titles!.Single(t => t.Id == Bear).LockedFromId);
         Assert.Equal(DayOfWeek.Thursday, g.Titles!.Single(t => t.Id == Bear).OpensAt?.DayOfWeek);
@@ -919,7 +919,7 @@ public class PartnerTests
         Assert.Equal("Severance & The Bear", hub.Names(Joe, gid)!.Value.Title);
         // Each title is paced by the schedule on its own: one of each a week.
         _time.Advance(TimeSpan.FromHours(1));
-        hub.Mark(Joe, new[] { gid }, new[] { Sv1, Ep1 });
+        hub.Mark(Joe, new GroupRef[] { gid }, new[] { Sv1, Ep1 });
         _time.Advance(TimeSpan.FromHours(1));
         g = hub.Groups(Sam).Single();
         Assert.Equal(Sv2, g.Titles!.Single(t => t.Id == Sev).LockedFromId);
@@ -948,7 +948,7 @@ public class PartnerTests
         hub.Request(Joe, Sam, null, Guid.Empty, string.Empty, schedule: new GroupSchedule { Together = true }, titles: new[] { new GroupTitle { Id = Bear, Name = "The Bear" }, new GroupTitle { Id = Sev, Name = "Severance" } });
         var gid = Pair(hub, Joe, Sam);
         // Sam is ahead in The Bear with the group: Joe catching up is free, episode 3 is the first the group hasn't watched.
-        hub.Mark(Sam, new[] { gid }, new[] { Ep1, Ep2 });
+        hub.Mark(Sam, new GroupRef[] { gid }, new[] { Ep1, Ep2 });
         var g = hub.Groups(Joe).Single();
         Assert.Equal(Ep3, g.Titles!.Single(t => t.Id == Bear).TogetherFromId);
         Assert.Equal(Sv1, g.Titles!.Single(t => t.Id == Sev).TogetherFromId);

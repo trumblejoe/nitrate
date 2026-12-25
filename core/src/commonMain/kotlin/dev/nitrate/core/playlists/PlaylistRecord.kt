@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class PlaylistRecord(
+    /** The playlist, or its broadcast schedule ([PlaylistRuns]): one person can watch both ways at once. */
     val playlistId: String,
     val watched: Set<String> = emptySet(),
     /** Where each started entry left off (ms); an entry watched to the end has none. */
@@ -19,7 +20,7 @@ data class PlaylistRecord(
     /** The entry last played from the playlist, and when: where it carries on from. */
     val lastId: String? = null,
     val lastAtMs: Long = 0,
-    /** The year its broadcast schedule starts in for the user ([BroadcastSchedule]); null: watched at their own pace. */
+    /** The year its broadcast schedule starts in for the user ([BroadcastSchedule]); null: not followed any more, and always at their own pace. */
     val startYear: Int? = null,
 ) {
     fun watched(itemId: String) = itemId in watched

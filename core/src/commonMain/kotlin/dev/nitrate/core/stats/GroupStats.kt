@@ -7,7 +7,7 @@ import dev.nitrate.core.words.plural
 import dev.nitrate.core.words.words
 
 /** One of a group's titles: how many of its [parts] [everyone] has watched with the group, and how many only [some] of its people have. */
-data class GroupTitleStats(val id: String, val name: String, val parts: Int, val everyone: Int, override val some: Int) : UseSplit {
+data class GroupTitleStats(val id: String, val name: String, val parts: Int, val everyone: Int, override val some: Int, val broadcast: Boolean = false) : UseSplit {
     override val titles get() = parts
     override val most get() = everyone
     override val none get() = (parts - everyone - some).coerceAtLeast(0)

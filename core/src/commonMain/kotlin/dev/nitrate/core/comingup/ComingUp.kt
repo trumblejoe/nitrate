@@ -201,7 +201,7 @@ object ComingUp {
             val utc = AirDates.dayNumber(at)
             val day = listOf(utc, utc - 1, utc + 1).firstOrNull { PartyTime.weekday(it) == t.opensDay } ?: utc
             PartOpens(day, group.id, WithChip.nameOf(group), t.id, t.name, at, schedule.clock).takeIf { it.day in window }
-        }
+        }.distinctBy { it.key }
     }
 
     private fun at(entry: ComingUpEntry): Long = when (entry) {

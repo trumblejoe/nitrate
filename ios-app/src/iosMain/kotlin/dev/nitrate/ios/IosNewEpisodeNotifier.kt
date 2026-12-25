@@ -115,7 +115,7 @@ class IosNewEpisodeNotifier(private val server: MediaServer, private val store: 
 
     override suspend fun check() {
         // The background refresh also sets the watch party reminders again from the groups as they stand.
-        if (partyRemindersEnabled.first()) runCatching { scheduleParties(server.partners().groups, kotlin.time.Clock.System.now().toEpochMilliseconds()) }
+        if (partyRemindersEnabled.first()) runCatching { scheduleParties(server.partners().whole, kotlin.time.Clock.System.now().toEpochMilliseconds()) }
         val episodesOn = enabled.first()
         val seasonsOn = seasonsEnabled.first()
         if (!episodesOn && !seasonsOn) return

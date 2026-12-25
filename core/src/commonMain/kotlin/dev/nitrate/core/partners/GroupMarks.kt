@@ -23,8 +23,8 @@ object GroupMarks {
      */
     fun groupFor(groupId: String?, item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): WatchGroup? {
         if (groupId == null || item.kind !in PARTS) return null
-        val g = info?.groups?.firstOrNull { it.id == groupId } ?: return null
-        val title = TogetherRow.titleOf(item, standings) ?: return null
+        val g = info?.group(groupId) ?: return null
+        val title = TogetherRow.titleOf(item, standings, g.id) ?: return null
         return g.takeIf { it.holds(title) }
     }
 
@@ -64,5 +64,5 @@ object GroupMarks {
         if (!watched) emptyList() else WatchPartners.alsoNextIn(item, group.id, info, standings)
 
     /** "Also mark it watched in Group · Kim, where it's next too?" */
-    fun question(others: List<WatchGroup>): Words = words("partners_mark_question", WatchPartners.names(others.map { Viewing.group(it) }))
+    fun question(others: List<WatchGroup>): Words = words("partners_mark_question", WatchPartners.names(Viewing.names(others).map { words("partners_viewing_group_named", it) }))
 }

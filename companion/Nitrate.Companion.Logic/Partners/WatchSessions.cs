@@ -37,7 +37,11 @@ public record SessionMemberView(Guid Id, string Name, bool Me, long PositionMs, 
 public record SessionView(
     Guid Id, Guid GroupId, Guid ItemId, string? PartLabel, string Title, string StartedBy, bool StartedByMe, string State,
     DateTimeOffset? StartAt, long StartMs, long PositionMs, bool Paused, DateTimeOffset GatherUntil,
-    IReadOnlyList<SessionMemberView> Members, bool Joined, DateTimeOffset ServerTime, Guid? ChannelId = null, int Program = 0);
+    IReadOnlyList<SessionMemberView> Members, bool Joined, DateTimeOffset ServerTime, Guid? ChannelId = null, int Program = 0)
+{
+    /// <summary>Gets which of the group's titles it counts in (its group alone for a channel, which counts in none).</summary>
+    public GroupRef RunId { get; init; }
+}
 
 /// <summary>A join's answer: the session, and where the caller's player starts.</summary>
 /// <param name="Session">The session as the caller sees it now.</param>
@@ -71,10 +75,11 @@ public record SessionAnnouncement(Guid SessionId, Guid GroupId, string Event, Gu
 /// <param name="Channel">The channel it watches, if it does.</param>
 /// <param name="Program">Which of the channel's programs it's on.</param>
 /// <param name="GatherFrom">Since when it gathers (null: since it was started).</param>
+/// <param name="Run">Which of the group's titles it counts in (null: not said by older logic).</param>
 public record WatchSessionState(
     Guid Id, Guid GroupId, Guid ItemId, Guid StartedBy, DateTimeOffset Created, DateTimeOffset? StartAt, long StartMs,
     DateTimeOffset AnchorAt, long AnchorMs, bool Paused, DateTimeOffset? Ended, IReadOnlyList<SessionMemberState> Members,
-    TimeSpan? GatherFor = null, SessionChannel? Channel = null, int Program = 0, DateTimeOffset? GatherFrom = null);
+    TimeSpan? GatherFor = null, SessionChannel? Channel = null, int Program = 0, DateTimeOffset? GatherFrom = null, GroupRef? Run = null);
 
 /// <summary>One member as handed over.</summary>
 /// <param name="UserId">The member.</param>
@@ -224,15 +229,16 @@ public class WatchSessions
     }
 
     /// <summary>
-    /// Starts a session of group <paramref name="groupId"/> on <paramref name="itemId"/> (a part
+    /// Starts a session of <paramref name="run"/>'s group on <paramref name="itemId"/> (a part
     /// of its titles), the caller in it; the group's live session if it has one already (the
     /// caller joins that instead). The rest of the group is told at once.
     /// </summary>
-    public SessionJoinView Start(Guid user, Guid groupId, Guid itemId, long startMs = 0, int gatherMinutes = 0)
+    public SessionJoinView Start(Guid user, GroupRef run, Guid itemId, long startMs = 0, int gatherMinutes = 0)
     {
         // Longer than the minute when asked (started from a phone's remote: the starter says when), never past MaxGather.
         var gatherFor = gatherMinutes <= 0 ? Gather : TimeSpan.FromMinutes(Math.Min(gatherMinutes, MaxGather.TotalMinutes));
-        var group = _partners.SessionGroup(user, groupId, itemId);
+        var group = _partners.SessionGroup(user, run, itemId);
+        var groupId = group.Id;
         Guid id;
         lock (_lock)
         {
@@ -245,7 +251,7 @@ public class WatchSessions
                 var now = _time.GetUtcNow();
                 var s = new Session
                 {
-                    Id = Guid.NewGuid(), GroupId = groupId, ItemId = itemId, StartedBy = user, Created = now, GatherFrom = now,
+                    Id = Guid.NewGuid(), GroupId = groupId, Run = group.Run, ItemId = itemId, StartedBy = user, Created = now, GatherFrom = now,
                     StartMs = Math.Max(0, startMs), AnchorMs = Math.Max(0, startMs), AnchorAt = now, GatherFor = gatherFor,
                 };
                 _sessions[s.Id] = s;
@@ -253,7 +259,7 @@ public class WatchSessions
                 Prune(now);
                 s.Members[user] = new Member { UserId = user, JoinedAt = now, ReportedAt = now, PositionMs = s.StartMs, Together = true };
                 // What it plays to the end counts for the group (the recorder asks by this id).
-                _partners.SessionFor(user, groupId, s.Id.ToString());
+                _partners.SessionFor(user, group.Run, s.Id.ToString());
                 Tell(new SessionAnnouncement(s.Id, groupId, EventStarted, user, s.StartMs, true));
                 if (group.Members.Count <= 1)
                 {
@@ -307,7 +313,7 @@ public class WatchSessions
                 var at = (long)Math.Max(0, (now - first.Start).TotalMilliseconds);
                 var s = new Session
                 {
-                    Id = Guid.NewGuid(), GroupId = groupId, ItemId = first.ItemId, Channel = channel, StartedBy = user, Created = now, GatherFrom = now,
+                    Id = Guid.NewGuid(), GroupId = groupId, Run = groupId, ItemId = first.ItemId, Channel = channel, StartedBy = user, Created = now, GatherFrom = now,
                     StartMs = at, AnchorMs = at, AnchorAt = now, StartAt = at > 0 ? now : null,
                 };
                 _sessions[s.Id] = s;
@@ -628,7 +634,7 @@ public class WatchSessions
             return _sessions.Values.Select(s => new WatchSessionState(
                 s.Id, s.GroupId, s.ItemId, s.StartedBy, s.Created, s.StartAt, s.StartMs, s.AnchorAt, s.AnchorMs, s.Paused, s.Ended,
                 s.Members.Values.Select(m => new SessionMemberState(m.UserId, m.JoinedAt, m.PositionMs, m.Paused, m.ReportedAt, m.Left, m.Together, m.Program)).ToList(),
-                s.GatherFor, s.Channel, s.Program, s.GatherFrom)).ToList();
+                s.GatherFor, s.Channel, s.Program, s.GatherFrom, s.Run)).ToList();
         }
     }
 
@@ -641,7 +647,7 @@ public class WatchSessions
             {
                 var s = new Session
                 {
-                    Id = x.Id, GroupId = x.GroupId, ItemId = x.ItemId, StartedBy = x.StartedBy, Created = x.Created, StartAt = x.StartAt,
+                    Id = x.Id, GroupId = x.GroupId, Run = x.Run ?? x.GroupId, ItemId = x.ItemId, StartedBy = x.StartedBy, Created = x.Created, StartAt = x.StartAt,
                     StartMs = x.StartMs, AnchorAt = x.AnchorAt, AnchorMs = x.AnchorMs, Paused = x.Paused, Ended = x.Ended,
                     GatherFor = x.GatherFor ?? Gather, Channel = x.Channel, Program = x.Program, GatherFrom = x.GatherFrom ?? x.Created,
                 };
@@ -762,7 +768,7 @@ public class WatchSessions
         var part = s.Channel is { } c ? c.Programs[s.Program].Title : _partners.PartLabel(s.ItemId);
         return new SessionView(
             s.Id, s.GroupId, s.ItemId, part, title, _partners.NameOf(s.StartedBy) ?? "Former account", s.StartedBy == user, state,
-            s.StartAt, s.StartMs, Position(s, now), s.Paused, s.GatherFrom + s.GatherFor, members, In(s, user), now, s.Channel?.Id, s.Program);
+            s.StartAt, s.StartMs, Position(s, now), s.Paused, s.GatherFrom + s.GatherFor, members, In(s, user), now, s.Channel?.Id, s.Program) { RunId = s.Run };
     }
 
     private void Tell(SessionAnnouncement a)
@@ -783,6 +789,8 @@ public class WatchSessions
         public Guid Id { get; init; }
 
         public Guid GroupId { get; init; }
+
+        public GroupRef Run { get; init; }
 
         public Guid ItemId { get; set; }
 

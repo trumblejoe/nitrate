@@ -138,8 +138,11 @@ public class GroupSchedule
     }
 }
 
-/// <summary>A group's title on its broadcast schedule, and the year that starts in.</summary>
-public record BroadcastStart(Guid TitleId, int Year);
+/// <summary>
+/// A group's title on its broadcast schedule, and the year that starts in. <paramref name="Carry"/>,
+/// when it's asked for beside the group's own pace: begin with what was watched so far, rather than fresh.
+/// </summary>
+public record BroadcastStart(Guid TitleId, int Year, bool Carry = false);
 
 /// <summary>A member's request to change a group's schedule, and who has said yes or no.</summary>
 public class ScheduleChange

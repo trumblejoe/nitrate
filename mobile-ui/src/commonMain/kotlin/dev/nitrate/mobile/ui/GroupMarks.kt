@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.partners.withId
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
@@ -111,7 +112,7 @@ class Viewing(val groupId: String?, val switch: (String?) -> Unit)
 fun groupWatching(actions: AppActions, titleId: String): dev.nitrate.core.partners.WatchGroup? {
     val info by actions.container.partners.collectAsState()
     val viewing = LocalViewing.current?.groupId ?: return null
-    return info?.groups?.firstOrNull { it.id == viewing && it.holds(titleId) }
+    return info?.on(titleId)?.withId(viewing)
 }
 
 /** The page's viewing (null: a page with no pill). */
@@ -129,7 +130,7 @@ fun ViewingPill(actions: AppActions, item: MediaItem) {
     val standings by actions.container.groupStandings.collectAsState()
     val groups = dev.nitrate.core.partners.Viewing.groupsOn(item, info, standings)
     if (groups.isEmpty()) return
-    val current = groups.firstOrNull { it.id == viewing.groupId }
+    val current = groups.withId(viewing.groupId)
     androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
     ViewingChoice(groups, current, viewing.switch)
     // The page is the group's: its group page (titles, where everyone is, the conversation), on this title.

@@ -86,7 +86,8 @@ public class CompanionController : ControllerBase
         features.Add("groupwatch");
         features.Add("invitebatch");
         // Broadcast schedules: a playlist's or show's dates (GET /Nitrate/Playlists/{id}/Broadcast), followed by a person
-        // (PlaylistRecord.StartYear) or by a watch group (GroupSchedule.Broadcasts).
+        // (PlaylistRecord.StartYear) or by a watch group (GroupSchedule.Broadcasts), beside their own pace:
+        // records and progress of its own (Records/{id}?broadcast=true, TitleView.RunId).
         features.Add("broadcastschedules");
         // A schedule's "If someone plays ahead: Ask first / Don't allow" (GroupSchedule.Locked), kept and voted with the rest.
         features.Add("schedulelock");

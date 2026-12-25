@@ -217,7 +217,7 @@ fun LightningRow(row: MediaRow, repository: MediaServer, actions: RowActions, si
     Column {
         RowTitle(row)
         LazyRow(state = state, contentPadding = PaddingValues(horizontal = RowPadding), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            items(row.items.chunked(2), key = { p -> p.joinToString { it.id } }) { pair ->
+            itemsIndexed(row.items.chunked(2), key = { i, p -> "$i:" + p.joinToString { it.id } }) { _, pair ->
                 Box(Modifier.designScale(cardScale(size))) {
                     if (pair.size == 2) DoubleBill(row, pair[0], pair[1], repository, actions) else SingleBill(row, pair[0], repository, actions)
                 }

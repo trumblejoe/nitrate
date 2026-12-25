@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.partners
 
+import dev.nitrate.core.partners.withId
 import dev.nitrate.android.words.text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -73,7 +74,7 @@ class TvViewing(val container: AppContainer, val groupId: String?, val switch: (
 fun groupWatching(titleId: String): dev.nitrate.core.partners.WatchGroup? {
     val viewing = LocalViewing.current ?: return null
     val info by viewing.container.partners.collectAsState()
-    return info?.groups?.firstOrNull { it.id == viewing.groupId && it.holds(titleId) }
+    return info?.on(titleId)?.withId(viewing.groupId)
 }
 
 /** The page's viewing (null: a page with no pill, e.g. one shown alone in a test). */
@@ -107,7 +108,7 @@ fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier) {
     val standings by viewing.container.groupStandings.collectAsState()
     val groups = dev.nitrate.core.partners.Viewing.groupsOn(item, info, standings)
     if (groups.isEmpty()) return
-    val current = groups.firstOrNull { it.id == viewing.groupId }
+    val current = groups.withId(viewing.groupId)
     // Wraps where it's narrow (the details looks' side panel).
     androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         ViewingChoice(groups, current, switch)

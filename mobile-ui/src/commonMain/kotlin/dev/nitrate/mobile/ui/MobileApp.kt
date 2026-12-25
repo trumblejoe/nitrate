@@ -814,7 +814,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     return@collect
                 }
                 // Joined from inside a player: it closes (its place kept) for the session's part.
-                val groupId = session?.groupId
+                val groupId = session?.runId
                 rolling.play { guarded(item.copy(watchGroupId = groupId ?: item.watchGroupId), false, open.startMs, groupId?.let { dev.nitrate.core.partners.PlayOrigin.GroupCard(it) }) }
             }
         }
@@ -873,7 +873,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
         // group, through the guards, in place of a player already open.
         LaunchedEffect(Unit) {
             container.remote.sessionStarts.collect { ask ->
-                val group = container.partners.value?.groups?.firstOrNull { it.id == ask.groupId }
+                val group = container.partners.value?.wholeGroup(ask.groupId)
                 val item = runCatching { container.server.getItem(ask.itemId) }.getOrNull()
                 val error = if (item == null) getString(Res.string.mobile_app_title_missing) else
                     container.startWatchingNow(item, group, gatherMinutes = dev.nitrate.core.partners.GroupWatchSession.REMOTE_GATHER_MINUTES)
@@ -881,7 +881,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     message = getString(Res.string.mobile_app_session_failed) to error.orEmpty()
                 } else {
                     platformActions.showApp()
-                    rolling.play { guarded(item.copy(watchGroupId = ask.groupId), false, null, dev.nitrate.core.partners.PlayOrigin.GroupCard(ask.groupId)) }
+                    val groupId = container.groupSessions.current.value?.runId ?: ask.groupId
+                    rolling.play { guarded(item.copy(watchGroupId = groupId), false, null, dev.nitrate.core.partners.PlayOrigin.GroupCard(groupId)) }
                 }
             }
         }

@@ -400,7 +400,7 @@ internal data class OwnStateDto(val played: Boolean, val positionMs: Long, val p
 
 /** A playback that's a sitting of a playlist (POST /Nitrate/Playlists/Sitting). */
 @Serializable
-internal data class PlaylistSittingDto(val itemId: String, val playlistId: String?, val before: OwnStateDto?)
+internal data class PlaylistSittingDto(val itemId: String, val playlistId: String?, val before: OwnStateDto?, val broadcast: Boolean = false)
 
 /** What the Watch Order Playlists plugin says about a playlist it keeps (GET /WatchOrder/Guides). */
 @Serializable
@@ -426,8 +426,9 @@ internal data class PlaylistRecordDto(
     val lastId: String? = null,
     val lastAtMs: Long = 0,
     val startYear: Int? = null,
+    val broadcast: Boolean = false,
 ) {
-    fun toRecord(id: String = playlistId) = dev.nitrate.core.playlists.PlaylistRecord(
+    fun toRecord(id: String = normalizeId(playlistId).let { if (broadcast) dev.nitrate.core.playlists.PlaylistRuns.broadcast(it) else it }) = dev.nitrate.core.playlists.PlaylistRecord(
         playlistId = normalizeId(id),
         watched = watched.map(::normalizeId).toSet(),
         resume = resume.mapKeys { normalizeId(it.key) },

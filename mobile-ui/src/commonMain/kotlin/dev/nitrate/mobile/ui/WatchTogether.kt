@@ -132,7 +132,7 @@ fun SessionOverlay(playback: SessionPlayback?, container: AppContainer, modifier
     androidx.compose.foundation.layout.Box(modifier) {
         SessionCountdown(
             countdown,
-            if (waiting) session?.let { s -> SessionPrompt.waiting(s, groups?.groups?.firstOrNull { it.id == s.groupId }) }?.text() else null,
+            if (waiting) session?.let { s -> SessionPrompt.waiting(s, groups?.wholeGroup(s.groupId)) }?.text() else null,
             onStartNow = if (waiting && session?.startedByMe == true) p::startNow else null,
             modifier = Modifier.align(Alignment.Center),
         )

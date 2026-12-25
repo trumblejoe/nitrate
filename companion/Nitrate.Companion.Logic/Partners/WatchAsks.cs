@@ -18,7 +18,11 @@ namespace Nitrate.Companion.Partners;
 /// <param name="ServerTime">The server's clock.</param>
 public record AskView(
     Guid Id, Guid GroupId, Guid ItemId, string? PartLabel, string Title, string FromName, bool FromMe, DateTimeOffset At,
-    string State, string? TakenBy, bool TakenByMe, IReadOnlyList<string> Declined, DateTimeOffset ServerTime);
+    string State, string? TakenBy, bool TakenByMe, IReadOnlyList<string> Declined, DateTimeOffset ServerTime)
+{
+    /// <summary>Gets which of the group's titles it's for (what the session counts in).</summary>
+    public GroupRef RunId { get; init; }
+}
 
 /// <summary>Something about an ask its people should hear at once (<see cref="PartyPush"/> sends it).</summary>
 /// <param name="AskId">The ask.</param>
@@ -39,9 +43,10 @@ public record AskAnnouncement(Guid AskId, Guid GroupId, string Event, Guid? By, 
 /// <param name="TakenBy">Who took it.</param>
 /// <param name="Declined">Who said Not now.</param>
 /// <param name="DueTold">Whether the taker was told it's time.</param>
+/// <param name="Run">Which of the group's titles it's for (null: not said by older logic).</param>
 public record WatchAskState(
     Guid Id, Guid GroupId, Guid ItemId, Guid From, DateTimeOffset Created, DateTimeOffset At, string State,
-    Guid? TakenBy, IReadOnlyList<Guid> Declined, bool DueTold);
+    Guid? TakenBy, IReadOnlyList<Guid> Declined, bool DueTold, GroupRef? Run = null);
 
 /// <summary>
 /// "Ask to watch together": a member who'd rather someone else ran it asks their group to start a
@@ -112,14 +117,15 @@ public class WatchAsks
     /// Asks the caller's group to start a Group Watch Session of <paramref name="itemId"/>, now
     /// (<paramref name="laterMinutes"/> 0) or one of <see cref="LaterSteps"/> later.
     /// </summary>
-    public AskView Create(Guid user, Guid groupId, Guid itemId, int laterMinutes)
+    public AskView Create(Guid user, GroupRef run, Guid itemId, int laterMinutes)
     {
         if (laterMinutes != 0 && !LaterSteps.Contains(laterMinutes))
         {
             throw new PartnerException(PartnerError.Invalid, Said.It("partner_ask_now_15_30_60", "Ask for now, or in 15, 30 or 60 minutes."));
         }
 
-        var group = _partners.SessionGroup(user, groupId, itemId);
+        var group = _partners.SessionGroup(user, run, itemId);
+        var groupId = group.Id;
         if (group.Members.Count <= 1)
         {
             throw new PartnerException(PartnerError.Invalid, Said.It("partner_nobody_else_group_ask", "There is nobody else in the group to ask."));
@@ -137,7 +143,7 @@ public class WatchAsks
                 old.State = Cancelled;
             }
 
-            var ask = new Ask { Id = Guid.NewGuid(), GroupId = groupId, ItemId = itemId, From = user, Created = now, At = now.AddMinutes(laterMinutes), State = Open };
+            var ask = new Ask { Id = Guid.NewGuid(), GroupId = groupId, Run = group.Run, ItemId = itemId, From = user, Created = now, At = now.AddMinutes(laterMinutes), State = Open };
             _asks[ask.Id] = ask;
             Prune(now);
             told = new AskAnnouncement(ask.Id, groupId, EventAsked, user, null);
@@ -279,7 +285,7 @@ public class WatchAsks
     {
         lock (_lock)
         {
-            return _asks.Values.Select(a => new WatchAskState(a.Id, a.GroupId, a.ItemId, a.From, a.Created, a.At, a.State, a.TakenBy, a.Declined.ToList(), a.DueTold)).ToList();
+            return _asks.Values.Select(a => new WatchAskState(a.Id, a.GroupId, a.ItemId, a.From, a.Created, a.At, a.State, a.TakenBy, a.Declined.ToList(), a.DueTold, a.Run)).ToList();
         }
     }
 
@@ -292,7 +298,7 @@ public class WatchAsks
             {
                 _asks[x.Id] = new Ask
                 {
-                    Id = x.Id, GroupId = x.GroupId, ItemId = x.ItemId, From = x.From, Created = x.Created, At = x.At, State = x.State,
+                    Id = x.Id, GroupId = x.GroupId, Run = x.Run ?? x.GroupId, ItemId = x.ItemId, From = x.From, Created = x.Created, At = x.At, State = x.State,
                     TakenBy = x.TakenBy, Declined = x.Declined.ToList(), DueTold = x.DueTold,
                 };
             }
@@ -343,7 +349,7 @@ public class WatchAsks
         a.Id, a.GroupId, a.ItemId, _partners.PartLabel(a.ItemId), _partners.Names(user, a.GroupId)?.Title ?? string.Empty,
         _partners.NameOf(a.From) ?? "Former account", a.From == user, a.At, a.State,
         a.TakenBy is { } t ? _partners.NameOf(t) : null, a.TakenBy == user,
-        a.Declined.Select(d => _partners.NameOf(d) ?? "Former account").ToList(), now);
+        a.Declined.Select(d => _partners.NameOf(d) ?? "Former account").ToList(), now) { RunId = a.Run };
 
     private void Tell(AskAnnouncement a)
     {
@@ -363,6 +369,8 @@ public class WatchAsks
         public Guid Id { get; init; }
 
         public Guid GroupId { get; init; }
+
+        public GroupRef Run { get; init; }
 
         public Guid ItemId { get; init; }
 

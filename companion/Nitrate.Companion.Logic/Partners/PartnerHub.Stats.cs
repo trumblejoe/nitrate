@@ -2,8 +2,8 @@ using Nitrate.Companion.Insights;
 
 namespace Nitrate.Companion.Partners;
 
-/// <summary>One of a group's titles: how many parts it has, how many everyone has watched with the group, and how many only some have.</summary>
-public record GroupTitleStats(Guid Id, string Name, int Parts, int Everyone, int Some);
+/// <summary>One of a group's titles: how many parts it has, how many everyone has watched with the group, and how many only some have (<paramref name="Broadcast"/>: on its broadcast schedule).</summary>
+public record GroupTitleStats(Guid Id, string Name, int Parts, int Everyone, int Some, bool Broadcast = false);
 
 /// <summary>How much one member has watched with the group (members see each other's progress already).</summary>
 public record GroupMemberStats(Guid Id, string Name, int Parts);
@@ -40,7 +40,7 @@ public partial class PartnerHub
     {
         SeedRecords();
         DateTimeOffset since;
-        List<(Guid Id, string Name)> titles;
+        List<GroupTitle> titles;
         List<Guid> members;
         List<GroupWatch> record;
         lock (_lock)
@@ -48,7 +48,7 @@ public partial class PartnerHub
             var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
                 ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
             since = g.Since;
-            titles = g.Titles.Select(t => (t.Id, t.Name)).ToList();
+            titles = g.Titles.ToList();
             members = g.Members.ToList();
             record = g.Watched.ToList();
         }
@@ -59,14 +59,13 @@ public partial class PartnerHub
         var byPart = record.GroupBy(w => w.ItemId).ToDictionary(x => x.Key, x => x.ToList());
         var length = byPart.Keys.ToDictionary(i => i, i => _watch.RuntimeMs(i));
 
+        // Watched in two of the group's titles, a part counts once (the first time they saw it together).
         var together = new List<(Guid Item, DateTimeOffset At)>();
         foreach (var (item, watched) in byPart)
         {
-            if (watched.FirstOrDefault(w => w.Member == user)?.At is { } mine
-                && watched.Any(w => w.Member != user && w.At is { } at && (at - mine).Duration() <= SameTime))
-            {
-                together.Add((item, mine));
-            }
+            var mine = watched.Where(w => w.Member == user && w.At is not null).Select(w => w.At!.Value).Order()
+                .Where(m => watched.Any(w => w.Member != user && w.At is { } at && (at - m).Duration() <= SameTime)).Take(1).ToList();
+            together.AddRange(mine.Select(at => (item, at)));
         }
 
         var days = together.Select(t => DateOnly.FromDateTime(t.At.ToOffset(offset).DateTime)).Distinct().ToList();
@@ -74,14 +73,15 @@ public partial class PartnerHub
         int? weekday = days.Count >= DaysToName && (week.Count == 1 || week[0].Count > week[1].Count) ? week[0].Day : null;
 
         var lines = new List<GroupTitleStats>();
-        foreach (var (id, name) in titles)
+        foreach (var title in titles)
         {
-            var order = _watch.Order(id, user).Distinct().ToList();
-            var by = order.Select(i => byPart.TryGetValue(i, out var w) ? w.Select(x => x.Member).Distinct().Count() : 0).ToList();
+            var order = _watch.Order(title.Id, user).Distinct().ToList();
+            var its = RecordOf(title, record).ToLookup(w => w.ItemId, w => w.Member);
+            var by = order.Select(i => its[i].Distinct().Count()).ToList();
             var everyone = by.Count(n => n > 0 && n == members.Count);
             if (order.Count > 0)
             {
-                lines.Add(new GroupTitleStats(id, name, order.Count, everyone, by.Count(n => n > 0) - everyone));
+                lines.Add(new GroupTitleStats(title.Id, title.Name, order.Count, everyone, by.Count(n => n > 0) - everyone, title.Broadcast));
             }
         }
 

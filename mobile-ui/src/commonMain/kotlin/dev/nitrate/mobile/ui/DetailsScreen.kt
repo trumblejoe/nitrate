@@ -1117,7 +1117,7 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
                 add(dev.nitrate.core.details.MoreEntry.CATCH_UP to SheetChoice(Icons.Default.PlayArrow, stringResource(Res.string.catch_up_screen_name)) {
                     onDismiss()
                     val asHere = actions.asPlayed(next)
-                    container.openingCatchUp(asHere, asHere.playlistId?.takeIf { it in prefs.recapPlaylists })
+                    container.openingCatchUp(asHere, asHere.playlistId?.takeIf { dev.nitrate.core.playlists.PlaylistRuns.playlist(it) in prefs.recapPlaylists })
                     actions.nav.navigate(CatchUpRoute)
                 })
             }

@@ -12,7 +12,8 @@ namespace Nitrate.Companion.Playlists;
 /// <param name="PlaylistId">The playlist it's watched from.</param>
 /// <param name="Before">Their own state before it started.</param>
 /// <param name="At">When it was said.</param>
-public record PlaylistSittingState(Guid UserId, Guid ItemId, Guid PlaylistId, OwnState Before, DateTimeOffset At);
+/// <param name="Broadcast">Watched on the playlist's broadcast schedule, rather than at their own pace.</param>
+public record PlaylistSittingState(Guid UserId, Guid ItemId, Guid PlaylistId, OwnState Before, DateTimeOffset At, bool Broadcast = false);
 
 /// <summary>
 /// Keeps a playlist sitting out of the person's own watch state and in the playlist's own record.
@@ -61,16 +62,16 @@ public class PlaylistSittings : IHostedService
     }
 
     /// <summary>
-    /// [user]'s playback of [itemId] is a sitting of [playlistId], their own state before it being
+    /// [user]'s playback of [itemId] is a sitting of [playlistId] (on its broadcast schedule with [broadcast]), their own state before it being
     /// [before]. Said again for the same playback, the state from the first time is kept.
     /// </summary>
-    public void Playing(Guid user, Guid itemId, Guid playlistId, OwnState before)
+    public void Playing(Guid user, Guid itemId, Guid playlistId, OwnState before, bool broadcast = false)
     {
         Prune();
         _sittings.AddOrUpdate(
             (user, itemId),
-            _ => new PlaylistSittingState(user, itemId, playlistId, before, _time.GetUtcNow()),
-            (_, old) => old with { PlaylistId = playlistId, At = _time.GetUtcNow() });
+            _ => new PlaylistSittingState(user, itemId, playlistId, before, _time.GetUtcNow(), broadcast),
+            (_, old) => old with { PlaylistId = playlistId, Broadcast = broadcast, At = _time.GetUtcNow() });
     }
 
     /// <summary>[user]'s playback of [itemId] is theirs after all: nothing is put back or recorded.</summary>
@@ -106,7 +107,7 @@ public class PlaylistSittings : IHostedService
         var item = _library.GetItemById(itemId);
         var runtime = item?.RunTimeTicks is { } t ? t / TimeSpan.TicksPerMillisecond : (long?)null;
         // The record first: an app waiting for the own state to come back then reads it moved on.
-        _book.Stopped(user, sitting.PlaylistId, itemId, positionMs, runtime, ended, _time.GetUtcNow().ToUnixTimeMilliseconds());
+        _book.Stopped(user, sitting.PlaylistId, itemId, positionMs, runtime, ended, _time.GetUtcNow().ToUnixTimeMilliseconds(), sitting.Broadcast);
         if (_users.GetUserById(user) is { } person && item is not null && _userData.GetUserData(person, item) is { } data)
         {
             GroupPlays.Apply(data, sitting.Before);

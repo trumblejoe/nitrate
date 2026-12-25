@@ -327,6 +327,8 @@ class TimelineChat(
      * them only (servers with `notegroups`); with none, nothing is written outside a party.
      */
     fun focus(groupIds: List<String>?) {
+        // A chat is the whole group's, whichever of its titles this counts in.
+        @Suppress("NAME_SHADOWING") val groupIds = groupIds?.map(dev.nitrate.core.partners.GroupIds::whole)?.distinct()
         if (focus == groupIds) return
         focus = groupIds
         offer()

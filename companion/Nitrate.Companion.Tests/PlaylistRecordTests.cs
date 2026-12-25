@@ -41,7 +41,7 @@ public class PlaylistRecordTests
     {
         using var db = new CompanionDb(":memory:");
         var book = new PlaylistRecordBook(db);
-        var started = new PlaylistRecord(Playlist, [One], new Dictionary<Guid, long>(), One, 5, StartYear: 2027);
+        var started = new PlaylistRecord(Playlist, [One], new Dictionary<Guid, long>(), One, 5);
         book.Put(Sam, started);
         Assert.Equal([One], book.Get(Sam, Playlist)!.Watched);
         Assert.Null(book.Get(Alex, Playlist));
@@ -51,9 +51,15 @@ public class PlaylistRecordTests
         var now = Assert.Single(book.All(Sam));
         Assert.Equal(300_000, now.Resume[Two]);
         Assert.Equal(Two, now.LastId);
-        // Its broadcast schedule carries on through the sitting.
-        Assert.Equal(2027, now.StartYear);
-        Assert.Throws<ArgumentException>(() => book.Put(Sam, started with { StartYear = 12 }));
+
+        // Its broadcast schedule beside it: a record of its own, whose year carries on through a sitting.
+        book.Put(Sam, new PlaylistRecord(Playlist, [], new Dictionary<Guid, long>(), null, 0, StartYear: 2027, Broadcast: true));
+        book.Stopped(Sam, Playlist, One, 1_200_000, 1_200_000, ended: true, atMs: 60, broadcast: true);
+        var aired = book.Get(Sam, Playlist, broadcast: true)!;
+        Assert.Equal((2027, One), (aired.StartYear, Assert.Single(aired.Watched)));
+        Assert.Equal(Two, book.Get(Sam, Playlist)!.LastId);
+        Assert.Equal(2, book.All(Sam).Count);
+        Assert.Throws<ArgumentException>(() => book.Put(Sam, aired with { StartYear = 12 }));
 
         // An app's record of absurd size is refused.
         Assert.Throws<ArgumentException>(() => book.Put(Sam, new PlaylistRecord(Playlist, Enumerable.Range(0, PlaylistRecordBook.MaxEntries + 1).Select(_ => Guid.NewGuid()).ToList(), new Dictionary<Guid, long>(), null, 0)));

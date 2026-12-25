@@ -110,7 +110,7 @@ private fun playlistsView(actions: AppActions, libraryId: String): PlaylistLibra
 
 /** "Break: 6 days left" while one counts down in it. */
 @Composable
-private fun PauseReader.lineOf(version: PlaylistVersion): String? = of(version.playlist.id, version.entries).nowLine?.text()
+private fun PauseReader.lineOf(version: PlaylistVersion): String? = of(currentRun(version.playlist.id), version.entries).nowLine?.text()
 
 /** An admin's mark on the playlist to watch, for everyone. */
 @Composable
@@ -145,8 +145,9 @@ internal fun GuidePills(recommended: Boolean, missing: Int, modifier: Modifier =
 /** Carries on in [version] where it was left, as a sitting of it; one not under way opens. */
 private fun AppActions.carryOn(version: PlaylistVersion) {
     val next = version.carryOn ?: return open(version.playlist)
-    container.playlists.startedFrom(version.playlist.id, next.id)
-    play(next.copy(playlistId = version.playlist.id), false)
+    val run = container.playlists.currentRun(version.playlist.id)
+    container.playlists.startedFrom(run, next.id)
+    play(next.copy(playlistId = run), false)
 }
 
 /**

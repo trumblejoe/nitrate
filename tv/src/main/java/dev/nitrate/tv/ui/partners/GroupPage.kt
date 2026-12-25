@@ -147,10 +147,12 @@ fun GroupScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(stringResource(R.string.group_page_titles), style = MaterialTheme.typography.titleMedium)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
-                            items(group.titles, key = { it.id }) { t ->
+                            items(state.each, key = { it.id }) { of ->
+                                val t = of.titles.first()
+                                val name = groupTitleName(of)
                                 Card(
-                                    onClick = { if (t.id == state.titleId) onOpenTitle(t.id, group.id) else shownTitle = t.id },
-                                    modifier = Modifier.width(120.dp).height(180.dp).semantics { contentDescription = t.name },
+                                    onClick = { if (of.id == group.id) onOpenTitle(t.id, of.id) else shownTitle = of.id },
+                                    modifier = Modifier.width(120.dp).height(180.dp).semantics { contentDescription = name },
                                     shape = CardDefaults.shape(MaterialTheme.shapes.medium),
                                     border = themedCardFrame(),
                                 ) {
@@ -216,14 +218,15 @@ private fun Hero(
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Avatars(group.others.map { it.name } + stringResource(R.string.group_page_you))
-            Text(stringResource(R.string.group_page_watch_group, group.label.text()), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.group_page_watch_group, (state.whole ?: group).label.text()), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(state.title?.name ?: group.titles.firstOrNull()?.name.orEmpty(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (group.besideOwnPace) Text(dev.nitrate.core.playlists.BroadcastWords.runSchedule.text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(groupLine(group, withNames = false), color = MaterialTheme.colorScheme.onSurfaceVariant)
         group.party?.let { p -> Text(p.line(System.currentTimeMillis()).text(), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         group.pending?.let { p -> Text(stringResource(R.string.watch_partners_asks, p.fromName, p.proposed.label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         // Someone in the group can't open one of its titles here (library access, parental rating).
-        group.titles.mapNotNull { it.reachNote }.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
+        (state.whole ?: group).titles.distinctBy { it.id }.mapNotNull { it.reachNote }.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             val next = state.next
             val titleId = state.titleId
@@ -504,7 +507,7 @@ private fun WholeConversation(shown: ShownConversation?, onSeen: () -> Unit, onC
 fun WatchGroupsScreen(container: AppContainer, onOpenGroup: (groupId: String) -> Unit, onManage: () -> Unit) {
     val info by container.partners.collectAsState()
     LaunchedEffect(Unit) { container.refreshPartners() }
-    val groups = info?.groups.orEmpty()
+    val groups = info?.whole.orEmpty()
     var starting by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     // The cards' row runs to the screen's edges (its padding inside it), so a focused card grows without being clipped.
@@ -549,3 +552,8 @@ fun WatchGroupsScreen(container: AppContainer, onOpenGroup: (groupId: String) ->
     LaunchedEffect(groups.isEmpty()) { delay(80); runCatching { first.requestFocus() } }
     if (starting) StartTogetherDialog(container) { starting = false }
 }
+
+/** One of a group's titles as its page lists them: its name, with "(broadcast schedule)" beside one at the group's own pace. */
+@Composable
+private fun groupTitleName(of: WatchGroup): String =
+    of.titles.first().name.let { if (of.besideOwnPace) dev.nitrate.core.words.words("partners_on_broadcast", it).text() else it }
