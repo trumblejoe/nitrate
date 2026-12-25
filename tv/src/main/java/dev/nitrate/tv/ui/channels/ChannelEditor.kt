@@ -128,7 +128,7 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, container: dev.
         }
         item { Text(stringResource(if (c.isBroadcast) R.string.channel_editor_follows else R.string.channel_editor_lineup), style = MaterialTheme.typography.titleLarge) }
         item { LineupEditor(server, c.sources, one = c.isBroadcast) { s -> channel = c.copy(sources = if (c.isBroadcast) s.takeLast(1) else s) } }
-        c.startYear?.let { y -> item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { StartYear(container, c.sources.singleOrNull(), y, { channel = c.copy(startYear = it) }, {}) } } }
+        c.startYear?.let { y -> item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { StartYear(container, c.sources.singleOrNull(), y, { channel = c.copy(startYear = it) }, {}, fresh = channelId == null) } } }
         if (!c.isBroadcast) item {
             Text(stringResource(R.string.channel_editor_taking_turns), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

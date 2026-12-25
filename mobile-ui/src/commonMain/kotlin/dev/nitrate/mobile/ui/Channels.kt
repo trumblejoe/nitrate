@@ -280,7 +280,7 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
         }
         SectionTitle(stringResource(if (c.isBroadcast) Res.string.channels_section_follows else Res.string.channels_section_lineup))
         Lineup(server, c.sources, one = c.isBroadcast) { s -> channel = c.copy(sources = if (c.isBroadcast) s.takeLast(1) else s) }
-        c.startYear?.let { y -> StartYear(actions.container, c.sources.singleOrNull(), y, { channel = c.copy(startYear = it) }, {}) }
+        c.startYear?.let { y -> StartYear(actions.container, c.sources.singleOrNull(), y, { channel = c.copy(startYear = it) }, {}, fresh = channelId == null) }
         if (!c.isBroadcast) {
         SectionTitle(stringResource(Res.string.channels_section_turns))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { ChannelMix.entries.forEach { m -> FilterChip(c.mix == m, { channel = c.copy(mix = m) }, label = { Text(m.label.text()) }) } }

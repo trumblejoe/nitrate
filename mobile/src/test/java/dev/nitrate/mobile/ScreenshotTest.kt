@@ -1914,15 +1914,24 @@ class ScreenshotTest {
         compose.onAllNodesWithText("Watch with a group").onFirst().performClick(); settle(800)
     }
     /** From a playlist's page: a channel already made from it, or a new one with its start year. */
-    @Test fun followAtBroadcastPace() {
+    @Test fun followAtBroadcastPace() = channelPage("follow", startedDaysAgo = 1, watched = null, page = "reel-all") {
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performClick(); settle(600)
+        compose.onAllNodesWithText("Follow at broadcast pace").onFirst().performClick(); settle(1_200)
+        check(saysAny("Night Reel, as it aired") && saysAny("March 8")) { "the one there is, and a new one's dates" }
+    }
+    /** Making one saves a channel of the playlist with its start year, and opens it. */
+    @Test fun followAtBroadcastPaceCreates() {
         val server = dev.nitrate.testing.PlaylistsServer()
-        channelPage("follow", startedDaysAgo = 1, watched = null, server = server, page = "reel-all") {
-            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performClick(); settle(600)
-            compose.onAllNodesWithText("Follow at broadcast pace").onFirst().performClick(); settle(1_200)
-            check(saysAny("Night Reel, as it aired") && saysAny("March 8")) { "the one there is, and a new one's dates" }
+        val opened = mutableListOf<String>()
+        shoot("phone-channel-create", server = server, setup = { c -> c.refreshAccount(); c.refreshCompanionForTests() }, act = { settle(1_200) }) {
+            dev.nitrate.mobile.ui.FollowBroadcastSheet(it.container, MediaItem("reel-all", "Night Reel Complete", ItemKind.PLAYLIST), emptyList(), canMake = true, onOpen = { id -> opened += id }, onDismiss = {})
         }
         compose.onAllNodesWithText("Create channel").onFirst().performClick(); settle(1_000)
-        check(server.saved.single().let { it.startYear != null && it.sources.single().id == "reel-all" }) { "made: ${server.saved}" }
+        // Its first day is 8 March: from next year once that has gone by.
+        val today = java.time.LocalDate.now()
+        val expected = if (today > java.time.LocalDate.of(today.year, 3, 8)) today.year + 1 else today.year
+        check(server.saved.single().let { it.startYear == expected && it.sources.single().id == "reel-all" }) { "made: ${server.saved}" }
+        check(opened == listOf("new-channel")) { "and opened: $opened" }
     }
     /** One in story order has no broadcast dates to follow: said so, and nothing to press. */
     @Test fun followAtBroadcastPaceRefused() = channelPage("refused", startedDaysAgo = 1, watched = null, page = "booth-timeline") {

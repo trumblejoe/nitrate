@@ -75,13 +75,17 @@ internal fun BroadcastDialog(pace: BroadcastPace, today: Long, onWatchNow: ((Med
 
 /** A start year and what it gives: earlier or later, the first day and the last (or that it doesn't suit). */
 @Composable
-internal fun StartYear(container: AppContainer?, source: ChannelSource?, year: Int, onYear: (Int) -> Unit, onSuits: (Boolean) -> Unit, first: Modifier = Modifier) {
+internal fun StartYear(container: AppContainer?, source: ChannelSource?, year: Int, onYear: (Int) -> Unit, onSuits: (Boolean) -> Unit, fresh: Boolean = false, first: Modifier = Modifier) {
+    // A new one whose first day this year has gone by is offered from next year (once: an earlier year can still be chosen).
+    var offered by remember(source?.id) { mutableStateOf(!fresh) }
     var preview by remember(source?.id) { mutableStateOf<BroadcastPreview?>(null) }
     LaunchedEffect(source?.id, year) {
         // A few presses in a row ask once.
         kotlinx.coroutines.delay(250)
         preview = if (source == null || container == null) null else runCatching { container.server.broadcastPreview(source, year) }.getOrNull()
         onSuits(preview?.suits == true)
+        preview?.firstDay?.let { first -> if (!offered && first < (container?.playlists?.today() ?: 0)) onYear(year + 1) }
+        if (preview != null) offered = true
     }
     val years = BroadcastChannel.years(Day.fromEpochDay(container?.playlists?.today() ?: 0).year)
     val earlier = BroadcastWords.earlier.text()
@@ -133,7 +137,7 @@ internal fun FollowBroadcastDialog(container: AppContainer, playlist: MediaItem,
         }
         if (canMake) {
             if (channels.isNotEmpty()) Text(BroadcastWords.newChannel.text(), style = MaterialTheme.typography.titleMedium)
-            StartYear(container, source, year, { year = it }, { suits = it }, if (channels.isEmpty()) Modifier.focusRequester(first) else Modifier)
+            StartYear(container, source, year, { year = it }, { suits = it }, fresh = true, first = if (channels.isEmpty()) Modifier.focusRequester(first) else Modifier)
             // Kept focusable while it can't be pressed, so focus never falls out of the dialog.
             Button(onClick = ::make) { Text(BroadcastWords.create.text()) }
         }

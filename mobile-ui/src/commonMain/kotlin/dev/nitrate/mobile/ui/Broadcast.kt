@@ -72,13 +72,17 @@ internal fun BroadcastSheet(pace: BroadcastPace, today: Long, onWatchNow: (Media
 
 /** A start year and what it gives: earlier or later, the first day and the last (or that it doesn't suit). */
 @Composable
-internal fun StartYear(container: AppContainer, source: ChannelSource?, year: Int, onYear: (Int) -> Unit, onSuits: (Boolean) -> Unit) {
+internal fun StartYear(container: AppContainer, source: ChannelSource?, year: Int, onYear: (Int) -> Unit, onSuits: (Boolean) -> Unit, fresh: Boolean = false) {
+    // A new one whose first day this year has gone by is offered from next year (once: an earlier year can still be chosen).
+    var offered by remember(source?.id) { mutableStateOf(!fresh) }
     var preview by remember(source?.id) { mutableStateOf<BroadcastPreview?>(null) }
     LaunchedEffect(source?.id, year) {
         // A few taps in a row ask once.
         kotlinx.coroutines.delay(250)
         preview = source?.let { runCatching { container.server.broadcastPreview(it, year) }.getOrNull() }
         onSuits(preview?.suits == true)
+        preview?.firstDay?.let { first -> if (!offered && first < (container.playlists.today())) onYear(year + 1) }
+        if (preview != null) offered = true
     }
     val years = BroadcastChannel.years(Day.fromEpochDay(container.playlists.today()).year)
     val earlier = BroadcastWords.earlier.text()
@@ -100,7 +104,7 @@ internal fun StartYear(container: AppContainer, source: ChannelSource?, year: In
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun FollowBroadcastSheet(container: AppContainer, playlist: MediaItem, channels: List<HouseChannel>, canMake: Boolean, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+fun FollowBroadcastSheet(container: AppContainer, playlist: MediaItem, channels: List<HouseChannel>, canMake: Boolean, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var year by remember { mutableIntStateOf(Day.fromEpochDay(container.playlists.today()).year) }
     var suits by remember { mutableStateOf(false) }
@@ -131,7 +135,7 @@ internal fun FollowBroadcastSheet(container: AppContainer, playlist: MediaItem, 
             }
             if (canMake) {
                 if (channels.isNotEmpty()) Text(BroadcastWords.newChannel.text(), style = MaterialTheme.typography.titleMedium)
-                StartYear(container, source, year, { year = it }, { suits = it })
+                StartYear(container, source, year, { year = it }, { suits = it }, fresh = true)
                 androidx.compose.material3.Button(onClick = ::make, enabled = suits && !busy, modifier = Modifier.fillMaxWidth()) { Text(BroadcastWords.create.text()) }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
