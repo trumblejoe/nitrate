@@ -1,4 +1,4 @@
-package dev.nitrate.core.channels
+package dev.nitrate.core.playlists
 
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
@@ -8,11 +8,8 @@ import dev.nitrate.core.partners.KeepUp
 import dev.nitrate.core.partners.PartLock
 import dev.nitrate.core.partners.PartnersInfo
 import dev.nitrate.core.partners.SharedShow
-import dev.nitrate.core.partners.TogetherChoice
 import dev.nitrate.core.partners.TogetherRow
 import dev.nitrate.core.partners.WatchGroup
-import dev.nitrate.core.playlists.PlaylistRecord
-import dev.nitrate.core.playlists.PlaylistRecords
 import dev.nitrate.core.words.DayDate
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.WordsSerializer
@@ -26,20 +23,19 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Channels at broadcast pace: what the page says each day, and groups following one apart from its playlist. */
-class BroadcastTest {
+/** Broadcast schedules: what the page says each day, and each person and group on their own. */
+class BroadcastScheduleTest {
     private fun day(date: String) = LocalDate.parse(date).toEpochDay()
     private fun episode(s: Int, n: Int, show: String = "show") = MediaItem("$show-s${s}e$n", "Episode $n", ItemKind.EPISODE, seriesId = show, seriesName = "The Night Reel", seasonNumber = s, indexNumber = n)
 
     // Mondays in March 2027, then season 2 from September 2028.
     private val titles = (1..3).map { episode(1, it) } + (1..2).map { episode(2, it) }
     private val days = listOf("2027-03-08", "2027-03-15", "2027-03-22", "2028-09-26", "2028-10-03")
-    private val channel = BroadcastChannel(
-        HouseChannel("c", "The Night Reel, weekly", 4, listOf(ChannelSource(SourceKind.PLAYLIST, "p", "The playlist")), startYear = 2027),
-        titles.mapIndexed { i, t -> BroadcastPart(t.id, day(days[i])) },
+    private val schedule = BroadcastSchedule(
+        "p", 2027, titles.mapIndexed { i, t -> BroadcastPart(t.id, day(days[i])) },
     )
     private fun pace(date: String, watched: Int = 0) =
-        BroadcastPace(channel, PlaylistRecords.apply(titles, PlaylistRecord("c", titles.take(watched).map { it.id }.toSet())), day(date))
+        BroadcastPace(schedule, PlaylistRecords.apply(titles, PlaylistRecord("p", titles.take(watched).map { it.id }.toSet())), day(date))
 
     @Test fun thePageSaysWhereYouAre() {
         assertEquals("Premieres Monday 8 March 2027", pace("2027-02-01").line)
@@ -49,7 +45,7 @@ class BroadcastTest {
         assertEquals("2 to catch up on", pace("2027-03-15").line)
         assertEquals("Next: Monday 22 March 2027", pace("2027-03-15", watched = 2).line)
         assertEquals("Season 2 premieres Tuesday 26 September 2028", pace("2027-03-22", watched = 3).line)
-        assertEquals("You have watched everything on this channel", pace("2027-03-22", watched = 5).line)
+        assertEquals("You have watched everything on this schedule", pace("2027-03-22", watched = 5).line)
         assertNull(pace("2027-03-22", watched = 5).next)
     }
 
@@ -71,9 +67,8 @@ class BroadcastTest {
     }
 
     @Test fun homeShowsItWhileFollowedAndDue() {
-        // Just premiered: everyone it's for sees it; a week on, only whoever follows it.
+        assertFalse(pace("2027-03-07").onHome(null))
         assertTrue(pace("2027-03-10").onHome(null))
-        assertFalse(pace("2027-03-16").onHome(null))
         assertTrue(pace("2027-03-16", watched = 1).onHome(day("2027-03-08")))
         assertFalse(pace("2027-03-16", watched = 2).onHome(day("2027-03-15")))
         // Left alone for two months.
@@ -87,31 +82,45 @@ class BroadcastTest {
         assertEquals<Words>(w, WordsSerializer.fromJson(WordsSerializer.toJson(w)))
     }
 
-    private val sam = UserRef("u2", "Sam")
-    private fun group(id: String, title: String, schedule: GroupSchedule?, watched: Set<String> = emptySet(), locked: String? = null, opens: Long? = null) =
-        WatchGroup(id, title, title, listOf(sam), 0, schedule, ownRecord = watched, titleList = listOf(GroupTitle(title, title, locked, opensOn = opens)))
-    private val onChannel = group("g-channel", "c", GroupSchedule(cadence = GroupSchedule.BROADCAST), setOf("show-s1e1"), "show-s1e3", day("2027-03-22"))
-    private val onPlaylist = group("g-playlist", "p", GroupSchedule(), setOf("show-s1e1", "show-s1e2"))
-    private val groups = listOf(onChannel, onPlaylist)
-    private val info = PartnersInfo(groups, emptyList(), emptyList())
-    private val standings = listOf("c", "p").associateWith { KeepUp.of(it, titles, emptyList(), groups) }
-
-    @Test fun aGroupOnTheChannelIsApartFromTheSamePeopleOnItsPlaylist() {
-        assertEquals("c", TogetherRow.titleOf(titles[1].copy(playlistId = "c"), standings))
-        assertEquals("p", TogetherRow.titleOf(titles[1], standings))
-        val card = TogetherRow.cardsOf(SharedShow(null, titles, standings.getValue("c"))).single()
-        assertEquals("show-s1e2", card.item.id)
-        assertEquals("c", card.item.playlistId)
-        assertEquals("show-s1e3", TogetherRow.cardsOf(SharedShow(null, titles, standings.getValue("p"))).single().item.id)
+    @Test fun aSeasonReleasedAtOnceIsWatchedInTheOrderItComesRound() {
+        val film = MediaItem("film", "Silver Screen", ItemKind.MOVIE)
+        val spread = BroadcastSchedule("p", 2027, listOf(BroadcastPart("show-s1e1", 1), BroadcastPart("film", 3), BroadcastPart("show-s1e2", 8)))
+        val listed = listOf(titles[0], titles[1], film, titles[2])
+        // One without a day comes last.
+        assertEquals(listOf("show-s1e1", "film", "show-s1e2", "show-s1e3"), spread.arrange(listed).map { it.id })
+        assertEquals("film", BroadcastPace(spread, PlaylistRecords.apply(listed, PlaylistRecord("p", setOf("show-s1e1"))), 3).next?.id)
     }
 
-    @Test fun itsPartsOpenOnTheirDatesOnTheGroupsCardOnly() {
-        val part = titles[2].copy(playlistId = "c")
-        assertEquals("Opens Monday 22 March 2027", PartLock.of(part.copy(watchGroupId = "g-channel"), info, standings)?.word)
-        // On the user's own, anything can be watched ahead.
+    private val sam = UserRef("u2", "Sam")
+    private fun group(id: String, schedule: GroupSchedule, watched: Set<String>, title: GroupTitle) =
+        WatchGroup(id, "p", "p", listOf(sam), 0, schedule, ownRecord = watched, titleList = listOf(title))
+    private val following = group("g-dates", GroupSchedule().broadcasting("p", 2027), setOf("show-s1e1"), GroupTitle("p", "p", "show-s1e3", opensOn = day("2027-03-22")))
+    private val ownPace = group("g-own", GroupSchedule(), setOf("show-s1e1", "show-s1e2"), GroupTitle("p", "p"))
+    private val groups = listOf(following, ownPace)
+    private val info = PartnersInfo(groups, emptyList(), emptyList())
+    private val standings = mapOf("p" to KeepUp.of("p", titles, emptyList(), groups))
+
+    @Test fun aGroupsPartsOpenOnTheirDatesOnItsOwnCardOnly() {
+        val part = titles[2].copy(playlistId = "p")
+        assertEquals("Opens Monday 22 March 2027", PartLock.of(part.copy(watchGroupId = "g-dates"), info, standings)?.word)
+        // For the user, and for the group watching the same playlist at its own pace, anything can be watched.
         assertNull(PartLock.of(part, info, standings))
-        assertEquals("Broadcast pace", onChannel.schedule!!.label)
-        val offered = TogetherRow.choices(part.copy(watchGroupId = "g-channel"), info, standings, titles, false, emptySet())
-        assertTrue(offered.none { it is TogetherChoice.AddTitle })
+        assertNull(PartLock.of(part.copy(watchGroupId = "g-own"), info, standings))
+        assertEquals("Broadcast schedule", following.schedule!!.label)
+        assertTrue(following.schedule!!.limits)
+        assertFalse(following.schedule!!.broadcasting("p", null).limits)
+        // The group's pace stays for its other titles.
+        assertEquals("Every Thursday, 7:00 PM, broadcast schedule", GroupSchedule(GroupSchedule.WEEKLY).broadcasting("p", 2027).label)
+    }
+
+    @Test fun aGroupGoesInItsSchedulesOrder() {
+        val order = listOf("show-s1e1", "show-s1e3", "show-s1e2", "show-s2e1", "show-s2e2")
+        val g = following.copy(titleList = listOf(GroupTitle("p", "p", order = order)))
+        val k = KeepUp.of("p", titles, emptyList(), listOf(g, ownPace))
+        assertEquals("show-s1e3", k.nextIn("g-dates"))
+        assertEquals("show-s1e3", TogetherRow.cardsOf(SharedShow(null, titles, k)).first { it.groupId == "g-dates" }.item.id)
+        assertEquals("show-s1e3", k.nextIn("g-own"))
+        assertEquals(order, k.orderIn("g-dates"))
+        assertEquals(titles.map { it.id }, k.orderIn("g-own"))
     }
 }

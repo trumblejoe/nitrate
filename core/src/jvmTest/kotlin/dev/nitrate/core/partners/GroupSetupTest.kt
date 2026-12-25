@@ -15,16 +15,9 @@ class GroupSetupTest {
     private val severance = MediaItem("sev", "Severance", ItemKind.SERIES)
     private val bear = MediaItem("bear", "The Bear", ItemKind.SERIES)
 
-    /** A channel at broadcast pace is a group's only title, with its own dates for a schedule; dropped, the pickers are back. */
-    @Test fun aChannelIsPickedAloneAndSetsTheSchedule() {
-        val channel = MediaItem("ch", "Reel, as it aired", ItemKind.PLAYLIST, isBroadcast = true)
-        val s = GroupSetup().toggle(severance).toggle(channel)
-        assertEquals(listOf("ch"), s.titles.map { it.id })
-        assertTrue(s.schedule.isBroadcast)
-        val other = s.toggle(bear)
-        assertEquals(listOf("bear"), other.titles.map { it.id })
-        assertFalse(other.schedule.isBroadcast)
-        assertFalse(s.toggle(channel).schedule.isBroadcast)
+    @Test fun aTitleLeftOutTakesItsBroadcastScheduleWithIt() {
+        val s = GroupSetup().toggle(severance).toggle(bear).let { it.copy(schedule = it.schedule.broadcasting("sev", 2027).broadcasting("bear", 2030)) }
+        assertEquals(mapOf("bear" to 2030), s.toggle(severance).schedule.broadcasts)
     }
 
     @Test fun stepsOnlyGoOnWithWhatTheyNeedAndBackStepsBack() {

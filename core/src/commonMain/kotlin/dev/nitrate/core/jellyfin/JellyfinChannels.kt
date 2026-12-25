@@ -1,8 +1,5 @@
 package dev.nitrate.core.jellyfin
 
-import dev.nitrate.core.channels.BroadcastChannel
-import dev.nitrate.core.channels.BroadcastPart
-import dev.nitrate.core.channels.BroadcastPreview
 import dev.nitrate.core.channels.ChannelBlock
 import dev.nitrate.core.channels.ChannelGuide
 import dev.nitrate.core.channels.ChannelMix
@@ -45,7 +42,6 @@ internal data class ChannelDto(
     val blocks: List<ChannelBlockDto> = emptyList(),
     val everyone: Boolean = true,
     val users: List<String> = emptyList(),
-    val startYear: Int? = null,
 )
 
 @Serializable
@@ -58,17 +54,7 @@ internal data class ChannelEditDto(
     val blocks: List<ChannelBlockDto>,
     val everyone: Boolean,
     val users: List<String>,
-    val startYear: Int? = null,
 )
-
-@Serializable
-internal data class BroadcastPartDto(val id: String, val day: Long, val aired: Long? = null)
-
-@Serializable
-internal data class BroadcastDto(val channel: ChannelDto, val parts: List<BroadcastPartDto> = emptyList())
-
-@Serializable
-internal data class BroadcastPreviewDto(val suits: Boolean = false, val count: Int = 0, val first: Long? = null, val last: Long? = null)
 
 @Serializable
 internal data class GuideProgramDto(
@@ -96,14 +82,6 @@ internal class JellyfinChannels(private val client: JellyfinClient) {
 
     suspend fun tune(id: String, count: Int): List<ChannelProgram> =
         call { client.get("Nitrate", "Channels", id, "Tune", query = mapOf("count" to count)) }.decode<List<GuideProgramDto>>().map { it.toModel() }
-
-    suspend fun broadcast(id: String): BroadcastChannel =
-        call { client.get("Nitrate", "Channels", id, "Broadcast") }.decode<BroadcastDto>()
-            .let { b -> BroadcastChannel(b.channel.toModel(), b.parts.map { BroadcastPart(normalizeId(it.id), it.day, it.aired) }) }
-
-    suspend fun preview(source: ChannelSource, year: Int): BroadcastPreview =
-        call { client.get("Nitrate", "Channels", "Broadcast", "Preview", query = mapOf("kind" to source.kind.wire, "id" to source.id, "year" to year)) }
-            .decode<BroadcastPreviewDto>().let { BroadcastPreview(it.suits, it.count, it.first, it.last) }
 
     suspend fun save(channel: HouseChannel, startOver: Boolean): HouseChannel {
         val segments = if (channel.id.isEmpty()) arrayOf("Nitrate", "Channels") else arrayOf("Nitrate", "Channels", channel.id)
@@ -139,10 +117,10 @@ internal class JellyfinChannels(private val client: JellyfinClient) {
 
     private fun ChannelDto.toModel() = HouseChannel(
         normalizeId(id), name, number, sources.map { it.toModel() }, ChannelMix.of(mix), alignMinutes,
-        blocks.map { it.toModel() }, everyone, users.map(::normalizeId), startYear,
+        blocks.map { it.toModel() }, everyone, users.map(::normalizeId),
     )
 
-    private fun HouseChannel.toEdit() = ChannelEditDto(name.trim(), number, sources.map { it.toDto() }, mix.wire, alignMinutes, blocks.map { it.toDto() }, everyone, users, startYear)
+    private fun HouseChannel.toEdit() = ChannelEditDto(name.trim(), number, sources.map { it.toDto() }, mix.wire, alignMinutes, blocks.map { it.toDto() }, everyone, users)
 
     private fun GuideProgramDto.toModel() = ChannelProgram(normalizeId(itemId), ms(start), ms(end), title, subtitle, kind, block, available)
 }

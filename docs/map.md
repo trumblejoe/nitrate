@@ -50,8 +50,8 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Hide watched titles in playlists** | The playlist's page → More → Hide watched titles | The same |
 | **Reset a playlist's watched status** | The playlist's page → More → Reset watched status | The same |
 | **Recommended, breaks in a playlist** | Set in Jellyfin: the Watch Order Playlists plugin's settings. A break's details: OK on its line, or on "Break: 6 days left" | The same; a tap on either |
-| **Follow a playlist at broadcast pace** | The playlist's page → More → Follow at broadcast pace; Channels → New channel → At broadcast pace | The same |
-| **A channel at broadcast pace** | Channels → the channel; its card in "Continue your playlists" when something is due. Its page: the date line opens Coming weeks; More → Watch with a group, Edit this channel | The same |
+| **Follow a playlist's broadcast schedule** | The playlist's page → More → Follow the broadcast schedule (for you, or viewed as a group, proposed to it); a group's schedule; starting a group | The same |
+| **What comes round on it** | The playlist's date line → Coming weeks; You → Coming up; its card in "Continue your playlists" when something is due | The same |
 | **Playlist** | Its card; "Continue your playlists"; a menu stop after "Add to the menu"; a Home section after "Pin to Home" | Its card; "Continue your playlists"; Home's section list when pinned |
 | **Your pages / custom page** | Menu stop "Your pages" (in More); a stop of its own after "Add to the menu" (or via Menu stops); a Home section after "Pin to Home" | Library tab "Your pages"; pinned to Home's section list |
 | **Customize a page** (on the page only; Display says so) | Menu stop "Customize this page"; hold OK on any card | The sliders at the top of Home, a library or your own page (on a full list: Sort & filter → View); "Edit sections"; Library tab "Arrange" (the libraries' order) |

@@ -25,7 +25,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | Term | Means | Not | Code |
 |---|---|---|---|
 | **Watched** | The user's own mark that they have seen a title, and the group's mark for the group (with the people mark) | Seen, Played, Finished | `played` (Jellyfin) |
-| **At broadcast pace** | A channel that follows a playlist or show with each title on its original weekday and time of year | Real time, Air-date mode | `broadcast` |
+| **Broadcast schedule** | A playlist (or, in a group, a show) followed with each title on its original weekday and time of year, from a year chosen | Broadcast pace, Real time, Air-date mode | `BroadcastSchedule`, `startYear`, `broadcasts` |
 | **Unwatched** | Not yet watched | Unplayed, Not seen | |
 | **Favourite** / **Favourites** | The user's own favourites (Jellyfin's row: "Favourites") | Favorite, Liked | `favorites` |
 | **Resume** | The main button for something under way | Continue, Carry on | |
@@ -93,7 +93,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Easy mode** | Bigger text, fewer menus | | `easyMode` |
 | **Packing for a trip** | Downloads planned for days away | | `trips` |
 | **You** | The user's own page: Coming up, Your year, Watch diary, Packing for a trip, Watch groups (phone: Downloads) | Your watching (for the page) | `YouScreen` |
-| **Coming up** | The next four weeks: episodes airing and watch groups' plans | Calendar, Upcoming | `ComingUpScreen`, `ComingUp` |
+| **Coming up** | The next four weeks, or any month ahead: episodes airing, broadcast schedules and watch groups' plans | Calendar, Upcoming | `ComingUpScreen`, `ComingUp` |
 | **Free up space** | Large titles nobody has watched for a long time (admins) | Clean up, Storage | `FreeSpaceScreen`, `FreeSpace` |
 | **Server stats** | What the whole server watches, as totals with nobody named (admins) | Analytics, Statistics | `ServerStatsScreen`, `ServerStats` |
 | **Library use** | The part of Server stats on how much of each library and genre gets watched (admins) | Utilisation, Library stats | `LibraryUse` |

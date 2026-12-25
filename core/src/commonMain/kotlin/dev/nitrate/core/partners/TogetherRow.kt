@@ -177,12 +177,12 @@ object TogetherRow {
     fun cardsOf(show: SharedShow): List<TogetherCard> =
         show.groupIds.mapNotNull { g ->
             val turn = turnIn(show.keepUp, setOf(g))
-            val mine = show.keepUp.mineIn(g)
-            val next = show.series?.takeIf { g in show.onBreak } ?: real(show.episodes).firstOrNull { it.id !in mine } ?: show.series?.takeIf { turn == Turn.WAITING }
-            // On a channel, the part is the channel's (the same title may be in a playlist the group watches too).
-            val from = show.keepUp.seriesId.takeIf { show.keepUp.broadcast }
-            next?.let { TogetherCard(it.copy(watchGroupId = g, playlistId = from ?: it.playlistId), g, show.keepUp.seriesId, turn) }
+            val next = show.series?.takeIf { g in show.onBreak } ?: nextOf(show, g) ?: show.series?.takeIf { turn == Turn.WAITING }
+            next?.let { TogetherCard(it.copy(watchGroupId = g), g, show.keepUp.seriesId, turn) }
         }.sortedBy { it.turn.ordinal }
+
+    /** The user's next part of a title with group [g], in the order that group watches it. */
+    private fun nextOf(show: SharedShow, g: String): MediaItem? = show.keepUp.nextIn(g)?.let { id -> show.episodes.firstOrNull { it.id == id } }
 
     /** A title's first card: the user's next part of it in one of their groups, else (waiting, all seen) the title. */
     fun card(show: SharedShow): MediaItem? = cardsOf(show).firstOrNull()?.item
@@ -213,14 +213,12 @@ object TogetherRow {
 
     /**
      * The group title a card belongs to: the title itself, else the shared title holding it (its
-     * show first), else its show. On a channel at broadcast pace, only what's watched from it.
+     * show first), else its show.
      */
     fun titleOf(item: MediaItem, standings: Map<String, KeepUp>): String? {
         if (item.id in standings) return item.id
-        item.playlistId?.let { p -> standings[p]?.takeIf { item.id in it.order }?.let { return p } }
         item.seriesId?.let { s -> standings[s]?.takeIf { item.id in it.order }?.let { return s } }
-        standings.entries.firstOrNull { !it.value.broadcast && item.id in it.value.order }?.let { return it.key }
-        item.watchGroupId?.let { g -> standings.entries.firstOrNull { it.value.broadcast && g in it.value.own && item.id in it.value.order }?.let { return it.key } }
+        standings.entries.firstOrNull { item.id in it.value.order }?.let { return it.key }
         return if (item.kind == ItemKind.SERIES) item.id else item.seriesId
     }
 
@@ -278,7 +276,7 @@ object TogetherRow {
         fun partOf(g: WatchGroup): MediaItem? = when {
             keepUp == null -> item.takeIf { it.isPlayable }
             item.id in keepUp.order -> ordered.firstOrNull { it.id == item.id } ?: item
-            else -> ordered.firstOrNull { it.id !in keepUp.mineIn(g.id) }
+            else -> keepUp.nextIn(g.id)?.let { id -> ordered.firstOrNull { it.id == id } }
         }
         // Where the user stands isn't known yet: the part itself can still be marked for the group.
         if (keepUp == null) groups.forEach { g ->
@@ -292,14 +290,15 @@ object TogetherRow {
             if (part.id in mine) out += TogetherChoice.Mark(g.id, listOf(part.id), watched = false, words("partners_choice_mark_unwatched", what, whose(g)))
             else {
                 out += TogetherChoice.Mark(g.id, listOf(part.id), watched = true, words("partners_choice_mark_watched", what, whose(g)))
-                val upTo = keepUp.order.indexOf(part.id).takeIf { it >= 0 }?.let { at -> keepUp.order.take(at + 1).filter { it !in mine } }.orEmpty()
+                val order = keepUp.orderIn(g.id)
+                val upTo = order.indexOf(part.id).takeIf { it >= 0 }?.let { at -> order.take(at + 1).filter { it !in mine } }.orEmpty()
                 if (upTo.size > 1) out += TogetherChoice.Mark(g.id, upTo, watched = true, tag(words("partners_choice_mark_up_to", WatchPartners.count(upTo.size, keepUp.noun)), g))
             }
         }
         if (keepUp != null) {
             // Each partner against the user's place in their group (its own record).
             keepUp.progress.filter { it.groupId in ids }.distinctBy { it.userId }
-                .map { p -> p to keepUp.order.filter { it in p.watched && it !in keepUp.mineIn(p.groupId) } }
+                .map { p -> p to keepUp.orderIn(p.groupId).filter { it in p.watched && it !in keepUp.mineIn(p.groupId) } }
                 .filter { it.second.isNotEmpty() }
                 .sortedByDescending { it.second.size }
                 .forEach { (p, ids) -> out += TogetherChoice.CatchUp(p.userName, ids, keepUp.noun, p.groupId.takeIf { it in keepUp.own }) }
@@ -313,7 +312,7 @@ object TogetherRow {
         groups.forEach { g -> out += TogetherChoice.Invite(g.id, g.label) }
         groups.forEach { g -> if (g.pending == null) out += TogetherChoice.ChangeSchedule(g, several) }
         groups.forEach { g ->
-            if (!g.followsBroadcast) out += TogetherChoice.AddTitle(g, tag(words("partners_choice_add_title"), g))
+            out += TogetherChoice.AddTitle(g, tag(words("partners_choice_add_title"), g))
             if (g.titles.size > 1) g.titles.firstOrNull { it.id == series }?.let { t -> out += TogetherChoice.RemoveTitle(g, t.id, t.name, tag(words("partners_choice_remove_title", t.name), g)) }
         }
         if (isShow && groups.any { it.together }) out += TogetherChoice.OwnSpoilers(series, on = series !in ownSpoilers)
@@ -365,7 +364,7 @@ object TogetherRow {
 
     /** The part that's next in [k] for each of [groupIds] (by each group's record), or the user's own next with none. */
     fun nextParts(k: KeepUp, groupIds: Set<String>): Set<String> =
-        (if (groupIds.isEmpty()) listOf(k.mine) else groupIds.map(k::mineIn)).mapNotNull { seen -> k.order.firstOrNull { it !in seen } }.toSet()
+        if (groupIds.isEmpty()) setOfNotNull(k.nextIn(null)) else groupIds.mapNotNull(k::nextIn).toSet()
 
     /** The group whose schedule hasn't let [item] out yet, if any; Together's question is [PartLock]'s. */
     fun lockOf(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): WatchGroup? =
@@ -375,7 +374,7 @@ object TogetherRow {
     fun kindLabel(item: MediaItem): Words? = when (item.kind) {
         ItemKind.SERIES -> words("partners_kind_show")
         ItemKind.MOVIE -> words("partners_kind_film")
-        ItemKind.PLAYLIST -> if (item.isBroadcast) words("partners_kind_channel") else words("partners_kind_playlist")
+        ItemKind.PLAYLIST -> words("partners_kind_playlist")
         ItemKind.BOX_SET -> words("partners_kind_collection")
         else -> null
     }

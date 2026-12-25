@@ -60,6 +60,7 @@ internal fun ScheduleDto.toScheduleModel() = dev.nitrate.core.partners.GroupSche
     locked = locked,
     weekdays = weekdays, everyWeeks = everyWeeks, everyDays = everyDays, monthDay = monthDay, perRelease = perRelease,
     firstLocked = firstLocked, sequential = sequential, titleOrder = titleOrder.map(::normalizeId),
+    broadcasts = broadcasts.associate { normalizeId(it.titleId) to it.year },
 )
 
 /** A "Nitrate.Party" message's schedule news (null when it's party news, or not a message at all). */

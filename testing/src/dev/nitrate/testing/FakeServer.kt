@@ -834,7 +834,7 @@ class FakeServer : MediaServer {
     override suspend fun forgetProblemReport(number: String) { problemReportsKept.removeAll { it.summary.number == number } }
     override suspend fun forgetHouseholdDevice(userId: String, deviceId: String) = Unit
     /** What airs from today (UTC): one of a followed show today, two in a run later, one of a show that isn't followed. */
-    override suspend fun comingUp(days: Int): List<dev.nitrate.core.comingup.UpcomingEpisode> {
+    override suspend fun comingUp(days: Int, from: Long?): List<dev.nitrate.core.comingup.UpcomingEpisode> {
         val today = System.currentTimeMillis().let { it - it % 86_400_000L }
         fun ep(n: Int, day: Int, show: MediaItem = series, name: String = "Episode title $n") = episode(4, n, false)
             .copy(id = "${show.id}-up$n", name = name, seriesId = show.id, seriesName = show.name, premiereDateMs = today + day * 86_400_000L, isMissing = true)

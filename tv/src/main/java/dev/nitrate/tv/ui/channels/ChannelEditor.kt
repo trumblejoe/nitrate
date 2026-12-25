@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -58,12 +57,11 @@ private val ALIGN_CHOICES = listOf(0 to R.string.channel_editor_align_back_to_ba
 /**
  * Makes or changes a channel (admins), D-pad first: name and number, its lineup (shows, movies,
  * collections, playlists, libraries; order, shuffle), how they take turns, where programs start,
- * time slots with their own lineups, and who can watch it. A new one can follow a playlist or show at
- * broadcast pace instead: just that and its start year.
+ * time slots with their own lineups, and who can watch it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ChannelEditorScreen(server: MediaServer, channelId: String?, container: dev.nitrate.android.AppContainer? = null, onDone: () -> Unit) {
+fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var channel by remember { mutableStateOf<HouseChannel?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -86,13 +84,11 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, container: dev.
         busy = true
         error = null
         scope.launch {
-            runCatching { server.saveChannel(c, startOver).also { container?.playlists?.channelsChanged(it.id) } }.onSuccess { onDone() }.onFailure { error = it.said() ?: couldNotSave }
+            runCatching { server.saveChannel(c, startOver) }.onSuccess { onDone() }.onFailure { error = it.said() ?: couldNotSave }
             busy = false
         }
     }
     val c = channel
-    val broadcasts = container?.companion?.collectAsState()?.value?.features?.contains(dev.nitrate.core.channels.BroadcastChannel.FEATURE) == true
-    val thisYear = dev.nitrate.core.effects.Day.fromEpochDay(container?.playlists?.today() ?: 0).year
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyColumn(Modifier.fillMaxSize().ignoreHeldSelect().fadingEdges(listState), state = listState, contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
@@ -105,7 +101,7 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, container: dev.
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = { save(false) }, enabled = !busy, modifier = Modifier.focusRequester(first)) { Text(if (busy) stringResource(R.string.channel_editor_saving) else stringResource(R.string.channel_editor_save)) }
-                if (channelId != null && !c.isBroadcast) OutlinedButton(onClick = { save(true) }, enabled = !busy) { Text(stringResource(R.string.channel_editor_save_start_over)) }
+                if (channelId != null) OutlinedButton(onClick = { save(true) }, enabled = !busy) { Text(stringResource(R.string.channel_editor_save_start_over)) }
                 OutlinedButton(onClick = onDone) { Text(stringResource(R.string.channel_editor_cancel)) }
                 if (channelId != null) OutlinedButton(onClick = { confirmDelete = true }) { Text(stringResource(R.string.channel_editor_delete)) }
             }
@@ -119,29 +115,21 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, container: dev.
                 OutlinedButton(onClick = { channel = c.copy(number = c.number + 1) }) { Text("+") }
             }
         }
-        // What kind it is, chosen as it's made.
-        if (channelId == null && broadcasts) item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(!c.isBroadcast, { channel = c.copy(startYear = null) }) { Text(stringResource(R.string.channel_editor_kind_ordinary)) }
-                FilterChip(c.isBroadcast, { if (!c.isBroadcast) channel = c.copy(startYear = thisYear, blocks = emptyList(), sources = c.sources.filter { it.kind in Channels.BROADCAST_SOURCES }.take(1)) }) { Text(stringResource(R.string.channel_editor_kind_broadcast)) }
-            }
-        }
-        item { Text(stringResource(if (c.isBroadcast) R.string.channel_editor_follows else R.string.channel_editor_lineup), style = MaterialTheme.typography.titleLarge) }
-        item { LineupEditor(server, c.sources, one = c.isBroadcast) { s -> channel = c.copy(sources = if (c.isBroadcast) s.takeLast(1) else s) } }
-        c.startYear?.let { y -> item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { StartYear(container, c.sources.singleOrNull(), y, { channel = c.copy(startYear = it) }, {}, fresh = channelId == null) } } }
-        if (!c.isBroadcast) item {
+        item { Text(stringResource(R.string.channel_editor_lineup), style = MaterialTheme.typography.titleLarge) }
+        item { LineupEditor(server, c.sources) { channel = c.copy(sources = it) } }
+        item {
             Text(stringResource(R.string.channel_editor_taking_turns), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChannelMix.entries.forEach { m -> FilterChip(c.mix == m, { channel = c.copy(mix = m) }) { Text(m.label.text()) } }
             }
         }
-        if (!c.isBroadcast) item {
+        item {
             Text(stringResource(R.string.channel_editor_programs_start), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ALIGN_CHOICES.forEach { (m, label) -> FilterChip(c.alignMinutes == m, { channel = c.copy(alignMinutes = m) }) { Text(stringResource(label)) } }
             }
         }
-        if (!c.isBroadcast) item {
+        item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.channel_editor_time_slots), style = MaterialTheme.typography.titleLarge)
                 c.blocks.forEachIndexed { i, b ->
@@ -186,7 +174,7 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, container: dev.
                 OutlinedButton(onClick = { confirmDelete = false }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.channel_editor_keep_it)) }
                 Button(onClick = {
                     confirmDelete = false
-                    scope.launch { runCatching { server.deleteChannel(c.id); container?.playlists?.channelsChanged(c.id) }.onSuccess { onDone() }.onFailure { error = it.said() } }
+                    scope.launch { runCatching { server.deleteChannel(c.id) }.onSuccess { onDone() }.onFailure { error = it.said() } }
                 }) { Text(stringResource(R.string.channel_editor_delete)) }
             }
             TakeFocus(focus)
@@ -243,7 +231,7 @@ private fun BlockDialog(server: MediaServer, block: ChannelBlock, onChange: (Cha
 /** A lineup: each entry with move, shuffle and remove; then find shows, movies and collections, or pick a library or playlist. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LineupEditor(server: MediaServer, sources: List<ChannelSource>, one: Boolean = false, onChange: (List<ChannelSource>) -> Unit) {
+private fun LineupEditor(server: MediaServer, sources: List<ChannelSource>, onChange: (List<ChannelSource>) -> Unit) {
     var query by remember { mutableStateOf("") }
     var found by remember { mutableStateOf(emptyList<MediaItem>()) }
     val more by produceState(emptyList<MediaItem>()) {
@@ -259,20 +247,20 @@ private fun LineupEditor(server: MediaServer, sources: List<ChannelSource>, one:
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${i + 1}. ${s.name}", modifier = Modifier.width(340.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(s.kind.label.text(), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(100.dp))
-                if (!one) OutlinedButton(onClick = { onChange(Channels.move(sources, i, -1)) }, enabled = i > 0) { Text("▲") }
-                if (!one) OutlinedButton(onClick = { onChange(Channels.move(sources, i, 1)) }, enabled = i < sources.lastIndex) { Text("▼") }
-                if (!one) FilterChip(s.shuffle, { onChange(sources.mapIndexed { j, x -> if (j == i) x.copy(shuffle = !x.shuffle) else x }) }) { Text(stringResource(R.string.channel_editor_shuffle)) }
+                OutlinedButton(onClick = { onChange(Channels.move(sources, i, -1)) }, enabled = i > 0) { Text("▲") }
+                OutlinedButton(onClick = { onChange(Channels.move(sources, i, 1)) }, enabled = i < sources.lastIndex) { Text("▼") }
+                FilterChip(s.shuffle, { onChange(sources.mapIndexed { j, x -> if (j == i) x.copy(shuffle = !x.shuffle) else x }) }) { Text(stringResource(R.string.channel_editor_shuffle)) }
                 OutlinedButton(onClick = { onChange(sources.filterIndexed { j, _ -> j != i }) }) { Text(stringResource(R.string.channel_editor_remove)) }
             }
         }
         TvTextField(query, { query = it }, stringResource(R.string.channel_editor_find), modifier = Modifier.width(620.dp))
         if (found.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            found.filter { !one || dev.nitrate.core.channels.SourceKind.forItem(it) in Channels.BROADCAST_SOURCES }.forEach { item -> FilterChip(sources.any { it.id == item.id }, { onChange(Channels.add(sources, item)) }) { Text("+ ${item.name}" + (item.productionYear?.let { " ($it)" } ?: "")) } }
+            found.forEach { item -> FilterChip(sources.any { it.id == item.id }, { onChange(Channels.add(sources, item)) }) { Text("+ ${item.name}" + (item.productionYear?.let { " ($it)" } ?: "")) } }
         }
         if (more.isNotEmpty()) {
             Text(stringResource(R.string.channel_editor_libraries_playlists), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                more.filter { !one || dev.nitrate.core.channels.SourceKind.forItem(it) in Channels.BROADCAST_SOURCES }.forEach { item -> FilterChip(sources.any { it.id == item.id }, { onChange(Channels.add(sources, item)) }) { Text("+ ${item.name}") } }
+                more.forEach { item -> FilterChip(sources.any { it.id == item.id }, { onChange(Channels.add(sources, item)) }) { Text("+ ${item.name}") } }
             }
         }
     }

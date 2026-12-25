@@ -295,9 +295,6 @@
     <string name="channels_edit_title">Edit channel</string>
     <string name="channels_name">Channel name</string>
     <string name="channels_number">Channel %1$d</string>
-    <string name="channels_kind_ordinary">Always on</string>
-    <string name="channels_kind_broadcast">At broadcast pace</string>
-    <string name="channels_section_follows">Playlist or show to follow</string>
     <string name="channels_section_lineup">Lineup</string>
     <string name="channels_section_turns">Taking turns</string>
     <string name="channels_section_start">Programmes start</string>
@@ -808,7 +805,7 @@
     <string name="you_your_year">Your year</string>
     <string name="you_your_year_detail">What you watched this year, in numbers</string>
     <string name="you_coming_up">Coming up</string>
-    <string name="you_coming_up_detail">New episodes and watch group plans for the next four weeks</string>
+    <string name="you_coming_up_detail">New episodes, playlist schedules and watch group plans, day by day</string>
     <string name="you_diary">Watch diary</string>
     <string name="you_diary_detail">Everything you finished, with ratings and notes</string>
     <string name="you_trips">Packing for a trip</string>
@@ -838,6 +835,15 @@
     <string name="coming_up_title">Coming up</string>
     <string name="coming_up_yours">Shows you follow</string>
     <string name="coming_up_every">All shows</string>
+    <string name="coming_up_weeks">Next four weeks</string>
+    <string name="coming_up_by_month">By month</string>
+    <string name="coming_up_month_before">Previous month</string>
+    <string name="coming_up_month_after">Next month</string>
+    <string name="coming_up_month_empty">Nothing is coming up in %1$s.</string>
+    <plurals name="coming_up_day_entries">
+        <item quantity="one">%1$s, one entry</item>
+        <item quantity="other">%1$s, %2$d entries</item>
+    </plurals>
     <string name="coming_up_reading">Reading what is coming up…</string>
     <string name="coming_up_failed">The calendar could not be read: %1$s</string>
     <string name="coming_up_try_again">Try again</string>

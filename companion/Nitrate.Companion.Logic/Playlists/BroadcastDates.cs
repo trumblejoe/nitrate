@@ -1,6 +1,6 @@
-namespace Nitrate.Companion.Channels;
+namespace Nitrate.Companion.Playlists;
 
-/// <summary>A title of a broadcast channel, in the order of what it's made from.</summary>
+/// <summary>A title of a playlist or show with a broadcast schedule, in the order of what it's made from.</summary>
 /// <param name="Id">The title.</param>
 /// <param name="Premiere">The day it first came out (null: not known, it goes with the one before it).</param>
 /// <param name="Series">Its show, for an episode.</param>
@@ -8,11 +8,11 @@ namespace Nitrate.Companion.Channels;
 /// <param name="RuntimeMs">How long it runs.</param>
 public record BroadcastTitle(Guid Id, DateOnly? Premiere, Guid? Series = null, int? Season = null, long RuntimeMs = 0);
 
-/// <summary>A title on a broadcast channel: the day it comes round, and the day it first came out (null: not known).</summary>
+/// <summary>A title on a broadcast schedule: the day it comes round, and the day it first came out (null: not known).</summary>
 public record BroadcastPart(Guid Id, DateOnly Day, DateOnly? Aired, long RuntimeMs);
 
 /// <summary>
-/// The dates of a broadcast channel: each title comes round on the weekday and at the time of year
+/// The dates of a broadcast schedule: each title comes round on the weekday and at the time of year
 /// it first came out, from a chosen year on. The arithmetic:
 /// <list type="bullet">
 /// <item>The order is the playlist's own; a title placed there out of its release order goes with its neighbours.</item>

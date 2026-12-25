@@ -136,4 +136,31 @@ class ComingUpTest {
         assertTrue(ComingUp.follows(show.copy(user = UserState(played = true)), emptySet()))
         assertTrue(ComingUp.follows(show.copy(user = UserState(playedPercentage = 4.0)), emptySet()))
     }
+
+    /** What comes round on broadcast schedules, the user's own and a group's apart, in the four weeks and in a month years ahead. */
+    @Test fun titlesOnBroadcastSchedulesComeUpOnTheirDays() {
+        val will = WatchGroup("g", "p", "Reel", listOf(UserRef("u", "Will")), 0)
+        val christmas = dev.nitrate.core.effects.Day(2027, 12, 23).epochDay
+        val schedules = listOf(
+            ScheduledPlaylist("p", "Reel in order", null, listOf(monday + 3 to ep("Reel", 1, 2, 0, missing = false), christmas to ep("Reel", 3, 9, 0, missing = false))),
+            ScheduledPlaylist("p", "Reel in order", will, listOf(monday + 3 to ep("Reel", 1, 1, 0, missing = false), monday + 3 to ep("Gate", 1, 1, 0, missing = false))),
+        )
+        val soon = ComingUp.days(emptyList(), emptyList(), noon, monday, schedules = schedules).single()
+        assertEquals(listOf("Reel S1:E2", "Reel S1:E1, Gate S1:E1"), soon.entries.map { it.title.english() })
+        assertEquals(listOf("Reel in order", "Reel in order · Watch group with Will"), soon.entries.map { it.detail("Never shown").english() })
+        assertEquals(2, soon.entries.map { it.key }.distinct().size)
+        val month = ComingUpMonth(2027, 12)
+        assertEquals(listOf(christmas), ComingUp.days(emptyList(), emptyList(), noon, month.firstDay, days = month.length, schedules = schedules).map { it.day })
+    }
+
+    @Test fun aMonthIsLaidOutInWeeks() {
+        val march = ComingUpMonth.of(monday)
+        assertEquals("March 2025", march.label.english())
+        assertEquals(ComingUpMonth(2025, 2), march.plus(-1))
+        assertEquals(ComingUpMonth(2026, 1), march.plus(10))
+        // 1 March 2025 is a Saturday: the last of its week.
+        assertEquals(listOf(null, null, null, null, null, null, march.firstDay), march.weeks.first())
+        assertEquals(31, march.weeks.flatten().filterNotNull().size)
+        assertTrue(march.weeks.all { it.size == 7 })
+    }
 }

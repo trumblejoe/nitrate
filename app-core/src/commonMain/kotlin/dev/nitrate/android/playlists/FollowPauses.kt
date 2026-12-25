@@ -23,34 +23,29 @@ class PauseReader(private val playing: PlaylistPlaying?) {
     fun of(playlistId: String, entries: List<MediaItem>?, group: WatchGroup? = null): PlaylistPauses =
         if (playing == null || entries == null) PlaylistPauses.NONE else playing.pausesOf(playlistId, entries, group)
 
-    /** Where the user ([entries] by its own record, or a group's) is with a channel at broadcast pace; null for a playlist. */
-    fun pace(playlistId: String, entries: List<MediaItem>?): dev.nitrate.core.channels.BroadcastPace? = entries?.let { playing?.paceOf(playlistId, it) }
+    /** Where [group] ([entries] by its record), else the user, is with the playlist's broadcast schedule; null: watched at their own pace. */
+    fun pace(playlistId: String, entries: List<MediaItem>?, group: WatchGroup? = null): dev.nitrate.core.playlists.BroadcastPace? =
+        entries?.let { playing?.paceOf(playlistId, it, group) }
 
-    /** Whether [playlistId] is a channel at broadcast pace. */
-    fun isChannel(playlistId: String): Boolean = playing?.broadcasts?.value?.containsKey(playlistId) == true
-
-    /** What channel [channelId] shows next ("Next: Tuesday 12 October"), whoever's place; null: over, or not one at broadcast pace. */
-    fun channelLine(channelId: String): dev.nitrate.core.words.Words? = playing?.let { p -> p.broadcasts.value[channelId]?.nextLine(p.today()) }
-
-    /** The channels at broadcast pace made from [playlistId] (a playlist or a show). */
-    fun channelsFrom(playlistId: String): List<dev.nitrate.core.channels.HouseChannel> =
-        playing?.broadcasts?.value?.values.orEmpty().map { it.channel }.filter { c -> c.sources.any { it.id == playlistId } }.sortedBy { it.startYear }
+    /** The year the playlist's broadcast schedule starts in for [group], else the user; null: at their own pace. */
+    fun startYear(playlistId: String, group: WatchGroup? = null): Int? = playing?.startYearOf(playlistId, group)
 }
 
-/** [fresh]: read again as the page opens (a playlist's own page); else as last read, a few minutes old at most. */
+/** [group]: whose page it is, when it is a group's. [fresh]: read again as the page opens (a playlist's own page); else as last read, a few minutes old at most. */
 @Composable
-fun followPauses(playing: PlaylistPlaying?, fresh: Boolean = false): PauseReader {
+fun followPauses(playing: PlaylistPlaying?, fresh: Boolean = false, group: WatchGroup? = null): PauseReader {
     if (playing == null) return remember { PauseReader(null) }
     val guides by playing.guides.collectAsState()
     val records by playing.recordsNow.collectAsState()
     var minute by remember { mutableIntStateOf(0) }
-    val broadcasts by playing.broadcasts.collectAsState()
+    val schedules by playing.schedules.collectAsState()
     var today by remember { androidx.compose.runtime.mutableLongStateOf(playing.today()) }
     LaunchedEffect(playing) { playing.loadGuides(fresh) }
-    LaunchedEffect(playing) { playing.loadBroadcasts() }
+    val followed = records.values.mapNotNull { r -> r.startYear?.let { r.playlistId to it } }.toSet()
+    LaunchedEffect(playing, followed, group?.schedule?.broadcasts) { playing.loadSchedules() }
     // Left open past midnight: what was next is due.
-    LaunchedEffect(broadcasts.isNotEmpty()) {
-        while (broadcasts.isNotEmpty()) {
+    LaunchedEffect(schedules.isNotEmpty()) {
+        while (schedules.isNotEmpty()) {
             kotlinx.coroutines.delay(60_000)
             today = playing.today()
         }
@@ -62,5 +57,5 @@ fun followPauses(playing: PlaylistPlaying?, fresh: Boolean = false): PauseReader
             minute++
         }
     }
-    return remember(playing, guides, records, minute, broadcasts, today) { PauseReader(playing) }
+    return remember(playing, guides, records, minute, schedules, today, group) { PauseReader(playing) }
 }

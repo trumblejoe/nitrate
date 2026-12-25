@@ -268,12 +268,6 @@ public interface IWatchState
     /// <summary>Where <paramref name="userId"/> is in a group's title (a show, film, playlist or collection).</summary>
     ShowProgress Progress(Guid userId, Guid titleId);
 
-    /// <summary>Whether the title is a household channel at broadcast pace: its parts open on their own dates, and a group follows it on its own.</summary>
-    bool IsBroadcast(Guid titleId) => false;
-
-    /// <summary>A broadcast channel's first part past place <paramref name="after"/> in it whose day hasn't come, and when it opens (null: none).</summary>
-    (Guid Part, DateOnly Day, DateTimeOffset OpensAt)? NextToOpen(Guid titleId, Guid userId, int after) => null;
-
     /// <summary>Whether <paramref name="itemId"/> is part of the title (an episode of the show, an item of the list, the film itself).</summary>
     bool Belongs(Guid titleId, Guid itemId, Guid userId);
 

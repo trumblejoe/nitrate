@@ -532,7 +532,7 @@ internal suspend fun JellyfinClient.togetherCards(): dev.nitrate.core.partners.T
                 val k = dev.nitrate.core.partners.KeepUp.of(t.id, items, partnerProgress(t.id), info.groups)
                 // The title itself only for a card with nothing of the user's left (waiting on the others), in any of their groups on it.
                 val holding = info.on(t.id)
-                val resting = guides.await()[t.id]?.let { guide -> holding.filter { onBreak(guide, items, it) }.map { it.id }.toSet() }.orEmpty()
+                val resting = guides.await()[t.id]?.let { guide -> holding.filter { !it.followsBroadcast(t.id) && onBreak(guide, items, it) }.map { it.id }.toSet() }.orEmpty()
                 val needsTitle = resting.isNotEmpty() || dev.nitrate.core.partners.TogetherRow.needsTitle(items, k)
                 dev.nitrate.core.partners.SharedShow(if (needsTitle) title(t.id, t.name) else null, items, k, holding.map { it.id }, resting)
             }.getOrNull()

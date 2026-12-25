@@ -4,11 +4,12 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
+using Nitrate.Companion.Playlists;
 
 namespace Nitrate.Companion.Channels;
 
 /// <summary>The Jellyfin library, as channels read it (from the server's database; files are never touched).</summary>
-public class JellyfinChannelLibrary : IChannelLibrary
+public class JellyfinChannelLibrary : IChannelLibrary, IBroadcastLibrary
 {
     private readonly ILibraryManager _library;
     private readonly IUserManager _users;
@@ -37,8 +38,8 @@ public class JellyfinChannelLibrary : IChannelLibrary
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<BroadcastTitle> Titles(ChannelSource source) =>
-        Expand(source).DistinctBy(p => p.Id).Select(p => _library.GetItemById(p.Id) is { } item
+    public IReadOnlyList<BroadcastTitle> Titles(Guid titleId) =>
+        (_library.GetItemById(titleId) is { } title ? Playable(title) : Array.Empty<PlayItem>()).DistinctBy(p => p.Id).Select(p => _library.GetItemById(p.Id) is { } item
             ? new BroadcastTitle(p.Id, Premiere(item), (item as Episode)?.SeriesId, (item as Episode)?.ParentIndexNumber, p.RuntimeMs)
             : null).OfType<BroadcastTitle>().ToList();
 

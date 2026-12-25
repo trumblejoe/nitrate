@@ -68,4 +68,20 @@ object AirDates {
         val at = item.premiereDateMs
         return if (at != null && at > nowMs - AIRING_MS) dev.nitrate.core.words.words("air_airs", short(at)) else dev.nitrate.core.words.words("air_missing")
     }
+
+    /** A [month]'s name in full, 1 to 12. */
+    fun monthName(month: Int): Words = when (month) {
+        1 -> words("month_1")
+        2 -> words("month_2")
+        3 -> words("month_3")
+        4 -> words("month_4")
+        5 -> words("month_5")
+        6 -> words("month_6")
+        7 -> words("month_7")
+        8 -> words("month_8")
+        9 -> words("month_9")
+        10 -> words("month_10")
+        11 -> words("month_11")
+        else -> words("month_12")
+    }
 }

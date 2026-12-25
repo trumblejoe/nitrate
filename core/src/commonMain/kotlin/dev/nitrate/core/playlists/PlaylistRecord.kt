@@ -19,6 +19,8 @@ data class PlaylistRecord(
     /** The entry last played from the playlist, and when: where it carries on from. */
     val lastId: String? = null,
     val lastAtMs: Long = 0,
+    /** The year its broadcast schedule starts in for the user ([BroadcastSchedule]); null: watched at their own pace. */
+    val startYear: Int? = null,
 ) {
     fun watched(itemId: String) = itemId in watched
 }

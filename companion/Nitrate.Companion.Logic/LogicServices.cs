@@ -80,16 +80,19 @@ public static class LogicServices
             new FileChannelStorage(Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "channels")),
             new JellyfinChannelLibrary(sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>()),
             sp.GetRequiredService<TimeProvider>()));
+        serviceCollection.AddSingleton<IWatchState>(sp => new JellyfinWatchState(
+            sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>(), sp.GetRequiredService<IUserDataManager>(), sp.GetService<MediaBrowser.Controller.Playlists.IPlaylistManager>()));
+        // Playlists' and shows' broadcast dates, worked out as asked for; who follows one is in their record or their group's schedule.
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Playlists.BroadcastSchedules(
+            new JellyfinChannelLibrary(sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>()), sp.GetRequiredService<IWatchState>(), sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddSingleton(sp => new PartnerHub(
             new DbPartnerStorage(
                 sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
                 Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "partners.json")),
             new JellyfinPartnerDirectory(sp.GetRequiredService<IUserManager>()),
-            new BroadcastWatchState(
-                new JellyfinWatchState(sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>(), sp.GetRequiredService<IUserDataManager>(), sp.GetService<MediaBrowser.Controller.Playlists.IPlaylistManager>()),
-                sp.GetRequiredService<ChannelHub>(),
-                id => sp.GetRequiredService<IUserManager>().GetUserById(id)?.HasPermission(PermissionKind.IsAdministrator) == true),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<IWatchState>(),
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<Nitrate.Companion.Playlists.BroadcastSchedules>()));
         // Group Watch Sessions: a group watching one part at the same moment, each on their own player.
         serviceCollection.AddSingleton(sp => new WatchSessions(
             sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<TimeProvider>(),

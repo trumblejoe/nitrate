@@ -33,12 +33,6 @@ public class GroupSchedule
     /// <summary>Once a month, on <see cref="MonthDay"/>.</summary>
     public const string Monthly = "monthly";
 
-    /// <summary>
-    /// A household channel at broadcast pace: each part opens on its own day (<see cref="IWatchState.NextToOpen"/>),
-    /// and the times below mean nothing. Always and only the schedule of a group following one, which holds nothing else.
-    /// </summary>
-    public const string Broadcast = "broadcast";
-
     /// <summary>Gets or sets the cadence: <see cref="Binge"/>, <see cref="Daily"/>, <see cref="EveryFewDays"/>, <see cref="Weekly"/>, <see cref="Monthly"/> (and the older <see cref="Days2"/>, <see cref="Days3"/>).</summary>
     public string Cadence { get; set; } = Binge;
 
@@ -73,6 +67,16 @@ public class GroupSchedule
     /// <summary>Gets or sets the titles' order for <see cref="Sequential"/> (titles not in it come after, in the group's order).</summary>
     public List<Guid> TitleOrder { get; set; } = new();
 
+    /// <summary>
+    /// Gets or sets the titles followed on their broadcast schedule (<see cref="Playlists.BroadcastSchedules"/>),
+    /// each with the year it starts in: their parts open on their own days, whatever the group's
+    /// pace, which is for its other titles.
+    /// </summary>
+    public List<BroadcastStart> Broadcasts { get; set; } = new();
+
+    /// <summary>The year the broadcast schedule of <paramref name="titleId"/> starts in for the group (null: it goes by the pace).</summary>
+    public int? StartYear(Guid titleId) => Broadcasts.FirstOrDefault(b => b.TitleId == titleId)?.Year;
+
     /// <summary>Gets or sets the hour each new part opens (0–23).</summary>
     public int Hour { get; set; } = 19;
 
@@ -105,8 +109,11 @@ public class GroupSchedule
     /// <summary>Gets or sets when it was set (every 2 or 3 days counts from that day).</summary>
     public DateTimeOffset Since { get; set; }
 
-    /// <summary>Gets a value indicating whether anything is rationed.</summary>
-    public bool Limits => Cadence is Days2 or Days3 or Weekly or Daily or EveryFewDays or Monthly or Broadcast;
+    /// <summary>Gets a value indicating whether the pace rations anything.</summary>
+    public bool Paced => Cadence is Days2 or Days3 or Weekly or Daily or EveryFewDays or Monthly;
+
+    /// <summary>Gets a value indicating whether anything is rationed: by the pace, or by a title's broadcast dates.</summary>
+    public bool Limits => Paced || Broadcasts.Count > 0;
 
     /// <summary>Gets a value indicating whether it holds anything back: paced, or Together on.</summary>
     public bool Active => Limits || Together;
@@ -126,9 +133,13 @@ public class GroupSchedule
         c.Party = Party?.Copy();
         c.Weekdays = Weekdays.ToList();
         c.TitleOrder = TitleOrder.ToList();
+        c.Broadcasts = Broadcasts.ToList();
         return c;
     }
 }
+
+/// <summary>A group's title on its broadcast schedule, and the year that starts in.</summary>
+public record BroadcastStart(Guid TitleId, int Year);
 
 /// <summary>A member's request to change a group's schedule, and who has said yes or no.</summary>
 public class ScheduleChange
@@ -277,7 +288,7 @@ public static class ScheduleRules
 
         // Together on: what nobody in the group has watched yet is for watching together.
         Guid? together = s.Together ? order[next] : null;
-        if (!s.Limits)
+        if (!s.Paced)
         {
             return new ScheduleLock(null, null, together);
         }

@@ -425,6 +425,7 @@ internal data class PlaylistRecordDto(
     val resume: Map<String, Long> = emptyMap(),
     val lastId: String? = null,
     val lastAtMs: Long = 0,
+    val startYear: Int? = null,
 ) {
     fun toRecord(id: String = playlistId) = dev.nitrate.core.playlists.PlaylistRecord(
         playlistId = normalizeId(id),
@@ -432,8 +433,16 @@ internal data class PlaylistRecordDto(
         resume = resume.mapKeys { normalizeId(it.key) },
         lastId = lastId?.let(::normalizeId),
         lastAtMs = lastAtMs,
+        startYear = startYear,
     )
 }
+
+/** A playlist's or show's broadcast schedule (GET /Nitrate/Playlists/{id}/Broadcast); days since 1 January 1970. */
+@Serializable
+internal data class BroadcastDto(val suits: Boolean = false, val parts: List<BroadcastPartDto> = emptyList())
+
+@Serializable
+internal data class BroadcastPartDto(val id: String, val day: Long, val aired: Long? = null)
 
 /** The Companion plugin's change counters (GET /Nitrate/Changes). */
 @Serializable

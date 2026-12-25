@@ -1,5 +1,5 @@
 using System.Globalization;
-using Nitrate.Companion.Channels;
+using Nitrate.Companion.Playlists;
 using Xunit;
 
 namespace Nitrate.Companion.Tests;

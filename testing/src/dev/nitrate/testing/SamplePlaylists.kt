@@ -73,35 +73,26 @@ class PlaylistsServer(private val base: FakeServer = FakeServer()) : MediaServer
         base.partnerInfo = base.partnerInfo.copy(groups = base.partnerInfo.groups.map { if (it.id != groupId) it else it.copy(breaksPassed = if (passed) it.breaksPassed + afterId else it.breaksPassed - afterId) })
     }
 
-    /** A channel following Night Reel Complete at broadcast pace; its titles come round weekly, the first [startedDaysAgo] days ago. */
-    fun channelOn(startedDaysAgo: Int) {
-        val today = Math.floorDiv(System.currentTimeMillis() + java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()), 86_400_000L)
-        val source = dev.nitrate.core.channels.ChannelSource(dev.nitrate.core.channels.SourceKind.PLAYLIST, "reel-all", "Night Reel Complete")
-        channels += dev.nitrate.core.channels.BroadcastChannel(
-            dev.nitrate.core.channels.HouseChannel(CHANNEL, "Night Reel, as it aired", 9, listOf(source), startYear = 2026),
-            series.mapIndexed { i, e -> dev.nitrate.core.channels.BroadcastPart(e.id, today - startedDaysAgo + i * 7L) },
-        )
-        base.companionFeatures += dev.nitrate.core.channels.BroadcastChannel.FEATURE
-    }
-    private val channels = mutableListOf<dev.nitrate.core.channels.BroadcastChannel>()
-    /** Channels made or changed, as asked. */
-    val saved = mutableListOf<dev.nitrate.core.channels.HouseChannel>()
-    override suspend fun broadcastChannels() = channels.toList()
-    override suspend fun houseChannels() = base.houseChannels() + channels.map { it.channel }
-    override suspend fun channelGuide(fromMs: Long, toMs: Long) = base.channelGuide(fromMs, toMs) + channels.map { dev.nitrate.core.channels.ChannelGuide(it.channel, emptyList()) }
-    override suspend fun saveChannel(channel: dev.nitrate.core.channels.HouseChannel, startOver: Boolean) = channel.copy(id = channel.id.ifEmpty { "new-channel" }).also { saved += it }
-    override suspend fun broadcastPreview(source: dev.nitrate.core.channels.ChannelSource, year: Int): dev.nitrate.core.channels.BroadcastPreview {
-        val first = dev.nitrate.core.effects.Day(year, 3, 8).epochDay
+    private val today get() = Math.floorDiv(System.currentTimeMillis() + java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()), 86_400_000L)
+    val thisYear get() = dev.nitrate.core.effects.Day.fromEpochDay(today).year
+    /** How long ago the first title came round, for a schedule from this year; null: on 8 March of its year. */
+    var starts: Int? = null
+
+    init { base.companionFeatures += dev.nitrate.core.playlists.BroadcastSchedule.FEATURE }
+
+    override suspend fun broadcastSchedule(titleId: String, startYear: Int): dev.nitrate.core.playlists.BroadcastSchedule {
         // Only the release orders and the series suit, as on a real server.
-        return if (source.id == "booth-chrono" || source.id == "booth-timeline") dev.nitrate.core.channels.BroadcastPreview(false, 12, null, null)
-        else dev.nitrate.core.channels.BroadcastPreview(true, 10, first, first + 63)
+        if (titleId == "booth-chrono" || titleId == "booth-timeline") return dev.nitrate.core.playlists.BroadcastSchedule(titleId, startYear, emptyList(), suits = false)
+        val first = starts?.takeIf { startYear == thisYear }?.let { today - it } ?: dev.nitrate.core.effects.Day(startYear, 3, 8).epochDay
+        val items = lists.firstOrNull { it.first == titleId }?.third ?: series
+        return dev.nitrate.core.playlists.BroadcastSchedule(titleId, startYear, items.mapIndexed { i, e -> dev.nitrate.core.playlists.BroadcastPart(e.id, first + i * 7L) })
     }
 
-    override suspend fun playlistItems(playlistId: String) = if (playlistId == CHANNEL) series else lists.first { it.first == playlistId }.third
-    override suspend fun getItem(itemId: String) = if (itemId == CHANNEL) MediaItem(CHANNEL, "Night Reel, as it aired", ItemKind.PLAYLIST, isBroadcast = true) else if (itemId == library.id) library else lists.firstOrNull { it.first == itemId }?.let { MediaItem(it.first, it.second, ItemKind.PLAYLIST) } ?: base.getItem(itemId)
+    override suspend fun titleItems(titleId: String) = playlistItems(titleId)
+    override suspend fun playlistItems(playlistId: String) = lists.first { it.first == playlistId }.third
+    override suspend fun getItem(itemId: String) = if (itemId == library.id) library else lists.firstOrNull { it.first == itemId }?.let { MediaItem(it.first, it.second, ItemKind.PLAYLIST) } ?: base.getItem(itemId)
     override fun imageUrl(item: MediaItem, kind: ImageKind, maxHeight: Int) = base.imageUrl(item.copy(id = art(item.id)), kind, maxHeight)
     override fun backdropUrl(item: MediaItem) = base.backdropUrl(item.copy(id = art(item.id)))
     override fun backdropUrl(item: MediaItem, maxWidth: Int) = backdropUrl(item)
 
-    companion object { const val CHANNEL = "reel-channel" }
 }

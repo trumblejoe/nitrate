@@ -35,8 +35,10 @@ data class GroupTitle(
     val togetherFromId: String? = null,
     /** The other members who can't open all of it on this server (empty: everyone can). */
     val reach: List<MemberReach> = emptyList(),
-    /** A channel at broadcast pace: the day [lockedFromId] comes round on it (days since 1 January 1970). */
+    /** On its broadcast schedule: the day [lockedFromId] comes round (days since 1 January 1970). */
     val opensOn: Long? = null,
+    /** The order the group watches its parts in, where that isn't the title's own (its broadcast schedule's); null: it is. */
+    val order: List<String>? = null,
 ) {
     /**
      * "Sam can't open The Bear on this server…" for each member short of it, or null: what the
@@ -118,26 +120,32 @@ data class WatchGroup(
     fun holds(titleId: String): Boolean = titles.any { it.id == titleId }
 
     /** Whether [itemId] isn't out yet by the schedule, given its title's parts in [order]. */
-    fun locks(itemId: String, order: List<String>): Boolean = titles.any { from(it.lockedFromId, itemId, order) }
+    fun locks(itemId: String, order: List<String>): Boolean = titles.any { from(it.lockedFromId, itemId, it.order ?: order) }
 
     /** Whether nobody in the group has watched [itemId] with it yet (known with Together on; the server marks it then). */
-    fun unwatchedByGroup(itemId: String, order: List<String>): Boolean = titles.any { from(it.togetherFromId, itemId, order) }
+    fun unwatchedByGroup(itemId: String, order: List<String>): Boolean = titles.any { from(it.togetherFromId, itemId, it.order ?: order) }
 
     /** Together on and the group hasn't watched [itemId] yet: playing it from anywhere but the group's card asks first. */
     fun needsTogether(itemId: String, order: List<String>): Boolean = together && unwatchedByGroup(itemId, order)
 
     /** When the title holding [itemId] lets its next part out: "Thursday 7pm" (null: once someone watches the open one). */
     fun opensLabelFor(itemId: String, order: List<String>): Words? =
-        titles.firstOrNull { from(it.lockedFromId, itemId, order) }?.let(::opens)
+        titles.firstOrNull { from(it.lockedFromId, itemId, it.order ?: order) }?.let(::opens)
 
     /** When the first held-back part opens: "Thursday 7pm". */
     val opensLabel: Words? get() = titles.firstOrNull { it.lockedFromId != null }.let { if (it != null) opens(it) else opens(opensDay) }
 
-    /** Whether it follows a channel at broadcast pace (its one title, the channel's dates its schedule). */
-    val followsBroadcast: Boolean get() = schedule?.isBroadcast == true
+    /**
+     * Whether the group follows [titleId] on its broadcast schedule. Years of it aren't out yet, so only the
+     * group's own card and page hold it to the dates: anywhere else its titles are free to watch.
+     */
+    fun followsBroadcast(titleId: String): Boolean = schedule?.broadcasts?.containsKey(titleId) == true
+
+    /** The titles the group's schedule asks about when they're played from [card] (a group's id), or from anywhere else. */
+    fun asksAbout(titleId: String, card: String?): Boolean = holds(titleId) && (card == id || !followsBroadcast(titleId))
 
     private fun opens(title: GroupTitle): Words? =
-        if (followsBroadcast) title.opensOn?.let { Words("", listOf(DayDate(it))) } else opens(title.opensDay ?: opensDay)
+        if (followsBroadcast(title.id)) title.opensOn?.let { Words("", listOf(DayDate(it))) } else opens(title.opensDay ?: opensDay)
 
     private fun opens(day: Int?): Words? = schedule?.let { s -> day?.let { words("partners_opens_at", Weekday(it), Clock(s.hour, s.minute)) } }
 
@@ -188,11 +196,19 @@ data class GroupSchedule(
     val sequential: Boolean = false,
     /** The titles' order when [sequential] (ids; the rest after, in the group's order). */
     val titleOrder: List<String> = emptyList(),
+    /**
+     * The titles followed on their broadcast schedule ([dev.nitrate.core.playlists.BroadcastSchedule]), each with the
+     * year that starts in: their parts open on their own days; the pace is for the group's other titles.
+     */
+    val broadcasts: Map<String, Int> = emptyMap(),
 ) {
-    val limits get() = cadence in PACED
+    /** Whether the pace holds anything back. */
+    val paced get() = cadence in PACED
 
-    /** The dates of the channel at broadcast pace the group follows: never picked, never changed. */
-    val isBroadcast get() = cadence == BROADCAST
+    val limits get() = paced || broadcasts.isNotEmpty()
+
+    /** With [titleId] on its broadcast schedule from [year]; null: at the group's pace again. */
+    fun broadcasting(titleId: String, year: Int?): GroupSchedule = copy(broadcasts = if (year == null) broadcasts - titleId else broadcasts + (titleId to year))
 
     /** [WEEKLY]'s days, the older single [day] when none are listed. */
     val days: List<Int> get() = weekdays.ifEmpty { listOf(day.coerceIn(0, 6)) }.sorted()
@@ -214,16 +230,16 @@ data class GroupSchedule(
         EVERY_FEW_DAYS -> words("partners_pace_every_days", everyDays.coerceIn(2, 7))
         WEEKLY -> if (everyWeeks >= 2) words("partners_pace_every_other_week") else words("partners_pace_weekly")
         MONTHLY -> words("partners_pace_monthly")
-        BROADCAST -> words("partners_pace_broadcast")
         else -> words("partners_pace_binge")
     }
 
     /**
      * "Binge", "Every 2 days, 7pm", "Thursdays 7pm", with ", together" when Together is on,
-     * ", locked" when playing ahead isn't allowed, and the Group Watch Session's time.
+     * "Broadcast schedule" where only that holds titles back (else ", broadcast schedules" after the pace), ", locked" when playing ahead isn't allowed, and the Group Watch Session's time.
      */
     val label: Words get() = listOfNotNull(
-        paceLabel,
+        if (!paced && broadcasts.isNotEmpty()) words("partners_pace_label_broadcast") else paceLabel,
+        words("partners_schedule_broadcast").takeIf { paced && broadcasts.isNotEmpty() },
         words("partners_schedule_together").takeIf { together },
         words("partners_schedule_locked").takeIf { locked && active },
         party?.let { words("partners_schedule_session", it.label) },
@@ -249,10 +265,9 @@ data class GroupSchedule(
                 }
             }
             MONTHLY -> words("partners_pace_label_monthly", monthDay.coerceIn(1, 28), clock)
-            BROADCAST -> words("partners_pace_label_broadcast")
             else -> words("partners_pace_label_binge")
         },
-        words("partners_pace_at_a_time", perRelease.coerceIn(1, 3)).takeIf { limits && perRelease > 1 },
+        words("partners_pace_at_a_time", perRelease.coerceIn(1, 3)).takeIf { paced && perRelease > 1 },
     ).joined(words("words_comma"))
 
     /**
@@ -260,10 +275,11 @@ data class GroupSchedule(
      * the pace, playing ahead, Together, the Group Watch Session's time. Empty when nothing's kept.
      */
     val termLines: List<Words> get() = buildList {
+        if (broadcasts.isNotEmpty()) add(words("partners_terms_broadcast"))
         if (limits) {
-            add(words("partners_terms_pace", paceLabel))
-            if (firstLocked) add(words("partners_terms_first_locked"))
-            if (sequential) add(words("partners_terms_sequential"))
+            if (paced) add(words("partners_terms_pace", paceLabel))
+            if (paced && firstLocked) add(words("partners_terms_first_locked"))
+            if (paced && sequential) add(words("partners_terms_sequential"))
             add(if (locked) words("partners_terms_ahead_no") else words("partners_terms_ahead_yes"))
         }
         if (together) add(if (locked) words("partners_terms_together_locked") else words("partners_terms_together_ask"))
@@ -350,10 +366,9 @@ data class GroupSchedule(
         const val DAILY = "daily"
         const val EVERY_FEW_DAYS = "days"
         const val MONTHLY = "monthly"
-        const val BROADCAST = "broadcast"
 
         /** Every pace that rations parts (the older every-2 and every-3 days included). */
-        val PACED = setOf(DAILY, DAYS2, DAYS3, EVERY_FEW_DAYS, WEEKLY, MONTHLY, BROADCAST)
+        val PACED = setOf(DAILY, DAYS2, DAYS3, EVERY_FEW_DAYS, WEEKLY, MONTHLY)
 
         /** The paces offered, in order (every 2 and 3 days are now Every few days). */
         val CADENCES = listOf(BINGE to words("partners_cadence_binge"), DAILY to words("partners_cadence_daily"), EVERY_FEW_DAYS to words("partners_cadence_every_few_days"), WEEKLY to words("partners_cadence_weekly"), MONTHLY to words("partners_cadence_monthly"))
@@ -378,9 +393,6 @@ data class GroupSchedule(
 
         /** What Separate and Sequential mean, and when a playlist is better. */
         val ORDER_NOTE = words("partners_order_note")
-
-        /** What following a channel's own dates means, in place of the pickers. */
-        val BROADCAST_NOTE = words("partners_broadcast_note")
 
         /** The days of the week, Sunday first (0), for the weekly pickers. */
         val DAYS = (0..6).map { Weekday(it) }
@@ -542,8 +554,8 @@ data class KeepUp(
      * ([mineIn] only; these groups don't hold the title and get no card for it).
      */
     val otherRecords: Map<String, Set<String>> = emptyMap(),
-    /** A channel at broadcast pace: its titles are its own only when watched on it, never when the same title is met elsewhere. */
-    val broadcast: Boolean = false,
+    /** The order each group watches the title in, where that isn't [order] (its broadcast schedule's: [GroupTitle.order]). */
+    val orders: Map<String, List<String>> = emptyMap(),
 ) {
     /** One film on its own (nothing to keep pace through, only who's seen it). */
     val single get() = order.size == 1
@@ -551,10 +563,16 @@ data class KeepUp(
     /** What the user has watched as far as group [groupId] goes: its own record; else (older servers, or no group) Jellyfin's watched state ([mine]). */
     fun mineIn(groupId: String?): Set<String> = groupId?.let { own[it] ?: otherRecords[it] } ?: mine
 
-    /** The first part (index in [order]) the user hasn't watched as far as group [groupId] goes; [order]'s size when all are. */
+    /** The title's parts in the order group [groupId] watches them (null: the title's own). */
+    fun orderIn(groupId: String?): List<String> = groupId?.let { orders[it] } ?: order
+
+    /** The part that's next as far as group [groupId] goes; null when all are watched. */
+    fun nextIn(groupId: String?): String? = mineIn(groupId).let { seen -> orderIn(groupId).firstOrNull { it !in seen } }
+
+    /** The first part (index in [orderIn]) the user hasn't watched as far as group [groupId] goes; [order]'s size when all are. */
     fun nextIndexIn(groupId: String?): Int {
         val seen = mineIn(groupId)
-        return order.indexOfFirst { it !in seen }.let { if (it < 0) order.size else it }
+        return orderIn(groupId).indexOfFirst { it !in seen }.let { if (it < 0) order.size else it }
     }
 
     companion object {
@@ -569,7 +587,8 @@ data class KeepUp(
             val ids = real.map { it.id }
             val (holding, others) = groups.filter { it.ownRecord != null }.partition { it.holds(seriesId) }
             fun records(list: List<WatchGroup>) = list.associate { g -> g.id to g.ownRecord!!.filter { it in ids }.toSet() }
-            return KeepUp(seriesId, ids, real.filter { it.user.played }.map { it.id }.toSet(), progress, noun, records(holding), records(others), broadcast = holding.any { it.followsBroadcast })
+            return KeepUp(seriesId, ids, real.filter { it.user.played }.map { it.id }.toSet(), progress, noun, records(holding), records(others),
+                orders = holding.mapNotNull { g -> g.titles.firstOrNull { it.id == seriesId }?.order?.let { g.id to it } }.toMap())
         }
     }
 }
@@ -685,10 +704,10 @@ object WatchPartners {
     fun standing(item: MediaItem, k: KeepUp, groupIds: Set<String>? = null): Standing? {
         val members = k.progress.filter { groupIds == null || it.groupId in groupIds }.distinctBy { it.userId }
         if (members.isEmpty()) return null
-        val index = k.order.withIndex().associate { it.value to it.index + 1 }
-        fun reach(watched: Set<String>) = watched.maxOfOrNull { index[it] ?: 0 } ?: 0
+        val index = members.map { it.groupId }.distinct().associateWith { g -> k.orderIn(g).withIndex().associate { it.value to it.index + 1 } }
+        fun reach(groupId: String, watched: Set<String>) = watched.maxOfOrNull { index.getValue(groupId)[it] ?: 0 } ?: 0
         // Each partner against the user's place in their group: its own record (older servers: Jellyfin's).
-        val deltas = members.map { it to reach(it.watched) - reach(k.mineIn(it.groupId)) }.sortedByDescending { it.second }
+        val deltas = members.map { it to reach(it.groupId, it.watched) - reach(it.groupId, k.mineIn(it.groupId)) }.sortedByDescending { it.second }
         val myMine = members.map { it.groupId }.distinct().singleOrNull()?.let(k::mineIn) ?: k.mine
         val ahead = deltas.any { it.second > 0 }
         val behind = deltas.any { it.second < 0 }
@@ -725,8 +744,8 @@ object WatchPartners {
     fun nextIn(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): List<WatchGroup> {
         val title = TogetherRow.titleOf(item, standings) ?: return emptyList()
         val k = standings[title] ?: return emptyList()
-        val at = k.order.indexOf(item.id).takeIf { it >= 0 } ?: return emptyList()
-        return info?.on(title).orEmpty().filter { k.nextIndexIn(it.id) == at }
+        if (item.id !in k.order) return emptyList()
+        return info?.on(title).orEmpty().filter { k.nextIn(it.id) == item.id }
     }
 
     /**
@@ -898,8 +917,7 @@ data class PartLock(val group: WatchGroup, val together: Boolean, val opens: Wor
             val title = TogetherRow.titleOf(item, standings) ?: return null
             val order = standings[title]?.order ?: return null
             item.watchGroupId?.let { id -> return of(item.id, order, info.groups.filter { it.id == id }, together = false) }
-            // A channel's group asks only of what's watched with it.
-            return of(item.id, order, info.on(title).filterNot { it.followsBroadcast })
+            return of(item.id, order, info.on(title).filter { it.asksAbout(title, card = null) })
         }
     }
 }
@@ -1056,13 +1074,11 @@ class WatchPartnersPlugin : PlaybackGuard {
         val info = runCatching { host.server.partners() }.getOrNull() ?: return GuardDecision.Allow
         val card = (origin as? PlayOrigin.GroupCard)?.groupId
         val mine = origin == PlayOrigin.ForMyself
-        fun held(g: WatchGroup) = g.schedule?.limits == true && g.titles.any { it.lockedFromId != null }
-        fun unseen(g: WatchGroup) = g.together && g.titles.any { it.togetherFromId != null }
+        fun held(g: WatchGroup) = g.schedule?.limits == true && g.titles.any { it.lockedFromId != null && g.asksAbout(it.id, card) }
+        fun unseen(g: WatchGroup) = g.together && g.titles.any { it.togetherFromId != null && g.asksAbout(it.id, card) }
         val asking = info.groups.filter { g ->
             when {
                 !held(g) && !unseen(g) -> false
-                // A channel is apart from its playlist and from everyone's own watching: only the group's own card asks.
-                g.followsBroadcast && card != g.id -> false
                 g.locked -> true
                 mine -> false
                 card != null -> g.id == card && held(g)
@@ -1078,7 +1094,7 @@ class WatchPartnersPlugin : PlaybackGuard {
             val order = WatchPartners.countable(items).map { it.id }
             if (item.id !in order) continue
             val room = roomOn(host, title)
-            val verdicts = asking.filter { it.holds(title) }.mapNotNull { g ->
+            val verdicts = asking.filter { it.asksAbout(title, card) }.mapNotNull { g ->
                 // With someone from the group, in a live session or the same room (or a session started for it): that's watching together.
                 val withThem = g.others.any { it.name.lowercase() in present || (room?.groupId == g.id && it.id in room.present) } ||
                     (session != null && liveFor.value[key(host, "live:${g.id}")] == session)

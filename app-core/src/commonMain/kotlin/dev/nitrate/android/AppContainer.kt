@@ -627,7 +627,7 @@ class AppContainer(
 
     /** What there is to flip through before [ask]'s title, or null: only what was watched, and nothing locked on this device. */
     suspend fun catchUp(ask: CatchUpAsk): dev.nitrate.core.recap.CatchUp? =
-        dev.nitrate.core.recap.CatchUps.before(server, ask.next, ask.playlistId?.let { playlists.entries(it) }) { !family.isLocked(it) }
+        dev.nitrate.core.recap.CatchUps.before(server, ask.next, ask.playlistId?.let { playlists.inOrder(it) }) { !family.isLocked(it) }
 
     /** The next one to play in a video playlist, when there's something before it to catch up on (its page's More). */
     fun canCatchUp(entries: List<MediaItem>, next: MediaItem?): Boolean =
@@ -951,12 +951,8 @@ class AppContainer(
     suspend fun togetherShows(query: String): List<dev.nitrate.core.model.MediaItem> = runCatching {
         // Titles locked on this device are already left out by the server's lists (`FamilyLock.shown`).
         if (query.isBlank()) server.recentlyWatched(20)
-        else channelsNamed(query) + server.findTitles(query, dev.nitrate.core.partners.TogetherRow.KINDS, 40)
+        else server.findTitles(query, dev.nitrate.core.partners.TogetherRow.KINDS, 40)
     }.getOrDefault(emptyList())
-
-    /** The channels at broadcast pace whose name matches [query], to follow as a group. */
-    private suspend fun channelsNamed(query: String): List<dev.nitrate.core.model.MediaItem> =
-        playlists.loadBroadcasts().values.filter { it.channel.name.contains(query.trim(), ignoreCase = true) }.mapNotNull { runCatching { server.getItem(it.id) }.getOrNull() }
 
     /**
      * The title picker's places to browse (core `partners/TitleBrowse`): from the library list kept on
@@ -1963,13 +1959,14 @@ class AppContainer(
         server.imageOverview(ask).also { lastImageOverview = ask to it }
 
     /** The Coming up page: what airs in the next weeks and what the user's watch groups have planned. */
-    suspend fun comingUp(): dev.nitrate.core.comingup.ComingUpPage = kotlinx.coroutines.coroutineScope {
-        val upcoming = async { server.comingUp(dev.nitrate.core.comingup.ComingUp.DAYS) }
+    suspend fun comingUp(from: Long = playlists.today(), days: Int = dev.nitrate.core.comingup.ComingUp.DAYS): dev.nitrate.core.comingup.ComingUpPage = kotlinx.coroutines.coroutineScope {
+        val upcoming = async { server.comingUp(days, from) }
+        val schedules = async { runCatching { playlists.comingRound(from, days) }.getOrDefault(emptyList()) }
         val groups = partners.value?.groups.orEmpty()
         // Through the usual lists, so a title locked on this device is never named here.
         val ids = groups.flatMap { g -> g.titles.map { it.id } }.distinct()
         val titles = (if (ids.isEmpty()) emptyList() else runCatching { server.cardsFor(ids) }.getOrDefault(emptyList())).associateBy { it.id }
-        dev.nitrate.core.comingup.ComingUpPage(upcoming.await(), dev.nitrate.core.comingup.ComingUp.shownGroups(groups, titles.keys), titles)
+        dev.nitrate.core.comingup.ComingUpPage(upcoming.await(), dev.nitrate.core.comingup.ComingUp.shownGroups(groups, titles.keys), titles, schedules.await())
     }
 
     /** The last Server stats, kept while the app runs (admins; Companion feature `serverstats`). */

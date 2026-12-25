@@ -107,7 +107,7 @@ object Keeping {
      * user's place in the group, never their own Watched marks.
      */
     fun groupNext(k: dev.nitrate.core.partners.KeepUp, groupId: String, count: Int): List<String> =
-        k.order.drop(k.nextIndexIn(groupId)).take(count)
+        k.orderIn(groupId).drop(k.nextIndexIn(groupId)).take(count)
 
     /** A part's size at [quality]: its download's when there is one, else an estimate. */
     fun estimate(item: MediaItem, quality: DownloadQuality, hevc: Boolean): Long {

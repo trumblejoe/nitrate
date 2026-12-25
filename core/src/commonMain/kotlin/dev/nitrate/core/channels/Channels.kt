@@ -74,11 +74,7 @@ data class HouseChannel(
     val blocks: List<ChannelBlock> = emptyList(),
     val everyone: Boolean = true,
     val users: List<String> = emptyList(),
-    /** The year a channel at broadcast pace starts in ([BroadcastChannel]); null: an ordinary one, on the air round the clock. */
-    val startYear: Int? = null,
-) {
-    val isBroadcast get() = startYear != null
-}
+)
 
 /** A program on a channel. [available]: this viewer may watch it (else it's skipped when tuning in). */
 data class ChannelProgram(
@@ -171,18 +167,14 @@ object Channels {
     /** What's wrong with [channel] before saving, or null. */
     fun problem(channel: HouseChannel): Words? = when {
         channel.name.isBlank() -> words("channel_problem_name")
-        channel.isBroadcast && channel.sources.singleOrNull()?.kind !in BROADCAST_SOURCES -> words("channel_problem_broadcast_source")
         channel.sources.isEmpty() && channel.blocks.all { it.sources.isEmpty() } -> words("channel_problem_sources")
         channel.blocks.any { it.days.isEmpty() } -> words("channel_problem_days")
         !channel.everyone && channel.users.isEmpty() -> words("channel_problem_who")
         else -> null
     }
 
-    /** What a channel at broadcast pace can follow: one playlist or one show. */
-    val BROADCAST_SOURCES = setOf(SourceKind.PLAYLIST, SourceKind.SERIES)
-
-    /** The groups to watch an ordinary channel live with (one following a broadcast channel is only for that). */
-    fun groupsToTuneInWith(groups: List<dev.nitrate.core.partners.WatchGroup>) = groups.filter { !it.followsBroadcast && it.others.isNotEmpty() }
+    /** The groups to watch a channel live with. */
+    fun groupsToTuneInWith(groups: List<dev.nitrate.core.partners.WatchGroup>) = groups.filter { it.others.isNotEmpty() }
 
     /** The next free channel number. */
     fun nextNumber(channels: List<HouseChannel>) = (channels.maxOfOrNull { it.number } ?: 0) + 1

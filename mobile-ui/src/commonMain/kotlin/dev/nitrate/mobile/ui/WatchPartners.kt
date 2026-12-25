@@ -374,23 +374,25 @@ fun PlayAheadPicker(schedule: dev.nitrate.core.partners.GroupSchedule, onChange:
  * other week) or Monthly (a day of the month); the time new parts open (any hour, in 15-minute
  * steps), how many each release opens, whether the first part waits for the first release, and with
  * several [titles] Separate or Sequential (in an order set here).
+ * Then the titles followed on their broadcast schedule instead, each from its own year.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PacePicker(schedule: dev.nitrate.core.partners.GroupSchedule, titles: List<dev.nitrate.core.partners.GroupTitle> = emptyList(), onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
+    PaceChoices(schedule, titles, onChange)
+    BroadcastPicker(schedule, titles, onChange)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PaceChoices(schedule: dev.nitrate.core.partners.GroupSchedule, titles: List<dev.nitrate.core.partners.GroupTitle>, onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
     val g = dev.nitrate.core.partners.GroupSchedule
     @Composable fun label(text: String) = Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
     label(stringResource(Res.string.watch_partners_release_schedule))
-    // A channel at broadcast pace has its own dates: the one choice, already made.
-    if (schedule.isBroadcast) {
-        Text(schedule.paceLabel.text(), style = MaterialTheme.typography.titleMedium)
-        Text(g.BROADCAST_NOTE.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        return
-    }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         g.CADENCES.forEach { (id, name) -> FilterChip(g.pickerCadence(schedule.cadence) == id, { onChange(schedule.picked(id)) }, label = { Text(name.text()) }) }
     }
-    if (!schedule.limits) return
+    if (!schedule.paced) return
     when (g.pickerCadence(schedule.cadence)) {
         g.EVERY_FEW_DAYS -> {
             val every = when (schedule.cadence) { g.DAYS2 -> 2; g.DAYS3 -> 3; else -> schedule.everyDays }
@@ -1075,7 +1077,6 @@ fun AddTitlesPage(actions: AppActions, group: dev.nitrate.core.partners.WatchGro
             TitlePicker(actions, { id -> picked.any { it.id == id } || group.holds(id) }, picked.map { it.name }) { s ->
                 if (!group.holds(s.id)) picked = if (picked.any { it.id == s.id }) picked.filter { it.id != s.id } else picked + s
             }
-            if (picked.any { it.isBroadcast }) Text(dev.nitrate.core.channels.BroadcastWords.ownGroup.text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {

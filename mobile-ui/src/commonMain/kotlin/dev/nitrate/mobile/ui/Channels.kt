@@ -77,8 +77,6 @@ import dev.nitrate.mobile.ui.res.channels_empty
 import dev.nitrate.mobile.ui.res.channels_everyone
 import dev.nitrate.mobile.ui.res.channels_find
 import dev.nitrate.mobile.ui.res.channels_keep_it
-import dev.nitrate.mobile.ui.res.channels_kind_broadcast
-import dev.nitrate.mobile.ui.res.channels_kind_ordinary
 import dev.nitrate.mobile.ui.res.channels_libraries_playlists
 import dev.nitrate.mobile.ui.res.channels_lineup_empty
 import dev.nitrate.mobile.ui.res.channels_load_failed
@@ -99,7 +97,6 @@ import dev.nitrate.mobile.ui.res.channels_save
 import dev.nitrate.mobile.ui.res.channels_save_failed
 import dev.nitrate.mobile.ui.res.channels_save_start_over
 import dev.nitrate.mobile.ui.res.channels_saving
-import dev.nitrate.mobile.ui.res.channels_section_follows
 import dev.nitrate.mobile.ui.res.channels_section_lineup
 import dev.nitrate.mobile.ui.res.channels_section_slots
 import dev.nitrate.mobile.ui.res.channels_section_start
@@ -127,8 +124,7 @@ private val ALIGN_CHOICES = listOf(0 to Res.string.channels_align_back_to_back, 
  * The household's channels on the phone: each channel with what's on and what's next. Tune in
  * plays what's on from its beginning, then the channel in order; a later program can be watched
  * from there on. With a watch group chosen in the page's pill (Individual / Will), Tune in joins
- * the channel live with them, where it has got to, in a Group Watch Session. A channel at broadcast pace opens its page instead: everyone has their own place in it.
- * Admins can make and change channels.
+ * the channel live with them, where it has got to, in a Group Watch Session. Admins can make and change channels.
  */
 @Composable
 fun ChannelsScreen(actions: AppActions) {
@@ -142,14 +138,12 @@ fun ChannelsScreen(actions: AppActions) {
         vm.shown()
         onPauseOrDispose {}
     }
-    val reader = dev.nitrate.android.playlists.followPauses(actions.container.playlists)
     val groups = actions.container.partners.collectAsStateWithLifecycle().value?.groups.orEmpty()
     var viewing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val company = Channels.groupsToTuneInWith(groups).takeIf { state.withGroups }.orEmpty()
     val with = company.firstOrNull { it.id == viewing }
     fun tuneIn(g: ChannelGuide) {
         when {
-            g.channel.isBroadcast -> actions.nav.navigate(PlaylistRoute(g.channel.id))
             with != null -> scope.launch { vm.say(actions.container.groupSessions.tuneIn(with.id, g.channel.id)) }
             else -> scope.launch { vm.tune(g.channel)?.let(actions::playQueue) }
         }
@@ -179,7 +173,7 @@ fun ChannelsScreen(actions: AppActions) {
                 )
             }
             else -> items(guides, key = { it.channel.id }) { g ->
-                ChannelCard(g, state.nowMs, admin, onTune = { tuneIn(g) }, onEdit = { actions.nav.navigate(ChannelEditorRoute(g.channel.id)) }, offAir = reader.channelLine(g.channel.id)?.text(), onProgram = { if (g.channel.isBroadcast) tuneIn(g) else chosen = g to it })
+                ChannelCard(g, state.nowMs, admin, onTune = { tuneIn(g) }, onEdit = { actions.nav.navigate(ChannelEditorRoute(g.channel.id)) }, onProgram = { chosen = g to it })
             }
         }
         item { Spacer(Modifier.padding(bottom = NavBarClearance)) }
@@ -207,7 +201,7 @@ fun ChannelsScreen(actions: AppActions) {
 }
 
 @Composable
-private fun ChannelCard(g: ChannelGuide, nowMs: Long, admin: Boolean, onTune: () -> Unit, onEdit: () -> Unit, offAir: String?, onProgram: (ChannelProgram) -> Unit) {
+private fun ChannelCard(g: ChannelGuide, nowMs: Long, admin: Boolean, onTune: () -> Unit, onEdit: () -> Unit, onProgram: (ChannelProgram) -> Unit) {
     val now = Channels.onNow(g.programs, nowMs)
     val later = g.programs.filter { it.startMs > (now?.startMs ?: nowMs) }.take(4)
     Card(
@@ -220,8 +214,7 @@ private fun ChannelCard(g: ChannelGuide, nowMs: Long, admin: Boolean, onTune: ()
                 Text(g.channel.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 if (admin) TextButton(onClick = onEdit) { Text(stringResource(Res.string.channels_edit)) }
             }
-            // Nothing in the next hours: a channel at broadcast pace says when its next title comes round.
-            if (now == null) Text(offAir ?: stringResource(Res.string.channels_off_air), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (now == null) Text(stringResource(Res.string.channels_off_air), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else {
                 val on = now.isOn(nowMs)
                 Text(if (on) stringResource(Res.string.channels_now, now.shownTitle.text()) else stringResource(Res.string.channels_next, clock(now.startMs), now.shownTitle.text()), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -242,7 +235,7 @@ private fun ChannelCard(g: ChannelGuide, nowMs: Long, admin: Boolean, onTune: ()
     }
 }
 
-/** Makes or changes a channel (admins). A new one can follow a playlist or show at broadcast pace instead: just that and its start year. */
+/** Makes or changes a channel (admins). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
@@ -265,13 +258,11 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
         busy = true
         error = null
         scope.launch {
-            runCatching { server.saveChannel(c, startOver).also { actions.container.playlists.channelsChanged(it.id) } }.onSuccess { actions.nav.popBackStack() }.onFailure { error = it.said() ?: getString(Res.string.channels_save_failed) }
+            runCatching { server.saveChannel(c, startOver) }.onSuccess { actions.nav.popBackStack() }.onFailure { error = it.said() ?: getString(Res.string.channels_save_failed) }
             busy = false
         }
     }
     val c = channel
-    val companion by actions.container.companion.collectAsStateWithLifecycle()
-    val broadcasts = companion?.features?.contains(dev.nitrate.core.channels.BroadcastChannel.FEATURE) == true
     val newSlotName = stringResource(Res.string.channels_new_slot_name)
     Column(Modifier.fillMaxSize().fadingScroll().padding(horizontal = ScreenPadding, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(if (channelId == null) stringResource(Res.string.channels_new) else stringResource(Res.string.channels_edit_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -286,18 +277,8 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
             Text(stringResource(Res.string.channels_number, c.number), style = MaterialTheme.typography.titleMedium)
             OutlinedButton(onClick = { channel = c.copy(number = c.number + 1) }) { Text("+") }
         }
-        // What kind it is, chosen as it's made.
-        if (channelId == null && broadcasts) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(!c.isBroadcast, { channel = c.copy(startYear = null) }, label = { Text(stringResource(Res.string.channels_kind_ordinary)) })
-            FilterChip(c.isBroadcast, {
-                val year = dev.nitrate.core.effects.Day.fromEpochDay(actions.container.playlists.today()).year
-                if (!c.isBroadcast) channel = c.copy(startYear = year, blocks = emptyList(), sources = c.sources.filter { it.kind in Channels.BROADCAST_SOURCES }.take(1))
-            }, label = { Text(stringResource(Res.string.channels_kind_broadcast)) })
-        }
-        SectionTitle(stringResource(if (c.isBroadcast) Res.string.channels_section_follows else Res.string.channels_section_lineup))
-        Lineup(server, c.sources, one = c.isBroadcast) { s -> channel = c.copy(sources = if (c.isBroadcast) s.takeLast(1) else s) }
-        c.startYear?.let { y -> StartYear(actions.container, c.sources.singleOrNull(), y, { channel = c.copy(startYear = it) }, {}, fresh = channelId == null) }
-        if (!c.isBroadcast) {
+        SectionTitle(stringResource(Res.string.channels_section_lineup))
+        Lineup(server, c.sources) { channel = c.copy(sources = it) }
         SectionTitle(stringResource(Res.string.channels_section_turns))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { ChannelMix.entries.forEach { m -> FilterChip(c.mix == m, { channel = c.copy(mix = m) }, label = { Text(m.label.text()) }) } }
         SectionTitle(stringResource(Res.string.channels_section_start))
@@ -317,7 +298,6 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
             channel = c.copy(blocks = c.blocks + ChannelBlock(newSlotName, listOf(6), 8 * 60, 10 * 60, emptyList()))
             editingBlock = c.blocks.size
         }) { Text(stringResource(Res.string.channels_add_slot)) }
-        }
         SectionTitle(stringResource(Res.string.channels_section_who))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(c.everyone, { channel = c.copy(everyone = !c.everyone) }, label = { Text(stringResource(Res.string.channels_everyone)) })
@@ -328,7 +308,7 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
         }
         Button(onClick = { save(false) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) stringResource(Res.string.channels_saving) else stringResource(Res.string.channels_save)) }
         if (channelId != null) {
-            if (!c.isBroadcast) OutlinedButton(onClick = { save(true) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.channels_save_start_over)) }
+            OutlinedButton(onClick = { save(true) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.channels_save_start_over)) }
             TextButton(onClick = { confirmDelete = true }) { Text(stringResource(Res.string.channels_delete_channel), color = MaterialTheme.colorScheme.error) }
         }
         Spacer(Modifier.padding(bottom = 24.dp))
@@ -344,7 +324,7 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
         confirmButton = {
             TextButton(onClick = {
                 confirmDelete = false
-                scope.launch { runCatching { server.deleteChannel(c.id); actions.container.playlists.channelsChanged(c.id) }.onSuccess { actions.nav.popBackStack() }.onFailure { error = it.said() } }
+                scope.launch { runCatching { server.deleteChannel(c.id) }.onSuccess { actions.nav.popBackStack() }.onFailure { error = it.said() } }
             }) { Text(stringResource(Res.string.channels_delete)) }
         },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(Res.string.channels_keep_it)) } },
@@ -392,7 +372,7 @@ private fun TimeStepper(label: String, minute: Int, onChange: (Int) -> Unit) {
 /** A lineup: entries with move, shuffle and remove; find things to add, or pick a library or playlist. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Lineup(server: MediaServer, sources: List<ChannelSource>, one: Boolean = false, onChange: (List<ChannelSource>) -> Unit) {
+private fun Lineup(server: MediaServer, sources: List<ChannelSource>, onChange: (List<ChannelSource>) -> Unit) {
     var query by remember { mutableStateOf("") }
     var found by remember { mutableStateOf(emptyList<MediaItem>()) }
     val more by produceState(emptyList<MediaItem>()) {
@@ -411,11 +391,11 @@ private fun Lineup(server: MediaServer, sources: List<ChannelSource>, one: Boole
                     Text(s.kind.label.text(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // Compact: the title keeps the room. Shuffle is a state (chosen or not), the rest one-tap icons.
-                if (!one) androidx.compose.material3.FilterChip(s.shuffle, { onChange(sources.mapIndexed { j, x -> if (j == i) x.copy(shuffle = !x.shuffle) else x }) }, label = { Text(stringResource(Res.string.channels_shuffle)) })
-                if (!one) androidx.compose.material3.IconButton(onClick = { onChange(Channels.move(sources, i, -1)) }, enabled = i > 0, modifier = Modifier.size(40.dp)) {
+                androidx.compose.material3.FilterChip(s.shuffle, { onChange(sources.mapIndexed { j, x -> if (j == i) x.copy(shuffle = !x.shuffle) else x }) }, label = { Text(stringResource(Res.string.channels_shuffle)) })
+                androidx.compose.material3.IconButton(onClick = { onChange(Channels.move(sources, i, -1)) }, enabled = i > 0, modifier = Modifier.size(40.dp)) {
                     androidx.compose.material3.Icon(Icons.Default.KeyboardArrowUp, stringResource(Res.string.channels_move_up, s.name))
                 }
-                if (!one) androidx.compose.material3.IconButton(onClick = { onChange(Channels.move(sources, i, 1)) }, enabled = i < sources.lastIndex, modifier = Modifier.size(40.dp)) {
+                androidx.compose.material3.IconButton(onClick = { onChange(Channels.move(sources, i, 1)) }, enabled = i < sources.lastIndex, modifier = Modifier.size(40.dp)) {
                     androidx.compose.material3.Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.channels_move_down, s.name))
                 }
                 androidx.compose.material3.IconButton(onClick = { onChange(sources.filterIndexed { j, _ -> j != i }) }, modifier = Modifier.size(40.dp)) {
@@ -425,12 +405,12 @@ private fun Lineup(server: MediaServer, sources: List<ChannelSource>, one: Boole
         }
         OutlinedTextField(query, { query = it }, label = { Text(stringResource(Res.string.channels_find)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         if (found.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            found.filter { !one || dev.nitrate.core.channels.SourceKind.forItem(it) in Channels.BROADCAST_SOURCES }.forEach { item -> FilterChip(sources.any { it.id == item.id }, { onChange(Channels.add(sources, item)) }, label = { Text(item.name + (item.productionYear?.let { " ($it)" } ?: "")) }) }
+            found.forEach { item -> FilterChip(sources.any { it.id == item.id }, { onChange(Channels.add(sources, item)) }, label = { Text(item.name + (item.productionYear?.let { " ($it)" } ?: "")) }) }
         }
         if (more.isNotEmpty()) {
             Text(stringResource(Res.string.channels_libraries_playlists), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                more.filter { !one || dev.nitrate.core.channels.SourceKind.forItem(it) in Channels.BROADCAST_SOURCES }.forEach { item -> FilterChip(sources.any { it.id == item.id }, { onChange(Channels.add(sources, item)) }, label = { Text(item.name) }) }
+                more.forEach { item -> FilterChip(sources.any { it.id == item.id }, { onChange(Channels.add(sources, item)) }, label = { Text(item.name) }) }
             }
         }
     }

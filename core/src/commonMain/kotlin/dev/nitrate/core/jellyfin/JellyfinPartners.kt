@@ -27,8 +27,9 @@ import kotlin.time.Instant
     val cadence: String = "binge", val day: Int = 4, val hour: Int = 19, val minute: Int = 0, val softLock: Boolean = false, val timeZone: String = "",
     val together: Boolean = false, val party: PartyTimeDto? = null, val locked: Boolean = false,
     val weekdays: List<Int> = emptyList(), val everyWeeks: Int = 1, val everyDays: Int = 2, val monthDay: Int = 1, val perRelease: Int = 1,
-    val firstLocked: Boolean = false, val sequential: Boolean = false, val titleOrder: List<String> = emptyList(),
+    val firstLocked: Boolean = false, val sequential: Boolean = false, val titleOrder: List<String> = emptyList(), val broadcasts: List<BroadcastStartDto> = emptyList(),
 )
+@Serializable internal data class BroadcastStartDto(val titleId: String, val year: Int)
 @Serializable internal data class ChangeDto(val id: String, val fromName: String = "", val proposed: ScheduleDto = ScheduleDto(), val yes: List<String> = emptyList(), val no: List<String> = emptyList(), val voted: Boolean = false, val at: String? = null)
 @Serializable internal data class GroupDto(
     val id: String, val seriesId: String, val seriesName: String = "", val others: List<PeopleDto> = emptyList(), val since: String? = null,
@@ -44,7 +45,7 @@ import kotlin.time.Instant
 @Serializable internal data class GroupBreakDto(val afterId: String, val passed: Boolean)
 @Serializable internal data class ResumeDto(val itemId: String, val positionMs: Long = 0, val at: String? = null)
 @Serializable internal data class ResumePutDto(val itemId: String, val positionMs: Long)
-@Serializable internal data class TitleDto(val id: String, val name: String = "", val lockedFromId: String? = null, val opensAt: String? = null, val opensDay: Int? = null, val togetherFromId: String? = null, val reach: List<ReachDto> = emptyList(), val opensOn: Long? = null)
+@Serializable internal data class TitleDto(val id: String, val name: String = "", val lockedFromId: String? = null, val opensAt: String? = null, val opensDay: Int? = null, val togetherFromId: String? = null, val reach: List<ReachDto> = emptyList(), val opensOn: Long? = null, val order: List<String>? = null)
 
 @Serializable internal data class ReachDto(val name: String = "", val parts: Int = 0, val of: Int = 0)
 @Serializable internal data class TitleRefDto(val id: String, val name: String = "")
@@ -227,7 +228,7 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
         finished = finished.associate { normalizeId(it.itemId) to dev.nitrate.core.partners.GroupFinish(it.at?.let(::ms), it.waiting) },
         breaksPassed = breaksPassed.map(::normalizeId).toSet(),
         titleList = titles.orEmpty().map {
-            dev.nitrate.core.partners.GroupTitle(normalizeId(it.id), it.name, it.lockedFromId?.let(::normalizeId), it.opensAt?.let(::ms), it.opensDay, it.togetherFromId?.let(::normalizeId), it.reach.map { r -> dev.nitrate.core.partners.MemberReach(r.name, r.parts, r.of) }, it.opensOn)
+            dev.nitrate.core.partners.GroupTitle(normalizeId(it.id), it.name, it.lockedFromId?.let(::normalizeId), it.opensAt?.let(::ms), it.opensDay, it.togetherFromId?.let(::normalizeId), it.reach.map { r -> dev.nitrate.core.partners.MemberReach(r.name, r.parts, r.of) }, it.opensOn, it.order?.map(::normalizeId))
         },
     )
 
@@ -241,7 +242,7 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
         ScheduleDto(
             cadence, day, hour, minute, softLock, together = together, party = party?.let { PartyTimeDto(it.days, it.hour, it.minute) }, locked = locked,
             weekdays = weekdays, everyWeeks = everyWeeks, everyDays = everyDays, monthDay = monthDay, perRelease = perRelease,
-            firstLocked = firstLocked, sequential = sequential, titleOrder = titleOrder,
+            firstLocked = firstLocked, sequential = sequential, titleOrder = titleOrder, broadcasts = broadcasts.map { BroadcastStartDto(it.key, it.value) },
         )
 
     // ---- Group Watch Sessions (Companion feature `party`; "party" in the API) ----

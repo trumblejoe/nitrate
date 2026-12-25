@@ -13,7 +13,14 @@ namespace Nitrate.Companion.Api;
 /// <param name="Resume">Where each started entry left off, ms.</param>
 /// <param name="LastId">The entry last played from it.</param>
 /// <param name="LastAtMs">When, epoch ms.</param>
-public record PlaylistRecordPut(IReadOnlyList<Guid>? Watched, Dictionary<Guid, long>? Resume, Guid? LastId, long LastAtMs);
+/// <param name="StartYear">The year its broadcast schedule starts in for them (null: their own pace).</param>
+public record PlaylistRecordPut(IReadOnlyList<Guid>? Watched, Dictionary<Guid, long>? Resume, Guid? LastId, long LastAtMs, int? StartYear = null);
+
+/// <summary>A title on a broadcast schedule; days are counted from 1 January 1970.</summary>
+public record BroadcastPartOut(Guid Id, int Day, int? Aired);
+
+/// <summary>The broadcast schedule of a playlist or show from a start year on: whether it has one to follow, and what the caller can watch of it in the order it comes round.</summary>
+public record BroadcastOut(bool Suits, IReadOnlyList<BroadcastPartOut> Parts);
 
 /// <summary>A playback that's a sitting of a playlist, said as it starts.</summary>
 /// <param name="ItemId">What's playing.</param>
@@ -34,19 +41,21 @@ public class PlaylistsController : ControllerBase
     private const string UserIdClaim = "Jellyfin-UserId";
     private readonly PlaylistRecordBook _book;
     private readonly PlaylistSittings _sittings;
+    private readonly BroadcastSchedules _broadcasts;
     private readonly IUserManager _users;
     private readonly Nitrate.Companion.Watched.WatchedQueue _watched;
     private readonly TimeProvider _time;
     private readonly Nitrate.Companion.Changes.ChangeCounters _changes;
 
     /// <summary>Initializes a new instance of the <see cref="PlaylistsController"/> class.</summary>
-    public PlaylistsController(PlaylistRecordBook book, PlaylistSittings sittings, IUserManager users, Nitrate.Companion.Watched.WatchedQueue watched, TimeProvider time, Nitrate.Companion.Changes.ChangeCounters changes)
+    public PlaylistsController(PlaylistRecordBook book, PlaylistSittings sittings, BroadcastSchedules broadcasts, IUserManager users, Nitrate.Companion.Watched.WatchedQueue watched, TimeProvider time, Nitrate.Companion.Changes.ChangeCounters changes)
     {
         _changes = changes;
         _watched = watched;
         _time = time;
         _book = book;
         _sittings = sittings;
+        _broadcasts = broadcasts;
         _users = users;
     }
 
@@ -74,7 +83,7 @@ public class PlaylistsController : ControllerBase
 
         try
         {
-            var kept = _book.Put(me, new PlaylistRecord(id, body.Watched ?? Array.Empty<Guid>(), body.Resume ?? new Dictionary<Guid, long>(), body.LastId, body.LastAtMs));
+            var kept = _book.Put(me, new PlaylistRecord(id, body.Watched ?? Array.Empty<Guid>(), body.Resume ?? new Dictionary<Guid, long>(), body.LastId, body.LastAtMs, body.StartYear));
 
             // Jellyfin's own watch state didn't change, but "Continue your playlists" has to be made again, on every device.
             _changes.WatchChanged(me);
@@ -85,6 +94,21 @@ public class PlaylistsController : ControllerBase
             return BadRequest(Said.It("request_not_valid", "The request is not valid: " + e.Message, e.Message).Body);
         }
     }
+
+    /// <summary>The broadcast schedule of a playlist, collection or show as the caller can watch it, starting in <paramref name="year"/>.</summary>
+    [HttpGet("{id}/Broadcast")]
+    public ActionResult<BroadcastOut> Broadcast([FromRoute] Guid id, [FromQuery] int year)
+    {
+        if (Me() is not { } me)
+        {
+            return Unauthorized();
+        }
+
+        var parts = _broadcasts.Parts(id, Math.Clamp(year, BroadcastSchedules.FirstYear, BroadcastSchedules.LastYear), me);
+        return new BroadcastOut(parts.Count > 0 && _broadcasts.Suits(id), parts.Select(p => new BroadcastPartOut(p.Id, Epoch(p.Day), p.Aired is { } a ? Epoch(a) : null)).ToList());
+    }
+
+    private static int Epoch(DateOnly day) => day.DayNumber - new DateOnly(1970, 1, 1).DayNumber;
 
     /// <summary>
     /// A playback the caller is watching as a sitting of a playlist (said as it starts): when it stops, the

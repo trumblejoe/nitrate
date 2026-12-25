@@ -550,9 +550,6 @@
     <string name="channel_editor_delete">Delete</string>
     <string name="channel_editor_name">Channel name</string>
     <string name="channel_editor_number">Channel %1$d</string>
-    <string name="channel_editor_kind_ordinary">Always on</string>
-    <string name="channel_editor_kind_broadcast">At broadcast pace</string>
-    <string name="channel_editor_follows">Playlist or show to follow</string>
     <string name="channel_editor_lineup">Lineup</string>
     <string name="channel_editor_taking_turns">Taking turns</string>
     <string name="channel_editor_programs_start">Programmes start</string>

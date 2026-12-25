@@ -14,7 +14,8 @@ namespace Nitrate.Companion.Playlists;
 /// <param name="Resume">Where each started entry left off, ms (an entry watched to the end has none).</param>
 /// <param name="LastId">The entry last played from it.</param>
 /// <param name="LastAtMs">When, epoch ms.</param>
-public record PlaylistRecord(Guid PlaylistId, IReadOnlyList<Guid> Watched, IReadOnlyDictionary<Guid, long> Resume, Guid? LastId, long LastAtMs)
+/// <param name="StartYear">The year its broadcast schedule starts in for them (<see cref="BroadcastSchedules"/>); null: watched at their own pace.</param>
+public record PlaylistRecord(Guid PlaylistId, IReadOnlyList<Guid> Watched, IReadOnlyDictionary<Guid, long> Resume, Guid? LastId, long LastAtMs, int? StartYear = null)
 {
     /// <summary>A playlist nothing was watched in yet.</summary>
     public static PlaylistRecord Empty(Guid playlistId) => new(playlistId, Array.Empty<Guid>(), new Dictionary<Guid, long>(), null, 0);
@@ -52,7 +53,7 @@ public static class PlaylistRules
             resume[itemId] = positionMs;
         }
 
-        return new PlaylistRecord(record.PlaylistId, watched, resume, itemId, atMs);
+        return record with { Watched = watched, Resume = resume, LastId = itemId, LastAtMs = atMs };
     }
 }
 
@@ -92,6 +93,11 @@ public class PlaylistRecordBook
         if (record.Watched.Count + record.Resume.Count > MaxEntries)
         {
             throw new ArgumentException("Too many entries");
+        }
+
+        if (record.StartYear is < BroadcastSchedules.FirstYear or > BroadcastSchedules.LastYear)
+        {
+            throw new ArgumentException("Not a start year");
         }
 
         lock (_lock)

@@ -24,11 +24,6 @@ public class SessionChannels : ISessionChannels
         try
         {
             var c = _channels.Get(channel, user, _admin(user));
-            if (c.StartYear is not null)
-            {
-                throw new PartnerException(PartnerError.Invalid, Said.It("partner_channel_has_group", "A channel at broadcast pace is followed with a watch group of its own."));
-            }
-
             return new SessionChannel(c.Id, c.Name, _channels.Tune(channel, user, _admin(user), Count).Select(p => new SessionProgram(p.ItemId, p.Title, p.Start, p.End)).ToList());
         }
         catch (ChannelException e)

@@ -354,8 +354,8 @@ interface MediaServer {
     /** A show's next episode still to air (the earliest unaired one the server knows of), for its page's airing line. */
     suspend fun nextAiring(seriesId: String): MediaItem? = null
 
-    /** The episodes airing today and in the [days] - 1 days after it, as far as the server knows of them, and whether the user follows each show. */
-    suspend fun comingUp(days: Int): List<dev.nitrate.core.comingup.UpcomingEpisode> = emptyList()
+    /** The episodes airing on [from] (days since 1 January 1970; null: today) and in the [days] - 1 days after it, as far as the server knows of them, and whether the user follows each show. */
+    suspend fun comingUp(days: Int, from: Long? = null): List<dev.nitrate.core.comingup.UpcomingEpisode> = emptyList()
 
     /**
      * Who is in each of a show's episodes (episode id → its people), for "Cast so far" with spoilers
@@ -1237,14 +1237,10 @@ interface MediaServer {
     suspend fun deleteChannel(channelId: String): Unit = unsupported()
 
     /**
-     * The channels at broadcast pace this user can watch, each with its titles' days (Companion feature
-     * [dev.nitrate.core.channels.BroadcastChannel.FEATURE]; none without it). [getItem] and [playlistItems]
-     * answer for a channel's id as for a playlist's: its titles in the order they come round.
+     * The broadcast schedule of [titleId] (a playlist, collection or show) starting in [startYear], as far
+     * as the user can watch it (Companion feature [dev.nitrate.core.playlists.BroadcastSchedule.FEATURE]; null without it).
      */
-    suspend fun broadcastChannels(): List<dev.nitrate.core.channels.BroadcastChannel> = emptyList()
-
-    /** What [source] would be at broadcast pace from [year] (admins, making a channel). */
-    suspend fun broadcastPreview(source: dev.nitrate.core.channels.ChannelSource, year: Int): dev.nitrate.core.channels.BroadcastPreview = unsupported()
+    suspend fun broadcastSchedule(titleId: String, startYear: Int): dev.nitrate.core.playlists.BroadcastSchedule? = null
 
     /**
      * Chat messages in a watch-together group after [after] (-1: the recent ones), waiting up to

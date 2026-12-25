@@ -100,8 +100,8 @@ class GroupPage(private val container: AppContainer, private val groupId: String
         val parts = runCatching {
             when {
                 item?.kind == ItemKind.SERIES -> server.allEpisodes(id)
-                item?.kind == ItemKind.PLAYLIST -> server.playlistItems(id)
-                keepUp != null && keepUp.order.isNotEmpty() -> server.cardsFor(keepUp.order)
+                item?.kind == ItemKind.PLAYLIST && group.titles.none { it.id == id && it.order != null } -> server.playlistItems(id)
+                keepUp != null && keepUp.order.isNotEmpty() -> server.cardsFor(keepUp.orderIn(group.id))
                 else -> listOfNotNull(item)
             }
         }.getOrDefault(listOfNotNull(item))
