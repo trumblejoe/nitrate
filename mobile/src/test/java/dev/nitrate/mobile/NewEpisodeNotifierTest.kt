@@ -83,6 +83,43 @@ class NewEpisodeNotifierTest {
     }
 
     @Test
+    fun `an administrator hears once of a device waiting and of one that signed itself back in`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        shadowOf(context as Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val system = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        system.cancelAll()
+        val manager = shadowOf(system)
+        val now = System.currentTimeMillis()
+        val waiting = dev.nitrate.core.account.TrustedDevice("u3", "mom", "tv-9", "Family room TV", "Nitrate TV", auto = false, canAuto = true, askedAtMs = now - 60_000)
+        val back = waiting.copy(deviceId = "tv-2", deviceName = "Bedroom TV", auto = true, askedAtMs = null, returnedAtMs = now - 60_000, returnedAlone = true, returns = 1)
+        val server = FakeServer().apply {
+            companionFeatures += dev.nitrate.core.account.TrustedDevice.FEATURE
+            partnerInfo = dev.nitrate.core.partners.PartnersInfo(emptyList(), emptyList(), emptyList())
+            trusted = listOf(waiting, back)
+        }
+        val notifier = dev.nitrate.android.notifications.AndroidNewEpisodeNotifier(context, server)
+        notifier.setPartnerRequestsEnabled(true)
+
+        notifier.checkInvites()
+        val posted = manager.allNotifications
+        assertEquals(
+            setOf("Family room TV (mom) lost its sign-in. Open Nitrate to approve it.", "Bedroom TV (mom) lost its sign-in and is signed in again."),
+            posted.map { it.extras.getCharSequence("android.text").toString() }.toSet(),
+        )
+        assertEquals(setOf("device_sign_in"), posted.map { it.channelId }.toSet())
+        // Approving takes the unlocked app: never a button here.
+        assertEquals(0, posted.sumOf { it.actions?.size ?: 0 })
+
+        system.cancelAll()
+        notifier.checkInvites()
+        assertEquals(0, manager.allNotifications.size)
+        // Asking again later is news again.
+        server.trusted = listOf(waiting.copy(askedAtMs = now))
+        notifier.checkInvites()
+        assertEquals(1, manager.allNotifications.size)
+    }
+
+    @Test
     fun `a schedule change to answer is posted once with Yes and No, never for your own`() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         shadowOf(context as Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
