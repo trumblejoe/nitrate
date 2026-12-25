@@ -365,6 +365,16 @@ fun RowsPage(
             // A row with its cards hidden has the whole screen for its picture, as ever.
             steadyEnd = steadyEnd.takeIf { artKey == null })
         if (!oneAtATime && activeShowcase == null) dev.nitrate.tv.ui.components.StackedRowsShade()
+        // One at a time: the shade behind the caption of the row in use, over the whole page (drawn with the row
+        // it began under the page's label, with a hard edge across the picture there). From the caption's side
+        // too, as full art shades it (rows down a side: from that side). Steady and a row with its cards hidden have their own.
+        if (oneAtATime && steadyEnd == null && artKey == null && rows.isNotEmpty()) {
+            val p = LocalDisplayPrefs.current
+            val place = p.tvRowPlace
+            val (capTop, capEnd) = p.tvCaptionCorner.resolve(if (focusedRowIndex in rows.indices) focusedRowIndex else 0, place)
+            dev.nitrate.tv.ui.components.ArtCaptionShade(top = capTop, side = if (place.horizontal) capEnd else place == dev.nitrate.core.pages.RowPlace.RIGHT, cards = !place.horizontal)
+            if (place.horizontal && capTop != (place == dev.nitrate.core.pages.RowPlace.TOP)) dev.nitrate.tv.ui.components.ArtCaptionShade(top = !capTop)
+        }
         androidx.compose.animation.AnimatedVisibility(
             visible = styleNote != null, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut(),
             modifier = Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = RowPadding).zIndex(2f),
@@ -648,9 +658,6 @@ fun RowsPage(
                                     },
                                 ) { CompositionLocalProvider(LocalRowTitle provides false) { cards() } }
                                 else Box(Modifier.alpha(if (hidden) 0f else 1f).fillMaxWidth().height(with(density) { viewport.toDp() })) {
-                                    // From the caption's side too, as full art shades it (rows down a side: from that side).
-                                    dev.nitrate.tv.ui.components.ArtCaptionShade(top = capTop, side = if (place.horizontal) capEnd else place == dev.nitrate.core.pages.RowPlace.RIGHT, cards = !place.horizontal)
-                                    if (place.horizontal && capTop != (place == dev.nitrate.core.pages.RowPlace.TOP)) dev.nitrate.tv.ui.components.ArtCaptionShade(top = !capTop)
                                     CompositionLocalProvider(LocalRowTitle provides false) {
                                         if (place.horizontal) {
                                             val rowTop = place == dev.nitrate.core.pages.RowPlace.TOP
