@@ -119,4 +119,24 @@ public class BroadcastDatesTests
         Assert.False(BroadcastDates.Suits(new List<BroadcastTitle> { T(null), T(null) }));
         Assert.Empty(BroadcastDates.Place(new List<BroadcastTitle> { T(null) }, 2027));
     }
+
+    [Fact]
+    public void EpisodesNeverBroadcastFollowAWeekApart()
+    {
+        // A season cut short with four episodes left, then a film the next year.
+        var titles = Season("1993-07-10", 3, 2, 7).Concat(Enumerable.Range(0, 4).Select(_ => T(null, Show, 2))).Append(T("1994-10-15", Show, 0)).ToList();
+        Assert.True(BroadcastDates.Suits(titles.Concat(Season("1995-01-07", 13, 3, 7)).ToList()));
+        Assert.Equal(
+            new[] { "2027-07-10", "2027-07-17", "2027-07-24", "2027-07-31", "2027-08-07", "2027-08-14", "2027-08-21", "2028-10-14" },
+            Days(titles, 2027));
+        Assert.Equal(titles.Select(t => t.Id), BroadcastDates.Place(titles, 2027).Select(p => p.Id));
+    }
+
+    [Fact]
+    public void EpisodesWithNoDateNeverMoveTheNextOne()
+    {
+        // Only one week free before the next episode: the second undated one shares the first's night.
+        var titles = new[] { T("1993-07-10", Show, 1), T(null, Show, 1), T(null, Show, 1), T("1993-07-24", Show, 1) };
+        Assert.Equal(new[] { "2027-07-10", "2027-07-17", "2027-07-17", "2027-07-24" }, Days(titles, 2027));
+    }
 }

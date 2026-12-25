@@ -17,6 +17,7 @@ public record BroadcastPart(Guid Id, DateOnly Day, DateOnly? Aired, long Runtime
 /// <list type="bullet">
 /// <item>The order is the playlist's own; a title placed there out of its release order goes with its neighbours.</item>
 /// <item>Episodes released all at once come one a week from the day they were released.</item>
+/// <item>Episodes with no date (never broadcast) follow the one before them a week apart, while that's before the next title's day.</item>
 /// <item>Whole calendar years in which nothing came out are skipped; nothing else is shortened.</item>
 /// <item>Each year moves by whole weeks, so weekdays stay and dates stay within a few days.</item>
 /// </list>
@@ -55,7 +56,7 @@ public static class BroadcastDates
             return Array.Empty<BroadcastPart>();
         }
 
-        var days = Weekly(titles, InPlace(titles));
+        var days = Weekly(titles, Spread(titles, InPlace(titles)));
         var ordered = titles.Select((t, i) => (Title: t, Day: days[i], At: i)).OrderBy(x => x.Day).ThenBy(x => x.At).ToList();
         var years = ordered.Select(x => DateOnly.FromDayNumber(x.Day).Year).Distinct().Select((year, i) => (year, To: startYear + i)).ToDictionary(x => x.year, x => x.To);
         var result = new List<BroadcastPart>(ordered.Count);
@@ -147,6 +148,30 @@ public static class BroadcastDates
         }
 
         return days;
+    }
+
+    /// <summary>
+    /// Episodes with no date a week after the one before them, rather than all on its night; one that
+    /// wouldn't be before the next dated title stays there, so nothing with a date is ever moved for them.
+    /// </summary>
+    private static int[] Spread(IReadOnlyList<BroadcastTitle> titles, int[] days)
+    {
+        var result = (int[])days.Clone();
+        var next = new int[titles.Count];
+        for (var i = titles.Count - 1; i >= 0; i--)
+        {
+            next[i] = i == titles.Count - 1 ? int.MaxValue : titles[i + 1].Premiere is null ? next[i + 1] : days[i + 1];
+        }
+
+        for (var i = 1; i < titles.Count; i++)
+        {
+            if (titles[i].Premiere is null && titles[i].Series is { } show && titles[i - 1].Series == show)
+            {
+                result[i] = result[i - 1] + 7 < next[i] ? result[i - 1] + 7 : Math.Max(days[i], result[i - 1]);
+            }
+        }
+
+        return result;
     }
 
     /// <summary>
