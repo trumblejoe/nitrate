@@ -49,7 +49,7 @@ On the emulator only, the TV's home screen must have titles from Nitrate (the Pl
 
 ## The phone app
 
-`PhoneChecks`, on a Pixel 6 emulator in the same workflow (job `phone`, results in the `phone-results` artifact), each night main has changed. It plays for real, so it is never run on anyone's own phone or server. A crash or "not responding" fails the check it happened in, and a frame of 0.7 s or more while moving is a warning, as on the TV.
+`PhoneChecks`, on a Pixel 6 emulator in the same workflow (job `phone`, results in the `phone-results` artifact), each night main has changed. It plays for real, so it is never run on anyone's own phone or server. A crash or "not responding" fails the check it happened in, and a frame of 0.7 s or more while moving is a warning, as on the TV. If the emulator itself dies partway, the artifact says what happened around it: `logcat.txt` (written as it goes), `machine.txt` (memory and the largest processes every 10 seconds) and `kernel.txt` (whether Linux killed it or it crashed).
 
 - Nitrate opens, and reaches Home through the real sign-in page and setup.
 - Home, moved down and back up, then held sideways and upright again.

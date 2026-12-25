@@ -153,6 +153,14 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
           script: tools/device-tests/rehearse-phone.sh
+      # The emulator has died partway without a word (out of memory, or a crash of its own?): what the machine says about it.
+      # Only the names of its crash files: a copy of its memory doesn't belong in a public artifact.
+      - name: What the machine says about the emulator
+        if: always()
+        run: |
+          mkdir -p phone-results
+          { sudo dmesg -T | tail -200; echo; find /tmp/android-runner -path '*emu-crash*' -type f -ls; } > phone-results/kernel.txt 2>&1 || true
+          grep -iE "out of memory|oom-kill|killed process|segfault|general protection" phone-results/kernel.txt || echo "Nothing in the kernel's log about a process killed or crashed."
       - uses: actions/upload-artifact@v4
         if: always()
         with:
