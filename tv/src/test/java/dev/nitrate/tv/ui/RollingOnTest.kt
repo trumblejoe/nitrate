@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 
 /** From one episode to the next, the page the player was opened from never shows in between. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class)
+@Config(sdk = [35], application = android.app.Application::class)
 class RollingOnTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private lateinit var nav: NavHostController
