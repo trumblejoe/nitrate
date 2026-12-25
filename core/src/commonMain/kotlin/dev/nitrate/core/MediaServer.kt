@@ -93,6 +93,29 @@ interface MediaServer {
     /** Checks a started sign-in; once it's [dev.nitrate.core.model.SsoStatus.Done] this device is signed in. */
     suspend fun pollSso(serverUrl: String, request: dev.nitrate.core.model.SsoRequest): dev.nitrate.core.model.SsoStatus = unsupported()
     /** Signs out of the current account and forgets it here (other saved accounts stay). */
+    /** Leaves this device's key with the server (Companion `trusted`), to come back with if its sign-in is ever lost. */
+    suspend fun trustThisDevice() = Unit
+
+    /** Called when the server answers a request of the open account's with 401: its sign-in may be gone. */
+    var refusedListener: (() -> Unit)?
+        get() = null
+        set(_) = Unit
+
+    /** One try at bringing back the saved account [key], whose sign-in the server refused; the open account isn't touched. */
+    suspend fun comeBack(key: String): dev.nitrate.core.account.ComeBack = dev.nitrate.core.account.ComeBack.NOT_TRUSTED
+
+    /** Every trusted device (administrators; empty without the Companion's `trusted`). */
+    suspend fun trustedDevices(): List<dev.nitrate.core.account.TrustedDevice> = emptyList()
+
+    /** Lets a device sign itself back in without asking, or no longer (administrators). */
+    suspend fun setTrustedAuto(userId: String, deviceId: String, on: Boolean): Unit = unsupported()
+
+    /** Approves a device asking to come back (administrators). */
+    suspend fun approveTrusted(userId: String, deviceId: String): Unit = unsupported()
+
+    /** Stops trusting a device and signs it out (administrators). */
+    suspend fun removeTrusted(userId: String, deviceId: String): Unit = unsupported()
+
     suspend fun logout()
 
     // ---- Saved accounts ----

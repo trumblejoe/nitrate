@@ -802,4 +802,24 @@
         <item quantity="one">%1$d format is changed from Automatic.</item>
         <item quantity="other">%1$d formats are changed from Automatic.</item>
     </plurals>
+    <string name="come_back_title">Signing you back in</string>
+    <string name="come_back_trying">%1$s asked this device to sign in again. This usually takes a moment.</string>
+    <string name="come_back_waiting_title">Waiting for approval</string>
+    <string name="come_back_waiting">This device needs to be signed in to %1$s again. The person who looks after the server has been asked to approve it, so there is nothing you need to do. Nitrate opens by itself once they have.</string>
+    <string name="come_back_away">%1$s cannot be reached right now. Nitrate keeps trying, so there is nothing you need to do.</string>
+    <string name="come_back_signed_out_title">You have been signed out</string>
+    <string name="come_back_signed_out">Sign in to %1$s again as %2$s.</string>
+    <string name="come_back_other_way">Sign in another way</string>
+    <string name="trusted_heading">Signing back in</string>
+    <string name="trusted_auto_switch">Sign back in without asking</string>
+    <string name="trusted_auto_detail">If this device loses its sign-in, it signs in again by itself. A changed password still needs your approval.</string>
+    <string name="trusted_admin_note">An administrator's device always needs approval.</string>
+    <string name="trusted_approve">Approve</string>
+    <string name="trusted_remove">Remove and sign out</string>
+    <string name="trusted_remove_question">This device is signed out now, and needs a password or Quick Connect to sign in again.</string>
+    <string name="trusted_keep">Keep</string>
+    <string name="trusted_failed">That did not work. Try again.</string>
+    <string name="trusted_prompt_title">Let this device sign back in?</string>
+    <string name="trusted_prompt">%1$s lost its sign-in and is asking to sign in again. Approve it only if you recognise the device.</string>
+    <string name="trusted_not_now">Not now</string>
 </resources>

@@ -79,7 +79,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             container.shouldPickProfile(state) -> ProfilesRoute
             state == SessionState.VALID -> { container.onSignedIn(); HomeRoute }
             state == SessionState.UNREACHABLE -> OfflineRoute
-            else -> ConnectRoute
+            // Refused: the server and account are known, so they're brought back, never asked for.
+            else -> container.refusedAccount()?.let { ComeBackRoute(it, picked = false) } ?: ConnectRoute
         }
     }
 
@@ -307,7 +308,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 dev.nitrate.tv.ui.profiles.ProfilesScreen(
                     container,
                     onOpened = { nav.navigate(HomeRoute) { popUpTo(0) { inclusive = true } } },
-                    onSignInAgain = { a -> nav.navigate(LoginRoute(a.serverUrl, a.serverName)) },
+                    onSignInAgain = { a -> nav.navigate(ComeBackRoute(a, picked = true)) },
                     onAdd = { nav.navigate(ConnectRoute) },
                 )
             }
@@ -319,12 +320,27 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onConnected = { url, name -> nav.navigate(LoginRoute(url, name)) },
             )
         }
+        composable<ComeBackRoute> { entry ->
+            val route = entry.toRoute<ComeBackRoute>()
+            dev.nitrate.tv.ui.login.ComeBackScreen(
+                container, route,
+                onBack = {
+                    scope.launch {
+                        // A locked account still asks for its PIN when it came back at start.
+                        val next: Any = if (!route.picked && container.shouldPickProfile(SessionState.VALID)) ProfilesRoute else HomeRoute
+                        nav.navigate(next) { popUpTo(0) { inclusive = true } }
+                    }
+                },
+                onSignIn = { nav.navigate(LoginRoute(route.serverUrl, route.serverName, route.userName)) },
+            )
+        }
         composable<LoginRoute> { entry ->
             val route = entry.toRoute<LoginRoute>()
             LoginScreen(
                 repository = container.server,
                 serverUrl = route.serverUrl,
                 serverName = route.serverName,
+                userName = route.userName,
                 onLoggedIn = {
                     scope.launch { container.onSignedIn() }
                     nav.navigate(HomeRoute) { popUpTo(0) { inclusive = true } }
@@ -471,7 +487,12 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     scope.launch { container.onSignedIn(offerSetup = false) }
                     nav.navigate(HomeRoute) { popUpTo(0) { inclusive = true } }
                 },
-                onSignedOut = { nav.navigate(ConnectRoute) { popUpTo(0) { inclusive = true } } },
+                onSignedOut = {
+                    scope.launch {
+                        val next: Any = container.refusedAccount()?.let { ComeBackRoute(it, picked = false) } ?: ConnectRoute
+                        nav.navigate(next) { popUpTo(0) { inclusive = true } }
+                    }
+                },
             )
         }
         composable<PagesRoute> {
@@ -825,7 +846,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         dev.nitrate.tv.ui.profiles.QuickSwitchDialog(
             container,
             onOpened = { nav.navigate(HomeRoute) { popUpTo(0) { inclusive = true } } },
-            onSignInAgain = { a -> nav.navigate(LoginRoute(a.serverUrl, a.serverName)) },
+            onSignInAgain = { a -> nav.navigate(ComeBackRoute(a, picked = true)) },
             onDismiss = { quickSwitch = false; switchTo = null },
             chosen = switchTo,
         )
@@ -846,7 +867,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         container, menuCatalog,
         onSoundTiming = { nav.navigate(SoundTimingRoute(start = true)) },
         onRunChecks = { nav.navigate(CheckupRunRoute) },
-    ) { a -> container.saveScope.launch { container.setup.finish() }; nav.navigate(LoginRoute(a.serverUrl, a.serverName)) }
+    ) { a -> container.saveScope.launch { container.setup.finish() }; nav.navigate(ComeBackRoute(a, picked = true)) }
     if (!setupActive) {
         dev.nitrate.tv.ui.components.UpdatePrompt(container.updater)
         dev.nitrate.tv.ui.settings.BackupPrompt(container.backups)
@@ -913,7 +934,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         val request = pendingRequest ?: return@LaunchedEffect
         val signedIn = nav.currentBackStack.value.any { it.destination.hasRoute(HomeRoute::class) }
         // Not over the profile picker or a sign-in either: wait until one is chosen.
-        val picking = currentEntry?.destination?.let { d -> d.hasRoute(ProfilesRoute::class) || d.hasRoute(ConnectRoute::class) || d.hasRoute(LoginRoute::class) } == true
+        val picking = currentEntry?.destination?.let { d -> d.hasRoute(ProfilesRoute::class) || d.hasRoute(ConnectRoute::class) || d.hasRoute(LoginRoute::class) || d.hasRoute(ComeBackRoute::class) } == true
         if (!signedIn || picking) return@LaunchedEffect
         requests.value = null
         requestScope.launch {
@@ -968,6 +989,11 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     }
     val leftPlayer = currentEntry?.destination?.isPlayer() == false
     LaunchedEffect(leftPlayer) { if (leftPlayer) homeChannels.refreshSoon() }
+    // The sign-in stopped working while the app was open: it's brought back, once out of the player.
+    val refused by container.refused.collectAsState()
+    LaunchedEffect(refused, leftPlayer, signedInNow) {
+        refused?.let { if (leftPlayer && signedInNow) nav.navigate(ComeBackRoute(it, picked = true)) { popUpTo(0) { inclusive = true } } }
+    }
     // On the way out to the home screen: what was marked, locked or set to hide spoilers in the meantime.
     LaunchedEffect(appVisible) { if (!appVisible) homeChannels.refreshSoon() }
     // A Group Watch Session joined: its part plays (through the guards) from where this player starts, waiting for the countdown.

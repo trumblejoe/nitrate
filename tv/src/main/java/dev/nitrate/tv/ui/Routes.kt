@@ -5,7 +5,12 @@ import kotlinx.serialization.Serializable
 // Every screen of the TV app, as navigation routes (NitrateNavHost shows them).
 
 @Serializable object ConnectRoute
-@Serializable data class LoginRoute(val serverUrl: String, val serverName: String)
+@Serializable data class LoginRoute(val serverUrl: String, val serverName: String, val userName: String = "")
+
+/** Bringing back the saved account [key], whose sign-in the server refused; [picked]: chosen from the accounts, its PIN already asked. */
+@Serializable data class ComeBackRoute(val key: String, val serverUrl: String, val serverName: String, val userName: String, val picked: Boolean = false) {
+    constructor(a: dev.nitrate.core.model.SavedAccount, picked: Boolean) : this(a.key, a.serverUrl, a.serverName, a.userName, picked)
+}
 @Serializable object HomeRoute
 /** The listening player (music). */
 @Serializable object NowPlayingRoute

@@ -2379,7 +2379,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_query_analyzer">Query analyzer</string>
     <string name="ssearch_query_analyzer_find">requests slow server load</string>
     <string name="ssearch_household_devices">Household devices</string>
-    <string name="ssearch_household_devices_find">admin devices reports</string>
+    <string name="ssearch_household_devices_find">admin devices reports trusted sign back in approve signed out</string>
     <string name="ssearch_library_health">Library health</string>
     <string name="ssearch_library_health_find">missing artwork duplicates metadata</string>
     <string name="ssearch_server_stats">Server stats</string>
@@ -4174,6 +4174,24 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="segment_skip_ad">Skip ad</string>
     <string name="segment_skip_credits">Skip credits</string>
     <string name="segment_skip">Skip</string>
+    <string name="trusted_device_of">%1$s (%2$s)</string>
+    <string name="trusted_waiting">Waiting for your approval to sign back in, first asked %1$s</string>
+    <string name="trusted_approved">Approved. It signs in the next time it is on.</string>
+    <string name="trusted_auto">Signs back in without asking</string>
+    <string name="trusted_asks">Asks for your approval to sign back in</string>
+    <string name="trusted_no_longer">This device is no longer waiting or trusted.</string>
+    <plurals name="trusted_returned_alone">
+        <item quantity="one">Signed itself back in %1$s (%2$s time in all)</item>
+        <item quantity="other">Signed itself back in %1$s (%2$s times in all)</item>
+    </plurals>
+    <plurals name="trusted_returned_approved">
+        <item quantity="one">Signed back in with your approval %1$s (%2$s time in all)</item>
+        <item quantity="other">Signed back in with your approval %1$s (%2$s times in all)</item>
+    </plurals>
+    <string name="notify_return_waiting_title">A device needs to sign back in</string>
+    <string name="notify_return_waiting_text">%1$s lost its sign-in. Open Nitrate to approve it.</string>
+    <string name="notify_returned_title">A device signed itself back in</string>
+    <string name="notify_returned_text">%1$s lost its sign-in and is signed in again.</string>
     <string name="signin_incorrect">Incorrect username or password</string>
     <string name="address_connected">Connected to %1$s in %2$d ms (%3$s)</string>
     <string name="address_other_server">This is a different Jellyfin server (%1$s), not this account's server</string>
@@ -4663,6 +4681,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_credits_too_little_text">too little text in it</string>
     <string name="srv_creport_reading_now">Reading the end of the title now</string>
     <string name="srv_creport_too_short">Too short (or no file) to have credits worth reading</string>
+    <string name="srv_trusted_bad_key">The device's key cannot be read.</string>
+    <string name="srv_trusted_admin_asks">An administrator's device always needs approval.</string>
     <string name="srv_device_device_id_required">A device id is required.</string>
     <string name="srv_device_summary_must_json_object">The summary must be a JSON object.</string>
     <string name="srv_device_summary_too_large">The summary is too large.</string>

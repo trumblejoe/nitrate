@@ -58,9 +58,11 @@ fun LoginScreen(
     repository: MediaServer,
     serverUrl: String,
     serverName: String,
+    /** Filled in when it's known: an account being signed in again. */
+    userName: String = "",
     onLoggedIn: () -> Unit,
 ) {
-    var username by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf(userName) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }

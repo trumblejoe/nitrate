@@ -87,12 +87,14 @@ public class PartyPush : IHostedService, IDisposable
     private readonly WatchSessions? _watchSessions;
     private readonly WatchAsks? _asks;
     private readonly Nitrate.Companion.Nights.MovieNights? _nights;
+    private readonly Nitrate.Companion.Trusted.TrustedDevices? _trusted;
     private Timer? _timer;
     private Timer? _sessionTimer;
 
     /// <summary>Initializes a new instance of the <see cref="PartyPush"/> class.</summary>
-    public PartyPush(ISessionManager sessions, PartnerHub partners, MediaBrowser.Controller.Library.IUserManager users, WatchSessions? watchSessions = null, WatchAsks? asks = null, Nitrate.Companion.Nights.MovieNights? nights = null)
+    public PartyPush(ISessionManager sessions, PartnerHub partners, MediaBrowser.Controller.Library.IUserManager users, WatchSessions? watchSessions = null, WatchAsks? asks = null, Nitrate.Companion.Nights.MovieNights? nights = null, Nitrate.Companion.Trusted.TrustedDevices? trusted = null)
     {
+        _trusted = trusted;
         _nights = nights;
         _sessions = sessions;
         _watchSessions = watchSessions;
@@ -244,6 +246,11 @@ public class PartyPush : IHostedService, IDisposable
         _partners.PartyAnnounced += OnAnnounced;
         _partners.ScheduleAnnounced += OnScheduleAnnounced;
         _partners.RequestMade += OnRequestMade;
+        if (_trusted is not null)
+        {
+            _trusted.News += OnTrustedNews;
+        }
+
         _timer = new Timer(_ => Tick(), null, TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(30));
         if (_watchSessions is not null)
         {
@@ -271,6 +278,11 @@ public class PartyPush : IHostedService, IDisposable
         _partners.PartyAnnounced -= OnAnnounced;
         _partners.ScheduleAnnounced -= OnScheduleAnnounced;
         _partners.RequestMade -= OnRequestMade;
+        if (_trusted is not null)
+        {
+            _trusted.News -= OnTrustedNews;
+        }
+
         _timer?.Change(Timeout.Infinite, Timeout.Infinite);
         if (_watchSessions is not null)
         {
@@ -370,6 +382,10 @@ public class PartyPush : IHostedService, IDisposable
 
     private void OnRequestMade(Guid to) => _ = Task.Run(() =>
         SendAsync(Targets(new[] { to }, Live()), _ => RequestMessage()));
+
+    // The same "something new waits for you" as an invite: the apps look at both, and it names nothing.
+    private void OnTrustedNews(IReadOnlyList<Guid> admins) => _ = Task.Run(() =>
+        SendAsync(Targets(admins, Live()), _ => RequestMessage()));
 
     /// <summary>The whole of a "new invite" message (no names, no titles: the app asks for its invites).</summary>
     public static PartyMessage RequestMessage() => new(RequestKind, Guid.Empty, string.Empty, Array.Empty<string>(), null, false, 0, null);

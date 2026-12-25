@@ -109,6 +109,9 @@ interface AppPlatform {
     /** Opens EPUB books in the platform's own book reader; null where the app shows its own. */
     fun epubReader(): dev.nitrate.android.comics.EpubReaderHost? = null
 
+    /** This device's own keys, to come back with if its sign-in is lost; null where there are none yet (iOS, desktop). */
+    fun deviceKeys(): dev.nitrate.core.account.DeviceKeys? = null
+
     /** The app's own log files where it keeps them (the desktop); Settings → About offers them. Null elsewhere. */
     fun appLog(): AppLog? = null
 
