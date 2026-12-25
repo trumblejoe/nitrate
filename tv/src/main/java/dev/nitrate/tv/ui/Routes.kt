@@ -127,6 +127,9 @@ sealed interface TvRequest {
 
 const val NO_TRACK = -2
 
+/** The dark page between one player and the next, while the next one is checked ([RollingOn]). */
+@Serializable object RollingOnRoute
+
 /** Where the player was when an extra opened on top of it (saved on its back-stack entry). */
 internal const val RESUME_AT = "resumeAt"
 

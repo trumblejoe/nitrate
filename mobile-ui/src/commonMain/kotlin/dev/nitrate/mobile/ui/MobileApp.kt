@@ -59,7 +59,10 @@ import dev.nitrate.core.plugins.GuardDecision
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.getString
@@ -154,6 +157,9 @@ import org.jetbrains.compose.resources.stringResource
     /** A test play from the playback overview; [queue] then holds the titles still to test. */
     val test: Boolean = false,
 )
+
+/** The dark page between one player and the next, while the next one is checked ([RollingOn]). */
+@Serializable object RollingOnRoute
 
 /** Catch up: pictures from what was last watched, for [AppContainer.catchUpAsk]. */
 @Serializable object CatchUpRoute
@@ -357,7 +363,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
 
         suspend fun go(target: dev.nitrate.core.model.MediaItem, fromStart: Boolean) {
             // A book opens in the reader, from wherever Play was pressed.
-            if (target.kind == dev.nitrate.core.model.ItemKind.BOOK) return nav.navigate(ComicRoute(target.id))
+            if (target.kind == dev.nitrate.core.model.ItemKind.BOOK) return nav.navigate(ComicRoute(target.id), RollingOn.inPlace)
             // Casting: Play sends it to the Chromecast (Jellyfin's receiver plays it from the server).
             if (cast != null && cast.state.value.connected != null && target.kind != dev.nitrate.core.model.ItemKind.TV_CHANNEL) {
                 if (castTo(container, cast, null, castPlayFor(container, target, fromStart))) return
@@ -375,7 +381,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     else -> target.user.positionMs
                 }
                 listening.play(listOf(target), startMs = from)
-                return nav.navigate(NowPlayingRoute)
+                return nav.navigate(NowPlayingRoute, RollingOn.inPlace)
             }
             if (target.kind == dev.nitrate.core.model.ItemKind.AUDIO && listening != null) {
                 val album = target.albumId?.let { runCatching { container.server.albumTracks(it) }.getOrNull() }.orEmpty()
@@ -384,7 +390,9 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             }
             // After a break, the Catch up page first (never for a download, which may be playing offline).
             val route = playerRoute(target.id, fromStart)
-            if (!fromStart && !route.local && container.catchUpDue(target)) nav.navigate(CatchUpRoute) else nav.navigate(route)
+            val catchUp = !fromStart && !route.local && container.catchUpDue(target)
+            currentCoroutineContext().ensureActive()
+            if (catchUp) nav.navigate(CatchUpRoute, RollingOn.inPlace) else nav.navigate(route, RollingOn.inPlace)
         }
 
         // Telling another device to play (Play on…, the remote): the same guards, asked on the phone first.
@@ -398,9 +406,9 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
 
         // A plugin's checks, then play: from the start, resuming, or from [startMs]. [origin]: where it's
         // played from (null: a watch group's card by its item's group, else elsewhere), handed on to the player.
-        fun guarded(picked: dev.nitrate.core.model.MediaItem, fromStart: Boolean, startMs: Long?, origin: dev.nitrate.core.partners.PlayOrigin? = null) {
+        fun guarded(picked: dev.nitrate.core.model.MediaItem, fromStart: Boolean, startMs: Long?, origin: dev.nitrate.core.partners.PlayOrigin? = null): Job {
                 val from = origin ?: dev.nitrate.core.partners.PlayOrigin.of(picked).takeIf { it is dev.nitrate.core.partners.PlayOrigin.GroupCard }
-                scope.launch {
+                return scope.launch {
                     // A show or season: its next episode (else its first) is what plays.
                     val item = if (dev.nitrate.core.playback.PlayTargets.needsEpisode(picked)) {
                         dev.nitrate.core.playback.PlayTargets.episodeFor(container.server, picked) ?: return@launch
@@ -434,6 +442,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                         pending = ask to answer
                         answer.await().also { pending = null }
                     }
+                    // Given up meanwhile (Back): a guard may have swallowed it.
+                    ensureActive()
                     // From a group's card: the group's own resume point (or the start), never the solo one.
                     // Said for every play: a playlist's card starts a sitting of it even from the start.
                     val placed = container.playStartMs(from, item)
@@ -441,15 +451,16 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     @Suppress("NAME_SHADOWING") val fromStart = fromStart || groupStart == 0L
                     @Suppress("NAME_SHADOWING") val startMs = startMs ?: groupStart?.takeIf { it > 0 }
                     when (action) {
-                        GuardAction.PlayAnyway -> if (startMs != null) nav.navigate(playerRoute(item.id, false).copy(startMs = startMs)) else go(item, fromStart)
+                        GuardAction.PlayAnyway -> if (startMs != null) nav.navigate(playerRoute(item.id, false).copy(startMs = startMs), RollingOn.inPlace) else go(item, fromStart)
                         GuardAction.Cancel -> container.playTurnedDown(item)
-                        is GuardAction.PlayInstead -> nav.navigate(playerRoute(action.item.id, false))
+                        is GuardAction.PlayInstead -> nav.navigate(playerRoute(action.item.id, false), RollingOn.inPlace)
                         is GuardAction.MarkWatchedThenPlay -> {
                             action.itemIds.forEach { runCatching { container.server.setPlayed(it, true) } }
-                            nav.navigate(playerRoute(item.id, fromStart))
+                            nav.navigate(playerRoute(item.id, fromStart), RollingOn.inPlace)
                         }
                         is GuardAction.RunThenPlay -> {
                             val failed = runCatching { action.run() }.exceptionOrNull()
+                            ensureActive()
                             if (failed != null && !action.playIfFailed) {
                                 // Said, not just closed: why it couldn't start.
                                 container.playTurnedDown(item)
@@ -461,11 +472,13 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                                 ok.await().also { pending = null }
                                 return@launch
                             }
-                            if (startMs != null) nav.navigate(playerRoute(item.id, false).copy(startMs = startMs)) else go(item, fromStart)
+                            if (startMs != null) nav.navigate(playerRoute(item.id, false).copy(startMs = startMs), RollingOn.inPlace) else go(item, fromStart)
                         }
                     }
                 }
         }
+        // On from one player to the next, never by way of the page underneath.
+        val rolling = remember(nav) { RollingOn(nav) }
 
         val actions = remember(nav) {
             AppActions(
@@ -614,6 +627,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 val route = entry.toRoute<PersonRoute>()
                 PersonScreen(actions, route.personId, route.name, route.studio, route.year)
             }
+            rollingOnPage(rolling, actions.container.playersOpen)
             screen<PlayerRoute> { entry ->
                 val route = entry.toRoute<PlayerRoute>()
                 androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -651,7 +665,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     startMs = route.startMs.takeIf { it >= 0 },
                     clipEndMs = route.clipEndMs.takeIf { it >= 0 },
                     // Playlists queue their own next item; single episodes get Up Next (not a "Watch from here" stretch).
-                    onPlayNext = if (route.queue.isBlank() && route.clipEndMs < 0 && !route.test) { next -> nav.popBackStack(); guarded(next, false, null, container.upNextOrigin(next)) } else null,
+                    onPlayNext = if (route.queue.isBlank() && route.clipEndMs < 0 && !route.test) { next -> rolling.play { guarded(next, false, null, container.upNextOrigin(next)) } } else null,
                     onExit = { nav.popBackStack() },
                     onEnded = {
                         val next = route.queue.split(',').filter(String::isNotBlank)
@@ -748,7 +762,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             val id = pendingOpen ?: return@LaunchedEffect
             val signedIn = nav.currentBackStack.value.any { it.destination.hasRoute(MainRoute::class) }
             val busy = currentEntry?.destination?.let { d ->
-                d.hasRoute(PlayerRoute::class) || d.hasRoute(ProfilesRoute::class) || d.hasRoute(ConnectRoute::class) || d.hasRoute(LoginRoute::class)
+                d.isPlayer() || d.hasRoute(ProfilesRoute::class) || d.hasRoute(ConnectRoute::class) || d.hasRoute(LoginRoute::class)
             } == true
             if (signedIn && !busy) {
                 openItem.value = null
@@ -783,9 +797,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             container.groupSessions.openRequests.collect { open ->
                 val item = runCatching { container.server.getItem(open.itemId) }.getOrNull() ?: return@collect
                 // Joined from inside a player: it closes (its place kept) for the session's part.
-                if (nav.currentBackStackEntry?.destination?.hasRoute(PlayerRoute::class) == true) nav.popBackStack()
                 val groupId = container.groupSessions.current.value?.groupId
-                guarded(item.copy(watchGroupId = groupId ?: item.watchGroupId), false, open.startMs, groupId?.let { dev.nitrate.core.partners.PlayOrigin.GroupCard(it) })
+                rolling.play { guarded(item.copy(watchGroupId = groupId ?: item.watchGroupId), false, open.startMs, groupId?.let { dev.nitrate.core.partners.PlayOrigin.GroupCard(it) }) }
             }
         }
         // SyncPlay, kept for compatibility (an older app's group this device joined): it started something while no player was open.
@@ -851,8 +864,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     message = getString(Res.string.mobile_app_session_failed) to error.orEmpty()
                 } else {
                     platformActions.showApp()
-                    if (nav.currentBackStackEntry?.destination?.hasRoute(PlayerRoute::class) == true) nav.popBackStack()
-                    guarded(item.copy(watchGroupId = ask.groupId), false, null, dev.nitrate.core.partners.PlayOrigin.GroupCard(ask.groupId))
+                    rolling.play { guarded(item.copy(watchGroupId = ask.groupId), false, null, dev.nitrate.core.partners.PlayOrigin.GroupCard(ask.groupId)) }
                 }
             }
         }
@@ -865,7 +877,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
         // Choosing for a TV from its remote: whom for, Show on <device> on a title's page, Done (not over the remote or a player).
         run {
             val dest = currentEntry?.destination
-            if (dest != null && !dest.hasRoute(RemoteRoute::class) && !dest.hasRoute(PlayerRoute::class)) {
+            if (dest != null && !dest.hasRoute(RemoteRoute::class) && !dest.isPlayer()) {
                 val itemId = if (dest.hasRoute(DetailsRoute::class)) currentEntry?.toRoute<DetailsRoute>()?.itemId else null
                 Box(Modifier.fillMaxSize()) { ChoosingBanner(actions, itemId, Modifier.align(Alignment.TopCenter)) }
             }
@@ -880,18 +892,18 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             SpeakersSetupPrompt(container)
             WatchInvitePrompt(actions)
             // Watch parties: what the Companion sends as it happens; waits while the player is open.
-            WatchPartyPrompt(actions, inPlayer = currentEntry?.destination?.hasRoute(PlayerRoute::class) == true)
+            WatchPartyPrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)
             // Group Watch Sessions someone in a group started ("Tommy started a Group Watch Session · Join"); waits while the player is open.
-            SessionJoinPrompt(actions, inPlayer = currentEntry?.destination?.hasRoute(PlayerRoute::class) == true)
+            SessionJoinPrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)
             // Asks to watch together: someone's ask ("Start it" hosts it here), a later one's reminder, how one's own went.
-            WatchAskPrompt(actions, inPlayer = currentEntry?.destination?.hasRoute(PlayerRoute::class) == true)
-            MovieNightAskPrompt(actions, inPlayer = currentEntry?.destination?.hasRoute(PlayerRoute::class) == true)
+            WatchAskPrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)
+            MovieNightAskPrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)
             // Schedule changes someone in a group asked for (Yes/No), and how they went; waits while the player is open.
-            ScheduleChangePrompt(actions, inPlayer = currentEntry?.destination?.hasRoute(PlayerRoute::class) == true)
+            ScheduleChangePrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)
             // "Also count it for Suzy, where it's next too?": once the player has closed.
-            CountingPrompt(actions, inPlayer = currentEntry?.destination?.hasRoute(PlayerRoute::class) == true)
+            CountingPrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)
             // A TV's Checkup asking for a phone: Check with your phone, that TV chosen (not over the page itself or a player).
-            PhoneCheckPrompt(actions, hidden = currentEntry?.destination?.let { it.hasRoute(PlayerRoute::class) || it.hasRoute(PhoneCheckRoute::class) } == true)
+            PhoneCheckPrompt(actions, hidden = currentEntry?.destination?.let { it.isPlayer() || it.hasRoute(PhoneCheckRoute::class) } == true)
         }
         FirstRunSetupHost(container)
         LaunchedEffect(Unit) { container.updater.checkIfDue() }

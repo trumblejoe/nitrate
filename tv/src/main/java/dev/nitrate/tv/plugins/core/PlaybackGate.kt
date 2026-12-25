@@ -25,6 +25,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.plugins.GuardAction
@@ -42,7 +44,7 @@ import dev.nitrate.tv.R
 class PlaybackGate(
     private val registry: PluginRegistry,
     private val scope: CoroutineScope,
-    private val start: (item: MediaItem, fromStart: Boolean, startMs: Long?) -> Unit,
+    private val start: suspend (item: MediaItem, fromStart: Boolean, startMs: Long?) -> Unit,
     /** Where a play from a group's card starts: that group's own resume point, or 0 for the start; null otherwise (`AppContainer.groupStartMs`). */
     private val groupStart: (dev.nitrate.core.partners.PlayOrigin?, MediaItem) -> Long? = { _, _ -> null },
     /** A play turned down or that couldn't start (`AppContainer.playTurnedDown`). */
@@ -61,27 +63,26 @@ class PlaybackGate(
      * Plays [item] (from the start, resuming, or from [startMs]) once the guards agree. [origin]:
      * where it's played from (null: a watch group's card by [MediaItem.watchGroupId], else
      * elsewhere), told to the guards, which hand it on to the player.
+     * The job ends once it has opened or come to nothing (null: another play is still being checked).
      */
-    fun play(item: MediaItem, fromStart: Boolean = false, startMs: Long? = null, origin: dev.nitrate.core.partners.PlayOrigin? = null) {
-        if (checking) return
-        scope.launch {
-            checking = true
+    fun play(item: MediaItem, fromStart: Boolean = false, startMs: Long? = null, origin: dev.nitrate.core.partners.PlayOrigin? = null): Job? {
+        if (checking) return null
+        checking = true
+        return scope.launch {
             val from = origin ?: dev.nitrate.core.partners.PlayOrigin.of(item).takeIf { it is dev.nitrate.core.partners.PlayOrigin.GroupCard }
             // A show or season on a card: its next episode (else its first) is what plays.
             val item = if (dev.nitrate.core.playback.PlayTargets.needsEpisode(item)) {
-                dev.nitrate.core.playback.PlayTargets.episodeFor(registry.host.server, item) ?: run { checking = false; return@launch }
+                dev.nitrate.core.playback.PlayTargets.episodeFor(registry.host.server, item) ?: return@launch
             } else item
             // Locked here: the parent PIN first, before any guard asks anything.
-            if (!runCatching { unlock(item) }.getOrDefault(false)) { checking = false; turnedDown(item); return@launch }
-            val action = try {
-                registry.checkBeforePlay(item, from) { ask ->
-                    val answer = CompletableDeferred<GuardAction>()
-                    pending = ask to answer
-                    answer.await().also { pending = null }
-                }
-            } finally {
-                checking = false
+            if (!runCatching { unlock(item) }.getOrDefault(false)) { turnedDown(item); return@launch }
+            val action = registry.checkBeforePlay(item, from) { ask ->
+                val answer = CompletableDeferred<GuardAction>()
+                pending = ask to answer
+                answer.await().also { pending = null }
             }
+            // Given up meanwhile (Back): a guard may have swallowed it.
+            ensureActive()
             // From a group's card: the group's own resume point (or the start), never the solo one.
             // Said for every play (a playlist's card starts a sitting even from the start); used when no place was given.
             val placed = groupStart(from, item)
@@ -109,7 +110,7 @@ class PlaybackGate(
                     }
                 }
             }
-        }
+        }.also { it.invokeOnCompletion { checking = false; pending = null } }
     }
 
     internal fun answer(action: GuardAction) {
@@ -123,7 +124,7 @@ fun rememberPlaybackGate(
     groupStart: (dev.nitrate.core.partners.PlayOrigin?, MediaItem) -> Long? = { _, _ -> null },
     turnedDown: (MediaItem) -> Unit = {},
     unlock: suspend (MediaItem) -> Boolean = { true },
-    start: (MediaItem, Boolean, Long?) -> Unit,
+    start: suspend (MediaItem, Boolean, Long?) -> Unit,
 ): PlaybackGate {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
