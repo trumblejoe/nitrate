@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -104,6 +104,8 @@ fun PlaylistScreen(
     onStoryOrder: ((playlistId: String, on: Boolean) -> Unit)? = null,
     /** Keeps the playlist out of the Playlists page's stacks, or not. */
     onApart: ((playlistId: String, on: Boolean) -> Unit)? = null,
+    /** Leaves watched titles out of every video playlist's page, or not (`DisplayPrefs.hideWatchedInPlaylists`). */
+    onHideWatched: ((Boolean) -> Unit)? = null,
     /**
      * A video playlist: plays [item] as part of it, so it carries on in the playlist's order (Up Next,
      * Continue Watching, Home) from where it's left; resuming, not from the top. Null: played as a queue.
@@ -137,6 +139,7 @@ fun PlaylistScreen(
     var entryMenu by remember { mutableStateOf<MediaItem?>(null) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var resetting by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -156,10 +159,15 @@ fun PlaylistScreen(
     val group = dev.nitrate.tv.ui.partners.groupWatching(id).takeIf { video }
     val viewing = dev.nitrate.tv.ui.partners.LocalViewing.current
     val all = (entries ?: list).let { if (group != null) dev.nitrate.core.partners.GroupMarks.playlistAsGroupSees(group, it) else it }
+    // Spoilers by everything the user has seen (their own marks too); then ticked by the playlist's own record.
+    val shownList = dev.nitrate.tv.ui.partners.spoilerSafe(list).let { safe -> if (video && entries != null) PlaylistPlaces.asListed(safe, all) else safe }
+    // Watched ones left out where asked (never while editing: moving needs every entry), each keeping its number.
+    val hideWatched = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.hideWatchedInPlaylists && video && entries != null && !editing
+    val shownEntries = PlaylistPlaces.shown(shownList, hideWatched)
     // Opened at a title (a "Continue your playlists" card): its entry, once the playlist's run is known
     // (an episode of a show put in whole is found through it).
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val target = focusOn?.let { PlaylistPlaces.pageIndexOf(list, all, it) } ?: -1
+    val target = focusOn?.let { PlaylistPlaces.pageIndexOf(list, all, it) }?.takeIf { at -> shownEntries.any { it.index == at } } ?: -1
     val targetFocus = remember { FocusRequester() }
     var placed by remember { mutableStateOf(false) }
     // In a look, the header is the list's first item: an entry's place is one further on.
@@ -169,7 +177,7 @@ fun PlaylistScreen(
         when {
             focusOn == null -> { runCatching { playFocus.requestFocus() }; placed = true }
             target >= 0 -> {
-                listState.scrollToItem(target + lookShift)
+                listState.scrollToItem(shownEntries.indexOfFirst { it.index == target } + lookShift)
                 // Asked over the next frames until the entry is laid out and takes it; else the page's first button.
                 var took = false
                 for (frame in 0 until 20) {
@@ -184,7 +192,43 @@ fun PlaylistScreen(
             entries != null || !video -> { runCatching { playFocus.requestFocus() }; placed = true }
         }
     }
+    // The entry in focus (its place in the playlist), until the header takes focus. Marked watched while watched
+    // ones are left out, it goes: focus moves to the one now in its place, else the page's first button.
+    var entryInFocus by remember { mutableStateOf<Int?>(null) }
+    val keepFocus = remember { FocusRequester() }
+    val keepAt = entryInFocus?.let { at -> if (shownEntries.any { it.index == at }) null else (shownEntries.firstOrNull { it.index > at } ?: shownEntries.lastOrNull())?.index }
+    LaunchedEffect(shownEntries.map { it.index }) {
+        val at = entryInFocus ?: return@LaunchedEffect
+        if (shownEntries.any { it.index == at }) return@LaunchedEffect
+        if (keepAt != null) {
+            listState.scrollToItem((shownEntries.indexOfFirst { it.index == keepAt } + lookShift - 1).coerceAtLeast(0))
+            for (frame in 0 until 20) {
+                androidx.compose.runtime.withFrameNanos { }
+                if (runCatching { keepFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+            }
+        }
+        listState.scrollToItem(0)
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { playFocus.requestFocus() }
+    }
+    val entryFocus: (Int) -> Modifier = { index ->
+        Modifier.onFocusChanged { if (it.hasFocus) entryInFocus = index }
+            .then(if (index == target) Modifier.focusRequester(targetFocus) else Modifier)
+            .then(if (index == keepAt) Modifier.focusRequester(keepFocus) else Modifier)
+    }
+    val hiddenFact = (shownList.size - shownEntries.size).takeIf { it > 0 }?.let { stringResource(R.string.playlist_screen_hidden, it) }
     val status = if (video) PlaylistPlaces.progress(all) else null
+    // Just reset: Continue has gone, so focus goes to the page's first button, Play from the start.
+    var wasReset by remember { mutableStateOf(false) }
+    LaunchedEffect(wasReset, PlaylistPlaces.started(all)) {
+        if (!wasReset || PlaylistPlaces.started(all)) return@LaunchedEffect
+        listState.scrollToItem(0)
+        for (frame in 0 until 20) {
+            androidx.compose.runtime.withFrameNanos { }
+            if (runCatching { playFocus.requestFocus() }.getOrDefault(false)) break
+        }
+        wasReset = false
+    }
     // Recommended and the breaks the Watch Order Playlists plugin puts in (core `PlaylistGuide`); one counting down stands in Continue's place.
     val reader = dev.nitrate.android.playlists.followPauses(playlists, fresh = true)
     val pauses = reader.of(id, all.takeIf { video && entries != null }, group)
@@ -210,13 +254,12 @@ fun PlaylistScreen(
         val canContinue = video && next != null && (placeAt != null || next.id != all.firstOrNull()?.id)
         val storyNext = list.firstOrNull { !it.user.played }
         val storyContinue = !video && inOrder && storyNext != null && storyNext != list.first() && onContinue != null
-        val shownList = dev.nitrate.tv.ui.partners.spoilerSafe(list).let { safe -> if (video && entries != null) PlaylistPlaces.asListed(safe, all) else safe }
         val runtime = all.sumOf { it.runtimeMs ?: 0L }
         PlaylistLook(
             look, pl, art = dev.nitrate.core.details.LookPages.listArt(pl, list, next) { repository.backdropUrl(it) != null },
             poster = dev.nitrate.core.details.LookPages.listPoster(pl, list, next),
             repository = repository, listState = listState, header = header,
-            facts = listOfNotNull(pluralStringResource(R.plurals.playlist_screen_items, all.size, all.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString("  ·  "),
+            facts = listOfNotNull(pluralStringResource(R.plurals.playlist_screen_items, all.size, all.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }, hiddenFact).joinToString("  ·  "),
             status = status,
             recommended = recommended,
             missing = missing,
@@ -232,8 +275,9 @@ fun PlaylistScreen(
             onMore = { more = true },
             editing = editing, onDoneEditing = { editing = false },
             playFocus = playFocus,
+            onHeaderFocus = { entryInFocus = null },
         ) {
-            itemsIndexed(shownList, key = { i, it -> it.playlistEntryId ?: "$i-${it.id}" }) { index, item ->
+            items(shownEntries, key = { (i, it) -> it.playlistEntryId ?: "$i-${it.id}" }) { (index, item) ->
                 val itemVideo = item.mediaKind != MediaKind.AUDIO
                 Column(Modifier.padding(horizontal = PagePadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     PlaylistEntry(
@@ -252,7 +296,7 @@ fun PlaylistScreen(
                                 else -> onOpen(item)
                             }
                         },
-                        modifier = if (index == target) Modifier.focusRequester(targetFocus) else Modifier,
+                        modifier = entryFocus(index),
                     )
                     breakRow(index)
                 }
@@ -288,7 +332,7 @@ fun PlaylistScreen(
                     GuidePills(recommended, missing)
                     val runtime = all.sumOf { it.runtimeMs ?: 0L }
                     Text(
-                        listOfNotNull(pluralStringResource(R.plurals.playlist_screen_items, all.size, all.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString(" · "),
+                        listOfNotNull(pluralStringResource(R.plurals.playlist_screen_items, all.size, all.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }, hiddenFact).joinToString(" · "),
                         style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     status?.takeIf { it.total > 0 }?.let { dev.nitrate.tv.ui.details.WatchedBar(it.share, it.line.text()) }
@@ -303,7 +347,7 @@ fun PlaylistScreen(
             }
 
             Row(
-                Modifier.padding(start = PagePadding, end = PagePadding, top = 20.dp, bottom = 12.dp),
+                Modifier.padding(start = PagePadding, end = PagePadding, top = 20.dp, bottom = 12.dp).onFocusChanged { if (it.hasFocus) entryInFocus = null },
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -332,15 +376,13 @@ fun PlaylistScreen(
                 if (editing) OutlinedButton(onClick = { editing = false }) { Text(stringResource(R.string.playlist_screen_done_editing)) }
             }
             Box(Modifier.padding(start = PagePadding)) { dev.nitrate.tv.ui.components.ActionHint(hint) }
-            // Spoilers by everything the user has seen (their own marks too); then ticked by the playlist's own record.
-            val shownList = dev.nitrate.tv.ui.partners.spoilerSafe(list).let { safe -> if (video && entries != null) PlaylistPlaces.asListed(safe, all) else safe }
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(start = PagePadding, end = PagePadding, bottom = 48.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                itemsIndexed(shownList, key = { i, it -> it.playlistEntryId ?: "$i-${it.id}" }) { index, item ->
+                items(shownEntries, key = { (i, it) -> it.playlistEntryId ?: "$i-${it.id}" }) { (index, item) ->
                     val itemVideo = item.mediaKind != MediaKind.AUDIO
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         PlaylistEntry(
@@ -363,8 +405,7 @@ fun PlaylistScreen(
                                     else -> onOpen(item)
                                 }
                             },
-                            modifier = Modifier.onFocusChanged { if (it.hasFocus) focused = item }
-                                .then(if (index == target) Modifier.focusRequester(targetFocus) else Modifier),
+                            modifier = Modifier.onFocusChanged { if (it.hasFocus) focused = item }.then(entryFocus(index)),
                         )
                         breakRow(index)
                     }
@@ -400,11 +441,22 @@ fun PlaylistScreen(
                     trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = pin.inMenu, onCheckedChange = null) },
                 )
             }
+            // Every video playlist's page begins with what's not watched yet.
+            if (onHideWatched != null && video) ListItem(
+                selected = false, onClick = { onHideWatched(!prefsNow.hideWatchedInPlaylists) },
+                headlineContent = { Text(stringResource(R.string.playlist_screen_hide_watched)) },
+                supportingContent = { Text(stringResource(R.string.playlist_screen_hide_watched_detail)) },
+                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = prefsNow.hideWatchedInPlaylists, onCheckedChange = null) },
+            )
             // Out of the Playlists page's stacks, a tile of its own (core `PlaylistStacks`).
             if (onApart != null && video) ListItem(
                 selected = false, onClick = { onApart(pl.id, pl.id !in prefsNow.apartPlaylists) },
                 headlineContent = { Text(stringResource(R.string.playlist_screen_apart)) },
                 trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = pl.id in prefsNow.apartPlaylists, onCheckedChange = null) },
+            )
+            // From the beginning again: only once something in it was watched, by the record the page shows.
+            if (video && playlists != null && entries != null && PlaylistPlaces.started(all)) ListItem(
+                selected = false, onClick = { more = false; resetting = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_reset)) },
             )
             ListItem(selected = false, onClick = { more = false; renaming = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_rename)) })
             ListItem(selected = false, onClick = { more = false; deleting = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_delete_playlist)) }, supportingContent = { Text(stringResource(R.string.playlist_screen_delete_playlist_detail)) })
@@ -477,6 +529,27 @@ fun PlaylistScreen(
                 Button(enabled = name.isNotBlank(), onClick = { renaming = false; change { repository.renamePlaylist(id, name.trim()) } }) { Text(stringResource(R.string.playlist_screen_save)) }
                 OutlinedButton(onClick = { renaming = false }) { Text(stringResource(R.string.playlist_screen_cancel)) }
             }
+        }
+    }
+    if (resetting && playlists != null) {
+        val confirm = remember { FocusRequester() }
+        dev.nitrate.tv.ui.lists.TvDialog({ resetting = false }) {
+            Text(stringResource(R.string.playlist_screen_reset_title), style = MaterialTheme.typography.headlineSmall)
+            Text(
+                if (group != null) stringResource(R.string.playlist_screen_reset_note_group, pl.name, dev.nitrate.core.partners.GroupMarks.caption(group).text())
+                else stringResource(R.string.playlist_screen_reset_note, pl.name),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = { resetting = false }, modifier = Modifier.focusRequester(confirm)) { Text(stringResource(R.string.playlist_screen_cancel)) }
+                Button(onClick = {
+                    resetting = false
+                    change {
+                        val done = if (group != null && viewing != null) viewing.container.resetForGroup(group, all, pauses.guide?.breaks.orEmpty().map { it.afterId }) else runCatching { playlists.reset(id) }
+                        done.onSuccess { wasReset = true }.onFailure { android.widget.Toast.makeText(context, it.said() ?: context.getString(R.string.playlist_screen_not_saved), android.widget.Toast.LENGTH_LONG).show() }
+                    }
+                }) { Text(stringResource(R.string.playlist_screen_reset_confirm)) }
+            }
+            TakeFocus(confirm)
         }
     }
     if (deleting) {
@@ -599,6 +672,7 @@ private fun PlaylistLook(
     editing: Boolean,
     onDoneEditing: () -> Unit,
     playFocus: FocusRequester,
+    onHeaderFocus: () -> Unit,
     entries: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
     val steady = look.top == dev.nitrate.core.details.DetailsTop.STEADY
@@ -608,7 +682,7 @@ private fun PlaylistLook(
             dev.nitrate.tv.ui.details.LookBackdrop(look, art, repository, tint)
             LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxSize()) {
                 item(key = "header") {
-                    Column {
+                    Column(Modifier.onFocusChanged { if (it.hasFocus) onHeaderFocus() }) {
                         header?.invoke()
                         dev.nitrate.tv.ui.details.LookFrame(
                             look, poster = poster, letterbox = art, repository = repository,

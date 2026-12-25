@@ -380,6 +380,17 @@
     <string name="library_screens_edit_order">Edit order</string>
     <string name="library_screens_story_order_on">In story order: on</string>
     <string name="library_screens_story_order_off">In story order: off</string>
+    <string name="library_screens_hide_watched_on">Hide watched titles: on</string>
+    <string name="library_screens_hide_watched_off">Hide watched titles: off</string>
+    <plurals name="library_screens_show_watched">
+        <item quantity="one">Show %1$d watched title</item>
+        <item quantity="other">Show %1$d watched titles</item>
+    </plurals>
+    <string name="library_screens_reset">Reset watched status</string>
+    <string name="library_screens_reset_title">Reset watched status?</string>
+    <string name="library_screens_reset_text">Everything in “%1$s” is marked unwatched in this playlist, and it starts from the beginning. Your own watched marks elsewhere stay as they are.</string>
+    <string name="library_screens_reset_text_group">Everything in “%1$s” is marked unwatched for you in the group with %2$s, and any breaks passed come back for the whole group. The other members’ marks stay as they are.</string>
+    <string name="library_screens_reset_confirm">Reset</string>
     <string name="library_screens_rename">Rename</string>
     <string name="library_screens_delete_playlist">Delete playlist</string>
 

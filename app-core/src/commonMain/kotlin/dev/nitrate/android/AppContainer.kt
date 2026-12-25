@@ -96,7 +96,7 @@ class AppContainer(
 
     /** Video playlists in their own order: where each was left, what plays next, Home's "Continue your playlists". */
     val playlists: dev.nitrate.android.playlists.PlaylistPlaying by lazy {
-        dev.nitrate.android.playlists.PlaylistPlaying(server, dataCache, ::nowMs, playlistRecords, groups = { partners.value?.groups.orEmpty() }).also { p ->
+        dev.nitrate.android.playlists.PlaylistPlaying(server, dataCache, ::nowMs, playlistRecords, groups = { partners.value?.groups.orEmpty() }, onMarked = ::pagesChanged).also { p ->
             // A playlist sitting's stop goes to the playlist's own record; seen in a playlist isn't a spoiler.
             dev.nitrate.core.partners.Spoilers.seenInPlaylists = p::seenInPlaylists
             recordsScope.launch { p.followStops() }
@@ -1177,6 +1177,25 @@ class AppContainer(
         fun inside(e: dev.nitrate.core.model.MediaItem) = e.id == itemId || e.seriesId == itemId || e.seasonId == itemId
         val ids = (if (watched) entries.take(entries.indexOfLast(::inside) + 1) else entries.dropWhile { !inside(it) }).map { it.id }.distinct()
         return if (ids.isEmpty()) Result.success(Unit) else markForGroups(listOf(groupId), ids, watched)
+    }
+
+    /**
+     * A playlist from the beginning again in [group], for the user: their marks and resume points on its
+     * [entries] there, and its breaks passed ([breaksAfter]: the titles its breaks come after), which are
+     * the whole group's. The other members' marks and everyone's own watched state stay as they are.
+     */
+    suspend fun resetForGroup(group: dev.nitrate.core.partners.WatchGroup, entries: List<dev.nitrate.core.model.MediaItem>, breaksAfter: Collection<String>): Result<Unit> {
+        val ids = entries.map { it.id }.distinct()
+        val done = runCatching {
+            for (id in ids.filter(group.resume::containsKey)) server.setGroupResume(group.id, id, 0)
+            for (after in breaksAfter.filter(group.breaksPassed::contains)) server.passGroupBreak(group.id, after, false)
+            val watched = ids.filter { group.ownRecord?.contains(it) == true }
+            if (watched.isNotEmpty()) server.markForGroups(listOf(group.id), watched, false)
+        }
+        refreshPartners()
+        refreshGroupStandings()
+        pagesChanged()
+        return done
     }
 
     /**

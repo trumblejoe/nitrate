@@ -190,6 +190,30 @@ class PlaylistPlayingTest {
         following.cancel()
     }
 
+    /** Reset: nothing watched in it, no resume points, off Home, and only that playlist's record; the user's own marks aren't touched. */
+    @Test
+    fun resettingStartsThePlaylistFromTheBeginning() = runBlocking {
+        var setPlayed = 0
+        var marked = 0
+        val counting = object : MediaServer by server {
+            override suspend fun setPlayed(itemId: String, played: Boolean) { setPlayed++ }
+        }
+        val playing = PlaylistPlaying(counting, null, nowMs = { now }, onMarked = { marked++ })
+        playing.markUpTo("p1", "s1e1", watched = true)
+        playing.stoppedOffline("p1", "s1e2", 1_200_000, null, played = false)
+        assertEquals("s1e2", playing.continueRow()!!.items.single().id)
+        assertTrue(dev.nitrate.core.playlists.PlaylistPlaces.started(playing.entries("p1")))
+        marked = 0
+        playing.reset("p1")
+        val entries = playing.entries("p1")
+        assertEquals(false, dev.nitrate.core.playlists.PlaylistPlaces.started(entries))
+        assertEquals("m1", dev.nitrate.core.playlists.PlaylistPlaces.nextUp(entries)?.id)
+        assertEquals(0L, playing.resumeIn("p1", "s1e2"))
+        assertEquals(null, playing.continueRow())
+        assertEquals("Home is told", 1, marked)
+        assertEquals(0, setPlayed)
+    }
+
     @Test
     fun markingInThePlaylistLeavesTheUsersOwnMarks() = runBlocking {
         var setPlayed = 0
