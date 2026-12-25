@@ -1,4 +1,4 @@
-// When a picture is to appear on the screen, and when it did. Android's NDK has no call for either on a
+// When a picture appeared on the screen, for the playback report. Android's NDK has no call for it on a
 // window drawn to by the processor (only through OpenGL or Vulkan), but every window carries the function
 // those use: the start of ANativeWindow is fixed, as graphics drivers built apart from Android rely on it
 // (checked against Android 11's and 16's system/window.h). Nitrate's own code; the numbers are Android's.
@@ -8,11 +8,10 @@
 
 namespace screen_times {
 
-constexpr int64_t kAuto = INT64_MIN;
 constexpr int64_t kPending = -2;
 constexpr int64_t kUnknown = -1;
 
-enum { kSetBufferCount = 4, kSetTimestamp = 7, kNextFrameId = 24, kEnableFrameTimes = 25, kFrameTimes = 27 };
+enum { kNextFrameId = 24, kEnableFrameTimes = 25, kFrameTimes = 27 };
 enum { kSupportsPresent = 18 };
 
 struct Window {
@@ -39,18 +38,6 @@ inline const Window *of(ANativeWindow *window) {
     const Window *w = reinterpret_cast<const Window *>(window);
     constexpr int magic = ('_' << 24) | ('w' << 16) | ('n' << 8) | 'd';
     return w->magic == magic && w->version >= static_cast<int>(sizeof(Window)) && w->perform && w->query ? w : nullptr;
-}
-
-// Room for this many pictures: on the screen, waiting for it and being drawn.
-inline bool setRoom(ANativeWindow *window, size_t pictures) {
-    const Window *w = of(window);
-    return w && w->perform(window, kSetBufferCount, pictures) == 0;
-}
-
-// The next picture drawn is for this moment (System.nanoTime), or as soon as there's room: kAuto.
-inline bool setTime(ANativeWindow *window, int64_t ns) {
-    const Window *w = of(window);
-    return w && w->perform(window, kSetTimestamp, ns) == 0;
 }
 
 // The number the next picture drawn will have, 0 when it can't be followed.
