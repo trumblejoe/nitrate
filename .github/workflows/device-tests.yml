@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: '23 5 * * *'
   workflow_dispatch:
+    inputs:
+      freeze:
+        description: Freeze the phone emulator partway through its first try, to see that it is started afresh
+        type: boolean
+        default: false
   push:
     paths:
       - 'devicecheck/**'
@@ -125,7 +130,7 @@ jobs:
     needs: build
     if: needs.build.outputs.go == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -145,6 +150,36 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       # The same phone image and hardware as baseline-profiles.yml.
       - uses: reactivecircus/android-emulator-runner@v2
+        id: first
+        continue-on-error: true
+        env:
+          FREEZE: ${{ inputs.freeze && 'yes' || '' }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          script: tools/device-tests/rehearse-phone.sh
+      # The emulator can freeze whole as the screen turns back upright (seen leaving the player; Nitrate's part ends there).
+      # Only then, with no check failed, a second and last try: a fresh phone, and a fresh server, as the first try's plays
+      # are marked watched there. The first one's records are kept in first-try/.
+      - name: The emulator froze, so all is started afresh
+        id: again
+        if: steps.first.outcome == 'failure' && hashFiles('phone-results/frozen') != ''
+        env:
+          LIVE_SECONDS: "600"
+        run: |
+          echo "::warning::The phone emulator froze partway; the checks are run a second time."
+          pkill -9 -f qemu-system || true
+          adb kill-server || true
+          pkill -f "$RUNNER_TEMP/jellyfin/jellyfin/jellyfin" || true
+          for _ in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8096 || break; sleep 1; done
+          mv phone-results first-try && mkdir phone-results && mv first-try phone-results/
+          tools/live-server.sh "$RUNNER_TEMP/jellyfin-again"
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: steps.again.outcome == 'success'
         with:
           api-level: 34
           target: google_apis
@@ -166,6 +201,9 @@ jobs:
         with:
           name: phone-results
           path: phone-results
+      - name: The first run's checks failed
+        if: steps.first.outcome == 'failure' && steps.again.outcome == 'skipped'
+        run: exit 1
 
   publish:
     needs: [script, build, emulator]

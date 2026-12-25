@@ -2949,11 +2949,11 @@ class TvScreenshotTest {
         }
     }
 
-    @Test fun householdDevices() = shoot("tv-household-devices") { c -> dev.nitrate.tv.ui.settings.HouseholdDevicesScreen(c, onOpen = {}) }
+    @Test fun householdDevices() = shoot("tv-household-devices", server = FakeServer().apply { companionFeatures += dev.nitrate.core.account.TrustedDevice.FEATURE }) { c -> dev.nitrate.tv.ui.settings.HouseholdDevicesScreen(c, onOpen = {}) }
 
     /** A device that lost its sign-in: what to do with it, approving first. */
     @Test fun trustedDevice() {
-        val server = FakeServer()
+        val server = FakeServer().apply { companionFeatures += dev.nitrate.core.account.TrustedDevice.FEATURE }
         fun ok(words: String) = compose.onNode(androidx.compose.ui.test.hasText(words).and(androidx.compose.ui.test.hasClickAction())).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         shoot("tv-trusted-device", server = server, act = {
             ok("Family room TV (mom)")
