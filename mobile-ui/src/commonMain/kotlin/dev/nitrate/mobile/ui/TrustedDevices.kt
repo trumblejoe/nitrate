@@ -96,7 +96,8 @@ internal fun TrustedDeviceDialog(actions: AppActions, device: TrustedDevice, now
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (removing) Text(stringResource(Res.string.trusted_remove_question))
                 else {
-                    Text(device.status(nowMs).text())
+                    // The switch says it otherwise.
+                    if (device.waiting || device.approved) Text(device.status(nowMs).text())
                     device.history(nowMs)?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall) }
                     if (device.canAuto) AutoLine(auto) { on -> act({ auto = on }) { actions.server.setTrustedAuto(device.userId, device.deviceId, on) } }
                     else Text(stringResource(Res.string.trusted_admin_note), style = MaterialTheme.typography.bodySmall)

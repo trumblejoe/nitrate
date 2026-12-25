@@ -234,6 +234,7 @@ class JellyfinClient(
             }.joinToString("/")
             val params = request.url.parameters.build().entries().associate { it.key to it.value.joinToString(",") }
             // Long polls wait on purpose: not costs.
+            val sentAuth = request.headers[HttpHeaders.Authorization]
             val counted = params.keys.none { it.equals("waitMs", ignoreCase = true) }
             fun record(outcome: dev.nitrate.core.diagnostics.QueryOutcome, status: Int?, bytes: Long?, error: String? = null) {
                 if (!counted) return
@@ -257,13 +258,14 @@ class JellyfinClient(
             } catch (e: Throwable) {
                 // Refused: the server's status (the response check throws before it's returned here); else why nothing came back.
                 val refused = (e as? io.ktor.client.plugins.ResponseException)?.response?.status?.value
-                if (refused == 401) token?.let { t -> if ("Token=\"$t\"" in request.headers[HttpHeaders.Authorization].orEmpty()) refusedListener?.invoke() }
+                if (refused == 401) noticeRefused(sentAuth)
                 record(dev.nitrate.core.diagnostics.QueryOutcome.FAILED, refused, null, if (refused == null) (e::class.simpleName ?: "error") + (e.message?.let { ": " + it.take(80) } ?: "") else null)
                 throw e
             }
             val status = call.response.status.value
             val bytes = if (counted) runCatching { call.response.readRawBytes().size.toLong() }.getOrNull() else null
             record(if (status < 400) dev.nitrate.core.diagnostics.QueryOutcome.FETCHED else dev.nitrate.core.diagnostics.QueryOutcome.FAILED, status, bytes)
+            if (status == 401) noticeRefused(sentAuth)
             // Something sent: lists whose titles depend on watch state go now; the server's
             // UserDataChanged then fixes the marks in the rest.
             if (method != "GET" && status < 400) {
@@ -671,6 +673,12 @@ class JellyfinClient(
     private val trustedAdmin by lazy { trusted ?: JellyfinTrusted(this, identity, sessionStorage, NoDeviceKeys) }
 
     override var refusedListener: (() -> Unit)? = null
+
+    /** A request answered with 401: news only when it was sent with the open account's own sign-in. */
+    private fun noticeRefused(sentAuth: String?) {
+        if (token != null && sentAuth == authHeader(token)) refusedListener?.invoke()
+    }
+
     override suspend fun trustThisDevice() { trusted?.trust() }
     override suspend fun comeBack(key: String) = trustedAdmin.comeBack(key)
     override suspend fun trustedDevices() = if (companionHas(dev.nitrate.core.account.TrustedDevice.FEATURE)) trustedAdmin.all() else emptyList()

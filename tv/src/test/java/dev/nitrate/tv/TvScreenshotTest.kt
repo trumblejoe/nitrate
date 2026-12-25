@@ -2910,14 +2910,15 @@ class TvScreenshotTest {
     /** A device that lost its sign-in: what to do with it, approving first. */
     @Test fun trustedDevice() {
         val server = FakeServer()
+        fun ok(words: String) = compose.onNode(androidx.compose.ui.test.hasText(words).and(androidx.compose.ui.test.hasClickAction())).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         shoot("tv-trusted-device", server = server, act = {
-            compose.onNodeWithText("Family room TV (mom)").performClick()
+            ok("Family room TV (mom)")
             settle(1_000)
-            compose.onNodeWithText("Remove and sign out").performClick()
+            ok("Remove and sign out")
             settle(500)
-            compose.onNodeWithText("Keep").performClick()
+            ok("Keep")
             settle(500)
-            compose.onNodeWithText("Sign back in without asking").performClick()
+            ok("Sign back in without asking")
             settle(500)
             check(server.trusted.first().auto)
         }) { c -> dev.nitrate.tv.ui.settings.HouseholdDevicesScreen(c, onOpen = {}) }

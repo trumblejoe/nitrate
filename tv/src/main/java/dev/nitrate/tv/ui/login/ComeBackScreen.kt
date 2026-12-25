@@ -47,7 +47,7 @@ fun ComeBackScreen(container: AppContainer, route: ComeBackRoute, onBack: () -> 
 internal fun ComeBackPage(state: ComeBack?, serverName: String, userName: String, onSignIn: () -> Unit) {
     val focus = remember { FocusRequester() }
     val signIn = state == ComeBack.NOT_TRUSTED
-    LaunchedEffect(signIn) { runCatching { focus.requestFocus() } }
+    dev.nitrate.tv.ui.lists.TakeFocus(focus, signIn)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.width(720.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Text(

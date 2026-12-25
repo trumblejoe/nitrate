@@ -72,7 +72,8 @@ internal fun TrustedDeviceDialog(server: MediaServer, device: TrustedDevice, now
         if (removing) {
             Text(stringResource(R.string.trusted_remove_question), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            Text(device.status(nowMs).text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // The switch says it otherwise.
+            if (device.waiting || device.approved) Text(device.status(nowMs).text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
             device.history(nowMs)?.let { Text(it.text(), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (device.canAuto) {
                 ToggleRow(stringResource(R.string.trusted_auto_switch), auto, stringResource(R.string.trusted_auto_detail)) { on ->
