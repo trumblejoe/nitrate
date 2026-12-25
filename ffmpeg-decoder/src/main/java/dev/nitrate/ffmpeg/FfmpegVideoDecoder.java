@@ -208,12 +208,17 @@ public final class FfmpegVideoDecoder
     return null;
   }
 
-  /** Draws a decoded frame into [surface]. Gives its number for {@link #shownAt}, 0 when it can't be followed. */
-  public static long renderToSurface(VideoDecoderOutputBuffer frame, Surface surface) throws Error {
+  /** Draws a decoded frame into [surface]. */
+  public static long renderToSurface(VideoDecoderOutputBuffer frame, Surface surface, long showAtNs) throws Error {
     if (frame.data == null || frame.yuvStrides == null) return 0;
-    long number = nativeRender(surface, frame.data, frame.width, frame.height, frame.yuvStrides[0], frame.yuvStrides[1], frame.colorspace);
+    long number = nativeRender(surface, frame.data, frame.width, frame.height, frame.yuvStrides[0], frame.yuvStrides[1], frame.colorspace, showAtNs);
     if (number < 0) throw new Error("Couldn't draw the frame");
     return number;
+  }
+
+  /** Gives [surface] room for [pictures], shown, waiting and being drawn. False: it keeps what it has. */
+  static boolean makeRoom(Surface surface, int pictures) {
+    return nativeMakeRoom(surface, pictures);
   }
 
   /** When the picture {@link #renderToSurface} gave this number appeared, or {@link ScreenWatch}'s PENDING or UNKNOWN. */
@@ -247,7 +252,9 @@ public final class FfmpegVideoDecoder
   private static native void nativeRelease(long handle);
 
   private static native long nativeRender(
-      Surface surface, ByteBuffer data, int width, int height, int yStride, int uvStride, int colorspace);
+      Surface surface, ByteBuffer data, int width, int height, int yStride, int uvStride, int colorspace, long showAtNs);
+
+  private static native boolean nativeMakeRoom(Surface surface, int pictures);
 
   private static native long nativeShownAt(Surface surface, long frame);
 }
