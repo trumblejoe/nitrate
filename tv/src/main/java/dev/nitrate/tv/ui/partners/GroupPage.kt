@@ -559,7 +559,7 @@ fun WatchGroupsScreen(container: AppContainer, onOpenGroup: (groupId: String) ->
 
 @Composable
 private fun TitleCaption(name: String) = Text(
-    name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+    name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
     modifier = Modifier.clearAndSetSemantics {},
 )
 

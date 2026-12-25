@@ -216,7 +216,7 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
                         }
                         // One title both ways has the same poster twice: said under them (the poster itself is read out by it).
                         if (state.each.size > 1) Text(
-                            name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             modifier = Modifier.clearAndSetSemantics {},
                         )
                         }
