@@ -1635,10 +1635,18 @@ class ScreenshotTest {
 
     /** A film's More, grouped under its headings (core `MoreMenu`): the poster and facts at its head, each group on its own panel. */
     @Test fun detailsMoreGrouped() {
+        val fake = FakeServer()
         shoot("phone-details-more-grouped", wholeScreen = true, act = {
+            // The trailer is one of More's choices, not a button beside Play.
+            check(compose.onAllNodesWithText("Trailer").fetchSemanticsNodes().isEmpty()) { "no Trailer button beside Play" }
             compose.onNodeWithContentDescription("More").performClick()
             compose.waitForIdle()
             settle(1_000)
+            compose.onAllNodesWithText("Trailer").onFirst().assertExists()
+        }, server = object : dev.nitrate.core.MediaServer by fake {
+            override suspend fun getItem(id: String) = fake.getItem(id).let {
+                if (id == "m1") it.copy(remoteTrailers = listOf(dev.nitrate.core.model.RemoteTrailer("https://example.com/trailer"))) else it
+            }
         }) { DetailsScreen(it, "m1", null) }
         listOf("SAVE AND SHARE", "LOOK AND SOUND", "FIND MORE").forEach { compose.onAllNodesWithText(it).onFirst().assertExists() }
     }
