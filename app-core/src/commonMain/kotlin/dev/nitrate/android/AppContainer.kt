@@ -2044,7 +2044,7 @@ class AppContainer(
             val days = dev.nitrate.core.comingup.ComingUp.ROW_DAYS
             try {
                 val page = comingUp(day(now), days)
-                comingWeekRead = dev.nitrate.core.comingup.ComingUpWeek(dev.nitrate.core.comingup.ComingUp.days(page.upcoming, page.groups, now, day(now), days = days, schedules = page.schedules)) to page.groups
+                comingWeekRead = dev.nitrate.core.comingup.ComingUpWeek(dev.nitrate.core.comingup.ComingUp.days(page.upcoming, page.groups, now, day(now), days = days, schedules = page.schedules, titles = page.titles)) to page.groups
                 showComingWeek()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

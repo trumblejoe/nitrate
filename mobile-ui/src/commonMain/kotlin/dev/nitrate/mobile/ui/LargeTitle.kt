@@ -290,7 +290,7 @@ internal fun titleWords(items: List<MediaItem>, rowActions: AppActions): List<Ti
             item.user.positionMs > 0 -> resume
             else -> play
         }
-        val group = stands?.let { listOfNotNull(it.word.takeIf { _ -> it.live }?.text(), it.short.text()).distinct().joinToString("  ·  ") }
+        val group = stands?.let { listOfNotNull(it.tag?.text(), it.short.text()).distinct().joinToString("  ·  ") }
         val facts = if (item.isEpisode) listOfNotNull(item.episodeLabel) else listOfNotNull(
             prefs.yearOf(item),
             item.runtimeMs?.takeIf { prefs.runtime && item.kind != ItemKind.SERIES }?.let { formatRuntime(it).text() },

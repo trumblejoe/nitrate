@@ -43,6 +43,8 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Watch group** | People plus the titles they keep pace on | Partners, Watch partners | `partners`, `WatchPartners` |
 | **Group** / **Individual** | Whom a play counts for: the group's record, or the user's own (core `Viewing`) | Just me, For myself, Alone | `PlayOrigin.GroupCard` / `ForMyself` |
 | **Group page** | One watch group's page: its titles, people and conversation | | `GroupRoute` |
+| **Watch live** | A planned Group Watch Session, wherever its time is given: be there then | Session tonight | `WatchParty.WATCH_LIVE` |
+| **New episode** (New release) | A part a watch group's schedule lets out: watch it any time from then | Next part opens | `TogetherRow.release` |
 | **Group Watch Session** | Watching at the same moment in different places, started at the group's session time or any time | Watch party, Party | `party` |
 | **Watching in the same room** | Everyone in the group here, on one screen | | `partners_choice_in_room` |
 | **Watching together** | Home's row of what the user watches with a group, and nothing else | | `home/up_next_together` |

@@ -674,10 +674,20 @@ data class KeepUp(
 /**
  * Where the user stands in a shared title: one word for them ([word]: Ahead, Behind, Between,
  * Level), each partner with their own word ([partners]: "Kevin 2 ahead · Jane level · Kim 3
- * behind"), both together on one line ([short]), the summary's sentence ([long]); [catchUp]:
- * someone is ahead of the user. Words rather than signs, which are too small to read.
+ * behind"), both together on one line ([short]), the summary's sentence ([long]). Words rather than signs, which are too small to read.
+ *
+ * With something scheduled [word] says that instead: "Watch live · Thursday 8:15 PM" ([bright]: be
+ * there at that time) or "New episode · Watch any time" (watch when you like), with the rest under
+ * it in [partners]. [tag] is its first part on its own, for a small card, whose [short] line has the rest.
  */
-data class Standing(val short: Words, val long: Words, val catchUp: Boolean, val word: Words = short, val partners: Words = Words.NONE, val live: Boolean = false)
+data class Standing(
+    val short: Words, val long: Words, val word: Words = short, val partners: Words = Words.NONE,
+    /** Its group watches at a set time, or is watching now: the only bright label. */
+    val bright: Boolean = false,
+    val tag: Words? = null,
+    /** Its group is watching now. */
+    val live: Boolean = false,
+)
 
 /** Whether the user is private (never listed, not findable by name), and whether an admin made it so. */
 data class Privacy(val isPrivate: Boolean, val byAdmin: Boolean)
@@ -812,7 +822,7 @@ object WatchPartners {
                 else -> words("partners_long_level", p.userName)
             }
         }.joined(words("words_semicolon"))
-        return Standing(listOf(myWord, partners).joined(), long, catchUp = ahead, word = myWord, partners = partners)
+        return Standing(listOf(myWord, partners).joined(), long, word = myWord, partners = partners)
     }
 
     /**
@@ -970,7 +980,7 @@ data class PlayContext(val titleId: String?, val groups: List<WatchGroup>, val r
  * ([together]) [group] has Together on and hasn't watched it yet. Nothing is ever refused.
  */
 data class PartLock(val group: WatchGroup, val together: Boolean, val opens: Words? = null) {
-    /** The card's word in place of the user's standing: "Opens Thursday 7pm", "Opens later", "Watch together". */
+    /** What asking first is headed with: "Opens Thursday 7pm", "Opens later", "Watch together". */
     val word: Words get() = if (together) WATCH_TOGETHER else opens?.let { words("partners_opens", it) } ?: words("partners_opens_later")
 
     companion object {

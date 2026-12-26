@@ -227,7 +227,10 @@ private fun Hero(
         }
         Text(state.title?.name ?: group.titles.firstOrNull()?.name.orEmpty(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(groupLine(group, withNames = false), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        group.party?.let { p -> Text(p.line(System.currentTimeMillis()).text(), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        val info = container.partners.collectAsState().value
+        val standings = container.groupStandings.collectAsState().value
+        TogetherRow.sessionLine(group, info, System.currentTimeMillis())?.let { Text(it.text(), color = MaterialTheme.colorScheme.primary) }
+        state.next?.let { TogetherRow.releaseLine(it.copy(watchGroupId = group.id), info, standings) }?.let { Text(it.text(), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         group.pending?.let { p -> Text(stringResource(R.string.watch_partners_asks, p.fromName, p.proposed.label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         // Someone in the group can't open one of its titles here (library access, parental rating).
         (state.whole ?: group).titles.distinctBy { it.id }.mapNotNull { it.reachNote }.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }

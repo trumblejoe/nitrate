@@ -95,7 +95,7 @@ fun ComingUpScreen(container: AppContainer, onOpenShow: (String) -> Unit, onOpen
     val span = month?.let { (it.firstDay + it.length - from).toInt() } ?: ComingUp.DAYS
     val live = partners?.live.orEmpty()
     val days = remember(page, everyShow, from, live) {
-        page?.let { p -> ComingUp.days(p.upcoming, p.groups, now, from, everyShow, span, p.schedules).let { if (from == today) ComingUp.withLive(it, live, p.groups, today) else it } }.orEmpty()
+        page?.let { p -> ComingUp.days(p.upcoming, p.groups, now, from, everyShow, span, p.schedules, p.titles).let { if (from == today) ComingUp.withLive(it, live, p.groups, today) else it } }.orEmpty()
     }
     val first = remember { FocusRequester() }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()

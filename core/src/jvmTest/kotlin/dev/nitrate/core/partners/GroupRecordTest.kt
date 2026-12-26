@@ -79,7 +79,7 @@ class GroupRecordTest {
         assertEquals(listOf("tommy e4", "kim e4"), twice.cards.map { "${it.groupId} ${it.item.id}" })
         // Its line and choices are that group's (from Tommy's own card, his group's next asks nothing).
         assertEquals("Level · Tommy level", TogetherRow.line(cards.cards[0].item, info, standings)!!.short?.english())
-        assertEquals("Level · Suzy level", TogetherRow.line(cards.cards[1].item, info, standings)!!.short)
+        assertEquals("Watch any time · Suzy level", TogetherRow.line(cards.cards[1].item, info, standings)!!.short)
         val choices = TogetherRow.choices(cards.cards[1].item, info, standings, eps, canWatchNow = true, ownSpoilers = emptySet())
         assertTrue(choices.filterIsInstance<TogetherChoice.Leave>().all { it.group.id == "suzy" })
         assertEquals(listOf("Start a Group Watch Session with Suzy"), choices.filterIsInstance<TogetherChoice.WatchNow>().map { it.label })

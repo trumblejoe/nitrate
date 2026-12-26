@@ -104,24 +104,27 @@ data class WatchParty(
     val clock: Words get() = clockAt(startsAtMs, offsetMinutes)
 
     /**
-     * When it is, for the group's card on Home: "Session tonight 8:15 PM", "Session Thursday 8:00 PM"; null
-     * when it's off, the user can't make it, it's over, or it's a week away or more. Its time gone by
-     * with nobody having started it: "Session was set for 8:15 PM" (one going on now is said by the
-     * session itself, [TogetherRow.line]).
+     * When it is, for the group's card on Home, beside "Watch live": "Tonight 8:15 PM", "Thursday 8:00 PM"; null
+     * when it's off, the user can't make it, its time has come ([missed]) or it's a week away or more.
      */
-    fun cardLine(nowMs: Long): Words? {
-        if (!going || nowMs >= startsAtMs + GRACE_MS) return null
-        if (nowMs >= startsAtMs) return if (started) null else words("partners_party_card_past", clock)
+    fun liveAt(nowMs: Long): Words? = if (going && nowMs < startsAtMs && daysAway(nowMs) < 7) at(nowMs) else null
+
+    /**
+     * Its time gone by with nobody having started it: "Live session was set for 8:15 PM"; null otherwise
+     * (one going on now is said by the session itself, [TogetherRow.line]).
+     */
+    fun missed(nowMs: Long): Words? =
+        if (going && !started && nowMs >= startsAtMs && nowMs < startsAtMs + GRACE_MS) words("partners_watch_live_past", clock) else null
+
+    private fun daysAway(nowMs: Long): Long {
         val offsetMs = offsetMinutes * 60_000L
-        val days = (startsAtMs + offsetMs).floorDiv(PartyTime.DAY_MS) - (nowMs + offsetMs).floorDiv(PartyTime.DAY_MS)
-        val evening = (startsAtMs + offsetMs).mod(PartyTime.DAY_MS) >= EVENING_MS
-        return when {
-            days >= 7 -> null
-            days >= 2 -> words("partners_party_card_day", dayOf(startsAtMs, offsetMinutes), clock)
-            days == 1L -> words("partners_party_card_tomorrow", clock)
-            evening -> words("partners_party_card_tonight", clock)
-            else -> words("partners_party_card_today", clock)
-        }
+        return (startsAtMs + offsetMs).floorDiv(PartyTime.DAY_MS) - (nowMs + offsetMs).floorDiv(PartyTime.DAY_MS)
+    }
+
+    private fun at(nowMs: Long): Words = when (daysAway(nowMs)) {
+        0L -> if ((startsAtMs + offsetMinutes * 60_000L).mod(PartyTime.DAY_MS) >= EVENING_MS) words("partners_watch_live_tonight", clock) else words("partners_watch_live_today", clock)
+        1L -> words("partners_watch_live_tomorrow", clock)
+        else -> words("partners_watch_live_day", dayOf(startsAtMs, offsetMinutes), clock)
     }
 
     /** When this party's reminder is due: 15 minutes before it starts. */
@@ -143,15 +146,18 @@ data class WatchParty(
     /** Whether it's tonight's, near enough to join now (from an hour before until it's over). */
     fun joinable(nowMs: Long): Boolean = !skipped && nowMs >= startsAtMs - JOIN_EARLY_MS && nowMs < startsAtMs + GRACE_MS
 
-    /** "Tonight's Group Watch Session: 8:15 · S1:E4", "Tonight's Group Watch Session is off", "Next Group Watch Session: Thursday 8:00". */
+    /** "Watch live · Tonight 8:15 PM · S1:E4", "Live session was set for 8:15 PM · S1:E4", "Tonight's Group Watch Session is off". */
     fun line(nowMs: Long): Words {
         val tonight = startsAtMs - nowMs < 18 * 3_600_000L
         if (skipped) return if (tonight) words("partners_party_tonight_off") else words("partners_party_next_off")
-        val head = if (tonight) words("partners_party_tonight_at", clock) else words("partners_party_next_at", dayOf(startsAtMs, offsetMinutes), clock)
+        val head = missed(nowMs) ?: listOf(WATCH_LIVE, at(nowMs)).joined()
         return listOfNotNull(head, partLabel?.let { Words.plain(it) }).joined()
     }
 
     companion object {
+        /** What a planned Group Watch Session is called wherever it says when: be there at that time. */
+        val WATCH_LIVE = words("partners_watch_live")
+
         const val LEAD_MS = 15 * 60_000L
         const val JOIN_EARLY_MS = 60 * 60_000L
         const val GRACE_MS = 3 * 3_600_000L
@@ -205,8 +211,8 @@ data class PartyNews(
 }
 
 /**
- * What to ask the user about a group's watch party, and the buttons: the reminder ("Group Watch
- * Session with Tommy & Suzy · 8:00 · S1:E4": Join, +15/+30/+60 min, Not tonight, Can't make it), a
+ * What to ask the user about a group's watch party, and the buttons: the reminder ("Watch
+ * live with Tommy & Suzy · 8:00 · S1:E4": Join, +15/+30/+60 min, Not tonight, Can't make it), a
  * postponement to agree to, the start-without question, or news to acknowledge. Easy mode keeps
  * only Join and Not tonight.
  */
