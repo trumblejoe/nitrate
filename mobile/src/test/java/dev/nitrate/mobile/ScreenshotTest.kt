@@ -669,6 +669,7 @@ class ScreenshotTest {
             settle(500)
             check(fake.tracksRemoved == listOf(1L to null)) { "what the dry run listed: ${fake.tracksRemoved}" }
             settle(3_000)
+            compose.onNodeWithText("Self-test passed").assertExists()
             compose.onNodeWithText("It is being played.").assertExists()
             compose.onNodeWithText("Undo").assertExists()
         }) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }

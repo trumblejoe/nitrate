@@ -186,6 +186,51 @@ public sealed class TrackRemoverTests : IDisposable
         Assert.True(File.Exists(Aside));
     }
 
+    /// <summary>The self-test on real storage here, with a real ffmpeg: it passes, and leaves nothing behind.</summary>
+    [Fact]
+    public async Task TheSelfTestPassesAndLeavesNothing()
+    {
+        var ffmpeg = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator).Select(d => Path.Combine(d, "ffmpeg")).FirstOrDefault(File.Exists);
+        if (ffmpeg == null || !OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        File.WriteAllText(_film, "a real film");
+        using var remover = With(ffmpeg);
+        await remover.TestAsync(_folder, _film, CancellationToken.None);
+        Assert.Empty(Directory.GetDirectories(_folder));
+        Assert.Equal("a real film", File.ReadAllText(_film));
+    }
+
+    [Fact]
+    public async Task AFailedSelfTestSaysWhyAndLeavesNothing()
+    {
+        File.WriteAllText(_film, "a real film");
+        using var remover = With("/no/such/ffmpeg");
+        Assert.Equal("unwanted_test_error", (await Assert.ThrowsAsync<NoRoomException>(() => remover.TestAsync(_folder, _film, CancellationToken.None))).Said.Code);
+        Assert.Empty(Directory.GetDirectories(_folder));
+    }
+
+    /// <summary>A folder with something of someone else's in it is never cleared: the test fails instead.</summary>
+    [Fact]
+    public async Task TheSelfTestDeletesOnlyItsOwn()
+    {
+        var place = Directory.CreateDirectory(Path.Combine(_folder, TrackRemover.TestFolder)).FullName;
+        File.WriteAllText(Path.Combine(place, "mine.txt"), "mine");
+        await Assert.ThrowsAsync<NoRoomException>(() => _remover.TestAsync(_folder, _film, CancellationToken.None));
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(place, "mine.txt")));
+    }
+
+    [Fact]
+    public void EachLibraryFolderIsTestedOnce() =>
+        Assert.Equal(
+            [("/media/tv", "/media/tv/A/1.mkv"), ("/media/tv/4k", "/media/tv/4k/B/1.mkv"), ("/other/C", "/other/C/1.mkv")],
+            TrackRemover.Folders(["/media/tv/A/1.mkv", "/media/tv/A/2.mkv", "/media/tv/4k/B/1.mkv", "/other/C/1.mkv"], ["/media/tv/", "/media/tv/4k", "/med"]));
+
+    private TrackRemover With(string ffmpeg) =>
+        new(null!, Nothing.Of<ILibraryManager>(), Nothing.Of<ILibraryMonitor>(), Nothing.Of<ISessionManager>(), SmartCollectionTriggerTests.Fake.Of<IMediaEncoder>(f => f.Answers["EncoderPath"] = _ => ffmpeg), null!, _db, _time, NullLogger<TrackRemover>.Instance);
+
     /// <summary>A service that knows nothing and does nothing.</summary>
     public class Nothing : DispatchProxy
     {

@@ -4974,6 +4974,12 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_unwanted_playing">It is being played.</string>
     <string name="srv_unwanted_removed_there">Tracks removed from this file earlier are still kept. Delete them first.</string>
     <string name="srv_unwanted_no_space">There is not enough free space to go on. The remaining files are unchanged.</string>
+    <string name="srv_unwanted_owner">The server cannot give the new file the owner and permissions of this one.</string>
+    <string name="srv_unwanted_test_files">The self-test in %1$s failed: the test video did not come out as it should. No files were changed.</string>
+    <string name="srv_unwanted_test_links">The self-test in %1$s failed: the server cannot tell whether a file there is hard-linked. No files were changed.</string>
+    <string name="srv_unwanted_test_owner">The self-test in %1$s failed: the server cannot give a new file the owner and permissions of the files there. No files were changed.</string>
+    <string name="srv_unwanted_test_space">The self-test in %1$s failed: the free space there cannot be read. No files were changed.</string>
+    <string name="srv_unwanted_test_error">The self-test in %1$s could not be completed, so no files were changed: %2$s</string>
     <string name="srv_unwanted_day_reached">The most to write in a day has been reached. The remaining files are unchanged.</string>
     <string name="srv_unwanted_check_failed">The new file did not pass its checks, so it was discarded. The file is unchanged.</string>
     <string name="srv_unwanted_not_written">The file could not be changed: %1$s</string>
@@ -5256,6 +5262,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">Remove %1$d track</item>
         <item quantity="other">Remove %1$d tracks</item>
     </plurals>
+    <string name="unwanted_testing">Running the self-test…</string>
+    <string name="unwanted_test_passed">Self-test passed</string>
     <string name="unwanted_smaller">%1$s smaller</string>
     <plurals name="unwanted_undo_days">
         <item quantity="one">Undo for 1 more day</item>

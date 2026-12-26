@@ -294,6 +294,7 @@ private fun Removals(state: UnwantedTracksModel.State, onUndo: (String) -> Unit)
             androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(run.part.coerceIn(0.01f, 1f)).height(6.dp).background(bar, MaterialTheme.shapes.small))
         }
     } else if (state.busy) Text(stringResource(R.string.working))
+    run?.tested?.let { Text(it.text()) }
     if (run != null && run.stopped) Text(stringResource(R.string.unwanted_stopped, run.done, run.total))
     run?.note?.words()?.let { Text(it.text()) }
     if (run != null && run.left.isNotEmpty()) {

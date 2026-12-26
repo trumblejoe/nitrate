@@ -48,14 +48,15 @@ public record LeftAlone(Guid ItemId, string Name, int? Year, int? Season, int? E
 /// <param name="Changed">Files changed.</param>
 /// <param name="Left">Files left as they are, with why.</param>
 /// <param name="Note">Why it ended early, when it wasn't stopped by anyone.</param>
-public record RemovalRun(bool Running, bool Stopped, int Total, int Done, int Percent, int Changed, IReadOnlyList<LeftAlone> Left, Said? Note = null);
+/// <param name="Test">The self-test before it: "running" or "passed"; null for an undo, which has none.</param>
+public record RemovalRun(bool Running, bool Stopped, int Total, int Done, int Percent, int Changed, IReadOnlyList<LeftAlone> Left, Said? Note = null, string? Test = null);
 
 /// <summary>How much room removing may take.</summary>
 /// <param name="DayBytes">Files are changed until this much was written in the last 24 hours (0: no limit), so a cache drive is emptied between times.</param>
 /// <param name="LeaveFree">Free space always left where the file is, as far as the server can see it.</param>
 public record SpaceRules(long DayBytes = 100_000_000_000, long LeaveFree = 50_000_000_000);
 
-/// <summary>There is no room to go on: the rest is left for another time.</summary>
+/// <summary>No file may be changed now (no room, or the self-test failed): the rest is left as it is.</summary>
 public class NoRoomException(Said said) : SaidException(said);
 
 /// <summary>
@@ -66,7 +67,7 @@ public class NoRoomException(Said said) : SaidException(said);
 /// beside it (<see cref="RemovedTracks"/>) for <see cref="Kept"/>, once it is shown to make the
 /// original again byte for byte; only then does the copy take the file's place and the original go.
 /// </summary>
-public sealed class TrackRemover : IHostedService, IDisposable
+public sealed partial class TrackRemover : IHostedService, IDisposable
 {
     /// <summary>How long what was removed is kept.</summary>
     public static readonly TimeSpan Kept = TimeSpan.FromDays(7);
@@ -155,11 +156,11 @@ public sealed class TrackRemover : IHostedService, IDisposable
             throw new UnwantedException(Said.It("unwanted_nothing_to_remove", "The dry run lists nothing to remove."));
         }
 
-        return Begin(plans.Select(p => (new LeftAlone(p.ItemId, p.Name, p.Year, p.Season, p.Episode, Unsound().Said), (Func<CancellationToken, Task>)(stop => ChangeAsync(user.Username, rules, p, stop)))).ToList());
+        return Begin(plans.Select(p => (new LeftAlone(p.ItemId, p.Name, p.Year, p.Season, p.Episode, Unsound().Said), (Func<CancellationToken, Task>)(stop => ChangeAsync(user.Username, rules, p, stop)))).ToList(), stop => TestAsync(plans, stop));
     }
 
     /// <summary>Starts [work], one file after another, unless some is under way.</summary>
-    private RemovalRun Begin(IReadOnlyList<(LeftAlone File, Func<CancellationToken, Task> Work)> work)
+    private RemovalRun Begin(IReadOnlyList<(LeftAlone File, Func<CancellationToken, Task> Work)> work, Func<CancellationToken, Task>? first = null)
     {
         lock (_lock)
         {
@@ -172,7 +173,7 @@ public sealed class TrackRemover : IHostedService, IDisposable
             _going = new CancellationTokenSource();
             _run = new RemovalRun(true, false, work.Count, 0, 0, 0, []);
             var token = _going.Token;
-            _ = Task.Run(() => GoAsync(work, token), CancellationToken.None);
+            _ = Task.Run(() => GoAsync(work, first, token), CancellationToken.None);
             return _run;
         }
     }
@@ -249,30 +250,7 @@ public sealed class TrackRemover : IHostedService, IDisposable
         try
         {
             await Task.Run(
-                () =>
-                {
-                    using var copy = Open(r.Path);
-                    using var kept = Open(r.Path + RemovedEnd);
-                    using (var output = new FileStream(made, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1024 * 1024))
-                    {
-                        if (!RemovedTracks.Rebuild(copy, kept, output, stop, Percents(r.Path, 0, 50)) || output.Length != r.BytesBefore)
-                        {
-                            throw Unsound();
-                        }
-
-                        output.Flush(flushToDisk: true);
-                    }
-
-                    // Read back from the disk, against the same digest.
-                    using var again = Open(made);
-                    kept.Position = 24;
-                    var digest = new byte[32];
-                    kept.ReadExactly(digest);
-                    if (!System.Security.Cryptography.SHA256.HashData(again).AsSpan().SequenceEqual(digest))
-                    {
-                        throw Unsound();
-                    }
-                },
+                () => Restore(r.Path, r.Path + RemovedEnd, made, r.BytesBefore, true, stop),
                 CancellationToken.None).ConfigureAwait(false);
             stop.ThrowIfCancellationRequested();
             HardLinks.OwnAs(r.Path, made);
@@ -296,18 +274,50 @@ public sealed class TrackRemover : IHostedService, IDisposable
         }
     }
 
+    /// <summary>Makes the original of [path] again in [made] from what was [removed], and reads it back from the disk.</summary>
+    private void Restore(string path, string removed, string made, long length, bool tell, CancellationToken stop)
+    {
+        using var copy = Open(path);
+        using var kept = Open(removed);
+        using (var output = new FileStream(made, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1024 * 1024))
+        {
+            if (!RemovedTracks.Rebuild(copy, kept, output, stop, tell ? Percents(path, 0, 50) : null) || output.Length != length)
+            {
+                throw Unsound();
+            }
+
+            output.Flush(flushToDisk: true);
+        }
+
+        // Against the same digest.
+        using var again = Open(made);
+        kept.Position = 24;
+        var digest = new byte[32];
+        kept.ReadExactly(digest);
+        if (!System.Security.Cryptography.SHA256.HashData(again).AsSpan().SequenceEqual(digest))
+        {
+            throw Unsound();
+        }
+    }
+
     /// <summary>[made] takes [path]'s place. The file there is only moved aside: <see cref="Finish"/> deletes it.</summary>
     private void Swap(string path, string made, Action failed) => Quietly(path, () =>
     {
         // Two renames, never one over the other: an Unraid share may hold the two on different drives.
+        var (was, now) = (new FileInfo(path).Length, new FileInfo(made).Length);
         File.Move(path, path + AsideEnd);
         try
         {
             File.Move(made, path);
+            // Each name must now lead to the other file before the old one is let go.
+            if (new FileInfo(path).Length != now || new FileInfo(path + AsideEnd).Length != was || File.Exists(made))
+            {
+                throw Unsound();
+            }
         }
         catch
         {
-            File.Move(path + AsideEnd, path);
+            File.Move(path + AsideEnd, path, overwrite: true);
             failed();
             throw;
         }
@@ -418,6 +428,15 @@ public sealed class TrackRemover : IHostedService, IDisposable
                 });
             }
 
+            foreach (var (place, _) in _db.Pairs(TestKind))
+            {
+                Alone(place, () =>
+                {
+                    ClearTest(place);
+                    _db.DeletePair(TestKind, place);
+                });
+            }
+
             foreach (var r in All)
             {
                 Alone(r.Path, () => Tidy(r));
@@ -500,7 +519,7 @@ public sealed class TrackRemover : IHostedService, IDisposable
         }
     }
 
-    private async Task GoAsync(IReadOnlyList<(LeftAlone File, Func<CancellationToken, Task> Work)> work, CancellationToken stop)
+    private async Task GoAsync(IReadOnlyList<(LeftAlone File, Func<CancellationToken, Task> Work)> work, Func<CancellationToken, Task>? first, CancellationToken stop)
     {
         var stopped = false;
         Said? note = null;
@@ -512,6 +531,12 @@ public sealed class TrackRemover : IHostedService, IDisposable
                 await _changing.WaitAsync(stop).ConfigureAwait(false);
                 try
                 {
+                    if (first != null)
+                    {
+                        await FileReading.Gate.RunAsync(() => first(stop), stop, priority: true).ConfigureAwait(false);
+                        first = null;
+                    }
+
                     // One big read or write at a time on the server, before the nightly tasks' own.
                     await FileReading.Gate.RunAsync(() => change(stop), stop, priority: true).ConfigureAwait(false);
                 }
@@ -529,6 +554,14 @@ public sealed class TrackRemover : IHostedService, IDisposable
             {
                 stopped = true;
                 note = e.Said;
+                break;
+            }
+            catch (Exception e) when (first != null)
+            {
+                // The self-test itself broke down: without it, nothing is changed.
+                _log.LogWarning(e, "Unwanted tracks: the self-test ended early");
+                stopped = true;
+                note = Unwritable(e);
                 break;
             }
             catch (SaidException e)
@@ -612,12 +645,12 @@ public sealed class TrackRemover : IHostedService, IDisposable
         try
         {
             await Task.Run(() => MakeAndCheck(path, made, removed, Going(plan).ToHashSet(), stop), CancellationToken.None).ConfigureAwait(false);
-            await ReadAsBeforeAsync(path, made, plan, stop).ConfigureAwait(false);
+            await ReadAsBeforeAsync(path, made, Going(plan).ToHashSet(), (video.RunTimeTicks ?? 0) / TimeSpan.TicksPerSecond, stop).ConfigureAwait(false);
             stop.ThrowIfCancellationRequested();
 
             if (!HardLinks.OwnAs(path, made))
             {
-                _log.LogWarning("Unwanted tracks: the new {Path} could not be given its original's owner", path);
+                throw new UnwantedException(Said.It("unwanted_owner", "The server cannot give the new file the owner and permissions of this one."));
             }
 
             // Nothing may have touched it, linked it or begun playing it meanwhile.
@@ -661,7 +694,7 @@ public sealed class TrackRemover : IHostedService, IDisposable
         _tracks.Removed(plan);
     }
 
-    private void MakeAndCheck(string path, string made, string removed, HashSet<int> going, CancellationToken stop)
+    private void MakeAndCheck(string path, string made, string removed, HashSet<int> going, CancellationToken stop, bool tell = true)
     {
         string kept;
         IReadOnlyList<MkvTrack> before;
@@ -670,7 +703,7 @@ public sealed class TrackRemover : IHostedService, IDisposable
         {
             before = MkvTags.Read(source);
             using var output = new FileStream(made, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1024 * 1024);
-            kept = MkvStrip.Write(source, output, going, stop, Percents(path, 0, 40), runs);
+            kept = MkvStrip.Write(source, output, going, stop, tell ? Percents(path, 0, 40) : null, runs);
             output.Flush(flushToDisk: true);
             using var rest = new FileStream(removed, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1024 * 1024);
             RemovedTracks.Write(source, output.Length, runs, rest, stop);
@@ -682,8 +715,8 @@ public sealed class TrackRemover : IHostedService, IDisposable
         using var left = Open(removed);
         var after = MkvTags.Read(again);
         if (!after.SequenceEqual(before.Where(t => !going.Contains(t.Ordinal)).Select((t, i) => t with { Ordinal = i }))
-            || MkvStrip.Digest(again, stop, Percents(path, 40, 30)) != kept
-            || !RemovedTracks.Rebuild(again, left, null, stop, Percents(path, 70, 30)))
+            || MkvStrip.Digest(again, stop, tell ? Percents(path, 40, 30) : null) != kept
+            || !RemovedTracks.Rebuild(again, left, null, stop, tell ? Percents(path, 70, 30) : null))
         {
             throw Unsound();
         }
@@ -695,13 +728,11 @@ public sealed class TrackRemover : IHostedService, IDisposable
     /// The server's own ffmpeg, which shares nothing with Nitrate's reading, must find the same packets
     /// at the same times in both files' kept tracks: at the start, half-way and near the end, reached by the index.
     /// </summary>
-    private async Task ReadAsBeforeAsync(string path, string made, FilePlan plan, CancellationToken stop)
+    private async Task ReadAsBeforeAsync(string path, string made, HashSet<int> going, long seconds, CancellationToken stop)
     {
-        var going = plan.Tracks.Where(t => t.Remove).Select(t => t.Track.Index).ToHashSet();
         var tracks = MkvTags.Read(path).Where(t => t.Type is 1 or 2 or 17).ToList();
         var stay = tracks.Where(t => !going.Contains(t.Ordinal)).ToList();
         var shift = stay.Select(t => t.Ordinal - going.Count(g => g < t.Ordinal)).ToList();
-        var seconds = (_library.GetItemById(plan.ItemId)?.RunTimeTicks ?? 0) / TimeSpan.TicksPerSecond;
         foreach (var at in new[] { 0, seconds / 2, seconds * 9 / 10 }.Distinct())
         {
             var was = await PacketsAsync(path, stay.Select(t => t.Ordinal), at, stop).ConfigureAwait(false);
@@ -713,15 +744,18 @@ public sealed class TrackRemover : IHostedService, IDisposable
         }
     }
 
-    private async Task<string> PacketsAsync(string path, IEnumerable<int> streams, long at, CancellationToken stop)
-    {
-        var info = new ProcessStartInfo(_encoder.EncoderPath) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-        string[] args =
+    private Task<string> PacketsAsync(string path, IEnumerable<int> streams, long at, CancellationToken stop) => FfmpegAsync(
         [
             "-v", "error", "-ss", at.ToString(CultureInfo.InvariantCulture), "-t", "10", "-copyts", "-f", "matroska", "-i", path,
             .. streams.SelectMany(s => new[] { "-map", "0:" + s.ToString(CultureInfo.InvariantCulture) }),
             "-c", "copy", "-f", "framehash", "-",
-        ];
+        ],
+        stop);
+
+    /// <summary>Runs the server's ffmpeg and gives what it wrote; anything it complains of enough to fail is a failed check.</summary>
+    private async Task<string> FfmpegAsync(IReadOnlyList<string> args, CancellationToken stop)
+    {
+        var info = new ProcessStartInfo(_encoder.EncoderPath) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
         foreach (var arg in args)
         {
             info.ArgumentList.Add(arg);
@@ -735,7 +769,7 @@ public sealed class TrackRemover : IHostedService, IDisposable
             await process.WaitForExitAsync(stop).ConfigureAwait(false);
             if (process.ExitCode != 0)
             {
-                _log.LogWarning("Unwanted tracks: ffmpeg could not read {Path}: {Errors}", path, (await errors.ConfigureAwait(false)).Trim());
+                _log.LogWarning("Unwanted tracks: ffmpeg failed: {Errors}", (await errors.ConfigureAwait(false)).Trim());
                 throw Unsound();
             }
 

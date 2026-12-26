@@ -261,7 +261,16 @@ data class RemovalRun(
     val left: List<LeftAlone> = emptyList(),
     /** Why it ended early, when nobody stopped it: no room, or the day's limit. */
     val note: SaidDto? = null,
+    /** The self-test before any file is changed: "running", or "passed"; an undo has none. */
+    val test: String? = null,
 ) {
+    /** How the self-test went; why it failed is the [note]. */
+    val tested: Words? get() = when (test) {
+        "running" -> words("unwanted_testing").takeIf { running }
+        "passed" -> words("unwanted_test_passed")
+        else -> null
+    }
+
     val part: Float get() = if (total > 0) (done + percent / 100f) / total else 0f
 }
 

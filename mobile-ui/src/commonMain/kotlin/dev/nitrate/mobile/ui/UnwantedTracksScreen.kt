@@ -312,6 +312,7 @@ private fun Removals(state: UnwantedTracksModel.State, onUndo: (String) -> Unit,
         LinearProgressIndicator(progress = { run.part }, modifier = Modifier.fillMaxWidth())
         Text(stringResource(Res.string.unwanted_removing, run.done, run.total), style = MaterialTheme.typography.bodySmall)
     } else if (state.busy) CircularProgressIndicator()
+    run?.tested?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall) }
     if (run != null && run.stopped) Text(stringResource(Res.string.unwanted_stopped, run.done, run.total), style = MaterialTheme.typography.bodySmall)
     run?.note?.words()?.let { Text(it.text()) }
     if (run != null && run.left.isNotEmpty()) {

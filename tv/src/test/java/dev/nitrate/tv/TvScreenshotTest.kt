@@ -3214,7 +3214,7 @@ class TvScreenshotTest {
             check(shows("0 of 2 files finished") && focusedHasText("Close")) { "how far it is; focused: ${focusedNodes()}" }
             check(fake.tracksRemoved == listOf(1L to null)) { "what the dry run listed: ${fake.tracksRemoved}" }
             settle(3_000)
-            check(shows("Files left as they were") && shows("It is being played.")) { "why one was left" }
+            check(shows("Self-test passed") && shows("Files left as they were") && shows("It is being played.")) { "why one was left" }
             press("right", "ok")
             check(shows("Delete the removed tracks?") && focusedHasText("Cancel")) { "asks first; focused: ${focusedNodes()}" }
             press("ok")

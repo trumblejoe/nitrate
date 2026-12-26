@@ -38,7 +38,8 @@ public static class HardLinks
 
     /// <summary>
     /// Gives [to] the owner, group and permissions of [from], as far as the server is allowed, so
-    /// whatever else manages the library can still change the file. False when they still differ.
+    /// whatever else manages the library can still change the file. False when it could not: the owner
+    /// differs, and the file isn't one anybody may write to.
     /// </summary>
     public static bool OwnAs(string from, string to)
     {
@@ -55,7 +56,7 @@ public static class HardLinks
         }
 
         File.SetUnixFileMode(to, File.GetUnixFileMode(from));
-        return Owner(to) == was;
+        return (File.GetUnixFileMode(to) == File.GetUnixFileMode(from)) && (Owner(to) == was || File.GetUnixFileMode(to).HasFlag(UnixFileMode.OtherWrite));
     }
 
     private static (uint User, uint Group) Owner(string path)
@@ -65,6 +66,12 @@ public static class HardLinks
             ? (BinaryPrimitives.ReadUInt32LittleEndian(answer.AsSpan(UserAt)), BinaryPrimitives.ReadUInt32LittleEndian(answer.AsSpan(UserAt + 4)))
             : throw new IOException("the file's owner could not be read"); // English on purpose: an internal fault.
     }
+
+    /// <summary>Gives [file] a second name; false where the storage can't.</summary>
+    public static bool Make(string file, string name) => OperatingSystem.IsLinux() && Link(file, name) == 0;
+
+    [DllImport("libc", EntryPoint = "link")]
+    private static extern int Link([MarshalAs(UnmanagedType.LPUTF8Str)] string file, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 
     [DllImport("libc", EntryPoint = "chown")]
     private static extern int Chown([MarshalAs(UnmanagedType.LPUTF8Str)] string path, uint user, uint group);
