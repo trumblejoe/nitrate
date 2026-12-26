@@ -455,6 +455,8 @@ private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = nu
     val missing = reader.missing(playlistId)
     val companion by actions.container.companion.collectAsStateWithLifecycle()
     val schedules = companion?.features?.contains(dev.nitrate.core.playlists.BroadcastSchedule.FEATURE) == true
+    // Changing it is its maker's; one the Watch Order Playlists plugin keeps, an admin's.
+    val mayEdit by androidx.compose.runtime.produceState(false, playlistId) { value = actions.container.mayEditPlaylist(playlistId) }
     var comingShown by remember { mutableStateOf(false) }
     var scheduling by remember { mutableStateOf(false) }
     // Nothing due: when the next one is, in Continue's place, opening the coming weeks.
@@ -542,7 +544,7 @@ private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = nu
                 onCarryOn = if (video) null else { on -> playlist?.let { pl -> scope.launch { actions.container.setRecapPlaylist(pl.id, on) } } },
                 apart = playlistId in prefs.apartPlaylists,
                 onApart = if (!video) null else { on -> actions.container.changePrefs { p -> p.copy(apartPlaylists = if (on) p.apartPlaylists + playlistId else p.apartPlaylists - playlistId) } },
-                onEdit = { editing = true },
+                onEdit = if (mayEdit) ({ editing = true }) else null,
                 // Only once something in it was watched, by the record the page shows.
                 onReset = if (video && run != null && dev.nitrate.core.playlists.PlaylistPlaces.started(run)) ({ resetting = true }) else null,
                 onRename = { renaming = true },
@@ -827,7 +829,8 @@ private fun PlaylistMoreSheet(
     /** Kept out of the Playlists page's stacks (core `PlaylistStacks`); null: music, which never stacks. */
     apart: Boolean,
     onApart: ((Boolean) -> Unit)?,
-    onEdit: () -> Unit,
+    /** Its titles, its name and deleting it; null: not the user's to change. */
+    onEdit: (() -> Unit)?,
     /** From the beginning again; null: nothing watched in it. */
     onReset: (() -> Unit)?,
     onRename: () -> Unit,
@@ -835,7 +838,7 @@ private fun PlaylistMoreSheet(
     onDismiss: () -> Unit,
 ) {
     var changing by remember { mutableStateOf(false) }
-    if (changing) {
+    if (changing && onEdit != null) {
         ChoiceSheet(stringResource(Res.string.library_screens_edit_playlist), onDismiss) { choice ->
             choice(stringResource(Res.string.library_screens_edit_order), null, onEdit)
             choice(stringResource(Res.string.library_screens_rename), null, onRename)
@@ -849,7 +852,7 @@ private fun PlaylistMoreSheet(
         if (onSchedule != null) choice(dev.nitrate.core.playlists.BroadcastWords.title.text(), null, closing(onSchedule))
         if (onCatchUp != null) choice(stringResource(Res.string.catch_up_screen_name), null, closing(onCatchUp))
         if (onCarryOn != null) choice(if (carryOn) stringResource(Res.string.library_screens_carry_on_on) else stringResource(Res.string.library_screens_carry_on_off), null, closing { onCarryOn(!carryOn) })
-        choice(stringResource(Res.string.library_screens_edit_playlist), null) { changing = true }
+        if (onEdit != null) choice(stringResource(Res.string.library_screens_edit_playlist), null) { changing = true }
         if (onApart != null) choice(if (apart) stringResource(Res.string.playlists_page_apart_on) else stringResource(Res.string.playlists_page_apart_off), null, closing { onApart(!apart) })
         if (onReset != null) choice(stringResource(Res.string.library_screens_reset), null, closing(onReset))
     }

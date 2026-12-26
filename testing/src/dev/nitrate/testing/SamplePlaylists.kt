@@ -44,6 +44,9 @@ class PlaylistsServer(private val base: FakeServer = FakeServer()) : MediaServer
     )
     override suspend fun playlistGuides() = guides
 
+    /** The user isn't an admin: the plugin's playlists aren't theirs to change. */
+    fun asViewer() = apply { base.accountInfo = base.accountInfo.copy(isAdmin = false) }
+
     /** A week's break after [title] in [playlist]. */
     fun breakAfter(playlist: String, title: String) {
         val had = guides.firstOrNull { it.playlistId == playlist } ?: dev.nitrate.core.playlists.PlaylistGuide(playlist)

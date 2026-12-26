@@ -68,6 +68,9 @@ class PlaylistPlaying(
     /** By playlist id: only playlists something was said about. */
     val guides: kotlinx.coroutines.flow.StateFlow<Map<String, dev.nitrate.core.playlists.PlaylistGuide>> get() = guidesKept
 
+    /** Whether [guides] were read for this account: only then is a playlist missing from them known not to be the plugin's. */
+    val guidesKnown: Boolean get() = guidesAtMs > 0 && guidesFor == server.currentAccountKey
+
     /** Reads [guides] when not read lately (or [fresh]); kept as they were when the server can't be asked. */
     suspend fun loadGuides(fresh: Boolean = false): Map<String, dev.nitrate.core.playlists.PlaylistGuide> = guidesLock.withLock {
         val account = server.currentAccountKey

@@ -866,6 +866,8 @@ interface MediaServer {
 
     /** Makes a playlist of [itemIds] (audio or video); returns its id. */
     suspend fun createPlaylist(name: String, itemIds: List<String>, audio: Boolean = false): String = unsupported()
+    /** Whether the server lets the user change [playlistId]: its maker, or someone it was shared with to edit (an admin only as one of those). */
+    suspend fun canEditPlaylist(playlistId: String): Boolean = true
     suspend fun renamePlaylist(playlistId: String, name: String): Unit = unsupported()
     suspend fun addToPlaylist(playlistId: String, itemIds: List<String>): Unit = unsupported()
 

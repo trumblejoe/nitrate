@@ -7003,10 +7003,10 @@ class TvScreenshotTest {
         } }
     }
     /** A playlist's More: a few choices, where it appears and editing one step in. */
-    private fun playlistMore(name: String, act: () -> Unit) = shoot("tv-playlist-more$name", server = dev.nitrate.testing.PlaylistsServer(), settleMs = 2_000,
+    private fun playlistMore(name: String, server: dev.nitrate.testing.PlaylistsServer = dev.nitrate.testing.PlaylistsServer(), page: String = "reel-all", act: () -> Unit) = shoot("tv-playlist-more$name", server = server, settleMs = 2_000,
         setup = { c -> c.refreshCompanionForTests(); c.playlists.markUpTo("reel-all", "reel5", true) }, act = { chooseIcon("More"); settle(600); act() }) { c ->
         WithMenu(c) { dev.nitrate.tv.ui.playlist.PlaylistScreen(
-            c.server, c.displaySettings, "reel-all", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists,
+            c.server, c.displaySettings, page, onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists,
             onCatchUp = { _, _ -> }, onStoryOrder = { _, _ -> }, onApart = { _, _ -> },
             pinning = dev.nitrate.tv.ui.playlist.PlaylistPinning(onHome = true, inMenu = false, setHome = { _, _, _ -> }, setMenu = { _, _, _ -> }),
         ) }
@@ -7015,6 +7015,13 @@ class TvScreenshotTest {
         listOf("Schedule", "Where it appears", "Edit playlist", "Reset watched status").forEach { w -> check(shows(w)) { "has $w" } }
         listOf("Rename", "Pin to Home", "In story order", "Hide watched titles", "Carry on from").forEach { w -> check(!shows(w)) { "not $w" } }
         check(focusedHasText("Schedule")) { "the first has focus: ${focusedNodes()}" }
+    }
+    /** One the plugin keeps isn't a viewer's to change; one of their own is. */
+    @Test fun playlistMoreForAViewer() = playlistMore("-viewer", dev.nitrate.testing.PlaylistsServer().asViewer()) {
+        check(shows("Schedule") && shows("Reset watched status") && !shows("Edit playlist")) { "no editing" }
+    }
+    @Test fun playlistMoreForAViewersOwn() = playlistMore("-viewer-own", dev.nitrate.testing.PlaylistsServer().asViewer(), page = "rainy") {
+        check(shows("Edit playlist")) { "their own" }
     }
     @Test fun playlistMoreAppears() = playlistMore("-appears") {
         choose("Where it appears"); settle(600)

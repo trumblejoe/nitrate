@@ -2017,6 +2017,13 @@ class ScreenshotTest {
         compose.onAllNodesWithText("Rename").onFirst().performClick(); settle(800)
         check(saysAny("Save")) { "renaming opens" }
     }
+    /** One the plugin keeps isn't a viewer's to change; one of their own is. */
+    private fun playlistMoreAsViewer(name: String, page: String, edits: Boolean) = shoot("phone-playlist-more-$name", server = dev.nitrate.testing.PlaylistsServer().asViewer(), setup = { c -> c.refreshCompanionForTests() }, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performClick(); settle(600)
+        check(saysAny("Keep separate from other versions") && saysAny("Edit playlist") == edits) { "editing: $edits" }
+    }) { dev.nitrate.mobile.ui.PlaylistScreen(it, page) }
+    @Test fun playlistMoreForAViewer() = playlistMoreAsViewer("viewer", "reel-all", edits = false)
+    @Test fun playlistMoreForAViewersOwn() = playlistMoreAsViewer("viewer-own", "rainy", edits = true)
     /** The group's page has a title once for each way, and progress of its own in each. */
     @Test fun groupPageOfSeveralTitles() {
         val server = dev.nitrate.testing.PlaylistsServer().apply { starts = 14; groupOnBothWays() }

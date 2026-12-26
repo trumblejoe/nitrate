@@ -417,6 +417,10 @@ internal data class PlaylistBreakDto(val afterId: String, val amount: Int = 0, v
     )
 }
 
+/** What a user may do with a playlist (GET /Playlists/{id}/Users/{userId}). */
+@Serializable
+internal data class PlaylistUserDto(val canEdit: Boolean = false)
+
 /** A playlist's own record as the Companion keeps it (GET/PUT /Nitrate/Playlists/Records). */
 @Serializable
 internal data class PlaylistRecordDto(

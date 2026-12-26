@@ -331,6 +331,7 @@ class JellyfinContractTest {
         client.addToPlaylist(DASHED, listOf(DASHED))
         client.removeFromPlaylist(DASHED, listOf("entry-1"))
         client.movePlaylistItem(DASHED, "entry-1", 0)
+        client.canEditPlaylist(DASHED)
         client.deleteList(DASHED)
         val browse = dev.nitrate.core.pages.BrowseOptions(genres = listOf("Drama"), decade = 1990, watched = dev.nitrate.core.pages.WatchFilter.UNWATCHED).query(DASHED, dev.nitrate.core.model.CollectionKind.MOVIES)
         client.queryPage(browse, 100, 50)

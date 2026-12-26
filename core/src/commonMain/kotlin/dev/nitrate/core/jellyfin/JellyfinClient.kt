@@ -739,6 +739,14 @@ class JellyfinClient(
         normalizeId(post<CreatePlaylistDto>("Playlists", body = CreatePlaylistDto(name, itemIds, userId, if (audio) "Audio" else "Video")).decode<CreationResultDto>().id)
             .also { listChanged(it) }
 
+    override suspend fun canEditPlaylist(playlistId: String): Boolean = try {
+        get("Playlists", playlistId, "Users", userId ?: return false).decode<PlaylistUserDto>().canEdit
+    } catch (e: ClientRequestException) {
+        // Shared with everyone, or not theirs: no permission of their own is a 403 or 404.
+        if (e.response.status != HttpStatusCode.NotFound && e.response.status != HttpStatusCode.Forbidden) throw e
+        false
+    }
+
     override suspend fun renamePlaylist(playlistId: String, name: String) {
         // Jellyfin rewrites the playlist's file after every change; a rename that lands while the
         // last change's write is still running fails to save there and keeps the old name for good

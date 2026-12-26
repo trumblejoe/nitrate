@@ -36,6 +36,15 @@ data class PlaylistBreak(val id: String, val afterId: String, val amount: Int = 
 data class PlaylistGuide(val playlistId: String, val recommended: Boolean = false, val breaks: List<PlaylistBreak> = emptyList(), val missing: Int = 0)
 
 /**
+ * Who may change a playlist (its titles, their order, its name, deleting it): whoever the server lets, but
+ * one the Watch Order Playlists plugin keeps only an admin. Everyone has a copy of their own there, which
+ * the server would let them change, and the plugin only puts back what was changed at its next sync.
+ */
+object PlaylistEditing {
+    fun allowed(fromPlugin: Boolean, isAdmin: Boolean, serverAllows: Boolean): Boolean = serverAllows && (isAdmin || !fromPlugin)
+}
+
+/**
  * Where someone is with a break: not there yet, waiting (until [Waiting.endsAtMs]; null: a place to stop,
  * nothing to wait for), there before others in the watch group ([WaitingFor]: it starts once they've
  * finished too), or past it.

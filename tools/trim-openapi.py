@@ -131,6 +131,7 @@ PATHS = [
     "/Playlists/{playlistId}",
     "/Playlists/{playlistId}/Items",
     "/Playlists/{playlistId}/Items/{itemId}/Move/{newIndex}",
+    "/Playlists/{playlistId}/Users/{userId}",
 ]
 OUT = "core/src/jvmTest/resources/jellyfin-openapi.json"
 

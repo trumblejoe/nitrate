@@ -648,6 +648,16 @@ class AppContainer(
         ((!next.user.played && next.user.positionMs >= dev.nitrate.core.recap.CatchUps.PART_WATCHED_MS && (next.kind == dev.nitrate.core.model.ItemKind.EPISODE || next.kind == dev.nitrate.core.model.ItemKind.MOVIE)) ||
             (next.kind == dev.nitrate.core.model.ItemKind.EPISODE && ((next.seasonNumber ?: 1) > 1 || (next.indexNumber ?: 1) > 1)))
 
+    /** Whether the user may change [playlistId] (core `PlaylistEditing`); not while that can't be found out. */
+    suspend fun mayEditPlaylist(playlistId: String): Boolean {
+        val id = dev.nitrate.core.playlists.PlaylistRuns.playlist(playlistId)
+        if (accountState.value == null) refreshAccount()
+        val admin = accountState.value?.isAdmin == true
+        val fromPlugin = playlists.loadGuides().containsKey(id) || !playlists.guidesKnown
+        if (!dev.nitrate.core.playlists.PlaylistEditing.allowed(fromPlugin, admin, serverAllows = true)) return false
+        return runCatching { server.canEditPlaylist(id) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrDefault(false)
+    }
+
     /** A music playlist carries on from its first track not played yet, or not. Shared on every device. */
     suspend fun setRecapPlaylist(playlistId: String, on: Boolean) {
         val user = server.userId ?: return

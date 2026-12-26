@@ -259,6 +259,8 @@ fun PlaylistScreen(
     val missing = reader.missing(id)
     val tvContainer = dev.nitrate.tv.ui.pages.LocalTvContainer.current
     val schedules = tvContainer?.companion?.collectAsState()?.value?.features?.contains(dev.nitrate.core.playlists.BroadcastSchedule.FEATURE) == true
+    // Changing it is its maker's; one the Watch Order Playlists plugin keeps, an admin's.
+    val mayEdit by androidx.compose.runtime.produceState(tvContainer == null, id) { value = tvContainer?.mayEditPlaylist(id) != false }
     var comingShown by remember { mutableStateOf(false) }
     var scheduling by remember { mutableStateOf(false) }
     // Nothing due: when the next one is, in Continue's place, opening the coming weeks.
@@ -460,7 +462,7 @@ fun PlaylistScreen(
             // Pictures from what was last watched here, before carrying on.
             if (onCatchUp != null && next != null && dev.nitrate.core.recap.CatchUps.lastWatched(all, next) != null) add(stringResource(R.string.catch_up) to { onCatchUp(sitting, next) })
             if (pinning != null || onApart != null && video) add(stringResource(R.string.playlist_screen_appears) to { placing = true })
-            add(stringResource(R.string.playlist_screen_edit_playlist) to { changing = true })
+            if (mayEdit) add(stringResource(R.string.playlist_screen_edit_playlist) to { changing = true })
             // From the beginning again: only once something in it was watched, by the record the page shows.
             if (video && playlists != null && entries != null && PlaylistPlaces.started(all)) add(stringResource(R.string.playlist_screen_reset) to { resetting = true })
         }

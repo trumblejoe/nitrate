@@ -22,6 +22,13 @@ class PlaylistBreaksTest {
     private val films = (1..4).map { MediaItem("f$it", "Film $it", ItemKind.MOVIE) }
     private val week = PlaylistBreak("b", "f2", 1, BreakUnit.WEEK)
     private val guide = PlaylistGuide("p", breaks = listOf(week))
+
+    @kotlin.test.Test fun thePluginsPlaylistsAreAnAdminsToChange() {
+        fun may(plugin: Boolean, admin: Boolean, server: Boolean = true) = PlaylistEditing.allowed(plugin, admin, server)
+        assertEquals(listOf(true, false, true, true), listOf(may(false, false), may(true, false), may(true, true), may(false, true)))
+        // Someone else's: not even an admin, as the server refuses it.
+        assertEquals(listOf(false, false), listOf(may(false, true, server = false), may(false, false, server = false)))
+    }
     private fun sat(last: String, at: Long, vararg watched: String) = PlaylistRecord("p", watched.toSet(), lastId = last, lastAtMs = at).let { PlaylistRecords.apply(films, it) to it.watched }
 
     @Test fun aBreakCountsFromFinishingWhatIsBeforeIt() {

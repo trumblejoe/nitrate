@@ -35,8 +35,13 @@ object AddToLists {
     suspend fun load(server: MediaServer, canCollect: Boolean): ListChoices = coroutineScope {
         val playlists = async { runCatching { server.playlists() }.getOrDefault(emptyList()) }
         val collections = async { if (canCollect) runCatching { server.collections() }.getOrDefault(emptyList()) else emptyList() }
+        // Playlists the Watch Order Playlists plugin keeps are an admin's to change (`PlaylistEditing`).
+        val kept = async {
+            val fromPlugin = runCatching { server.playlistGuides() }.getOrDefault(emptyList()).map { it.playlistId }.toSet()
+            if (fromPlugin.isEmpty() || runCatching { server.account().isAdmin }.getOrDefault(false)) emptySet() else fromPlugin
+        }
         fun List<MediaItem>.targets(kind: ListKind) = map { ListTarget(kind, it.id, it.name.orEmpty()) }.sortedBy { it.name.lowercase() }
-        ListChoices(playlists.await().targets(ListKind.PLAYLIST), collections.await().targets(ListKind.COLLECTION))
+        ListChoices(playlists.await().filter { it.id !in kept.await() }.targets(ListKind.PLAYLIST), collections.await().targets(ListKind.COLLECTION))
     }
 
     /** Adds [item] to every target in turn (creating new ones), reporting each outcome; one failure doesn't stop the rest. */
