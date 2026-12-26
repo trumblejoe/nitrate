@@ -947,7 +947,7 @@ class FakeServer : MediaServer {
         val left = dev.nitrate.core.admin.LeftAlone("m4", "Persistence", 2020, note = dev.nitrate.core.companion.SaidDto("unwanted_playing"))
         unwantedRemovals = dev.nitrate.core.admin.TrackRemovals(
             dev.nitrate.core.admin.RemovalRun(total = 2, done = 2, changed = 1, left = listOf(left), test = "passed"),
-            changed = listOf(dev.nitrate.core.admin.TrackRemoval("r1", plan.itemId, plan.name, plan.year, by = "joe", tracks = plan.tracks.filter { it.remove }.map { it.track }, freedBytes = 480_000_000, keptUntil = System.currentTimeMillis() + 7 * 86_400_000L, state = "kept")),
+            changed = listOf(dev.nitrate.core.admin.TrackRemoval("r1", plan.itemId, plan.name, plan.year, by = "joe", tracks = plan.tracks.filter { it.remove }.map { it.track }, freedBytes = 480_000_000, keptUntil = System.currentTimeMillis() + 2 * 86_400_000L, state = "kept")),
             keptBytes = 482_000_000,
         )
         unwantedRun = unwantedRun?.let { r -> r.copy(counts = r.counts.copy(change = 0, nothing = r.counts.nothing + 1, tracks = 2, freedBytes = 480_000_000, unknownSizes = 1), files = r.files.filter { it.state != "change" }) }

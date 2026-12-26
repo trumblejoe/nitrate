@@ -661,7 +661,7 @@ class ScreenshotTest {
         }, act = {
             showTracks("Remove tracks from 1 file…")
             compose.onNodeWithText("Remove tracks from 1 file…").performClick()
-            compose.onNodeWithText("Undo is available for 7 days.").assertExists()
+            compose.onNodeWithText("Undo is available for 2 days.").assertExists()
             compose.onNodeWithText("Cancel").performClick()
             check(fake.tracksRemoved.isEmpty()) { "Cancel removes nothing" }
             compose.onNodeWithText("Remove tracks from 1 file…").performClick()

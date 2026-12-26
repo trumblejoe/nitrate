@@ -368,7 +368,7 @@
     <string name="unwanted_remove">Remove</string>
     <string name="unwanted_remove_one">Remove…</string>
     <string name="unwanted_cancel">Cancel</string>
-    <string name="unwanted_kept_days">Undo is available for 7 days.</string>
+    <string name="unwanted_kept_days">Undo is available for 2 days.</string>
     <string name="unwanted_day">Most to write in a day</string>
     <string name="unwanted_free">Free space to leave</string>
     <string name="unwanted_delete_kept">Delete removed tracks (%1$s)…</string>

@@ -70,7 +70,7 @@ public class NoRoomException(Said said) : SaidException(said);
 public sealed partial class TrackRemover : IHostedService, IDisposable
 {
     /// <summary>How long what was removed is kept.</summary>
-    public static readonly TimeSpan Kept = TimeSpan.FromDays(7);
+    public static readonly TimeSpan Kept = TimeSpan.FromDays(2);
 
     /// <summary>What the name of what was removed ends in: no video's, so nothing plays or lists it.</summary>
     public const string RemovedEnd = ".nitrate-removed";
