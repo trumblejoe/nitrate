@@ -79,6 +79,7 @@ data class TrackVerdict(val track: FileTrack, val remove: Boolean = false, val w
         "server" -> words("unwanted_why_server")
         "original" -> words("unwanted_why_original")
         "unknown_language" -> words("unwanted_why_unknown_language")
+        "unrecognized" -> words("unwanted_why_unrecognized")
         "last_audio" -> words("unwanted_why_last_audio")
         "last_subtitles" -> words("unwanted_why_last_subtitles")
         "only_subtitles" -> words("unwanted_why_only_subtitles")

@@ -91,7 +91,35 @@ public class UnwantedTracksTests
     [InlineData("English")]
     [InlineData(" ")]
     [InlineData("zxx")]
+    [InlineData("tlh")]
+    [InlineData("art-x-dothraki")]
+    [InlineData("qtz")]
     public void ACodeNotRecognisedIsNoLanguage(string code) => Assert.Null(TrackPlanner.Language(code));
+
+    /// <summary>Klingon, Sindarin, Quenya, "artificial", "no code of its own", private codes and one mistyped.</summary>
+    [Theory]
+    [InlineData("tlh")]
+    [InlineData("sjn")]
+    [InlineData("qya")]
+    [InlineData("art")]
+    [InlineData("art-x-dothraki")]
+    [InlineData("mis")]
+    [InlineData("qaa")]
+    [InlineData("qtz")]
+    [InlineData("dothraki")]
+    [InlineData("frx")]
+    public void AnInventedLanguagesTracksStay(string code)
+    {
+        var plan = Plan(English, "en", [Audio(1, "eng"), Audio(2, "eng", "Commentary"), Subs(3, "eng"), Subs(4, code, "Dothraki"), Subs(5, "fra")]);
+        Assert.Equal([5], Removed(plan));
+        Assert.Equal("unrecognized", Why(plan, 4));
+        Assert.Equal(code, plan.Tracks.Single(t => t.Track.Index == 4).Track.Language);
+        Assert.Empty(Removed(Plan(English, "en", [Audio(1, "eng"), Audio(2, code), Audio(3, "fra")])));
+    }
+
+    [Fact]
+    public void LanguagesPeopleChooseAreAllRecognized() =>
+        Assert.All("eng jpn spa fra deu ita por kor zho rus nld swe nor dan fin pol hin ara".Split(' '), c => Assert.Equal(c, TrackPlanner.Language(c)));
 
     [Fact]
     public void WithoutAServerLanguageNothingGoesForItsLanguage()

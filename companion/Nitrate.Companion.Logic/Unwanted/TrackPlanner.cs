@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Nitrate.Companion.TrackFixes;
 
@@ -38,7 +39,7 @@ public record FileTrack(int Index, bool Audio, string? Language, string? Name = 
 /// <param name="Track">The track, its language as a three-letter code (null: not known).</param>
 /// <param name="Remove">It would be removed.</param>
 /// <param name="Why">
-/// Why, for the apps to word. Kept: "language", "server", "original", "unknown_language", "last_audio",
+/// Why, for the apps to word. Kept: "language", "server", "original", "unknown_language", "unrecognized" (a code for no language known here, such as an invented one's), "last_audio",
 /// "last_subtitles", "only_subtitles", "not_asked", "unsure". Removed: "other_language", "commentary", "sdh".
 /// </param>
 public record TrackVerdict(FileTrack Track, bool Remove, string Why);
@@ -58,7 +59,7 @@ public record TrackPlan(IReadOnlyList<TrackVerdict> Tracks, Said? Unsure);
 /// </summary>
 public static partial class TrackPlanner
 {
-    private static readonly HashSet<string> NoLanguage = ["und", "unk", "mis", "mul", "zxx", "xx", "qaa"];
+    private static readonly HashSet<string> NoLanguage = ["und", "unk", "mul", "zxx", "xx"];
 
     /// <summary>Codes for one language as people choose it (Norwegian's two written forms, Chinese's spoken ones, TMDB's "cn").</summary>
     private static readonly Dictionary<string, string> Together = new()
@@ -80,8 +81,16 @@ public static partial class TrackPlanner
         var raw = code?.Trim().ToLowerInvariant().Split('-', '_')[0] ?? string.Empty;
         var c = Together.GetValueOrDefault(raw) ?? TrackFixer.Language3(raw);
         // .NET answers "" for a two-letter code it doesn't know: that is not a language found.
-        return c is not { Length: 3 } || !c.All(char.IsAsciiLetterLower) || NoLanguage.Contains(c) ? null : Together.GetValueOrDefault(c, c);
+        return c is not { Length: 3 } || NoLanguage.Contains(c) ? null
+            : Together.GetValueOrDefault(c, c) is var known && Recognized.Contains(known) ? known : null;
     }
+
+    /// <summary>
+    /// The languages a track may go for being in. Any other code (Klingon's, Elvish's, "art", the
+    /// private ones, a typing mistake) may stand for a film's invented language: its track stays.
+    /// </summary>
+    private static readonly HashSet<string> Recognized = CultureInfo.GetCultures(CultureTypes.NeutralCultures).Select(c => c.ThreeLetterISOLanguageName)
+        .Concat(Together.Values).Concat(Families.Keys).ToHashSet();
 
     private static string Family(string language) => Families.GetValueOrDefault(language, language);
 
@@ -135,11 +144,14 @@ public static partial class TrackPlanner
             }
             else if (audio.Any(ForLanguage) && audio.Any(v => v.Track.Language == null))
             {
-                unsure = Said.It("unwanted_audio_language_unknown", "An audio track does not say which language it is in.");
+                unsure = Said.It("unwanted_audio_language_unknown", "The language of an audio track is not known.");
             }
         }
 
-        var all = audio.Concat(subtitles).OrderBy(v => v.Track.Index);
+        // A code that isn't recognised is shown as it is written.
+        var written = tracks.Where(t => !t.Assumed && !string.IsNullOrWhiteSpace(t.Language) && !NoLanguage.Contains(t.Language.Trim().ToLowerInvariant())).ToDictionary(t => t.Index, t => t.Language);
+        var all = audio.Concat(subtitles).OrderBy(v => v.Track.Index)
+            .Select(v => v.Track.Language == null && written.TryGetValue(v.Track.Index, out var code) ? v with { Track = v.Track with { Language = code }, Why = v.Why == "unknown_language" ? "unrecognized" : v.Why } : v);
         return new TrackPlan((unsure == null ? all : all.Select(v => v.Remove ? v with { Remove = false, Why = "unsure" } : v)).ToList(), unsure);
     }
 

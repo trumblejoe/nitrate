@@ -4949,7 +4949,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_unwanted_no_server_language">The server's preferred metadata language is not set. Set it in Jellyfin's Dashboard first.</string>
     <string name="srv_unwanted_choose_library">Choose a library to check first.</string>
     <string name="srv_unwanted_already_running">A dry run is already in progress. Wait for it to finish, or stop it first.</string>
-    <string name="srv_unwanted_audio_language_unknown">An audio track does not say which language it is in.</string>
+    <string name="srv_unwanted_audio_language_unknown">The language of an audio track is not known.</string>
     <string name="srv_unwanted_original_unknown">The title's original language is not known.</string>
     <string name="srv_unwanted_not_a_plain_file">Disc copies and links to other places are left alone.</string>
     <string name="srv_unwanted_file_missing">The file could not be found on the server.</string>
@@ -5195,6 +5195,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="unwanted_why_last_subtitles">The file would have no subtitles left</string>
     <string name="unwanted_why_original">Original language</string>
     <string name="unwanted_why_unknown_language">Its language is not set</string>
+    <string name="unwanted_why_unrecognized">Not a recognized language, possibly an invented one</string>
     <string name="unwanted_why_last_audio">The file's only main audio</string>
     <string name="unwanted_why_only_subtitles">No plain subtitles in this language</string>
     <string name="unwanted_why_not_asked">No languages chosen for this kind of track</string>
