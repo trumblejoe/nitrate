@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.rows
 
+import dev.nitrate.tv.ui.theme.errorText
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -224,7 +225,7 @@ private fun EntryDialog(
             }
             if (entry.isCustom) {
                 ListItem(selected = false, onClick = { contents = true }, headlineContent = { Text(stringResource(R.string.page_editor_change_contents)) })
-                ListItem(selected = false, onClick = onDelete, headlineContent = { Text(stringResource(R.string.page_editor_delete_row), color = MaterialTheme.colorScheme.error) })
+                ListItem(selected = false, onClick = onDelete, headlineContent = { Text(stringResource(R.string.page_editor_delete_row), color = errorText()) })
             }
             Button(onClick = { onRename(name); onDismiss() }) { Text(stringResource(R.string.page_editor_save)) }
         }

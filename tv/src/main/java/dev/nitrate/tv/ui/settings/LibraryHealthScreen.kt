@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.tv.ui.theme.errorText
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.string
 import dev.nitrate.android.words.text
@@ -267,7 +268,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                                 supportingContent = {
                                     Column {
                                         Text(stringResource(R.string.track_change_line, trackFixSummary(fix), fix.user))
-                                        if (fix.flagged) Text(fix.knownProblems.map { stringResource(trackProblemWords(it)) }.joinToString(" "), color = MaterialTheme.colorScheme.error)
+                                        if (fix.flagged) Text(fix.knownProblems.map { stringResource(trackProblemWords(it)) }.joinToString(" "), color = errorText())
                                     }
                                 },
                                 trailingContent = if (!fix.undone) ({ Text(stringResource(R.string.track_change_undo), color = dev.nitrate.tv.ui.theme.accentText()) }) else null,

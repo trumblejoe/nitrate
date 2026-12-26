@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.admin
 
+import dev.nitrate.tv.ui.theme.errorText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import dev.nitrate.android.words.said
@@ -769,7 +770,7 @@ private fun TasksTab(repository: MediaServer, notify: (String) -> Unit) {
                             },
                             t.lastError?.takeIf { t.lastResult == "Failed" },
                         ).joinToString(" · "),
-                        color = if (t.lastResult == "Failed" && t.state == TaskState.IDLE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (t.lastResult == "Failed" && t.state == TaskState.IDLE) errorText() else Color.Unspecified,
                     )
                 },
                 trailingContent = { Text(if (t.state == TaskState.IDLE) stringResource(R.string.admin_task_run) else stringResource(R.string.admin_stop), color = dev.nitrate.tv.ui.theme.accentText()) },
@@ -788,7 +789,7 @@ private fun ActivityTab(repository: MediaServer) {
                 onClick = {},
                 headlineContent = { Text(e.name) },
                 supportingContent = { Text(listOfNotNull(e.date.take(16).replace('T', ' '), e.overview).joinToString(" · "), maxLines = 2) },
-                leadingContent = { Text(if (e.severity == "Error") "!" else "•", color = if (e.severity == "Error") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) },
+                leadingContent = { Text(if (e.severity == "Error") "!" else "•", color = if (e.severity == "Error") errorText() else MaterialTheme.colorScheme.primary) },
             )
         }
     }

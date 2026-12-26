@@ -4,6 +4,7 @@ import dev.nitrate.core.companion.SaidDto
 import dev.nitrate.core.playback.Languages
 import dev.nitrate.core.playback.formatName
 import dev.nitrate.core.playback.languageName
+import dev.nitrate.core.playback.saysMore
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.joined
 import dev.nitrate.core.words.plural
@@ -89,7 +90,7 @@ data class FileTrack(
         words("track_forced").takeIf { forced },
         words("unwanted_sdh_mark").takeIf { sdh },
         words("unwanted_sdh_likely_mark").takeIf { sdhLikely },
-        name?.takeIf { it.isNotBlank() }?.let(Words::plain),
+        name?.takeIf { it.isNotBlank() && saysMore(it, language, codec, forced, sdh) }?.let(Words::plain),
     ).joined()
 }
 
@@ -105,6 +106,8 @@ data class TrackVerdict(val track: FileTrack, val remove: Boolean = false, val w
         "unrecognized" -> words("unwanted_why_unrecognized")
         "last_audio" -> words("unwanted_why_last_audio")
         "last_subtitles" -> words("unwanted_why_last_subtitles")
+        "plain_unread" -> words("unwanted_why_plain_unread")
+        "plain_untagged" -> words("unwanted_why_plain_untagged")
         "only_subtitles" -> words("unwanted_why_only_subtitles")
         "sdh_likely" -> words("unwanted_why_sdh_likely")
         "all" -> words("unwanted_why_all")

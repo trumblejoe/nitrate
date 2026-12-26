@@ -328,4 +328,14 @@ class WaysOfWatchingTest {
         assertEquals(SubtitleContent.SIGNS, kinds.getValue(9).kind)
         assertEquals("fx9", kinds.getValue(9).madeFix)
     }
+
+    @Test fun aTracksNameIsShownOnlyWhenItAddsSomething() {
+        assertEquals(false, saysMore("Forced", "ita", "subrip", forced = true, sdh = false))
+        assertEquals(false, saysMore("English (SDH)", "eng", "subrip", forced = false, sdh = true))
+        assertEquals(false, saysMore("Czech", "ces", "subrip", forced = false, sdh = false))
+        // Not marked so, or something of its own: kept.
+        assertEquals(true, saysMore("Forced", "ita", "subrip", forced = false, sdh = false))
+        assertEquals(true, saysMore("English (UK)", "eng", "subrip", forced = false, sdh = false))
+        assertEquals("lang_czech", (languageName("cze") as? dev.nitrate.core.words.Words)?.key)
+    }
 }

@@ -41,14 +41,15 @@ public record TrackRules(IReadOnlyList<string> Audio, IReadOnlyList<string> Subt
 /// <param name="Full">Subtitles read as carrying the whole dialogue (false: only some lines; null: not read yet).</param>
 /// <param name="SdhLikely">Picture subtitles with clearly more lines than others in the same language: probably for the hearing-impaired, which their words can't confirm.</param>
 /// <param name="Assumed">The file doesn't say its language: <paramref name="Language"/> is only what the format says that means.</param>
-public record FileTrack(int Index, bool Audio, string? Language, string? Name = null, string? Codec = null, bool Forced = false, bool Sdh = false, bool Commentary = false, bool Described = false, bool Original = false, long? Bytes = null, bool Assumed = false, bool? Full = null, bool SdhLikely = false);
+/// <param name="Implied">Assumed, in a file that writes other languages and never English: its maker left English out because the format takes it as read (mkvmerge does), so it can be relied on.</param>
+public record FileTrack(int Index, bool Audio, string? Language, string? Name = null, string? Codec = null, bool Forced = false, bool Sdh = false, bool Commentary = false, bool Described = false, bool Original = false, long? Bytes = null, bool Assumed = false, bool? Full = null, bool SdhLikely = false, bool Implied = false);
 
 /// <summary>What the rules say of one track.</summary>
 /// <param name="Track">The track, its language as a three-letter code (null: not known).</param>
 /// <param name="Remove">It would be removed.</param>
 /// <param name="Why">
 /// Why, for the apps to word. Kept: "language", "all", "server", "original", "unknown_language", "unrecognized" (a code for no language known here, such as an invented one's), "last_audio",
-/// "last_subtitles", "only_subtitles", "sdh_likely", "unsure". Removed: "other_language", "commentary", "sdh".
+/// "last_subtitles", "only_subtitles", "plain_unread", "plain_untagged", "sdh_likely", "unsure". Removed: "other_language", "commentary", "sdh".
 /// </param>
 public record TrackVerdict(FileTrack Track, bool Remove, string Why);
 
@@ -266,8 +267,9 @@ public static partial class TrackPlanner
         {
             // Only where the same language has plain subtitles read as carrying the whole dialogue: an
             // untagged track of signs, or one not read yet, is nothing to use instead.
-            var plain = all.Any(o => !o.Audio && o.Language == t.Language && !o.Assumed && !o.Sdh && !o.SdhLikely && !o.Forced && !o.Commentary && o.Full == true);
-            return plain ? new(t, true, "sdh") : new(t, false, "only_subtitles");
+            var plain = all.Where(o => !o.Audio && o.Language == t.Language && !o.Sdh && !o.SdhLikely && !o.Forced && !o.Commentary).ToList();
+            return plain.Any(o => o.Full == true && (!o.Assumed || o.Implied)) ? new(t, true, "sdh")
+                : new(t, false, plain.Any(o => o.Full == true) ? "plain_untagged" : plain.Any(o => o.Full == null) ? "plain_unread" : "only_subtitles");
         }
 
         if (t.SdhLikely && !rules.KeepSdh)

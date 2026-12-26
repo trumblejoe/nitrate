@@ -3244,7 +3244,12 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.settings.UnwantedTracksPreview(c, dev.nitrate.core.model.MediaItem("season-1", "Season 2", dev.nitrate.core.model.ItemKind.SEASON)) {}
     }
 
-    @Test fun unwantedTracksPreview() = shoot("tv-unwanted-preview") { c ->
+    /** A track that goes stays readable while it's focused; its own name isn't repeated beside its mark, and its language is named. */
+    @Test fun unwantedTracksPreview() = shoot("tv-unwanted-preview", act = {
+        press("down", "down", "down", "down", "down")
+        check(focusedHasText("Czech · PGS")) { "the last track: ${focusedNodes()}" }
+        compose.onNodeWithText("English · PGS · SDH").assertExists()
+    }) { c ->
         dev.nitrate.tv.ui.settings.UnwantedTracksPreview(c, dev.nitrate.core.model.MediaItem("m2", "Silver Screen", dev.nitrate.core.model.ItemKind.MOVIE)) {}
     }
 

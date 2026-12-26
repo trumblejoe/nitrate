@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.tv.ui.theme.errorText
 import dev.nitrate.android.words.said
 import dev.nitrate.core.words.joined
 import dev.nitrate.android.words.text
@@ -154,13 +155,13 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
                                 stringResource(if (libraryId == named.id && gaps) R.string.skip_marks_counting_now else R.string.skip_marks_not_counted),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            if (named.off) Text(stringResource(R.string.skip_marks_switched_off), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            if (named.off) Text(stringResource(R.string.skip_marks_switched_off), style = MaterialTheme.typography.bodySmall, color = errorText())
                         } else Column {
                             l.intros?.let { Text(stringResource(R.string.skip_marks_intros, it.summary().text()), style = MaterialTheme.typography.bodySmall) }
                             if (l.episodes > 0) Text(stringResource(R.string.skip_marks_recaps, l.recaps), style = MaterialTheme.typography.bodySmall)
                             Text(stringResource(R.string.skip_marks_credits, l.credits.summary().text()), style = MaterialTheme.typography.bodySmall)
                             if (l.withScenes > 0) Text(pluralStringResource(if (l.episodes > 0) R.plurals.skip_marks_scenes_titles else R.plurals.skip_marks_scenes_films, l.withScenes, l.withScenes), style = MaterialTheme.typography.bodySmall)
-                            if (l.off) Text(stringResource(R.string.skip_marks_switched_off), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            if (l.off) Text(stringResource(R.string.skip_marks_switched_off), style = MaterialTheme.typography.bodySmall, color = errorText())
                         }
                     },
                     trailingContent = { if (l != null) Text(listOfNotNull(l.shows.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.skip_marks_shows, it, it) }, l.films.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.skip_marks_films, it, it) }).joinToString(" · ")) },

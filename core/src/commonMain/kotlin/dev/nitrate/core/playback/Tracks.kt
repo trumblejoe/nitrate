@@ -230,7 +230,64 @@ fun languageName(code: String): Words = when (LANGUAGES[code.lowercase()]) {
     "Polish" -> words("lang_polish")
     "Hindi" -> words("lang_hindi")
     "Arabic" -> words("lang_arabic")
+    "Czech" -> words("lang_czech")
+    "Slovak" -> words("lang_slovak")
+    "Slovenian" -> words("lang_slovenian")
+    "Hungarian" -> words("lang_hungarian")
+    "Romanian" -> words("lang_romanian")
+    "Bulgarian" -> words("lang_bulgarian")
+    "Croatian" -> words("lang_croatian")
+    "Serbian" -> words("lang_serbian")
+    "Bosnian" -> words("lang_bosnian")
+    "Macedonian" -> words("lang_macedonian")
+    "Albanian" -> words("lang_albanian")
+    "Greek" -> words("lang_greek")
+    "Turkish" -> words("lang_turkish")
+    "Hebrew" -> words("lang_hebrew")
+    "Persian" -> words("lang_persian")
+    "Urdu" -> words("lang_urdu")
+    "Bengali" -> words("lang_bengali")
+    "Tamil" -> words("lang_tamil")
+    "Telugu" -> words("lang_telugu")
+    "Malayalam" -> words("lang_malayalam")
+    "Kannada" -> words("lang_kannada")
+    "Marathi" -> words("lang_marathi")
+    "Gujarati" -> words("lang_gujarati")
+    "Punjabi" -> words("lang_punjabi")
+    "Thai" -> words("lang_thai")
+    "Vietnamese" -> words("lang_vietnamese")
+    "Indonesian" -> words("lang_indonesian")
+    "Malay" -> words("lang_malay")
+    "Filipino" -> words("lang_filipino")
+    "Ukrainian" -> words("lang_ukrainian")
+    "Estonian" -> words("lang_estonian")
+    "Latvian" -> words("lang_latvian")
+    "Lithuanian" -> words("lang_lithuanian")
+    "Icelandic" -> words("lang_icelandic")
+    "Irish" -> words("lang_irish")
+    "Welsh" -> words("lang_welsh")
+    "Catalan" -> words("lang_catalan")
+    "Basque" -> words("lang_basque")
+    "Galician" -> words("lang_galician")
+    "Georgian" -> words("lang_georgian")
+    "Armenian" -> words("lang_armenian")
+    "Kazakh" -> words("lang_kazakh")
+    "Latin" -> words("lang_latin")
     else -> Words.plain(code)
+}
+
+/**
+ * Whether a track's own [name] adds anything to what is already said of it: not "Forced" beside its
+ * Forced mark, nor "English (SDH)" beside English and SDH.
+ */
+internal fun saysMore(name: String, language: String?, codec: String?, forced: Boolean, sdh: Boolean): Boolean {
+    val said = buildSet {
+        language?.let { add(englishLanguageName(it).lowercase()); add(it.lowercase()) }
+        formatName(codec)?.let { add(it.lowercase()) }
+        if (forced) add("forced")
+        if (sdh) addAll(listOf("sdh", "cc", "hi", "hearing", "impaired"))
+    }
+    return name.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).any { it.isNotEmpty() && it !in said }
 }
 
 /** The language's English name, for matching track titles (written in English by most files); the code as it is when unknown. */
@@ -243,6 +300,22 @@ private val LANGUAGES = mapOf(
     "chi" to "Chinese", "zho" to "Chinese", "zh" to "Chinese", "rus" to "Russian", "ru" to "Russian", "dut" to "Dutch", "nld" to "Dutch",
     "nl" to "Dutch", "swe" to "Swedish", "sv" to "Swedish", "nor" to "Norwegian", "no" to "Norwegian", "dan" to "Danish", "da" to "Danish",
     "fin" to "Finnish", "fi" to "Finnish", "pol" to "Polish", "pl" to "Polish", "hin" to "Hindi", "hi" to "Hindi", "ara" to "Arabic", "ar" to "Arabic",
+    "cs" to "Czech", "ces" to "Czech", "cze" to "Czech", "sk" to "Slovak", "slk" to "Slovak", "slo" to "Slovak", "sl" to "Slovenian",
+    "slv" to "Slovenian", "hu" to "Hungarian", "hun" to "Hungarian", "ro" to "Romanian", "ron" to "Romanian", "rum" to "Romanian", "bg" to "Bulgarian",
+    "bul" to "Bulgarian", "hr" to "Croatian", "hrv" to "Croatian", "scr" to "Croatian", "sr" to "Serbian", "srp" to "Serbian", "scc" to "Serbian",
+    "bs" to "Bosnian", "bos" to "Bosnian", "mk" to "Macedonian", "mkd" to "Macedonian", "mac" to "Macedonian", "sq" to "Albanian", "sqi" to "Albanian",
+    "alb" to "Albanian", "el" to "Greek", "ell" to "Greek", "gre" to "Greek", "tr" to "Turkish", "tur" to "Turkish", "he" to "Hebrew",
+    "heb" to "Hebrew", "fa" to "Persian", "fas" to "Persian", "per" to "Persian", "ur" to "Urdu", "urd" to "Urdu", "bn" to "Bengali",
+    "ben" to "Bengali", "ta" to "Tamil", "tam" to "Tamil", "te" to "Telugu", "tel" to "Telugu", "ml" to "Malayalam", "mal" to "Malayalam",
+    "kn" to "Kannada", "kan" to "Kannada", "mr" to "Marathi", "mar" to "Marathi", "gu" to "Gujarati", "guj" to "Gujarati", "pa" to "Punjabi",
+    "pan" to "Punjabi", "th" to "Thai", "tha" to "Thai", "vi" to "Vietnamese", "vie" to "Vietnamese", "id" to "Indonesian", "ind" to "Indonesian",
+    "ms" to "Malay", "msa" to "Malay", "may" to "Malay", "tl" to "Filipino", "tgl" to "Filipino", "fil" to "Filipino", "uk" to "Ukrainian",
+    "ukr" to "Ukrainian", "et" to "Estonian", "est" to "Estonian", "lv" to "Latvian", "lav" to "Latvian", "lt" to "Lithuanian", "lit" to "Lithuanian",
+    "is" to "Icelandic", "isl" to "Icelandic", "ice" to "Icelandic", "ga" to "Irish", "gle" to "Irish", "cy" to "Welsh", "cym" to "Welsh",
+    "wel" to "Welsh", "ca" to "Catalan", "cat" to "Catalan", "eu" to "Basque", "eus" to "Basque", "baq" to "Basque", "gl" to "Galician",
+    "glg" to "Galician", "nb" to "Norwegian", "nob" to "Norwegian", "nn" to "Norwegian", "nno" to "Norwegian", "ka" to "Georgian", "kat" to "Georgian",
+    "geo" to "Georgian", "hy" to "Armenian", "hye" to "Armenian", "arm" to "Armenian", "kk" to "Kazakh", "kaz" to "Kazakh", "la" to "Latin",
+    "lat" to "Latin",
 )
 
 private fun MediaStream.toChoice(): TrackChoice {
