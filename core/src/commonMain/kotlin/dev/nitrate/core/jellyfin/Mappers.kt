@@ -52,7 +52,8 @@ internal fun ItemDto.toMediaItem(): MediaItem {
             else -> null
         },
         overview = overview,
-        originalLanguage = originalLanguage?.takeIf { it.isNotBlank() },
+        // A name Jellyfin has no code for ("American Sign Language") is no language here: an episode's show is asked instead.
+        originalLanguage = originalLanguage?.takeIf { it.trim().substringBefore('-').length in 2..3 },
         tagline = taglines?.firstOrNull(),
         productionYear = productionYear,
         endYear = endDate?.take(4)?.toIntOrNull(),

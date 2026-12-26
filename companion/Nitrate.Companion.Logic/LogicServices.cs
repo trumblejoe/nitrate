@@ -259,6 +259,7 @@ public static class LogicServices
         serviceCollection.AddSingleton<Nitrate.Companion.Space.SpaceKeeper>();
         // Unwanted tracks: the rules, one title's preview and a dry run over a library; and removing what a dry run listed.
         serviceCollection.AddSingleton<Nitrate.Companion.Unwanted.TrackLists>();
+        serviceCollection.AddSingleton<Nitrate.Companion.Unwanted.OriginalLanguages>();
         serviceCollection.AddSingleton<Nitrate.Companion.Unwanted.UnwantedTracks>();
         serviceCollection.AddSingleton<Nitrate.Companion.Unwanted.TrackRemover>();
         serviceCollection.AddSingleton<Microsoft.Extensions.Hosting.IHostedService>(sp => sp.GetRequiredService<Nitrate.Companion.Unwanted.TrackRemover>());

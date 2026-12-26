@@ -13,7 +13,7 @@ public class UnwantedTracksTests
 
     private static FileTrack Subs(int index, string? language, string? name = null, bool forced = false, bool sdh = false) => new(index, false, language, name, Forced: forced, Sdh: sdh);
 
-    private static TrackPlan Plan(TrackRules rules, string? original, FileTrack[] tracks) => TrackPlanner.Plan(rules, ["en"], original, tracks);
+    private static TrackPlan Plan(TrackRules rules, string? original, FileTrack[] tracks) => TrackPlanner.Plan(rules, ["en"], [original], tracks);
 
     private static int[] Removed(TrackPlan plan) => plan.Tracks.Where(t => t.Remove).Select(t => t.Track.Index).ToArray();
 
@@ -122,6 +122,28 @@ public class UnwantedTracksTests
         Assert.Empty(Removed(Plan(English, "en", [Audio(1, "eng"), Audio(2, code), Audio(3, "fra")])));
     }
 
+    /// <summary>Jellyfin may keep a language's name it has no code for on an episode: the show's language still counts.</summary>
+    [Fact]
+    public void AnEpisodesUnknownLanguageDoesNotHideItsShows()
+    {
+        FileTrack[] tracks = [Audio(1, "eng"), Audio(2, "jpn"), Audio(3, "fra")];
+        Assert.Equal(["eng"], OriginalLanguages.Named(["American Sign Language", "en", null, "eng"]));
+        Assert.Equal([2, 3], Removed(TrackPlanner.Plan(English, ["en"], ["American Sign Language", "en"], tracks)));
+        // Two answers protect both.
+        Assert.Equal([3], Removed(TrackPlanner.Plan(English, ["en"], ["en", "ja"], tracks)));
+        Assert.Equal(TrackPlanner.OriginalUnknown, TrackPlanner.Plan(English, ["en"], ["American Sign Language", null], tracks).Unsure?.Code);
+    }
+
+    /// <summary>A provider that went by the name alone may have found another title.</summary>
+    [Fact]
+    public void AProvidersAnswerCountsOnlyForTheSameTitle()
+    {
+        var asked = new Dictionary<string, string> { ["Imdb"] = "tt1", ["Tvdb"] = string.Empty };
+        Assert.True(OriginalLanguages.SameTitle(asked, new Dictionary<string, string> { ["imdb"] = "tt1", ["Tmdb"] = "5" }));
+        Assert.False(OriginalLanguages.SameTitle(asked, new Dictionary<string, string> { ["Imdb"] = "tt2", ["Tvdb"] = string.Empty }));
+        Assert.False(OriginalLanguages.SameTitle(asked, null));
+    }
+
     [Fact]
     public void LanguagesPeopleChooseAreAllRecognized() =>
         Assert.All("eng jpn spa fra deu ita por kor zho rus nld swe nor dan fin pol hin ara".Split(' '), c => Assert.Equal(c, TrackPlanner.Language(c)));
@@ -129,7 +151,7 @@ public class UnwantedTracksTests
     [Fact]
     public void WithoutAServerLanguageNothingGoesForItsLanguage()
     {
-        var plan = TrackPlanner.Plan(English, [null, ""], "ja", [Audio(1, "jpn"), Audio(2, "eng"), Audio(3, "fra")]);
+        var plan = TrackPlanner.Plan(English, [null, ""], ["ja"], [Audio(1, "jpn"), Audio(2, "eng"), Audio(3, "fra")]);
         Assert.Empty(Removed(plan));
         Assert.Equal("unwanted_no_server_language", plan.Unsure?.Code);
     }
@@ -180,7 +202,7 @@ public class UnwantedTracksTests
     {
         var untagged = Audio(1, "eng") with { Assumed = true };
         Assert.Equal([2], Removed(Plan(English, "en", [untagged, Audio(2, "fra")])));
-        var german = TrackPlanner.Plan(new TrackRules(["de"], []), ["de"], "de", [untagged, Audio(2, "deu")]);
+        var german = TrackPlanner.Plan(new TrackRules(["de"], []), ["de"], ["de"], [untagged, Audio(2, "deu")]);
         Assert.Empty(Removed(german));
         Assert.Equal("unknown_language", Why(german, 1));
     }

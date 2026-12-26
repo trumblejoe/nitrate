@@ -111,7 +111,7 @@ public class UnwantedTracksController : ControllerBase
 
         try
         {
-            return Ok(await Task.Run(() => _tracks.Preview(user, itemId)).ConfigureAwait(false));
+            return Ok(await Task.Run(() => _tracks.PreviewAsync(user, itemId)).ConfigureAwait(false));
         }
         catch (UnwantedException e)
         {
