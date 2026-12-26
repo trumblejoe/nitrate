@@ -148,7 +148,7 @@ fun CardlessRow(
                     else -> false
                 }
             }
-            .returnFocus(item.id)
+            .returnFocus(item.cardId)
             .focusable(),
     ) {
         if (expanded) {
@@ -169,7 +169,7 @@ private fun Collapsed(row: MediaRow, item: MediaItem, artwork: String?, display:
                 .padding(horizontal = RowPadding)
                 .fillMaxWidth()
                 .height(display.size.tvBannerDp().dp)
-                .cardFx(item.id)
+                .cardFx(item.cardId)
                 .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
@@ -201,7 +201,7 @@ private fun Collapsed(row: MediaRow, item: MediaItem, artwork: String?, display:
 private fun Expanded(row: MediaRow, item: MediaItem, index: Int, repository: MediaServer, captionSize: dev.nitrate.core.pages.CaptionSize, options: dev.nitrate.core.rows.ShowcaseOptions) {
     Box(Modifier.fillMaxSize()) {
         // The picture is the page's background here: sparks go over the whole of it, the click on the title.
-        Box(Modifier.fillMaxSize().cardFx(item.id, click = false))
+        Box(Modifier.fillMaxSize().cardFx(item.cardId, click = false))
 
         // Captioned as the screensaver is: the row and place as a small label, the title, a quiet line
         // or two, in the corner the user chose (alternating side from one title to the next).
@@ -215,7 +215,7 @@ private fun Expanded(row: MediaRow, item: MediaItem, index: Int, repository: Med
             showDetails = options.showDetails, showRatings = options.showRatings, showOverview = options.showOverview,
             inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true,
             modifier = Modifier.align(when { corner.centred -> Alignment.BottomCenter; capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
-                .padding(start = RowPadding, end = RowPadding, top = if (capTop) 72.dp else 0.dp, bottom = if (capTop) 0.dp else 56.dp).cardFx(item.id, spark = false),
+                .padding(start = RowPadding, end = RowPadding, top = if (capTop) 72.dp else 0.dp, bottom = if (capTop) 0.dp else 56.dp).cardFx(item.cardId, spark = false),
         )
     }
 }

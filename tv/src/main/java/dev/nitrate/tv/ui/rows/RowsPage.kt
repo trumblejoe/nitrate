@@ -202,7 +202,7 @@ fun RowsPage(
         // Give the lost focus a moment to land (or not) before deciding it was the page's.
         kotlinx.coroutines.delay(50)
         if (!pageFocused && System.currentTimeMillis() - focusLeftAt > 1_000) return@LaunchedEffect
-        if (pageFocused && focused?.id != card.second) return@LaunchedEffect
+        if (pageFocused && focused?.cardId != card.second) return@LaunchedEffect
         lastCard = index to id
         val key = rows.getOrNull(index)?.key ?: return@LaunchedEffect
         rowLast[key] = id
@@ -210,7 +210,7 @@ fun RowsPage(
         if (oneAtATime) listState.scrollToItem(index, roomAbove) else listState.scrollToItem(index)
         repeat(30) {
             kotlinx.coroutines.delay(32)
-            if (pageFocused && focused?.id == id) return@LaunchedEffect
+            if (pageFocused && focused?.cardId == id) return@LaunchedEffect
             if (!runCatching { returnRequester.requestFocus() }.getOrDefault(false)) runCatching { rowEntry[key]?.requestFocus() }
         }
     }
@@ -225,7 +225,7 @@ fun RowsPage(
             if (sectionHost?.armed == true) return@LaunchedEffect
             runCatching { returnRequester.requestFocus() }
             kotlinx.coroutines.delay(30)
-            if (focused?.id == cameBackTo.second) return@LaunchedEffect
+            if (focused?.cardId == cameBackTo.second) return@LaunchedEffect
         }
     }
     PrefetchRows(listState, rows, overrides, repository)
@@ -239,7 +239,7 @@ fun RowsPage(
             val url = if ((overrides[r.key] ?: r.defaultDisplay).normalized().cardsHidden) {
                 cardlessArt[r.key] ?: r.items.getOrNull((showcaseIndex[r.key] ?: 0).coerceIn(0, (r.items.size - 1).coerceAtLeast(0)))
                     ?.let { repository.backdropUrls(it).firstOrNull() ?: repository.backdropUrl(it) }
-            } else (rowLast[r.key]?.let { id -> r.items.firstOrNull { it.id == id } } ?: r.items.firstOrNull())?.let { repository.backdropUrl(it) }
+            } else (rowLast[r.key]?.let { id -> r.items.firstOrNull { it.cardId == id } } ?: r.items.firstOrNull())?.let { repository.backdropUrl(it) }
             url?.let { loader.enqueue(coil3.request.ImageRequest.Builder(context).data(it).build()) }
         }
     }
@@ -547,7 +547,7 @@ fun RowsPage(
                         val prefs = LocalDisplayPrefs.current
                         val fx = dev.nitrate.tv.ui.effects.rememberCardFx(display, prefs.effects, prefs.easyMode)
                         val rowActions = remember(actions, rowIndex, moreOnFocus) {
-                            RowActions(onFocus = { item -> lastCard = rowIndex to item.id; rowLast[row.key] = item.id; moreOnFocus(item); actions.onFocus(item) }, onOpen = actions.onOpen, onPlay = actions.onPlay, onEditRow = actions.onEditRow)
+                            RowActions(onFocus = { item -> lastCard = rowIndex to item.cardId; rowLast[row.key] = item.cardId; moreOnFocus(item); actions.onFocus(item) }, onOpen = actions.onOpen, onPlay = actions.onPlay, onEditRow = actions.onEditRow)
                         }
                         val actions = fx?.wrap(rowActions) ?: rowActions
                         androidx.compose.runtime.CompositionLocalProvider(
@@ -571,7 +571,7 @@ fun RowsPage(
                                 enter = {
                                     val requester = if (lastCard?.first == rowIndex) returnRequester else rowReturn
                                     val left = rowLast[row.key]
-                                    if (left != null && row.items.any { it.id == left }) requester
+                                    if (left != null && row.items.any { it.cardId == left }) requester
                                     else androidx.compose.ui.focus.FocusRequester.Default
                                 }
                                 exit = { d ->
@@ -634,8 +634,8 @@ fun RowsPage(
                                 val capSize = display.captionSize ?: p.tvCaptionSize
                                 val clockRoom = dev.nitrate.tv.ui.components.LocalClockRoom.current
                                 val compact = capSize != dev.nitrate.core.pages.CaptionSize.NORMAL
-                                val shownItem = focused?.takeIf { f -> row.items.any { it.id == f.id } } ?: row.items.firstOrNull()
-                                val number = shownItem?.let { f -> row.items.indexOfFirst { it.id == f.id } + 1 } ?: 0
+                                val shownItem = focused?.takeIf { f -> row.items.any { it.cardId == f.cardId } } ?: row.items.firstOrNull()
+                                val number = shownItem?.let { f -> row.items.indexOfFirst { it.cardId == f.cardId } + 1 } ?: 0
                                 val captionPad = Modifier.padding(start = if (capEnd) 0.dp else RowPadding, end = if (capEnd) RowPadding else 0.dp, top = if (capTop) 12.dp + (if (capEnd && clockRoom > 0.dp) 56.dp else 0.dp) else 0.dp, bottom = if (capTop) 0.dp else 10.dp)
                                 val caption: @Composable (Modifier) -> Unit = { m ->
                                     if (shownItem != null) dev.nitrate.tv.ui.components.ArtCaption(

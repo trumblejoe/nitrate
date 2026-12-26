@@ -18,6 +18,7 @@ import dev.nitrate.core.rows.RowDisplay
 import dev.nitrate.core.rows.RowsProgress
 import dev.nitrate.testing.FakeServer
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -122,5 +123,38 @@ class RowChangesPageTest {
         val again = RowsViewModel(page, { emptyList() }, c.displaySettings, server, cache = c.dataCache)
         assertEquals(listOf("Marathon (marks)"), settle(again) { "Marathon (marks)" in it })
         assertEquals(emptyList<Int>(), playlistReads)
+    }
+
+    /** Home as loaded: a playlist under way is in the user's own row, by name, and there's no row of playlists. */
+    @Test fun playlistsUnderWayAreInTheUsersOwnRow() = withContainer { c ->
+        val now = 1_800_000_000_000L
+        var recent = 0
+        val home = object : MediaServer by fake {
+            override suspend fun playlistItems(playlistId: String) = listOf("one", "two").map { MediaItem(it, it, ItemKind.MOVIE) }
+            override suspend fun cardsFor(ids: List<String>) = ids.map { MediaItem(it, "Marathon", ItemKind.PLAYLIST) }
+            override suspend fun recentlyPlayed(limit: Int): List<MediaItem> { recent++; return emptyList() }
+            override fun homeRowsProgress(skip: Set<String>, combineContinueNextUp: Boolean) =
+                flowOf(RowsProgress(fake.homeRows().filter { it.key !in skip && !it.key.startsWith("home/continue") }, false), RowsProgress(fake.homeRows().filter { it.key !in skip }, true))
+        }
+        val playlists = dev.nitrate.android.playlists.PlaylistPlaying(home, null, nowMs = { now })
+        val load = dev.nitrate.android.viewmodel.homeRowsLoader(home, c.displaySettings, playlists)
+        suspend fun rows(hidden: Set<String> = emptySet()) = load(hidden).toList().last().also { assertTrue(it.complete) }.rows
+        runBlocking {
+            c.displaySettings.savePrefs(home.userId!!, dev.nitrate.core.pages.DisplayPrefs(combineContinueNextUp = false))
+            val before = rows()
+            assertEquals("nothing under way: nothing more asked", 0, recent)
+            playlists.stoppedOffline("p1", "one", 600_000, 6_000_000, played = false)
+            val begun = rows()
+            assertEquals(before.map { it.key }, begun.map { it.key })
+            assertEquals("Marathon", begun.first { it.key == "home/continue_watching" }.items.single { it.playlistCard }.playlistName)
+            assertEquals("part way goes by its own time", 0, recent)
+            playlists.stoppedOffline("p1", "one", 6_000_000, 6_000_000, played = true)
+            val next = rows()
+            assertTrue(next.first { it.key == "home/continue_watching" }.items.none { it.playlistCard })
+            assertEquals("two", next.first { it.key == "home/next_up" }.items.single { it.playlistCard }.id)
+            assertEquals(1, recent)
+            // Both rows hidden: no playlists' row in their place.
+            assertTrue(rows(setOf("home/continue_watching", "home/next_up")).none { r -> r.items.any { it.playlistCard } })
+        }
     }
 }

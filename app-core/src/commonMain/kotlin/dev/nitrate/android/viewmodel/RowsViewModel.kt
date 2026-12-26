@@ -407,44 +407,39 @@ private const val TOKEN_REUSE_MS = 5_000L
 
 /**
  * Home's rows for [RowsViewModel] (`loadProgressSkipping`): the page's hidden rows left out, and
- * Continue Watching with Next Up as one row when the user's display settings say so. With [playlists],
- * "Continue your playlists" (where each video playlist was left) joins them after Next Up, made side by
- * side with the rest and never holding them up.
+ * Continue Watching with Next Up as one row when the user's display settings say so. The user's
+ * [playlists] under way are among them (core `ContinueAndNext.withPlaylists`), read side by side with
+ * the rest.
  */
 fun homeRowsLoader(
     server: MediaServer,
     store: DisplaySettingsStore,
     playlists: dev.nitrate.android.playlists.PlaylistPlaying? = null,
 ): (Set<String>) -> kotlinx.coroutines.flow.Flow<dev.nitrate.core.rows.RowsProgress> = { hidden ->
-    val key = dev.nitrate.android.playlists.PlaylistPlaying.ROW_KEY
-    val title = dev.nitrate.core.words.words("row_continue_playlists")
     kotlinx.coroutines.flow.channelFlow {
         val combine = server.userId?.let { runCatching { store.prefs(it).first() }.getOrNull() }.let { (it ?: dev.nitrate.core.pages.DisplayPrefs()).combineContinueNextUp }
+        val rows = dev.nitrate.core.rows.ContinueAndNext
+        // Neither of their rows is loaded (hidden, or kept as it is): nothing to place them in.
+        val wanted = playlists != null && rows.keys(combine).any { it !in hidden }
         val lock = kotlinx.coroutines.sync.Mutex()
         var latest: dev.nitrate.core.rows.RowsProgress? = null
-        var extra: MediaRow? = null
-        var extraDone = playlists == null || key in hidden
+        var under: dev.nitrate.core.rows.PlaylistsUnderWay? = null
+        var played = emptyMap<String, Long>()
+        var done = !wanted
         suspend fun emitMerged() {
             val p = latest ?: return
-            val rows = extra?.let { HomePlaylistsRow.insert(p.rows, it) } ?: p.rows
-            send(p.copy(rows = rows, complete = p.complete && extraDone, skipped = if (key in hidden) p.skipped + (key to title) else p.skipped))
+            val merged = under?.let { rows.withPlaylists(p.rows, combine, it, played, hidden, whole = p.complete) } ?: p.rows
+            send(p.copy(rows = merged, complete = p.complete && done))
         }
-        val job = if (!extraDone) launch {
-            val row = dev.nitrate.core.diagnostics.withQueryOrigin("Home › $title") { runCatching { playlists!!.continueRow() }.getOrNull() }
-            lock.withLock { extra = row; extraDone = true; emitMerged() }
+        val job = if (wanted) launch {
+            dev.nitrate.core.diagnostics.withQueryOrigin("Home › Playlists under way") {
+                val found = runCatching { playlists!!.underWayOnHome() }.getOrNull()
+                // Asked only when a playlist's next title is to go among the shows' next episodes.
+                val dates = if (found?.places.orEmpty().any { !it.due && !rows.started(it.card) }) playlists!!.showsPlayed() else emptyMap()
+                lock.withLock { under = found; played = dates; done = true; emitMerged() }
+            }
         } else null
         server.homeRowsProgress(hidden, combine).collect { p -> lock.withLock { latest = p; emitMerged() } }
         job?.join()
-    }
-}
-
-/** Where Home's "Continue your playlists" goes: after Next Up (or the combined row, else Continue Watching), else first. */
-object HomePlaylistsRow {
-    private val AFTER = listOf("home/next_up", "home/continue_and_next", "home/continue_watching")
-
-    fun insert(rows: List<MediaRow>, row: MediaRow): List<MediaRow> {
-        val without = rows.filter { it.key != row.key }
-        val at = AFTER.firstNotNullOfOrNull { k -> without.indexOfFirst { it.key == k }.takeIf { it >= 0 } }
-        return if (at == null) listOf(row) + without else without.take(at + 1) + row + without.drop(at + 1)
     }
 }

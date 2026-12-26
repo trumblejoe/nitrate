@@ -192,7 +192,7 @@ fun FullArtPage(
     ) {
       androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.effects.LocalCardFx provides fx, dev.nitrate.tv.ui.components.LocalInProgressLabels provides dev.nitrate.core.rows.ContinueAndNext.marks(row, prefs)) {
         // Sparks over the whole picture, under the caption.
-        Box(Modifier.fillMaxSize().then(Modifier.cardFx(item.id, click = false)))
+        Box(Modifier.fillMaxSize().then(Modifier.cardFx(item.cardId, click = false)))
 
         val pad = Modifier.padding(start = 58.dp + insets.start, end = 58.dp + insets.end)
         // Captioned as the screensaver is: the row and place as a small label, the title, a quiet line
@@ -205,7 +205,7 @@ fun FullArtPage(
             cutout = repository.clearArtUrl(item), cutoutOwner = item.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART }?.let { dev.nitrate.core.themes.themeOwnerId(it) }, cutoutAtStart = capEnd)
         // From below (or above) and from the caption's own side, so light pictures keep it readable.
         dev.nitrate.tv.ui.components.ArtCaptionShade(top = capTop, side = if (corner.centred) null else capEnd)
-        AnimatedContent(item, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "details", contentKey = { it.id },
+        AnimatedContent(item, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "details", contentKey = { it.cardId },
             modifier = Modifier.fillMaxSize()) { it ->
             Box(Modifier.fillMaxSize()) {
                 val end = capEnd
@@ -215,7 +215,7 @@ fun FullArtPage(
                     showDetails = showcase.showDetails, showRatings = showcase.showRatings, showOverview = showcase.showOverview,
                     inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true,
                     modifier = Modifier.align(when { corner.centred -> Alignment.BottomCenter; capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
-                        .cardFx(it.id, spark = false)
+                        .cardFx(it.cardId, spark = false)
                         .then(pad).padding(top = if (capTop) 84.dp + insets.top else 0.dp, bottom = if (capTop) 0.dp else 56.dp + insets.bottom),
                 )
             }

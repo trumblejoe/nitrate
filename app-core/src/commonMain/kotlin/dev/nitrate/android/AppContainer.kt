@@ -94,7 +94,7 @@ class AppContainer(
     /** Each page's rows as last loaded, so pages open with them while fresh ones load. */
     val dataCache: dev.nitrate.android.storage.DataCache by lazy { dev.nitrate.android.storage.DataCache(platform.cacheDir, version = platform.identity.version) }
 
-    /** Video playlists in their own order: where each was left, what plays next, Home's "Continue your playlists". */
+    /** Video playlists in their own order: where each was left, what plays next, those under way for Home. */
     val playlists: dev.nitrate.android.playlists.PlaylistPlaying by lazy {
         dev.nitrate.android.playlists.PlaylistPlaying(server, dataCache, ::nowMs, playlistRecords, groups = { partners.value?.groups.orEmpty() }, onMarked = ::pagesChanged, utcOffsetMs = platform::utcOffsetMs).also { p ->
             // A playlist sitting's stop goes to the playlist's own record; seen in a playlist isn't a spoiler.

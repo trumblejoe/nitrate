@@ -281,7 +281,7 @@ internal fun titleWords(items: List<MediaItem>, rowActions: AppActions): List<Ti
     val standings by rowActions.container.groupStandings.collectAsState()
     return items.map { item ->
         val left = timeLeft(item)
-        val stands = if (item.watchGroupId != null || TogetherRow.onSchedule(item) || together?.shares?.invoke(item) == true) TogetherRow.line(item, partners, standings) else null
+        val stands = if (item.watchGroupId != null || TogetherRow.ofPlaylist(item) || together?.shares?.invoke(item) == true) TogetherRow.line(item, partners, standings) else null
         val button = when {
             // Its group is watching now: the button asks to join them.
             stands?.live == true && partners?.liveOn(item.watchGroupId)?.joined == false -> dev.nitrate.core.words.words("partners_party_join").text()

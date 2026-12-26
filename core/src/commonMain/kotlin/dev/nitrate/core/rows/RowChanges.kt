@@ -24,7 +24,7 @@ data class ChangeCheck(val token: String, val changed: Set<ChangeArea>)
  * watch group's row, a custom page's rows) always load.
  */
 object RowChanges {
-    private const val VERSION = "1"
+    private const val VERSION = "2"
 
     /** The token for the Companion's counters, in order: epoch, library, views, playlists, watch, because. */
     fun token(epoch: String, library: Long, views: Long, playlists: Long, watch: Long, because: Long): String =
@@ -39,15 +39,15 @@ object RowChanges {
             .filterIndexed { i, _ -> a[i + 2] != b[i + 2] }.toSet()
     }
 
-    private val WATCHING = setOf(
-        "home/continue_watching", "home/next_up", ContinueAndNext.KEY, "home/continue_reading", "home/continue_listening",
-    )
+    /** The user's own progress, their playlists' with it. */
+    private val WATCHING = ContinueAndNext.keys(combine = true) + ContinueAndNext.keys(combine = false)
+    private val BOOKS = setOf("home/continue_reading", "home/continue_listening")
 
     /** What a row's contents depend on (watched marks aside), or null when it always loads. */
     fun dependsOn(rowKey: String): Set<ChangeArea>? = when {
         rowKey.startsWith("home/latest/") -> setOf(ChangeArea.LIBRARY, ChangeArea.VIEWS)
-        rowKey in WATCHING -> setOf(ChangeArea.LIBRARY, ChangeArea.WATCH)
-        rowKey == "home/continue_playlists" -> setOf(ChangeArea.LIBRARY, ChangeArea.WATCH, ChangeArea.PLAYLISTS)
+        rowKey in WATCHING -> setOf(ChangeArea.LIBRARY, ChangeArea.WATCH, ChangeArea.PLAYLISTS)
+        rowKey in BOOKS -> setOf(ChangeArea.LIBRARY, ChangeArea.WATCH)
         rowKey in BecauseYouWatched.slots().keys -> setOf(ChangeArea.LIBRARY, ChangeArea.WATCH, ChangeArea.BECAUSE)
         // A library's own rows (Recently added, Top unwatched…).
         rowKey.startsWith("library/") -> setOf(ChangeArea.LIBRARY, ChangeArea.WATCH)

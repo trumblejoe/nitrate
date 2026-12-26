@@ -21,17 +21,17 @@ class RowChangesTest {
     }
 
     @Test fun onlyRowsNothingChangedForAreKept() {
-        val rows = listOf(row("home/continue_watching"), row("home/latest/m"), row("home/continue_playlists"), row("home/up_next_together"), row("library/m/recently_added"))
+        val rows = listOf(row("home/continue_watching"), row("home/latest/m"), row("home/continue_reading"), row("home/up_next_together"), row("library/m/recently_added"))
         // Watched something: only "Latest in…" stays (its marks are read afresh).
         assertEquals(listOf("home/latest/m"), RowChanges.keepable(rows, setOf(ChangeArea.WATCH), 0).map { it.key })
-        // A playlist changed: everything but that row and the group's (always loaded).
-        assertEquals(listOf("home/continue_watching", "home/latest/m", "library/m/recently_added"), RowChanges.keepable(rows, setOf(ChangeArea.PLAYLISTS), 0).map { it.key })
+        // A playlist changed: everything but the row the user's playlists are in and the group's (always loaded).
+        assertEquals(listOf("home/latest/m", "home/continue_reading", "library/m/recently_added"), RowChanges.keepable(rows, setOf(ChangeArea.PLAYLISTS), 0).map { it.key })
         // A new film: nothing about the library is kept.
         assertEquals(emptyList<String>(), RowChanges.keepable(rows, setOf(ChangeArea.LIBRARY), 0).map { it.key })
     }
 
     @Test fun aRowThatSaysDaysIsNotKeptIntoTheNextDay() {
-        val rows = listOf(row("home/continue_playlists").copy(keepUntilMs = 1_000))
+        val rows = listOf(row("home/continue_and_next").copy(keepUntilMs = 1_000))
         assertEquals(1, RowChanges.keepable(rows, emptySet(), 999).size)
         assertEquals(0, RowChanges.keepable(rows, emptySet(), 1_000).size)
     }
