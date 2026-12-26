@@ -3091,7 +3091,7 @@ class TvScreenshotTest {
         shoot(name, setup = { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvMenu = style)) }, act = {
             act()
             waitFor { shows("The Night Reel") && shows("S4:E1") }
-            check(shows("The Night Reel") && shows("S4:E1") && shows("S4:E2–E3")) { "the week's lines; focused: ${focusedNodes()}" }
+            check(shows("The Night Reel") && shows("9:00\u202fPM · S4:E1") && shows("9:00\u202fPM · S4:E2–E3")) { "the week's lines; focused: ${focusedNodes()}" }
             check(!shows("Episode title 1")) { "never an episode's name" }
             check(!shows("Harbour Lights")) { "only the shows followed" }
         }) { c -> WithMenu(c) {

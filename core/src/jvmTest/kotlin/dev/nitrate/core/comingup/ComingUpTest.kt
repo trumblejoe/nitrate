@@ -1,7 +1,9 @@
 package dev.nitrate.core.comingup
 
 import dev.nitrate.core.model.ItemKind
+import dev.nitrate.core.model.Airing
 import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.words.Clock
 import dev.nitrate.core.model.UserState
 import dev.nitrate.core.partners.GroupSchedule
 import dev.nitrate.core.partners.GroupTitle
@@ -56,6 +58,21 @@ class ComingUpTest {
         val all = up(ep("Mine", 1, 1, monday)) + up(ep("Other", 1, 1, monday), followed = false)
         assertEquals(listOf("Mine"), ComingUp.days(all, emptyList(), noon, monday).flatMap { it.entries }.map { it.title.english() })
         assertEquals(listOf("Mine", "Other"), ComingUp.days(all, emptyList(), noon, monday, everyShow = true).flatMap { it.entries }.map { it.title.english() })
+    }
+
+    @Test fun aShowsTimeIsSaidAndOrdersTheDay() {
+        fun at(show: String, clock: Clock?) = UpcomingEpisode(ep(show, 1, 1, monday + 3), true, clock)
+        val party = WatchParty("g", thursday8, thursday8, offsetMinutes = -300)
+        val of = ComingUp.days(listOf(at("Any time", null), at("Late", Clock(21, 30)), at("Early", Clock(9, 0))), listOf(group(party, GroupSchedule())), noon, monday).single().entries
+        assertEquals(listOf("9:00 AM · S1:E1", "Group Watch Session · 8:00 PM", "9:30 PM · S1:E1", "S1:E1"), of.map { it.detail().english() })
+    }
+
+    @Test fun airTimesAreReadHoweverTheyAreWritten() {
+        fun clock(t: String?) = Airing(time = t).clock
+        listOf("21:00", "9:00 PM", "9:00pm", "9 p.m.", "21:00:00", " 9PM ").forEach { assertEquals(Clock(21, 0), clock(it), it) }
+        assertEquals(Clock(0, 30), clock("12:30 AM"))
+        assertEquals(Clock(12, 0), clock("12 PM"))
+        listOf(null, "", "TBA", "24:00", "13:00 PM", "9:75", "2100", "9").forEach { assertNull(clock(it), "$it") }
     }
 
     @Test fun daysOutsideTheWindowAreLeftOut() {

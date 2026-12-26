@@ -10,13 +10,17 @@ import dev.nitrate.core.partners.WithChip
 import dev.nitrate.core.playlists.BroadcastWords
 import dev.nitrate.core.rows.MediaRow
 import dev.nitrate.core.rows.RowDisplay
+import dev.nitrate.core.words.Clock
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.joined
 import dev.nitrate.core.words.plural
 import dev.nitrate.core.words.words
 
-/** An episode airing in the days asked for; [followed]: its show is a favourite, begun, or one of the user's watch groups' titles. */
-data class UpcomingEpisode(val episode: MediaItem, val followed: Boolean)
+/**
+ * An episode airing in the days asked for; [followed]: its show is a favourite, begun, or one of the user's watch
+ * groups' titles. [airs]: its show's usual time where it's broadcast, when the server's metadata has one.
+ */
+data class UpcomingEpisode(val episode: MediaItem, val followed: Boolean, val airs: Clock? = null)
 
 /** One line of the Coming up calendar, on [day] (days since 1 January 1970, where it happens). */
 sealed interface ComingUpEntry {
@@ -24,8 +28,10 @@ sealed interface ComingUpEntry {
     val key: String
 }
 
-/** A show's episodes airing that day, in order. */
-data class EpisodesAiring(override val day: Long, val seriesId: String?, val seriesName: String, val episodes: List<MediaItem>, val followed: Boolean) : ComingUpEntry {
+/** A show's episodes airing that day, in order; [airs]: the show's usual time, in its channel's own time zone (as the day is), when it's known. */
+data class EpisodesAiring(
+    override val day: Long, val seriesId: String?, val seriesName: String, val episodes: List<MediaItem>, val followed: Boolean, val airs: Clock? = null,
+) : ComingUpEntry {
     override val key get() = "episodes/$day/${seriesId ?: episodes.first().id}"
 
     /** The episode, when there's only one that day (the only case its name is worth showing). */
@@ -125,7 +131,7 @@ data class ComingUpWeek(val days: List<ComingUpDay>, val failed: Boolean = false
 
 /**
  * The Coming up calendar: what airs in the next weeks of the shows the user follows, and what
- * their watch groups have planned. Air dates are whole days, as the server keeps them; a group's
+ * their watch groups have planned. Air dates are whole days, as the server keeps them, with the show's usual time beside them; a group's
  * times are its own (the schedule's time zone), as everywhere else in the app. An episode is only
  * known before it airs when the server's metadata has listed it.
  */
@@ -148,7 +154,8 @@ object ComingUp {
 
     /**
      * The page: the [days] days from [today] on (a month's first day, when it shows one to come) that have
-     * something, each day's group plans first, then what comes round on broadcast schedules ([schedules]).
+     * something, each day's lines by their time, then those without one: what comes round on broadcast schedules
+     * ([schedules]; theirs is the whole day) and the shows whose time isn't known.
      */
     fun days(
         upcoming: List<UpcomingEpisode>, groups: List<WatchGroup>, nowMs: Long, today: Long, everyShow: Boolean = false, days: Int = DAYS,
@@ -157,7 +164,7 @@ object ComingUp {
         val window = today until today + days
         val entries = groups.flatMap { sessions(it, nowMs, window) + opens(it, nowMs, window) }.sortedBy(::at) +
             schedules.flatMap { comingRound(it, window) } + airing(upcoming.filter { everyShow || it.followed }, window)
-        return entries.groupBy { it.day }.entries.sortedBy { it.key }.map { (day, of) -> ComingUpDay(day, of) }
+        return entries.groupBy { it.day }.entries.sortedBy { it.key }.map { (day, of) -> ComingUpDay(day, of.sortedBy { e -> e.time?.let { it.hour * 60 + it.minute } ?: Int.MAX_VALUE }) }
     }
 
     /** [groups] with only the titles in [shown] (what this device may show: its lock on grown-up titles), groups left with none dropped. */
@@ -211,7 +218,7 @@ object ComingUp {
             .groupBy { dayOf(it.episode)!! to (it.episode.seriesId ?: it.episode.id) }
             .map { (at, of) ->
                 val first = of.first().episode
-                EpisodesAiring(at.first, first.seriesId, first.seriesName ?: first.name, of.map { it.episode }, of.any { it.followed })
+                EpisodesAiring(at.first, first.seriesId, first.seriesName ?: first.name, of.map { it.episode }, of.any { it.followed }, of.firstNotNullOfOrNull { it.airs })
             }
 
     private fun comingRound(schedule: ScheduledPlaylist, window: LongRange): List<TitlesComeRound> =
@@ -273,9 +280,17 @@ data class ComingUpPage(
     }
 }
 
-/** What an entry says under its name: "8:00 PM · S1:E4", "S3:E1–E8 · In your library"; [name]: a single episode's, as safe to show. */
+/** The time of day an entry says; null for one that has only its day. */
+private val ComingUpEntry.time: Clock? get() = when (this) {
+    is EpisodesAiring -> airs
+    is SessionPlanned -> clock.args.firstNotNullOfOrNull { it as? Clock }
+    is PartOpens -> clock.args.firstNotNullOfOrNull { it as? Clock }
+    is TitlesComeRound -> null
+}
+
+/** What an entry says under its name: "9:00 PM · S1:E4", "S3:E1–E8 · In your library"; [name]: a single episode's, as safe to show. */
 fun ComingUpEntry.detail(name: String? = null): Words = when (this) {
-    is EpisodesAiring -> listOfNotNull(numbers, name?.takeIf { it.isNotBlank() && single != null }?.let(Words::plain), words("coming_here").takeIf { here }).joined()
+    is EpisodesAiring -> listOfNotNull(airs?.let { Words("", listOf(it)) }, numbers, name?.takeIf { it.isNotBlank() && single != null }?.let(Words::plain), words("coming_here").takeIf { here }).joined()
     is SessionPlanned -> listOfNotNull(words("coming_session"), clock, part?.let(Words::plain), words("coming_not_going").takeIf { !going }).joined()
     is PartOpens -> listOf(words("coming_opens", titleName), clock).joined()
     is TitlesComeRound -> listOfNotNull(Words.plain(titleName), group?.let { words("coming_group", it) }).joined()

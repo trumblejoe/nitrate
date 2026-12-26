@@ -74,7 +74,7 @@ class SpaceAndComingUpTest {
                 HttpStatusCode.OK, json,
             )
             path == "/Items" -> respond(
-                """{"Items":[{"Id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","Name":"Mine","Type":"Series","UserData":{"PlayedPercentage":12.5}},{"Id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","Name":"Other","Type":"Series","UserData":{"Played":false}}]}""",
+                """{"Items":[{"Id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","Name":"Mine","Type":"Series","AirTime":"9:00 PM","UserData":{"PlayedPercentage":12.5}},{"Id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","Name":"Other","Type":"Series","UserData":{"Played":false}}]}""",
                 HttpStatusCode.OK, json,
             )
             path == "/Nitrate/Partners/Groups/g1/Stats" -> respond(
@@ -202,6 +202,9 @@ class SpaceAndComingUpTest {
         val found = client.comingUp(7)
         assertEquals(listOf(true, false), found.map { it.followed })
         assertTrue(found.all { it.episode.isMissing })
+        // The show's own time, asked for by name.
+        assertEquals(listOf(dev.nitrate.core.words.Clock(21, 0), null), found.map { it.airs })
+        assertTrue("AirTime" in asked.last { it.url.encodedPath == "/Items" }.url.parameters["fields"]!!.split(","))
         val episodes = asked.last { it.url.parameters["includeItemTypes"] == "Episode" }.url.parameters
         assertTrue(episodes["minPremiereDate"]!!.endsWith("T00:00:00Z"))
         assertTrue(episodes["maxPremiereDate"]!!.endsWith("T23:59:59Z"))

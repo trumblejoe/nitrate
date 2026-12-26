@@ -270,6 +270,23 @@ data class ThemeMusicInfo(val songs: List<MediaItem>, val ownerId: String?) {
 data class Airing(val status: String? = null, val days: List<String> = emptyList(), val time: String? = null) {
     val continuing get() = status.equals("Continuing", ignoreCase = true)
     val ended get() = status.equals("Ended", ignoreCase = true)
+
+    /** [time] as a time of day, however the server's metadata wrote it ("21:00", "9:00 PM", "9pm"); null when it isn't one. */
+    val clock: dev.nitrate.core.words.Clock? get() {
+        val (h, m, half) = TIME.matchEntire(time?.trim().orEmpty())?.destructured ?: return null
+        val hour = h.toInt()
+        val minute = m.ifEmpty { "0" }.toInt()
+        if (minute > 59 || (m.isEmpty() && half.isEmpty())) return null
+        return when {
+            half.isEmpty() -> hour.takeIf { it < 24 }
+            hour !in 1..12 -> null
+            else -> hour % 12 + if (half.startsWith("p", ignoreCase = true)) 12 else 0
+        }?.let { dev.nitrate.core.words.Clock(it, minute) }
+    }
+
+    private companion object {
+        val TIME = Regex("""(\d{1,2})(?::(\d{2})(?::\d{2})?)?\s*([ap]\.?m\.?)?""", RegexOption.IGNORE_CASE)
+    }
 }
 
 /** What a video file holds, for a details page's technical line (the version that plays by default). */
