@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
-using Jellyfin.Database.Implementations.Entities;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.MediaEncoding;
@@ -23,7 +22,6 @@ namespace Nitrate.Companion.Unwanted;
 /// <param name="Season">An episode's season.</param>
 /// <param name="Episode">An episode's number.</param>
 /// <param name="Path">The file.</param>
-/// <param name="By">Who asked for it.</param>
 /// <param name="At">When.</param>
 /// <param name="Tracks">The tracks removed.</param>
 /// <param name="BytesBefore">The original's size.</param>
@@ -34,7 +32,7 @@ namespace Nitrate.Companion.Unwanted;
 /// <param name="KeptBytes">The size of what is kept to undo it.</param>
 /// <param name="WrittenBefore">When the original was last changed (UTC ticks).</param>
 /// <param name="UndoneAt">When it was undone.</param>
-public record TrackRemoval(string Id, Guid ItemId, string Name, int? Year, int? Season, int? Episode, string Path, string By, long At, IReadOnlyList<FileTrack> Tracks, long BytesBefore, long BytesAfter, long Written, long KeptUntil, string State, long KeptBytes = 0, long WrittenBefore = 0, long? UndoneAt = null);
+public record TrackRemoval(string Id, Guid ItemId, string Name, int? Year, int? Season, int? Episode, string Path, long At, IReadOnlyList<FileTrack> Tracks, long BytesBefore, long BytesAfter, long Written, long KeptUntil, string State, long KeptBytes = 0, long WrittenBefore = 0, long? UndoneAt = null);
 
 /// <summary>A file asked for that was left as it is, and why.</summary>
 public record LeftAlone(Guid ItemId, string Name, int? Year, int? Season, int? Episode, Said Note);
@@ -56,13 +54,13 @@ public record RemovalRun(bool Running, bool Stopped, int Total, int Done, int Pe
 /// <param name="LeaveFree">Free space always left where the file is, as far as the server can see it.</param>
 public record SpaceRules(long DayBytes = 100_000_000_000, long LeaveFree = 50_000_000_000);
 
-/// <summary>No file may be changed now (no room, or the self-test failed): the rest is left as it is.</summary>
+/// <summary>No file may be changed now (no room, not allowed, or the self-test failed): the rest is left as it is.</summary>
 public class NoRoomException(Said said) : SaidException(said);
 
 /// <summary>
-/// Removes unwanted tracks from MKV files, only when an admin asks and only what a finished dry run
-/// listed. Each file is read and judged afresh, and left alone unless the answer is exactly what the
-/// dry run showed. A copy without the tracks is written beside it (<see cref="MkvStrip"/>), read back
+/// Removes unwanted tracks from MKV files, only while an admin allows it, by the scheduled task
+/// <see cref="TrackRemoveJob"/>, and only what the last check listed. Each file is read and judged afresh, and left alone unless the answer is exactly what the
+/// check showed. A copy without the tracks is written beside it (<see cref="MkvStrip"/>), read back
 /// and compared, and opened by the server's own ffmpeg. What was left out is kept in a small file
 /// beside it (<see cref="RemovedTracks"/>) for <see cref="Kept"/>, once it is shown to make the
 /// original again byte for byte; only then does the copy take the file's place and the original go.
@@ -99,6 +97,8 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
     private readonly SemaphoreSlim _changing = new(1, 1);
     private CancellationTokenSource? _going;
     private RemovalRun? _run;
+    private Task _work = Task.CompletedTask;
+    private IProgress<double>? _progress;
     private Timer? _timer;
 
     /// <summary>Initializes a new instance of the <see cref="TrackRemover"/> class.</summary>
@@ -139,28 +139,42 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
         _db.PutPair(SpaceKind, "rules", JsonSerializer.Serialize(new SpaceRules(Math.Max(0, space.DayBytes), Math.Max(1_000_000_000, space.LeaveFree)), Json));
 
     /// <summary>
-    /// Starts removing what the dry run started at [startedAt] listed: from [itemId]'s file, or every
-    /// file it said would change. Refused unless that is still the last dry run, with the same rules.
+    /// Removes what the last check listed, one file after another, until done, stopped or out of
+    /// room. Null, with nothing touched, while changing media files isn't allowed or when it lists
+    /// nothing. Refused unless the check is finished and was made with the rules and libraries chosen now.
     /// </summary>
-    public RemovalRun Start(User user, long startedAt, Guid? itemId)
+    public async Task<RemovalRun?> RemoveAsync(IProgress<double>? progress, CancellationToken cancellationToken)
     {
-        var rules = _tracks.Saved ?? throw new UnwantedException(Said.It("unwanted_rules_missing", "The tracks to keep have not been chosen, or could not be read. Choose them again first."));
-        if (_tracks.Run is not { Running: false } run || run.StartedAt != startedAt || !run.Rules.Same(rules) || !run.Always.SequenceEqual(_tracks.Always) || run.Always.Count == 0)
+        if (!_tracks.Tasks.Allowed)
         {
-            throw new UnwantedException(Said.It("unwanted_dry_run_again", "The tracks to keep have changed since this dry run. Do a dry run again first."));
+            return null;
         }
 
-        var plans = run.Files.Where(f => f.State == "change" && (itemId == null || f.ItemId == itemId)).ToList();
+        var rules = _tracks.Saved ?? throw new UnwantedException(Said.It("unwanted_rules_missing", "The tracks to keep have not been chosen, or could not be read. Choose them again first."));
+        if (_tracks.Run is not { Running: false } run || run.Always.Count == 0 || _tracks.Outdated)
+        {
+            throw new UnwantedException(Said.It("unwanted_dry_run_again", "There is no finished check with the current choices. Run \"Check for unwanted tracks\" first."));
+        }
+
+        var plans = run.Files.Where(f => f.State == "change").ToList();
         if (plans.Count == 0)
         {
-            throw new UnwantedException(Said.It("unwanted_nothing_to_remove", "The dry run lists nothing to remove."));
+            return null;
         }
 
-        return Begin(plans.Select(p => (new LeftAlone(p.ItemId, p.Name, p.Year, p.Season, p.Episode, Unsound().Said), (Func<CancellationToken, Task>)(stop => ChangeAsync(user.Username, rules, p, stop)))).ToList(), stop => TestAsync(plans, stop));
+        Begin(plans.Select(p => (new LeftAlone(p.ItemId, p.Name, p.Year, p.Season, p.Episode, Unsound().Said), (Func<CancellationToken, Task>)(stop => ChangeAsync(rules, p, stop)))).ToList(), stop => TestAsync(plans, stop), progress);
+        var work = _work;
+        using (cancellationToken.Register(Stop))
+        {
+            await work.ConfigureAwait(false);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return Run;
     }
 
     /// <summary>Starts [work], one file after another, unless some is under way.</summary>
-    private RemovalRun Begin(IReadOnlyList<(LeftAlone File, Func<CancellationToken, Task> Work)> work, Func<CancellationToken, Task>? first = null)
+    private RemovalRun Begin(IReadOnlyList<(LeftAlone File, Func<CancellationToken, Task> Work)> work, Func<CancellationToken, Task>? first = null, IProgress<double>? progress = null)
     {
         lock (_lock)
         {
@@ -171,9 +185,10 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
 
             _going?.Dispose();
             _going = new CancellationTokenSource();
+            _progress = progress;
             _run = new RemovalRun(true, false, work.Count, 0, 0, 0, []);
             var token = _going.Token;
-            _ = Task.Run(() => GoAsync(work, first, token), CancellationToken.None);
+            _work = Task.Run(() => GoAsync(work, first, token), CancellationToken.None);
             return _run;
         }
     }
@@ -592,13 +607,19 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
     }
 
     /// <summary>One file: judged afresh, copied without the tracks, the copy checked, then put in its place.</summary>
-    private async Task ChangeAsync(string by, TrackRules rules, FilePlan listed, CancellationToken stop)
+    private async Task ChangeAsync(TrackRules rules, FilePlan listed, CancellationToken stop)
     {
         var video = _library.GetItemById(listed.ItemId) as Video ?? throw new UnwantedException(Said.It("unwanted_no_such_title", "This title is no longer in the library."));
         // The rules and the server's language as they are now, not as they were when this began.
         if (_tracks.Saved is not { } saved || !saved.Same(rules))
         {
-            throw new UnwantedException(Said.It("unwanted_dry_run_again", "The tracks to keep have changed since this dry run. Do a dry run again first."));
+            throw new UnwantedException(Said.It("unwanted_dry_run_again", "There is no finished check with the current choices. Run \"Check for unwanted tracks\" first."));
+        }
+
+        // Turned off part-way: the files not yet changed stay as they are.
+        if (!_tracks.Tasks.Allowed)
+        {
+            throw new NoRoomException(Said.It("unwanted_not_allowed", "Nitrate is not allowed to modify media files."));
         }
 
         var path = video.Path;
@@ -611,7 +632,7 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
         static IEnumerable<int> Going(FilePlan p) => p.Tracks.Where(t => t.Remove).Select(t => t.Track.Index);
         if (plan.State != "change" || (plan.Bytes, plan.Written) != (listed.Bytes, listed.Written) || !Going(plan).SequenceEqual(Going(listed)))
         {
-            throw new UnwantedException(plan.Note ?? Said.It("unwanted_changed_since", "The file or what is known of it has changed since the dry run. Do a dry run again."));
+            throw new UnwantedException(plan.Note ?? Said.It("unwanted_changed_since", "The file or what is known of it has changed since the check. Run the check again."));
         }
 
         // Not being able to count is not the same as there being one.
@@ -657,7 +678,7 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
             var before = new FileInfo(path);
             if ((before.Length, before.LastWriteTimeUtc.Ticks) != (plan.Bytes, plan.Written) || HardLinks.Count(path) != 1)
             {
-                throw new UnwantedException(Said.It("unwanted_changed_since", "The file or what is known of it has changed since the dry run. Do a dry run again."));
+                throw new UnwantedException(Said.It("unwanted_changed_since", "The file or what is known of it has changed since the check. Run the check again."));
             }
 
             if (Playing(video))
@@ -673,12 +694,12 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
 
             var now = _time.GetUtcNow();
             var removal = new TrackRemoval(
-                Guid.NewGuid().ToString("N"), video.Id, plan.Name, plan.Year, plan.Season, plan.Episode, path, by, now.ToUnixTimeMilliseconds(),
+                Guid.NewGuid().ToString("N"), video.Id, plan.Name, plan.Year, plan.Season, plan.Episode, path, now.ToUnixTimeMilliseconds(),
                 plan.Tracks.Where(t => t.Remove).Select(t => t.Track).ToList(), plan.Bytes, after.Length, after.LastWriteTimeUtc.Ticks, (now + Kept).ToUnixTimeMilliseconds(), "swapping", new FileInfo(removed).Length, plan.Written);
             Keep(removal);
             Swap(path, made, () => _db.DeletePair(Kind, removal.Id));
             Finish(removal);
-            _log.LogInformation("Unwanted tracks: removed {Count} tracks from {Path} for {By}", removal.Tracks.Count, path, by);
+            _log.LogInformation("Unwanted tracks: removed {Count} tracks from {Path}", removal.Tracks.Count, path);
         }
         finally
         {
@@ -825,7 +846,9 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
     {
         lock (_lock)
         {
-            return _run = change(_run!);
+            _run = change(_run!);
+            _progress?.Report(_run.Total > 0 ? Math.Min(100, (_run.Done * 100.0 + _run.Percent) / _run.Total) : 0);
+            return _run;
         }
     }
 }

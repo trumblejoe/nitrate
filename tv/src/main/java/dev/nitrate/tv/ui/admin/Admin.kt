@@ -68,7 +68,6 @@ import dev.nitrate.core.admin.RemoteImage
 import dev.nitrate.core.admin.RemoteMatch
 import dev.nitrate.core.admin.ServerSession
 import dev.nitrate.core.admin.SessionCommand
-import dev.nitrate.core.admin.TaskState
 import dev.nitrate.core.admin.UserAccount
 import dev.nitrate.core.admin.UserPermissions
 import dev.nitrate.core.model.ItemKind
@@ -708,7 +707,7 @@ private fun CreditsCheck(repository: MediaServer, item: MediaItem) {
  * tab reads and undoes the editors' changes.
  */
 @Composable
-fun ServerAdminScreen(repository: MediaServer, metadataEditors: Boolean = false, startTab: Int = 0) {
+fun ServerAdminScreen(repository: MediaServer, metadataEditors: Boolean = false, startTab: Int = 0, onOpenTask: (String) -> Unit = {}) {
     var tab by remember { mutableIntStateOf(startTab) }
     var status by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
@@ -732,7 +731,7 @@ fun ServerAdminScreen(repository: MediaServer, metadataEditors: Boolean = false,
         }
         Status(status)
         when (tab) {
-            0 -> TasksTab(repository) { status = it }
+            0 -> dev.nitrate.tv.ui.settings.TaskList(repository, onOpen = onOpenTask)
             1 -> ActivityTab(repository)
             2 -> DevicesTab(repository) { status = it }
             3 -> UsersTab(repository, metadataEditors) { status = it }
@@ -741,42 +740,6 @@ fun ServerAdminScreen(repository: MediaServer, metadataEditors: Boolean = false,
         }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-}
-
-@Composable
-private fun TasksTab(repository: MediaServer, notify: (String) -> Unit) {
-    var tick by remember { mutableIntStateOf(0) }
-    val tasks = polled(2_000, tick) { repository.tasks() }?.getOrNull() ?: run { Text(stringResource(R.string.admin_loading)); return }
-    val scope = rememberCoroutineScope()
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(bottom = 48.dp)) {
-        items(tasks, key = { it.id }) { t ->
-            ListItem(
-                selected = false,
-                onClick = {
-                    scope.launch {
-                        runCatching { if (t.state == TaskState.IDLE) repository.startTask(t.id) else repository.stopTask(t.id) }.onFailure { notify("${it.said()}") }
-                        tick++
-                    }
-                },
-                headlineContent = { Text(t.name) },
-                supportingContent = {
-                    Text(
-                        listOfNotNull(
-                            t.category,
-                            when (t.state) {
-                                TaskState.RUNNING -> t.progress?.let { stringResource(R.string.admin_task_running_progress, it.toInt()) } ?: stringResource(R.string.admin_task_running)
-                                TaskState.CANCELLING -> stringResource(R.string.admin_task_stopping)
-                                TaskState.IDLE -> t.lastResult?.let { stringResource(R.string.admin_task_last_run, it) } ?: stringResource(R.string.admin_task_never_run)
-                            },
-                            t.lastError?.takeIf { t.lastResult == "Failed" },
-                        ).joinToString(" · "),
-                        color = if (t.lastResult == "Failed" && t.state == TaskState.IDLE) errorText() else Color.Unspecified,
-                    )
-                },
-                trailingContent = { Text(if (t.state == TaskState.IDLE) stringResource(R.string.admin_task_run) else stringResource(R.string.admin_stop), color = dev.nitrate.tv.ui.theme.accentText()) },
-            )
-        }
-    }
 }
 
 @Composable

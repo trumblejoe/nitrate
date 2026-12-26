@@ -591,14 +591,43 @@ class ScreenshotTest {
         compose.onNodeWithText("Harbour Lights").assertExists()
     }
 
-    /** Unwanted tracks: a language chosen, a dry run, and one file's tracks with why each stays or goes. */
+    /** Scrolls the page to the part saying [text]. */
+    private fun showTracks(text: String) {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText(text, substring = true))
+        settle(300)
+    }
+
+    /** Scheduled tasks: the Companion's first, each with its schedule. */
+    @Test fun scheduledTasks() = shoot("phone-tasks", act = {
+        compose.onNodeWithText("Every day at 2:40\u202FAM").assertExists()
+    }) { dev.nitrate.mobile.ui.ScheduledTasksScreen(it) }
+
+    /** Any task: run now, and a time added, then deleted. */
+    @Test fun scheduledTask() {
+        lateinit var fake: dev.nitrate.testing.FakeServer
+        fun times() = fake.serverTasks.first { it.id == "t3" }.triggers
+        shoot("phone-task", wholeScreen = true, setup = { c -> fake = c.server as dev.nitrate.testing.FakeServer }, act = {
+            compose.onNodeWithText("Run now").performClick()
+            settle(500)
+            check(fake.tasksStarted == listOf("t3")) { "started: ${fake.tasksStarted}" }
+            compose.onNodeWithText("Add a time…").performClick()
+            compose.onNodeWithText("Every week").performClick()
+            compose.onNodeWithText("Mondays").performClick()
+        }) { dev.nitrate.mobile.ui.ScheduledTaskScreen(it, "t3") }
+        compose.onNodeWithText("Save").performClick()
+        settle(500)
+        check(times() == listOf(dev.nitrate.core.admin.TaskTrigger(dev.nitrate.core.admin.TriggerKind.WEEKLY, 180, 1))) { "added: ${times()}" }
+        compose.onNodeWithText("Mondays at 3:00\u202FAM").performClick()
+        compose.onNodeWithText("Delete").performClick()
+        settle(500)
+        check(times().isEmpty()) { "deleted: ${times()}" }
+    }
+
+    /** The check's page: a language and a library chosen, then run; one file's tracks say why each stays or goes. */
     @Test fun unwantedTracks() {
         lateinit var fake: dev.nitrate.testing.FakeServer
-        shoot("phone-unwanted-tracks", setup = { c ->
-            fake = c.server as dev.nitrate.testing.FakeServer
-            fake.companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
-            c.refreshCompanionForTests()
-        }, act = {
+        shoot("phone-unwanted-tracks", wholeScreen = true, setup = { c -> fake = c.server as dev.nitrate.testing.FakeServer }, act = {
+            showTracks("Audio languages")
             compose.onNodeWithText("Audio languages").performClick()
             compose.onNodeWithText("English").assertIsOn().assertIsNotEnabled()
             compose.onNodeWithText("Original language").assertIsOn().assertIsNotEnabled()
@@ -606,73 +635,65 @@ class ScreenshotTest {
             compose.onNodeWithText("Close").performClick()
             settle(500)
             check(fake.unwantedRules.audio == listOf("jpn")) { "saved: ${fake.unwantedRules}" }
-            compose.onNodeWithText("English, Original language, Japanese").assertExists()
-            compose.onAllNodesWithText("Dry run").onLast().performClick()
-            settle(3_000)
-            showTracks("Would change: 1")
-            check(fake.unwantedRun?.newest == 25 && fake.unwantedRun?.parentId != null) { "one library's newest: ${fake.unwantedRun}" }
-        }) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
-    }
-
-    /** The languages: those always kept are ticked and can't be changed. */
-    @Test fun unwantedTracksLanguages() = shoot("phone-unwanted-languages", wholeScreen = true, setup = { c ->
-        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
-        c.refreshCompanionForTests()
-    }, act = { compose.onNodeWithText("Audio languages").performClick() }) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
-
-    /** One title found by name is the dry run's instead of a library. */
-    @Test fun unwantedTracksOneTitle() {
-        lateinit var fake: dev.nitrate.testing.FakeServer
-        shoot("phone-unwanted-title", setup = { c ->
-            fake = c.server as dev.nitrate.testing.FakeServer
-            fake.companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
-            c.refreshCompanionForTests()
-        }, act = {
-            compose.onNodeWithText("Find a film or show").performTextInput("Silver")
-            settle(1_000)
-            compose.onAllNodesWithText("Silver Screen", substring = true).onFirst().performClick()
+            showTracks("Newest 100 titles")
+            compose.onNodeWithText("Newest 100 titles").performClick()
             settle(500)
-            check(compose.onAllNodesWithText("Whole library").fetchSemanticsNodes().isEmpty()) { "how much of a library is not asked" }
-            compose.onAllNodesWithText("Dry run").onLast().performClick()
+            check(fake.unwantedTasks.newest == 100 && !fake.unwantedTasks.allowed) { "saved: ${fake.unwantedTasks}" }
+            showTracks("Run now")
+            compose.onNodeWithText("Run now").performClick()
             settle(3_000)
-            check(fake.unwantedRun?.newest == null && fake.unwantedRun?.parentId == "m2") { "the film: ${fake.unwantedRun}" }
+            check(fake.tasksStarted == listOf("t4")) { "started: ${fake.tasksStarted}" }
             showTracks("Remove 2 tracks")
-            compose.onAllNodesWithText("Remove 2 tracks", substring = true).onLast().performClick()
+            compose.onAllNodesWithText("Remove 2 tracks", substring = true).onFirst().performClick()
             compose.onNodeWithContentDescription("Copy").performClick()
             settle(500)
             compose.onNodeWithContentDescription("Copied").assertExists()
-        }, wholeScreen = true) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
+        }) { dev.nitrate.mobile.ui.ScheduledTaskScreen(it, "t4") }
+        compose.onNodeWithText("Close").performClick()
     }
 
-    /** Scrolls the Unwanted tracks page to the part saying [text]. */
-    private fun showTracks(text: String) {
-        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText(text, substring = true))
+    /** The removal's page: it says it changes files, can't run until allowed, and allowing asks first. */
+    @Test fun unwantedTracksRemoval() {
+        lateinit var fake: dev.nitrate.testing.FakeServer
+        shoot("phone-unwanted-removal", setup = { c -> fake = c.server as dev.nitrate.testing.FakeServer }, act = {
+            compose.onNodeWithText("Modifies your media files").assertExists()
+            check(compose.onAllNodesWithText("Run now").fetchSemanticsNodes().isEmpty()) { "can't run while off" }
+        }) { dev.nitrate.mobile.ui.ScheduledTaskScreen(it, "t5") }
+        compose.onNodeWithText("Allow Nitrate to modify media files").performClick()
+        compose.onNodeWithText("Cancel").performClick()
         settle(300)
+        check(!fake.unwantedTasks.allowed) { "Cancel leaves it off" }
+        compose.onNodeWithText("Allow Nitrate to modify media files").performClick()
+        compose.onNodeWithText("Allow").performClick()
+        settle(500)
+        check(fake.unwantedTasks.allowed) { "allowed" }
     }
 
-    /** What a dry run found is removed only after asking; then what changed and what was left, and one put back. */
+    @Test fun unwantedTracksAsk() = shoot("phone-unwanted-ask", wholeScreen = true, act = {
+        compose.onNodeWithText("Allow Nitrate to modify media files").performClick()
+    }) { dev.nitrate.mobile.ui.ScheduledTaskScreen(it, "t5") }
+
+    /** Allowed: running it now asks first; then what changed and what was left, and one put back. */
     @Test fun unwantedTracksRemoved() {
         lateinit var fake: dev.nitrate.testing.FakeServer
         shoot("phone-unwanted-removed", wholeScreen = true, setup = { c ->
             fake = c.server as dev.nitrate.testing.FakeServer
-            fake.companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
-            c.refreshCompanionForTests()
-            fake.startTrackDryRun("lib", 25)
+            fake.unwantedTasks = fake.unwantedTasks.copy(allowed = true, libraries = listOf("lib"))
+            fake.checkUnwanted()
         }, act = {
-            showTracks("Remove tracks from 1 file…")
-            compose.onNodeWithText("Remove tracks from 1 file…").performClick()
+            compose.onNodeWithText("Run now").performClick()
             compose.onNodeWithText("Undo is available for 2 days.").assertExists()
             compose.onNodeWithText("Cancel").performClick()
-            check(fake.tracksRemoved.isEmpty()) { "Cancel removes nothing" }
-            compose.onNodeWithText("Remove tracks from 1 file…").performClick()
+            check(fake.tasksStarted.isEmpty()) { "Cancel removes nothing" }
+            compose.onNodeWithText("Run now").performClick()
             compose.onNodeWithText("Remove").performClick()
-            settle(500)
-            check(fake.tracksRemoved == listOf(1L to null)) { "what the dry run listed: ${fake.tracksRemoved}" }
             settle(3_000)
+            check(fake.tasksStarted == listOf("t5")) { "started: ${fake.tasksStarted}" }
+            showTracks("Files changed: 1")
+            compose.onNodeWithText("Files changed: 1").performClick()
             compose.onNodeWithText("Self-test passed").assertExists()
             compose.onNodeWithText("It is being played.").assertExists()
-            compose.onNodeWithText("Undo").assertExists()
-        }) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
+        }) { dev.nitrate.mobile.ui.ScheduledTaskScreen(it, "t5") }
         compose.onNodeWithText("Delete removed tracks (", substring = true).performClick()
         compose.onNodeWithText("Cancel").performClick()
         check(fake.unwantedRemovals.keptBytes > 0) { "Cancel deletes nothing" }
@@ -682,18 +703,6 @@ class ScreenshotTest {
         settle(500)
         check(fake.unwantedRemovals.changed.single().state == "undone") { "put back" }
     }
-
-    /** What is asked before a single file's tracks are removed. */
-    @Test fun unwantedTracksAsk() = shoot("phone-unwanted-ask", wholeScreen = true, setup = { c ->
-        val fake = c.server as dev.nitrate.testing.FakeServer
-        fake.companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
-        c.refreshCompanionForTests()
-        fake.startTrackDryRun("lib", 25)
-    }, act = {
-        showTracks("Remove 2 tracks")
-        compose.onAllNodesWithText("Remove 2 tracks", substring = true).onLast().performClick()
-        compose.onNodeWithText("Remove…").performClick()
-    }) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
 
     @Test fun unwantedTracksSeason() = shoot("phone-unwanted-season", wholeScreen = true, act = { compose.onAllNodesWithText("Remove 2 tracks", substring = true).onFirst().performClick() }) { a ->
         dev.nitrate.mobile.ui.UnwantedTracksPreview(a, dev.nitrate.core.model.MediaItem("season-1", "Season 2", dev.nitrate.core.model.ItemKind.SEASON)) {}

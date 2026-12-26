@@ -1526,26 +1526,47 @@ class JellyfinLiveTest {
     }
 
     @Test
-    fun `unwanted tracks are previewed and dry run without changing a file`() = runBlocking {
+    fun `unwanted tracks are checked by the server's task without changing a file`() = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)
         val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-test", "Live test"), storage, { caps() }, settings)
         client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
         assumeTrue("Needs the Companion plugin with unwanted tracks", client.companion()?.features?.contains(dev.nitrate.core.admin.TrackDryRun.FEATURE) == true)
-        val before = client.trackRules()
+        suspend fun task(key: String) = client.tasks().first { it.key == key }
+        suspend fun ran(key: String): dev.nitrate.core.admin.ServerTask {
+            val before = task(key).lastRunEnded
+            client.startTask(task(key).id)
+            repeat(120) { kotlinx.coroutines.delay(500); task(key).let { t -> if (t.state == dev.nitrate.core.admin.TaskState.IDLE && t.lastRunEnded != before) return t } }
+            error("$key did not finish")
+        }
+        val (rules, tasks) = client.trackRules() to client.trackTasks()
+        val check = dev.nitrate.core.admin.TrackTasks.CHECK
+        val schedule = task(check).triggers
         try {
             client.saveTrackRules(dev.nitrate.core.admin.TrackRules(audio = listOf("en"), subtitles = listOf("eng")))
             assertEquals(listOf("eng"), client.trackRules().audio)
             assertEquals("The server's own language is always kept", listOf("eng"), client.trackRules().always)
-            client.startTrackDryRun(client.views().first { it.collection == dev.nitrate.core.model.CollectionKind.MOVIES }.id, 3)
-            var run = client.trackDryRun(limit = 0)!!
-            repeat(60) { if (run.running) { kotlinx.coroutines.delay(1_000); run = client.trackDryRun()!! } }
+            val films = client.views().first { it.collection == dev.nitrate.core.model.CollectionKind.MOVIES }.id
+            val chosen = dev.nitrate.core.admin.TrackTasks(allowed = false, libraries = listOf(films), newest = 3)
+            client.saveTrackTasks(chosen)
+            assertEquals(chosen, client.trackTasks())
+            assertEquals("Completed", ran(check).lastResult)
+            val run = client.trackDryRun()!!
             println("Unwanted tracks: ${run.done} of ${run.total}, ${run.counts}: " + run.files.map { "${it.title.english()}: ${it.detail.english()}" })
-            assertTrue("Finished", !run.running && !run.stopped && run.total == 3 && run.done == 3)
+            assertTrue("Finished", !run.running && !run.stopped && !run.rulesChanged && run.total == 3 && run.done == 3)
             assertEquals("Every file could be read: ${run.files}", 0, run.counts.failed)
+            val changed = client.trackRemovals().changed
+            assertEquals("Completed", ran(dev.nitrate.core.admin.TrackTasks.REMOVE).lastResult)
+            assertEquals("Not allowed: nothing is changed", changed, client.trackRemovals().changed)
             val film = client.search("a").movies.firstOrNull()
             if (film != null) assertTrue(client.previewUnwantedTracks(film.id).single().let { it.itemId == film.id && it.tracks.isNotEmpty() })
+            // A schedule is kept as it was set.
+            val lines = dev.nitrate.core.admin.TriggerKind.entries.map { dev.nitrate.core.admin.TaskTrigger(it, minuteOfDay = if (it.wire in setOf("DailyTrigger", "WeeklyTrigger")) 1_245 else 0, day = if (it.wire == "WeeklyTrigger") 5 else 0, everyMinutes = if (it.wire == "IntervalTrigger") 360 else 1) }
+            client.setTaskTriggers(task(check).id, lines)
+            assertEquals(lines, task(check).triggers)
         } finally {
-            client.saveTrackRules(before)
+            client.saveTrackRules(rules)
+            client.saveTrackTasks(tasks)
+            client.setTaskTriggers(task(check).id, schedule)
         }
     }
 

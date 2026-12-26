@@ -19274,6 +19274,105 @@
     ]
    }
   },
+  "/ScheduledTasks/{taskId}/Triggers": {
+   "post": {
+    "operationId": "UpdateTask",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "taskId",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/*+json": {
+       "schema": {
+        "items": {
+         "$ref": "#/components/schemas/TaskTriggerInfo"
+        },
+        "type": "array"
+       }
+      },
+      "application/json": {
+       "schema": {
+        "items": {
+         "$ref": "#/components/schemas/TaskTriggerInfo"
+        },
+        "type": "array"
+       }
+      },
+      "text/json": {
+       "schema": {
+        "items": {
+         "$ref": "#/components/schemas/TaskTriggerInfo"
+        },
+        "type": "array"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {},
+     "401": {},
+     "403": {},
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       },
+       "application/json; profile=\"CamelCase\"": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       },
+       "application/json; profile=\"PascalCase\"": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "503": {
+      "content": {
+       "text/html": {}
+      },
+      "headers": {
+       "Message": {
+        "allowEmptyValue": true,
+        "schema": {
+         "format": "text",
+         "type": "string"
+        }
+       },
+       "Retry-After": {
+        "allowEmptyValue": true,
+        "schema": {
+         "format": "int32",
+         "type": "integer"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "CustomAuthentication": [
+       "RequiresElevation"
+      ]
+     }
+    ],
+    "tags": [
+     "ScheduledTask"
+    ]
+   }
+  },
   "/Search/Hints": {
    "get": {
     "operationId": "GetSearchHints",

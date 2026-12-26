@@ -132,7 +132,8 @@ import org.jetbrains.compose.resources.stringResource
 @Serializable object DevicePlaysRoute
 @Serializable object ImagesOverviewRoute
 @Serializable object FreeSpaceRoute
-@Serializable object UnwantedTracksRoute
+@Serializable object ScheduledTasksRoute
+@Serializable data class ScheduledTaskRoute(val id: String)
 @Serializable object ServerStatsRoute
 
 /** Settings → Tools → Skip marks ([dev.nitrate.core.companion.SkipMarks]), and one show or film's. */
@@ -617,7 +618,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<ImagesOverviewRoute> { ImagesOverviewScreen(actions) }
             screen<ServerStatsRoute> { ServerStatsScreen(actions) }
             screen<FreeSpaceRoute> { FreeSpaceScreen(actions) }
-            screen<UnwantedTracksRoute> { UnwantedTracksScreen(actions) }
+            screen<ScheduledTasksRoute> { ScheduledTasksScreen(actions) }
+            screen<ScheduledTaskRoute> { e -> ScheduledTaskScreen(actions, e.toRoute<ScheduledTaskRoute>().id) }
             screen<SkipMarksRoute> { SkipMarksScreen(actions) }
             screen<SkipDetailRoute> { entry -> SkipDetailScreen(actions, entry.toRoute<SkipDetailRoute>().itemId) }
             screen<QueryAnalyzerRoute> { QueryAnalyzerScreen(actions) }

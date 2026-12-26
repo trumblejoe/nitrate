@@ -288,6 +288,7 @@ class JellyfinContractTest {
         client.scanAllLibraries()
         assertEquals(dev.nitrate.core.admin.TaskState.RUNNING, client.tasks().single().state)
         client.startTask("t1")
+        client.setTaskTriggers("t1", dev.nitrate.core.admin.TriggerKind.entries.map { dev.nitrate.core.admin.TaskTrigger(it, longestMs = 3_600_000) })
         client.stopTask("t1")
         assertEquals(1, client.activity(20).size)
         assertEquals(60_000L, client.sessions().single().positionMs)

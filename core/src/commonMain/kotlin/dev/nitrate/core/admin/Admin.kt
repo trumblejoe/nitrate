@@ -292,6 +292,10 @@ data class ServerTask(
     val lastError: String?,
     /** ISO-8601 end time of the last run. */
     val lastRunEnded: String?,
+    /** What the task is known by, the same on every server ("NitrateFindIntros"). */
+    val key: String = "",
+    /** When it runs by itself; empty: only when started. */
+    val triggers: List<TaskTrigger> = emptyList(),
 )
 
 enum class TaskState { IDLE, RUNNING, CANCELLING }

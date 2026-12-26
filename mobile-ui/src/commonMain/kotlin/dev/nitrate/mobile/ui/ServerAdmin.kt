@@ -22,11 +22,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,11 +34,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +52,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -142,15 +137,6 @@ import dev.nitrate.mobile.ui.res.server_admin_tab_libraries
 import dev.nitrate.mobile.ui.res.server_admin_tab_overview
 import dev.nitrate.mobile.ui.res.server_admin_tab_tasks
 import dev.nitrate.mobile.ui.res.server_admin_tab_users
-import dev.nitrate.mobile.ui.res.server_admin_task_last_run
-import dev.nitrate.mobile.ui.res.server_admin_task_never_run
-import dev.nitrate.mobile.ui.res.server_admin_task_run
-import dev.nitrate.mobile.ui.res.server_admin_task_running
-import dev.nitrate.mobile.ui.res.server_admin_task_start_failed
-import dev.nitrate.mobile.ui.res.server_admin_task_stop_failed
-import dev.nitrate.mobile.ui.res.server_admin_task_stopping
-import dev.nitrate.mobile.ui.res.server_admin_tasks_load_failed
-import dev.nitrate.mobile.ui.res.server_admin_tasks_other
 import dev.nitrate.mobile.ui.res.server_admin_title
 import dev.nitrate.mobile.ui.res.server_admin_undo
 import dev.nitrate.mobile.ui.res.server_admin_undo_failed
@@ -210,7 +196,7 @@ fun ServerAdminScreen(actions: AppActions) {
             TaskTabs(tabs.map { stringResource(it.label) }, tabs.indexOf(tab).coerceAtLeast(0), onSelect = { tab = tabs[it] })
             when (tab) {
                 AdminTab.OVERVIEW -> Overview(actions, ::notify) { tab = it }
-                AdminTab.TASKS -> TasksPane(actions, ::notify)
+                AdminTab.TASKS -> TaskList(actions)
                 AdminTab.ACTIVITY -> ActivityPane(actions)
                 AdminTab.DEVICES -> DevicesPane(actions, ::notify)
                 AdminTab.USERS -> UsersPane(actions, editors, ::notify)
@@ -268,50 +254,6 @@ private fun TaskProgress(t: ServerTask) {
         val p = t.progress
         if (p != null) LinearProgressIndicator(progress = { (p / 100).toFloat() }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
         else LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
-    }
-}
-
-@Composable
-private fun TasksPane(actions: AppActions, notify: (String) -> Unit) {
-    val scope = rememberCoroutineScope()
-    var tick by remember { mutableIntStateOf(0) }
-    val result = polled(2_000, tick) { actions.server.tasks() }
-    val tasks = result?.getOrNull()
-    if (tasks == null) {
-        if (result?.isFailure == true) ErrorMessage(stringResource(Res.string.server_admin_tasks_load_failed, result.exceptionOrNull()?.message.toString())) else Loading()
-        return
-    }
-    val otherCategory = stringResource(Res.string.server_admin_tasks_other)
-    LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tasks.groupBy { it.category ?: otherCategory }.forEach { (category, list) ->
-            item(key = "c-$category") { Text(category, style = MaterialTheme.typography.titleSmall, color = accentColor(), modifier = Modifier.padding(top = 8.dp)) }
-            items(list, key = { it.id }) { t ->
-                Card {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(t.name, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                when {
-                                    t.state == TaskState.RUNNING -> stringResource(Res.string.server_admin_task_running) + (t.progress?.let { " · ${it.toInt()}%" } ?: "")
-                                    t.state == TaskState.CANCELLING -> stringResource(Res.string.server_admin_task_stopping)
-                                    t.lastResult != null -> stringResource(Res.string.server_admin_task_last_run, t.lastResult.toString()) + (t.lastRunEnded?.let { " · ${it.take(16).replace('T', ' ')}" } ?: "")
-                                    else -> stringResource(Res.string.server_admin_task_never_run)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (t.lastResult == "Failed" && t.state == TaskState.IDLE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (t.state == TaskState.IDLE) {
-                            TextButton(onClick = { scope.launch { runCatching { actions.server.startTask(t.id) }.onFailure { notify(getString(Res.string.server_admin_task_start_failed, it.said().toString())) }; tick++ } }) { Text(stringResource(Res.string.server_admin_task_run)) }
-                        } else {
-                            TextButton(onClick = { scope.launch { runCatching { actions.server.stopTask(t.id) }.onFailure { notify(getString(Res.string.server_admin_task_stop_failed, it.said().toString())) }; tick++ } }) { Text(stringResource(Res.string.server_admin_stop)) }
-                        }
-                    }
-                    if (t.state == TaskState.RUNNING) TaskProgress(t)
-                    t.lastError?.takeIf { t.lastResult == "Failed" }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-                }
-            }
-        }
     }
 }
 

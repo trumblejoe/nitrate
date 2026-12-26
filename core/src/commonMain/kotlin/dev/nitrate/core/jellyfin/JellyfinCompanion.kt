@@ -446,7 +446,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         }
     }
 
-    // ---- Unwanted tracks (feature `unwantedtracks`, admins): what the rules would remove; no file is changed ----
+    // ---- Unwanted tracks (feature `unwantedtracks`, admins): the rules, what the scheduled tasks may do, and what they found and changed ----
 
     suspend fun trackRules(): dev.nitrate.core.admin.TrackRules = call { client.get("Nitrate", "UnwantedTracks", "Rules") }.decode()
 
@@ -463,30 +463,19 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             }
         }.bodyAsText()).map(::known)
 
-    suspend fun startTrackDryRun(libraryId: String, newest: Int?): dev.nitrate.core.admin.TrackDryRun = known(
-        JellyfinJson.decodeFromString<dev.nitrate.core.admin.TrackDryRun>(refusable {
-            client.http.post(client.url("Nitrate", "UnwantedTracks", "DryRun")) { json(TrackDryRunDto(libraryId.replace("-", ""), newest)) }
-        }.bodyAsText()),
-    )
+    suspend fun trackTasks(): dev.nitrate.core.admin.TrackTasks =
+        call { client.get("Nitrate", "UnwantedTracks", "Tasks") }.decode<dev.nitrate.core.admin.TrackTasks>().let { t -> t.copy(libraries = t.libraries.map(::normalizeId)) }
+
+    suspend fun saveTrackTasks(tasks: dev.nitrate.core.admin.TrackTasks) {
+        call { client.http.put(client.url("Nitrate", "UnwantedTracks", "Tasks")) { json(tasks) } }
+    }
 
     suspend fun trackDryRun(state: dev.nitrate.core.admin.PlanState?, start: Int, limit: Int): dev.nitrate.core.admin.TrackDryRun? {
         val response = call { client.get("Nitrate", "UnwantedTracks", "DryRun", query = mapOf("state" to state?.wire, "start" to start, "limit" to limit)) }
         return if (response.status.value == 204) null else known(response.decode<dev.nitrate.core.admin.TrackDryRun>())
     }
 
-    suspend fun stopTrackDryRun() {
-        call { client.http.delete(client.url("Nitrate", "UnwantedTracks", "DryRun")) { with(client) { auth() } } }
-    }
-
-    suspend fun removeTracks(startedAt: Long, itemId: String?): dev.nitrate.core.admin.TrackRemovals = JellyfinJson.decodeFromString(refusable {
-        client.http.post(client.url("Nitrate", "UnwantedTracks", "Remove")) { json(RemoveTracksDto(startedAt, itemId?.replace("-", ""))) }
-    }.bodyAsText())
-
     suspend fun trackRemovals(): dev.nitrate.core.admin.TrackRemovals = call { client.get("Nitrate", "UnwantedTracks", "Remove") }.decode()
-
-    suspend fun stopRemovingTracks() {
-        call { client.http.delete(client.url("Nitrate", "UnwantedTracks", "Remove")) { with(client) { auth() } } }
-    }
 
     suspend fun saveTrackSpace(space: dev.nitrate.core.admin.TrackSpace): dev.nitrate.core.admin.TrackRemovals =
         call { client.http.put(client.url("Nitrate", "UnwantedTracks", "Remove", "Space")) { json(space) } }.decode()
@@ -499,7 +488,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         client.http.post(client.url("Nitrate", "UnwantedTracks", "Remove", id, "Undo")) { with(client) { auth() } }
     }.bodyAsText())
 
-    private fun known(run: dev.nitrate.core.admin.TrackDryRun) = run.copy(parentId = run.parentId?.let(::normalizeId), files = run.files.map(::known))
+    private fun known(run: dev.nitrate.core.admin.TrackDryRun) = run.copy(files = run.files.map(::known))
 
     private fun known(file: dev.nitrate.core.admin.FilePlan) = file.copy(itemId = normalizeId(file.itemId))
 
@@ -1156,12 +1145,6 @@ internal data class PlaybackStatsDto(
         audio.map { it.toModel(dev.nitrate.core.stats.PlayLineKind.AUDIO) },
     )
 }
-
-@Serializable
-internal data class TrackDryRunDto(val parentId: String, val newest: Int? = null)
-
-@Serializable
-internal data class RemoveTracksDto(val startedAt: Long, val itemId: String? = null)
 
 @Serializable
 internal data class SpaceTitleDto(val id: String, val name: String = "", val kind: String = "", val year: Int? = null, val bytes: Long = 0, val files: Int = 0, val addedAt: Long? = null, val watched: Boolean = false, val watchedAt: Long? = null, val deletable: Boolean = false)

@@ -15,8 +15,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -27,7 +25,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,22 +52,26 @@ import dev.nitrate.android.words.string
 import dev.nitrate.android.words.text
 import dev.nitrate.core.admin.DryRunReach
 import dev.nitrate.core.admin.FilePlan
-import dev.nitrate.core.admin.PlanState
-import dev.nitrate.core.admin.TrackDryRun
 import dev.nitrate.core.admin.TrackRules
 import dev.nitrate.core.admin.TrackSpace
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.words.Words
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.tasks_title
+import dev.nitrate.mobile.ui.res.unwanted_allow
+import dev.nitrate.mobile.ui.res.unwanted_allow_ask
+import dev.nitrate.mobile.ui.res.unwanted_allow_detail
+import dev.nitrate.mobile.ui.res.unwanted_allow_yes
+import dev.nitrate.mobile.ui.res.unwanted_last_check
+import dev.nitrate.mobile.ui.res.unwanted_libraries
+import dev.nitrate.mobile.ui.res.unwanted_modifies
 import dev.nitrate.mobile.ui.res.close
-import dev.nitrate.mobile.ui.res.companion_required
 import dev.nitrate.mobile.ui.res.unwanted_audio
 import dev.nitrate.mobile.ui.res.unwanted_cancel
 import dev.nitrate.mobile.ui.res.unwanted_changed
 import dev.nitrate.mobile.ui.res.unwanted_commentary
 import dev.nitrate.mobile.ui.res.unwanted_confirm_files
-import dev.nitrate.mobile.ui.res.unwanted_confirm_title
 import dev.nitrate.mobile.ui.res.unwanted_copied
 import dev.nitrate.mobile.ui.res.unwanted_copy
 import dev.nitrate.mobile.ui.res.unwanted_day
@@ -78,10 +79,8 @@ import dev.nitrate.mobile.ui.res.unwanted_delete
 import dev.nitrate.mobile.ui.res.unwanted_delete_ask
 import dev.nitrate.mobile.ui.res.unwanted_delete_detail
 import dev.nitrate.mobile.ui.res.unwanted_delete_kept
-import dev.nitrate.mobile.ui.res.unwanted_dry_run
 import dev.nitrate.mobile.ui.res.unwanted_free
 import dev.nitrate.mobile.ui.res.unwanted_failed
-import dev.nitrate.mobile.ui.res.unwanted_find
 import dev.nitrate.mobile.ui.res.unwanted_keep
 import dev.nitrate.mobile.ui.res.unwanted_kept
 import dev.nitrate.mobile.ui.res.unwanted_kept_days
@@ -91,11 +90,8 @@ import dev.nitrate.mobile.ui.res.unwanted_no_files
 import dev.nitrate.mobile.ui.res.unwanted_not_kept
 import dev.nitrate.mobile.ui.res.unwanted_open_title
 import dev.nitrate.mobile.ui.res.unwanted_preview_title
-import dev.nitrate.mobile.ui.res.unwanted_progress
 import dev.nitrate.mobile.ui.res.unwanted_removal
 import dev.nitrate.mobile.ui.res.unwanted_remove
-import dev.nitrate.mobile.ui.res.unwanted_remove_files
-import dev.nitrate.mobile.ui.res.unwanted_remove_one
 import dev.nitrate.mobile.ui.res.unwanted_removing
 import dev.nitrate.mobile.ui.res.unwanted_rules_changed
 import dev.nitrate.mobile.ui.res.unwanted_sdh
@@ -104,7 +100,6 @@ import dev.nitrate.mobile.ui.res.unwanted_state_count
 import dev.nitrate.mobile.ui.res.unwanted_stop
 import dev.nitrate.mobile.ui.res.unwanted_stopped
 import dev.nitrate.mobile.ui.res.unwanted_subtitles
-import dev.nitrate.mobile.ui.res.unwanted_title
 import dev.nitrate.mobile.ui.res.unwanted_undo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -114,47 +109,39 @@ import org.jetbrains.compose.resources.stringResource
 private val TRACK_LIBRARIES = setOf(CollectionKind.MOVIES, CollectionKind.TV_SHOWS, CollectionKind.MIXED)
 
 /**
- * Settings → Tools → Unwanted tracks (admins, Companion feature `unwantedtracks`): one group for the
- * tracks to keep (the rules themselves), another for the dry run with only what it goes through (one
- * title, or part or all of a library) and what it found. What a dry run listed can then be removed, after
- * asking; the files changed are listed with Undo while the removed tracks are kept.
+ * The page of the server's task "Check for unwanted tracks", which changes no file: when it runs,
+ * the libraries it goes through, the tracks to keep, and what the last check found, each file opening its tracks.
  */
 @Composable
-fun UnwantedTracksScreen(actions: AppActions) {
-    val container = actions.container
+internal fun UnwantedCheckScreen(actions: AppActions, parts: TaskParts) {
     val scope = rememberCoroutineScope()
-    val companion by container.companion.collectAsState()
-    val available = companion?.features?.contains(TrackDryRun.FEATURE) == true
     val model = remember { UnwantedTracksModel(actions.server, scope) }
     val state by model.now.collectAsState()
     val libraries by produceState(emptyList<MediaItem>()) {
         value = runCatching { actions.server.views() }.getOrDefault(emptyList()).filter { it.collection in TRACK_LIBRARIES }
     }
-    var chosen by remember { mutableStateOf<String?>(null) }
-    val library = chosen ?: libraries.firstOrNull()?.id
-    var reach by remember { mutableStateOf(DryRunReach.FEW) }
-    var words by remember { mutableStateOf("") }
-    // One title found and chosen instead of a library.
-    var picked by remember { mutableStateOf<MediaItem?>(null) }
     var choosing by remember { mutableStateOf<Boolean?>(null) }
     var opened by remember { mutableStateOf<FilePlan?>(null) }
-    // What is asked about before anything is removed: one file, or (null) all that would change.
-    var asking by remember { mutableStateOf(false) }
-    var only by remember { mutableStateOf<FilePlan?>(null) }
-    var history by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
-    LaunchedEffect(available) { if (available) model.open() }
+    // Read again as the task starts and ends.
+    LaunchedEffect(parts.running, parts.task.lastRunEnded) { model.open() }
 
     LazyColumn(Modifier.fillMaxSize()) {
-        item("head") {
-            Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(Res.string.unwanted_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                if (!available) Text(stringResource(Res.string.companion_required), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                state.error?.let { Text(it.saidText() ?: stringResource(Res.string.unwanted_failed), color = MaterialTheme.colorScheme.error) }
-                if (available && state.rules == null && state.error == null) CircularProgressIndicator()
+        head(parts, parts.onRun)
+        schedule(parts)
+        val rules = state.rules
+        if (rules == null) {
+            item("reading") { ReadingOr(state.error) }
+            return@LazyColumn
+        }
+        item("libraries") {
+            Panel(stringResource(Res.string.unwanted_libraries)) {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    state.error?.let { Text(it.saidText() ?: stringResource(Res.string.unwanted_failed), color = MaterialTheme.colorScheme.error) }
+                    Choices(libraries, { it.id in state.tasks.libraries }, { it.name }) { model.change(state.tasks.toggle(it.id)) }
+                    Choices(DryRunReach.entries, { it == state.tasks.reach }, { it.label.text() }) { model.change(state.tasks.copy(newest = it.newest)) }
+                }
             }
         }
-        val rules = state.rules?.takeIf { available } ?: return@LazyColumn
         item("rules") {
             Panel(stringResource(Res.string.unwanted_keep)) {
                 LanguagesLine(stringResource(Res.string.unwanted_audio), rules.said(audio = true).text()) { choosing = true }
@@ -163,61 +150,15 @@ fun UnwantedTracksScreen(actions: AppActions) {
                 KeepLine(stringResource(Res.string.unwanted_commentary), rules.keepCommentary) { model.change(rules.copy(keepCommentary = it)) }
             }
         }
-        item("run") {
-            Panel(stringResource(Res.string.unwanted_dry_run)) {
-                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val run = state.run
-                    if (run != null && state.running) {
-                        LinearProgressIndicator(progress = { if (run.total > 0) run.done / run.total.toFloat() else 0f }, modifier = Modifier.fillMaxWidth())
-                        Text(stringResource(Res.string.unwanted_progress, run.done, run.total), style = MaterialTheme.typography.bodySmall)
-                        OutlinedButton(onClick = model::stop) { Text(stringResource(Res.string.unwanted_stop)) }
-                    } else {
-                        OutlinedTextField(
-                            words, { words = it; model.find(it) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(Res.string.unwanted_find)) }, leadingIcon = { Icon(Icons.Filled.Search, null) },
-                        )
-                        state.found.forEach { t ->
-                            Text(t.named(), Modifier.fillMaxWidth().pressable({ picked = t; words = ""; model.find("") }).padding(vertical = 10.dp))
-                        }
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            picked?.let { t -> FilterChip(true, {}, label = { Text(t.named()) }) }
-                            libraries.forEach { l -> FilterChip(picked == null && library == l.id, { chosen = l.id; picked = null }, label = { Text(l.name) }) }
-                        }
-                        if (picked == null) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            DryRunReach.entries.forEach { r -> FilterChip(reach == r, { reach = r }, label = { Text(r.label.text()) }) }
-                        }
-                        Button(onClick = { picked?.let(model::start) ?: library?.let { model.start(it, reach) } }, enabled = (picked != null || library != null) && !state.busy) { Text(stringResource(Res.string.unwanted_dry_run)) }
-                    }
-                }
-            }
-        }
-        state.removals?.let { r ->
-            item("removed") {
-                Panel(stringResource(Res.string.unwanted_removal)) {
-                    val line = if (state.removing) stringResource(Res.string.unwanted_removing, r.run?.done ?: 0, r.run?.total ?: 0)
-                        else stringResource(Res.string.unwanted_state_count, stringResource(Res.string.unwanted_changed), r.changed.size)
-                    if (r.run != null || r.changed.isNotEmpty()) Column(Modifier.fillMaxWidth().pressable({ history = true }).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(line)
-                        if (state.removing) LinearProgressIndicator(progress = { r.run?.part ?: 0f }, modifier = Modifier.fillMaxWidth())
-                    }
-                    Sizes(stringResource(Res.string.unwanted_day), TrackSpace.DAY, r.space.dayBytes, TrackSpace::dayLabel) { model.change(r.space.copy(dayBytes = it)) }
-                    Sizes(stringResource(Res.string.unwanted_free), TrackSpace.FREE, r.space.leaveFree, TrackSpace::freeLabel) { model.change(r.space.copy(leaveFree = it)) }
-                }
-            }
-        }
         val run = state.run?.takeIf { !it.running } ?: return@LazyColumn
         item("totals") {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(Res.string.unwanted_last_check), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(run.counts.summary.text(), style = MaterialTheme.typography.titleSmall)
                 Text(stringResource(Res.string.unwanted_looked_at, run.counts.files, run.counts.nothing), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (run.stopped) Text(stringResource(Res.string.unwanted_stopped, run.done, run.total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (run.rulesChanged) Text(stringResource(Res.string.unwanted_rules_changed), style = MaterialTheme.typography.bodySmall, color = accentColor())
-                if (state.removable) Button(onClick = { only = null; asking = true }, enabled = !state.busy) { Text(pluralStringResource(Res.plurals.unwanted_remove_files, run.counts.change, run.counts.change)) }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    run.counts.listed.forEach { s ->
-                        FilterChip(state.showing == s, { model.show(s) }, label = { Text(stringResource(Res.string.unwanted_state_count, s.label.text(), run.counts.of(s))) })
-                    }
-                }
+                Choices(run.counts.listed, { it == state.showing }, { stringResource(Res.string.unwanted_state_count, it.label.text(), run.counts.of(it)) }) { model.show(it) }
                 if (run.counts.listed.isEmpty()) Text(stringResource(Res.string.unwanted_no_files))
             }
         }
@@ -244,29 +185,58 @@ fun UnwantedTracksScreen(actions: AppActions) {
             onDismissRequest = { opened = null },
             title = { CopiedTitle(f.title.text(), listOf(f)) },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) { FileTracks(f) } },
-            confirmButton = {
-                if (state.removable && f.planState == PlanState.CHANGE) TextButton(onClick = { opened = null; only = f; asking = true }) { Text(stringResource(Res.string.unwanted_remove_one)) }
-                TextButton(onClick = { opened = null }) { Text(stringResource(Res.string.close)) }
-            },
+            confirmButton = { TextButton(onClick = { opened = null }) { Text(stringResource(Res.string.close)) } },
             dismissButton = { TextButton(onClick = { opened = null; actions.nav.navigate(DetailsRoute(f.itemId)) }) { Text(stringResource(Res.string.unwanted_open_title)) } },
         )
     }
-    if (asking && rules != null) NitrateDialog(
-        onDismissRequest = { asking = false },
-        title = { Text(only?.let { stringResource(Res.string.unwanted_confirm_title, it.title.text()) } ?: (state.run?.counts?.change ?: 0).let { pluralStringResource(Res.plurals.unwanted_confirm_files, it, it) }) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                @Composable fun kept(on: Boolean) = stringResource(if (on) Res.string.unwanted_kept else Res.string.unwanted_not_kept)
-                Text(stringResource(Res.string.unwanted_keep), style = MaterialTheme.typography.titleMedium)
-                Fact(stringResource(Res.string.unwanted_audio), rules.said(audio = true).text())
-                Fact(stringResource(Res.string.unwanted_subtitles), rules.said(audio = false).text())
-                Fact(stringResource(Res.string.unwanted_sdh), kept(rules.keepSdh))
-                Fact(stringResource(Res.string.unwanted_commentary), kept(rules.keepCommentary))
-                Text(stringResource(Res.string.unwanted_kept_days))
+}
+
+/**
+ * The page of the server's task "Remove unwanted tracks", the only thing that changes files: the
+ * switch that allows it (off until turned on, after asking), when it runs, how much room it may
+ * take, and the files changed, with Undo while the removed tracks are kept.
+ */
+@Composable
+internal fun UnwantedRemoveScreen(actions: AppActions, parts: TaskParts) {
+    val scope = rememberCoroutineScope()
+    val model = remember { UnwantedTracksModel(actions.server, scope) }
+    val state by model.now.collectAsState()
+    var allowing by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
+    var history by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    LaunchedEffect(parts.running, parts.task.lastRunEnded) { model.open() }
+
+    val rules = state.rules
+    LazyColumn(Modifier.fillMaxSize()) {
+        // Only what would really happen is asked about: with nothing to remove, the task just says so.
+        head(parts, if (state.tasks.allowed) ({ if (state.removable) asking = true else parts.onRun() }) else null)
+        item("allow") {
+            Panel(stringResource(Res.string.unwanted_modifies)) {
+                if (rules != null) KeepLine(stringResource(Res.string.unwanted_allow), state.tasks.allowed) { if (it) allowing = true else model.change(state.tasks.copy(allowed = false)) }
+                if (rules == null || state.error != null) ReadingOr(state.error)
             }
-        },
-        confirmButton = { TextButton(onClick = { asking = false; model.remove(only); history = true }) { Text(stringResource(Res.string.unwanted_remove), color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(Res.string.unwanted_cancel)) } },
+        }
+        schedule(parts)
+        val r = state.removals ?: return@LazyColumn
+        item("removed") {
+            Panel(stringResource(Res.string.unwanted_removal)) {
+                val line = if (state.removing) stringResource(Res.string.unwanted_removing, r.run?.done ?: 0, r.run?.total ?: 0)
+                    else stringResource(Res.string.unwanted_state_count, stringResource(Res.string.unwanted_changed), r.changed.size)
+                Text(line, Modifier.fillMaxWidth().pressable({ history = true }).padding(horizontal = 16.dp, vertical = 12.dp))
+                Sizes(stringResource(Res.string.unwanted_day), TrackSpace.DAY, r.space.dayBytes, TrackSpace::dayLabel) { model.change(r.space.copy(dayBytes = it)) }
+                Sizes(stringResource(Res.string.unwanted_free), TrackSpace.FREE, r.space.leaveFree, TrackSpace::freeLabel) { model.change(r.space.copy(leaveFree = it)) }
+            }
+        }
+    }
+
+    if (allowing && rules != null) AskRemoval(
+        stringResource(Res.string.unwanted_allow_ask), stringResource(Res.string.unwanted_allow_detail), rules, stringResource(Res.string.unwanted_allow_yes),
+        onDismiss = { allowing = false }, onYes = { allowing = false; model.change(state.tasks.copy(allowed = true)) },
+    )
+    if (asking && rules != null) AskRemoval(
+        (state.run?.counts?.change ?: 0).let { pluralStringResource(Res.plurals.unwanted_confirm_files, it, it) }, null, rules, stringResource(Res.string.unwanted_remove),
+        onDismiss = { asking = false }, onYes = { asking = false; parts.onRun() },
     )
     if (deleting) NitrateDialog(
         onDismissRequest = { deleting = false },
@@ -280,9 +250,30 @@ fun UnwantedTracksScreen(actions: AppActions) {
         title = { Text(stringResource(Res.string.unwanted_removal)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { Removals(state, model::undo) { history = false; deleting = true } } },
         confirmButton = { TextButton(onClick = { history = false }) { Text(stringResource(Res.string.close)) } },
-        dismissButton = if (state.removing) ({ TextButton(onClick = model::stopRemoving) { Text(stringResource(Res.string.unwanted_stop)) } }) else null,
+        dismissButton = if (state.removing) ({ TextButton(onClick = parts.onRun) { Text(stringResource(Res.string.unwanted_stop)) } }) else null,
     )
 }
+
+/** Asked before anything may be changed: [title], what that means, and the tracks that stay. */
+@Composable
+private fun AskRemoval(title: String, detail: String?, rules: TrackRules, yes: String, onDismiss: () -> Unit, onYes: () -> Unit) = NitrateDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(title) },
+    text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            detail?.let { Text(it) }
+            @Composable fun kept(on: Boolean) = stringResource(if (on) Res.string.unwanted_kept else Res.string.unwanted_not_kept)
+            Text(stringResource(Res.string.unwanted_keep), style = MaterialTheme.typography.titleMedium)
+            Fact(stringResource(Res.string.unwanted_audio), rules.said(audio = true).text())
+            Fact(stringResource(Res.string.unwanted_subtitles), rules.said(audio = false).text())
+            Fact(stringResource(Res.string.unwanted_sdh), kept(rules.keepSdh))
+            Fact(stringResource(Res.string.unwanted_commentary), kept(rules.keepCommentary))
+            Text(stringResource(Res.string.unwanted_kept_days))
+        }
+    },
+    confirmButton = { TextButton(onClick = onYes) { Text(yes, color = MaterialTheme.colorScheme.error) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.unwanted_cancel)) } },
+)
 
 /** Sizes to choose one from, under what they are for. */
 @Composable
@@ -340,15 +331,12 @@ private fun TitleLine(title: Words, vararg under: Words?) {
 
 /** A group of settings under its heading, set apart from the others. */
 @Composable
-private fun Panel(title: String, content: @Composable () -> Unit) {
+internal fun Panel(title: String, content: @Composable () -> Unit) {
     Column(Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer).padding(vertical = 14.dp)) {
         Text(title, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         content()
     }
 }
-
-/** "Silver Screen (2019)". */
-private fun MediaItem.named() = productionYear?.let { "$name ($it)" } ?: name
 
 @Composable
 private fun LanguagesLine(label: String, kept: String, onClick: () -> Unit) {
@@ -446,6 +434,6 @@ fun UnwantedTracksPreview(actions: AppActions, item: MediaItem, onDismiss: () ->
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
-        dismissButton = { TextButton(onClick = { onDismiss(); actions.nav.navigate(UnwantedTracksRoute) }) { Text(stringResource(Res.string.unwanted_title)) } },
+        dismissButton = { TextButton(onClick = { onDismiss(); actions.nav.navigate(ScheduledTasksRoute) }) { Text(stringResource(Res.string.tasks_title)) } },
     )
 }

@@ -89,11 +89,21 @@ public record DryRunCounts(int Change = 0, int Nothing = 0, int Linked = 0, int 
     }
 }
 
-/// <summary>A dry run, going or finished.</summary>
+/// <summary>What the two scheduled tasks may do.</summary>
+/// <param name="Allowed">Media files may be changed. Off until an admin turns it on: nothing is ever removed without it.</param>
+/// <param name="Libraries">The libraries checked; none until chosen.</param>
+/// <param name="Newest">Only this many of each one's titles, the latest added; null for all of them.</param>
+public record TrackTasks(bool Allowed, IReadOnlyList<Guid> Libraries, int? Newest)
+{
+    /// <summary>Before anyone has chosen.</summary>
+    public static readonly TrackTasks Unset = new(false, [], 25);
+}
+
+/// <summary>A check (a dry run), going or finished.</summary>
 /// <param name="Running">Still going.</param>
 /// <param name="Stopped">Ended before every file was looked at.</param>
-/// <param name="ParentId">The library looked at.</param>
-/// <param name="Newest">Only this many of its titles, the latest added; null for all of them.</param>
+/// <param name="Libraries">The libraries looked at.</param>
+/// <param name="Newest">Only this many of each one's titles, the latest added; null for all of them.</param>
 /// <param name="Rules">The rules it used.</param>
 /// <param name="Always">The server's own languages, kept whatever the rules said.</param>
 /// <param name="StartedAt">When it started.</param>
@@ -101,15 +111,15 @@ public record DryRunCounts(int Change = 0, int Nothing = 0, int Linked = 0, int 
 /// <param name="Done">Titles looked at.</param>
 /// <param name="Counts">Files by state.</param>
 /// <param name="Files">Every file but those with nothing to remove.</param>
-public record DryRun(bool Running, bool Stopped, Guid ParentId, int? Newest, TrackRules Rules, IReadOnlyList<string> Always, long StartedAt, int Total, int Done, DryRunCounts Counts, IReadOnlyList<FilePlan> Files);
+public record DryRun(bool Running, bool Stopped, IReadOnlyList<Guid> Libraries, int? Newest, TrackRules Rules, IReadOnlyList<string> Always, long StartedAt, int Total, int Done, DryRunCounts Counts, IReadOnlyList<FilePlan> Files);
 
 /// <summary>
 /// Unwanted tracks (admins): the rules saying which audio and subtitle languages to keep, what they
-/// would do to one title, and a dry run over a library. Nothing here writes to a media file: <see cref="TrackRemover"/> does, from a dry run. An
+/// would do to one title, and the check of the libraries chosen (the scheduled task <see cref="TrackCheckJob"/>). Nothing here writes to a media file: <see cref="TrackRemover"/> does, from that check. An
 /// MKV's tracks are read from its own track list, not by probing the video, so a subtitle track
 /// whose first line comes late is seen like any other, and kept until the file changes (<see cref="TrackLists"/>); other files' tracks are the server's.
 /// </summary>
-public sealed class UnwantedTracks : IDisposable
+public sealed class UnwantedTracks
 {
     private const string Kind = "unwantedtracks";
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
@@ -125,7 +135,7 @@ public sealed class UnwantedTracks : IDisposable
     private readonly TimeProvider _time;
     private readonly ILogger<UnwantedTracks> _log;
     private readonly object _lock = new();
-    private CancellationTokenSource? _going;
+    private bool _going;
     private DryRun? _run;
 
     /// <summary>Initializes a new instance of the <see cref="UnwantedTracks"/> class.</summary>
@@ -149,7 +159,7 @@ public sealed class UnwantedTracks : IDisposable
     {
         try
         {
-            return JsonSerializer.Deserialize<DryRun>(kept, Json);
+            return JsonSerializer.Deserialize<DryRun>(kept, Json) is { Libraries: not null, Rules: not null, Files: not null } run ? run : null;
         }
         catch (JsonException)
         {
@@ -223,49 +233,69 @@ public sealed class UnwantedTracks : IDisposable
         return plans;
     }
 
-    /// <summary>Starts looking at the [newest] films and episodes of [parentId], a library, a show, a season or one film (null: all of it), one file at a time in the background.</summary>
-    public DryRun Start(User user, Guid parentId, int? newest)
-    {
-        // Never every library at once: an empty id would mean that.
-        if (parentId == Guid.Empty)
-        {
-            throw new UnwantedException(Said.It("unwanted_choose_library", "Choose a library or a title to check first."));
-        }
+    /// <summary>Gets what the two scheduled tasks may do; as nobody has saved it, or when it can't be read: nothing.</summary>
+    public TrackTasks Tasks => ReadTasks(_db.Pair(Kind, "tasks"));
 
-        // One title, asked for by its id, must be there; a library is whatever the user can see in it.
-        if (_library.GetItemById(parentId) is Video or Series or Season && !_library.GetItemById(parentId)!.IsVisibleStandalone(user))
+    /// <summary>What the tasks may do as kept; anything that can't be read whole allows nothing.</summary>
+    public static TrackTasks ReadTasks(string? kept)
+    {
+        try
         {
-            throw new UnwantedException(Said.It("unwanted_no_such_title", "This title is no longer in the library."));
+            return kept != null && JsonSerializer.Deserialize<TrackTasks>(kept, Json) is { Libraries: not null } tasks ? tasks : TrackTasks.Unset;
+        }
+        catch (JsonException)
+        {
+            return TrackTasks.Unset;
+        }
+    }
+
+    /// <summary>Saves what the tasks may do, and gives it back as kept.</summary>
+    public TrackTasks Save(TrackTasks tasks)
+    {
+        var tidy = tasks with { Libraries = (tasks.Libraries ?? []).Where(l => l != Guid.Empty).Distinct().Order().ToList(), Newest = tasks.Newest is { } n ? Math.Max(1, n) : null };
+        _db.PutPair(Kind, "tasks", JsonSerializer.Serialize(tidy, Json));
+        return tidy;
+    }
+
+    /// <summary>Gets a value indicating whether the last check was made with other rules or libraries than those chosen now: nothing is removed from it then.</summary>
+    public bool Outdated => Run is { } run && (!run.Rules.Same(Rules) || !run.Always.SequenceEqual(Always) || !run.Libraries.SequenceEqual(Tasks.Libraries));
+
+    /// <summary>
+    /// Looks at the latest films and episodes of the libraries chosen (<see cref="Tasks"/>), one file
+    /// at a time, and keeps what it found as the last check. Changes no media file.
+    /// </summary>
+    public async Task<DryRun> CheckAsync(IProgress<double>? progress, CancellationToken cancellationToken)
+    {
+        var tasks = Tasks;
+        if (tasks.Libraries.Count == 0)
+        {
+            throw new UnwantedException(Said.It("unwanted_choose_library", "No libraries have been chosen to check."));
         }
 
         var rules = Asked();
         lock (_lock)
         {
-            if (_run is { Running: true } && _going != null)
+            if (_going)
             {
-                throw new UnwantedException(Said.It("unwanted_already_running", "A dry run is already in progress. Wait for it to finish, or stop it first."));
+                throw new UnwantedException(Said.It("unwanted_already_running", "A check is already in progress."));
             }
 
-            _going?.Dispose();
-            _going = new CancellationTokenSource();
-            _run = new DryRun(true, false, parentId, newest, rules, Always, _time.GetUtcNow().ToUnixTimeMilliseconds(), 0, 0, new DryRunCounts(), []);
-            var token = _going.Token;
-            _ = Task.Run(() => GoAsync(user, parentId, newest, rules, token), CancellationToken.None);
-            return _run;
+            _going = true;
+            _run = new DryRun(true, false, tasks.Libraries, tasks.Newest, rules, Always, _time.GetUtcNow().ToUnixTimeMilliseconds(), 0, 0, new DryRunCounts(), []);
         }
-    }
 
-    /// <summary>Stops the dry run going, keeping what it found so far.</summary>
-    public void Stop()
-    {
-        lock (_lock)
+        try
         {
-            _going?.Cancel();
+            return await Task.Run(() => GoAsync(tasks, rules, progress, cancellationToken), CancellationToken.None).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_lock)
+            {
+                _going = false;
+            }
         }
     }
-
-    /// <inheritdoc />
-    public void Dispose() => Stop();
 
     private TrackRules Asked()
     {
@@ -278,14 +308,15 @@ public sealed class UnwantedTracks : IDisposable
         return rules;
     }
 
-    private async Task GoAsync(User user, Guid parentId, int? newest, TrackRules rules, CancellationToken stop)
+    private async Task<DryRun> GoAsync(TrackTasks tasks, TrackRules rules, IProgress<double>? progress, CancellationToken stop)
     {
         var files = new List<FilePlan>();
         var counts = new DryRunCounts();
         var stopped = false;
+        Exception? failed = null;
         try
         {
-            var titles = _library.GetItemById(parentId) is Video one ? [one] : Titles(user, parentId, newest);
+            var titles = tasks.Libraries.SelectMany(l => Titles(null, l, tasks.Newest)).DistinctBy(t => t.Id).ToList();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var asked = new HashSet<Guid>();
             for (var i = 0; i < titles.Count; i++)
@@ -302,6 +333,7 @@ public sealed class UnwantedTracks : IDisposable
                 }
 
                 Update(r => r with { Total = titles.Count, Done = i + 1, Counts = counts });
+                progress?.Report(100.0 * (i + 1) / titles.Count);
             }
         }
         catch (OperationCanceledException)
@@ -311,12 +343,13 @@ public sealed class UnwantedTracks : IDisposable
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             stopped = true;
-            _log.LogWarning(e, "Unwanted tracks: the dry run ended early");
+            failed = e;
+            _log.LogWarning(e, "Unwanted tracks: the check ended early");
         }
 
         var sorted = files.OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase).ThenBy(f => f.Season).ThenBy(f => f.Episode).ToList();
         var ended = Update(r => r with { Running = false, Stopped = stopped, Counts = counts, Files = sorted });
-        _log.LogInformation("Unwanted tracks: dry run looked at {Done} of {Total} titles; {Change} files would change, {Linked} wait on a hard link, {Unsure} unsure, {Failed} unreadable", ended.Done, ended.Total, counts.Change, counts.Linked, counts.Unsure, counts.Failed);
+        _log.LogInformation("Unwanted tracks: checked {Done} of {Total} titles; {Change} files would change, {Linked} wait on a hard link, {Unsure} unsure, {Failed} unreadable", ended.Done, ended.Total, counts.Change, counts.Linked, counts.Unsure, counts.Failed);
         try
         {
             _db.PutPair(Kind, "run", JsonSerializer.Serialize(ended, Json));
@@ -326,6 +359,10 @@ public sealed class UnwantedTracks : IDisposable
         {
             // The logic was swapped or the server is stopping: the last finished run stays the kept one.
         }
+
+        // Jellyfin says of its task that it was stopped, or failed.
+        stop.ThrowIfCancellationRequested();
+        return failed == null ? ended : throw new InvalidOperationException(failed.Message, failed);
     }
 
     private DryRun Update(Func<DryRun, DryRun> change)
@@ -337,16 +374,18 @@ public sealed class UnwantedTracks : IDisposable
     }
 
     /// <summary>The films and episodes under [parentId], the latest added first; only the [newest] when given.</summary>
-    private List<Video> Titles(User user, Guid parentId, int? newest) => _library.GetItemList(new InternalItemsQuery(user)
+    private List<Video> Titles(User? user, Guid parentId, int? newest)
     {
-        IncludeItemTypes = Kinds,
-        Recursive = true,
-        IsVirtualItem = false,
-        ParentId = parentId,
-        OrderBy = [(ItemSortBy.DateCreated, SortOrder.Descending)],
-        Limit = newest is { } n ? Math.Max(1, n) : null,
-        DtoOptions = new DtoOptions(false) { EnableImages = false },
-    }).OfType<Video>().ToList();
+        var asked = user == null ? new InternalItemsQuery() : new InternalItemsQuery(user);
+        asked.IncludeItemTypes = Kinds;
+        asked.Recursive = true;
+        asked.IsVirtualItem = false;
+        asked.ParentId = parentId;
+        asked.OrderBy = [(ItemSortBy.DateCreated, SortOrder.Descending)];
+        asked.Limit = newest is { } n ? Math.Max(1, n) : null;
+        asked.DtoOptions = new DtoOptions(false) { EnableImages = false };
+        return _library.GetItemList(asked).OfType<Video>().ToList();
+    }
 
     /// <summary>A title's own file and its other versions.</summary>
     private List<Video> Versions(Video video) =>

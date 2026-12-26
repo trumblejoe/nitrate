@@ -15,6 +15,8 @@ import dev.nitrate.core.admin.ServerSession
 import dev.nitrate.core.admin.ServerTask
 import dev.nitrate.core.admin.SessionCommand
 import dev.nitrate.core.admin.TaskState
+import dev.nitrate.core.admin.TaskTrigger
+import dev.nitrate.core.admin.TriggerKind
 import dev.nitrate.core.admin.UserAccount
 import dev.nitrate.core.admin.UserPermissions
 import dev.nitrate.core.model.ItemKind
@@ -40,7 +42,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
@@ -560,8 +564,33 @@ internal class JellyfinAdmin(private val c: JellyfinClient) {
             lastResult = last?.str("Status"),
             lastError = last?.str("ErrorMessage"),
             lastRunEnded = last?.str("EndTimeUtc"),
+            key = o.str("Key").orEmpty(),
+            triggers = (o["Triggers"] as? JsonArray).orEmpty().mapNotNull { t -> (t as? JsonObject)?.let(::trigger) },
         )
     }.sortedWith(compareBy({ it.category }, { it.name }))
+
+    private fun trigger(o: JsonObject): TaskTrigger? = TaskTrigger(
+        kind = TriggerKind.entries.firstOrNull { it.wire == o.str("Type") } ?: return null,
+        minuteOfDay = ((o.long("TimeOfDayTicks") ?: 0).ticksToMs() / 60_000).toInt(),
+        day = WEEK.indexOf(o.str("DayOfWeek")).coerceAtLeast(0),
+        everyMinutes = ((o.long("IntervalTicks") ?: 0).ticksToMs() / 60_000).toInt().coerceAtLeast(1),
+        longestMs = o.long("MaxRuntimeTicks")?.ticksToMs(),
+    )
+
+    /** Replaces the whole schedule of a task. */
+    suspend fun setTaskTriggers(id: String, triggers: List<TaskTrigger>) {
+        post("ScheduledTasks", id, "Triggers", body = buildJsonArray {
+            triggers.forEach { t ->
+                add(buildJsonObject {
+                    put("Type", t.kind.wire)
+                    if (t.kind == TriggerKind.DAILY || t.kind == TriggerKind.WEEKLY) put("TimeOfDayTicks", (t.minuteOfDay * 60_000L).msToTicks())
+                    if (t.kind == TriggerKind.WEEKLY) put("DayOfWeek", WEEK[t.day])
+                    if (t.kind == TriggerKind.INTERVAL) put("IntervalTicks", (t.everyMinutes * 60_000L).msToTicks())
+                    t.longestMs?.let { put("MaxRuntimeTicks", it.msToTicks()) }
+                })
+            }
+        })
+    }
 
     suspend fun startTask(id: String) {
         post("ScheduledTasks", "Running", id)
@@ -715,3 +744,6 @@ private fun JsonElement.strings(): List<String> = (this as? JsonArray).orEmpty()
 private fun String?.json(): JsonElement = this?.takeIf { it.isNotBlank() }?.let(::JsonPrimitive) ?: JsonNull
 private fun JsonArray?.orEmpty(): List<JsonElement> = this ?: emptyList()
 private fun JsonObject?.orEmpty(): Map<String, JsonElement> = this ?: emptyMap()
+
+/** Jellyfin's days of the week, 0 = Sunday. */
+private val WEEK = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")

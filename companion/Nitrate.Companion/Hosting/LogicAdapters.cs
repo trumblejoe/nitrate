@@ -46,12 +46,12 @@ namespace Nitrate.Companion.Hosting
         /// <summary>Gets the description shown before a logic runs.</summary>
         protected abstract string FallbackDescription { get; }
 
-        /// <summary>Gets the time of day the task runs by default.</summary>
-        protected abstract TimeSpan DefaultTime { get; }
+        /// <summary>Gets the time of day the task runs by default; null for one that never runs until somebody schedules it.</summary>
+        protected abstract TimeSpan? DefaultTime { get; }
 
         /// <inheritdoc />
         public IEnumerable<TaskTriggerInfo> GetDefaultTriggers() =>
-            Current()?.GetDefaultTriggers().ToList() ?? [new TaskTriggerInfo { Type = TaskTriggerInfoType.DailyTrigger, TimeOfDayTicks = DefaultTime.Ticks }];
+            Current()?.GetDefaultTriggers().ToList() ?? (DefaultTime is { } time ? [new TaskTriggerInfo { Type = TaskTriggerInfoType.DailyTrigger, TimeOfDayTicks = time.Ticks }] : []);
 
         /// <inheritdoc />
         public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
@@ -200,7 +200,7 @@ namespace Nitrate.Companion.Credits
         protected override string FallbackDescription => "Reads the end of films and episodes so every app can skip the final credits, and Nitrate can skip to scenes during and after them.";
 
         /// <inheritdoc />
-        protected override TimeSpan DefaultTime => TimeSpan.FromHours(4);
+        protected override TimeSpan? DefaultTime => TimeSpan.FromHours(4);
     }
 }
 
@@ -219,7 +219,7 @@ namespace Nitrate.Companion.Intros
         protected override string FallbackDescription => "Compares the opening minutes of each season's episodes and marks the intro they share, so Skip Intro works in every app.";
 
         /// <inheritdoc />
-        protected override TimeSpan DefaultTime => TimeSpan.FromHours(1.5);
+        protected override TimeSpan? DefaultTime => TimeSpan.FromHours(1.5);
     }
 }
 
@@ -238,7 +238,7 @@ namespace Nitrate.Companion.Recommendations
         protected override string FallbackDescription => "Prepares each person's \"Because you watched\" rows overnight from the server's database (no media files are read), so Nitrate's Home does not have to request them when it opens.";
 
         /// <inheritdoc />
-        protected override TimeSpan DefaultTime => TimeSpan.FromHours(2);
+        protected override TimeSpan? DefaultTime => TimeSpan.FromHours(2);
     }
 }
 
@@ -257,7 +257,7 @@ namespace Nitrate.Companion.Lines
         protected override string FallbackDescription => "Reads the subtitles of films and episodes so Nitrate can search what people say and identify each subtitle track's kind (full, signs and songs, hearing-impaired) from its content.";
 
         /// <inheritdoc />
-        protected override TimeSpan DefaultTime => TimeSpan.FromHours(3);
+        protected override TimeSpan? DefaultTime => TimeSpan.FromHours(3);
     }
 }
 
@@ -276,7 +276,7 @@ namespace Nitrate.Companion.Timing
         protected override string FallbackDescription => "Checks how each film and episode was made for problems that put audio and picture out of step (an offset at the start, gaps, faulty timestamps, a changing frame rate) or prevent players from skipping through it (no index), and lists them in Nitrate's Library health. It also measures the peak bitrate of large files for the apps' network check.";
 
         /// <inheritdoc />
-        protected override TimeSpan DefaultTime => TimeSpan.FromHours(4.5);
+        protected override TimeSpan? DefaultTime => TimeSpan.FromHours(4.5);
     }
 }
 
@@ -295,6 +295,41 @@ namespace Nitrate.Companion.SmartCollections
         protected override string FallbackDescription => "Keeps the Nitrate Companion's rule-based collections up to date.";
 
         /// <inheritdoc />
-        protected override TimeSpan DefaultTime => TimeSpan.FromHours(5);
+        protected override TimeSpan? DefaultTime => TimeSpan.FromHours(5);
+    }
+}
+
+namespace Nitrate.Companion.Unwanted
+{
+    /// <summary>"Check for unwanted tracks" (logic: <c>TrackCheckJob</c>).</summary>
+    public sealed class UnwantedTrackChecker(Hosting.LogicHost host) : Hosting.LogicTask(host)
+    {
+        /// <inheritdoc />
+        public override string Key => "NitrateCheckUnwantedTracks";
+
+        /// <inheritdoc />
+        protected override string FallbackName => "Check for unwanted tracks";
+
+        /// <inheritdoc />
+        protected override string FallbackDescription => "Lists the audio and subtitle tracks that \"Remove unwanted tracks\" would remove from the libraries chosen. It does not change any files.";
+
+        /// <inheritdoc />
+        protected override TimeSpan? DefaultTime => null;
+    }
+
+    /// <summary>"Remove unwanted tracks" (logic: <c>TrackRemoveJob</c>).</summary>
+    public sealed class UnwantedTrackRemover(Hosting.LogicHost host) : Hosting.LogicTask(host)
+    {
+        /// <inheritdoc />
+        public override string Key => "NitrateRemoveUnwantedTracks";
+
+        /// <inheritdoc />
+        protected override string FallbackName => "Remove unwanted tracks";
+
+        /// <inheritdoc />
+        protected override string FallbackDescription => "Permanently changes your video files: removes the audio and subtitle tracks that the last check listed. It does nothing unless \"Allow Nitrate to modify media files\" is on.";
+
+        /// <inheritdoc />
+        protected override TimeSpan? DefaultTime => null;
     }
 }

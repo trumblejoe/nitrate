@@ -471,11 +471,28 @@ class FakeServer : MediaServer {
     )
     override suspend fun remoteImages(itemId: String, type: dev.nitrate.core.admin.ImageType, provider: String?, allLanguages: Boolean) =
         listOf("m1", "m2", "m3", "m4", "series-1").mapNotNull { k -> art("$k-poster")?.let { dev.nitrate.core.admin.RemoteImage(it, it, "TheMovieDb", 1000, 1500, "en", 7.2) } }
-    override suspend fun tasks() = listOf(
+    var serverTasks = listOf(
         dev.nitrate.core.admin.ServerTask("t1", "Scan media library", "Library", "Scans your libraries for new files", dev.nitrate.core.admin.TaskState.RUNNING, 42.0, "Completed", null, "2026-11-11T08:00:00Z"),
         dev.nitrate.core.admin.ServerTask("t2", "Generate trickplay images", "Library", "Creates scrubbing thumbnails", dev.nitrate.core.admin.TaskState.IDLE, null, "Failed", "ffmpeg exited with code 1", "2026-11-10T03:00:00Z"),
         dev.nitrate.core.admin.ServerTask("t3", "Clean cache directory", "Maintenance", null, dev.nitrate.core.admin.TaskState.IDLE, null, "Completed", null, "2026-11-11T02:00:00Z"),
+        dev.nitrate.core.admin.ServerTask("t4", "Check for unwanted tracks", "Nitrate Companion", "Lists the audio and subtitle tracks that \"Remove unwanted tracks\" would remove from the libraries chosen. It does not change any files.", dev.nitrate.core.admin.TaskState.IDLE, null, "Completed", null, "2026-11-11T02:00:00Z",
+            dev.nitrate.core.admin.TrackTasks.CHECK, listOf(dev.nitrate.core.admin.TaskTrigger(dev.nitrate.core.admin.TriggerKind.DAILY, 2 * 60 + 40))),
+        dev.nitrate.core.admin.ServerTask("t5", "Remove unwanted tracks", "Nitrate Companion", "Permanently changes your video files: removes the audio and subtitle tracks that the last check listed. It does nothing unless \"Allow Nitrate to modify media files\" is on.", dev.nitrate.core.admin.TaskState.IDLE, null, null, null, null, dev.nitrate.core.admin.TrackTasks.REMOVE),
     )
+    override suspend fun tasks() = serverTasks
+    override suspend fun setTaskTriggers(taskId: String, triggers: List<dev.nitrate.core.admin.TaskTrigger>) {
+        serverTasks = serverTasks.map { if (it.id == taskId) it.copy(triggers = triggers) else it }
+    }
+    /** Tasks started, by id; the two for unwanted tracks finish at once. */
+    val tasksStarted = mutableListOf<String>()
+    override suspend fun startTask(taskId: String) {
+        tasksStarted += taskId
+        when (serverTasks.first { it.id == taskId }.key) {
+            dev.nitrate.core.admin.TrackTasks.CHECK -> checkUnwanted()
+            dev.nitrate.core.admin.TrackTasks.REMOVE -> if (unwantedTasks.allowed) removeUnwanted()
+        }
+        serverTasks = serverTasks.map { if (it.id == taskId) it.copy(lastResult = "Completed", lastRunEnded = "2026-11-12T09:30:00Z") else it }
+    }
     override suspend fun activity(limit: Int) = listOf(
         dev.nitrate.core.admin.ActivityEntry(3, "Joe is playing Nitrate on Living room TV", null, "VideoPlayback", "2026-11-11T20:14:00Z", "Information"),
         dev.nitrate.core.admin.ActivityEntry(2, "Sam successfully authenticated", null, "AuthenticationSucceeded", "2026-11-11T19:02:00Z", "Information"),
@@ -937,30 +954,32 @@ class FakeServer : MediaServer {
         )
     }
     override suspend fun previewUnwantedTracks(itemId: String) = if (itemId.startsWith("season")) unwantedPlans().filter { it.season != null }.flatMap { p -> (1..3).map { p.copy(itemId = "e$it", episode = it) } } else unwantedPlans().take(1).map { it.copy(itemId = itemId) }
-    override suspend fun startTrackDryRun(libraryId: String, newest: Int?): dev.nitrate.core.admin.TrackDryRun {
-        val run = dev.nitrate.core.admin.TrackDryRun(parentId = libraryId, newest = newest, startedAt = 1, total = 40, done = 40, counts = dev.nitrate.core.admin.DryRunCounts(1, 37, 1, 1, 0, 4, 960_000_000, 2), files = unwantedPlans())
-        unwantedRun = run
-        return run.copy(running = true, done = 12, files = emptyList())
+    var unwantedTasks = dev.nitrate.core.admin.TrackTasks(newest = 25)
+    override suspend fun trackTasks() = unwantedTasks
+    override suspend fun saveTrackTasks(tasks: dev.nitrate.core.admin.TrackTasks) {
+        if (tasks.copy(allowed = unwantedTasks.allowed) != unwantedTasks) unwantedRun = unwantedRun?.copy(rulesChanged = true)
+        unwantedTasks = tasks
+    }
+    /** The check task has run, and finished at once. */
+    fun checkUnwanted() {
+        unwantedRun = dev.nitrate.core.admin.TrackDryRun(startedAt = 1, total = 40, done = 40, counts = dev.nitrate.core.admin.DryRunCounts(1, 37, 1, 1, 0, 4, 960_000_000, 2), files = unwantedPlans())
     }
     override suspend fun trackDryRun(state: dev.nitrate.core.admin.PlanState?, start: Int, limit: Int) =
         unwantedRun?.let { r -> r.copy(files = r.files.filter { state == null || it.planState == state }.drop(start).take(limit)) }
-    /** Files that had tracks removed, and what [removeTracks] was asked (null item: all of them). */
+    /** Files that had tracks removed. */
     var unwantedRemovals = dev.nitrate.core.admin.TrackRemovals()
-    val tracksRemoved = mutableListOf<Pair<Long, String?>>()
     override suspend fun trackRemovals() = unwantedRemovals
-    override suspend fun removeTracks(startedAt: Long, itemId: String?): dev.nitrate.core.admin.TrackRemovals {
-        tracksRemoved += startedAt to itemId
+    /** The removal task has run, and finished at once. */
+    fun removeUnwanted() {
         val plan = unwantedPlans().first()
         val left = dev.nitrate.core.admin.LeftAlone("m4", "Persistence", 2020, note = dev.nitrate.core.companion.SaidDto("unwanted_playing"))
         unwantedRemovals = dev.nitrate.core.admin.TrackRemovals(
             dev.nitrate.core.admin.RemovalRun(total = 2, done = 2, changed = 1, left = listOf(left), test = "passed"),
-            changed = listOf(dev.nitrate.core.admin.TrackRemoval("r1", plan.itemId, plan.name, plan.year, by = "joe", tracks = plan.tracks.filter { it.remove }.map { it.track }, freedBytes = 480_000_000, keptUntil = System.currentTimeMillis() + 2 * 86_400_000L, state = "kept")),
-            keptBytes = 482_000_000,
+            changed = listOf(dev.nitrate.core.admin.TrackRemoval("r1", plan.itemId, plan.name, plan.year, tracks = plan.tracks.filter { it.remove }.map { it.track }, freedBytes = 480_000_000, keptUntil = System.currentTimeMillis() + 2 * 86_400_000L, state = "kept")),
+            space = unwantedRemovals.space, keptBytes = 482_000_000,
         )
         unwantedRun = unwantedRun?.let { r -> r.copy(counts = r.counts.copy(change = 0, nothing = r.counts.nothing + 1, tracks = 2, freedBytes = 480_000_000, unknownSizes = 1), files = r.files.filter { it.state != "change" }) }
-        return unwantedRemovals.copy(run = dev.nitrate.core.admin.RemovalRun(running = true, total = 2, percent = 40))
     }
-    override suspend fun stopRemovingTracks() { unwantedRemovals = unwantedRemovals.copy(run = unwantedRemovals.run?.copy(running = false, stopped = true)) }
     override suspend fun undoTrackRemoval(id: String): dev.nitrate.core.admin.TrackRemovals {
         unwantedRemovals = unwantedRemovals.copy(changed = unwantedRemovals.changed.map { if (it.id == id) it.copy(state = "undone") else it }, keptBytes = 0)
         return unwantedRemovals
@@ -973,7 +992,6 @@ class FakeServer : MediaServer {
         unwantedRemovals = unwantedRemovals.copy(changed = unwantedRemovals.changed.map { it.copy(state = "deleted") }, keptBytes = 0)
         return unwantedRemovals
     }
-    override suspend fun stopTrackDryRun() { unwantedRun = unwantedRun?.copy(running = false, stopped = true) }
 
     /** Titles deleted by [deleteForSpace], and why it refuses (null: it doesn't). */
     val deletedForSpace = mutableListOf<String>()

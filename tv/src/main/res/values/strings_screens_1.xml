@@ -1024,7 +1024,6 @@
     <string name="admin_task_stopping">Stopping</string>
     <string name="admin_task_last_run">Last run: %1$s</string>
     <string name="admin_task_never_run">Never run</string>
-    <string name="admin_task_run">Run</string>
     <string name="admin_someone">Someone</string>
     <string name="admin_session_paused">Paused: %1$s</string>
     <string name="admin_session_playing">Playing: %1$s</string>
