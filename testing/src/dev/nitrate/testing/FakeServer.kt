@@ -629,6 +629,11 @@ class FakeServer : MediaServer {
         outgoing = listOf(dev.nitrate.core.partners.OutgoingRequest("rq2", "kim", "series-1", "The Night Reel", null, 0)),
     )
     override suspend fun partners() = partnerInfo
+    /** Asked of the group: waiting for the others' votes. */
+    override suspend fun proposeSchedule(groupId: String, schedule: dev.nitrate.core.partners.GroupSchedule) {
+        val asked = dev.nitrate.core.partners.ScheduleChange("change-1", "You", schedule, yes = listOf("You"), no = emptyList(), voted = true, atMs = 0)
+        partnerInfo = partnerInfo.copy(groups = partnerInfo.groups.map { if (it.id.substringBefore('~') == groupId.substringBefore('~')) it.copy(pending = asked) else it })
+    }
 
     /** Invites sent ("waiting", as the server always says). */
     val asked = mutableListOf<dev.nitrate.core.partners.OutgoingRequest>()

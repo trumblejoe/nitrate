@@ -36,7 +36,7 @@ import dev.nitrate.core.effects.Day
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.partners.GroupSchedule
 import dev.nitrate.core.partners.GroupTitle
-import dev.nitrate.core.partners.WatchGroup
+import dev.nitrate.tv.ui.partners.ScheduleChangeDialog
 import dev.nitrate.core.playlists.BroadcastPace
 import dev.nitrate.core.playlists.BroadcastSchedule
 import dev.nitrate.core.playlists.BroadcastWords
@@ -107,21 +107,20 @@ internal fun StartYear(container: AppContainer, titleId: String, year: Int, onYe
 
 /**
  * A playlist's Schedule: only at one's own pace, or on its broadcast schedule from a year chosen here as well,
- * for the user ([group] null; [onChanged] as they start or stop it) or as a proposal to the group whose page it
- * is. The playlist itself stays as it is.
+ * for the user ([onChanged] as they start or stop it); a group's is its own ([ScheduleChangeDialog]). The
+ * playlist itself stays as it is.
  */
 @Composable
-internal fun PlaylistScheduleDialog(container: AppContainer, playlist: MediaItem, group: WatchGroup?, onChanged: (following: Boolean) -> Unit = {}, onDismiss: () -> Unit) {
+internal fun PlaylistScheduleDialog(container: AppContainer, playlist: MediaItem, onChanged: (following: Boolean) -> Unit = {}, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val now = container.playlists.followedFrom(playlist.id, group)
+    val now = container.playlists.followedFrom(playlist.id)
     // Something watched at the own pace: starting the schedule can take it over, or begin fresh.
-    val started by produceState(false) { value = if (group != null) playlist.id in container.startedInGroup(group) else container.playlists.canCarryOver(playlist.id) }
+    val started by produceState(false) { value = container.playlists.canCarryOver(playlist.id) }
     var carry by remember { mutableStateOf(false) }
     var follow by remember { mutableStateOf(now != null) }
     var year by remember { mutableIntStateOf(now ?: Day.fromEpochDay(container.playlists.today()).year) }
     var suits by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var asked by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
     fun save() {
@@ -129,34 +128,22 @@ internal fun PlaylistScheduleDialog(container: AppContainer, playlist: MediaItem
         busy = true
         scope.launch {
             val to = year.takeIf { follow }
-            if (group == null) runCatching { container.playlists.follow(playlist.id, to, carry && started) }
+            runCatching { container.playlists.follow(playlist.id, to, carry && started) }
                 .onSuccess { if (to != now) onChanged(to != null); onDismiss() }.onFailure { error = it.said() ?: words("action_did_not_work").string() }
-            else {
-                error = container.proposeSchedule(group.id, (group.schedule ?: GroupSchedule()).broadcasting(playlist.id, to, carried = carry && started && now == null))
-                // With no one else to ask it has changed already.
-                if (error == null) { if (container.partners.value?.wholeGroup(group.id)?.schedule?.broadcasts?.get(playlist.id) == to) onDismiss() else asked = true }
-            }
             busy = false
         }
     }
     TvDialog(onDismiss, width = 700) {
         Text(BroadcastWords.title.text(), style = MaterialTheme.typography.headlineSmall)
-        if (asked) {
-            val done = remember { FocusRequester() }
-            Text(BroadcastWords.asked.text())
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(done)) { Text(androidx.compose.ui.res.stringResource(dev.nitrate.tv.R.string.close)) }
-            TakeFocus(done)
-        } else {
-            FilterChip(!follow, { follow = false }, if (now == null) Modifier.focusRequester(first) else Modifier) { Text(BroadcastWords.ownPace.text()) }
-            FilterChip(follow, { follow = true }, if (now == null) Modifier else Modifier.focusRequester(first)) { Text(BroadcastWords.follow.text()) }
-            Text((if (follow) BroadcastWords.about else if (now != null && started) BroadcastWords.stopNote else if (group != null) BroadcastWords.groupPaceNote else BroadcastWords.ownPaceNote).text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (follow) StartYear(container, playlist.id, year, { year = it }, { suits = it }, fresh = now == null)
-            if (follow && now == null && started) FreshOrCarried(carry) { carry = it }
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            // Kept focusable while it can't be pressed, so focus never falls out of the dialog.
-            Button(onClick = ::save) { Text((if (group != null) BroadcastWords.askGroup else BroadcastWords.save).text()) }
-            TakeFocus(first)
-        }
+        FilterChip(!follow, { follow = false }, if (now == null) Modifier.focusRequester(first) else Modifier) { Text(BroadcastWords.ownPace.text()) }
+        FilterChip(follow, { follow = true }, if (now == null) Modifier else Modifier.focusRequester(first)) { Text(BroadcastWords.follow.text()) }
+        Text((if (follow) BroadcastWords.about else if (now != null && started) BroadcastWords.stopNote else BroadcastWords.ownPaceNote).text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (follow) StartYear(container, playlist.id, year, { year = it }, { suits = it }, fresh = now == null)
+        if (follow && now == null && started) FreshOrCarried(carry) { carry = it }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        // Kept focusable while it can't be pressed, so focus never falls out of the dialog.
+        Button(onClick = ::save) { Text(BroadcastWords.save.text()) }
+        TakeFocus(first)
     }
 }
 

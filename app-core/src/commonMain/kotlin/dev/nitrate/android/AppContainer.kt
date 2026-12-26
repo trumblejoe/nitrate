@@ -984,6 +984,9 @@ class AppContainer(
         return r.exceptionOrNull()?.let { it.said() ?: words("action_did_not_work").string() }
     }
 
+    /** After [proposeSchedule]: whether the group still has to agree (with no one else to ask, it has changed already). */
+    fun askedGroup(groupId: String): Boolean = partners.value?.wholeGroup(groupId)?.pending != null
+
     /**
      * What to start watching with someone (shows, films, playlists, collections): what was watched
      * lately, or anything in the library matching [query].

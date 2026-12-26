@@ -49,7 +49,6 @@ object BroadcastWords {
     /** The choice of a playlist's pace: the user's (or group's) own, or its broadcast schedule. */
     val ownPace = words("broadcast_own_pace")
     val ownPaceNote = words("broadcast_own_pace_note")
-    val groupPaceNote = words("broadcast_group_pace_note")
     val follow = words("broadcast_follow")
     val change = words("broadcast_change")
 
@@ -65,7 +64,6 @@ object BroadcastWords {
     val stopNote = words("broadcast_stop_note")
 
     /** A group's schedule is changed by vote, like the rest of it. */
-    val askGroup = words("broadcast_ask_group")
     val asked = words("broadcast_asked")
     val save = words("broadcast_save")
     val notSuited = words("broadcast_not_suited")

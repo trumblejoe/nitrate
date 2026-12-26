@@ -390,14 +390,24 @@ fun ScheduleChangeDialog(container: AppContainer, group: dev.nitrate.core.partne
     @Suppress("NAME_SHADOWING") val group = remember { container.partners.value?.wholeGroup(group.id) ?: group }
     var schedule by remember { mutableStateOf(group.schedule ?: dev.nitrate.core.partners.GroupSchedule()) }
     var error by remember { mutableStateOf<String?>(null) }
+    var asked by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
+    if (asked) {
+        TvDialog(onDismiss, width = 640) {
+            val done = remember { FocusRequester() }
+            Text(dev.nitrate.core.playlists.BroadcastWords.asked.text(), style = MaterialTheme.typography.titleMedium)
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(done)) { Text(stringResource(R.string.close)) }
+            TakeFocus(done)
+        }
+        return
+    }
     TvDialog(onDismiss, width = 900) {
         Text(stringResource(R.string.watch_partners_change_schedule, group.titleNames.text()), style = MaterialTheme.typography.headlineSmall)
         Text((group.schedule?.label?.text() ?: stringResource(R.string.watch_partners_binge)).let { now -> if (group.others.size == 1) stringResource(R.string.watch_partners_now_one_agrees, now, group.label.text()) else stringResource(R.string.watch_partners_now_most_agree, now) }, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SchedulePicker(schedule, lockable(container), group.titles.distinctBy { it.id }, remember(group) { container.startedInGroup(group) }) { schedule = it }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { scope.launch { val e = container.proposeSchedule(group.id, schedule); if (e != null) error = e else onDismiss() } }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.watch_partners_ask_group)) }
+            Button(onClick = { scope.launch { error = container.proposeSchedule(group.id, schedule); if (error == null) { if (container.askedGroup(group.id)) asked = true else onDismiss() } } }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.watch_partners_ask_group)) }
             OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.watch_partners_cancel)) }
         }
     }

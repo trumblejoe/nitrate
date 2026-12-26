@@ -276,14 +276,6 @@ fun PlaylistScreen(
         }
         wasReset = false
     }
-    // Whose watching the page shows, in one pill: Individual (while its broadcast schedule is followed, at one's own
-    // pace or on that) or one of the user's groups.
-    val viewingPill: @Composable () -> Unit = {
-        dev.nitrate.tv.ui.partners.ViewingPill(
-            pl, onSchedule = if (video && playlists?.followedFrom(id) != null) PlaylistRuns.isBroadcast(run) else null,
-            onScheduled = { chosenRun = if (it) PlaylistRuns.broadcast(id) else id },
-        )
-    }
     // Recommended and the breaks the Watch Order Playlists plugin puts in (core `PlaylistGuide`); one counting down stands in Continue's place.
     val pauses = reader.of(run, all.takeIf { video && entries != null }, group)
     val recommended = reader.recommended(id)
@@ -296,6 +288,16 @@ fun PlaylistScreen(
     val mayEdit by androidx.compose.runtime.produceState(tvContainer == null, id) { value = tvContainer?.mayEditPlaylist(id) != false }
     var comingShown by remember { mutableStateOf(false) }
     var scheduling by remember { mutableStateOf(false) }
+    val suits by androidx.compose.runtime.produceState(false, id, schedules && video) { value = schedules && video && playlists?.suited(listOf(id))?.isNotEmpty() == true }
+    // Whose watching the page shows, in one pill: Individual (while its broadcast schedule is followed, at one's own
+    // pace or on that) or one of the user's groups. Beside it, that way's schedule: the user's own only where the playlist has one to follow.
+    val viewingPill: @Composable () -> Unit = {
+        dev.nitrate.tv.ui.partners.ViewingPill(
+            pl, onSchedule = if (video && playlists?.followedFrom(id) != null) PlaylistRuns.isBroadcast(run) else null,
+            onScheduled = { chosenRun = if (it) PlaylistRuns.broadcast(id) else id },
+            onSetSchedule = if (video && schedules && (suits || playlists?.followedFrom(id) != null)) ({ scheduling = true }) else null,
+        )
+    }
     // Nothing due: when the next one is, in Continue's place, opening the coming weeks.
     val waits = pace != null && !pace.isDue
     val paceLine = pace?.line?.text()
@@ -509,8 +511,6 @@ fun PlaylistScreen(
         val first = remember { FocusRequester() }
         // Few and each its own job: watching first, then the playlist itself (what's in it and where it appears one step in).
         val choices = buildList<Pair<String, () -> Unit>> {
-            // At one's own pace, or on its broadcast schedule: the user's own choice, or the group's whose page this is.
-            if (video && schedules) add(dev.nitrate.core.playlists.BroadcastWords.title.text() to { scheduling = true })
             // Pictures from what was last watched here, before carrying on.
             if (onCatchUp != null && next != null && dev.nitrate.core.recap.CatchUps.lastWatched(all, next) != null) add(stringResource(R.string.catch_up) to { onCatchUp(sitting, next) })
             if (tucked && pace == null && list.isNotEmpty()) {
@@ -599,7 +599,9 @@ fun PlaylistScreen(
         onChange = if (schedules) ({ comingShown = false; scheduling = true }) else null,
         onDismiss = { comingShown = false },
     )
-    if (scheduling && tvContainer != null) PlaylistScheduleDialog(tvContainer, pl, group, onChanged = { following -> chosenRun = if (following) PlaylistRuns.broadcast(id) else id }) { scheduling = false }
+    // A group's is the group's to agree.
+    if (scheduling && tvContainer != null && group != null) dev.nitrate.tv.ui.partners.ScheduleChangeDialog(tvContainer, group) { scheduling = false }
+    else if (scheduling && tvContainer != null) PlaylistScheduleDialog(tvContainer, pl, onChanged = { following -> chosenRun = if (following) PlaylistRuns.broadcast(id) else id }) { scheduling = false }
     entryActions?.let { index ->
         val item = list.getOrNull(index)
         val entry = item?.playlistEntryId

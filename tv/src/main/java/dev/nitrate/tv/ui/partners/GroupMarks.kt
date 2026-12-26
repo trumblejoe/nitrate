@@ -102,34 +102,41 @@ fun ProvideGroupMarks(container: AppContainer, groupId: String?, onSwitch: ((Str
  * one; with several it lists Individual and each group. Shown only where the page can switch.
  * A playlist followed on its broadcast schedule ([onSchedule]: whether the page shows that; null: not
  * followed) has that among its choices ([onScheduled]), in a group or not.
+ *
+ * Beside it, Schedule sets the pace of what the pill shows: a group's (proposed to the group), or the
+ * user's own where the title has one to follow ([onSetSchedule], a playlist's page). Easy mode leaves
+ * a group's to its page.
  */
 @Composable
-fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier, onSchedule: Boolean? = null, onScheduled: (Boolean) -> Unit = {}) {
+fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier, onSchedule: Boolean? = null, onScheduled: (Boolean) -> Unit = {}, onSetSchedule: (() -> Unit)? = null) {
     val viewing = LocalViewing.current?.takeIf { it.switch != null }
-    if (viewing == null) {
-        val own = dev.nitrate.core.partners.Viewing.choices(emptyList(), scheduled = onSchedule != null)
-        dev.nitrate.core.partners.Viewing.current(own, null, onSchedule == true)?.let { now -> ViewingWays(own, now) { onScheduled(it.broadcast) } }
-        return
-    }
-    val info by viewing.container.partners.collectAsState()
-    val standings by viewing.container.groupStandings.collectAsState()
-    val groups = dev.nitrate.core.partners.Viewing.groupsOn(item, info, standings)
-    val current = groups.withId(viewing.groupId)
+    val info = viewing?.container?.partners?.collectAsState()?.value
+    val standings = viewing?.container?.groupStandings?.collectAsState()?.value.orEmpty()
+    val groups = if (viewing == null) emptyList() else dev.nitrate.core.partners.Viewing.groupsOn(item, info, standings)
+    val current = groups.withId(viewing?.groupId)
     val ways = dev.nitrate.core.partners.Viewing.choices(groups, scheduled = onSchedule != null)
-    val now = dev.nitrate.core.partners.Viewing.current(ways, current, onSchedule == true) ?: return
+    val now = dev.nitrate.core.partners.Viewing.current(ways, current, onSchedule == true)
+    val schedules = onSetSchedule != null || current != null && !dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.easyMode
+    if (now == null && !schedules) return
+    var scheduling by remember { mutableStateOf<WatchGroup?>(null) }
     // Wraps where it's narrow (the details looks' side panel).
     androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-        ViewingWays(ways, now) { way ->
+        if (now != null) ViewingWays(ways, now) { way ->
             if (way.group == null) onScheduled(way.broadcast)
-            if (way.group?.id != current?.id) viewing.switch?.invoke(way.group?.id)
+            if (way.group?.id != current?.id) viewing?.switch?.invoke(way.group?.id)
+        }
+        val padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+        if (schedules) dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { if (current != null) scheduling = current else onSetSchedule?.invoke() }, contentPadding = padding) {
+            androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.DateRange, null, Modifier.padding(end = 6.dp).size(18.dp))
+            Text(dev.nitrate.core.playlists.BroadcastWords.title.text())
         }
         // The page is the group's: its group page (titles, where everyone is, the conversation), on this title.
-        val open = viewing.openGroup
+        val open = viewing?.openGroup
         if (current != null && open != null) dev.nitrate.tv.ui.theme.OutlinedButton(
-            onClick = { open(current.id, dev.nitrate.core.partners.TogetherRow.titleOf(item, standings)) },
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            onClick = { open(current.id, dev.nitrate.core.partners.TogetherRow.titleOf(item, standings)) }, contentPadding = padding,
         ) { Text(stringResource(R.string.group_page_open_group)) }
     }
+    scheduling?.let { g -> viewing?.let { ScheduleChangeDialog(it.container, g) { scheduling = null } } }
 }
 
 /** Individual, or [current] of [groups] ([onPick]: a group's id, null for Individual). */

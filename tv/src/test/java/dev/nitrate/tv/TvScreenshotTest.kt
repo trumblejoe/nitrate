@@ -6900,6 +6900,13 @@ class TvScreenshotTest {
         check(shows("Will")) { "the pill says the page is the group's" }
         compose.onNode(androidx.compose.ui.test.hasText("Group page") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         check(opened.lastOrNull() == ("g1" to "series-1")) { "the group page opens on the show: $opened" }
+        compose.onNode(androidx.compose.ui.test.hasTextExactly("Schedule") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        settle(300); press("ok"); settle(800)
+        check(focusedHasText("Ask the group") && shows("Release schedule")) { "the group's schedule, from beside the pill: ${focusedNodes()}" }
+        press("ok"); settle(800)
+        check(shows("The group has been asked.") && focusedHasText("Close")) { "said so: ${focusedNodes()}" }
+        press("ok"); settle(500)
+        check(focusedHasText("Schedule")) { "back on its button: ${focusedNodes()}" }
     }) { c ->
         var viewing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>("g1") }
         dev.nitrate.tv.ui.partners.ProvideGroupMarks(c, viewing, onSwitch = { viewing = it }, onOpenGroup = { g, t -> opened += g to t }) {
@@ -7178,10 +7185,9 @@ class TvScreenshotTest {
         choose("Save"); settle(1_000)
         check(c.playlists.followedFrom("reel-all") == null && shows("Continue") && !shows("Next: ") && shows("1 of 10 watched")) { "their own pace, from where they were" }
     }
-    /** From a playlist's More: its dates from a year chosen, saved for the user alone. */
+    /** From Schedule on a playlist's page: its dates from a year chosen, saved for the user alone. */
     @Test fun scheduleFollowed() = schedulePage("follow", followed = false) { c ->
-        chooseIcon("More"); settle(600)
-        choose("Schedule"); settle(600)
+        chooseExactly("Schedule"); settle(600)
         check(focusedHasText("Watch at your own pace")) { "as it is now: ${focusedNodes()}" }
         choose("Follow the broadcast schedule"); settle(1_500)
         check(shows("March 8")) { "its dates" }
@@ -7199,8 +7205,7 @@ class TvScreenshotTest {
     }
     /** Starting it with something watched already: begun fresh unless that's carried over. */
     @Test fun scheduleCarriedOver() = schedulePage("carry", followed = false, own = "reel3") { c ->
-        chooseIcon("More"); settle(600)
-        choose("Schedule"); settle(600)
+        chooseExactly("Schedule"); settle(600)
         choose("Follow the broadcast schedule"); settle(1_500)
         check(shows("Begin fresh")) { "asked which" }
         choose("Carry over what has been watched"); settle(300)
@@ -7258,13 +7263,13 @@ class TvScreenshotTest {
         ) }
     }
     @Test fun playlistMoreShort() = playlistMore("") {
-        listOf("Schedule", "Play from the start", "Shuffle", "Where it appears", "Edit playlist", "Reset watched status").forEach { w -> check(shows(w)) { "has $w" } }
+        listOf("Play from the start", "Shuffle", "Where it appears", "Edit playlist", "Reset watched status").forEach { w -> check(shows(w)) { "has $w" } }
         listOf("Rename", "Pin to Home", "In story order", "Hide watched titles", "Carry on from").forEach { w -> check(!shows(w)) { "not $w" } }
-        check(focusedHasText("Schedule")) { "the first has focus: ${focusedNodes()}" }
+        check(focusedHasText("Play from the start")) { "the first has focus: ${focusedNodes()}" }
     }
     /** One the plugin keeps isn't a viewer's to change; one of their own is. */
     @Test fun playlistMoreForAViewer() = playlistMore("-viewer", dev.nitrate.testing.PlaylistsServer().asViewer()) {
-        check(shows("Schedule") && shows("Reset watched status") && !shows("Edit playlist")) { "no editing" }
+        check(shows("Reset watched status") && !shows("Edit playlist")) { "no editing" }
     }
     @Test fun playlistMoreForAViewersOwn() = playlistMore("-viewer-own", dev.nitrate.testing.PlaylistsServer().asViewer(), page = "rainy") {
         check(shows("Edit playlist") && !shows("Shuffle")) { "their own, whose Shuffle is on the page" }

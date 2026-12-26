@@ -35,7 +35,6 @@ import dev.nitrate.core.effects.Day
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.partners.GroupSchedule
 import dev.nitrate.core.partners.GroupTitle
-import dev.nitrate.core.partners.WatchGroup
 import dev.nitrate.core.playlists.BroadcastPace
 import dev.nitrate.core.playlists.BroadcastSchedule
 import dev.nitrate.core.playlists.BroadcastWords
@@ -108,47 +107,37 @@ internal fun StartYear(container: AppContainer, titleId: String, year: Int, onYe
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun PlaylistScheduleSheet(container: AppContainer, playlist: MediaItem, group: WatchGroup?, onChanged: (following: Boolean) -> Unit = {}, onDismiss: () -> Unit) {
+fun PlaylistScheduleSheet(container: AppContainer, playlist: MediaItem, onChanged: (following: Boolean) -> Unit = {}, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val now = container.playlists.followedFrom(playlist.id, group)
+    val now = container.playlists.followedFrom(playlist.id)
     // Something watched at the own pace: starting the schedule can take it over, or begin fresh.
-    val started by produceState(false) { value = if (group != null) playlist.id in container.startedInGroup(group) else container.playlists.canCarryOver(playlist.id) }
+    val started by produceState(false) { value = container.playlists.canCarryOver(playlist.id) }
     var carry by remember { mutableStateOf(false) }
     var follow by remember { mutableStateOf(now != null) }
     var year by remember { mutableIntStateOf(now ?: Day.fromEpochDay(container.playlists.today()).year) }
     var suits by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var asked by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     fun save() {
         if (busy || follow && !suits) return
         busy = true
         scope.launch {
             val to = year.takeIf { follow }
-            if (group == null) runCatching { container.playlists.follow(playlist.id, to, carry && started) }
+            runCatching { container.playlists.follow(playlist.id, to, carry && started) }
                 .onSuccess { if (to != now) onChanged(to != null); onDismiss() }.onFailure { error = it.said() ?: words("action_did_not_work").string() }
-            else {
-                error = container.proposeSchedule(group.id, (group.schedule ?: GroupSchedule()).broadcasting(playlist.id, to, carried = carry && started && now == null))
-                // With no one else to ask it has changed already.
-                if (error == null) { if (container.partners.value?.wholeGroup(group.id)?.schedule?.broadcasts?.get(playlist.id) == to) onDismiss() else asked = true }
-            }
             busy = false
         }
     }
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().fadingScroll().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(BroadcastWords.title.text(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            if (asked) {
-                Text(BroadcastWords.asked.text())
-                return@Column
-            }
             FilterChip(!follow, { follow = false }, label = { Text(BroadcastWords.ownPace.text()) })
             FilterChip(follow, { follow = true }, label = { Text(BroadcastWords.follow.text()) })
-            Text((if (follow) BroadcastWords.about else if (now != null && started) BroadcastWords.stopNote else if (group != null) BroadcastWords.groupPaceNote else BroadcastWords.ownPaceNote).text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text((if (follow) BroadcastWords.about else if (now != null && started) BroadcastWords.stopNote else BroadcastWords.ownPaceNote).text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (follow) StartYear(container, playlist.id, year, { year = it }, { suits = it }, fresh = now == null)
             if (follow && now == null && started) FreshOrCarried(carry) { carry = it }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            androidx.compose.material3.Button(onClick = ::save, enabled = !busy && (!follow || suits), modifier = Modifier.fillMaxWidth()) { Text((if (group != null) BroadcastWords.askGroup else BroadcastWords.save).text()) }
+            androidx.compose.material3.Button(onClick = ::save, enabled = !busy && (!follow || suits), modifier = Modifier.fillMaxWidth()) { Text(BroadcastWords.save.text()) }
         }
     }
 }

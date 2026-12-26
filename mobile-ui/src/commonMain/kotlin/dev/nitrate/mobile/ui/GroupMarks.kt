@@ -122,8 +122,11 @@ val LocalViewing = androidx.compose.runtime.staticCompositionLocalOf<Viewing?> {
 /**
  * The page's viewing pill, for a title in at least one of the user's groups: "✓ Individual ▾" or
  * the people mark and the group's name ("Will ▾"). A tap flips between Individual and the group when
- * there's one; with several it lists Individual and each group.
+ * there's one; with several it lists Individual and each group. Beside it, Schedule sets the pace of
+ * what the pill shows: a group's (proposed to the group), or the user's own where the title has one to
+ * follow ([onSetSchedule], a playlist's page). Easy mode leaves a group's to its page.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ViewingPill(
     actions: AppActions,
@@ -131,6 +134,7 @@ fun ViewingPill(
     /** A playlist followed on its broadcast schedule: whether the page shows that, among the pill's choices ([onScheduled]); null: not followed. */
     onSchedule: Boolean? = null,
     onScheduled: (Boolean) -> Unit = {},
+    onSetSchedule: (() -> Unit)? = null,
 ) {
     val viewing = LocalViewing.current
     val info by actions.container.partners.collectAsState()
@@ -138,18 +142,27 @@ fun ViewingPill(
     val groups = if (viewing == null) emptyList() else dev.nitrate.core.partners.Viewing.groupsOn(item, info, standings)
     val current = groups.withId(viewing?.groupId)
     val ways = dev.nitrate.core.partners.Viewing.choices(groups, scheduled = onSchedule != null)
-    val now = dev.nitrate.core.partners.Viewing.current(ways, current, onSchedule == true) ?: return
-    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-        ViewingWays(ways, now) { way ->
+    val now = dev.nitrate.core.partners.Viewing.current(ways, current, onSchedule == true)
+    val schedules = onSetSchedule != null || current != null && !LocalDisplayPrefs.current.easyMode
+    if (now == null && !schedules) return
+    var scheduling by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        if (now != null) ViewingWays(ways, now) { way ->
             if (way.group == null) onScheduled(way.broadcast)
             if (way.group?.id != current?.id) viewing?.switch?.invoke(way.group?.id)
         }
+        if (schedules) androidx.compose.material3.AssistChip(
+            onClick = { if (current != null) scheduling = current else onSetSchedule?.invoke() },
+            label = { Text(dev.nitrate.core.playlists.BroadcastWords.title.text()) },
+            leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.DateRange, null, Modifier.size(18.dp)) },
+        )
         // The page is the group's: its group page (titles, where everyone is, the conversation), on this title.
         if (current != null) androidx.compose.material3.AssistChip(
             onClick = { actions.nav.navigate(GroupRoute(current.id, dev.nitrate.core.partners.TogetherRow.titleOf(item, standings))) },
             label = { Text(stringResource(Res.string.viewing_group_page)) },
         )
     }
+    scheduling?.let { g -> ScheduleChangeDialog(actions, g) { scheduling = null } }
 }
 
 /** Individual, or [current] of [groups] ([onPick]: a group's id, null for Individual). */

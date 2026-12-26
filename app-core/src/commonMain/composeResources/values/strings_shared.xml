@@ -4046,15 +4046,13 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="broadcast_title">Schedule</string>
     <string name="broadcast_own_pace">Watch at your own pace</string>
     <string name="broadcast_own_pace_note">The next title is always ready, in the order of the playlist.</string>
-    <string name="broadcast_group_pace_note">The next part opens at the pace the group has chosen.</string>
     <string name="broadcast_change">Change the schedule</string>
     <string name="broadcast_run_own_pace">Your own pace</string>
     <string name="broadcast_run_schedule">Broadcast schedule</string>
     <string name="broadcast_begin_fresh">Begin fresh</string>
     <string name="broadcast_carry_over">Carry over what has been watched</string>
     <string name="broadcast_stop_note">This ends the broadcast schedule and its progress. What was watched at your own pace stays as it is.</string>
-    <string name="broadcast_ask_group">Propose to the group</string>
-    <string name="broadcast_asked">The group has been asked. The schedule changes once everyone agrees.</string>
+    <string name="broadcast_asked">The group has been asked. The schedule changes once most of the group agrees.</string>
     <string name="broadcast_save">Save</string>
     <string name="broadcast_not_suited">This is not in release order, or too few of its titles have release dates, so it has no broadcast schedule to follow.</string>
     <string name="broadcast_coming">Coming weeks</string>
