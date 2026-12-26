@@ -6701,6 +6701,24 @@ class TvScreenshotTest {
         check(kotlin.math.abs(focused.width - focused.height) <= 2) { "a square card; $focused" }
     }) { c -> dev.nitrate.tv.ui.partners.GroupSetupDialog(c) {} }
 
+    /** Watch groups on playlists: the list and the group's own page show the square pictures whole beside a show's poster. */
+    @Test fun watchGroupsPlaylists() = shoot("tv-watch-groups-playlists", server = dev.nitrate.testing.SquarePlaylistsServer(), setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }) { c ->
+        dev.nitrate.tv.ui.partners.WatchGroupsScreen(c, onOpenGroup = {}, onManage = {})
+    }
+
+    @Test fun groupPagePlaylists() = shoot("tv-group-page-playlists", server = dev.nitrate.testing.SquarePlaylistsServer(), setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }) { c ->
+        dev.nitrate.tv.ui.partners.GroupScreen(c, "g0", null, onPlay = {}) { _, _ -> }
+    }
+
+    /** A cover near a card's shape fills it; a square or wide one is shown whole. */
+    @Test fun coverScale() {
+        val card = androidx.compose.ui.geometry.Size(120f, 180f)
+        fun drawn(w: Float, h: Float) = dev.nitrate.showviews.look.CoverScale.computeScaleFactor(androidx.compose.ui.geometry.Size(w, h), card).let { w * it.scaleX to h * it.scaleY }
+        check(drawn(300f, 400f).let { (w, h) -> w >= 119.9f && h >= 179.9f }) { "a 3:4 poster fills" }
+        check(drawn(480f, 480f).let { (w, h) -> w <= 120.1f && h <= 120.1f }) { "a square is whole" }
+        check(drawn(1600f, 900f).let { (w, _) -> w <= 120.1f }) { "a wide one is whole" }
+    }
+
     /** Recently watched as a side panel over the picker: focus on its first poster, OK picks (the panel stays open). */
     @Test fun titlePickerRecent() = shoot("tv-title-picker-recent", setup = { c -> c.refreshCompanionForTests() }, act = {
         settleUntil("the libraries") { compose.onAllNodes(androidx.compose.ui.test.hasText("Movies")).fetchSemanticsNodes().isNotEmpty() }

@@ -159,7 +159,7 @@ fun GroupScreen(
                                     border = themedCardFrame(),
                                 ) {
                                     container.server.imageUrl(MediaItem(t.id, t.name, ItemKind.SERIES), ImageKind.PRIMARY, 360)?.let {
-                                        AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                        AsyncImage(it, null, contentScale = dev.nitrate.showviews.look.CoverScale, modifier = Modifier.fillMaxSize())
                                     }
                                 }
                                 // One title both ways has the same poster twice: said under them (the poster itself is read out by it).
@@ -524,7 +524,8 @@ fun WatchGroupsScreen(container: AppContainer, onOpenGroup: (groupId: String) ->
             if (info == null) stringResource(R.string.watch_partners_loading) else stringResource(R.string.watch_partners_none_yet),
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 58.dp),
         )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(28.dp), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 20.dp)) {
+        // The buttons below take their room first: long names never squash them.
+        LazyRow(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(28.dp), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 20.dp)) {
             items(groups, key = { it.id }) { g ->
                 val names = g.titleNames.text()
                 val people = g.label.text()
@@ -532,16 +533,16 @@ fun WatchGroupsScreen(container: AppContainer, onOpenGroup: (groupId: String) ->
                 Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Card(
                         onClick = { onOpenGroup(g.id) },
-                        modifier = Modifier.width(150.dp).height(225.dp).semantics { contentDescription = spoken }
+                        modifier = Modifier.width(120.dp).height(180.dp).semantics { contentDescription = spoken }
                             .then(if (g.id == groups.first().id) Modifier.focusRequester(first) else Modifier),
                         shape = CardDefaults.shape(MaterialTheme.shapes.medium),
                         border = themedCardFrame(),
                     ) {
                         (g.titles.firstOrNull()?.let { MediaItem(it.id, it.name, ItemKind.SERIES) } ?: MediaItem(g.seriesId, g.seriesName, ItemKind.SERIES))
                             .let { container.server.imageUrl(it, ImageKind.PRIMARY, 400) }
-                            ?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                            ?.let { AsyncImage(it, null, contentScale = dev.nitrate.showviews.look.CoverScale, modifier = Modifier.fillMaxSize()) }
                     }
-                    Text(names, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+                    Text(names, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
                     Avatars(g.others.map { it.name })
                     Text(stringResource(R.string.watch_partners_with_label, people), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }

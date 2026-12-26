@@ -127,5 +127,19 @@ class SquarePlaylistsServer(private val base: FakeServer = FakeServer()) : Media
     override suspend fun queryPage(query: dev.nitrate.core.pages.ItemQuery, startIndex: Int, limit: Int) =
         if (ItemKind.PLAYLIST in query.types) lists.drop(startIndex).take(limit) to lists.size else base.queryPage(query, startIndex, limit)
     override fun imageUrl(item: MediaItem, kind: ImageKind, maxHeight: Int) =
-        if (item.kind == ItemKind.PLAYLIST) base.imageUrl(item.copy(id = "square"), kind, maxHeight) else base.imageUrl(item, kind, maxHeight)
+        if (item.id.startsWith("square")) base.imageUrl(item.copy(id = "square"), kind, maxHeight) else base.imageUrl(item, kind, maxHeight)
+    override suspend fun getItem(itemId: String) = lists.firstOrNull { it.id == itemId } ?: base.getItem(itemId)
+    override suspend fun titleItems(titleId: String) = playlistItems(titleId)
+    override suspend fun playlistItems(playlistId: String) =
+        if (playlistId.startsWith("square")) listOf("m1", "m2").map { MediaItem(it, "Film $it", ItemKind.MOVIE, runtimeMs = 6_000_000) } else base.playlistItems(playlistId)
+
+    init {
+        // A group on two of them, beside the ones on a show.
+        base.companionFeatures += listOf("grouprecord", "groupwatch")
+        val will = listOf(dev.nitrate.core.writing.UserRef("will", "Will"))
+        val titles = lists.take(2).map { dev.nitrate.core.partners.GroupTitle(it.id, it.name) }
+        base.partnerInfo = base.partnerInfo.copy(
+            groups = listOf(dev.nitrate.core.partners.WatchGroup("g0", titles[0].id, titles[0].name, will, 0, ownRecord = emptySet(), titleList = titles)) + base.partnerInfo.groups,
+        )
+    }
 }

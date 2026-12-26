@@ -901,9 +901,7 @@ private fun PosterPick(container: AppContainer, item: MediaItem, square: Boolean
         ) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
                 val url = container.server.imageUrl(item, dev.nitrate.core.model.ImageKind.PRIMARY, 360)
-                // A playlist's picture comes in any shape, often with its name on it: shown whole.
-                val scale = if (item.kind == ItemKind.PLAYLIST) androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop
-                if (url != null) coil3.compose.AsyncImage(url, contentDescription = null, contentScale = scale, modifier = Modifier.fillMaxSize().spoilerBlur(item))
+                if (url != null) coil3.compose.AsyncImage(url, contentDescription = null, contentScale = dev.nitrate.showviews.look.CoverScale, modifier = Modifier.fillMaxSize().spoilerBlur(item))
                 else Text(item.name, Modifier.align(Alignment.Center).padding(6.dp), style = MaterialTheme.typography.labelMedium, maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 if (on) {
                     Box(Modifier.matchParentSize().border(3.dp, accent, MaterialTheme.shapes.medium))

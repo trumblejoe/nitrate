@@ -211,7 +211,7 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
                                 .clickable(onClickLabel = name) { openInGroup(actions, of.id, t.id) }.semantics { contentDescription = name },
                         ) {
                             actions.server.imageUrl(dev.nitrate.core.model.MediaItem(t.id, t.name, dev.nitrate.core.model.ItemKind.SERIES), ImageKind.PRIMARY, 320)?.let {
-                                AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                AsyncImage(it, null, contentScale = dev.nitrate.showviews.look.CoverScale, modifier = Modifier.fillMaxSize())
                             }
                         }
                         // One title both ways has the same poster twice: said under them (the poster itself is read out by it).
@@ -260,7 +260,12 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
 private fun GroupHero(actions: AppActions, group: WatchGroup, state: GroupPageState) {
     val title = state.title
     Box(Modifier.fillMaxWidth().height(300.dp)) {
-        title?.let { actions.server.imageUrl(it, ImageKind.BACKDROP, 1280) ?: actions.server.imageUrl(it, ImageKind.PRIMARY, 720) }?.let {
+        // A playlist's own picture often has its name on it, which would run into the words here: its next title's backdrop instead.
+        title?.let {
+            actions.server.imageUrl(it, ImageKind.BACKDROP, 1280)
+                ?: if (it.kind == dev.nitrate.core.model.ItemKind.PLAYLIST) (state.next ?: state.parts.firstOrNull())?.let { part -> actions.server.imageUrl(part, ImageKind.BACKDROP, 1280) }
+                else actions.server.imageUrl(it, ImageKind.PRIMARY, 720)
+        }?.let {
             AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(scrim(0.15f), scrim(0.6f), MaterialTheme.colorScheme.background))))
@@ -605,7 +610,7 @@ fun WatchGroupsScreen(actions: AppActions) {
                 Box(Modifier.width(72.dp).height(108.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant)) {
                     val first = g.titles.firstOrNull()?.let { dev.nitrate.core.model.MediaItem(it.id, it.name, dev.nitrate.core.model.ItemKind.SERIES) }
                         ?: dev.nitrate.core.model.MediaItem(g.seriesId, g.seriesName, dev.nitrate.core.model.ItemKind.SERIES)
-                    actions.server.imageUrl(first, ImageKind.PRIMARY, 240)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                    actions.server.imageUrl(first, ImageKind.PRIMARY, 240)?.let { AsyncImage(it, null, contentScale = dev.nitrate.showviews.look.CoverScale, modifier = Modifier.fillMaxSize()) }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(names, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)

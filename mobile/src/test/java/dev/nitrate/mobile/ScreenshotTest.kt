@@ -1114,6 +1114,11 @@ class ScreenshotTest {
         settleUntil("the playlists") { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Booth Saga Release Order", substring = true)).fetchSemanticsNodes().isNotEmpty() }
     }) { actions -> dev.nitrate.mobile.ui.GroupSetupPages(actions) {} }
 
+    /** Watch groups on playlists: the list and the group's own page show the square pictures whole beside a show's poster. */
+    @Test fun watchGroupsPlaylists() = shoot("phone-watch-groups-playlists", server = dev.nitrate.testing.SquarePlaylistsServer(), setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }) { dev.nitrate.mobile.ui.WatchGroupsScreen(it) }
+
+    @Test fun groupPagePlaylists() = shoot("phone-group-page-playlists", server = dev.nitrate.testing.SquarePlaylistsServer(), setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }) { dev.nitrate.mobile.ui.GroupScreen(it, "g0") }
+
     /** Recently watched as a sheet over the picker: posters, two picked, the sheet still open. */
     @Test fun titlePickerRecent() = shoot("phone-title-picker-recent", setup = { c -> c.refreshCompanionForTests() }, wholeScreen = true, act = {
         compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Recently watched")).performClick()
