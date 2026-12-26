@@ -271,7 +271,10 @@ private fun GroupHero(actions: AppActions, group: WatchGroup, state: GroupPageSt
             }
             Text(state.title?.name ?: group.titles.firstOrNull()?.name.orEmpty(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(groupLine(group, withNames = false), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            group.party?.let { p -> Text(p.line(dev.nitrate.android.nowMs()).text(), style = MaterialTheme.typography.bodyMedium, color = accentColor()) }
+            val info = actions.container.partners.collectAsState().value
+            val standings = actions.container.groupStandings.collectAsState().value
+            TogetherRow.sessionLine(group, info, dev.nitrate.android.nowMs())?.let { Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = accentColor()) }
+            state.next?.let { TogetherRow.releaseLine(it.copy(watchGroupId = group.id), info, standings) }?.let { Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             group.pending?.let { p -> Text(stringResource(Res.string.watch_partners_asks, p.fromName, p.proposed.label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             // Someone in the group can't open one of its titles here (library access, parental rating).
             (state.whole ?: group).titles.distinctBy { it.id }.mapNotNull { it.reachNote }.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }

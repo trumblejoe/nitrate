@@ -69,7 +69,7 @@ class WatchPartnersTest {
         val s = WatchPartners.standing(eps[1], k)!!
         assertEquals("Behind · Sam 1 ahead", s.short?.english())
         assertEquals("Behind", s.word)
-        assertTrue(s.catchUp)
+        assertFalse(s.bright)
     }
 
     @Test fun nobodyHasSeenItMeansWatchTogether() {
@@ -82,7 +82,6 @@ class WatchPartnersTest {
         val s = WatchPartners.standing(eps[0].copy(kind = ItemKind.SERIES, id = "bear"), k)!!
         assertEquals("Ahead · Kim 2 behind", s.short?.english())
         assertEquals("Kim is on S1 E1, 2 episodes behind you", s.long)
-        assertFalse(s.catchUp)
     }
 
     @Test fun inStep() {
@@ -233,7 +232,7 @@ class WatchPartnersTest {
         assertEquals("Between", s.word?.english())
         // Furthest ahead first, three shown, the rest counted.
         assertEquals("Kevin 2 ahead · Jane level · Lee 1 behind · and 1 more", s.partners)
-        assertTrue(s.catchUp)
+        assertFalse(s.bright)
     }
 
     // ---- Schedules ----
@@ -248,6 +247,33 @@ class WatchPartnersTest {
 
     private val weekly = GroupSchedule(GroupSchedule.WEEKLY, day = 4, hour = 19)
 
+    /** A live session planned is the bright label, a release alone the plain one; both: be there, with the release under it. */
+    @Test fun theLabelSaysWhetherToBeThere() {
+        val now = 1_800_000_000_000L // Friday 15 January 2027, 08:00 UTC.
+        val opens = WatchGroup("g1", "bear", "Bear", listOf(dev.nitrate.core.writing.UserRef("sam", "Sam")), 0, weekly, lockedFromId = "e1-3", opensAtMs = 1, opensDay = 4)
+        fun line(g: WatchGroup, mine: Set<String>, next: Int, sam: PartnerProgress = this.sam) =
+            TogetherRow.line(eps[next].copy(watchGroupId = "g1"), PartnersInfo(listOf(g), emptyList(), emptyList()), mapOf("bear" to keep(mine, sam)), now)!!
+        // Out: the newest part, to watch when you like. Further back it's catching up, and with nothing scheduled as ever.
+        val out = line(opens, setOf("e1-1"), 1)
+        assertEquals("New episode · Watch any time", out.word.english())
+        assertEquals("Watch any time · Sam 1 ahead", out.short.english())
+        assertEquals("Behind", line(opens, emptySet(), 0).word.english())
+        assertEquals("Behind", line(opens.copy(schedule = null, titleList = emptyList()), setOf("e1-1"), 1).word.english())
+        assertEquals("New episode · Watch together", line(opens.copy(schedule = weekly.copy(locked = true, together = true), titleList = opens.titles.map { it.copy(togetherFromId = "e1-2") }), setOf("e1-1"), 1).word.english())
+        // Live: when to be there, and the part coming out before it.
+        val party = WatchParty("g1", now + 12 * 3_600_000L, now + 12 * 3_600_000L)
+        val both = line(opens.copy(party = party), setOf("e1-1", "e1-2"), 2)
+        assertTrue(both.bright)
+        assertEquals("Watch live · Tonight 8:00 PM", both.word.english())
+        assertEquals("Episode out Thursday 7:00 PM · Sam level", both.partners.english())
+        assertEquals("Watch live", both.tag?.english())
+        assertEquals("Tonight 8:00 PM · Episode out Thursday 7:00 PM · Sam level", both.short.english())
+        // Its time gone by and nobody started it: the release again, saying so.
+        val missed = line(opens.copy(party = party.copy(startsAtMs = now - 60_000)), setOf("e1-1"), 1)
+        assertFalse(missed.bright)
+        assertTrue(missed.partners.english().startsWith("Live session was set for"))
+    }
+
     @Test fun aLockedNextEpisodeSaysWhenItOpens() {
         // The user's seen 1 and 2 like Sam; 3 is locked until Thursday 7pm.
         val k = keep(setOf("e1-1", "e1-2"), sam)
@@ -259,9 +285,11 @@ class WatchPartnersTest {
         assertFalse(group.locks("e1-2", k.order))
         // On the group's card it says when it opens; elsewhere too (in every group, Together on or off).
         val line = TogetherRow.line(eps[2].copy(watchGroupId = "g1"), info, standings)!!
-        assertEquals("Opens Thursday 7:00 PM", line.word?.english())
+        assertEquals("New episode · Thursday 7:00 PM", line.word?.english())
+        assertEquals("New episode", line.tag?.english())
+        assertFalse(line.bright)
         assertEquals("Sam level", line.partners)
-        assertEquals("Opens Thursday 7:00 PM", TogetherRow.line(eps[2], info, standings)!!.word)
+        assertEquals("New episode · Thursday 7:00 PM", TogetherRow.line(eps[2], info, standings)!!.word)
         assertEquals("Opens Thursday 7:00 PM", PartLock.of(eps[2], info, standings)!!.word)
         // Nothing is locked: watching it together now is offered; the schedule can be changed.
         val c = TogetherRow.choices(eps[2], info, standings, eps, canWatchNow = true, ownSpoilers = emptySet())

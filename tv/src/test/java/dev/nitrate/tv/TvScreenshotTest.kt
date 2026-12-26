@@ -6016,6 +6016,36 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.partners.SessionJoinDialog(prompt, onDismiss = {}, onChoose = {})
     }
 
+    /** Whether to be there: a live session planned is bright, an episode coming out (or out, to watch any time) plain. */
+    @Test fun togetherRowScheduled() {
+        // Will's group watches live tonight; Frank's only lets an episode out (and has the one before it out).
+        val now = System.currentTimeMillis()
+        fun ep(n: Int, group: String?) = dev.nitrate.core.model.MediaItem("s1e$n", "Episode $n", dev.nitrate.core.model.ItemKind.EPISODE,
+            seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = n, watchGroupId = group)
+        val weekly = dev.nitrate.core.partners.GroupSchedule(dev.nitrate.core.partners.GroupSchedule.WEEKLY, day = 4, hour = 19)
+        fun group(id: String, name: String, locked: String, party: dev.nitrate.core.partners.WatchParty? = null) = dev.nitrate.core.partners.WatchGroup(
+            id, "series-1", "The Night Reel", listOf(dev.nitrate.core.writing.UserRef("u-$id", name)), 0, weekly, lockedFromId = locked, opensAtMs = now + 1, opensDay = 4, party = party)
+        val info = dev.nitrate.core.partners.PartnersInfo(listOf(
+            group("g1", "Will", "s1e4", dev.nitrate.core.partners.WatchParty("g1", now + 3 * 86_400_000L, now + 3 * 86_400_000L)), group("g2", "Frank", "s1e3"), group("g3", "Jane", "s1e4"),
+        ), emptyList(), emptyList())
+        val eps = (1..6).map { ep(it, null) }
+        val seen = mapOf("g1" to 3, "g2" to 2, "g3" to 2)
+        val keep = dev.nitrate.core.partners.KeepUp.of("series-1", eps, info.groups.map { g -> dev.nitrate.core.partners.PartnerProgress(g.id, "u-${g.id}", g.others.first().name, (1..seen.getValue(g.id)).map { "s1e$it" }.toSet(), null, null) })
+            .copy(own = seen.mapValues { (_, n) -> (1..n).map { "s1e$it" }.toSet() })
+        val row = dev.nitrate.core.rows.MediaRow(dev.nitrate.core.partners.TogetherRow.KEY, dev.nitrate.core.partners.TogetherRow.TITLE, listOf(ep(4, "g1"), ep(3, "g2"), ep(3, "g3")), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE))
+        shoot("tv-together-scheduled", act = {
+            waitFor { shows("Watch live") }; press("down"); settle(1_000)
+            check(shows("Watch live · ") && shows("New episode") && shows("Thursday") && shows("Watch any time")) { "each says which it is" }
+            check(shows("Episode out Thursday")) { "the release under the live session" }
+        }) { c ->
+            androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.components.LocalPartnersInfo provides info, dev.nitrate.tv.ui.components.LocalGroupStandings provides mapOf("series-1" to keep)) {
+                dev.nitrate.tv.ui.partners.TogetherHost(c, true, onPlay = {}, onOpenShow = { _, _ -> }) {
+                    dev.nitrate.tv.ui.rows.RowsPage(listOf(row), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, startOnRows = true)
+                }
+            }
+        }
+    }
+
     /** Will's group is watching now: its card comes first in Watching together, says so, and OK asks before anything plays. */
     @Test fun togetherRowLive() {
         fun ep(n: Int, group: String?) = dev.nitrate.core.model.MediaItem("s1e$n", "Episode $n", dev.nitrate.core.model.ItemKind.EPISODE,

@@ -64,7 +64,7 @@ class ComingUpTest {
         fun at(show: String, clock: Clock?) = UpcomingEpisode(ep(show, 1, 1, monday + 3), true, clock)
         val party = WatchParty("g", thursday8, thursday8, offsetMinutes = -300)
         val of = ComingUp.days(listOf(at("Any time", null), at("Late", Clock(21, 30)), at("Early", Clock(9, 0))), listOf(group(party, GroupSchedule())), noon, monday).single().entries
-        assertEquals(listOf("9:00 AM · S1:E1", "Group Watch Session · 8:00 PM", "9:30 PM · S1:E1", "S1:E1"), of.map { it.detail().english() })
+        assertEquals(listOf("9:00 AM · S1:E1", "Watch live · 8:00 PM", "9:30 PM · S1:E1", "S1:E1"), of.map { it.detail().english() })
     }
 
     @Test fun airTimesAreReadHoweverTheyAreWritten() {
@@ -113,8 +113,8 @@ class ComingUpTest {
         val found = ComingUp.days(emptyList(), listOf(group(party, thursdays)), noon, monday).flatMap { it.entries }
         assertEquals(listOf(3L, 10L, 17L, 24L), found.map { it.day - monday })
         // The first keeps its delay and its part; the later ones are at the usual time.
-        assertEquals("Group Watch Session · 8:30 PM · S1:E4", found[0].detail().english())
-        assertEquals("Group Watch Session · 8:00 PM", found[1].detail().english())
+        assertEquals("Watch live · 8:30 PM · S1:E4", found[0].detail().english())
+        assertEquals("Watch live · 8:00 PM", found[1].detail().english())
         assertTrue(found[0].title.english().contains("Sam"))
     }
 
@@ -132,7 +132,7 @@ class ComingUpTest {
         val found = ComingUp.days(emptyList(), listOf(g), noon, monday).flatMap { it.entries }
         assertEquals(listOf("s"), found.map { (it as PartOpens).titleId })
         assertEquals(3L, found.single().day - monday)
-        assertEquals("Next part of Severance opens · 8:00 PM", found.single().detail().english())
+        assertEquals("New episode · 8:00 PM · Severance", found.single().detail().english())
     }
 
     @Test fun homesRowHasOneCardForEachShowAndDayAndNothingAlreadyHere() {

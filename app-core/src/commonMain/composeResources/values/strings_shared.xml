@@ -205,13 +205,19 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_every_saturday">Saturdays</string>
     <string name="partners_party_tonight_off">Tonight's Group Watch Session is off</string>
     <string name="partners_party_next_off">The next Group Watch Session is off</string>
-    <string name="partners_party_tonight_at">Tonight's Group Watch Session: %1$s</string>
-    <string name="partners_party_next_at">Next Group Watch Session: %1$s, %2$s</string>
-    <string name="partners_party_card_today">Session today %1$s</string>
-    <string name="partners_party_card_tonight">Session tonight %1$s</string>
-    <string name="partners_party_card_tomorrow">Session tomorrow %1$s</string>
-    <string name="partners_party_card_day">Session %1$s %2$s</string>
-    <string name="partners_party_card_past">Session was set for %1$s</string>
+    <!-- Whether to be there at a time ("Watch live") or watch when you like ("New episode"): the same words on cards, group pages, Coming up and reminders -->
+    <string name="partners_watch_live">Watch live</string>
+    <string name="partners_watch_live_today">Today %1$s</string>
+    <string name="partners_watch_live_tonight">Tonight %1$s</string>
+    <string name="partners_watch_live_tomorrow">Tomorrow %1$s</string>
+    <string name="partners_watch_live_day">%1$s %2$s</string>
+    <string name="partners_watch_live_past">Live session was set for %1$s</string>
+    <string name="partners_new_episode">New episode</string>
+    <string name="partners_new_release">New release</string>
+    <string name="partners_new_later">Later</string>
+    <string name="partners_watch_any_time">Watch any time</string>
+    <string name="partners_episode_out">Episode out %1$s</string>
+    <string name="partners_release_out">Out %1$s</string>
     <string name="partners_live_now">Live now</string>
     <string name="partners_live_starting">Starting</string>
     <plurals name="partners_live_watching">
@@ -230,7 +236,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_party_off_this_time">The Group Watch Session with %1$s is off this time. %2$s continues as the group's schedule says.</string>
     <string name="partners_party_moved">Group Watch Session moved</string>
     <string name="partners_party_moved_by">%1$s postponed it by %2$d min (now %3$s).</string>
-    <string name="partners_party_with">Group Watch Session with %1$s</string>
+    <string name="partners_party_with">Watch live with %1$s</string>
     <string name="partners_party_agree">%1$s. Agree?</string>
     <string name="partners_party_none_tonight">No Group Watch Session tonight</string>
     <string name="partners_party_tonight_off_with">Tonight's Group Watch Session with %1$s is off. %2$s continues as the group's schedule says.</string>
@@ -5208,9 +5214,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="other">%1$d episodes</item>
     </plurals>
     <string name="coming_here">In your library</string>
-    <string name="coming_session">Group Watch Session</string>
     <string name="coming_not_going">You are not attending</string>
-    <string name="coming_opens">Next part of %1$s opens</string>
     <string name="coming_group">Watch group with %1$s</string>
     <string name="coming_month">%1$s %2$d</string>
     <string name="month_1">January</string>

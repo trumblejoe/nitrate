@@ -341,8 +341,8 @@ object TogetherRow {
     /**
      * The line under a card: the start card's hint, an invite ("Sam invites you"), else where the
      * user stands in the shared show ([WatchPartners.standing]). A group's card begins with its next
-     * Group Watch Session, when that's within the week ([WatchParty.cardLine]). While one is going on
-     * the card says that instead ([liveLine]).
+     * Group Watch Session, when that's within the week ([WatchParty.liveAt]), or the part its schedule
+     * lets out ([release]). While a session is going on the card says that instead ([liveLine]).
      */
     fun line(
         item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>,
@@ -351,10 +351,62 @@ object TogetherRow {
         val stands = standingOf(item, info, standings)
         info?.liveOn(item.watchGroupId)?.let { return liveLine(it, item, stands) }
         val st = stands ?: return null
-        val session = sessionOn(item, info)?.cardLine(nowMs)
+        val party = sessionOn(item, info)
+        val missed = party?.missed(nowMs)
         val which = which(item, info, standings)
-        if (session == null && which == null) return st
-        return st.copy(short = listOfNotNull(session, st.short, which).joined(), partners = listOfNotNull(session, st.partners.takeIf { it != Words.NONE }, which).joined())
+        val release = release(item, info, standings)
+        val partners = st.partners.takeIf { it != Words.NONE }
+        fun scheduled(tag: Words, at: Words, bright: Boolean, vararg rest: Words?): Standing = listOfNotNull(*rest).let { under ->
+            Standing(
+                (listOf(at) + under).joined(), st.long, word = listOf(tag, at).joined(), partners = if (under.isEmpty()) Words.NONE else under.joined(),
+                bright = bright, tag = tag,
+            )
+        }
+        // The one to be there for comes first; a part that comes out before it is said under it.
+        party?.liveAt(nowMs)?.let { return scheduled(WatchParty.WATCH_LIVE, it, true, release?.out, partners, which) }
+        release?.let { return scheduled(it.name, it.at, false, missed, partners, which) }
+        if (missed == null && which == null) return st
+        return st.copy(short = listOfNotNull(missed, st.short, which).joined(), partners = listOfNotNull(missed, partners, which).joined())
+    }
+
+    /** A part a group's schedule lets out: what it's called ([name]), when to watch it ([at]) and, not out yet, "Episode out Thursday 7:00 PM" ([out]). */
+    private data class Release(val name: Words, val at: Words, val out: Words?) {
+        val label: Words get() = listOf(name, at).joined()
+    }
+
+    /**
+     * What [item]'s group's schedule says of it: "New episode · Thursday 7:00 PM" while it isn't out, then
+     * "New episode · Watch any time" ("Watch together" where the group plays it only together) until the
+     * user has watched it with the group. Only the newest part is new: further back it's catching up.
+     */
+    private fun release(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Release? {
+        val episode = item.isEpisode
+        val name = if (episode) words("partners_new_episode") else words("partners_new_release")
+        PartLock.of(item, info, standings)?.takeIf { !it.together }?.let { l ->
+            val at = l.opens ?: return Release(name, words("partners_new_later"), null)
+            return Release(name, at, if (episode) words("partners_episode_out", at) else words("partners_release_out", at))
+        }
+        val g = info?.group(item.watchGroupId ?: return null) ?: return null
+        val schedule = g.schedule?.takeIf { it.limits } ?: return null
+        val k = standings[titleOf(item, standings) ?: return null] ?: return null
+        val order = k.orderIn(g.id)
+        val at = order.indexOf(item.id)
+        if (at < 0 || item.id in k.mineIn(g.id)) return null
+        val held = g.titles.mapNotNull { t -> t.lockedFromId?.let { order.indexOf(it) }?.takeIf { it >= 0 } }.minOrNull() ?: return null
+        if (held - at !in 1..schedule.perRelease.coerceAtLeast(1)) return null
+        return Release(name, if (g.locked && g.needsTogether(item.id, order)) PartLock.WATCH_TOGETHER else words("partners_watch_any_time"), null)
+    }
+
+    /** A group's page: "New episode · Thursday 7:00 PM" for its next part ([item], as its card plays it); null with nothing scheduled. */
+    fun releaseLine(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Words? = release(item, info, standings)?.label
+
+    /** A group's page: "Live now", else its next live session ("Watch live · Tonight 8:15 PM · S1:E4"); null with none, or tonight's over. */
+    fun sessionLine(group: WatchGroup, info: PartnersInfo?, nowMs: Long): Words? {
+        info?.live?.firstOrNull { it.live && it.channelId == null && GroupIds.same(it.runId, group.id) }?.let { s ->
+            return listOfNotNull(if (s.startsTogether) words("partners_live_starting") else words("partners_live_now"), s.partLabel?.takeIf { it.isNotBlank() }?.let(Words::plain)).joined()
+        }
+        val p = group.party ?: return null
+        return if (p.started && nowMs >= p.startsAtMs) null else p.line(nowMs)
     }
 
     /**
@@ -374,7 +426,7 @@ object TogetherRow {
         val rest = listOfNotNull(who, part)
         return Standing(
             short = rest.ifEmpty { listOf(word) }.joined(), long = listOfNotNull(listOf(word).plus(rest).joined(), stands?.long).joined(words("words_space")),
-            catchUp = true, word = word, partners = if (rest.isEmpty()) Words.NONE else rest.joined(), live = true,
+            word = word, partners = if (rest.isEmpty()) Words.NONE else rest.joined(), bright = true, tag = word, live = true,
         )
     }
 
@@ -409,13 +461,13 @@ object TogetherRow {
     }
 
     private fun standingOf(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Standing? {
-        item.onSchedule?.takeIf { onSchedule(item) }?.let { return Standing(it.line, it.line, catchUp = false) }
+        item.onSchedule?.takeIf { onSchedule(item) }?.let { return Standing(it.line, it.line) }
         if (isStart(item)) return Standing(
-            words("partners_start_short"), words("partners_start_long"), catchUp = false, word = words("partners_start_word"), partners = words("partners_start_partners"),
+            words("partners_start_short"), words("partners_start_long"), word = words("partners_start_word"), partners = words("partners_start_partners"),
         )
         inviteFor(item, info)?.let { r ->
             val long = r.schedule?.takeIf { it.active }?.let { words("partners_invited_long_schedule", r.fromName, it.label) } ?: words("partners_invited_long", r.fromName)
-            return Standing(words("partners_invited_short", r.fromName), long, catchUp = false, word = words("partners_invited_word"), partners = words("partners_invited_by", r.fromName))
+            return Standing(words("partners_invited_short", r.fromName), long, word = words("partners_invited_word"), partners = words("partners_invited_by", r.fromName))
         }
         val title = titleOf(item, standings) ?: return null
         val k = standings[title] ?: return null
@@ -425,7 +477,7 @@ object TogetherRow {
         // Held back by the group's schedule, or not watched by a Together group yet: that, in place of the user's word.
         PartLock.of(item, info, standings)?.let { l ->
             val why = if (l.together) words("partners_lock_together", l.group.label) else words("partners_lock_schedule", l.word, l.group.schedule?.label ?: Words.NONE)
-            return Standing(listOf(l.word, st.partners).joined(), listOf(why, st.long).joined(words("words_space")), catchUp = false, word = l.word, partners = st.partners)
+            return Standing(listOf(l.word, st.partners).joined(), listOf(why, st.long).joined(words("words_space")), word = l.word, partners = st.partners)
         }
         // The standing is the whole title's: on one of its parts (a season's episodes on a details page)
         // it shows only on the part that's next with the group, else every episode read "Behind" alike.

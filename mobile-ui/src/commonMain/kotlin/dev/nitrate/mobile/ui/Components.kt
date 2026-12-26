@@ -87,15 +87,40 @@ fun MediaServer.cardImage(item: MediaItem, shape: CardShape, height: Int = CARD_
 /** Cards drawn in a row whose started titles say "In progress" (core `ContinueAndNext.marks`); false everywhere else. */
 val LocalInProgressLabels = androidx.compose.runtime.staticCompositionLocalOf { false }
 
-/** "Live now" ("Starting") on a group's card while its Group Watch Session is going on; "In progress" on a started title, in a row that labels them ([LocalInProgressLabels]); else nothing. */
+/** A group's card's label ([GroupTag]), or "In progress" on a started title, in a row that labels them ([LocalInProgressLabels]); else nothing. */
 @Composable
 internal fun InProgressLabel(item: MediaItem, modifier: Modifier = Modifier) {
-    val live = LocalPartnersInfo.current?.takeIf { it.liveOn(item.watchGroupId) != null }?.let { dev.nitrate.core.partners.TogetherRow.line(item, it, LocalGroupStandings.current)?.word }
-    if (live == null && (!LocalInProgressLabels.current || !dev.nitrate.core.rows.ContinueAndNext.started(item))) return
+    if (groupTag(item) != null) GroupTag(item, modifier) else StartedLabel(item, modifier)
+}
+
+@Composable
+private fun StartedLabel(item: MediaItem, modifier: Modifier = Modifier) {
+    if (!LocalInProgressLabels.current || !dev.nitrate.core.rows.ContinueAndNext.started(item)) return
     Text(
-        (live ?: dev.nitrate.core.rows.ContinueAndNext.IN_PROGRESS).text(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = contentOn(accentColor()), maxLines = 1, softWrap = false,
+        dev.nitrate.core.rows.ContinueAndNext.IN_PROGRESS.text(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = contentOn(accentColor()), maxLines = 1, softWrap = false,
         modifier = modifier.background(accentColor(), pillShape()).padding(horizontal = 7.dp, vertical = 2.dp),
     )
+}
+
+@Composable
+private fun groupTag(item: MediaItem): dev.nitrate.core.partners.Standing? =
+    if (item.watchGroupId == null) null else dev.nitrate.core.partners.TogetherRow.line(item, LocalPartnersInfo.current, LocalGroupStandings.current)?.takeIf { it.tag != null }
+
+/**
+ * On a group's card, what its schedule asks: bright with the people mark for a set time ("Watch live", "Live now"),
+ * plain for a part to watch when you like ("New episode"). When it is is in the line under the card.
+ */
+@Composable
+private fun GroupTag(item: MediaItem, modifier: Modifier = Modifier) {
+    val st = groupTag(item) ?: return
+    val ink = if (st.bright) contentOn(accentColor()) else Color.White
+    androidx.compose.foundation.layout.Row(
+        modifier.background(if (st.bright) accentColor() else scrim(0.75f), pillShape()).padding(horizontal = 7.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (st.bright) Icon(NitrateIcons.Group, null, tint = ink, modifier = Modifier.size(12.dp))
+        Text(st.tag!!.text(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = ink, maxLines = 1, softWrap = false)
+    }
 }
 
 /** An artwork card with watched tick and progress bar; [width] null fills the parent (grids). */
@@ -190,8 +215,10 @@ fun MediaCard(
                     Box(Modifier.fillMaxWidth(progress).height(4.dp).background(accentColor()))
                 }
             }
+            // At the foot, clear of the marks at the top right on a narrow poster.
+            GroupTag(item, Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 10.dp))
             Column(Modifier.align(Alignment.TopStart).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                InProgressLabel(item)
+                StartedLabel(item)
                 if (prefs.qualityBadges) {
                     // The most notable quality label, e.g. 4K or Dolby Vision.
                     item.badges.firstOrNull { it == "4K" || it == "Dolby Vision" || it.startsWith("HDR") }?.let {

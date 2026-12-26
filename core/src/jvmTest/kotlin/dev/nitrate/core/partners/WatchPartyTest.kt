@@ -60,8 +60,8 @@ class WatchPartyTest {
         assertEquals("8:15 PM", party.copy(startsAtMs = ms("2026-11-20T01:15:00Z"), offsetMinutes = -300).clock?.english())
         assertTrue(party.joinable(thursday8pm))
         assertFalse(party.joinable(ms("2026-11-19T18:00:00Z")))
-        assertEquals("Tonight's Group Watch Session: 8:15 PM · S1:E4", party.copy(partLabel = "S1:E4").line(ms("2026-11-19T18:00:00Z"))?.english())
-        assertEquals("Next Group Watch Session: Thursday, 8:15 PM", party.line(ms("2026-11-16T18:00:00Z"))?.english())
+        assertEquals("Watch live · Tonight 8:15 PM · S1:E4", party.copy(partLabel = "S1:E4").line(ms("2026-11-19T18:00:00Z"))?.english())
+        assertEquals("Watch live · Thursday 8:15 PM", party.line(ms("2026-11-16T18:00:00Z"))?.english())
         assertEquals("Tonight's Group Watch Session is off", party.copy(skipped = true).line(ms("2026-11-19T18:00:00Z"))?.english())
     }
 
@@ -92,7 +92,7 @@ class WatchPartyTest {
     fun promptsSayWhatTheyShould() {
         val p = WatchParty("g", thursday8pm, thursday8pm, partLabel = "S1:E4")
         val reminder = PartyPrompt.of(news(PartyNews.REMINDER, p))!!
-        assertEquals("Group Watch Session with Tommy & Suzy · 8:00 PM · S1:E4", reminder.text?.english())
+        assertEquals("Watch live with Tommy & Suzy · 8:00 PM · S1:E4", reminder.text?.english())
         assertEquals(listOf("Join", "+15 min", "+30 min", "+60 min", "Not tonight", "Cannot make it"), reminder.choices.map { it.label }?.english())
         assertEquals(listOf("Join", "Not tonight"), PartyPrompt.of(news(PartyNews.REMINDER, p), easy = true)!!.choices.map { it.label }?.english())
         // +15 used: not offered again.
@@ -129,16 +129,18 @@ class WatchPartyTest {
         val show = MediaItem("show", "Bear", ItemKind.SERIES)
         val choices = TogetherRow.choices(show, info, emptyMap(), emptyList(), canWatchNow = false, ownSpoilers = emptySet(), nowMs = ms("2026-11-19T18:00:00Z"))
         val c = choices.filterIsInstance<TogetherChoice.Party>().single()
-        assertEquals("Tonight's Group Watch Session: 8:15 PM · S1:E4 · Postpone… · Not tonight", c.label?.english())
+        assertEquals("Watch live · Tonight 8:15 PM · S1:E4 · Postpone… · Not tonight", c.label?.english())
     }
 
     /** Its time gone by and nobody started it: the card says when it was for, not "tonight"; started and over, nothing. */
     @Test
     fun aSessionWhoseTimeHasPassedSaysSo() {
         val p = WatchParty("g1", thursday8pm, thursday8pm + 15 * 60_000)
-        assertEquals("Session tonight 8:15 PM", p.cardLine(p.startsAtMs - 1)?.english())
-        assertEquals("Session was set for 8:15 PM", p.cardLine(p.startsAtMs + 60_000)?.english())
-        assertNull(p.copy(started = true).cardLine(p.startsAtMs + 60_000))
-        assertNull(p.cardLine(p.startsAtMs + 24 * 3_600_000L))
+        assertEquals("Tonight 8:15 PM", p.liveAt(p.startsAtMs - 1)?.english())
+        assertNull(p.missed(p.startsAtMs - 1))
+        assertNull(p.liveAt(p.startsAtMs + 60_000))
+        assertEquals("Live session was set for 8:15 PM", p.missed(p.startsAtMs + 60_000)?.english())
+        assertNull(p.copy(started = true).missed(p.startsAtMs + 60_000))
+        assertNull(p.missed(p.startsAtMs + 24 * 3_600_000L))
     }
 }

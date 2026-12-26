@@ -188,7 +188,7 @@ class GroupWatchSessionTest {
 
         val live = session(joined = false, members = listOf(tommy, suzy))
         val on = assertNotNull(line(info(live)))
-        assertTrue(on.live && on.catchUp)
+        assertTrue(on.live && on.bright)
         assertEquals("Live now", on.word.english())
         assertEquals("Suzy and Tommy are watching · S1:E4", on.partners.english())
         assertEquals("Suzy and Tommy are watching · S1:E4", on.short.english())

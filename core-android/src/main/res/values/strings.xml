@@ -19,7 +19,7 @@
     <string name="notify_vote_thanks">Thanks: the others will see your answer.</string>
     <string name="notify_did_not_work">That did not work.</string>
     <string name="notify_schedule_title">Watch group schedule</string>
-    <string name="notify_party_title">Group Watch Session</string>
+    <string name="notify_party_title">Watch live</string>
     <string name="download_notify_channel">Downloads</string>
     <string name="download_notify_downloading">Downloading</string>
     <plurals name="download_notify_queued">

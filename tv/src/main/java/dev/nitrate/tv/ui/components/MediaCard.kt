@@ -166,17 +166,25 @@ fun MediaCard(
                         Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 10.dp, end = 6.dp)
                             .background(dev.nitrate.tv.ui.theme.scrim(0.80f), MaterialTheme.shapes.small).padding(horizontal = 6.dp, vertical = 2.dp),
                     ) {
-                        Text(
-                            st.word.text(),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                            color = if (st.catchUp) androidx.tv.material3.MaterialTheme.colorScheme.onPrimary else Color.White,
-                            // Two lines on a narrow poster ("Next: Tue 12 Oct 2027").
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.background(if (st.catchUp) androidx.tv.material3.MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.shapes.small).padding(horizontal = 4.dp),
-                        )
-                        st.partners.text().takeIf { it.isNotEmpty() }?.let { partners -> Text(partners, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                        // Bright, with the people mark: the group watches at a set time (or now). Plain: watch when you like.
+                        val ink = if (st.bright) androidx.tv.material3.MaterialTheme.colorScheme.onPrimary else Color.White
+                        androidx.compose.foundation.layout.Row(
+                            Modifier.background(if (st.bright) androidx.tv.material3.MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.shapes.small).padding(horizontal = if (st.bright) 4.dp else 0.dp),
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (st.bright) androidx.tv.material3.Icon(dev.nitrate.tv.ui.partners.GroupIcon, null, tint = ink, modifier = Modifier.size(14.dp))
+                            Text(
+                                (st.tag ?: st.word).text(),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                color = ink,
+                                // Two lines on a narrow poster ("Next: Tue 12 Oct 2027").
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        // With a label of its own ("Watch live"), when it is comes first here.
+                        (if (st.tag != null) st.short else st.partners).text().takeIf { it.isNotEmpty() }?.let { partners -> Text(partners, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     }
                 }
                 // The marks, side by side at the top right so none sits on another: the user's own

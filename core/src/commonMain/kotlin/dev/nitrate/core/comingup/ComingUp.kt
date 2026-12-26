@@ -2,6 +2,7 @@ package dev.nitrate.core.comingup
 
 import dev.nitrate.core.effects.Day
 import dev.nitrate.core.model.AirDates
+import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.partners.GroupIds
 import dev.nitrate.core.partners.GroupWatchSession
@@ -68,7 +69,7 @@ data class SessionPlanned(
 }
 
 /** The next part of a watch group's title opens to the group, by its schedule. */
-data class PartOpens(override val day: Long, val groupId: String, val group: Words, val titleId: String, val titleName: String, val opensAtMs: Long, val clock: Words) : ComingUpEntry {
+data class PartOpens(override val day: Long, val groupId: String, val group: Words, val titleId: String, val titleName: String, val opensAtMs: Long, val clock: Words, val episode: Boolean = true) : ComingUpEntry {
     override val key get() = "opens/$groupId/$titleId"
 }
 
@@ -164,9 +165,11 @@ object ComingUp {
     fun days(
         upcoming: List<UpcomingEpisode>, groups: List<WatchGroup>, nowMs: Long, today: Long, everyShow: Boolean = false, days: Int = DAYS,
         schedules: List<ScheduledPlaylist> = emptyList(),
+        /** The groups' titles by id, for telling a show's next episode from a list's next title. */
+        titles: Map<String, MediaItem> = emptyMap(),
     ): List<ComingUpDay> {
         val window = today until today + days
-        val entries = groups.flatMap { sessions(it, nowMs, window) + opens(it, nowMs, window) }.sortedBy(::at) +
+        val entries = groups.flatMap { sessions(it, nowMs, window) + opens(it, nowMs, window, titles) }.sortedBy(::at) +
             schedules.flatMap { comingRound(it, window) } + airing(upcoming.filter { everyShow || it.followed }, window)
         return entries.groupBy { it.day }.entries.sortedBy { it.key }.map { (day, of) -> ComingUpDay(day, of.sortedBy { e -> e.time?.let { it.hour * 60 + it.minute } ?: Int.MAX_VALUE }) }
     }
@@ -265,14 +268,14 @@ object ComingUp {
         }.filter { it.day in window }
     }
 
-    private fun opens(group: WatchGroup, nowMs: Long, window: LongRange): List<PartOpens> {
+    private fun opens(group: WatchGroup, nowMs: Long, window: LongRange, titles: Map<String, MediaItem>): List<PartOpens> {
         val schedule = group.schedule ?: return emptyList()
         return group.titles.mapNotNull { t ->
             val at = t.opensAtMs?.takeIf { it > nowMs } ?: return@mapNotNull null
             // The day in the schedule's time zone: the one of that weekday nearest the moment.
             val utc = AirDates.dayNumber(at)
             val day = listOf(utc, utc - 1, utc + 1).firstOrNull { PartyTime.weekday(it) == t.opensDay } ?: utc
-            PartOpens(day, group.id, WithChip.nameOf(group), t.id, t.name, at, schedule.clock).takeIf { it.day in window }
+            PartOpens(day, group.id, WithChip.nameOf(group), t.id, t.name, at, schedule.clock, episode = titles[t.id].let { it == null || it.kind == ItemKind.SERIES }).takeIf { it.day in window }
         }.distinctBy { it.key }
     }
 
@@ -311,8 +314,8 @@ private val ComingUpEntry.time: Clock? get() = when (this) {
 /** What an entry says under its name: "9:00 PM · S1:E4", "S3:E1–E8 · In your library"; [name]: a single episode's, as safe to show. */
 fun ComingUpEntry.detail(name: String? = null): Words = when (this) {
     is EpisodesAiring -> listOfNotNull(airs?.let { Words("", listOf(it)) }, numbers, name?.takeIf { it.isNotBlank() && single != null }?.let(Words::plain), words("coming_here").takeIf { here }).joined()
-    is SessionPlanned -> listOfNotNull(words("partners_live_now").takeIf { live }, words("coming_session"), clock.takeIf { !live }, part?.let(Words::plain), words("coming_not_going").takeIf { !going }).joined()
-    is PartOpens -> listOf(words("coming_opens", titleName), clock).joined()
+    is SessionPlanned -> listOfNotNull(if (live) words("partners_live_now") else WatchParty.WATCH_LIVE, clock.takeIf { !live }, part?.let(Words::plain), words("coming_not_going").takeIf { !going }).joined()
+    is PartOpens -> listOf(if (episode) words("partners_new_episode") else words("partners_new_release"), clock, Words.plain(titleName)).joined()
     is TitlesComeRound -> listOfNotNull(Words.plain(titleName), group?.let { words("coming_group", it) }).joined()
 }
 

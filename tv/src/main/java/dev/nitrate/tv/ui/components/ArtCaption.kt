@@ -103,7 +103,7 @@ fun ArtCaption(
                     st.partners.text().takeIf { it.isNotEmpty() }?.let { append("  ·  " + it) }
                 },
                 style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (st.catchUp) androidx.tv.material3.MaterialTheme.colorScheme.primary else Color(0xDDFFFFFF),
+                color = if (st.bright) androidx.tv.material3.MaterialTheme.colorScheme.primary else Color(0xDDFFFFFF),
             )
         }
         if (!compact && !minimal && showOverview) dev.nitrate.tv.ui.partners.plotOf(item)?.let {
