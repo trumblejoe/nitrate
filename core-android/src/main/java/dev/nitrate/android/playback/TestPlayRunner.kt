@@ -49,7 +49,7 @@ suspend fun PlaybackSession.runTestPlay(server: MediaServer, itemId: String, cap
         if (seekResumeMs != null && passthroughAfter == null && bitstreamBefore == true && at > from + TestPlay.SEEK_TO_MS + 2_500) {
             passthroughAfter = audioPath.value.delivery == AudioDelivery.BITSTREAM
         }
-        if (seekFailed || (plan.value != null && at >= to - 600)) break
+        if (seekFailed || (plan.value != null && (at >= to - 600 || player.playbackState == androidx.media3.common.Player.STATE_ENDED))) break
         if (System.currentTimeMillis() - began > TestPlay.END_MS + 120_000) { failed = dev.nitrate.core.words.words("testplay_did_not_start"); break }
     }
     val trail = runCatching {

@@ -227,9 +227,12 @@ fun PlayerScreen(
         if (askStill && stillWatching?.shouldAsk() == true) stillAsk = next
         else { stillWatching?.rollingOn(next.id); rollOnTo(next) }
     }
+    // A test play's end waits here until its result is kept: closing the player first would lose it.
+    val testEnd = remember(itemId) { dev.nitrate.android.playback.TestPlayEnd() }
     val ended by rememberUpdatedState {
         val next = upNext
         when {
+            testPlay != null && testEnd.waits() -> Unit
             sleepAtEndState.value -> onExit()
             // The next episode rolls on; the next film in a collection waits to be asked for.
             next != null && (next.isEpisode || inPlaylist) && !upNextHidden && onPlayNext != null -> rollOn(next)
@@ -270,7 +273,7 @@ fun PlayerScreen(
         val caps = capabilities ?: return@LaunchedEffect
         val result = session.runTestPlay(repository, itemId, caps) { testLeft = it }
         testPlay(result)
-        if (result.error != null) onExit()
+        if (result.error != null) onExit() else if (testEnd.kept()) onEnded()
     }
     val settingsNow by playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
     val assTrack by session.assTrack.collectAsState()
