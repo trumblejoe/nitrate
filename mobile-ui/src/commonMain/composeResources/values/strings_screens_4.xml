@@ -897,7 +897,7 @@
     <string name="unwanted_kept_days">Undo is available for 7 days.</string>
     <string name="unwanted_day">Most to write in a day</string>
     <string name="unwanted_free">Free space to leave</string>
-    <string name="unwanted_delete_kept">Delete now (%1$s)…</string>
+    <string name="unwanted_delete_kept">Delete removed tracks (%1$s)…</string>
     <string name="unwanted_delete_ask">Delete the removed tracks?</string>
     <string name="unwanted_delete_detail">This frees %1$s. The changes can no longer be undone.</string>
     <string name="unwanted_delete">Delete</string>

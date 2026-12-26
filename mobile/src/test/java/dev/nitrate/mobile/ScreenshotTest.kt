@@ -672,7 +672,7 @@ class ScreenshotTest {
             compose.onNodeWithText("It is being played.").assertExists()
             compose.onNodeWithText("Undo").assertExists()
         }) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
-        compose.onNodeWithText("Delete now", substring = true).performClick()
+        compose.onNodeWithText("Delete removed tracks (", substring = true).performClick()
         compose.onNodeWithText("Cancel").performClick()
         check(fake.unwantedRemovals.keptBytes > 0) { "Cancel deletes nothing" }
         showTracks("Files changed: 1")
