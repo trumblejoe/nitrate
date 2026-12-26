@@ -1526,6 +1526,29 @@ class JellyfinLiveTest {
     }
 
     @Test
+    fun `unwanted tracks are previewed and dry run without changing a file`() = runBlocking {
+        assumeTrue("Set JELLYFIN_URL to run", url != null)
+        val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-test", "Live test"), storage, { caps() }, settings)
+        client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
+        assumeTrue("Needs the Companion plugin with unwanted tracks", client.companion()?.features?.contains(dev.nitrate.core.admin.TrackDryRun.FEATURE) == true)
+        val before = client.trackRules()
+        try {
+            client.saveTrackRules(dev.nitrate.core.admin.TrackRules(audio = listOf("en"), subtitles = listOf("eng"), keepOriginal = false))
+            assertEquals(listOf("eng"), client.trackRules().audio)
+            client.startTrackDryRun(null)
+            var run = client.trackDryRun(limit = 0)!!
+            repeat(60) { if (run.running) { kotlinx.coroutines.delay(1_000); run = client.trackDryRun()!! } }
+            println("Unwanted tracks: ${run.done} of ${run.total}, ${run.counts}: " + run.files.map { "${it.title.english()}: ${it.detail.english()}" })
+            assertTrue("Finished", !run.running && !run.stopped && run.total > 0 && run.done == run.total)
+            assertEquals("Every file could be read: ${run.files}", 0, run.counts.failed)
+            val film = client.search("a").movies.firstOrNull()
+            if (film != null) assertTrue(client.previewUnwantedTracks(film.id).single().let { it.itemId == film.id && it.tracks.isNotEmpty() })
+        } finally {
+            client.saveTrackRules(before)
+        }
+    }
+
+    @Test
     fun `server-side settings say whether the Companion plugin works`() = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)
         val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-test", "Live test"), storage, { caps() }, settings)

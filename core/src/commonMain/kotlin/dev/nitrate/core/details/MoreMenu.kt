@@ -35,6 +35,8 @@ enum class MoreEntry(val group: MoreGroup) {
     MANAGE(MoreGroup.ADMIN),
     COMIC_DETAILS(MoreGroup.ADMIN),
     MAKE_TRACKS(MoreGroup.ADMIN),
+    /** What the Unwanted tracks rules would remove from this title. */
+    UNWANTED_TRACKS(MoreGroup.ADMIN),
 }
 
 object MoreMenu {

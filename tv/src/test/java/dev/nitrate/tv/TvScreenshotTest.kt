@@ -3080,6 +3080,34 @@ class TvScreenshotTest {
         }) { c -> dev.nitrate.tv.ui.home.ComingUpScreen(c, onOpenShow = {}, onOpenGroup = { _, _ -> }, onOpenPlaylist = { id, at -> opened = "$id $at" }) }
     }
 
+    /** Unwanted tracks: a language chosen with the remote, a dry run whose button keeps focus, and one file's tracks. */
+    @Test fun unwantedTracks() {
+        lateinit var fake: dev.nitrate.testing.FakeServer
+        shoot("tv-unwanted-tracks", setup = { c ->
+            fake = c.server as dev.nitrate.testing.FakeServer
+            fake.companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
+            c.refreshCompanionForTests()
+        }, act = {
+            check(focusedHasText("Audio languages to keep")) { "the first rule takes focus; focused: ${focusedNodes()}" }
+            press("ok")
+            check(focusedHasText("English")) { "the first language has focus; focused: ${focusedNodes()}" }
+            press("ok", "up", "ok")
+            check(fake.unwantedRules.audio == listOf("eng")) { "saved: ${fake.unwantedRules}" }
+            press("down", "down", "down", "down", "down", "down")
+            check(focusedHasText("Dry run")) { "the button; focused: ${focusedNodes()}" }
+            press("ok")
+            settle(3_000)
+            check(focusedHasText("Dry run")) { "the button keeps focus; focused: ${focusedNodes()}" }
+            press("down", "down", "ok")
+            check(shows("Remove · Not a language you keep · 480.0 MB") || shows("Not a language you keep")) { "each track says why; focused: ${focusedNodes()}" }
+            press("ok")
+        }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
+    }
+
+    @Test fun unwantedTracksPreview() = shoot("tv-unwanted-preview") { c ->
+        dev.nitrate.tv.ui.settings.UnwantedTracksPreview(c, dev.nitrate.core.model.MediaItem("m2", "Silver Screen", dev.nitrate.core.model.ItemKind.MOVIE)) {}
+    }
+
     /** Free up space: what could go, biggest first; Delete asks with Cancel focused, then the title leaves the list and focus is kept. */
     @Test fun freeSpace() {
         lateinit var fake: dev.nitrate.testing.FakeServer

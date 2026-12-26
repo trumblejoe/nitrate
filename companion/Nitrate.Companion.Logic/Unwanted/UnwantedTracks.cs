@@ -1,0 +1,324 @@
+using System.Text.Json;
+using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations.Entities;
+using MediaBrowser.Controller.Dto;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.TV;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Entities;
+using Microsoft.Extensions.Logging;
+using Nitrate.Companion.Storage;
+using Nitrate.Companion.TrackFixes;
+
+namespace Nitrate.Companion.Unwanted;
+
+/// <summary>Why unwanted tracks couldn't be looked at.</summary>
+public class UnwantedException : SaidException
+{
+    /// <summary>Initializes a new instance of the <see cref="UnwantedException"/> class.</summary>
+    /// <param name="said">Why.</param>
+    public UnwantedException(Said said)
+        : base(said)
+    {
+    }
+}
+
+/// <summary>What the rules would do to one file. An episode is told by its numbers, never its name.</summary>
+/// <param name="ItemId">The title.</param>
+/// <param name="Name">The film's name, or the show's.</param>
+/// <param name="Year">A film's year.</param>
+/// <param name="Season">An episode's season.</param>
+/// <param name="Episode">An episode's number.</param>
+/// <param name="State">
+/// "change" (tracks would be removed), "nothing", "linked" (they would be, but the file has other
+/// hard links, so it waits), "unsure" or "failed" (<paramref name="Note"/> says why).
+/// </param>
+/// <param name="Note">Why it was left alone or couldn't be read.</param>
+/// <param name="Bytes">The file's size.</param>
+/// <param name="Tracks">Every audio and subtitle track and what the rules say of it.</param>
+public record FilePlan(Guid ItemId, string Name, int? Year, int? Season, int? Episode, string State, Said? Note, long Bytes, IReadOnlyList<TrackVerdict> Tracks)
+{
+    /// <summary>Gets about how much removing the tracks would free, from those whose size is known.</summary>
+    public long FreedBytes => Tracks.Where(t => t.Remove).Sum(t => t.Track.Bytes ?? 0);
+
+    /// <summary>Gets how many tracks would be removed.</summary>
+    public int Removed => Tracks.Count(t => t.Remove);
+}
+
+/// <summary>How many files a dry run put in each state, and what removing the tracks would free.</summary>
+/// <param name="Change">Files that would be changed.</param>
+/// <param name="Nothing">Files with nothing to remove.</param>
+/// <param name="Linked">Files waiting on a hard link.</param>
+/// <param name="Unsure">Files left alone for want of certainty.</param>
+/// <param name="Failed">Files that couldn't be read.</param>
+/// <param name="Tracks">Tracks that would be removed, waiting files included.</param>
+/// <param name="FreedBytes">About what that would free.</param>
+/// <param name="UnknownSizes">How many of those tracks have no known size, so aren't in <paramref name="FreedBytes"/>.</param>
+public record DryRunCounts(int Change = 0, int Nothing = 0, int Linked = 0, int Unsure = 0, int Failed = 0, int Tracks = 0, long FreedBytes = 0, int UnknownSizes = 0)
+{
+    /// <summary>These with one more file.</summary>
+    public DryRunCounts With(FilePlan f)
+    {
+        var c = this with
+        {
+            Tracks = Tracks + f.Removed,
+            FreedBytes = FreedBytes + f.FreedBytes,
+            UnknownSizes = UnknownSizes + f.Tracks.Count(t => t.Remove && t.Track.Bytes == null),
+        };
+        return f.State switch
+        {
+            "change" => c with { Change = Change + 1 },
+            "linked" => c with { Linked = Linked + 1 },
+            "unsure" => c with { Unsure = Unsure + 1 },
+            "failed" => c with { Failed = Failed + 1 },
+            _ => c with { Nothing = Nothing + 1 },
+        };
+    }
+}
+
+/// <summary>A dry run, going or finished.</summary>
+/// <param name="Running">Still going.</param>
+/// <param name="Stopped">Ended before every file was looked at.</param>
+/// <param name="ParentId">The library, show or season looked at; null for every library.</param>
+/// <param name="Rules">The rules it used.</param>
+/// <param name="StartedAt">When it started.</param>
+/// <param name="Total">Titles to look at.</param>
+/// <param name="Done">Titles looked at.</param>
+/// <param name="Counts">Files by state.</param>
+/// <param name="Files">Every file but those with nothing to remove.</param>
+public record DryRun(bool Running, bool Stopped, Guid? ParentId, TrackRules Rules, long StartedAt, int Total, int Done, DryRunCounts Counts, IReadOnlyList<FilePlan> Files);
+
+/// <summary>
+/// Unwanted tracks (admins): the rules saying which audio and subtitle languages to keep, what they
+/// would do to one title, and a dry run over a library. Nothing here writes to a media file. An
+/// MKV's tracks are read from its own track list, not by probing the video, so a subtitle track
+/// whose first line comes late is seen like any other; other files' tracks are the server's.
+/// </summary>
+public sealed class UnwantedTracks : IDisposable
+{
+    private const string Kind = "unwantedtracks";
+    private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
+    private static readonly BaseItemKind[] Kinds = [BaseItemKind.Movie, BaseItemKind.Episode];
+    private readonly ILibraryManager _library;
+    private readonly IMediaSourceManager _sources;
+    private readonly CompanionDb _db;
+    private readonly TimeProvider _time;
+    private readonly ILogger<UnwantedTracks> _log;
+    private readonly object _lock = new();
+    private CancellationTokenSource? _going;
+    private DryRun? _run;
+
+    /// <summary>Initializes a new instance of the <see cref="UnwantedTracks"/> class.</summary>
+    public UnwantedTracks(ILibraryManager library, IMediaSourceManager sources, CompanionDb db, TimeProvider time, ILogger<UnwantedTracks> log)
+    {
+        _library = library;
+        _sources = sources;
+        _db = db;
+        _time = time;
+        _log = log;
+        _run = _db.Pair(Kind, "run") is { } kept ? JsonSerializer.Deserialize<DryRun>(kept, Json) : null;
+    }
+
+    /// <summary>Gets the rules as last saved.</summary>
+    public TrackRules Rules => _db.Pair(Kind, "rules") is { } kept ? JsonSerializer.Deserialize<TrackRules>(kept, Json)! : TrackRules.None;
+
+    /// <summary>Gets the dry run going, or the last one finished.</summary>
+    public DryRun? Run
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _run;
+            }
+        }
+    }
+
+    /// <summary>Saves the rules, and gives them back as kept.</summary>
+    public TrackRules Save(TrackRules rules)
+    {
+        var tidy = TrackPlanner.Tidy(rules);
+        _db.PutPair(Kind, "rules", JsonSerializer.Serialize(tidy, Json));
+        return tidy;
+    }
+
+    /// <summary>What the rules would do to each file of a film or an episode.</summary>
+    public IReadOnlyList<FilePlan> Preview(User user, Guid itemId)
+    {
+        if (_library.GetItemById(itemId) is not Video video || !video.IsVisibleStandalone(user))
+        {
+            throw new UnwantedException(Said.It("unwanted_no_such_title", "This title is no longer in the library."));
+        }
+
+        var rules = Asked();
+        return Versions(video).Select(v => Look(rules, v)).ToList();
+    }
+
+    /// <summary>Starts looking at every film and episode under [parentId] (null: every library), one file at a time in the background.</summary>
+    public DryRun Start(User user, Guid? parentId)
+    {
+        var rules = Asked();
+        lock (_lock)
+        {
+            if (_run is { Running: true } && _going != null)
+            {
+                throw new UnwantedException(Said.It("unwanted_already_running", "A dry run is already in progress. Wait for it to finish, or stop it first."));
+            }
+
+            _going?.Dispose();
+            _going = new CancellationTokenSource();
+            _run = new DryRun(true, false, parentId, rules, _time.GetUtcNow().ToUnixTimeMilliseconds(), 0, 0, new DryRunCounts(), []);
+            var token = _going.Token;
+            _ = Task.Run(() => Go(user, parentId, rules, token), CancellationToken.None);
+            return _run;
+        }
+    }
+
+    /// <summary>Stops the dry run going, keeping what it found so far.</summary>
+    public void Stop()
+    {
+        lock (_lock)
+        {
+            _going?.Cancel();
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => Stop();
+
+    private TrackRules Asked()
+    {
+        var rules = Rules;
+        return rules.Audio.Count == 0 && rules.Subtitles.Count == 0
+            ? throw new UnwantedException(Said.It("unwanted_no_rules", "Choose at least one language to keep first."))
+            : rules;
+    }
+
+    private void Go(User user, Guid? parentId, TrackRules rules, CancellationToken stop)
+    {
+        var files = new List<FilePlan>();
+        var counts = new DryRunCounts();
+        var stopped = false;
+        try
+        {
+            var titles = _library.GetItemList(new InternalItemsQuery(user)
+            {
+                IncludeItemTypes = Kinds,
+                Recursive = true,
+                IsVirtualItem = false,
+                ParentId = parentId ?? Guid.Empty,
+                DtoOptions = new DtoOptions(false) { EnableImages = false },
+            }).OfType<Video>().ToList();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < titles.Count; i++)
+            {
+                stop.ThrowIfCancellationRequested();
+                foreach (var version in Versions(titles[i]).Where(v => seen.Add(v.Path ?? v.Id.ToString("N"))))
+                {
+                    var plan = Look(rules, version);
+                    counts = counts.With(plan);
+                    if (plan.State != "nothing")
+                    {
+                        files.Add(plan);
+                    }
+                }
+
+                Update(r => r with { Total = titles.Count, Done = i + 1, Counts = counts });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            stopped = true;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            stopped = true;
+            _log.LogWarning(e, "Unwanted tracks: the dry run ended early");
+        }
+
+        var sorted = files.OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase).ThenBy(f => f.Season).ThenBy(f => f.Episode).ToList();
+        var ended = Update(r => r with { Running = false, Stopped = stopped, Counts = counts, Files = sorted });
+        _log.LogInformation("Unwanted tracks: dry run looked at {Done} of {Total} titles; {Change} files would change, {Linked} wait on a hard link, {Unsure} unsure, {Failed} unreadable", ended.Done, ended.Total, counts.Change, counts.Linked, counts.Unsure, counts.Failed);
+        try
+        {
+            _db.PutPair(Kind, "run", JsonSerializer.Serialize(ended, Json));
+        }
+        catch (ObjectDisposedException)
+        {
+            // The logic was swapped or the server is stopping: the last finished run stays the kept one.
+        }
+    }
+
+    private DryRun Update(Func<DryRun, DryRun> change)
+    {
+        lock (_lock)
+        {
+            return _run = change(_run!);
+        }
+    }
+
+    /// <summary>A title's own file and its other versions.</summary>
+    private List<Video> Versions(Video video) =>
+        _library.GetLocalAlternateVersionIds(video).Where(id => id != video.Id).Select(id => _library.GetItemById(id)).OfType<Video>().Prepend(video).DistinctBy(v => v.Path).ToList();
+
+    private FilePlan Look(TrackRules rules, Video video)
+    {
+        var episode = video as Episode;
+        FilePlan Say(string state, Said? note, long bytes = 0, IReadOnlyList<TrackVerdict>? tracks = null) =>
+            new(video.Id, episode?.SeriesName ?? video.Name ?? string.Empty, episode == null ? video.ProductionYear : null, episode?.ParentIndexNumber, episode?.IndexNumber, state, note, bytes, tracks ?? []);
+        try
+        {
+            var path = video.Path;
+            if (video.VideoType != VideoType.VideoFile || video.IsShortcut || string.IsNullOrEmpty(path) || path.EndsWith(".iso", StringComparison.OrdinalIgnoreCase))
+            {
+                return Say("unsure", Said.It("unwanted_not_a_plain_file", "Disc copies and links to other places are left alone."));
+            }
+
+            var file = new FileInfo(path);
+            if (!file.Exists)
+            {
+                return Say("failed", Said.It("unwanted_file_missing", "The file could not be found on the server."));
+            }
+
+            var original = string.IsNullOrWhiteSpace(video.OriginalLanguage) ? episode?.Series?.OriginalLanguage : video.OriginalLanguage;
+            var plan = TrackPlanner.Plan(rules, original, Tracks(video, path));
+            var state = plan.Unsure != null ? "unsure"
+                : !plan.Tracks.Any(t => t.Remove) ? "nothing"
+                : HardLinks.Count(path) > 1 ? "linked"
+                : "change";
+            return Say(state, plan.Unsure, file.Length, plan.Tracks);
+        }
+        catch (MkvTagException e)
+        {
+            return Say("failed", e.Said);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            // Whatever one file does, it is listed with why, and the rest are still looked at.
+            _log.LogWarning(e, "Unwanted tracks: could not read {Path}", video.Path);
+            return Say("failed", Said.It("unwanted_file_unreadable", "The file could not be read: " + e.Message, e.Message));
+        }
+    }
+
+    private IReadOnlyList<FileTrack> Tracks(Video video, string path)
+    {
+        var streams = _sources.GetMediaStreams(video.Id).Where(s => !s.IsExternal).ToList();
+        long? Size(MediaStream? s) => s?.BitRate is > 0 and var rate && video.RunTimeTicks is > 0 and var ticks ? (long)(rate / 8.0 * ticks / TimeSpan.TicksPerSecond) : null;
+        if (!path.EndsWith(".mkv", StringComparison.OrdinalIgnoreCase))
+        {
+            return streams.Where(s => s.Type is MediaStreamType.Audio or MediaStreamType.Subtitle)
+                .Select(s => new FileTrack(s.Index, s.Type == MediaStreamType.Audio, s.Language, s.Title, s.Codec, s.IsForced, s.IsHearingImpaired, Bytes: Size(s)))
+                .ToList();
+        }
+
+        // The server's reading only adds sizes, and only from a track that is plainly the same one.
+        return MkvTags.Read(path).Where(t => t.Type is 2 or 17).Select(t =>
+        {
+            var stream = streams.FirstOrDefault(s => s.Index == t.Ordinal);
+            // Matroska: a track with no language written is English.
+            var track = t with { Language = t.Language ?? "eng" };
+            var same = stream != null && TrackFixer.SameTrack(stream, track);
+            return new FileTrack(t.Ordinal, t.Type == 2, track.Language, t.Name, (same ? stream!.Codec : null) ?? t.Codec, t.Forced, t.HearingImpaired, t.Commentary, t.Described, t.Original, same ? Size(stream) : null);
+        }).ToList();
+    }
+}

@@ -350,6 +350,34 @@
     <string name="free_space_delete_failed">%1$s was not deleted. %2$s</string>
     <string name="settings_hub_free_space">Free up space</string>
     <string name="settings_hub_free_space_detail">Large titles nobody has watched for a long time</string>
+    <!-- Unwanted tracks (Settings, Tools; admins) -->
+    <string name="unwanted_title">Unwanted tracks</string>
+    <string name="unwanted_intro">Choose which audio and subtitle tracks to keep, then see what would be removed. No file is changed.</string>
+    <string name="unwanted_failed">The server could not be read.</string>
+    <string name="unwanted_audio">Audio languages to keep</string>
+    <string name="unwanted_subtitles">Subtitle languages to keep</string>
+    <string name="unwanted_original">Keep the original audio</string>
+    <string name="unwanted_original_detail">Audio in the language each title was made in</string>
+    <string name="unwanted_sdh">Keep SDH subtitles</string>
+    <string name="unwanted_sdh_detail">When off, they are kept only where a language has no plain subtitles</string>
+    <string name="unwanted_commentary">Keep commentary</string>
+    <string name="unwanted_dry_run">Dry run</string>
+    <string name="unwanted_dry_run_detail">Checks every film and episode against these rules and lists the result. It continues on the server if you leave this page.</string>
+    <string name="unwanted_choose_first">Choose at least one language to keep first.</string>
+    <string name="unwanted_all_libraries">All libraries</string>
+    <string name="unwanted_progress">%1$d of %2$d titles checked</string>
+    <string name="unwanted_stop">Stop</string>
+    <string name="unwanted_looked_at">Files checked: %1$d. Nothing to remove: %2$d.</string>
+    <string name="unwanted_stopped">The dry run ended early, after %1$d of %2$d titles.</string>
+    <string name="unwanted_rules_changed">The rules have changed since this dry run.</string>
+    <string name="unwanted_state_count">%1$s: %2$d</string>
+    <string name="unwanted_no_files">Every file already matches the rules.</string>
+    <string name="unwanted_show_more">Show more</string>
+    <string name="unwanted_open_title">Open title</string>
+    <string name="unwanted_preview_title">Preview unwanted tracks</string>
+    <string name="unwanted_preview_entry">Preview unwanted tracks…</string>
+    <string name="settings_hub_unwanted_tracks">Unwanted tracks</string>
+    <string name="settings_hub_unwanted_tracks_detail">Audio and subtitle languages to keep, and what would be removed</string>
     <!-- Server stats (Settings, Tools; admins) -->
     <string name="server_stats_title">Server stats</string>
     <string name="server_stats_intro">What everyone on this server watches, as totals. Nobody is named.</string>

@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.toArgb
 import dev.nitrate.mobile.ui.res.catch_up_screen_name
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.make_track_entry
+import dev.nitrate.mobile.ui.res.unwanted_preview_entry
 import androidx.compose.foundation.lazy.itemsIndexed
 import kotlinx.coroutines.launch
 import dev.nitrate.core.pages.facts
@@ -1134,6 +1135,9 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
             if (video && item.kind != ItemKind.SERIES && container.account.value?.isAdmin == true && container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) && !prefs.easyMode) {
                 add(dev.nitrate.core.details.MoreEntry.MAKE_TRACKS to SheetChoice(Icons.Default.Build, stringResource(Res.string.make_track_entry)) { open = "maketrack" })
             }
+            if ((item.kind == ItemKind.MOVIE || item.kind == ItemKind.EPISODE) && container.account.value?.isAdmin == true && container.companionOffers(dev.nitrate.core.admin.TrackDryRun.FEATURE) && !prefs.easyMode) {
+                add(dev.nitrate.core.details.MoreEntry.UNWANTED_TRACKS to SheetChoice(Icons.Default.Search, stringResource(Res.string.unwanted_preview_entry)) { open = "unwanted" })
+            }
             // The same for every episode of a show or season, made on the server.
             if ((item.kind == ItemKind.SERIES || item.kind == ItemKind.SEASON) && container.account.value?.isAdmin == true &&
                 container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.BATCH_FEATURE) && !prefs.easyMode) {
@@ -1154,6 +1158,7 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
         "together" -> TogetherChoicesSheet(actions, item, onStart = {}, groupPages = true, onDismiss = onDismiss)
         "maketrack" -> MakeTrackDialog(actions, item, onDismiss)
         "maketracks" -> MakeTracksDialog(actions, item, onDismiss)
+        "unwanted" -> UnwantedTracksPreview(actions, item, onDismiss)
         "ttheme" -> ChoiceSheet(stringResource(Res.string.details_screen_title_theme), onDismiss) { entry ->
             dev.nitrate.core.themes.TitleThemeChoice.offered.forEach { choice ->
                 entry(choice.label.text(), inUse.takeIf { choice == themeChoice }) { scope.launch { container.titleThemes.save(themeOwner, choice) } }

@@ -37,6 +37,16 @@ class SpaceAndComingUpTest {
                     {"Id":"aaaaaaaabbbbccccddddeeeeeeeeeeee","Name":"Dune","Kind":"Movie","Bytes":1500000000,"Files":1,"AddedAt":1520121600000,"Watched":false,"Deletable":false}]}""",
                 HttpStatusCode.OK, json,
             )
+            path.startsWith("/Nitrate/UnwantedTracks/Preview/") && refuse -> respond("""{"Code":"unwanted_no_rules","Args":[],"Message":"No","More":[]}""", HttpStatusCode.Conflict, json)
+            path == "/Nitrate/UnwantedTracks/Rules" -> respond("""{"Audio":["eng"],"Subtitles":[],"KeepOriginal":true,"KeepCommentary":false,"KeepSdh":true}""", HttpStatusCode.OK, json)
+            path == "/Nitrate/UnwantedTracks/DryRun" -> respond(
+                """{"Running":false,"Stopped":false,"ParentId":null,"RulesChanged":true,"StartedAt":5,"Total":3,"Done":3,
+                    "Counts":{"Change":1,"Nothing":1,"Linked":1,"Unsure":0,"Failed":0,"Tracks":3,"FreedBytes":1500000000,"UnknownSizes":1},
+                    "Files":[{"ItemId":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Old Show","Year":null,"Season":2,"Episode":5,"State":"linked","Note":null,"Bytes":9,"FreedBytes":1500000000,"Removed":2,
+                      "Tracks":[{"Track":{"Index":1,"Audio":true,"Language":"fra","Name":"VFF","Codec":"dts","Forced":false,"Sdh":false,"Commentary":false,"Described":false,"Original":false,"Bytes":1500000000},"Remove":true,"Why":"other_language"}]},
+                      {"ItemId":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Dune","Year":2021,"State":"unsure","Note":{"Code":"unwanted_original_unknown","English":"x","Args":[],"More":[]},"Tracks":[]}]}""",
+                HttpStatusCode.OK, json,
+            )
             path == "/Nitrate/ServerStats" -> respond(
                 """{"FromDay":20151,"ToDay":20157,"RecordedSince":1520121600000,"WatchedMs":7200000,"Viewings":3,"People":2,"MostAtOnce":2,"MostAtOnceDay":20157,
                     "Days":[{"Day":20157,"WatchedMs":7200000}],"Hours":[0,7200000],"Titles":[{"Id":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Old Show","Kind":"Series","WatchedMs":3600000,"People":2},{"Id":null,"Name":"Gone","Kind":"Movie","WatchedMs":60000,"People":2}],
@@ -87,6 +97,27 @@ class SpaceAndComingUpTest {
         engine, ClientIdentity("Nitrate", "1.0", "dev1", "Test"),
         MemorySessionStorage(listOf(StoredSession("http://jf.example:8096", "token", "user1", "sam"))), { caps() }, settings,
     ).also { runBlocking { it.restoreSession() } }
+
+    @Test fun unwantedTracksAreReadInWords() = runBlocking {
+        val c = client()
+        assertEquals(dev.nitrate.core.admin.TrackRules(audio = listOf("eng"), keepCommentary = false), c.trackRules())
+        val run = c.trackDryRun(dev.nitrate.core.admin.PlanState.LINKED, start = 100)!!
+        val q = asked.last { it.url.encodedPath == "/Nitrate/UnwantedTracks/DryRun" }.url.parameters
+        assertEquals(listOf("linked", "100", "100"), listOf(q["state"], q["start"], q["limit"]))
+        assertEquals("3 tracks would be removed (files affected: 2), freeing about 1.5 GB. The size of 1 of them is not known.", run.counts.summary.english())
+        assertEquals("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", run.files[0].itemId)
+        assertEquals("Remove 2 tracks · About 1.5 GB · Waits until the file is no longer hard-linked", run.files[0].detail.english())
+        assertEquals("French · DTS · VFF", run.files[0].tracks[0].track.label.english())
+        assertEquals("Remove · Not a language you keep · 1.5 GB", run.files[0].tracks[0].said.english())
+        assertEquals("The title's original language is not known.", run.files[1].detail.english())
+        refuse = true
+        try {
+            c.previewUnwantedTracks("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0")
+            fail("refused")
+        } catch (e: dev.nitrate.core.words.WordsException) {
+            assertEquals("Choose at least one language to keep first.", e.words.english())
+        }
+    }
 
     @Test fun theServersStatsAreReadByThisDevicesDays() = runBlocking {
         val s = client().also { it.utcOffsetMs = { -5 * 3_600_000L } }.serverStats(7)

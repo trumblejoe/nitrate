@@ -589,6 +589,29 @@ class ScreenshotTest {
         compose.onNodeWithText("Harbour Lights").assertExists()
     }
 
+    /** Unwanted tracks: a language chosen, a dry run, and one file's tracks with why each stays or goes. */
+    @Test fun unwantedTracks() {
+        lateinit var fake: dev.nitrate.testing.FakeServer
+        shoot("phone-unwanted-tracks", setup = { c ->
+            fake = c.server as dev.nitrate.testing.FakeServer
+            fake.companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
+            c.refreshCompanionForTests()
+        }, act = {
+            compose.onNodeWithText("Audio languages to keep").performClick()
+            compose.onNodeWithText("English").performClick()
+            compose.onNodeWithText("Close").performClick()
+            settle(500)
+            check(fake.unwantedRules.audio == listOf("eng")) { "saved: ${fake.unwantedRules}" }
+            compose.onAllNodesWithText("Dry run").onLast().performClick()
+            settle(3_000)
+            compose.onNodeWithText("Would change: 1").assertExists()
+        }) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
+    }
+
+    @Test fun unwantedTracksPreview() = shoot("phone-unwanted-preview", wholeScreen = true) { a ->
+        dev.nitrate.mobile.ui.UnwantedTracksPreview(a, dev.nitrate.core.model.MediaItem("m2", "Silver Screen", dev.nitrate.core.model.ItemKind.MOVIE)) {}
+    }
+
     /** Free up space: what could go, biggest first. */
     @Test fun freeSpace() = shoot("phone-free-space", setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.SpaceOverview.FEATURE

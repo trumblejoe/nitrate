@@ -905,6 +905,40 @@ class FakeServer : MediaServer {
         )
     }
 
+    /** Unwanted tracks: the rules saved, and the dry run (null: none yet; [startTrackDryRun] finishes one at once). */
+    var unwantedRules = dev.nitrate.core.admin.TrackRules()
+    var unwantedRun: dev.nitrate.core.admin.TrackDryRun? = null
+    override suspend fun trackRules() = unwantedRules
+    override suspend fun saveTrackRules(rules: dev.nitrate.core.admin.TrackRules) {
+        unwantedRules = rules
+        unwantedRun = unwantedRun?.copy(rulesChanged = true)
+    }
+    private fun unwantedPlans(): List<dev.nitrate.core.admin.FilePlan> {
+        fun track(i: Int, audio: Boolean, language: String?, codec: String, why: String, remove: Boolean = false, name: String? = null, bytes: Long? = null) =
+            dev.nitrate.core.admin.TrackVerdict(dev.nitrate.core.admin.FileTrack(i, audio, language, name, codec, bytes = bytes), remove, why)
+        val tracks = listOf(
+            track(1, true, "jpn", "truehd", "original"),
+            track(2, true, "eng", "eac3", "language"),
+            track(3, true, "fra", "ac3", "other_language", remove = true, bytes = 480_000_000),
+            track(4, false, "eng", "hdmv_pgs_subtitle", "language"),
+            track(5, false, "deu", "hdmv_pgs_subtitle", "other_language", remove = true),
+        )
+        return listOf(
+            dev.nitrate.core.admin.FilePlan("m2", "Silver Screen", 2019, state = "change", bytes = 71_000_000_000, tracks = tracks, freedBytes = 480_000_000, removed = 2),
+            dev.nitrate.core.admin.FilePlan("e1", "The Night Reel", season = 2, episode = 5, state = "linked", tracks = tracks, freedBytes = 480_000_000, removed = 2),
+            dev.nitrate.core.admin.FilePlan("m3", "Gate Weave", 2024, state = "unsure", note = dev.nitrate.core.companion.SaidDto("unwanted_original_unknown"), tracks = tracks.map { if (it.remove) it.copy(remove = false, why = "unsure") else it }),
+        )
+    }
+    override suspend fun previewUnwantedTracks(itemId: String) = unwantedPlans().take(1).map { it.copy(itemId = itemId) }
+    override suspend fun startTrackDryRun(libraryId: String?): dev.nitrate.core.admin.TrackDryRun {
+        val run = dev.nitrate.core.admin.TrackDryRun(parentId = libraryId, startedAt = 1, total = 40, done = 40, counts = dev.nitrate.core.admin.DryRunCounts(1, 37, 1, 1, 0, 4, 960_000_000, 2), files = unwantedPlans())
+        unwantedRun = run
+        return run.copy(running = true, done = 12, files = emptyList())
+    }
+    override suspend fun trackDryRun(state: dev.nitrate.core.admin.PlanState?, start: Int, limit: Int) =
+        unwantedRun?.let { r -> r.copy(files = r.files.filter { state == null || it.planState == state }.drop(start).take(limit)) }
+    override suspend fun stopTrackDryRun() { unwantedRun = unwantedRun?.copy(running = false, stopped = true) }
+
     /** Titles deleted by [deleteForSpace], and why it refuses (null: it doesn't). */
     val deletedForSpace = mutableListOf<String>()
     var spaceRefusal: dev.nitrate.core.words.Words? = null

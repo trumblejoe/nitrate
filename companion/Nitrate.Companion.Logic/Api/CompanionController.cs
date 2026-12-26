@@ -187,6 +187,8 @@ public class CompanionController : ControllerBase
         features.Add("imagesurvey");
         // Free up space for admins (GET /Nitrate/Space, DELETE /Nitrate/Space/{itemId}): what nobody has watched for a long time.
         features.Add("space");
+        // Unwanted tracks for admins (/Nitrate/UnwantedTracks: Rules, Preview/{itemId}, DryRun): what the rules would remove; no file is changed.
+        features.Add("unwantedtracks");
         // What the whole server watched, as totals for admins (GET /Nitrate/ServerStats): nobody named.
         features.Add("serverstats");
         // How much of the libraries gets watched, as totals for admins (GET /Nitrate/ServerStats/Library).

@@ -753,6 +753,23 @@ interface MediaServer {
      */
     suspend fun deleteForSpace(itemId: String, age: dev.nitrate.core.admin.SpaceAge): Unit = unsupported()
 
+    /** Unwanted tracks (Companion feature `unwantedtracks`, admins): the rules for which tracks to keep. No media file is changed by any of these. */
+    suspend fun trackRules(): dev.nitrate.core.admin.TrackRules = unsupported()
+
+    suspend fun saveTrackRules(rules: dev.nitrate.core.admin.TrackRules): Unit = unsupported()
+
+    /** What the rules would do to each file of a film or an episode; a [dev.nitrate.core.words.WordsException] says why it can't be told. */
+    suspend fun previewUnwantedTracks(itemId: String): List<dev.nitrate.core.admin.FilePlan> = unsupported()
+
+    /** Starts a dry run on the server over a library (null: every one). */
+    suspend fun startTrackDryRun(libraryId: String?): dev.nitrate.core.admin.TrackDryRun = unsupported()
+
+    /** The dry run going or the last one, with [limit] of its files in [state] (null: any) from [start]; null when there never was one. */
+    suspend fun trackDryRun(state: dev.nitrate.core.admin.PlanState? = null, start: Int = 0, limit: Int = dev.nitrate.core.admin.TrackDryRun.PAGE): dev.nitrate.core.admin.TrackDryRun? = unsupported()
+
+    /** Stops the dry run; what it found so far is kept. */
+    suspend fun stopTrackDryRun(): Unit = unsupported()
+
     /** Forgets one device's summary. */
     suspend fun forgetHouseholdDevice(userId: String, deviceId: String): Unit = unsupported()
 

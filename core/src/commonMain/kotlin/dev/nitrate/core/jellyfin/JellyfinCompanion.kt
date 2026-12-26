@@ -446,6 +446,36 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         }
     }
 
+    // ---- Unwanted tracks (feature `unwantedtracks`, admins): what the rules would remove; no file is changed ----
+
+    suspend fun trackRules(): dev.nitrate.core.admin.TrackRules = call { client.get("Nitrate", "UnwantedTracks", "Rules") }.decode()
+
+    suspend fun saveTrackRules(rules: dev.nitrate.core.admin.TrackRules) {
+        call { client.http.put(client.url("Nitrate", "UnwantedTracks", "Rules")) { json(rules) } }
+    }
+
+    suspend fun previewUnwantedTracks(itemId: String): List<dev.nitrate.core.admin.FilePlan> =
+        JellyfinJson.decodeFromString<List<dev.nitrate.core.admin.FilePlan>>(refusable { client.get("Nitrate", "UnwantedTracks", "Preview", itemId.replace("-", "")) }.bodyAsText()).map(::known)
+
+    suspend fun startTrackDryRun(libraryId: String?): dev.nitrate.core.admin.TrackDryRun = known(
+        JellyfinJson.decodeFromString<dev.nitrate.core.admin.TrackDryRun>(refusable {
+            client.http.post(client.url("Nitrate", "UnwantedTracks", "DryRun")) { json(TrackDryRunDto(libraryId?.replace("-", ""))) }
+        }.bodyAsText()),
+    )
+
+    suspend fun trackDryRun(state: dev.nitrate.core.admin.PlanState?, start: Int, limit: Int): dev.nitrate.core.admin.TrackDryRun? {
+        val response = call { client.get("Nitrate", "UnwantedTracks", "DryRun", query = mapOf("state" to state?.wire, "start" to start, "limit" to limit)) }
+        return if (response.status.value == 204) null else known(response.decode<dev.nitrate.core.admin.TrackDryRun>())
+    }
+
+    suspend fun stopTrackDryRun() {
+        call { client.http.delete(client.url("Nitrate", "UnwantedTracks", "DryRun")) { with(client) { auth() } } }
+    }
+
+    private fun known(run: dev.nitrate.core.admin.TrackDryRun) = run.copy(parentId = run.parentId?.let(::normalizeId), files = run.files.map(::known))
+
+    private fun known(file: dev.nitrate.core.admin.FilePlan) = file.copy(itemId = normalizeId(file.itemId))
+
     suspend fun forgetHouseholdDevice(userId: String, deviceId: String) {
         client.http.delete(client.url("Nitrate", "Devices", userId, deviceId)) { with(client) { auth() } }
     }
@@ -1099,6 +1129,9 @@ internal data class PlaybackStatsDto(
         audio.map { it.toModel(dev.nitrate.core.stats.PlayLineKind.AUDIO) },
     )
 }
+
+@Serializable
+internal data class TrackDryRunDto(val parentId: String? = null)
 
 @Serializable
 internal data class SpaceTitleDto(val id: String, val name: String = "", val kind: String = "", val year: Int? = null, val bytes: Long = 0, val files: Int = 0, val addedAt: Long? = null, val watched: Boolean = false, val watchedAt: Long? = null, val deletable: Boolean = false)

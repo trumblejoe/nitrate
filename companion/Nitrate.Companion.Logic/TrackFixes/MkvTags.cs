@@ -6,7 +6,13 @@ namespace Nitrate.Companion.TrackFixes;
 /// <param name="Language">The track's language as written (Language or LanguageBCP47), if any.</param>
 /// <param name="Default">The default tag.</param>
 /// <param name="Forced">The forced tag.</param>
-public record MkvTrack(int Ordinal, int Type, string? Language, bool Default, bool Forced);
+/// <param name="Name">The track's own name, if it has one.</param>
+/// <param name="Codec">Matroska's codec id ("A_TRUEHD", "S_HDMV/PGS"), if written.</param>
+/// <param name="HearingImpaired">Tagged as for the hearing-impaired.</param>
+/// <param name="Described">Tagged as describing the picture for the visually impaired.</param>
+/// <param name="Original">Tagged as in the title's original language.</param>
+/// <param name="Commentary">Tagged as commentary.</param>
+public record MkvTrack(int Ordinal, int Type, string? Language, bool Default, bool Forced, string? Name = null, string? Codec = null, bool HearingImpaired = false, bool Described = false, bool Original = false, bool Commentary = false);
 
 /// <summary>A tag change asked for one track (null: leave as it is).</summary>
 /// <param name="Ordinal">The track's place in the track list.</param>
@@ -41,6 +47,12 @@ public static class MkvTags
     private const uint TrackType = 0x83;
     private const uint FlagDefault = 0x88;
     private const uint FlagForced = 0x55AA;
+    private const uint FlagHearingImpaired = 0x55AB;
+    private const uint FlagVisualImpaired = 0x55AC;
+    private const uint FlagOriginal = 0x55AE;
+    private const uint FlagCommentary = 0x55AF;
+    private const uint TrackName = 0x536E;
+    private const uint CodecId = 0x86;
     private const uint Language = 0x22B59C;
     private const uint LanguageBcp47 = 0x22B59D;
     private const uint Void = 0xEC;
@@ -298,7 +310,8 @@ public static class MkvTags
     {
         int type = 0;
         bool def = true, forced = false;
-        string? language = null, bcp47 = null;
+        bool hearing = false, described = false, original = false, commentary = false;
+        string? language = null, bcp47 = null, name = null, codec = null;
         foreach (var c in entry.Children(file))
         {
             switch (c.Id)
@@ -308,10 +321,16 @@ public static class MkvTags
                 case FlagForced: forced = ReadUInt(file, c) != 0; break;
                 case Language: language = ReadText(file, c); break;
                 case LanguageBcp47: bcp47 = ReadText(file, c); break;
+                case FlagHearingImpaired: hearing = ReadUInt(file, c) != 0; break;
+                case FlagVisualImpaired: described = ReadUInt(file, c) != 0; break;
+                case FlagOriginal: original = ReadUInt(file, c) != 0; break;
+                case FlagCommentary: commentary = ReadUInt(file, c) != 0; break;
+                case TrackName: name = ReadText(file, c); break;
+                case CodecId: codec = ReadText(file, c); break;
             }
         }
 
-        return new MkvTrack(ordinal, type, bcp47 ?? language, def, forced);
+        return new MkvTrack(ordinal, type, bcp47 ?? language, def, forced, name, codec, hearing, described, original, commentary);
     }
 
     private static El? ReadElement(Stream file, long at, bool allowUnknownSize = false)

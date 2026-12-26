@@ -176,6 +176,9 @@ internal fun MorePanel(
                 if (video && item.kind != ItemKind.SERIES && container?.account?.value?.isAdmin == true && dev.nitrate.core.diagnostics.TrackFixes.FEATURE in features && !easyMode) {
                     add(MoreChoice(dev.nitrate.core.details.MoreEntry.MAKE_TRACKS, Icons.Filled.Build, makeTrackLabel, null, { open = "maketrack" }))
                 }
+                if ((item.kind == ItemKind.MOVIE || item.kind == ItemKind.EPISODE) && container?.account?.value?.isAdmin == true && dev.nitrate.core.admin.TrackDryRun.FEATURE in features && !easyMode) {
+                    add(MoreChoice(dev.nitrate.core.details.MoreEntry.UNWANTED_TRACKS, Icons.Filled.Search, stringResource(R.string.unwanted_preview_entry), null, { open = "unwanted" }))
+                }
                 // The same for every episode of a show or season, made on the server.
                 if (makesTracksFor(item) && container?.account?.value?.isAdmin == true && dev.nitrate.core.diagnostics.TrackFixes.BATCH_FEATURE in features && !easyMode) {
                     add(MoreChoice(dev.nitrate.core.details.MoreEntry.MAKE_TRACKS, Icons.Filled.Build, makeTracksLabel, null, { open = "maketracks" }))
@@ -206,6 +209,7 @@ internal fun MorePanel(
     when (open) {
         "maketrack" -> if (container != null) MakeTrackPanel(container, item, onDismiss)
         "maketracks" -> if (container != null) MakeTracksPanel(container, item, onDismiss)
+        "unwanted" -> if (container != null) dev.nitrate.tv.ui.settings.UnwantedTracksPreview(container, item, onDismiss)
         "plays" -> if (checkPlayback != null) CheckPlaybackDialog(item, checkPlayback, applyPlaybackFix, onDismiss) else PlaybackDecisionDialog(repository, item, onDismiss)
         "moments" -> GroupNotesDialog(repository, item, { at -> onPlayFrom(item, at) }, onDismiss)
         "add" -> dev.nitrate.tv.ui.lists.AddToListDialog(repository, item, canCollect, onDismiss)

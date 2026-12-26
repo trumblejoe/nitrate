@@ -1,0 +1,132 @@
+package dev.nitrate.android.admin
+
+import dev.nitrate.core.MediaServer
+import dev.nitrate.core.admin.PlanState
+import dev.nitrate.core.admin.TrackDryRun
+import dev.nitrate.core.admin.TrackRules
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * The Unwanted tracks page, for both apps: the rules (saved as they are changed), and the dry run
+ * with one state's files at a time. Made by the page and living as long as it does ([scope]); the
+ * dry run itself goes on at the server when the page is left.
+ */
+class UnwantedTracksModel(private val server: MediaServer, private val scope: CoroutineScope) {
+    data class State(
+        /** Null until read. */
+        val rules: TrackRules? = null,
+        val run: TrackDryRun? = null,
+        /** Which files are listed. */
+        val showing: PlanState = PlanState.CHANGE,
+        val busy: Boolean = false,
+        val error: Throwable? = null,
+    ) {
+        val running: Boolean get() = run?.running == true
+
+        /** Files of [showing] not listed yet. */
+        val more: Boolean get() = run != null && !running && run.files.size < run.counts.of(showing)
+    }
+
+    private val state = MutableStateFlow(State())
+    val now: StateFlow<State> = state.asStateFlow()
+    private var watching: Job? = null
+    private var saving: Job? = null
+
+    /** Reads the rules and the last dry run, and follows one still going. */
+    fun open() = ask {
+        val rules = server.trackRules()
+        state.update { it.copy(rules = rules) }
+        val run = server.trackDryRun(limit = 0)
+        state.update { it.copy(run = run) }
+        if (run?.running == true) watch() else if (run != null) show(run.counts.listed.firstOrNull() ?: PlanState.CHANGE)
+    }
+
+    /** Changes the rules: shown at once, saved in order. */
+    fun change(to: TrackRules) {
+        state.update { it.copy(rules = to, error = null) }
+        val before = saving
+        saving = scope.launch {
+            before?.join()
+            // Only the latest choice is sent when several were made while one was saving.
+            if (state.value.rules != to) return@launch
+            attempt {
+                server.saveTrackRules(to)
+                server.trackDryRun(limit = 0)?.let { r -> state.update { s -> s.copy(run = s.run?.copy(rulesChanged = r.rulesChanged)) } }
+            }
+        }
+    }
+
+    /** Starts a dry run over [libraryId] (null: every library) with the rules as they are now. */
+    fun start(libraryId: String?) = ask {
+        saving?.join()
+        val run = server.startTrackDryRun(libraryId)
+        state.update { it.copy(run = run) }
+        watch()
+    }
+
+    fun stop() = ask { server.stopTrackDryRun() }
+
+    /** Lists the files in [which]. */
+    fun show(which: PlanState) = ask {
+        state.update { it.copy(showing = which) }
+        val run = server.trackDryRun(which)
+        if (state.value.showing == which) state.update { it.copy(run = run) }
+    }
+
+    /** The next page of the files listed. */
+    fun more() {
+        if (state.value.busy) return
+        ask {
+            val s = state.value
+            val next = server.trackDryRun(s.showing, start = s.run?.files.orEmpty().size)
+            state.update { now -> if (now.showing != s.showing || next?.startedAt != s.run?.startedAt) now else now.copy(run = next?.copy(files = s.run?.files.orEmpty() + next.files)) }
+        }
+    }
+
+    private fun watch() {
+        watching?.cancel()
+        watching = scope.launch {
+            attempt {
+                while (true) {
+                    delay(POLL_MS)
+                    val run = server.trackDryRun(limit = 0) ?: break
+                    state.update { it.copy(run = run) }
+                    if (!run.running) {
+                        show(run.counts.listed.firstOrNull() ?: PlanState.CHANGE)
+                        break
+                    }
+                }
+            }
+        }
+    }
+
+    private fun ask(what: suspend () -> Unit) {
+        scope.launch {
+            state.update { it.copy(busy = true, error = null) }
+            attempt(what)
+            state.update { it.copy(busy = false) }
+        }
+    }
+
+    private suspend fun attempt(what: suspend () -> Unit) {
+        try {
+            what()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            state.update { it.copy(error = e) }
+        }
+    }
+
+    private companion object {
+        const val POLL_MS = 2_000L
+    }
+}

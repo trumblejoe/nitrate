@@ -2098,6 +2098,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_health">Tools › Library health</string>
     <string name="splace_server_stats">Tools › Server stats</string>
     <string name="splace_space">Tools › Free up space</string>
+    <string name="splace_unwanted_tracks">Tools › Unwanted tracks</string>
     <string name="splace_coming_up">You › Coming up</string>
     <string name="splace_images">Tools › Library images overview</string>
     <string name="splace_skip_marks">Tools › Skip marks</string>
@@ -2396,6 +2397,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_server_stats_find">analytics statistics usage hours watched busiest popular activity household totals library use unwatched never watched genres new additions stopped watching abandoned shows playback transcoding converted direct play load hardware reasons formats</string>
     <string name="ssearch_free_up_space">Free up space</string>
     <string name="ssearch_free_up_space_find">storage disk full delete remove unwatched never watched old large biggest size titles</string>
+    <string name="ssearch_unwanted_tracks">Unwanted tracks</string>
+    <string name="ssearch_unwanted_tracks_find">remove audio subtitle languages strip clean dry run preview rules keep commentary sdh unmanic size</string>
     <string name="ssearch_coming_up">Coming up</string>
     <string name="ssearch_coming_up_find">calendar schedule upcoming airing episodes air dates tomorrow</string>
     <string name="ssearch_library_images_overview">Library images overview</string>
@@ -4937,6 +4940,14 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_trackfix_forced_no_audio">This title has no %1$s audio track, so a forced track would have nothing to go with. With its other audio, the full %1$s track is the one to use.</string>
     <string name="srv_trackfix_forced_subtitles_only_taken_blu">Forced subtitles can only be taken from a Blu-ray picture track (PGS).</string>
     <string name="srv_trackfix_lines_cannot_left_out_picture">Lines cannot be left out of a picture track's forced subtitles.</string>
+    <string name="srv_unwanted_no_such_title">This title is no longer in the library.</string>
+    <string name="srv_unwanted_no_rules">Choose at least one language to keep first.</string>
+    <string name="srv_unwanted_already_running">A dry run is already in progress. Wait for it to finish, or stop it first.</string>
+    <string name="srv_unwanted_audio_language_unknown">An audio track does not say which language it is in.</string>
+    <string name="srv_unwanted_original_unknown">The title's original language is not known.</string>
+    <string name="srv_unwanted_not_a_plain_file">Disc copies and links to other places are left alone.</string>
+    <string name="srv_unwanted_file_missing">The file could not be found on the server.</string>
+    <string name="srv_unwanted_file_unreadable">The file could not be read: %1$s</string>
     <string name="srv_space_gone">This title is no longer in the library.</string>
     <string name="srv_space_not_allowed">Your account is not allowed to delete from this library. The setting is in Jellyfin's Dashboard, under Users.</string>
     <string name="srv_space_in_use">This title was not deleted: someone has watched it or is keeping it since the list was made.</string>
@@ -5162,6 +5173,42 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="month_10">October</string>
     <string name="month_11">November</string>
     <string name="month_12">December</string>
+    <!-- Unwanted tracks (core admin/UnwantedTracks) -->
+    <string name="unwanted_left_alone">Left alone</string>
+    <string name="unwanted_language_unknown">Language not set</string>
+    <string name="unwanted_remove">Remove</string>
+    <string name="unwanted_keep">Keep</string>
+    <string name="unwanted_why_language">A language you keep</string>
+    <string name="unwanted_why_original">Original language</string>
+    <string name="unwanted_why_unknown_language">Its language is not set</string>
+    <string name="unwanted_why_last_audio">The file's only main audio</string>
+    <string name="unwanted_why_only_subtitles">No plain subtitles in this language</string>
+    <string name="unwanted_why_not_asked">No languages chosen for this kind of track</string>
+    <string name="unwanted_why_unsure">Left alone, as the file is not certain</string>
+    <string name="unwanted_why_other_language">Not a language you keep</string>
+    <string name="unwanted_why_commentary">Commentary</string>
+    <string name="unwanted_why_sdh">SDH, with plain subtitles in this language</string>
+    <string name="unwanted_state_change">Would change</string>
+    <string name="unwanted_state_linked">Waiting on a hard link</string>
+    <string name="unwanted_state_unsure">Left alone</string>
+    <string name="unwanted_state_failed">Could not be read</string>
+    <string name="unwanted_state_nothing">Nothing to remove</string>
+    <string name="unwanted_nothing_to_remove">Nothing to remove</string>
+    <string name="unwanted_waits_for_link">Waits until the file is no longer hard-linked</string>
+    <string name="unwanted_about_bytes">About %1$s</string>
+    <plurals name="unwanted_remove_tracks">
+        <item quantity="one">Remove %1$d track</item>
+        <item quantity="other">Remove %1$d tracks</item>
+    </plurals>
+    <string name="unwanted_summary_none">No tracks would be removed.</string>
+    <plurals name="unwanted_summary">
+        <item quantity="one">%1$d track would be removed (files affected: %2$d), freeing about %3$s.</item>
+        <item quantity="other">%1$d tracks would be removed (files affected: %2$d), freeing about %3$s.</item>
+    </plurals>
+    <plurals name="unwanted_summary_unknown">
+        <item quantity="one">The size of %1$d of them is not known.</item>
+        <item quantity="other">The sizes of %1$d of them are not known.</item>
+    </plurals>
     <!-- Free up space (core admin/FreeSpace) -->
     <string name="space_age_half_year">6 months</string>
     <string name="space_age_year">1 year</string>

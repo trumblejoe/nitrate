@@ -2409,6 +2409,18 @@ class JellyfinClient(
 
     override suspend fun playbackStats(days: Int) = companionApi.playbackStats(days, utcOffsetMs())
 
+    override suspend fun trackRules() = companionApi.trackRules()
+
+    override suspend fun saveTrackRules(rules: dev.nitrate.core.admin.TrackRules) = companionApi.saveTrackRules(rules)
+
+    override suspend fun previewUnwantedTracks(itemId: String) = companionApi.previewUnwantedTracks(itemId)
+
+    override suspend fun startTrackDryRun(libraryId: String?) = companionApi.startTrackDryRun(libraryId)
+
+    override suspend fun trackDryRun(state: dev.nitrate.core.admin.PlanState?, start: Int, limit: Int) = companionApi.trackDryRun(state, start, limit)
+
+    override suspend fun stopTrackDryRun() = companionApi.stopTrackDryRun()
+
     override suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk) = companionApi.spaceOverview(ask)
 
     override suspend fun deleteForSpace(itemId: String, age: dev.nitrate.core.admin.SpaceAge) {
