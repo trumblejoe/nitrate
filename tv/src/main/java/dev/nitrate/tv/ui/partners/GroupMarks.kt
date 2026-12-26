@@ -103,9 +103,8 @@ fun ProvideGroupMarks(container: AppContainer, groupId: String?, onSwitch: ((Str
  * A playlist followed on its broadcast schedule ([onSchedule]: whether the page shows that; null: not
  * followed) has that among its choices ([onScheduled]), in a group or not.
  *
- * Beside it, Schedule sets the pace of what the pill shows: a group's (proposed to the group), or the
- * user's own where the title has one to follow ([onSetSchedule], a playlist's page). Easy mode leaves
- * a group's to its page.
+ * Beside it on Individual, Schedule sets the user's own pace where the title has one to follow
+ * ([onSetSchedule], a playlist's page). A group's schedule is changed on its group page only.
  */
 @Composable
 fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier, onSchedule: Boolean? = null, onScheduled: (Boolean) -> Unit = {}, onSetSchedule: (() -> Unit)? = null) {
@@ -116,9 +115,8 @@ fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier, onSchedule: Bool
     val current = groups.withId(viewing?.groupId)
     val ways = dev.nitrate.core.partners.Viewing.choices(groups, scheduled = onSchedule != null)
     val now = dev.nitrate.core.partners.Viewing.current(ways, current, onSchedule == true)
-    val schedules = onSetSchedule != null || current != null && !dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.easyMode
+    val schedules = onSetSchedule != null && current == null
     if (now == null && !schedules) return
-    var scheduling by remember { mutableStateOf<WatchGroup?>(null) }
     // Wraps where it's narrow (the details looks' side panel).
     androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         if (now != null) ViewingWays(ways, now) { way ->
@@ -126,7 +124,7 @@ fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier, onSchedule: Bool
             if (way.group?.id != current?.id) viewing?.switch?.invoke(way.group?.id)
         }
         val padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-        if (schedules) dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { if (current != null) scheduling = current else onSetSchedule?.invoke() }, contentPadding = padding) {
+        if (schedules) dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { onSetSchedule?.invoke() }, contentPadding = padding) {
             androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.DateRange, null, Modifier.padding(end = 6.dp).size(18.dp))
             Text(dev.nitrate.core.playlists.BroadcastWords.title.text())
         }
@@ -136,7 +134,6 @@ fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier, onSchedule: Bool
             onClick = { open(current.id, dev.nitrate.core.partners.TogetherRow.titleOf(item, standings)) }, contentPadding = padding,
         ) { Text(stringResource(R.string.group_page_open_group)) }
     }
-    scheduling?.let { g -> viewing?.let { ScheduleChangeDialog(it.container, g) { scheduling = null } } }
 }
 
 /** Individual, or [current] of [groups] ([onPick]: a group's id, null for Individual). */

@@ -104,11 +104,6 @@ sealed interface TogetherChoice {
     /** Leave group [group] (asked to confirm first). */
     data class Leave(val group: WatchGroup) : TogetherChoice { override val label = words("partners_choice_leave", group.label) }
 
-    /** Ask the group to change its schedule or Group Watch Session (opens the schedule picker; takes effect once most agree). */
-    data class ChangeSchedule(val group: WatchGroup, val tagged: Boolean = false) : TogetherChoice {
-        override val label = TogetherRow.tagged(words("partners_choice_change_schedule", group.schedule?.label ?: words("partners_choice_binge")), group.takeIf { tagged })
-    }
-
     /** A yes or no to the group's waiting schedule change. */
     data class Vote(val groupId: String, val changeId: String, val yes: Boolean, val proposed: GroupSchedule, val from: String) : TogetherChoice {
         override val label = if (yes) words("partners_choice_agree", from, proposed.label) else words("partners_choice_keep")
@@ -240,7 +235,7 @@ object TogetherRow {
      * group): mark it watched or unwatched for this group (with "Mark everything up to here
      * watched" when earlier parts aren't in the record yet), catching up to whoever's ahead, Watch
      * now together ([canWatchNow]: the server has Group Watch Sessions), Watching in the same room, invite
-     * someone, change the schedule or Group Watch Session, add a title or remove this one,
+     * someone, add a title or remove this one (its schedule is changed on the group's page only),
      * spoilers by the user's own progress (shows in a Together group; [ownSpoilers]: the shows
      * that already do), open it, start something new, leave. A group's card
      * ([MediaItem.watchGroupId]) offers its group's only; with several groups each choice names its group.
@@ -323,7 +318,6 @@ object TogetherRow {
             out += TogetherChoice.InTheRoom(g.id, series, part, g.others.map { it.id }, tag(words("partners_choice_in_room"), g))
         }
         people.forEach { g -> out += TogetherChoice.Invite(g.id, g.label) }
-        people.forEach { g -> if (g.pending == null) out += TogetherChoice.ChangeSchedule(g, several) }
         groups.forEach { g ->
             if (g in people) out += TogetherChoice.AddTitle(g, tag(words("partners_choice_add_title"), g))
             if (g.allTitles.size > 1) g.titles.firstOrNull { it.id == series }?.let { t -> out += TogetherChoice.RemoveTitle(g, t.id, t.name, tag(words("partners_choice_remove_title", t.name), g)) }
@@ -369,13 +363,13 @@ object TogetherRow {
         }
         // The one to be there for comes first; a part that comes out before it is said under it.
         party?.liveAt(nowMs)?.let { return scheduled(WatchParty.WATCH_LIVE, it, true, release?.out, partners, which) }
-        release?.let { return scheduled(it.name, it.at, false, missed, partners, which) }
+        release?.let { return scheduled(it.name, it.at, false, missed, partners, which).let { s -> if (it.waiting) s.copy(brief = it.at) else s } }
         if (missed == null && which == null) return st
         return st.copy(short = listOfNotNull(missed, st.short, which).joined(), partners = listOfNotNull(missed, partners, which).joined())
     }
 
-    /** A part a group's schedule lets out: what it's called ([name]), when to watch it ([at]) and, not out yet, "Episode out Thursday 7:00 PM" ([out]). */
-    private data class Release(val name: Words, val at: Words, val out: Words?) {
+    /** A part a group's schedule lets out: what it's called ([name]), when to watch it ([at]) and, not out yet, "Episode out Thursday 7:00 PM" ([out]; [waiting]). */
+    private data class Release(val name: Words, val at: Words, val out: Words?, val waiting: Boolean = false) {
         val label: Words get() = listOf(name, at).joined()
     }
 
@@ -388,8 +382,8 @@ object TogetherRow {
         val episode = item.isEpisode
         val name = if (episode) words("partners_new_episode") else words("partners_new_release")
         PartLock.of(item, info, standings)?.takeIf { !it.together }?.let { l ->
-            val at = l.opens ?: return Release(name, words("partners_new_later"), null)
-            return Release(name, at, if (episode) words("partners_episode_out", at) else words("partners_release_out", at))
+            val at = l.opens ?: return Release(name, words("partners_new_later"), null, waiting = true)
+            return Release(name, at, if (episode) words("partners_episode_out", at) else words("partners_release_out", at), waiting = true)
         }
         val g = info?.group(item.watchGroupId ?: return null) ?: return null
         val schedule = g.schedule?.takeIf { it.limits } ?: return null

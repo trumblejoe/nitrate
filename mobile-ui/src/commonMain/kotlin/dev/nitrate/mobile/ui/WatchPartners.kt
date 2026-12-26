@@ -714,7 +714,6 @@ fun TogetherChoicesSheet(actions: AppActions, item: MediaItem, onStart: () -> Un
     var inviting by remember { mutableStateOf<String?>(null) }
     var askingWhen by remember { mutableStateOf<dev.nitrate.core.partners.TogetherChoice.AskToWatch?>(null) }
     val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
-    var changing by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
     var adding by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     fun run(c: dev.nitrate.core.partners.TogetherChoice) {
@@ -725,7 +724,6 @@ fun TogetherChoicesSheet(actions: AppActions, item: MediaItem, onStart: () -> Un
                 val e = container.runTogether(c)
                 if (e != null) error = e else { onDismiss(); actions.play(c.item.copy(watchGroupId = c.groupId), false) }
             }
-            is dev.nitrate.core.partners.TogetherChoice.ChangeSchedule -> changing = c.group
             // Tonight's watch party: the same sheet as its reminder.
             is dev.nitrate.core.partners.TogetherChoice.Party -> { onDismiss(); container.parties.open(c.group) }
             is dev.nitrate.core.partners.TogetherChoice.Start -> { onDismiss(); onStart() }
@@ -742,7 +740,6 @@ fun TogetherChoicesSheet(actions: AppActions, item: MediaItem, onStart: () -> Un
             else -> scope.launch { val e = container.runTogether(c); if (e != null) error = e else onDismiss() }
         }
     }
-    changing?.let { g -> ScheduleChangeDialog(actions, g) { changing = null; onDismiss() }; return }
     adding?.let { g -> AddTitlesDialog(actions, g) { adding = null; onDismiss() }; return }
     NitrateSheet(onDismissRequest = onDismiss) {
         val ask = askingWhen

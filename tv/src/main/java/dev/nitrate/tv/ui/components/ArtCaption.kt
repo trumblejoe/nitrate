@@ -71,7 +71,7 @@ fun ArtCaption(
     val pool = dev.nitrate.tv.ui.theme.scrim()
     Column(
         modifier.then(if (boxed) Modifier.background(CaptionBoxColor, MaterialTheme.shapes.large).padding(horizontal = 18.dp, vertical = 12.dp) else if (!steady) Modifier.wordsPool(pool) else Modifier)
-            .widthIn(max = if (steady) SteadyFrame.WordsWidth else LabelWidth),
+            .widthIn(max = LabelWidth),
         horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
     ) {
         if (steady) SteadyKicker(label)

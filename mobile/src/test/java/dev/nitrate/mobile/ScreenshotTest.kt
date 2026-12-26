@@ -2190,13 +2190,17 @@ class ScreenshotTest {
         shoot("phone-group-page-titles", server = server, setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }) { dev.nitrate.mobile.ui.GroupScreen(it, "g1~reel-films") }
         check(saysAny("Night Reel Complete (broadcast schedule)") && saysAny("Night Reel Essentials")) { "its titles" }
     }
-    /** On a page shown in a group, Schedule beside the pill is the group's to agree: proposed, never the user's own. */
+    /** A group's schedule is changed on the group's page, not a title's: proposed to the group, never the user's own. */
     @Test fun scheduleProposedToAGroup() {
+        val onGroupPage = androidx.compose.runtime.mutableStateOf(false)
         val server = dev.nitrate.testing.PlaylistsServer().apply { groupOn("reel-all", listOf("reel1"), dev.nitrate.core.partners.GroupFinish(System.currentTimeMillis())) }
         shoot("phone-schedule-group", server = server, setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }, act = {
-            check(saysAny("Will") && saysAny("Group page")) { "the group's page" }
+            check(saysAny("Will") && saysAny("Group page") && !saysAny("Schedule")) { "the playlist's page has the way to the group's, and no schedule" }
+            onGroupPage.value = true; settle(1_500)
             compose.onAllNodesWithText("Schedule").onFirst().performClick(); settle(1_000)
-        }) { a -> androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.mobile.ui.LocalAppContainer provides a.container) { dev.nitrate.mobile.ui.PlaylistScreen(a, "reel-all", group = "g1") } }
+        }) { a -> androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.mobile.ui.LocalAppContainer provides a.container) {
+            if (onGroupPage.value) dev.nitrate.mobile.ui.GroupScreen(a, "g1") else dev.nitrate.mobile.ui.PlaylistScreen(a, "reel-all", group = "g1")
+        } }
         check(saysAny("Follow the broadcast schedule")) { "with its broadcast schedule among the choices" }
         check(saysAny("Schedule with Will") && saysAny("Will must agree to any change.")) { "whose schedule it is" }
         check(saysAny("Keep pace with the group") && saysAny("spoilers past the group's progress are hidden")) { "what the switch does" }

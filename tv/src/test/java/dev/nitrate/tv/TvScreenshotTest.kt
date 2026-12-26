@@ -6041,10 +6041,38 @@ class TvScreenshotTest {
         val row = dev.nitrate.core.rows.MediaRow(dev.nitrate.core.partners.TogetherRow.KEY, dev.nitrate.core.partners.TogetherRow.TITLE, listOf(ep(4, "g1"), ep(3, "g2"), ep(3, "g3")), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE))
         shoot("tv-together-scheduled", act = {
             waitFor { shows("Watch live") }; press("down"); settle(1_000)
-            check(shows("Watch live · ") && shows("New episode") && shows("Thursday") && shows("Watch any time")) { "each says which it is" }
+            // The cards say which they are in a word or two; the caption says the rest of the focused one.
+            check(shows("Watch live") && shows("New episode") && shows("Thursday")) { "each says which it is" }
             check(shows("Episode out Thursday")) { "the release under the live session" }
         }) { c ->
             androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.components.LocalPartnersInfo provides info, dev.nitrate.tv.ui.components.LocalGroupStandings provides mapOf("series-1" to keep)) {
+                dev.nitrate.tv.ui.partners.TogetherHost(c, true, onPlay = {}, onOpenShow = { _, _ -> }) {
+                    dev.nitrate.tv.ui.rows.RowsPage(listOf(row), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, startOnRows = true)
+                }
+            }
+        }
+    }
+
+    /** The Steady home's Watching together row: a playlist's picture whole on its invite, the card's words short (the caption has the rest), the start card's words clear of one another. */
+    @Test fun togetherRowSteady() {
+        val server = dev.nitrate.testing.SquarePlaylistsServer()
+        val invite = dev.nitrate.core.partners.IncomingRequest("rq1", "user-3", "Jessica", "square0", "Booth Saga Chronological Order", "g9", listOf("Jessica"), 0)
+        val now = System.currentTimeMillis()
+        val group = dev.nitrate.core.partners.WatchGroup("g1", "series-1", "The Night Reel", listOf(dev.nitrate.core.writing.UserRef("u-1", "Will")), 0,
+            dev.nitrate.core.partners.GroupSchedule(dev.nitrate.core.partners.GroupSchedule.WEEKLY, day = 4, hour = 19), lockedFromId = "s1e1", opensAtMs = now + 300 * 86_400_000L, opensDay = 4)
+        val eps = (1..3).map { dev.nitrate.core.model.MediaItem("s1e$it", "Episode $it", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = it) }
+        val keep = dev.nitrate.core.partners.KeepUp.of("series-1", eps, listOf(dev.nitrate.core.partners.PartnerProgress("g1", "u-1", "Will", emptySet(), null, null))).copy(own = mapOf("g1" to emptySet()))
+        val row = dev.nitrate.core.rows.MediaRow(dev.nitrate.core.partners.TogetherRow.KEY, dev.nitrate.core.partners.TogetherRow.TITLE,
+            listOf(dev.nitrate.core.model.MediaItem("square0", "Booth Saga Chronological Order", dev.nitrate.core.model.ItemKind.PLAYLIST), eps[0].copy(watchGroupId = "g1"), dev.nitrate.core.partners.TogetherRow.start),
+            dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE))
+        shoot("tv-together-steady", { c -> c.displaySettings.savePrefs("user-1", steadyHome.copy(tvRowMarker = true)) }, server = server, act = {
+            waitFor { shows("Invited") }; press("down"); settle(1_000)
+            check(shows("1 / 3")) { "the row's name and place, whole" }
+        }) { c ->
+            androidx.compose.runtime.CompositionLocalProvider(
+                dev.nitrate.tv.ui.components.LocalPartnersInfo provides dev.nitrate.core.partners.PartnersInfo(listOf(group), listOf(invite), emptyList()),
+                dev.nitrate.tv.ui.components.LocalGroupStandings provides mapOf("series-1" to keep),
+            ) {
                 dev.nitrate.tv.ui.partners.TogetherHost(c, true, onPlay = {}, onOpenShow = { _, _ -> }) {
                     dev.nitrate.tv.ui.rows.RowsPage(listOf(row), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, startOnRows = true)
                 }
@@ -6552,11 +6580,12 @@ class TvScreenshotTest {
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "groupconversation", "notereactions", "notereplies")
         c.refreshCompanionForTests()
     }, act = {
-        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("group")
-        settle(200)
-        listOf("Schedule", "Invite someone", "Leave the group").forEach { w -> check(compose.onAllNodes(androidx.compose.ui.test.hasText(w) and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().isNotEmpty()) { "the group's $w button" } }
-        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("hero")
-        settle(200)
+        check(shows("Schedule")) { "the schedule is here" }
+        chooseExactly("Group options"); settle(600)
+        check(focusedHasText("Invite someone") && shows("Leave the group")) { "the group's own choices: ${focusedNodes()}" }
+        compose.runOnUiThread { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; settle(600)
+        check(!shows("Leave the group")) { "Back closes them" }
+        check(somethingFocused()) { "focus is back on the page" }
     }) { c ->
         dev.nitrate.tv.ui.partners.GroupScreen(c, "g2", null, onPlay = {}) { _, _ -> }
     }
@@ -6566,12 +6595,10 @@ class TvScreenshotTest {
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += "groupstats"
         c.refreshCompanionForTests()
     }, act = {
-        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("group")
-        settle(200)
+        chooseExactly("Group options"); settle(600)
         compose.onNode(androidx.compose.ui.test.hasText("Group stats") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
         settle(200)
-        compose.onNode(androidx.compose.ui.test.isFocused()).performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionCenter) }
-        settle(600)
+        press("ok"); settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watched by the group") and androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "the first part is focused" }
     }) { c -> dev.nitrate.tv.ui.partners.GroupScreen(c, "g2", null, onPlay = {}) { _, _ -> } }
 
@@ -6708,6 +6735,17 @@ class TvScreenshotTest {
 
     @Test fun groupPagePlaylists() = shoot("tv-group-page-playlists", server = dev.nitrate.testing.SquarePlaylistsServer(), setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }) { c ->
         dev.nitrate.tv.ui.partners.GroupScreen(c, "g0", null, onPlay = {}) { _, _ -> }
+    }
+
+    /** Nothing written in the group yet: the conversation is only as tall as its words. */
+    @Test fun groupPageNothingWritten() {
+        val fake = FakeServer().apply { companionFeatures += listOf("notes", "threads", "groupconversation") }
+        val server = object : dev.nitrate.core.MediaServer by fake {
+            override suspend fun groupConversation(groupId: String, titleId: String, threadId: String?) = fake.groupConversation(groupId, titleId, threadId)?.copy(notes = emptyList())
+        }
+        shoot("tv-group-page-nothing-written", server = server, setup = { c -> c.refreshCompanionForTests() }, act = {
+            check(shows("No messages yet")) { "it says so" }
+        }) { c -> dev.nitrate.tv.ui.partners.GroupScreen(c, "g2", null, onPlay = {}) { _, _ -> } }
     }
 
     /** A cover near a card's shape fills it; a square or wide one is shown whole. */
@@ -6931,18 +6969,12 @@ class TvScreenshotTest {
         server.partnerInfo = server.partnerInfo.copy(groups = server.partnerInfo.groups.map { if (it.id == "g1") it.copy(ownRecord = setOf("s1e1")) else it })
         c.refreshCompanionForTests()
     }, act = {
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Not watched · Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "Group: the people mark" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Mark watched")).fetchSemanticsNodes().isEmpty()) { "and not the check" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Not watched · Group · Will")).fetchSemanticsNodes().size == 1) { "Group: the people mark, read out in full" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Mark watched")).fetchSemanticsNodes().isEmpty()) { "and not the check" }
+        check(!shows("Schedule")) { "the group's schedule is on its own page only" }
         check(shows("Will")) { "the pill says the page is the group's" }
         compose.onNode(androidx.compose.ui.test.hasText("Group page") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         check(opened.lastOrNull() == ("g1" to "series-1")) { "the group page opens on the show: $opened" }
-        compose.onNode(androidx.compose.ui.test.hasTextExactly("Schedule") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
-        settle(300); press("ok"); settle(800)
-        check(focusedHasText("Ask the group") && shows("Release schedule")) { "the group's schedule, from beside the pill: ${focusedNodes()}" }
-        press("ok"); settle(800)
-        check(shows("The group has been asked.") && focusedHasText("Close")) { "said so: ${focusedNodes()}" }
-        press("ok"); settle(500)
-        check(focusedHasText("Schedule")) { "back on its button: ${focusedNodes()}" }
     }) { c ->
         var viewing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>("g1") }
         dev.nitrate.tv.ui.partners.ProvideGroupMarks(c, viewing, onSwitch = { viewing = it }, onOpenGroup = { g, t -> opened += g to t }) {
@@ -7331,6 +7363,10 @@ class TvScreenshotTest {
             listOf("Night Reel Complete", "Night Reel Complete (broadcast schedule)", "Night Reel Essentials").forEach { w ->
                 check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription(w)).fetchSemanticsNodes().isNotEmpty()) { "its title $w" }
             }
+            press("down"); settle(400)
+            check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription("Night Reel", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "on a title; focused: ${focusedNodes()}" }
+            press("up"); settle(1_000)
+            compose.onAllNodesWithText("Watch group", substring = true).onFirst().assertIsDisplayed()
         }) { c -> dev.nitrate.tv.ui.partners.GroupScreen(c, "g1~reel-films", null, onPlay = {}) { _, _ -> } }
     private fun groupBreak(name: String, finish: dev.nitrate.core.partners.GroupFinish, act: (dev.nitrate.testing.PlaylistsServer) -> Unit) {
         val server = dev.nitrate.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10"); groupOn("booth-timeline", listOf("saga12", "saga11", "saga10"), finish) }

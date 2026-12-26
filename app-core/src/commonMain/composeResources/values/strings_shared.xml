@@ -355,8 +355,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_choice_open_show">Open the show</string>
     <string name="partners_choice_open_it">Open it</string>
     <string name="partners_choice_leave">Leave the group with %1$s</string>
-    <string name="partners_choice_change_schedule">Change the schedule or Group Watch Session (%1$s)</string>
-    <string name="partners_choice_binge">Binge</string>
     <string name="partners_choice_agree">Agree to %1$s's change: %2$s</string>
     <string name="partners_choice_keep">Keep the schedule as it is</string>
     <string name="partners_choice_party">%1$s · Postpone… · Not tonight</string>

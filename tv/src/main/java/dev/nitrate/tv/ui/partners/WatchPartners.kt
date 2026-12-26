@@ -640,7 +640,6 @@ fun TogetherChoicesDialog(
     var asked by remember { mutableStateOf<String?>(null) }
     var leaving by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
     var inviting by remember { mutableStateOf<String?>(null) }
-    var changing by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
     var adding by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
@@ -653,7 +652,6 @@ fun TogetherChoicesDialog(
                 val e = container.runTogether(c)
                 if (e != null) error = e else { onDismiss(); onPlay(c.item.copy(watchGroupId = c.groupId)) }
             }
-            is dev.nitrate.core.partners.TogetherChoice.ChangeSchedule -> changing = c.group
             // Tonight's watch party: the same prompt as its reminder.
             is dev.nitrate.core.partners.TogetherChoice.Party -> { onDismiss(); container.parties.open(c.group) }
             is dev.nitrate.core.partners.TogetherChoice.Start -> { onDismiss(); onStart() }
@@ -670,7 +668,6 @@ fun TogetherChoicesDialog(
             else -> scope.launch { val e = container.runTogether(c); if (e != null) error = e else onDismiss() }
         }
     }
-    changing?.let { g -> ScheduleChangeDialog(container, g) { changing = null; onDismiss() }; return }
     asked?.let { text ->
         TvDialog(onDismiss, width = 640) {
             Text(text)

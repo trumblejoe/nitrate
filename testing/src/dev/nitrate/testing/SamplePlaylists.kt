@@ -127,8 +127,10 @@ class SquarePlaylistsServer(private val base: FakeServer = FakeServer()) : Media
     override suspend fun queryPage(query: dev.nitrate.core.pages.ItemQuery, startIndex: Int, limit: Int) =
         if (ItemKind.PLAYLIST in query.types) lists.drop(startIndex).take(limit) to lists.size else base.queryPage(query, startIndex, limit)
     override fun imageUrl(item: MediaItem, kind: ImageKind, maxHeight: Int) =
-        if (item.id.startsWith("square")) base.imageUrl(item.copy(id = "square"), kind, maxHeight) else base.imageUrl(item, kind, maxHeight)
+        // As a real server: no address for a title made up from its id and name (its image tag isn't known).
+        if (item.id.startsWith("square")) (if (item.kind == ItemKind.PLAYLIST) base.imageUrl(item.copy(id = "square"), kind, maxHeight) else null) else base.imageUrl(item, kind, maxHeight)
     override suspend fun getItem(itemId: String) = lists.firstOrNull { it.id == itemId } ?: base.getItem(itemId)
+    override suspend fun cardsFor(ids: List<String>) = ids.mapNotNull { runCatching { getItem(it) }.getOrNull() }
     override suspend fun titleItems(titleId: String) = playlistItems(titleId)
     override suspend fun playlistItems(playlistId: String) =
         if (playlistId.startsWith("square")) listOf("m1", "m2").map { MediaItem(it, "Film $it", ItemKind.MOVIE, runtimeMs = 6_000_000) } else base.playlistItems(playlistId)
