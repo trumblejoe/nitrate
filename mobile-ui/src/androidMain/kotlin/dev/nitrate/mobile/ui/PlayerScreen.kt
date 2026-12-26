@@ -170,9 +170,12 @@ actual fun PlayerScreen(
     }
     // At the end: roll into the next episode unless Up Next was dismissed.
     var sleepAtEndRef by remember { mutableStateOf(false) }
+    // A test play's end waits here until its result is kept: closing the player first would lose it.
+    val testEnd = remember(itemId) { dev.nitrate.android.playback.TestPlayEnd() }
     val ended by rememberUpdatedState {
         val next = upNext
         when {
+            testPlay != null && testEnd.waits() -> Unit
             // "Sleep at the end of this": stop here, not on to the next episode or queue item.
             sleepAtEndRef -> onExit()
             // The next episode rolls on; the next film in a collection waits to be asked for.
@@ -213,7 +216,7 @@ actual fun PlayerScreen(
         val caps = actions.container.capabilities
         val result = session.runTestPlay(actions.server, itemId, caps) { testLeft = it }
         testPlay(result)
-        if (result.error != null) onExit()
+        if (result.error != null) onExit() else if (testEnd.kept()) onEnded()
     }
     // Live chat, while this device is in a Live Group Session (or, kept for older apps, a SyncPlay group) with the Companion plugin on the server.
     val syncGroup = actions.container.syncPlay.group.collectAsState().value
