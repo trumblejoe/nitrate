@@ -38,7 +38,8 @@ public class UnwantedException : SaidException
 /// <param name="Note">Why it was left alone or couldn't be read.</param>
 /// <param name="Bytes">The file's size.</param>
 /// <param name="Tracks">Every audio and subtitle track and what the rules say of it.</param>
-public record FilePlan(Guid ItemId, string Name, int? Year, int? Season, int? Episode, string State, Said? Note, long Bytes, IReadOnlyList<TrackVerdict> Tracks)
+/// <param name="Written">When the file was last changed (UTC ticks): nothing is removed from one changed since.</param>
+public record FilePlan(Guid ItemId, string Name, int? Year, int? Season, int? Episode, string State, Said? Note, long Bytes, IReadOnlyList<TrackVerdict> Tracks, long Written = 0)
 {
     /// <summary>Gets about how much removing the tracks would free, from those whose size is known.</summary>
     public long FreedBytes => Tracks.Where(t => t.Remove).Sum(t => t.Track.Bytes ?? 0);
@@ -58,6 +59,16 @@ public record FilePlan(Guid ItemId, string Name, int? Year, int? Season, int? Ep
 /// <param name="UnknownSizes">How many of those tracks have no known size, so aren't in <paramref name="FreedBytes"/>.</param>
 public record DryRunCounts(int Change = 0, int Nothing = 0, int Linked = 0, int Unsure = 0, int Failed = 0, int Tracks = 0, long FreedBytes = 0, int UnknownSizes = 0)
 {
+    /// <summary>These with [f] having had its tracks removed: one more with nothing to remove.</summary>
+    public DryRunCounts Without(FilePlan f) => this with
+    {
+        Change = Change - 1,
+        Nothing = Nothing + 1,
+        Tracks = Tracks - f.Removed,
+        FreedBytes = FreedBytes - f.FreedBytes,
+        UnknownSizes = UnknownSizes - f.Tracks.Count(t => t.Remove && t.Track.Bytes == null),
+    };
+
     /// <summary>These with one more file.</summary>
     public DryRunCounts With(FilePlan f)
     {
@@ -94,7 +105,7 @@ public record DryRun(bool Running, bool Stopped, Guid ParentId, int? Newest, Tra
 
 /// <summary>
 /// Unwanted tracks (admins): the rules saying which audio and subtitle languages to keep, what they
-/// would do to one title, and a dry run over a library. Nothing here writes to a media file. An
+/// would do to one title, and a dry run over a library. Nothing here writes to a media file: <see cref="TrackRemover"/> does, from a dry run. An
 /// MKV's tracks are read from its own track list, not by probing the video, so a subtitle track
 /// whose first line comes late is seen like any other, and kept until the file changes (<see cref="TrackLists"/>); other files' tracks are the server's.
 /// </summary>
@@ -159,7 +170,7 @@ public sealed class UnwantedTracks : IDisposable
 
     /// <summary>
     /// Gets the rules as last saved, or null when nobody has, or they were lost or damaged. Whatever
-    /// comes to change files must go by these and do nothing without them, never by <see cref="Rules"/>.
+    /// changes files goes by these and does nothing without them, never by <see cref="Rules"/>.
     /// </summary>
     public TrackRules? Saved => ReadRules(_db.Pair(Kind, "rules"));
 
@@ -252,7 +263,7 @@ public sealed class UnwantedTracks : IDisposable
         var rules = Rules;
         if (Always.Count == 0)
         {
-            throw new UnwantedException(Said.It("unwanted_no_server_language", "The server's preferred metadata language is not set. Set it in Jellyfin's Dashboard first."));
+            throw NoServerLanguage();
         }
 
         return rules;
@@ -331,11 +342,42 @@ public sealed class UnwantedTracks : IDisposable
     private List<Video> Versions(Video video) =>
         _library.GetLocalAlternateVersionIds(video).Where(id => id != video.Id).Select(id => _library.GetItemById(id)).OfType<Video>().Prepend(video).DistinctBy(v => v.Path).ToList();
 
-    private FilePlan Look(TrackRules rules, Video video)
+    /// <summary>
+    /// What [rules] say of [video]'s file, all of it read from the file itself this moment, never from
+    /// a list kept earlier: what a removal goes by.
+    /// </summary>
+    public FilePlan LookAfresh(TrackRules rules, Video video)
+    {
+        if (Always.Count == 0)
+        {
+            throw NoServerLanguage();
+        }
+
+        return Look(rules, video, afresh: true);
+    }
+
+    /// <summary>[itemId]'s tracks are gone: the dry run no longer lists them.</summary>
+    public void Removed(FilePlan plan)
+    {
+        lock (_lock)
+        {
+            if (_run is not { Running: false } run || run.Files.FirstOrDefault(f => f.ItemId == plan.ItemId && f.State == "change") is not { } listed)
+            {
+                return;
+            }
+
+            _run = run with { Counts = run.Counts.Without(listed), Files = run.Files.Where(f => f != listed).ToList() };
+            _db.PutPair(Kind, "run", JsonSerializer.Serialize(_run, Json));
+        }
+    }
+
+    private static UnwantedException NoServerLanguage() => new(Said.It("unwanted_no_server_language", "The server's preferred metadata language is not set. Set it in Jellyfin's Dashboard first."));
+
+    private FilePlan Look(TrackRules rules, Video video, bool afresh = false)
     {
         var episode = video as Episode;
-        FilePlan Say(string state, Said? note, long bytes = 0, IReadOnlyList<TrackVerdict>? tracks = null) =>
-            new(video.Id, episode?.SeriesName ?? video.Name ?? string.Empty, episode == null ? video.ProductionYear : null, episode?.ParentIndexNumber, episode?.IndexNumber, state, note, bytes, tracks ?? []);
+        FilePlan Say(string state, Said? note, long bytes = 0, IReadOnlyList<TrackVerdict>? tracks = null, long written = 0) =>
+            new(video.Id, episode?.SeriesName ?? video.Name ?? string.Empty, episode == null ? video.ProductionYear : null, episode?.ParentIndexNumber, episode?.IndexNumber, state, note, bytes, tracks ?? [], written);
         try
         {
             var path = video.Path;
@@ -350,13 +392,19 @@ public sealed class UnwantedTracks : IDisposable
                 return Say("failed", Said.It("unwanted_file_missing", "The file could not be found on the server."));
             }
 
+            var (length, written) = (file.Length, file.LastWriteTimeUtc.Ticks);
             var original = string.IsNullOrWhiteSpace(video.OriginalLanguage) ? episode?.Series?.OriginalLanguage : video.OriginalLanguage;
-            var plan = TrackPlanner.Plan(rules, Always.Count == 0 ? [] : [.. Always, video.GetPreferredMetadataLanguage()], original, WithContents(video, Tracks(video, path)));
+            var plan = TrackPlanner.Plan(rules, Always.Count == 0 ? [] : [.. Always, video.GetPreferredMetadataLanguage()], original, WithContents(video, Tracks(video, path, afresh)));
+            if (plan.Unsure == null && plan.Tracks.Any(t => t.Remove) && (!TrackLists.Reads(path) || file.LinkTarget != null))
+            {
+                return Say("unsure", Said.It("unwanted_only_mkv", "Tracks can only be removed from MKV files."), length, plan.Tracks.Select(v => v.Remove ? v with { Remove = false, Why = "unsure" } : v).ToList(), written);
+            }
+
             var state = plan.Unsure != null ? "unsure"
                 : !plan.Tracks.Any(t => t.Remove) ? "nothing"
                 : HardLinks.Count(path) > 1 ? "linked"
                 : "change";
-            return Say(state, plan.Unsure, file.Length, plan.Tracks);
+            return Say(state, plan.Unsure, length, plan.Tracks, written);
         }
         catch (MkvTagException e)
         {
@@ -374,7 +422,7 @@ public sealed class UnwantedTracks : IDisposable
     private IReadOnlyList<FileTrack> WithContents(Video video, IReadOnlyList<FileTrack> tracks) =>
         TrackPlanner.WithContents(tracks, _facts.Get(video.Id) is { } read && _fixer.FactsCurrent(video.Id, read) ? read : null);
 
-    private IReadOnlyList<FileTrack> Tracks(Video video, string path)
+    private IReadOnlyList<FileTrack> Tracks(Video video, string path, bool afresh)
     {
         var streams = _sources.GetMediaStreams(video.Id).Where(s => !s.IsExternal).ToList();
         long? Size(MediaStream? s) => s?.BitRate is > 0 and var rate && video.RunTimeTicks is > 0 and var ticks ? (long)(rate / 8.0 * ticks / TimeSpan.TicksPerSecond) : null;
@@ -386,7 +434,7 @@ public sealed class UnwantedTracks : IDisposable
         }
 
         // The server's reading only adds sizes, and only from a track that is plainly the same one.
-        return _lists.Of(video.Id, path).Where(t => t.Type is 2 or 17).Select(t =>
+        return (afresh ? MkvTags.Read(path) : _lists.Of(video.Id, path)).Where(t => t.Type is 2 or 17).Select(t =>
         {
             var stream = streams.FirstOrDefault(s => s.Index == t.Ordinal);
             // Matroska: a track with no language written is English.

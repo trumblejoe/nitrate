@@ -24,6 +24,31 @@ public record TrackRulesOut(IReadOnlyList<string> Audio, IReadOnlyList<string> S
 /// <param name="Newest">Only this many of its titles, the latest added; null for all of them.</param>
 public record DryRunIn(Guid ParentId, int? Newest = null);
 
+/// <summary>What to remove: what a dry run listed.</summary>
+/// <param name="StartedAt">When that dry run started, so only what was shown is removed.</param>
+/// <param name="ItemId">Only from this title's file; null for every file it said would change.</param>
+public record RemoveIn(long StartedAt, Guid? ItemId = null);
+
+/// <summary>Removing: the one going or the last one, and the files changed.</summary>
+/// <param name="Run">The one going, or the last since the server started; null when there was none.</param>
+/// <param name="Changed">The files changed, the latest first.</param>
+public record RemovalsOut(RemovalRun? Run, IReadOnlyList<RemovalOut> Changed);
+
+/// <summary>A file that had tracks removed.</summary>
+/// <param name="Id">The removal.</param>
+/// <param name="ItemId">The title.</param>
+/// <param name="Name">The film's name, or the show's.</param>
+/// <param name="Year">A film's year.</param>
+/// <param name="Season">An episode's season.</param>
+/// <param name="Episode">An episode's number.</param>
+/// <param name="By">Who asked for it.</param>
+/// <param name="At">When.</param>
+/// <param name="Tracks">The tracks removed.</param>
+/// <param name="FreedBytes">How much smaller the file is.</param>
+/// <param name="KeptUntil">When the original is deleted.</param>
+/// <param name="State">"kept" (the original can be put back), "undone" or "deleted".</param>
+public record RemovalOut(string Id, Guid ItemId, string Name, int? Year, int? Season, int? Episode, string By, long At, IReadOnlyList<FileTrack> Tracks, long FreedBytes, long KeptUntil, string State);
+
 /// <summary>A dry run as the apps show it: how far it has got, its totals and one page of its files.</summary>
 /// <param name="Running">Still going.</param>
 /// <param name="Stopped">Ended before every file was looked at.</param>
@@ -39,7 +64,7 @@ public record DryRunOut(bool Running, bool Stopped, Guid ParentId, int? Newest, 
 
 /// <summary>
 /// Unwanted tracks (admins, feature <c>unwantedtracks</c>): the rules for which tracks to keep, what
-/// they would do to one title, and a dry run over a library. No media file is ever changed. A
+/// they would do to one title, and a dry run over a library, and removing what a finished dry run listed (<see cref="TrackRemover"/>). A
 /// refusal answers 409 with the reason.
 /// </summary>
 [ApiController]
@@ -53,12 +78,14 @@ public class UnwantedTracksController : ControllerBase
     private const string UserIdClaim = "Jellyfin-UserId";
     private const int MostFiles = 200;
     private readonly UnwantedTracks _tracks;
+    private readonly TrackRemover _remover;
     private readonly IUserManager _users;
 
     /// <summary>Initializes a new instance of the <see cref="UnwantedTracksController"/> class.</summary>
-    public UnwantedTracksController(UnwantedTracks tracks, IUserManager users)
+    public UnwantedTracksController(UnwantedTracks tracks, TrackRemover remover, IUserManager users)
     {
         _tracks = tracks;
+        _remover = remover;
         _users = users;
     }
 
@@ -136,6 +163,69 @@ public class UnwantedTracksController : ControllerBase
         _tracks.Stop();
         return NoContent();
     }
+
+    /// <summary>Removes what the dry run listed; it goes on when the app is closed.</summary>
+    [HttpPost("Remove")]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public ActionResult<RemovalsOut> Remove([FromBody] RemoveIn body)
+    {
+        if (Admin() is not { } user)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        try
+        {
+            _remover.Start(user, body.StartedAt, body.ItemId);
+            return Ok(Removals());
+        }
+        catch (UnwantedException e)
+        {
+            return StatusCode(StatusCodes.Status409Conflict, e.Said.Body);
+        }
+    }
+
+    /// <summary>The removal going or the last one, and the files changed.</summary>
+    [HttpGet("Remove")]
+    public ActionResult<RemovalsOut> GetRemovals() => Admin() is null ? StatusCode(StatusCodes.Status403Forbidden) : Ok(Removals());
+
+    /// <summary>Stops removing: the file being copied stays as it was.</summary>
+    [HttpDelete("Remove")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public ActionResult StopRemoving()
+    {
+        if (Admin() is null)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        _remover.Stop();
+        return NoContent();
+    }
+
+    /// <summary>Puts a changed file's original back.</summary>
+    [HttpPost("Remove/{id}/Undo")]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<RemovalsOut>> Undo([FromRoute] string id, CancellationToken cancellationToken)
+    {
+        if (Admin() is null)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        try
+        {
+            await _remover.UndoAsync(id, cancellationToken).ConfigureAwait(false);
+            return Ok(Removals());
+        }
+        catch (UnwantedException e)
+        {
+            return StatusCode(StatusCodes.Status409Conflict, e.Said.Body);
+        }
+    }
+
+    private RemovalsOut Removals() => new(_remover.Run, _remover.All.Where(r => r.State != "swapping").Take(MostFiles)
+        .Select(r => new RemovalOut(r.Id, r.ItemId, r.Name, r.Year, r.Season, r.Episode, r.By, r.At, r.Tracks, r.BytesBefore - r.BytesAfter, r.KeptUntil, r.State)).ToList());
 
     private TrackRulesOut Out(TrackRules r) => new(r.Audio, r.Subtitles, r.KeepCommentary, r.KeepSdh, r.AllAudio, r.AllSubtitles, _tracks.Always);
 

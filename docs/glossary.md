@@ -96,7 +96,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **You** | The user's own page: Coming up, Your year, Watch diary, Packing for a trip, Watch groups (phone: Downloads) | Your watching (for the page) | `YouScreen` |
 | **Coming up** | The next four weeks, or any month ahead: episodes airing, broadcast schedules and watch groups' plans | Calendar, Upcoming | `ComingUpScreen`, `ComingUp` |
 | **Free up space** | Large titles nobody has watched for a long time (admins) | Clean up, Storage | `FreeSpaceScreen`, `FreeSpace` |
-| **Unwanted tracks** | Audio and subtitle tracks outside the languages an admin keeps, and what removing them would do (Dry run, Preview) | Track cleaner, Strip tracks | `UnwantedTracksScreen`, `UnwantedTracks` |
+| **Unwanted tracks** | Audio and subtitle tracks outside the languages an admin keeps, what removing them would do (Dry run, Preview), and removing them (Removed tracks, with Undo) | Track cleaner, Strip tracks | `UnwantedTracksScreen`, `UnwantedTracks` |
 | **Server stats** | What the whole server watches, as totals with nobody named (admins) | Analytics, Statistics | `ServerStatsScreen`, `ServerStats` |
 | **Library use** | The part of Server stats on how much of each library and genre gets watched (admins) | Utilisation, Library stats | `LibraryUse` |
 | **Playback** (Server stats) | The part of Server stats on how files were sent and why some were converted (admins) | Transcoding stats, Server load | `PlaybackStats` |

@@ -2,8 +2,10 @@ package dev.nitrate.android.admin
 
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.admin.DryRunReach
+import dev.nitrate.core.admin.FilePlan
 import dev.nitrate.core.admin.PlanState
 import dev.nitrate.core.admin.TrackDryRun
+import dev.nitrate.core.admin.TrackRemovals
 import dev.nitrate.core.admin.TrackRules
 import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.CancellationException
@@ -28,12 +30,19 @@ class UnwantedTracksModel(private val server: MediaServer, private val scope: Co
         val run: TrackDryRun? = null,
         /** Which files are listed. */
         val showing: PlanState = PlanState.CHANGE,
+        /** Null until read, or when this Companion can't remove tracks. */
+        val removals: TrackRemovals? = null,
         val busy: Boolean = false,
         /** Titles found for the words typed, films and shows. */
         val found: List<MediaItem> = emptyList(),
         val error: Throwable? = null,
     ) {
         val running: Boolean get() = run?.running == true
+
+        val removing: Boolean get() = removals?.run?.running == true
+
+        /** What the dry run listed can be removed: it is finished, and the rules are still the ones it used. */
+        val removable: Boolean get() = removals != null && !removing && run != null && !running && !run.rulesChanged && run.counts.change > 0
 
         /** Files of [showing] not listed yet. */
         val more: Boolean get() = run != null && !running && run.files.size < run.counts.of(showing)
@@ -49,7 +58,9 @@ class UnwantedTracksModel(private val server: MediaServer, private val scope: Co
         val rules = server.trackRules()
         state.update { it.copy(rules = rules) }
         val run = server.trackDryRun(limit = 0)
-        state.update { it.copy(run = run) }
+        val removals = runCatching { server.trackRemovals() }.getOrElse { if (it is CancellationException) throw it; null }
+        state.update { it.copy(run = run, removals = removals) }
+        if (removals?.run?.running == true) follow()
         if (run?.running == true) watch() else if (run != null) show(run.counts.listed.firstOrNull() ?: PlanState.CHANGE)
     }
 
@@ -98,6 +109,60 @@ class UnwantedTracksModel(private val server: MediaServer, private val scope: Co
     }
 
     fun stop() = ask { server.stopTrackDryRun() }
+
+    /**
+     * Removes what the dry run listed, from [plan]'s file or (null) from every file it said would
+     * change. The rules shown when it was confirmed are saved first: the server removes nothing by
+     * rules nobody saved, or by any but the ones the dry run used.
+     */
+    fun remove(plan: FilePlan?) = ask {
+        saving?.join()
+        val s = state.value
+        val run = s.run ?: return@ask
+        s.rules?.let { server.saveTrackRules(it) }
+        val removals = server.removeTracks(run.startedAt, plan?.itemId)
+        state.update { it.copy(removals = removals) }
+        follow()
+    }
+
+    fun stopRemoving() = ask { server.stopRemovingTracks() }
+
+    /** Puts a changed file's original back. */
+    fun undo(id: String) = ask {
+        val removals = server.undoTrackRemoval(id)
+        state.update { it.copy(removals = removals) }
+    }
+
+    private var following: Job? = null
+
+    private fun follow() {
+        following?.cancel()
+        following = scope.launch {
+            attempt {
+                var missed = 0
+                while (true) {
+                    delay(POLL_MS)
+                    // It can take hours, and goes on at the server: one answer missed doesn't end the watch.
+                    val removals = try {
+                        server.trackRemovals().also { missed = 0 }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (++missed > MISSES) throw e
+                        continue
+                    }
+                    state.update { it.copy(removals = removals) }
+                    if (removals.run?.running != true) {
+                        // What was removed is no longer listed.
+                        val counts = server.trackDryRun(limit = 0)?.counts ?: break
+                        val showing = state.value.showing
+                        show(if (counts.of(showing) > 0) showing else counts.listed.firstOrNull() ?: PlanState.CHANGE)
+                        break
+                    }
+                }
+            }
+        }
+    }
 
     /** Lists the files in [which]. */
     fun show(which: PlanState) = ask {
@@ -155,5 +220,6 @@ class UnwantedTracksModel(private val server: MediaServer, private val scope: Co
         const val POLL_MS = 2_000L
         const val TYPING_MS = 300L
         const val FOUND = 6
+        const val MISSES = 10
     }
 }

@@ -353,6 +353,26 @@
     <!-- Unwanted tracks (Settings, Tools; admins) -->
     <string name="unwanted_title">Unwanted tracks</string>
     <string name="unwanted_failed">The server could not be read.</string>
+    <string name="unwanted_removal">Removed tracks</string>
+    <plurals name="unwanted_remove_files">
+        <item quantity="one">Remove tracks from 1 file…</item>
+        <item quantity="other">Remove tracks from %1$d files…</item>
+    </plurals>
+    <plurals name="unwanted_confirm_files">
+        <item quantity="one">Remove tracks from 1 file?</item>
+        <item quantity="other">Remove tracks from %1$d files?</item>
+    </plurals>
+    <string name="unwanted_confirm_title">Remove tracks from %1$s?</string>
+    <string name="unwanted_remove">Remove</string>
+    <string name="unwanted_remove_one">Remove…</string>
+    <string name="unwanted_cancel">Cancel</string>
+    <string name="unwanted_kept_days">The original is kept for 7 days.</string>
+    <string name="unwanted_removing">%1$d of %2$d files finished</string>
+    <string name="unwanted_changed">Files changed</string>
+    <string name="unwanted_left">Files left as they were</string>
+    <string name="unwanted_undo">Undo</string>
+    <string name="unwanted_kept">Kept</string>
+    <string name="unwanted_not_kept">Removed</string>
     <string name="unwanted_keep">Tracks to keep</string>
     <string name="unwanted_find">Find a film or show</string>
     <string name="unwanted_copy">Copy</string>

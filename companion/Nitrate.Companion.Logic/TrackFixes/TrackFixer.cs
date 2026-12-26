@@ -1386,7 +1386,8 @@ public class TrackFixer
         });
     }
 
-    private void Rescan(BaseItem item)
+    /// <summary>Has Jellyfin read [item]'s file again.</summary>
+    public void Rescan(BaseItem item)
     {
         if (_providers == null || _fileSystem == null)
         {

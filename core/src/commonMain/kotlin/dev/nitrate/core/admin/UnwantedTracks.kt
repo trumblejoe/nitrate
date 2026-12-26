@@ -155,11 +155,7 @@ data class FilePlan(
     val planState: PlanState get() = PlanState.of(state)
 
     /** "Dune (2021)", "The Night Reel · Season 2, episode 5". */
-    val title: Words get() = when {
-        season != null || episode != null -> words("hlabel_episode", name, season ?: 0, episode ?: 0)
-        year != null -> words("space_title_year", name, year)
-        else -> Words.plain(name)
-    }
+    val title: Words get() = titled(name, year, season, episode)
 
     /** "Remove 3 tracks · About 1.2 GB", or why it is left alone. */
     val detail: Words get() = note?.words() ?: when (planState) {
@@ -239,3 +235,73 @@ data class TrackDryRun(
         const val PAGE = 100
     }
 }
+
+/** A title in a list of files, told by its numbers when it's an episode, never its name. */
+private fun titled(name: String, year: Int?, season: Int?, episode: Int?): Words = when {
+    season != null || episode != null -> words("hlabel_episode", name, season ?: 0, episode ?: 0)
+    year != null -> words("space_title_year", name, year)
+    else -> Words.plain(name)
+}
+
+/** A file asked for that was left as it is, and why. */
+@Serializable
+data class LeftAlone(val itemId: String = "", val name: String = "", val year: Int? = null, val season: Int? = null, val episode: Int? = null, val note: SaidDto? = null) {
+    val title: Words get() = titled(name, year, season, episode)
+}
+
+/** Removing tracks, going or finished: files done, and how far the current one has got. */
+@Serializable
+data class RemovalRun(
+    val running: Boolean = false,
+    val stopped: Boolean = false,
+    val total: Int = 0,
+    val done: Int = 0,
+    val percent: Int = 0,
+    val changed: Int = 0,
+    val left: List<LeftAlone> = emptyList(),
+) {
+    val part: Float get() = if (total > 0) (done + percent / 100f) / total else 0f
+}
+
+/** A file that had tracks removed; its original is kept for a while and can be put back. */
+@Serializable
+data class TrackRemoval(
+    val id: String,
+    val itemId: String = "",
+    val name: String = "",
+    val year: Int? = null,
+    val season: Int? = null,
+    val episode: Int? = null,
+    val by: String = "",
+    val at: Long = 0,
+    val tracks: List<FileTrack> = emptyList(),
+    val freedBytes: Long = 0,
+    val keptUntil: Long = 0,
+    val state: String = "",
+) {
+    val title: Words get() = titled(name, year, season, episode)
+
+    /** The original can be put back. */
+    val undoable: Boolean get() = state == "kept"
+
+    /** "French · AC3; German · PGS". */
+    val removed: Words get() = tracks.map { it.label }.joined(Words.plain("; "))
+
+    /** "480 MB smaller · Original kept for 6 more days". */
+    fun detail(nowMs: Long): Words = listOfNotNull(
+        words("unwanted_smaller", bytesLabel(freedBytes)).takeIf { state != "undone" },
+        when (state) {
+            "kept" -> ((keptUntil - nowMs + DAY_MS - 1) / DAY_MS).toInt().coerceAtLeast(1).let { plural("unwanted_original_kept", it, it) }
+            "undone" -> words("unwanted_original_back")
+            else -> words("unwanted_original_deleted")
+        },
+    ).joined()
+
+    private companion object {
+        const val DAY_MS = 86_400_000L
+    }
+}
+
+/** Removing going or last done ([run]), and every file [changed], the latest first. */
+@Serializable
+data class TrackRemovals(val run: RemovalRun? = null, val changed: List<TrackRemoval> = emptyList())

@@ -643,6 +643,43 @@ class ScreenshotTest {
         }, wholeScreen = true) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
     }
 
+    /** What a dry run found is removed only after asking; then what changed and what was left, and one put back. */
+    @Test fun unwantedTracksRemoved() {
+        lateinit var fake: dev.nitrate.testing.FakeServer
+        shoot("phone-unwanted-removed", wholeScreen = true, setup = { c ->
+            fake = c.server as dev.nitrate.testing.FakeServer
+            fake.companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
+            c.refreshCompanionForTests()
+            fake.startTrackDryRun("lib", 25)
+        }, act = {
+            compose.onNodeWithText("Remove tracks from 1 file…").performScrollTo().performClick()
+            compose.onNodeWithText("The original is kept for 7 days.").assertExists()
+            compose.onNodeWithText("Cancel").performClick()
+            check(fake.tracksRemoved.isEmpty()) { "Cancel removes nothing" }
+            compose.onNodeWithText("Remove tracks from 1 file…").performClick()
+            compose.onNodeWithText("Remove").performClick()
+            settle(500)
+            check(fake.tracksRemoved == listOf(1L to null)) { "what the dry run listed: ${fake.tracksRemoved}" }
+            settle(3_000)
+            compose.onNodeWithText("It is being played.").assertExists()
+            compose.onNodeWithText("Undo").assertExists()
+        }) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
+        compose.onNodeWithText("Undo").performClick()
+        settle(500)
+        check(fake.unwantedRemovals.changed.single().state == "undone") { "put back" }
+    }
+
+    /** What is asked before a single file's tracks are removed. */
+    @Test fun unwantedTracksAsk() = shoot("phone-unwanted-ask", wholeScreen = true, setup = { c ->
+        val fake = c.server as dev.nitrate.testing.FakeServer
+        fake.companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
+        c.refreshCompanionForTests()
+        fake.startTrackDryRun("lib", 25)
+    }, act = {
+        compose.onAllNodesWithText("Silver Screen", substring = true).onLast().performScrollTo().performClick()
+        compose.onNodeWithText("Remove…").performClick()
+    }) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
+
     @Test fun unwantedTracksSeason() = shoot("phone-unwanted-season", wholeScreen = true, act = { compose.onAllNodesWithText("Remove 2 tracks", substring = true).onFirst().performClick() }) { a ->
         dev.nitrate.mobile.ui.UnwantedTracksPreview(a, dev.nitrate.core.model.MediaItem("season-1", "Season 2", dev.nitrate.core.model.ItemKind.SEASON)) {}
     }

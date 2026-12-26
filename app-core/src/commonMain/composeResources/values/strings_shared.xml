@@ -4948,6 +4948,23 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_unwanted_no_server_language">The server's preferred metadata language is not set. Set it in Jellyfin's Dashboard first.</string>
     <string name="srv_unwanted_choose_library">Choose a library or a title to check first.</string>
     <string name="srv_unwanted_already_running">A dry run is already in progress. Wait for it to finish, or stop it first.</string>
+    <string name="srv_unwanted_only_mkv">Tracks can only be removed from MKV files.</string>
+    <string name="srv_unwanted_rules_missing">The tracks to keep have not been chosen, or could not be read. Choose them again first.</string>
+    <string name="srv_unwanted_dry_run_again">The tracks to keep have changed since this dry run. Do a dry run again first.</string>
+    <string name="srv_unwanted_nothing_to_remove">The dry run lists nothing to remove.</string>
+    <string name="srv_unwanted_already_removing">Tracks are already being removed. Wait for that to finish, or stop it first.</string>
+    <string name="srv_unwanted_original_gone">The original file is no longer kept.</string>
+    <string name="srv_unwanted_replaced_since">The file has been moved, replaced or changed since, so the original cannot be put back over it.</string>
+    <string name="srv_unwanted_linked_now">The file is hard-linked, so it is most likely still seeding.</string>
+    <string name="srv_unwanted_changed_since">The file or what is known of it has changed since the dry run. Do a dry run again.</string>
+    <string name="srv_unwanted_links_unknown">The server cannot tell whether this file is hard-linked.</string>
+    <string name="srv_unwanted_playing">It is being played.</string>
+    <string name="srv_unwanted_original_there">An earlier original of this file is still kept.</string>
+    <string name="srv_unwanted_no_space">There is not enough free space to write the new file while keeping the original.</string>
+    <string name="srv_unwanted_check_failed">The new file did not pass its checks, so it was discarded. The file is unchanged.</string>
+    <string name="srv_unwanted_not_written">The file could not be changed: %1$s</string>
+    <string name="srv_unwanted_no_such_removal">There is no record of this change.</string>
+    <string name="srv_mkv_unusual_layout">The file is laid out in an unusual way, or is damaged, so it is left alone.</string>
     <string name="srv_unwanted_audio_language_unknown">The language of an audio track is not known.</string>
     <string name="srv_unwanted_original_unknown">The title's original language is not known.</string>
     <string name="srv_unwanted_not_a_plain_file">Disc copies and links to other places are left alone.</string>
@@ -5217,6 +5234,13 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">Remove %1$d track</item>
         <item quantity="other">Remove %1$d tracks</item>
     </plurals>
+    <string name="unwanted_smaller">%1$s smaller</string>
+    <plurals name="unwanted_original_kept">
+        <item quantity="one">Original kept for 1 more day</item>
+        <item quantity="other">Original kept for %1$d more days</item>
+    </plurals>
+    <string name="unwanted_original_back">Original put back</string>
+    <string name="unwanted_original_deleted">Original deleted</string>
     <string name="unwanted_summary_none">No tracks would be removed.</string>
     <plurals name="unwanted_summary">
         <item quantity="one">%1$d track would be removed (files affected: %2$d), freeing about %3$s.</item>

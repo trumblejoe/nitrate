@@ -39,6 +39,14 @@ class SpaceAndComingUpTest {
             )
             path.startsWith("/Nitrate/UnwantedTracks/Preview/") && refuse -> respond("""{"Code":"unwanted_choose_library","Args":[],"Message":"No","More":[]}""", HttpStatusCode.Conflict, json)
             path == "/Nitrate/UnwantedTracks/Rules" -> respond("""{"Audio":["eng"],"Subtitles":[],"KeepCommentary":false,"KeepSdh":true,"Always":["eng"]}""", HttpStatusCode.OK, json)
+            path.startsWith("/Nitrate/UnwantedTracks/Remove") && refuse -> respond("""{"Code":"unwanted_dry_run_again","Args":[],"Message":"No","More":[]}""", HttpStatusCode.Conflict, json)
+            path.startsWith("/Nitrate/UnwantedTracks/Remove") && request.method != io.ktor.http.HttpMethod.Delete -> respond(
+                """{"Run":{"Running":true,"Stopped":false,"Total":4,"Done":1,"Percent":50,"Changed":0,
+                    "Left":[{"ItemId":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Dune","Year":2021,"Note":{"Code":"unwanted_playing","English":"x","Args":[],"More":[]}}]},
+                    "Changed":[{"Id":"r1","ItemId":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Old Show","Season":2,"Episode":5,"By":"joe","At":0,"FreedBytes":1500000000,"KeptUntil":604800000,"State":"kept",
+                      "Tracks":[{"Index":1,"Audio":true,"Language":"fra","Codec":"dts"},{"Index":4,"Audio":false,"Language":"deu","Codec":"S_HDMV/PGS"}]}]}""",
+                HttpStatusCode.OK, json,
+            )
             path == "/Nitrate/UnwantedTracks/DryRun" -> respond(
                 """{"Running":false,"Stopped":false,"ParentId":null,"RulesChanged":true,"StartedAt":5,"Total":3,"Done":3,
                     "Counts":{"Change":1,"Nothing":1,"Linked":1,"Unsure":0,"Failed":0,"Tracks":3,"FreedBytes":1500000000,"UnknownSizes":1},
@@ -118,6 +126,31 @@ class SpaceAndComingUpTest {
             fail("refused")
         } catch (e: dev.nitrate.core.words.WordsException) {
             assertEquals("Choose a library or a title to check first.", e.words.english())
+        }
+    }
+
+    @Test fun removedTracksAreReadInWords() = runBlocking {
+        val c = client()
+        val r = c.removeTracks(5, "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0")
+        assertEquals("""{"StartedAt":5,"ItemId":"0f1e2d3c4b5a69788796a5b4c3d2e1f0"}""", (asked.last().body as io.ktor.http.content.TextContent).text)
+        assertEquals(0.375f, r.run!!.part)
+        assertEquals("Dune (2021): It is being played.", r.run!!.left.single().let { it.title.english() + ": " + it.note!!.words().english() })
+        val one = r.changed.single()
+        assertEquals("French · DTS; German · PGS", one.removed.english())
+        assertEquals("1.5 GB smaller · Original kept for 7 more days", one.detail(1).english())
+        assertEquals("1.5 GB smaller · Original kept for 1 more day", one.detail(604_799_999).english())
+        assertEquals("1.5 GB smaller · Original deleted", one.copy(state = "deleted").detail(1).english())
+        assertEquals("Original put back", one.copy(state = "undone").detail(1).english())
+        c.undoTrackRemoval("r1")
+        assertEquals("/Nitrate/UnwantedTracks/Remove/r1/Undo", asked.last().url.encodedPath)
+        c.stopRemovingTracks()
+        assertEquals(io.ktor.http.HttpMethod.Delete, asked.last().method)
+        refuse = true
+        try {
+            c.removeTracks(5, null)
+            fail("refused")
+        } catch (e: dev.nitrate.core.words.WordsException) {
+            assertEquals("The tracks to keep have changed since this dry run. Do a dry run again first.", e.words.english())
         }
     }
 

@@ -3127,7 +3127,7 @@ class TvScreenshotTest {
             settle(3_000)
             check(focusedHasText("Dry run")) { "the button keeps focus; focused: ${focusedNodes()}" }
             check(fake.unwantedRun?.newest == 25 && fake.unwantedRun?.parentId != null) { "one library's newest: ${fake.unwantedRun}" }
-            press("down", "down", "ok")
+            press("down", "down", "down", "ok")
             check(shows("Remove · Not a language you keep · 480.0 MB") || shows("Not a language you keep")) { "each track says why; focused: ${focusedNodes()}" }
             press("ok")
         }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
@@ -3158,10 +3158,51 @@ class TvScreenshotTest {
             press("ok")
             settle(3_000)
             check(fake.unwantedRun?.newest == null && fake.unwantedRun?.parentId == "m2") { "the film: ${fake.unwantedRun}" }
-            press("down", "down", "ok", "right", "right", "ok")
+            press("down", "down", "down", "ok", "right", "right", "right", "ok")
             check(focusedNodes().contains("Copied")) { "copied; focused: ${focusedNodes()}" }
         }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
     }
+
+    /** What a dry run found is removed only after asking, with Cancel focused; then what changed, with Undo, and focus is never lost. */
+    @Test fun unwantedTracksRemoved() {
+        lateinit var fake: dev.nitrate.testing.FakeServer
+        shoot("tv-unwanted-removed", setup = { c ->
+            fake = c.server as dev.nitrate.testing.FakeServer
+            fake.companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
+            c.refreshCompanionForTests()
+        }, act = {
+            press("down", "down", "down", "down", "down", "down", "down", "ok")
+            settle(3_000)
+            press("down")
+            check(focusedHasText("Remove tracks from 1 file…")) { "the button; focused: ${focusedNodes()}" }
+            press("ok")
+            check(shows("Remove tracks from 1 file?") && focusedHasText("Cancel")) { "asks first; focused: ${focusedNodes()}" }
+            press("ok")
+            check(fake.tracksRemoved.isEmpty()) { "Cancel removes nothing" }
+            press("ok", "right", "ok")
+            check(shows("0 of 2 files finished") && focusedHasText("Close")) { "how far it is; focused: ${focusedNodes()}" }
+            check(fake.tracksRemoved == listOf(1L to null)) { "what the dry run listed: ${fake.tracksRemoved}" }
+            settle(3_000)
+            check(shows("Files left as they were") && shows("It is being played.")) { "why one was left" }
+            press("down", "down")
+            check(focusedHasText("Silver Screen (2019)") && shows("Undo")) { "the file changed; focused: ${focusedNodes()}" }
+            press("ok")
+            check(shows("Original put back") || fake.unwantedRemovals.changed.single().state == "undone") { "put back" }
+            press("up", "up", "ok")
+            check(focusedHasText("Files changed: 1")) { "back on the line that opens it; focused: ${focusedNodes()}" }
+            press("ok")
+        }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
+    }
+
+    /** What is asked before anything is removed. */
+    @Test fun unwantedTracksAsk() = shoot("tv-unwanted-ask", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
+        c.refreshCompanionForTests()
+    }, act = {
+        press("down", "down", "down", "down", "down", "down", "down", "ok")
+        settle(3_000)
+        press("down", "ok")
+    }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
 
     @Test fun unwantedTracksSeason() = shoot("tv-unwanted-season", act = { press("down", "ok") }) { c ->
         dev.nitrate.tv.ui.settings.UnwantedTracksPreview(c, dev.nitrate.core.model.MediaItem("season-1", "Season 2", dev.nitrate.core.model.ItemKind.SEASON)) {}

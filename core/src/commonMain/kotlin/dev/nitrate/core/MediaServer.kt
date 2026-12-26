@@ -775,6 +775,18 @@ interface MediaServer {
     /** Stops the dry run; what it found so far is kept. */
     suspend fun stopTrackDryRun(): Unit = unsupported()
 
+    /** Removes the tracks that the dry run started at [startedAt] listed, from one title's file or (null) every file it said would change. */
+    suspend fun removeTracks(startedAt: Long, itemId: String?): dev.nitrate.core.admin.TrackRemovals = unsupported()
+
+    /** Removing tracks, going or last done, and the files changed. */
+    suspend fun trackRemovals(): dev.nitrate.core.admin.TrackRemovals = unsupported()
+
+    /** Stops removing tracks; the file being worked on stays as it was. */
+    suspend fun stopRemovingTracks(): Unit = unsupported()
+
+    /** Puts a changed file's original back. */
+    suspend fun undoTrackRemoval(id: String): dev.nitrate.core.admin.TrackRemovals = unsupported()
+
     /** Forgets one device's summary. */
     suspend fun forgetHouseholdDevice(userId: String, deviceId: String): Unit = unsupported()
 

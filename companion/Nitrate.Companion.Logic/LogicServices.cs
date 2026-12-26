@@ -257,9 +257,11 @@ public static class LogicServices
         serviceCollection.AddSingleton<Nitrate.Companion.TrackFixes.TrackFixer>();
         // Free up space: what nobody has watched for a long time, and deleting one of them.
         serviceCollection.AddSingleton<Nitrate.Companion.Space.SpaceKeeper>();
-        // Unwanted tracks: the rules, one title's preview and a dry run over a library; it changes no file.
+        // Unwanted tracks: the rules, one title's preview and a dry run over a library; and removing what a dry run listed.
         serviceCollection.AddSingleton<Nitrate.Companion.Unwanted.TrackLists>();
         serviceCollection.AddSingleton<Nitrate.Companion.Unwanted.UnwantedTracks>();
+        serviceCollection.AddSingleton<Nitrate.Companion.Unwanted.TrackRemover>();
+        serviceCollection.AddSingleton<Microsoft.Extensions.Hosting.IHostedService>(sp => sp.GetRequiredService<Nitrate.Companion.Unwanted.TrackRemover>());
         // Smart subtitle styling's picture reading: signs' places and writing low in the picture.
         serviceCollection.AddSingleton<Nitrate.Companion.TrackFixes.PictureLines>();
         serviceCollection.AddSingleton<Nitrate.Companion.Lines.SpokenLinesNight>();

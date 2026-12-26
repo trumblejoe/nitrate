@@ -478,6 +478,20 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         call { client.http.delete(client.url("Nitrate", "UnwantedTracks", "DryRun")) { with(client) { auth() } } }
     }
 
+    suspend fun removeTracks(startedAt: Long, itemId: String?): dev.nitrate.core.admin.TrackRemovals = JellyfinJson.decodeFromString(refusable {
+        client.http.post(client.url("Nitrate", "UnwantedTracks", "Remove")) { json(RemoveTracksDto(startedAt, itemId?.replace("-", ""))) }
+    }.bodyAsText())
+
+    suspend fun trackRemovals(): dev.nitrate.core.admin.TrackRemovals = call { client.get("Nitrate", "UnwantedTracks", "Remove") }.decode()
+
+    suspend fun stopRemovingTracks() {
+        call { client.http.delete(client.url("Nitrate", "UnwantedTracks", "Remove")) { with(client) { auth() } } }
+    }
+
+    suspend fun undoTrackRemoval(id: String): dev.nitrate.core.admin.TrackRemovals = JellyfinJson.decodeFromString(refusable {
+        client.http.post(client.url("Nitrate", "UnwantedTracks", "Remove", id, "Undo")) { with(client) { auth() } }
+    }.bodyAsText())
+
     private fun known(run: dev.nitrate.core.admin.TrackDryRun) = run.copy(parentId = run.parentId?.let(::normalizeId), files = run.files.map(::known))
 
     private fun known(file: dev.nitrate.core.admin.FilePlan) = file.copy(itemId = normalizeId(file.itemId))
@@ -1138,6 +1152,9 @@ internal data class PlaybackStatsDto(
 
 @Serializable
 internal data class TrackDryRunDto(val parentId: String, val newest: Int? = null)
+
+@Serializable
+internal data class RemoveTracksDto(val startedAt: Long, val itemId: String? = null)
 
 @Serializable
 internal data class SpaceTitleDto(val id: String, val name: String = "", val kind: String = "", val year: Int? = null, val bytes: Long = 0, val files: Int = 0, val addedAt: Long? = null, val watched: Boolean = false, val watchedAt: Long? = null, val deletable: Boolean = false)
