@@ -626,12 +626,26 @@ class ScreenshotTest {
             val due = soon.copy(id = "e2", indexNumber = 2, onSchedule = dev.nitrate.core.model.ScheduleNote(dev.nitrate.core.words.words("broadcast_due_tonight")))
             androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(28.dp)) {
                 dev.nitrate.mobile.ui.CinematicRow(dev.nitrate.core.rows.MediaRow("home/continue_playlists", dev.nitrate.core.words.words("row_continue_playlists"), listOf(due, soon), dev.nitrate.core.rows.RowDisplay()), dev.nitrate.core.rows.RowDisplay(), a)
-                dev.nitrate.mobile.ui.CinematicRow(dev.nitrate.core.rows.MediaRow(dev.nitrate.core.comingup.ComingUp.ROW_KEY, dev.nitrate.core.comingup.ComingUp.TITLE, listOf(soon), dev.nitrate.core.rows.RowDisplay(), comingUp = true),
+                dev.nitrate.mobile.ui.CinematicRow(dev.nitrate.core.rows.MediaRow("app/coming_up", dev.nitrate.core.comingup.ComingUp.TITLE, listOf(soon), dev.nitrate.core.rows.RowDisplay(), comingUp = true),
                     dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, showTitles = true), a)
             }
         }
         compose.onNodeWithText("Due tonight").assertExists()
         compose.onNodeWithText("Full calendar").assertExists()
+    }
+
+    /** Home's calendar button: something is on today, and the week drops down from it with the whole calendar last. */
+    @Test fun comingUpButton() {
+        shoot("phone-coming-up-button", setup = { c -> comingUpGroup(c); c.refreshPartners() }) { a ->
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(top = 24.dp), contentAlignment = androidx.compose.ui.Alignment.TopEnd) { dev.nitrate.mobile.ui.ComingUpButton(a) }
+        }
+        compose.onNodeWithContentDescription("Coming up").performClick()
+        settle(1_000)
+        compose.onNodeWithText("Today").assertExists()
+        compose.onNodeWithText("S4:E1").assertExists()
+        compose.onNodeWithText("Full calendar").assertExists()
+        compose.onAllNodesWithText("Harbour Lights").assertCountEquals(0)
+        compose.onNode(androidx.compose.ui.test.isPopup()).captureRoboImage("build/outputs/roborazzi/phone-coming-up-dropdown.png")
     }
 
     /** Free up space: what could go, biggest first. */

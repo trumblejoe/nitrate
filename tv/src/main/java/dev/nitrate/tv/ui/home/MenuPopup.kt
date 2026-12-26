@@ -349,7 +349,7 @@ private fun StopPane(
         }
         Spacer(Modifier.height(8.dp))
         if (allTiles.isEmpty()) Text(
-            stringResource(R.string.menu_popup_ok_opens, entry.label), style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.62f), modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
+            if (isComingUp(entry)) stringResource(R.string.menu_popup_ok_opens_calendar) else stringResource(R.string.menu_popup_ok_opens, entry.label), style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.62f), modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
         ) else {
             val pills: @Composable (List<PaneTile>, Boolean) -> Unit = { tiles, toRow ->
                 PillRow {
@@ -378,7 +378,10 @@ private fun StopPane(
         // Nothing to picture (a page without titles, or none loaded yet): the same band says what's
         // there, with its icon and a line of words, so the card never stands empty.
         Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.04f))) {
-            if (picture == null) AboutStop(entry, member.takeIf { focusedTile != null })
+            val week = (member ?: entry).takeIf(::isComingUp)?.let { dev.nitrate.tv.ui.pages.LocalTvContainer.current }
+            // Coming up: the next seven days, in place of a picture.
+            if (week != null) ComingUpDays(week, lines = 6, dayWidth = 130.dp, modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 18.dp))
+            else if (picture == null) AboutStop(entry, member.takeIf { focusedTile != null })
             else androidx.compose.animation.Crossfade(picture to pictureItem, animationSpec = tween(300), label = "menuPicture") { (url, item) ->
                 AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(if (item != null) Modifier.spoilerBlur(item) else Modifier))
             }
@@ -535,7 +538,7 @@ private fun StopLine(entry: NavEntry, paneShown: Boolean, onClick: () -> Unit, o
         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(8.dp).background(if (entry.selected) accent else Color.Transparent, CircleShape))
             StopIcon(entry, Modifier.size(22.dp))
-            Text(entry.label, style = MaterialTheme.typography.titleSmall.let { if (entry.selected) it.copy(fontWeight = FontWeight.Bold) else it }, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(stopLabel(entry), style = MaterialTheme.typography.titleSmall.let { if (entry.selected) it.copy(fontWeight = FontWeight.Bold) else it }, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             // A group (and More) opens onto its stops: an arrow, its count said rather than shown.
             if (entry.children.isNotEmpty()) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(22.dp).graphicsLayer { alpha = 0.7f })
         }

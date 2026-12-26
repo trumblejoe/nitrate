@@ -122,18 +122,18 @@ class ComingUpTest {
         val row = ComingUp.row(
             up(ep("B", 1, 2, monday + 1), ep("B", 1, 1, monday + 1), ep("B", 1, 3, monday + 2), ep("A", 1, 1, monday + 1), ep("C", 1, 1, monday, missing = false)) +
                 up(ep("D", 1, 1, monday), followed = false),
-            ComingUp.ROW_KEY, RowDisplay(), 20,
+            "app/coming_up", RowDisplay(), 20,
         )!!
         assertEquals(listOf("A-1-1", "B-1-1", "B-1-3"), row.items.map { it.id })
-        assertNull(ComingUp.row(up(ep("D", 1, 1, monday), followed = false), ComingUp.ROW_KEY, RowDisplay(), 20))
+        assertNull(ComingUp.row(up(ep("D", 1, 1, monday), followed = false), "app/coming_up", RowDisplay(), 20))
     }
 
     /** A broadcast schedule the user is up to date with has its next title among the week's episodes, on its day; the calendar's card goes last. */
     @Test fun homesRowHasTheNextTitleOfABroadcastScheduleOnItsDay() {
         val round = MediaItem("r", "Silver Screen", ItemKind.MOVIE, playlistId = "p~broadcast", playlistCard = true)
-        val row = ComingUp.row(up(ep("A", 1, 1, monday + 1), ep("B", 1, 1, monday + 3)), ComingUp.ROW_KEY, RowDisplay(), 20, listOf(monday + 2 to round))!!
+        val row = ComingUp.row(up(ep("A", 1, 1, monday + 1), ep("B", 1, 1, monday + 3)), "app/coming_up", RowDisplay(), 20, listOf(monday + 2 to round))!!
         assertEquals(listOf("A-1-1", "r", "B-1-1"), row.items.map { it.id })
-        assertEquals(listOf("r"), ComingUp.row(emptyList(), ComingUp.ROW_KEY, RowDisplay(), 20, listOf(monday + 2 to round))!!.items.map { it.id })
+        assertEquals(listOf("r"), ComingUp.row(emptyList(), "app/coming_up", RowDisplay(), 20, listOf(monday + 2 to round))!!.items.map { it.id })
         assertTrue(ComingUp.isCalendar(ComingUp.withCalendar(ComingUp.withCalendar(row)).items.last()))
         assertEquals(4, ComingUp.withCalendar(ComingUp.withCalendar(row)).items.size)
         assertEquals(3, ComingUp.withCalendar(row.copy(comingUp = false)).items.size)
@@ -173,5 +173,19 @@ class ComingUpTest {
         assertEquals(listOf(null, null, null, null, null, null, march.firstDay), march.weeks.first())
         assertEquals(31, march.weeks.flatten().filterNotNull().size)
         assertTrue(march.weeks.all { it.size == 7 })
+    }
+
+    /** The week at a glance: from today on, no more lines than there's room for, and a session the user isn't going to left out of today's count. */
+    @Test fun weekAtAGlance() {
+        fun session(day: Long, going: Boolean) = SessionPlanned(day, "g", dev.nitrate.core.words.Words.plain("Will"), day * 86_400_000L, dev.nitrate.core.words.Words.plain("8:00 PM"), null, going)
+        fun round(day: Long, id: String) = TitlesComeRound(day, id, id, null, null, emptyList())
+        val week = ComingUpWeek(listOf(ComingUpDay(10, listOf(round(10, "past"))), ComingUpDay(11, listOf(session(11, false), round(11, "a"))), ComingUpDay(13, listOf(round(13, "b"), round(13, "c")))))
+        assertEquals(1, week.countOn(11))
+        assertEquals(0, week.countOn(12))
+        assertNull(week.todayWords(12))
+        val (days, more) = week.from(11, lines = 3)
+        assertEquals(listOf(11L to 2, 13L to 1), days.map { it.day to it.entries.size })
+        assertEquals(1, more)
+        assertEquals(0, week.from(11).second)
     }
 }

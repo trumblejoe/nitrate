@@ -93,6 +93,37 @@ data class ComingUpMonth(val year: Int, val month: Int) {
 data class ComingUpDay(val day: Long, val entries: List<ComingUpEntry>)
 
 /**
+ * The next seven days at a glance, for the TV menu's Coming up stop and the phone's calendar button: the
+ * calendar's own lines ([ComingUp.days]), for the shows the user follows. Kept by its days, so it stays
+ * right past midnight until it's read again. [failed]: it could not be read.
+ */
+data class ComingUpWeek(val days: List<ComingUpDay>, val failed: Boolean = false) {
+    /** How many things are on [today] (a Group Watch Session the user isn't going to doesn't count). */
+    fun countOn(today: Long): Int = days.firstOrNull { it.day == today }?.entries.orEmpty().count { it !is SessionPlanned || it.going }
+
+    /** "2 today", for the stop's own line; null with nothing on. */
+    fun todayWords(today: Long): Words? = countOn(today).takeIf { it > 0 }?.let { words("coming_week_today", it) }
+
+    /** What stands in for the days when none are shown. */
+    val emptyWords: Words get() = if (failed) FAILED else EMPTY
+
+    companion object {
+        val READING = words("coming_week_reading")
+        private val EMPTY = words("coming_week_empty")
+        private val FAILED = words("coming_week_failed")
+        fun more(count: Int): Words = plural("coming_week_more", count, count)
+    }
+
+    /** The days from [today] on, holding at most [lines] entries, and how many more there are. */
+    fun from(today: Long, lines: Int = Int.MAX_VALUE): Pair<List<ComingUpDay>, Int> {
+        val coming = days.filter { it.day >= today }
+        var room = lines
+        val shown = coming.mapNotNull { d -> d.entries.take(room).takeIf { it.isNotEmpty() }?.let { room -= it.size; ComingUpDay(d.day, it) } }
+        return shown to coming.sumOf { it.entries.size } - shown.sumOf { it.entries.size }
+    }
+}
+
+/**
  * The Coming up calendar: what airs in the next weeks of the shows the user follows, and what
  * their watch groups have planned. Air dates are whole days, as the server keeps them; a group's
  * times are its own (the schedule's time zone), as everywhere else in the app. An episode is only
@@ -105,10 +136,9 @@ object ComingUp {
     /** How far ahead the months go: a long playlist's broadcast schedule runs for years. */
     const val MONTHS = 360
 
-    /** How far ahead Home's row looks. */
+    /** How far ahead the menu's stop, the phone's calendar button ([ComingUpWeek]) and the row for the user's own pages look. */
     const val ROW_DAYS = 7
 
-    const val ROW_KEY = "home/coming_up"
     val TITLE = words("coming_row_title")
 
     private const val DAY_MS = 86_400_000L
@@ -135,7 +165,7 @@ object ComingUp {
         groups.mapNotNull { g -> g.titles.filter { it.id in shown }.takeIf { it.isNotEmpty() }?.let { g.copy(titleList = it) } }
 
     /**
-     * Home's row, day by day: the next episodes still to come of the shows the user follows, one for each show
+     * The row for the user's own pages (core `AppRows`), day by day: the next episodes still to come of the shows the user follows, one for each show
      * and day, and the next title of each broadcast schedule they're up to date with ([rounds], with its day);
      * null with none.
      */

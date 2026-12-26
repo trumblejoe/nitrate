@@ -238,7 +238,7 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
     }
 }
 
-/** Home's bar: the wordmark (or Home's name, with pages pinned to it), Customize, search and You; the page's colour comes in behind it once [scrolled]. */
+/** Home's bar: the wordmark (or Home's name, with pages pinned to it), Customize, search, what's coming up and You; the page's colour comes in behind it once [scrolled]. */
 @Composable
 private fun HomeBar(actions: AppActions, scrolled: Boolean, title: (@Composable () -> Unit)?, onCustomize: () -> Unit, onSearch: () -> Unit) {
     val shade by androidx.compose.animation.core.animateFloatAsState(if (scrolled) 1f else 0f, label = "bar")
@@ -251,6 +251,7 @@ private fun HomeBar(actions: AppActions, scrolled: Boolean, title: (@Composable 
         Box(Modifier.weight(1f)) { if (title != null) title() else if (!LocalNavRail.current) Wordmark() }
         IconButton(onClick = onCustomize) { Icon(NitrateIcons.Tune, stringResource(Res.string.library_screens_customize), tint = onPage()) }
         IconButton(onClick = onSearch) { Icon(Icons.Default.Search, stringResource(Res.string.home_screen_search), tint = onPage()) }
+        ComingUpButton(actions)
         YouButton(actions)
     }
 }

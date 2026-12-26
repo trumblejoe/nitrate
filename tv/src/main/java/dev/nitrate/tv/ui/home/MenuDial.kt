@@ -167,11 +167,12 @@ internal fun Dial(slots: List<NavEntry?>, onClose: () -> Unit, onCorner: (() -> 
         return
     }
 
+    Box(Modifier.fillMaxSize()) {
     DialFace(
         rings = rings.size,
         stop = ::entry,
         at = at,
-        centre = selected?.let { sel -> menuSections(sel, prefs).size.takeIf { it > 0 }?.let { n -> "${sel.label}\nOK: $n sections" } ?: sel.label } ?: "▲ ▶ ▼ ◀",
+        centre = selected?.let { sel -> menuSections(sel, prefs).size.takeIf { it > 0 }?.let { n -> "${sel.label}\nOK: $n sections" } ?: stopLabel(sel).let { if (isComingUp(sel)) it.replace(" · ", "\n") else it } } ?: "▲ ▶ ▼ ◀",
         showEmpty = false,
         modifier = Modifier.fillMaxSize().background(if (dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvMenuBlack) Color.Black.copy(alpha = 0.94f) else dev.nitrate.tv.ui.theme.scrim(0.6f))
             .focusRequester(focus)
@@ -201,6 +202,9 @@ internal fun Dial(slots: List<NavEntry?>, onClose: () -> Unit, onCorner: (() -> 
             }
             .focusable(),
     )
+    // Coming up: its week in the corner, clear of the spokes.
+    if (selected != null && isComingUp(selected)) ComingUpCard(Modifier.align(Alignment.BottomEnd).padding(end = 26.dp, bottom = 26.dp), width = 300.dp, lines = 4)
+    }
 }
 
 /** Where spoke [s] points: up, right, down, left. */

@@ -5153,6 +5153,14 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- Coming up (core comingup/ComingUp): the calendar page and Home's row -->
     <string name="coming_row_title">Coming up this week</string>
     <string name="approw_coming_up_what">The next episodes to air of the shows you follow</string>
+    <string name="coming_week_reading">Reading what is coming up…</string>
+    <string name="coming_week_empty">Nothing is coming up this week.</string>
+    <string name="coming_week_failed">What is coming up could not be read.</string>
+    <plurals name="coming_week_more">
+        <item quantity="one">And %1$d more this week</item>
+        <item quantity="other">And %1$d more this week</item>
+    </plurals>
+    <string name="coming_week_today">%1$d today</string>
     <string name="coming_calendar_name">Full calendar</string>
     <string name="coming_calendar_about">Everything coming up, day by day or by month.</string>
     <string name="coming_today">Today</string>

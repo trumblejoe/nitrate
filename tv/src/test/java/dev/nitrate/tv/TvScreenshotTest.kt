@@ -3075,7 +3075,7 @@ class TvScreenshotTest {
         val rows = listOf(
             dev.nitrate.core.rows.MediaRow("home/continue_playlists", dev.nitrate.core.words.words("row_continue_playlists"),
                 listOf(card("e2", 2, dev.nitrate.core.words.words("broadcast_due_tonight"), false), soon), dev.nitrate.core.rows.RowDisplay()),
-            dev.nitrate.core.rows.MediaRow(dev.nitrate.core.comingup.ComingUp.ROW_KEY, dev.nitrate.core.comingup.ComingUp.TITLE, listOf(soon), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE), comingUp = true),
+            dev.nitrate.core.rows.MediaRow("app/coming_up", dev.nitrate.core.comingup.ComingUp.TITLE, listOf(soon), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE), comingUp = true),
         )
         shoot("tv-coming-up-home", act = {
             check(shows("Due tonight") && shows("Next: ")) { "the cards say when" }
@@ -3086,6 +3086,35 @@ class TvScreenshotTest {
             check(opened == dev.nitrate.core.comingup.ComingUp.calendar.id) { "the calendar, not $opened; focused: ${focusedNodes()}" }
         }) { c -> dev.nitrate.tv.ui.rows.RowsPage(rows, emptyMap(), c.server, onOpen = { opened = it.id }, onPlay = { played = it.id }, onSaveDisplay = { _, _ -> }) }
     }
+
+    private fun comingUpMenu(name: String, style: dev.nitrate.core.pages.TvMenuStyle, act: () -> Unit) =
+        shoot(name, setup = { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvMenu = style)) }, act = {
+            act()
+            waitFor { shows("The Night Reel") && shows("S4:E1") }
+            check(shows("The Night Reel") && shows("S4:E1") && shows("S4:E2–E3")) { "the week's lines; focused: ${focusedNodes()}" }
+            check(!shows("Episode title 1")) { "never an episode's name" }
+            check(!shows("Harbour Lights")) { "only the shows followed" }
+        }) { c -> WithMenu(c) {
+            HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {})
+        } }
+
+    /** The menu's Coming up stop: how many things are on today in its line, and the week shown as focus reaches it, in every menu style. */
+    @Test fun comingUpStop() = comingUpMenu("tv-coming-up-stop", dev.nitrate.core.pages.TvMenuStyle.OVERLAY) {
+        press("menu"); settle(500); press("down"); settle(500)
+        waitFor { focusedHasText("Coming up") && shows("1 today") }
+        check(focusedHasText("Coming up")) { "on the stop: ${focusedNodes()}" }
+        check(shows("1 today")) { "its line counts what's on today" }
+    }
+
+    @Test fun comingUpStopRail() = comingUpMenu("tv-coming-up-rail", dev.nitrate.core.pages.TvMenuStyle.LEFT) { press("menu"); settle(500); press("down"); settle(500) }
+
+    /** On the dial it's Home's neighbour, wherever that is: found by trying each way. */
+    @Test fun comingUpStopDial() = comingUpMenu("tv-coming-up-dial", dev.nitrate.core.pages.TvMenuStyle.RADIAL) {
+        press("menu"); settle(500)
+        for (way in listOf("down", "right", "left")) { if (!shows("1 today")) { press(way); settle(400) } }
+    }
+
+    @Test fun comingUpStopBar() = comingUpMenu("tv-coming-up-bar", dev.nitrate.core.pages.TvMenuStyle.TOP) { press("menu"); settle(500); press("right"); settle(500) }
 
     /** Coming up, month by month: the user's and a group's broadcast schedules on their days; OK on a day goes to its lines, and one opens the playlist there. */
     @Test fun comingUpByMonth() {
@@ -4803,9 +4832,10 @@ class TvScreenshotTest {
         press("up")
         compose.onNodeWithText("Search").assertExists()
         press("up")
-        // Ring two up by default: More (Your pages, Watch together and the rest live there now).
-        compose.onNodeWithText("More").assertExists()
+        // Ring two by default: Shows up, More to its right (Your pages, Watch together and the rest live there now).
+        compose.onNodeWithText("Shows").assertExists()
         press("right")
+        compose.onNodeWithText("More").assertExists()
     }
 
     @Test fun homeFullArtLeft() = fullArt(dev.nitrate.core.pages.TvMenuStyle.LEFT)
@@ -7761,6 +7791,8 @@ class TvScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-overlay-opened.png")
         press("left")
         check(focusedHasText("Home")) { "Left past the list's edge goes nowhere" }
+        press("down")
+        check(focusedHasText("Coming up")) { "Coming up follows Home; focused: ${focusedNodes()}" }
         press("down")
         check(focusedHasText("Movies")) { "Down moves down the list; focused: ${focusedNodes()}" }
         check(shows("OK opens Movies")) { "the right side shows the stop in focus" }

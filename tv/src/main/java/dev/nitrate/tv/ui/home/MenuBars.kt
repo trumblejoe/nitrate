@@ -68,6 +68,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -128,6 +129,9 @@ internal fun SideMenu(
     val target = stops.firstOrNull { it.selected } ?: stops.firstOrNull()
     // The group opened with OK (the page's own group shows open anyway).
     var openGroup by remember { mutableStateOf<String?>(null) }
+    // Coming up in focus: how far down it is, for its week in a panel beside the rail.
+    var comingUp by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val onComingUp: (androidx.compose.ui.geometry.Rect?) -> Unit = { comingUp = it }
     val choose: (NavEntry) -> () -> Unit = { e -> { onClose(); e.onClick() } }
     Box(
         Modifier.fillMaxSize()
@@ -135,6 +139,17 @@ internal fun SideMenu(
             .then(if (large) Modifier.background(if (black) Color.Black.copy(alpha = 0.8f) else dev.nitrate.tv.ui.theme.scrim(0.55f)) else Modifier),
         contentAlignment = if (end) Alignment.TopEnd else Alignment.TopStart,
     ) {
+        comingUp?.let { at ->
+            ComingUpCard(
+                Modifier.padding(horizontal = (if (large) 440.dp else 280.dp) + 16.dp)
+                    // Level with its stop, moved up as far as it needs to stay on the screen.
+                    .layout { measurable, constraints ->
+                        val card = measurable.measure(constraints)
+                        val top = at.top.toInt().coerceAtMost(constraints.maxHeight - card.height - 28.dp.roundToPx()).coerceAtLeast(0)
+                        layout(card.width, top + card.height) { card.place(0, top) }
+                    },
+            )
+        }
         // A soft shade along the rail's open edge, so it reads as lying over the page.
         if (!large) Box(
             Modifier.fillMaxHeight().padding(start = if (end) 0.dp else 280.dp, end = if (end) 280.dp else 0.dp).width(56.dp)
@@ -185,7 +200,7 @@ internal fun SideMenu(
                 if (entry.children.isEmpty()) {
                     val sectionTakesFocus = entry.selected && menuSections(entry, prefs).any { it.selected }
                     MenuPanelItem(
-                        entry, large, indent = false, onClick = choose(entry),
+                        entry, large, indent = false, onClick = choose(entry), onComingUp = onComingUp,
                         onLongClick = entry.onLongClick?.let { l -> { onClose(); l() } },
                         modifier = if (entry == target && !sectionTakesFocus) Modifier.focusRequester(menuFocus) else Modifier,
                     )
@@ -219,7 +234,7 @@ internal fun SideMenu(
                         if (open) entry.children.forEachIndexed { i, child ->
                             val sectionTakesFocus = child.selected && menuSections(child, prefs).any { it.selected }
                             MenuPanelItem(
-                                child, large, indent = true, onClick = choose(child),
+                                child, large, indent = true, onClick = choose(child), onComingUp = onComingUp,
                                 onLongClick = child.onLongClick?.let { l -> { onClose(); l() } },
                                 modifier = Modifier
                                     .then(if (i == 0) Modifier.focusRequester(firstChild) else Modifier)
@@ -265,6 +280,14 @@ private fun SectionLine(section: NavSection, large: Boolean, depth: Int, onClick
     }
 }
 
+/** Says where this is while it has focus (following it as the menu scrolls), and null as it loses it. */
+@Composable
+private fun Modifier.reportWhileFocused(onPlace: (androidx.compose.ui.geometry.Rect?) -> Unit): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    return onGloballyPositionedBounds { bounds = it; if (focused) onPlace(it) }.onFocusChanged { focused = it.isFocused; onPlace(bounds.takeIf { _ -> focused }) }
+}
+
 /** One stop in the overlay or rail: its icon and words (never the icon alone), the current page marked. */
 @Composable
 private fun MenuPanelItem(
@@ -273,8 +296,10 @@ private fun MenuPanelItem(
     indent: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    label: String = entry.label,
+    label: String = stopLabel(entry),
     onLongClick: (() -> Unit)? = null,
+    /** Where the Coming up stop is once it takes focus; null as it loses it. */
+    onComingUp: (androidx.compose.ui.geometry.Rect?) -> Unit = {},
 ) {
     val accent = MaterialTheme.colorScheme.primary
     Surface(
@@ -288,7 +313,8 @@ private fun MenuPanelItem(
             focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
-        modifier = Modifier.padding(start = if (indent) (if (large) 36.dp else 20.dp) else 0.dp).fillMaxWidth().then(modifier),
+        modifier = Modifier.padding(start = if (indent) (if (large) 36.dp else 20.dp) else 0.dp).fillMaxWidth().then(modifier)
+            .then(if (isComingUp(entry)) Modifier.reportWhileFocused(onComingUp) else Modifier),
     ) {
         Row(
             Modifier.padding(horizontal = if (large) 22.dp else 14.dp, vertical = if (large) 14.dp else 9.dp),
@@ -321,6 +347,8 @@ internal fun MenuBar(
     entries: List<NavEntry>, overlay: Boolean, menuFocus: FocusRequester, toContent: () -> Unit, modifier: Modifier,
     corner: (@Composable (toStops: () -> Unit) -> Unit)? = null, cornerFocus: FocusRequester? = null,
     onSections: (NavEntry, androidx.compose.ui.geometry.Rect?) -> Unit = { _, _ -> },
+    /** Where the Coming up stop is once it takes focus; null as it loses it. */
+    onComingUp: (androidx.compose.ui.geometry.Rect?) -> Unit = {},
 ) {
     val shade = dev.nitrate.tv.ui.theme.scrim(0.6f)
     val background = when {
@@ -394,7 +422,7 @@ internal fun MenuBar(
                 if (group) entry.copy(label = entry.label + if (isOpen(entry)) "  ▾" else "  ▸", onClick = {
                     if (openGroup == entry.id) openGroup = null else { openGroup = entry.id; focusFirst = true }
                 }) else entry,
-                emphasis = member, onSections = onSections,
+                emphasis = member, onSections = onSections, onComingUp = onComingUp,
                 modifier = Modifier.onFocusChanged { if (it.isFocused) focusedId = entry.id }
                     .then(if (firstOfGroup) Modifier.focusRequester(firstChild) else Modifier)
                     .then(if (focusTarget) Modifier.focusRequester(menuFocus) else Modifier)
@@ -410,6 +438,7 @@ internal fun MenuBar(
 internal fun BarItem(
     entry: NavEntry, emphasis: Boolean = false, modifier: Modifier = Modifier,
     onSections: (NavEntry, androidx.compose.ui.geometry.Rect?) -> Unit = { _, _ -> },
+    onComingUp: (androidx.compose.ui.geometry.Rect?) -> Unit = {},
 ) {
     val switcher = entry.selected && entry.children.isEmpty() && entry.sections.size > 1
     // Home itself is just "Home ⌄"; its pinned pages are named after it.
@@ -428,13 +457,13 @@ internal fun BarItem(
             focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-        modifier = if (switcher) modifier.onGloballyPositionedBounds { bounds = it }.semantics { onClick(changeLabel) { onSections(entry, bounds); true } } else modifier,
+        modifier = if (switcher) modifier.onGloballyPositionedBounds { bounds = it }.semantics { onClick(changeLabel) { onSections(entry, bounds); true } } else if (isComingUp(entry)) modifier.reportWhileFocused(onComingUp) else modifier,
     ) {
         // The underline sits under the words without pushing them up: every stop, Search and the avatar share one centre line.
         Box {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StopIcon(entry, Modifier.size(20.dp))
-                Text(entry.label, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                Text(stopLabel(entry), style = MaterialTheme.typography.titleSmall, maxLines = 1)
                 if (switcher) {
                     val ink = androidx.tv.material3.LocalContentColor.current
                     if (section != null) Text("·  $section", style = MaterialTheme.typography.titleSmall, maxLines = 1, color = ink.copy(alpha = 0.7f))

@@ -54,9 +54,6 @@ import dev.nitrate.core.comingup.ComingUpEntry
 import dev.nitrate.core.comingup.ComingUpMonth
 import dev.nitrate.core.comingup.ComingUpPage
 import dev.nitrate.core.comingup.EpisodesAiring
-import dev.nitrate.core.comingup.PartOpens
-import dev.nitrate.core.comingup.SessionPlanned
-import dev.nitrate.core.comingup.TitlesComeRound
 import dev.nitrate.core.comingup.detail
 import dev.nitrate.core.comingup.title
 import dev.nitrate.core.pages.cardPicture
@@ -165,14 +162,7 @@ fun ComingUpScreen(actions: AppActions) {
                 )
             }
             items(day.entries, key = { it.key }) { e ->
-                EntryLine(actions, page!!, e) {
-                    when (e) {
-                        is EpisodesAiring -> actions.nav.navigate(DetailsRoute(e.seriesId ?: e.episodes.first().id))
-                        is SessionPlanned -> actions.nav.navigate(GroupRoute(e.groupId))
-                        is PartOpens -> actions.nav.navigate(GroupRoute(e.groupId, e.titleId))
-                        is TitlesComeRound -> actions.nav.navigate(e.groupId?.let { GroupRoute(it, e.titleId) } ?: PlaylistRoute(e.titleId, at = e.items.first().id))
-                    }
-                }
+                EntryLine(actions, page!!, e) { actions.openComingUp(e) }
             }
         }
         if (page != null) item("note") {

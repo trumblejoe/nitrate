@@ -27,6 +27,9 @@ object MenuStops {
      */
     const val WATCH_GROUPS = "watch-groups"
 
+    /** Coming up: the calendar, with the next seven days shown as the stop is reached ([dev.nitrate.core.comingup.ComingUpWeek]). Always there. */
+    const val COMING_UP = "coming-up"
+
     /** Comic catalogs (OPDS, CLU): not in the menu until added in Menu stops. */
     const val COMICS = "comics"
     const val SETTINGS = "settings"
@@ -49,8 +52,8 @@ object MenuStops {
     fun shownIn(ids: List<String>, style: TvMenuStyle): List<String> =
         if (style.cornerStops) ids.filter { it !in IN_CORNER } else ids
 
-    /** The stops Easy mode keeps: Home, Search, Tonight, Watch groups, the libraries (and their groups), Settings, switching user, and More. */
-    fun essential(id: String): Boolean = id in setOf(HOME, SEARCH, TONIGHT, WATCH_GROUPS, SETTINGS, PROFILES, MORE) || id.startsWith("library:") || id.startsWith("group:")
+    /** The stops Easy mode keeps: Home, Search, Tonight, Watch groups, Coming up, the libraries (and their groups), Settings, switching user, and More. */
+    fun essential(id: String): Boolean = id in setOf(HOME, SEARCH, TONIGHT, WATCH_GROUPS, COMING_UP, SETTINGS, PROFILES, MORE) || id.startsWith("library:") || id.startsWith("group:")
 
     /**
      * What starts on the More page: the collections and playlists libraries ([isCollectionsOrPlaylists]
@@ -64,9 +67,9 @@ object MenuStops {
     /** Spots per ring on the dial. */
     const val SPOKES = 4
 
-    /** The menu before the user changes it: Search, Home, Tonight, Watch groups, each library, pinned pages, then the rest. */
+    /** The menu before the user changes it: Search, Home, Tonight, Watch groups, Coming up, each library, pinned pages, then the rest. */
     fun defaults(libraryIds: List<String>, pinnedPageIds: List<String>): List<String> =
-        listOf(SEARCH, HOME, TONIGHT, WATCH_GROUPS) + libraryIds.map(::library) + pinnedPageIds.map(::page) + listOf(CHANNELS, PAGES, SETTINGS, PROFILES)
+        listOf(SEARCH, HOME, TONIGHT, WATCH_GROUPS, COMING_UP) + libraryIds.map(::library) + pinnedPageIds.map(::page) + listOf(CHANNELS, PAGES, SETTINGS, PROFILES)
 
     /**
      * What to show: the saved slots (or [defaults]) without stops that no longer exist (a removed
