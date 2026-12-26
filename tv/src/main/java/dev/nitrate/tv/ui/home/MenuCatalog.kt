@@ -110,6 +110,8 @@ class MenuActions(
     val onTonight: (() -> Unit)? = null,
     /** Watch groups (the user's groups' pages), null without the Companion's watch groups or any group. */
     val onWatchGroups: (() -> Unit)? = null,
+    /** Coming up: the whole calendar. */
+    val onComingUp: () -> Unit = {},
     val onComics: () -> Unit = {},
     val onSettings: () -> Unit = {},
     val onProfiles: () -> Unit = {},
@@ -267,6 +269,7 @@ fun menuCatalog(
         add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_home), NavIcons.home, id = MenuStops.HOME, onClick = actions.onHome))
         actions.onTonight?.let { add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_tonight), NavIcons.tonight, id = MenuStops.TONIGHT, onClick = it)) }
         actions.onWatchGroups?.let { add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_watch_groups), NavIcons.together, id = MenuStops.WATCH_GROUPS, onClick = it)) }
+        add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_coming_up), NavIcons.comingUp, id = MenuStops.COMING_UP, onClick = actions.onComingUp))
         libraries.forEach { lib -> add(NavEntry(lib.name, NavIcons.library(lib), id = MenuStops.library(lib.id)) { actions.onLibrary(lib) }) }
         pages.forEach { p -> add(NavEntry(p.title, NavIcons.pages, id = MenuStops.page(p.id)) { actions.onPage(p.id) }) }
         playlists.forEach { (id, name) -> add(NavEntry(name, NavIcons.playlist, id = MenuStops.playlist(id)) { actions.onPlaylist(id) }) }
@@ -297,6 +300,7 @@ private fun aboutStop(id: String): Int? = when (id) {
     MenuStops.HOME -> dev.nitrate.tv.R.string.menu_about_home
     MenuStops.TONIGHT -> dev.nitrate.tv.R.string.menu_about_tonight
     MenuStops.WATCH_GROUPS -> dev.nitrate.tv.R.string.menu_about_watch_groups
+    MenuStops.COMING_UP -> dev.nitrate.tv.R.string.menu_about_coming_up
     MenuStops.CHANNELS -> dev.nitrate.tv.R.string.menu_about_channels
     MenuStops.PAGES -> dev.nitrate.tv.R.string.menu_about_pages
     MenuStops.COMICS -> dev.nitrate.tv.R.string.menu_about_comics

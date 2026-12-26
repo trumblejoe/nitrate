@@ -63,7 +63,7 @@ fun SessionJoinPrompt(actions: AppActions, inPlayer: Boolean) {
     val scope = rememberCoroutineScope()
     var problem by remember { mutableStateOf<String?>(null) }
     val s = asking ?: return
-    val prompt = SessionPrompt.of(s, container.groupSessions.serverNow(), LocalDisplayPrefs.current.easyMode) ?: return
+    val prompt = SessionPrompt.of(s, container.groupSessions.serverNow(), LocalDisplayPrefs.current.easyMode, onMyOwn = container.groupSessions.offersOwnWay) ?: return
     SessionJoinDialog(prompt, problem, onDismiss = { container.groupSessions.dismiss() }) { c ->
         scope.launch { problem = container.groupSessions.choose(s, c) }
     }

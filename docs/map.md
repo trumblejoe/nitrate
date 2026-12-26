@@ -52,7 +52,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Recommended, breaks in a playlist** | Set in Jellyfin: the Watch Order Playlists plugin's settings. A break's details: OK on its line, or on "Break: 6 days left" | The same; a tap on either |
 | **Go between a playlist's own pace and its broadcast schedule** | The playlist's page → its viewing pill, which also has your groups; each has a card on Home | The same |
 | **Follow a playlist's broadcast schedule** | The playlist's page → More → Schedule (for you, or viewed as a group, proposed to it); a group's schedule; starting a group | The same |
-| **What comes round on it** | The playlist's date line → Coming weeks; You → Coming up; its card in "Continue your playlists", which says what is due or when the next is; Home's row "Coming up this week" | The same |
+| **What comes round on it** | The playlist's date line → Coming weeks; You → Coming up; its card in "Continue your playlists", which says what is due or when the next is; the menu's Coming up stop | You → Coming up and the playlist's page as on the TV; Home's calendar button |
 | **Playlist** | Its card; "Continue your playlists"; a menu stop after "Add to the menu"; a Home section after "Pin to Home" | Its card; "Continue your playlists"; Home's section list when pinned |
 | **Your pages / custom page** | Menu stop "Your pages" (in More); a stop of its own after "Add to the menu" (or via Menu stops); a Home section after "Pin to Home" | Library tab "Your pages"; pinned to Home's section list |
 | **Customize a page** (on the page only; Display says so) | Menu stop "Customize this page"; hold OK on any card | The sliders at the top of Home, a library or your own page (on a full list: Sort & filter → View); "Edit sections"; Library tab "Arrange" (the libraries' order) |
@@ -74,7 +74,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Comic catalogs** | Menu stop "Comic catalogs" (in More); Settings → Your watching → "Comic catalogs" | Library tab card (when the server has catalogs, not in easy mode); Settings → Your watching → "Comic catalogs" |
 | **Downloads** | (TV has none) | Downloads tab; the offline screen. Per title: Details' Download and "Download season"; a show's "Download as you watch" (its smart download rule, also in Downloads → Smart downloads) |
 | **You** (Coming up, Your year, Watch diary, Packing for a trip, Watch groups; the phone adds Downloads) | The account panel's first line, "You" | Home's avatar, top right |
-| **Coming up** | You; Settings search; Home's row "Coming up this week" → its last card, Full calendar | You; Settings search; Home's row "Coming up this week" → Full calendar beside its heading |
+| **Coming up** | The menu's Coming up stop (the week shows as it is reached, OK opens the calendar); You; Settings search | Home's calendar button (the week drops down) → Full calendar; You; Settings search |
 | **Packing for a trip** | You | Downloads → "Plan a trip" / "All trips"; You |
 | **Your year** | You; Settings search | You; Settings search |
 | **Watch diary** | You (Companion); Settings search | You (Companion); Settings search |

@@ -564,7 +564,13 @@ data class OutgoingRequest(
 }
 
 /** The user's watch groups ([groups]: each with one of its titles and the progress in it, [WatchGroup]) and invites. */
-data class PartnersInfo(val groups: List<WatchGroup>, val incoming: List<IncomingRequest>, val outgoing: List<OutgoingRequest>) {
+data class PartnersInfo(
+    val groups: List<WatchGroup>,
+    val incoming: List<IncomingRequest>,
+    val outgoing: List<OutgoingRequest>,
+    /** The groups' Group Watch Sessions going on now ([GroupWatchSession.summary]: who is in them, not where they are). */
+    val live: List<GroupWatchSession> = emptyList(),
+) {
     /** Each of the user's groups once, with all its titles: for what belongs to its people rather than to a title. */
     val whole: List<WatchGroup> by lazy {
         groups.groupBy { it.wholeId }.map { (id, each) ->
@@ -575,6 +581,15 @@ data class PartnersInfo(val groups: List<WatchGroup>, val incoming: List<Incomin
                 resume = emptyMap(), finished = emptyMap(), breaksPassed = emptySet(),
             )
         }
+    }
+
+    /**
+     * The Group Watch Session going on now that a card of group [groupId]'s tells of: the one for that
+     * card's progress, or for the same people where the session names none of the user's groups exactly.
+     * A channel watched together counts for no title, so no card tells of it.
+     */
+    fun liveOn(groupId: String?): GroupWatchSession? = if (groupId == null) null else live.filter { it.live && it.channelId == null }.let { on ->
+        on.firstOrNull { it.runId == groupId } ?: on.firstOrNull { s -> GroupIds.same(s.runId, groupId) && groups.none { it.id == s.runId } }
     }
 
     /** The user's groups one of whose titles is [titleId]. */
@@ -662,7 +677,7 @@ data class KeepUp(
  * behind"), both together on one line ([short]), the summary's sentence ([long]); [catchUp]:
  * someone is ahead of the user. Words rather than signs, which are too small to read.
  */
-data class Standing(val short: Words, val long: Words, val catchUp: Boolean, val word: Words = short, val partners: Words = Words.NONE)
+data class Standing(val short: Words, val long: Words, val catchUp: Boolean, val word: Words = short, val partners: Words = Words.NONE, val live: Boolean = false)
 
 /** Whether the user is private (never listed, not findable by name), and whether an admin made it so. */
 data class Privacy(val isPrivate: Boolean, val byAdmin: Boolean)

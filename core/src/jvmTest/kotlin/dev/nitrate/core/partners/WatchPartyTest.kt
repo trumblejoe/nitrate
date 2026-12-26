@@ -131,4 +131,14 @@ class WatchPartyTest {
         val c = choices.filterIsInstance<TogetherChoice.Party>().single()
         assertEquals("Tonight's Group Watch Session: 8:15 PM · S1:E4 · Postpone… · Not tonight", c.label?.english())
     }
+
+    /** Its time gone by and nobody started it: the card says when it was for, not "tonight"; started and over, nothing. */
+    @Test
+    fun aSessionWhoseTimeHasPassedSaysSo() {
+        val p = WatchParty("g1", thursday8pm, thursday8pm + 15 * 60_000)
+        assertEquals("Session tonight 8:15 PM", p.cardLine(p.startsAtMs - 1)?.english())
+        assertEquals("Session was set for 8:15 PM", p.cardLine(p.startsAtMs + 60_000)?.english())
+        assertNull(p.copy(started = true).cardLine(p.startsAtMs + 60_000))
+        assertNull(p.cardLine(p.startsAtMs + 24 * 3_600_000L))
+    }
 }

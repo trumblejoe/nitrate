@@ -585,7 +585,7 @@ class ScreenshotTest {
     /** Coming up: today's episode, the group's sessions, two episodes of one day in one line; then every show. */
     @Test fun comingUp() {
         shoot("phone-coming-up", setup = { c -> comingUpGroup(c); c.refreshPartners() }) { dev.nitrate.mobile.ui.ComingUpScreen(it) }
-        compose.onNodeWithText("S4:E1 · Episode title 1").assertExists()
+        compose.onNodeWithText("9:00\u202fPM · S4:E1 · Episode title 1").assertExists()
         compose.onAllNodesWithText("Harbour Lights").assertCountEquals(0)
         compose.onNodeWithText("All shows").performClick()
         compose.onNodeWithText("Harbour Lights").assertExists()
@@ -711,12 +711,26 @@ class ScreenshotTest {
             val due = soon.copy(id = "e2", indexNumber = 2, onSchedule = dev.nitrate.core.model.ScheduleNote(dev.nitrate.core.words.words("broadcast_due_tonight")))
             androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(28.dp)) {
                 dev.nitrate.mobile.ui.CinematicRow(dev.nitrate.core.rows.MediaRow("home/continue_playlists", dev.nitrate.core.words.words("row_continue_playlists"), listOf(due, soon), dev.nitrate.core.rows.RowDisplay()), dev.nitrate.core.rows.RowDisplay(), a)
-                dev.nitrate.mobile.ui.CinematicRow(dev.nitrate.core.rows.MediaRow(dev.nitrate.core.comingup.ComingUp.ROW_KEY, dev.nitrate.core.comingup.ComingUp.TITLE, listOf(soon), dev.nitrate.core.rows.RowDisplay(), comingUp = true),
+                dev.nitrate.mobile.ui.CinematicRow(dev.nitrate.core.rows.MediaRow("app/coming_up", dev.nitrate.core.comingup.ComingUp.TITLE, listOf(soon), dev.nitrate.core.rows.RowDisplay(), comingUp = true),
                     dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, showTitles = true), a)
             }
         }
         compose.onNodeWithText("Due tonight").assertExists()
         compose.onNodeWithText("Full calendar").assertExists()
+    }
+
+    /** Home's calendar button: something is on today, and the week drops down from it with the whole calendar last. */
+    @Test fun comingUpButton() {
+        shoot("phone-coming-up-button", setup = { c -> comingUpGroup(c); c.refreshPartners() }) { a ->
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(top = 24.dp), contentAlignment = androidx.compose.ui.Alignment.TopEnd) { dev.nitrate.mobile.ui.ComingUpButton(a) }
+        }
+        compose.onNodeWithContentDescription("Coming up").performClick()
+        settle(1_000)
+        compose.onNodeWithText("Today").assertExists()
+        compose.onNodeWithText("9:00\u202fPM · S4:E1").assertExists()
+        compose.onNodeWithText("Full calendar").assertExists()
+        compose.onAllNodesWithText("Harbour Lights").assertCountEquals(0)
+        compose.onNode(androidx.compose.ui.test.isPopup()).captureRoboImage("build/outputs/roborazzi/phone-coming-up-dropdown.png")
     }
 
     /** Free up space: what could go, biggest first. */
@@ -2389,6 +2403,47 @@ class ScreenshotTest {
         val prompt = dev.nitrate.core.partners.SessionPrompt.of(s, s.serverTimeMs)!!
         check(prompt.choices.map { it.label.en() } == listOf("Join at 2:00", "Start from the beginning", "Not now")) { prompt.choices.toString() }
         dev.nitrate.mobile.ui.SessionJoinDialog(prompt, onDismiss = {}, onChoose = {})
+    }
+
+    /** Will's group is watching now: its card comes first in Watching together, says so, and a tap asks before anything plays. */
+    @Test fun togetherRowLive() {
+        fun ep(n: Int, group: String?) = dev.nitrate.core.model.MediaItem("s1e$n", "Episode $n", dev.nitrate.core.model.ItemKind.EPISODE,
+            seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = n, watchGroupId = group)
+        val row = dev.nitrate.core.rows.MediaRow(dev.nitrate.core.partners.TogetherRow.KEY, dev.nitrate.core.partners.TogetherRow.TITLE, listOf(ep(4, "g2"), ep(2, "g1")), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE))
+        val played = mutableListOf<String>()
+        shoot("phone-together-live", setup = { c ->
+            (c.server as dev.nitrate.testing.FakeServer).let { it.watchSessionState = it.sampleSession(positionMs = 120_000) }
+            c.groupSessions.refreshLive(); c.refreshPartners()
+        }) { a ->
+            val info = a.container.partners.collectAsState().value
+            val here = AppActions(a.container, a.nav, a.scope, null, { item, _ -> played += item.id })
+            androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.mobile.ui.LocalPartnersInfo provides info) {
+                dev.nitrate.mobile.ui.TogetherHost(here, true) {
+                    androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp)) {
+                        dev.nitrate.mobile.ui.CinematicRow(row, dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, showTitles = true), here)
+                        dev.nitrate.mobile.ui.CinematicRow(row, dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.POSTER, showTitles = true), here)
+                    }
+                }
+                dev.nitrate.mobile.ui.SessionJoinPrompt(here, inPlayer = false)
+            }
+        }
+        compose.onAllNodesWithText("Will is watching · S1:E2").onFirst().performClick()
+        settle(1_000)
+        compose.onNodeWithText("Join at", substring = true).assertExists()
+        check(played.isEmpty()) { "asked first" }
+        compose.onNodeWithText("Watch on my own").performClick()
+        settle(1_000)
+        check(played == listOf("s1e2")) { "on their own: $played" }
+    }
+
+    /** Coming up while a watch group is watching: its line first today, Live now. */
+    @Test fun comingUpLive() {
+        shoot("phone-coming-up-live", setup = { c ->
+            comingUpGroup(c)
+            (c.server as dev.nitrate.testing.FakeServer).let { it.watchSessionState = it.sampleSession() }
+            c.groupSessions.refreshLive(); c.refreshPartners()
+        }) { dev.nitrate.mobile.ui.ComingUpScreen(it) }
+        compose.onAllNodesWithText("Live now", substring = true).assertCountEquals(1)
     }
 
     /** The countdown over the video, and the starter's wait (with Start now) while the group gathers. */

@@ -211,6 +211,19 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_party_card_tonight">Session tonight %1$s</string>
     <string name="partners_party_card_tomorrow">Session tomorrow %1$s</string>
     <string name="partners_party_card_day">Session %1$s %2$s</string>
+    <string name="partners_party_card_past">Session was set for %1$s</string>
+    <string name="partners_live_now">Live now</string>
+    <string name="partners_live_starting">Starting</string>
+    <plurals name="partners_live_watching">
+        <item quantity="one">%1$s is watching</item>
+        <item quantity="other">%1$s are watching</item>
+    </plurals>
+    <plurals name="partners_live_waiting">
+        <item quantity="one">%1$s is waiting for you</item>
+        <item quantity="other">%1$s are waiting for you</item>
+    </plurals>
+    <string name="partners_live_you">You are in it</string>
+    <string name="partners_session_on_my_own">Watch on my own</string>
     <string name="partners_party_ask_skip">%1$s asks to skip tonight's Group Watch Session</string>
     <string name="partners_party_your_group">your group</string>
     <string name="partners_party_someone">Someone</string>
@@ -5170,6 +5183,14 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- Coming up (core comingup/ComingUp): the calendar page and Home's row -->
     <string name="coming_row_title">Coming up this week</string>
     <string name="approw_coming_up_what">The next episodes to air of the shows you follow</string>
+    <string name="coming_week_reading">Reading what is coming up…</string>
+    <string name="coming_week_empty">Nothing is coming up this week.</string>
+    <string name="coming_week_failed">What is coming up could not be read.</string>
+    <plurals name="coming_week_more">
+        <item quantity="one">And %1$d more this week</item>
+        <item quantity="other">And %1$d more this week</item>
+    </plurals>
+    <string name="coming_week_today">%1$d today</string>
     <string name="coming_calendar_name">Full calendar</string>
     <string name="coming_calendar_about">Everything coming up, day by day or by month.</string>
     <string name="coming_today">Today</string>

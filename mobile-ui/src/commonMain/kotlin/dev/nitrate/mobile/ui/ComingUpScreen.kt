@@ -54,9 +54,6 @@ import dev.nitrate.core.comingup.ComingUpEntry
 import dev.nitrate.core.comingup.ComingUpMonth
 import dev.nitrate.core.comingup.ComingUpPage
 import dev.nitrate.core.comingup.EpisodesAiring
-import dev.nitrate.core.comingup.PartOpens
-import dev.nitrate.core.comingup.SessionPlanned
-import dev.nitrate.core.comingup.TitlesComeRound
 import dev.nitrate.core.comingup.detail
 import dev.nitrate.core.comingup.title
 import dev.nitrate.core.pages.cardPicture
@@ -99,7 +96,8 @@ fun ComingUpScreen(actions: AppActions) {
     var ahead by rememberSaveable { mutableStateOf<Int?>(null) }
     val thisDay = ComingUp.today(nowMs(), container.platform.utcOffsetMs())
     val month = ahead?.let { ComingUpMonth.of(thisDay).plus(it) }
-    val answer by produceState<Result<ComingUpPage>?>(null, partners, tries, month) {
+    // Read again when a group changes, not as its sessions come and go (those are added below).
+    val answer by produceState<Result<ComingUpPage>?>(null, partners?.copy(live = emptyList()), tries, month) {
         // Another month: never the last one's days under it.
         if (value?.isFailure == true || month != null) value = null
         // Asked again meanwhile (a group changed): that one answers, and this one's end is no error.
@@ -111,7 +109,10 @@ fun ComingUpScreen(actions: AppActions) {
     // The four weeks from today, or a month (what's left of it, when it's this one).
     val from = month?.let { maxOf(it.firstDay, today) } ?: today
     val span = month?.let { (it.firstDay + it.length - from).toInt() } ?: ComingUp.DAYS
-    val days = remember(page, everyShow, from) { page?.let { ComingUp.days(it.upcoming, it.groups, now, from, everyShow, span, it.schedules) }.orEmpty() }
+    val live = partners?.live.orEmpty()
+    val days = remember(page, everyShow, from, live) {
+        page?.let { p -> ComingUp.days(p.upcoming, p.groups, now, from, everyShow, span, p.schedules).let { if (from == today) ComingUp.withLive(it, live, p.groups, today) else it } }.orEmpty()
+    }
 
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -165,14 +166,7 @@ fun ComingUpScreen(actions: AppActions) {
                 )
             }
             items(day.entries, key = { it.key }) { e ->
-                EntryLine(actions, page!!, e) {
-                    when (e) {
-                        is EpisodesAiring -> actions.nav.navigate(DetailsRoute(e.seriesId ?: e.episodes.first().id))
-                        is SessionPlanned -> actions.nav.navigate(GroupRoute(e.groupId))
-                        is PartOpens -> actions.nav.navigate(GroupRoute(e.groupId, e.titleId))
-                        is TitlesComeRound -> actions.nav.navigate(e.groupId?.let { GroupRoute(it, e.titleId) } ?: PlaylistRoute(e.titleId, at = e.items.first().id))
-                    }
-                }
+                EntryLine(actions, page!!, e) { actions.openComingUp(e) }
             }
         }
         if (page != null) item("note") {

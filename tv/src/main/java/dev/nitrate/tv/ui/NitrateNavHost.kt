@@ -219,6 +219,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     val groups = container.partners.value?.whole.orEmpty()
                     if (groups.size == 1) nav.navigate(GroupRoute(groups.single().id), fromHome) else nav.navigate(WatchGroupsRoute, fromHome)
                 }) else null,
+                onComingUp = { nav.navigate(ComingUpRoute, fromHome) },
                 onComics = { nav.navigate(CatalogsRoute, fromHome) },
                 onSettings = { nav.navigate(SettingsHubRoute, fromHome) },
                 onProfiles = { nav.navigate(ProfilesRoute) },
@@ -552,7 +553,9 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             dev.nitrate.tv.ui.settings.DiaryScreen(container.server, groups)
         }
         composable<ComingUpRoute> {
-            dev.nitrate.tv.ui.home.ComingUpScreen(container, onOpenShow = { nav.navigate(DetailsRoute(it)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }, onOpenPlaylist = { id, at -> nav.navigate(PlaylistRoute(id, at = at)) })
+            dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.COMING_UP, overlay = false) {
+                dev.nitrate.tv.ui.home.ComingUpScreen(container, onOpenShow = { nav.navigate(DetailsRoute(it)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }, onOpenPlaylist = { id, at -> nav.navigate(PlaylistRoute(id, at = at)) })
+            }
         }
         composable<ServerSettingsRoute> { dev.nitrate.tv.ui.settings.ServerSettingsScreen(container) }
         composable<DisplayProfilesRoute> {

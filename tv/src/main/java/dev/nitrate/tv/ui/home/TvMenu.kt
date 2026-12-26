@@ -38,6 +38,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -167,6 +168,7 @@ object NavIcons {
     val profile = Icons.Filled.AccountCircle
     val channels by lazy { drawn("LiveTv", LIVE_TV) }
     val tonight = Icons.Filled.ThumbUp
+    val comingUp = Icons.Filled.DateRange
     val comics = Icons.Filled.Star
     val music by lazy { drawn("MusicNote", MUSIC_NOTE) }
     val more = Icons.Filled.MoreVert
@@ -367,6 +369,8 @@ fun TvMenu(
     }
     // The Top bar: the open page's stop and where it is, while its sections are listed under it.
     var sectionsOf by remember { mutableStateOf<Pair<NavEntry, androidx.compose.ui.geometry.Rect?>?>(null) }
+    // The bar: where its Coming up stop is while it's in focus (the week is shown under it).
+    var comingUpAt by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val openSections: (NavEntry, androidx.compose.ui.geometry.Rect?) -> Unit = { entry, at -> sectionsOf = entry to at }
     sectionsOf?.let { (entry, at) ->
         SectionList(
@@ -495,12 +499,12 @@ fun TvMenu(
                     androidx.compose.runtime.SideEffect { onBarShown(barShown && (!autoHide || inMenu || sectionsOf != null)) }
                     Box(Modifier.fillMaxSize()) {
                         page(if (autoHide || !barShown) MenuInsets() else MenuInsets(top = BarHeight))
-                        if (barShown) MenuBar(stops, overlay = true, menuFocus, toContent, Modifier.align(Alignment.TopStart).then(trackMenu), barCorner, cornerFocus, openSections)
+                        if (barShown) MenuBar(stops, overlay = true, menuFocus, toContent, Modifier.align(Alignment.TopStart).then(trackMenu), barCorner, cornerFocus, openSections, onComingUp = { comingUpAt = it })
                     }
                 } else {
                     // The classic rows scroll on their own, so the bar stays at the top.
                     Column(Modifier.fillMaxSize()) {
-                        MenuBar(stops, overlay = false, menuFocus, toContent, trackMenu, barCorner, cornerFocus, openSections)
+                        MenuBar(stops, overlay = false, menuFocus, toContent, trackMenu, barCorner, cornerFocus, openSections, onComingUp = { comingUpAt = it })
                         Box(Modifier.weight(1f)) { page(MenuInsets()) }
                     }
                 }
@@ -512,6 +516,12 @@ fun TvMenu(
                     stringResource(R.string.tv_menu_menu), Modifier.align(Alignment.TopCenter).fillMaxWidth().height(1.dp), enabled = !dialOpen,
                     arrows, Key.DirectionUp, onFocus = { dialOpen = true }, elsewhere = toContent,
                 )
+            }
+        }
+        if (bar && inMenu) comingUpAt?.let { at ->
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val left = with(androidx.compose.ui.platform.LocalDensity.current) { at.left.toDp() }
+                ComingUpCard(Modifier.padding(start = left.coerceIn(0.dp, maxWidth - 380.dp - 26.dp), top = BarHeight + 4.dp))
             }
         }
         // The profile corner, top right on every page; under the open menu (its dimming covers it).

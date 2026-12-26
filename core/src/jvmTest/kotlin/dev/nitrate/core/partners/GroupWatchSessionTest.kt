@@ -137,6 +137,10 @@ class GroupWatchSessionTest {
         assertEquals(listOf("Join at 12:30", "Start from the beginning", "Not now"), q.choices.map { it.label }?.english())
         assertEquals(listOf("Join at 12:30", "Not now"), SessionPrompt.of(late, t0 + 750_000, easy = true)!!.choices.map { it.label }?.english())
 
+        // Asked by pressing the group's card: playing it alone is still one press away.
+        assertEquals(listOf("Join at 12:30", "Start from the beginning", "Watch on my own", "Not now"), SessionPrompt.of(late, t0 + 750_000, onMyOwn = true)!!.choices.map { it.label }?.english())
+        assertEquals(listOf("Join at 12:30", "Watch on my own", "Not now"), SessionPrompt.of(late, t0 + 750_000, easy = true, onMyOwn = true)!!.choices.map { it.label }?.english())
+
         // Nothing once in it, or once it's over.
         assertNull(SessionPrompt.of(late.copy(joined = true), t0))
         assertNull(SessionPrompt.of(late.copy(state = GroupWatchSession.ENDED), t0))
@@ -169,5 +173,47 @@ class GroupWatchSessionTest {
         // Party and schedule news aren't session news, and session news isn't schedule news.
         assertNull(SessionNews.decode("""{"Kind":"reminder","GroupId":"0f8fad5bd9cb469fa16570867728950e"}"""))
         assertNull(ScheduleNews.decode(text))
+    }
+
+    /** The group's card while its session is going on: Live now and who's there, in front of the row; as before once it ends. */
+    @Test
+    fun theGroupsCardSaysItsSessionIsLive() {
+        val tommy = SessionMember("tommy", "Tommy", false, 0, leader = true)
+        val suzy = SessionMember("suzy", "Suzy", false, 0)
+        fun user(id: String) = dev.nitrate.core.writing.UserRef(id, id)
+        val groups = listOf(WatchGroup("g1", "bear", "The Bear", listOf(user("tommy"), user("suzy")), 0), WatchGroup("g2", "bear", "The Bear", listOf(user("kim")), 0))
+        fun info(vararg live: GroupWatchSession) = PartnersInfo(groups, emptyList(), emptyList(), live.map { it.summary })
+        fun card(group: String?) = dev.nitrate.core.model.MediaItem("ep4", "Violet", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "bear", seriesName = "The Bear", watchGroupId = group)
+        fun line(info: PartnersInfo, group: String? = "g1") = TogetherRow.line(card(group), info, emptyMap(), t0)
+
+        val live = session(joined = false, members = listOf(tommy, suzy))
+        val on = assertNotNull(line(info(live)))
+        assertTrue(on.live && on.catchUp)
+        assertEquals("Live now", on.word.english())
+        assertEquals("Suzy and Tommy are watching · S1:E4", on.partners.english())
+        assertEquals("Suzy and Tommy are watching · S1:E4", on.short.english())
+        assertEquals("Tommy is watching · S1:E4", line(info(live.copy(members = listOf(tommy))))!!.partners.english())
+        val gathering = line(info(live.copy(state = GroupWatchSession.WAITING, startAtMs = null, members = listOf(tommy))))!!
+        assertEquals("Starting", gathering.word.english())
+        assertEquals("Tommy is waiting for you · S1:E4", gathering.partners.english())
+
+        // Another group's card, the title's own, a channel and a session that's over say nothing of it.
+        assertTrue(line(info(live), "g2")?.live != true)
+        assertTrue(line(info(live), null)?.live != true)
+        assertTrue(line(info(live.copy(channelId = "c1")))?.live != true)
+        assertTrue(line(info(live.copy(state = GroupWatchSession.ENDED)))?.live != true)
+
+        val row = dev.nitrate.core.rows.MediaRow(TogetherRow.KEY, TogetherRow.TITLE, listOf(card("g2"), card("g1")), dev.nitrate.core.rows.RowDisplay())
+        assertEquals(listOf("g1", "g2"), TogetherRow.liveFirst(row, info(live)).items.map { it.watchGroupId })
+        assertEquals(row, TogetherRow.liveFirst(row, info()))
+        assertEquals(listOf("g2", "g1"), TogetherRow.liveFirst(row.copy(key = "home/next_up"), info(live)).items.map { it.watchGroupId })
+    }
+
+    /** What a card shows of a session doesn't change as it plays on. */
+    @Test
+    fun theSummaryStaysTheSameAsItPlays() {
+        val s = session()
+        assertEquals(s.summary, s.copy(positionMs = 90_000, paused = true, serverTimeMs = t0 + 90_000, members = s.members.map { it.copy(positionMs = 90_000) }.reversed()).summary)
+        assertTrue(s.summary != s.copy(members = s.members.take(1)).summary)
     }
 }

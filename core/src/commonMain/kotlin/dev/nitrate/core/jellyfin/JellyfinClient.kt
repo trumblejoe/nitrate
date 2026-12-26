@@ -1606,11 +1606,12 @@ class JellyfinClient(
         if (episodes.isEmpty()) return emptyList()
         // Only these shows' own marks are asked for, never every show's.
         val shows = episodes.mapNotNull { it.seriesId }.distinct().chunked(100).flatMap { ids ->
-            items("Items", query = mapOf("ids" to dashless(ids), "userId" to userId, "enableImages" to false))
+            items("Items", query = mapOf("ids" to dashless(ids), "userId" to userId, "enableImages" to false, "fields" to "AirTime"))
         }
         val groupTitles = runCatching { featuresAndPartners().second }.getOrNull()?.groups.orEmpty().flatMap { g -> g.titles.map { it.id } }.toSet()
         val followed = shows.filter { dev.nitrate.core.comingup.ComingUp.follows(it, groupTitles) }.map { it.id }.toSet()
-        return episodes.map { dev.nitrate.core.comingup.UpcomingEpisode(it, it.seriesId in followed) }
+        val airs = shows.associate { it.id to it.airing?.clock }
+        return episodes.map { dev.nitrate.core.comingup.UpcomingEpisode(it, it.seriesId in followed, airs[it.seriesId]) }
     }
 
     /** What's coming up this week in the shows and broadcast schedules the user follows, as Home's row and as a page's own. */

@@ -1,7 +1,9 @@
 package dev.nitrate.core.comingup
 
 import dev.nitrate.core.model.ItemKind
+import dev.nitrate.core.model.Airing
 import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.words.Clock
 import dev.nitrate.core.model.UserState
 import dev.nitrate.core.partners.GroupSchedule
 import dev.nitrate.core.partners.GroupTitle
@@ -56,6 +58,21 @@ class ComingUpTest {
         val all = up(ep("Mine", 1, 1, monday)) + up(ep("Other", 1, 1, monday), followed = false)
         assertEquals(listOf("Mine"), ComingUp.days(all, emptyList(), noon, monday).flatMap { it.entries }.map { it.title.english() })
         assertEquals(listOf("Mine", "Other"), ComingUp.days(all, emptyList(), noon, monday, everyShow = true).flatMap { it.entries }.map { it.title.english() })
+    }
+
+    @Test fun aShowsTimeIsSaidAndOrdersTheDay() {
+        fun at(show: String, clock: Clock?) = UpcomingEpisode(ep(show, 1, 1, monday + 3), true, clock)
+        val party = WatchParty("g", thursday8, thursday8, offsetMinutes = -300)
+        val of = ComingUp.days(listOf(at("Any time", null), at("Late", Clock(21, 30)), at("Early", Clock(9, 0))), listOf(group(party, GroupSchedule())), noon, monday).single().entries
+        assertEquals(listOf("9:00 AM · S1:E1", "Group Watch Session · 8:00 PM", "9:30 PM · S1:E1", "S1:E1"), of.map { it.detail().english() })
+    }
+
+    @Test fun airTimesAreReadHoweverTheyAreWritten() {
+        fun clock(t: String?) = Airing(time = t).clock
+        listOf("21:00", "9:00 PM", "9:00pm", "9 p.m.", "21:00:00", " 9PM ").forEach { assertEquals(Clock(21, 0), clock(it), it) }
+        assertEquals(Clock(0, 30), clock("12:30 AM"))
+        assertEquals(Clock(12, 0), clock("12 PM"))
+        listOf(null, "", "TBA", "24:00", "13:00 PM", "9:75", "2100", "9").forEach { assertNull(clock(it), "$it") }
     }
 
     @Test fun daysOutsideTheWindowAreLeftOut() {
@@ -122,18 +139,18 @@ class ComingUpTest {
         val row = ComingUp.row(
             up(ep("B", 1, 2, monday + 1), ep("B", 1, 1, monday + 1), ep("B", 1, 3, monday + 2), ep("A", 1, 1, monday + 1), ep("C", 1, 1, monday, missing = false)) +
                 up(ep("D", 1, 1, monday), followed = false),
-            ComingUp.ROW_KEY, RowDisplay(), 20,
+            "app/coming_up", RowDisplay(), 20,
         )!!
         assertEquals(listOf("A-1-1", "B-1-1", "B-1-3"), row.items.map { it.id })
-        assertNull(ComingUp.row(up(ep("D", 1, 1, monday), followed = false), ComingUp.ROW_KEY, RowDisplay(), 20))
+        assertNull(ComingUp.row(up(ep("D", 1, 1, monday), followed = false), "app/coming_up", RowDisplay(), 20))
     }
 
     /** A broadcast schedule the user is up to date with has its next title among the week's episodes, on its day; the calendar's card goes last. */
     @Test fun homesRowHasTheNextTitleOfABroadcastScheduleOnItsDay() {
         val round = MediaItem("r", "Silver Screen", ItemKind.MOVIE, playlistId = "p~broadcast", playlistCard = true)
-        val row = ComingUp.row(up(ep("A", 1, 1, monday + 1), ep("B", 1, 1, monday + 3)), ComingUp.ROW_KEY, RowDisplay(), 20, listOf(monday + 2 to round))!!
+        val row = ComingUp.row(up(ep("A", 1, 1, monday + 1), ep("B", 1, 1, monday + 3)), "app/coming_up", RowDisplay(), 20, listOf(monday + 2 to round))!!
         assertEquals(listOf("A-1-1", "r", "B-1-1"), row.items.map { it.id })
-        assertEquals(listOf("r"), ComingUp.row(emptyList(), ComingUp.ROW_KEY, RowDisplay(), 20, listOf(monday + 2 to round))!!.items.map { it.id })
+        assertEquals(listOf("r"), ComingUp.row(emptyList(), "app/coming_up", RowDisplay(), 20, listOf(monday + 2 to round))!!.items.map { it.id })
         assertTrue(ComingUp.isCalendar(ComingUp.withCalendar(ComingUp.withCalendar(row)).items.last()))
         assertEquals(4, ComingUp.withCalendar(ComingUp.withCalendar(row)).items.size)
         assertEquals(3, ComingUp.withCalendar(row.copy(comingUp = false)).items.size)
@@ -173,5 +190,37 @@ class ComingUpTest {
         assertEquals(listOf(null, null, null, null, null, null, march.firstDay), march.weeks.first())
         assertEquals(31, march.weeks.flatten().filterNotNull().size)
         assertTrue(march.weeks.all { it.size == 7 })
+    }
+
+    /** The week at a glance: from today on, no more lines than there's room for, and a session the user isn't going to left out of today's count. */
+    @Test fun weekAtAGlance() {
+        fun session(day: Long, going: Boolean) = SessionPlanned(day, "g", dev.nitrate.core.words.Words.plain("Will"), day * 86_400_000L, dev.nitrate.core.words.Words.plain("8:00 PM"), null, going)
+        fun round(day: Long, id: String) = TitlesComeRound(day, id, id, null, null, emptyList())
+        val week = ComingUpWeek(listOf(ComingUpDay(10, listOf(round(10, "past"))), ComingUpDay(11, listOf(session(11, false), round(11, "a"))), ComingUpDay(13, listOf(round(13, "b"), round(13, "c")))))
+        assertEquals(1, week.countOn(11))
+        assertEquals(0, week.countOn(12))
+        assertNull(week.todayWords(12))
+        val (days, more) = week.from(11, lines = 3)
+        assertEquals(listOf(11L to 2, 13L to 1), days.map { it.day to it.entries.size })
+        assertEquals(1, more)
+        assertEquals(0, week.from(11).second)
+    }
+
+    /** A session going on now heads today, in place of the one planned, and the stop says so; other days are as they were. */
+    @Test fun aLiveSessionHeadsToday() {
+        val group = WatchGroup("g", "s", "Reel", listOf(UserRef("u", "Will")), 0)
+        fun planned(day: Long, id: String) = SessionPlanned(day, id, dev.nitrate.core.words.Words.plain(id), day * 86_400_000L, dev.nitrate.core.words.Words.plain("8:00 PM"), null, going = true)
+        val live = dev.nitrate.core.partners.GroupWatchSession("s1", "g", "e4", "S1:E4", "Reel", "Will", false, dev.nitrate.core.partners.GroupWatchSession.PLAYING, 0, 0, 0, false, 0, emptyList(), false, 0)
+        val days = listOf(ComingUpDay(11, listOf(planned(11, "other"), planned(11, "g"))), ComingUpDay(12, listOf(planned(12, "g"))))
+        val now = ComingUp.withLive(days, listOf(live), listOf(group), 11)
+        assertEquals(listOf("g" to true, "other" to false), now.first().entries.map { it as SessionPlanned; it.groupId to it.live })
+        assertEquals(days[1], now[1])
+        assertEquals("Live now", ComingUpWeek(now).todayWords(11)?.english())
+        assertTrue(now.first().entries.first().detail("Reel").english().startsWith("Live now · "))
+        assertFalse("8:00" in now.first().entries.first().detail("Reel").english())
+        // With nothing else on today it's a day of its own; one of a group that isn't shown is left out.
+        assertEquals(listOf(10L, 11L, 12L), ComingUp.withLive(days, listOf(live), listOf(group), 10).map { it.day })
+        assertEquals(days, ComingUp.withLive(days, listOf(live), emptyList(), 11))
+        assertEquals(days, ComingUp.withLive(days, emptyList(), listOf(group), 11))
     }
 }

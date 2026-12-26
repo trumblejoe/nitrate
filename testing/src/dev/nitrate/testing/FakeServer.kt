@@ -840,7 +840,7 @@ class FakeServer : MediaServer {
         fun ep(n: Int, day: Int, show: MediaItem = series, name: String = "Episode title $n") = episode(4, n, false)
             .copy(id = "${show.id}-up$n", name = name, seriesId = show.id, seriesName = show.name, premiereDateMs = today + day * 86_400_000L, isMissing = true)
         return listOf(ep(1, 0) to true, ep(2, 5) to true, ep(3, 5) to true, ep(9, 1, series.copy(id = "series-9", name = "Harbour Lights")) to false)
-            .map { (e, f) -> dev.nitrate.core.comingup.UpcomingEpisode(e, f) }
+            .map { (e, f) -> dev.nitrate.core.comingup.UpcomingEpisode(e, f, if (f) dev.nitrate.core.words.Clock(21, 0) else null) }
     }
 
     /** A household's evenings, more at weekends; the last days ending today (UTC). */

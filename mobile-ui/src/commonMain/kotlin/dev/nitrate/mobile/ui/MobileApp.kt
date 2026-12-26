@@ -251,9 +251,13 @@ class AppActions(
 
     val server get() = container.server
 
-    /** Where tapping an item goes. Seasons open their series with that season selected. */
-    fun open(item: MediaItem, artKey: String? = null) {
-        if (cards?.select(item) == true) return
+    /**
+     * Where tapping an item goes. Seasons open their series with that season selected. [details]: from a
+     * Details button, which opens the page even while the card's group is watching (a tap asks to join them).
+     */
+    fun open(item: MediaItem, artKey: String? = null, details: Boolean = false) {
+        val pageAnyway = details && container.partners.value?.liveOn(item.watchGroupId) != null
+        if (!pageAnyway && cards?.select(item) == true) return
         val series = item.seriesId
         // A Watching together card's details page remembers its group (plays from there count as from the card).
         val group = tag(item).watchGroupId

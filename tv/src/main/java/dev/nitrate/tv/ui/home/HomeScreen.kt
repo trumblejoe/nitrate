@@ -70,6 +70,10 @@ fun HomeScreen(
     val combineRows = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.combineContinueNextUp
     var combineSeen by remember { mutableStateOf(combineRows) }
     LaunchedEffect(combineRows) { if (combineRows != combineSeen) { combineSeen = combineRows; vm.refresh() } }
+    // What's coming up, for the menu's stop: read once Home shows, never before it.
+    val container = dev.nitrate.tv.ui.pages.LocalTvContainer.current
+    val partners = container?.partners?.collectAsStateWithLifecycle()?.value
+    LaunchedEffect(state is RowsState.Loaded, partners) { if (state is RowsState.Loaded) container?.refreshComingWeek() }
     val overrides by vm.overrides.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf(false) }

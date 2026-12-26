@@ -4,6 +4,7 @@ import dev.nitrate.android.words.said
 import dev.nitrate.core.words.words
 import dev.nitrate.android.words.string
 import dev.nitrate.core.MediaServer
+import dev.nitrate.core.partners.GroupIds
 import dev.nitrate.core.partners.GroupWatchSession
 import dev.nitrate.core.partners.SessionChoice
 import dev.nitrate.core.partners.SessionClock
@@ -12,6 +13,7 @@ import dev.nitrate.core.partners.SessionNews
 import dev.nitrate.core.partners.SessionNotice
 import dev.nitrate.core.partners.SessionPrompt
 import dev.nitrate.core.partners.SessionSync
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Play [itemId] from [startMs] for a Group Watch Session this device joined (the app opens its player). */
 data class SessionOpen(val itemId: String, val startMs: Long)
@@ -49,6 +52,22 @@ class GroupSessions(
     /** A session someone in the user's groups started, to offer joining ([SessionPrompt.of]). */
     val asking: StateFlow<GroupWatchSession?> = askingState
 
+    private val liveState = MutableStateFlow<List<GroupWatchSession>>(emptyList())
+
+    /**
+     * The user's groups' sessions going on now, this device's own among them ([GroupWatchSession.summary]):
+     * what the group's card and Coming up say. The Companion tells every member of a start and an end; who
+     * joined since is looked up now and then, only while there is one ([LIVE_LOOK_MS]).
+     */
+    val liveNow: StateFlow<List<GroupWatchSession>> = liveState
+    private var liveJob: Job? = null
+
+    // Pressing a group's card while its session is live waits here for the prompt's answer: true to go on alone.
+    private var ownWay: CompletableDeferred<Boolean>? = null
+
+    /** Whether the prompt was asked by pressing the group's card ("Watch on my own" goes on as the press would have). */
+    val offersOwnWay: Boolean get() = ownWay != null
+
     private val newsFlow = MutableSharedFlow<SessionNews>(extraBufferCapacity = 16)
 
     /** What the Companion said about this device's session (pauses, jumps, joins…), for the player's notices. */
@@ -75,6 +94,7 @@ class GroupSessions(
     /** The Companion told this app about a session. */
     fun heard(news: SessionNews) {
         val s = news.session
+        noteLive(s)
         val mine = currentState.value
         if (mine != null && mine.id == s.id) {
             update(s)
@@ -82,17 +102,74 @@ class GroupSessions(
             return
         }
         when {
-            news.event == SessionNews.STARTED && !news.byMe && !s.joined && mine == null -> askingState.value = s
-            askingState.value?.id == s.id -> askingState.value = s.takeIf { it.live && !it.joined }
+            news.event == SessionNews.STARTED && !news.byMe && !s.joined && mine == null -> ask(s)
+            askingState.value?.id == s.id -> if (s.live && !s.joined) askingState.value = s else stopAsking()
         }
     }
 
     /** Offers joining [session] by hand (a group's card or Settings → Watch groups): the same prompt as its news. */
     fun offer(session: GroupWatchSession) {
-        if (session.live && !session.joined) askingState.value = session
+        if (session.live && !session.joined) ask(session)
     }
 
-    fun dismiss() { askingState.value = null }
+    /**
+     * Asks to join [session] before its group's card does what it does (a press on it): looked at once,
+     * so the prompt says where they are now. True to play without them ("Watch on my own"), false once
+     * joined or put off, null when there's nothing to join after all (it ended, or can't be reached).
+     */
+    suspend fun joinFirst(session: GroupWatchSession): Boolean? {
+        val now = look(session.id)
+        if (now == null || !now.live || now.joined) { scope.launch { refreshLive() }; return null }
+        val answer = CompletableDeferred<Boolean>()
+        ask(now, answer)
+        return answer.await()
+    }
+
+    /** Offers joining the session [groupId] has going (its line in Coming up); false when there's none to join. */
+    fun offerLive(groupId: String): Boolean {
+        val s = liveState.value.firstOrNull { it.live && !it.joined && GroupIds.same(it.groupId, groupId) } ?: return false
+        scope.launch { look(s.id)?.let(::offer) ?: refreshLive() }
+        return true
+    }
+
+    private suspend fun look(id: String): GroupWatchSession? = withTimeoutOrNull(LOOK_MS) {
+        try { timed { server.watchSession(id) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+    }
+
+    private fun ask(s: GroupWatchSession, answer: CompletableDeferred<Boolean>? = null) {
+        ownWay?.complete(false)
+        ownWay = answer
+        askingState.value = s
+    }
+
+    private fun stopAsking(onMyOwn: Boolean = false) {
+        askingState.value = null
+        ownWay?.complete(onMyOwn)
+        ownWay = null
+    }
+
+    fun dismiss() = stopAsking()
+
+    /** Looks up which sessions the user's groups have going (as the app opens and comes back into view, then while there are any). */
+    suspend fun refreshLive() {
+        val found = try { timed { server.watchSessions() } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return }
+        setLive(found.filter { it.live }.map { it.summary })
+    }
+
+    private fun noteLive(s: GroupWatchSession) = setLive(liveState.value.filter { it.id != s.id } + listOfNotNull(s.summary.takeIf { s.live }))
+
+    private fun setLive(sessions: List<GroupWatchSession>) {
+        liveState.value = sessions.sortedBy { it.id }
+        if (sessions.isEmpty()) { liveJob?.cancel(); liveJob = null; return }
+        if (liveJob?.isActive == true) return
+        liveJob = scope.launch {
+            while (true) {
+                delay(LIVE_LOOK_MS)
+                // In one here, its own reports say who is there.
+                if (currentState.value == null) refreshLive()
+            }
+        }
+    }
 
     /** "Start a Group Watch Session": starts a Group Watch Session of [groupId] on [itemId] (or joins the group's live one). */
     suspend fun start(groupId: String, itemId: String, startMs: Long = 0, gatherMinutes: Int = 0): SessionJoin {
@@ -148,8 +225,8 @@ class GroupSessions(
 
     /** The prompt's answer: join (together, or late at the group's position / from the beginning), then the player opens. */
     suspend fun choose(session: GroupWatchSession, choice: SessionChoice): String? {
-        askingState.value = null
-        if (choice == SessionChoice.NotNow) return null
+        stopAsking(onMyOwn = choice == SessionChoice.OnMyOwn)
+        if (choice == SessionChoice.NotNow || choice == SessionChoice.OnMyOwn) return null
         // A second tap while the first is joining: one join, one player (two stacked players
         // left the session as the first one closed).
         if (!joining.tryLock()) return null
@@ -192,7 +269,7 @@ class GroupSessions(
         currentState.value = null
         startMs = null
         gatherJob?.cancel()
-        scope.launch { runCatching { server.leaveWatchSession(s.id) } }
+        scope.launch { runCatching { server.leaveWatchSession(s.id) }; if (liveState.value.isNotEmpty()) refreshLive() }
     }
 
     /** The starter ends it for everyone. */
@@ -201,26 +278,27 @@ class GroupSessions(
         currentState.value = null
         startMs = null
         gatherJob?.cancel()
+        setLive(liveState.value.filter { it.id != s.id })
         scope.launch { runCatching { server.endWatchSession(s.id) } }
     }
 
     /** Forgets everything (switching or signing out: it belonged to that account). */
     fun clear() {
+        // Emptied first, so leaving doesn't look them up again for the account that's going.
+        setLive(emptyList())
         leave()
-        askingState.value = null
+        stopAsking()
     }
-
-    /** The live sessions of the user's groups (to offer joining from a card). */
-    suspend fun live(): List<GroupWatchSession> = runCatching { timed { server.watchSessions() } }.getOrDefault(emptyList())
 
     private fun took(j: SessionJoin) {
         startMs = j.startMs
         together = j.together
         take(j.session)
-        askingState.value = null
+        stopAsking()
     }
 
     private fun update(s: GroupWatchSession) {
+        noteLive(s)
         if (!s.live) { currentState.value = null; gatherJob?.cancel(); return }
         val mine = currentState.value
         // A channel's session goes on ahead of a player still finishing: this device stays on its program until it ends.
@@ -230,6 +308,7 @@ class GroupSessions(
 
     private fun take(s: GroupWatchSession) {
         currentState.value = s.copy(joined = true)
+        noteLive(s.copy(joined = true))
         // While it gathers, look again now and then in case the countdown's news is missed (it normally comes at once).
         if (s.state == GroupWatchSession.WAITING && gatherJob?.isActive != true) gatherJob = scope.launch {
             while (currentState.value?.state == GroupWatchSession.WAITING) {
@@ -257,6 +336,12 @@ class GroupSessions(
     companion object {
         /** How often a gathering session is looked at again, in case its news is missed. */
         const val GATHER_LOOK_MS = 10_000L
+
+        /** How often who is in the groups' live sessions is looked up, while there are any. */
+        const val LIVE_LOOK_MS = 30_000L
+
+        /** How long a press on a live card waits to hear where the session is. */
+        const val LOOK_MS = 4_000L
     }
 }
 

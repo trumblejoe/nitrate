@@ -3075,7 +3075,7 @@ class TvScreenshotTest {
         val rows = listOf(
             dev.nitrate.core.rows.MediaRow("home/continue_playlists", dev.nitrate.core.words.words("row_continue_playlists"),
                 listOf(card("e2", 2, dev.nitrate.core.words.words("broadcast_due_tonight"), false), soon), dev.nitrate.core.rows.RowDisplay()),
-            dev.nitrate.core.rows.MediaRow(dev.nitrate.core.comingup.ComingUp.ROW_KEY, dev.nitrate.core.comingup.ComingUp.TITLE, listOf(soon), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE), comingUp = true),
+            dev.nitrate.core.rows.MediaRow("app/coming_up", dev.nitrate.core.comingup.ComingUp.TITLE, listOf(soon), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE), comingUp = true),
         )
         shoot("tv-coming-up-home", act = {
             check(shows("Due tonight") && shows("Next: ")) { "the cards say when" }
@@ -3086,6 +3086,35 @@ class TvScreenshotTest {
             check(opened == dev.nitrate.core.comingup.ComingUp.calendar.id) { "the calendar, not $opened; focused: ${focusedNodes()}" }
         }) { c -> dev.nitrate.tv.ui.rows.RowsPage(rows, emptyMap(), c.server, onOpen = { opened = it.id }, onPlay = { played = it.id }, onSaveDisplay = { _, _ -> }) }
     }
+
+    private fun comingUpMenu(name: String, style: dev.nitrate.core.pages.TvMenuStyle, act: () -> Unit) =
+        shoot(name, setup = { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvMenu = style)) }, act = {
+            act()
+            waitFor { shows("The Night Reel") && shows("S4:E1") }
+            check(shows("The Night Reel") && shows("9:00\u202fPM · S4:E1") && shows("9:00\u202fPM · S4:E2–E3")) { "the week's lines; focused: ${focusedNodes()}" }
+            check(!shows("Episode title 1")) { "never an episode's name" }
+            check(!shows("Harbour Lights")) { "only the shows followed" }
+        }) { c -> WithMenu(c) {
+            HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {})
+        } }
+
+    /** The menu's Coming up stop: how many things are on today in its line, and the week shown as focus reaches it, in every menu style. */
+    @Test fun comingUpStop() = comingUpMenu("tv-coming-up-stop", dev.nitrate.core.pages.TvMenuStyle.OVERLAY) {
+        press("menu"); settle(500); press("down"); settle(500)
+        waitFor { focusedHasText("Coming up") && shows("1 today") }
+        check(focusedHasText("Coming up")) { "on the stop: ${focusedNodes()}" }
+        check(shows("1 today")) { "its line counts what's on today" }
+    }
+
+    @Test fun comingUpStopRail() = comingUpMenu("tv-coming-up-rail", dev.nitrate.core.pages.TvMenuStyle.LEFT) { press("menu"); settle(500); press("down"); settle(500) }
+
+    /** On the dial it's Home's neighbour, wherever that is: found by trying each way. */
+    @Test fun comingUpStopDial() = comingUpMenu("tv-coming-up-dial", dev.nitrate.core.pages.TvMenuStyle.RADIAL) {
+        press("menu"); settle(500)
+        for (way in listOf("down", "right", "left")) { if (!shows("1 today")) { press(way); settle(400) } }
+    }
+
+    @Test fun comingUpStopBar() = comingUpMenu("tv-coming-up-bar", dev.nitrate.core.pages.TvMenuStyle.TOP) { press("menu"); settle(500); press("right"); settle(500) }
 
     /** Coming up, month by month: the user's and a group's broadcast schedules on their days; OK on a day goes to its lines, and one opens the playlist there. */
     @Test fun comingUpByMonth() {
@@ -4884,9 +4913,10 @@ class TvScreenshotTest {
         press("up")
         compose.onNodeWithText("Search").assertExists()
         press("up")
-        // Ring two up by default: More (Your pages, Watch together and the rest live there now).
-        compose.onNodeWithText("More").assertExists()
+        // Ring two by default: Shows up, More to its right (Your pages, Watch together and the rest live there now).
+        compose.onNodeWithText("Shows").assertExists()
         press("right")
+        compose.onNodeWithText("More").assertExists()
     }
 
     @Test fun homeFullArtLeft() = fullArt(dev.nitrate.core.pages.TvMenuStyle.LEFT)
@@ -5985,6 +6015,53 @@ class TvScreenshotTest {
         check(prompt.choices.map { it.label.en() } == listOf("Join at 2:00", "Start from the beginning", "Not now")) { prompt.choices.toString() }
         dev.nitrate.tv.ui.partners.SessionJoinDialog(prompt, onDismiss = {}, onChoose = {})
     }
+
+    /** Will's group is watching now: its card comes first in Watching together, says so, and OK asks before anything plays. */
+    @Test fun togetherRowLive() {
+        fun ep(n: Int, group: String?) = dev.nitrate.core.model.MediaItem("s1e$n", "Episode $n", dev.nitrate.core.model.ItemKind.EPISODE,
+            seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = n, watchGroupId = group)
+        val row = dev.nitrate.core.rows.MediaRow(dev.nitrate.core.partners.TogetherRow.KEY, dev.nitrate.core.partners.TogetherRow.TITLE, listOf(ep(4, "g2"), ep(2, "g1")), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE))
+        var played: String? = null
+        shoot("tv-together-live", setup = { c ->
+            (c.server as FakeServer).let { it.watchSessionState = it.sampleSession(positionMs = 120_000) }
+            c.groupSessions.refreshLive(); c.refreshPartners()
+        }, act = {
+            waitFor { shows("Live now") }
+            check(shows("Will is watching · S1:E2")) { "who is in it" }
+            press("down"); settle(1_000)
+            check(somethingFocused()) { "a card has focus" }
+        }) { c -> LiveRow(c, row) { played = it } }
+        press("ok")
+        waitFor { shows("Watch on my own") }
+        settle(500)
+        compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { r -> r[r.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-together-live-ask.png")
+        check(played == null && focusedHasText("Join at")) { "asked first, Join focused; played $played, focused ${focusedNodes()}" }
+        press("right", "right", "ok"); settle(500)
+        check(played == "s1e2") { "on their own: $played" }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun LiveRow(c: AppContainer, row: dev.nitrate.core.rows.MediaRow, onPlay: (String) -> Unit) {
+        val info = c.partners.collectAsState().value
+        androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.components.LocalPartnersInfo provides info) {
+            dev.nitrate.tv.ui.partners.TogetherHost(c, true, onPlay = { onPlay(it.id) }, onOpenShow = { _, _ -> }) {
+                dev.nitrate.tv.ui.rows.RowsPage(listOf(row), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, startOnRows = true)
+            }
+            dev.nitrate.tv.ui.partners.SessionJoinPrompt(c, inPlayer = false, easy = false)
+        }
+    }
+
+    /** The menu's Coming up stop while a watch group is watching: Live now, and its line first today. */
+    @Test fun comingUpStopLive() = shoot("tv-coming-up-live", setup = { c ->
+        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvMenu = dev.nitrate.core.pages.TvMenuStyle.OVERLAY))
+        comingUpGroup(c)
+        (c.server as FakeServer).let { it.watchSessionState = it.sampleSession() }
+        c.groupSessions.refreshLive(); c.refreshPartners()
+    }, act = {
+        press("menu"); settle(500); press("down"); settle(500)
+        waitFor { focusedHasText("Coming up") && shows("Live now") }
+        check(shows("Live now")) { "its line says so; focused: ${focusedNodes()}" }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** In the player too: someone starts a Group Watch Session and the question takes focus over the video (Join first), not just a note. */
     @Test fun sessionJoinPromptInPlayer() = shoot("tv-session-join-in-player", setup = { c -> c.refreshCompanionForTests() }, act = {
@@ -7842,6 +7919,8 @@ class TvScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-overlay-opened.png")
         press("left")
         check(focusedHasText("Home")) { "Left past the list's edge goes nowhere" }
+        press("down")
+        check(focusedHasText("Coming up")) { "Coming up follows Home; focused: ${focusedNodes()}" }
         press("down")
         check(focusedHasText("Movies")) { "Down moves down the list; focused: ${focusedNodes()}" }
         check(shows("OK opens Movies")) { "the right side shows the stop in focus" }

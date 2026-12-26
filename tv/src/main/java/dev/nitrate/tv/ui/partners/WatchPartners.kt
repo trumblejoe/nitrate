@@ -154,7 +154,7 @@ fun spoilerSafe(item: MediaItem): MediaItem = spoilerSafe(listOf(item)).first()
 @Composable
 fun spoilerSafeRows(rows: List<dev.nitrate.core.rows.MediaRow>): List<dev.nitrate.core.rows.MediaRow> {
     // What's coming up ends with the way to the whole calendar.
-    @Suppress("NAME_SHADOWING") val rows = androidx.compose.runtime.remember(rows) { rows.map(dev.nitrate.core.comingup.ComingUp::withCalendar) }
+    @Suppress("NAME_SHADOWING") val rows = androidx.compose.runtime.remember(rows) { rows.map(dev.nitrate.core.comingup.ComingUp::withCalendar) }.map { dev.nitrate.core.partners.TogetherRow.liveFirst(it, dev.nitrate.tv.ui.components.LocalPartnersInfo.current) }
     val all = spoilerSafe(rows.flatMap { it.items })
     return androidx.compose.runtime.remember(rows, all) {
         var at = 0
@@ -546,12 +546,24 @@ fun TogetherHost(
     var holding by remember { mutableStateOf<Pair<MediaItem, () -> Unit>?>(null) }
     var starting by remember { mutableStateOf(false) }
     val info by container.partners.collectAsState()
+    val scope = rememberCoroutineScope()
+    val currentPlay by androidx.compose.runtime.rememberUpdatedState(onPlay)
+    val currentOpen by androidx.compose.runtime.rememberUpdatedState(onOpenShow)
     val cards = remember(enabled) {
         if (!enabled) null else TogetherCards(
             select = { item ->
                 when {
                     dev.nitrate.core.partners.TogetherRow.isStart(item) -> { starting = true; true }
-                    else -> dev.nitrate.core.partners.TogetherRow.inviteFor(item, container.partners.value)?.let { answering = it; true } ?: false
+                    else -> dev.nitrate.core.partners.TogetherRow.inviteFor(item, container.partners.value)?.let { answering = it; true }
+                        // Its group is watching now: joining them is asked first, on its own only when chosen.
+                        ?: container.partners.value?.liveOn(item.watchGroupId)?.takeIf { !it.joined }?.let { live ->
+                            scope.launch {
+                                val alone = container.groupSessions.joinFirst(live)
+                                if (alone == false) return@launch
+                                if (alone == true && item.playsNow && (item.isPlayable || dev.nitrate.core.playback.PlayTargets.needsEpisode(item))) currentPlay(item) else currentOpen(item.id, item.watchGroupId)
+                            }
+                            true
+                        } ?: false
                 }
             },
             hold = { item, customize -> holding = item to customize },

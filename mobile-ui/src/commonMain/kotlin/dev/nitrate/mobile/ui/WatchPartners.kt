@@ -222,6 +222,8 @@ fun spoilerSafe(item: MediaItem): MediaItem = spoilerSafe(listOf(item)).first()
 /** Rows as screens show them: each row's titles spoiler-safe. */
 @Composable
 fun spoilerSafeRows(rows: List<dev.nitrate.core.rows.MediaRow>): List<dev.nitrate.core.rows.MediaRow> {
+    // A group watching now comes first in Watching together.
+    @Suppress("NAME_SHADOWING") val rows = rows.map { dev.nitrate.core.partners.TogetherRow.liveFirst(it, LocalPartnersInfo.current) }
     val all = spoilerSafe(rows.flatMap { it.items })
     return androidx.compose.runtime.remember(rows, all) {
         var at = 0
@@ -615,12 +617,25 @@ fun TogetherHost(actions: AppActions, enabled: Boolean, content: @Composable () 
     var answering by remember { mutableStateOf<dev.nitrate.core.partners.IncomingRequest?>(null) }
     var holding by remember { mutableStateOf<MediaItem?>(null) }
     var starting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val currentActions by androidx.compose.runtime.rememberUpdatedState(actions)
     val cards = remember(enabled) {
         if (!enabled) null else TogetherCards(
             select = { item ->
                 when {
                     dev.nitrate.core.partners.TogetherRow.isStart(item) -> { starting = true; true }
-                    else -> dev.nitrate.core.partners.TogetherRow.inviteFor(item, container.partners.value)?.let { answering = it; true } ?: false
+                    else -> dev.nitrate.core.partners.TogetherRow.inviteFor(item, container.partners.value)?.let { answering = it; true }
+                        // Its group is watching now: joining them is asked first, on its own only when chosen.
+                        ?: container.partners.value?.liveOn(item.watchGroupId)?.takeIf { !it.joined }?.let { live ->
+                            scope.launch {
+                                when (container.groupSessions.joinFirst(live)) {
+                                    true -> currentActions.playOrOpen(item)
+                                    null -> currentActions.open(item)
+                                    false -> Unit
+                                }
+                            }
+                            true
+                        } ?: false
                 }
             },
             hold = { holding = it },
