@@ -1,11 +1,13 @@
 package dev.nitrate.tv.ui.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -13,6 +15,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -22,12 +26,21 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.FilterChip
+import androidx.tv.material3.Icon
+import androidx.tv.material3.IconButton
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -35,6 +48,7 @@ import dev.nitrate.android.AppContainer
 import dev.nitrate.android.admin.UnwantedTracksModel
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.saidText
+import dev.nitrate.android.words.string
 import dev.nitrate.android.words.text
 import dev.nitrate.core.admin.DryRunReach
 import dev.nitrate.core.admin.FilePlan
@@ -42,21 +56,22 @@ import dev.nitrate.core.admin.TrackDryRun
 import dev.nitrate.core.admin.TrackRules
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
-import dev.nitrate.core.playback.languageName
 import dev.nitrate.tv.R
+import dev.nitrate.tv.ui.components.TvTextField
 import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.tv.ui.theme.Button
 import dev.nitrate.tv.ui.theme.OutlinedButton
 import dev.nitrate.tv.ui.theme.ThemedSwitch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 private val TRACK_LIBRARIES = setOf(CollectionKind.MOVIES, CollectionKind.TV_SHOWS, CollectionKind.MIXED)
 
 /**
- * Settings → Tools → Unwanted tracks (admins, Companion feature `unwantedtracks`): which audio and
- * subtitle languages to keep, and a dry run over part or all of one library showing what would be removed and which
- * files would wait or be left alone. No file is changed.
+ * Settings → Tools → Unwanted tracks (admins, Companion feature `unwantedtracks`): one group for the
+ * tracks to keep (the rules themselves), another for the dry run with only what it goes through (one
+ * title, or part or all of a library) and what it found. No file is changed.
  */
 @Composable
 fun UnwantedTracksScreen(container: AppContainer, onOpen: (String) -> Unit) {
@@ -71,6 +86,12 @@ fun UnwantedTracksScreen(container: AppContainer, onOpen: (String) -> Unit) {
     var chosen by remember { mutableStateOf<String?>(null) }
     val library = chosen ?: libraries.firstOrNull()?.id
     var reach by remember { mutableStateOf(DryRunReach.FEW) }
+    var words by remember { mutableStateOf("") }
+    // One title found and chosen instead of a library.
+    var picked by remember { mutableStateOf<MediaItem?>(null) }
+    val go = remember { FocusRequester() }
+    // The best match, where Down from the search field lands.
+    val best = remember { FocusRequester() }
     var choosing by remember { mutableStateOf<Boolean?>(null) }
     var opened by remember { mutableStateOf<FilePlan?>(null) }
     val first = remember { FocusRequester() }
@@ -81,34 +102,40 @@ fun UnwantedTracksScreen(container: AppContainer, onOpen: (String) -> Unit) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.unwanted_title), style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    stringResource(if (available) R.string.unwanted_intro else R.string.companion_required), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    // Focus has somewhere to be while there is nothing to choose.
-                    modifier = Modifier.widthIn(max = 820.dp).then(if (rules == null) Modifier.focusRequester(first).focusable() else Modifier),
+                // Focus has somewhere to be while there is nothing to choose.
+                if (rules == null) Text(
+                    stringResource(if (available) R.string.working else R.string.companion_required), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.widthIn(max = 820.dp).focusRequester(first).focusable(),
                 )
                 state.error?.let { Text(it.saidText() ?: stringResource(R.string.unwanted_failed), color = MaterialTheme.colorScheme.error) }
-                rules?.let { Text(it.floor.text(), modifier = Modifier.widthIn(max = 820.dp)) }
-                if (available && rules == null && state.error == null) Text(stringResource(R.string.working))
             }
         }
         if (rules == null) return@LazyColumn
-        item(key = "audio") { LanguagesLine(stringResource(R.string.unwanted_audio), rules.audio, Modifier.focusRequester(first)) { choosing = true } }
-        item(key = "subtitles") { LanguagesLine(stringResource(R.string.unwanted_subtitles), rules.subtitles) { choosing = false } }
-        item(key = "sdh") { ToggleRow(stringResource(R.string.unwanted_sdh), rules.keepSdh, stringResource(R.string.unwanted_sdh_detail)) { model.change(rules.copy(keepSdh = it)) } }
-        item(key = "commentary") { ToggleRow(stringResource(R.string.unwanted_commentary), rules.keepCommentary, null) { model.change(rules.copy(keepCommentary = it)) } }
+        item(key = "rules") {
+            Panel(stringResource(R.string.unwanted_keep)) {
+                LanguagesLine(stringResource(R.string.unwanted_audio), rules.said(audio = true).text(), Modifier.focusRequester(first)) { choosing = true }
+                LanguagesLine(stringResource(R.string.unwanted_subtitles), rules.said(audio = false).text()) { choosing = false }
+                ToggleRow(stringResource(R.string.unwanted_sdh), rules.keepSdh, null) { model.change(rules.copy(keepSdh = it)) }
+                ToggleRow(stringResource(R.string.unwanted_commentary), rules.keepCommentary, null) { model.change(rules.copy(keepCommentary = it)) }
+            }
+        }
         item(key = "run") {
-            Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.unwanted_dry_run), style = MaterialTheme.typography.titleLarge)
-                Text(stringResource(if (rules.empty) R.string.unwanted_choose_first else R.string.unwanted_dry_run_detail), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(start = 8.dp, end = 20.dp), modifier = Modifier.offset(x = (-8).dp)) {
-                    items(libraries, key = { it.id }) { l -> FilterChip(library == l.id, { chosen = l.id }) { Text(l.name) } }
+            Panel(stringResource(R.string.unwanted_dry_run)) {
+                TvTextField(words, { words = it; model.find(it) }, placeholder = stringResource(R.string.unwanted_find), modifier = Modifier.widthIn(max = 520.dp))
+                if (state.found.isNotEmpty()) Chips(Modifier.focusRestorer(best)) {
+                    itemsIndexed(state.found, key = { _, t -> t.id }) { i, t ->
+                        // What was found goes away once one is chosen: focus moves on to the button.
+                        FilterChip(false, { picked = t; runCatching { go.requestFocus() }; words = ""; model.find("") }, modifier = if (i == 0) Modifier.focusRequester(best) else Modifier) { Text(t.named()) }
+                    }
                 }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(start = 8.dp, end = 20.dp), modifier = Modifier.offset(x = (-8).dp)) {
-                    items(DryRunReach.entries) { r -> FilterChip(reach == r, { reach = r }) { Text(r.label.text()) } }
+                Chips {
+                    picked?.let { t -> item(key = "picked") { FilterChip(true, {}) { Text(t.named()) } } }
+                    items(libraries, key = { it.id }) { l -> FilterChip(picked == null && library == l.id, { chosen = l.id; picked = null }) { Text(l.name) } }
                 }
+                if (picked == null) Chips { items(DryRunReach.entries) { r -> FilterChip(reach == r, { reach = r }) { Text(r.label.text()) } } }
                 val run = state.run
                 // One button for both, so focus stays on it as the run starts and ends.
-                Button(onClick = { if (state.running) model.stop() else if (!rules.empty && !state.busy) library?.let { model.start(it, reach) } }) {
+                Button(onClick = { if (state.running) model.stop() else if (!state.busy) picked?.let(model::start) ?: library?.let { model.start(it, reach) } }, modifier = Modifier.focusRequester(go)) {
                     Text(stringResource(if (state.running) R.string.unwanted_stop else R.string.unwanted_dry_run))
                 }
                 if (run != null && state.running) Text(stringResource(R.string.unwanted_progress, run.done, run.total))
@@ -140,8 +167,8 @@ fun UnwantedTracksScreen(container: AppContainer, onOpen: (String) -> Unit) {
     val rules = state.rules
     choosing?.let { audio ->
         if (rules != null) LanguagesDialog(
-            stringResource(if (audio) R.string.unwanted_audio else R.string.unwanted_subtitles), if (audio) rules.audio else rules.subtitles,
-            onToggle = { model.change(if (audio) rules.toggleAudio(it) else rules.toggleSubtitles(it)) }, onDismiss = { choosing = null },
+            stringResource(if (audio) R.string.unwanted_audio else R.string.unwanted_subtitles), rules, audio,
+            onToggle = { model.change(rules.toggle(audio, it)) }, onDismiss = { choosing = null },
         )
     }
     opened?.let { f ->
@@ -149,37 +176,84 @@ fun UnwantedTracksScreen(container: AppContainer, onOpen: (String) -> Unit) {
         TvDialog({ opened = null }, width = 600) {
             TakeFocus(close)
             Text(f.title.text(), style = MaterialTheme.typography.headlineSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { opened = null }, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.close)) }
                 OutlinedButton(onClick = { opened = null; onOpen(f.itemId) }) { Text(stringResource(R.string.unwanted_open_title)) }
+                CopyButton(listOf(f))
             }
             FileTracks(f)
         }
     }
 }
 
+/** A group of settings under its heading, set apart from the others. */
 @Composable
-private fun LanguagesLine(label: String, chosen: List<String>, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    ListItem(selected = false, onClick = onClick, modifier = modifier, headlineContent = { Text(label) }, supportingContent = { Text(TrackRules.said(chosen).text()) })
+private fun Panel(title: String, content: @Composable () -> Unit) {
+    Column(
+        Modifier.padding(vertical = 6.dp).fillMaxWidth().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f), MaterialTheme.shapes.medium).padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleLarge)
+        content()
+    }
+}
+
+/** A line of chips, with room for a focused one to grow at either end. */
+@Composable
+private fun Chips(modifier: Modifier = Modifier, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) =
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(start = 8.dp, end = 20.dp), modifier = modifier.offset(x = (-8).dp), content = content)
+
+/** "Silver Screen (2019)". */
+private fun MediaItem.named() = productionYear?.let { "$name ($it)" } ?: name
+
+@Composable
+private fun LanguagesLine(label: String, kept: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    ListItem(selected = false, onClick = onClick, modifier = modifier, headlineContent = { Text(label) }, supportingContent = { Text(kept) })
 }
 
 @Composable
-private fun LanguagesDialog(title: String, chosen: List<String>, onToggle: (String) -> Unit, onDismiss: () -> Unit) {
+private fun LanguagesDialog(title: String, rules: TrackRules, audio: Boolean, onToggle: (String) -> Unit, onDismiss: () -> Unit) {
     // The list stays as it opened: a language unticked doesn't vanish from under focus.
-    val offered = remember { TrackRules.offered(chosen) }
+    val seen = remember { if (audio) rules.audio else rules.subtitles }
     val first = remember { FocusRequester() }
     TvDialog(onDismiss) {
         TakeFocus(first)
         Text(title, style = MaterialTheme.typography.headlineSmall)
         OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
-        offered.forEachIndexed { i, l ->
+        val lines = rules.lines(audio, seen)
+        val free = lines.indexOfFirst { !it.fixed }
+        lines.forEachIndexed { i, l ->
             ListItem(
-                selected = false, onClick = { onToggle(l) }, headlineContent = { Text(languageName(l).text()) },
-                trailingContent = { ThemedSwitch(checked = l in chosen, onCheckedChange = null) },
-                modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                selected = false, enabled = !l.fixed, onClick = { onToggle(l.key) }, headlineContent = { Text(l.name.text()) },
+                trailingContent = { ThemedSwitch(checked = l.ticked, onCheckedChange = null, enabled = !l.fixed) },
+                modifier = if (i == free) Modifier.focusRequester(first) else Modifier,
             )
         }
     }
+}
+
+/** Two overlapping sheets (Material "Content copy", Apache 2.0). */
+private val CopyIcon: ImageVector by lazy {
+    ImageVector.Builder("Copy", 24.dp, 24.dp, 24f, 24f)
+        .addPath(addPathNodes("M16,1H4C2.9,1 2,1.9 2,3v14h2V3h12V1zM19,5H8C6.9,5 6,5.9 6,7v14c0,1.1 0.9,2 2,2h11c1.1,0 2,-0.9 2,-2V7C21,5.9 20.1,5 19,5zM19,21H8V7h11V21z"), fill = SolidColor(Color.Black))
+        .build()
+}
+
+/** Copies the [files]' tracks as text; a tick once it has. */
+@Composable
+private fun CopyButton(files: List<FilePlan>) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val title = stringResource(R.string.unwanted_title)
+    var copied by remember { mutableStateOf(false) }
+    IconButton(onClick = {
+        scope.launch {
+            val text = files.map { f -> f.copied.map { it.string() }.joinToString("\n") }.joinToString("\n\n")
+            val clipboard = context.getSystemService(android.content.ClipboardManager::class.java) ?: return@launch
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText(title, text))
+            copied = true
+        }
+    }) { Icon(if (copied) Icons.Filled.Check else CopyIcon, stringResource(if (copied) R.string.unwanted_copied else R.string.unwanted_copy)) }
 }
 
 /** One file: what would happen to it, then each track with whether it stays and why (each a stop, so a long list scrolls). */
@@ -220,7 +294,10 @@ internal fun UnwantedTracksPreview(container: AppContainer, item: MediaItem, onD
     TvDialog(onDismiss, width = 600) {
         TakeFocus(close)
         Text(stringResource(R.string.unwanted_preview_title), style = MaterialTheme.typography.headlineSmall)
-        OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.close)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.close)) }
+            files?.takeIf { it.isNotEmpty() }?.let { CopyButton(it) }
+        }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (files == null && error == null) Text(stringResource(R.string.working))
         FileList(files.orEmpty())

@@ -37,7 +37,7 @@ class SpaceAndComingUpTest {
                     {"Id":"aaaaaaaabbbbccccddddeeeeeeeeeeee","Name":"Dune","Kind":"Movie","Bytes":1500000000,"Files":1,"AddedAt":1520121600000,"Watched":false,"Deletable":false}]}""",
                 HttpStatusCode.OK, json,
             )
-            path.startsWith("/Nitrate/UnwantedTracks/Preview/") && refuse -> respond("""{"Code":"unwanted_no_rules","Args":[],"Message":"No","More":[]}""", HttpStatusCode.Conflict, json)
+            path.startsWith("/Nitrate/UnwantedTracks/Preview/") && refuse -> respond("""{"Code":"unwanted_choose_library","Args":[],"Message":"No","More":[]}""", HttpStatusCode.Conflict, json)
             path == "/Nitrate/UnwantedTracks/Rules" -> respond("""{"Audio":["eng"],"Subtitles":[],"KeepCommentary":false,"KeepSdh":true,"Always":["eng"]}""", HttpStatusCode.OK, json)
             path == "/Nitrate/UnwantedTracks/DryRun" -> respond(
                 """{"Running":false,"Stopped":false,"ParentId":null,"RulesChanged":true,"StartedAt":5,"Total":3,"Done":3,
@@ -117,8 +117,23 @@ class SpaceAndComingUpTest {
             c.previewUnwantedTracks("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0")
             fail("refused")
         } catch (e: dev.nitrate.core.words.WordsException) {
-            assertEquals("Choose at least one language to keep first.", e.words.english())
+            assertEquals("Choose a library or a title to check first.", e.words.english())
         }
+    }
+
+    @Test fun theLanguagesAlwaysKeptAreTickedAndFixed() {
+        val rules = dev.nitrate.core.admin.TrackRules(audio = listOf("eng", "tha"), always = listOf("eng"))
+        val lines = rules.lines(audio = true)
+        assertEquals(listOf("English", "Original language"), lines.filter { it.fixed }.map { it.name.english() })
+        assertEquals(listOf("eng", "tha"), lines.filter { it.ticked && it.key != "original" }.map { it.key })
+        assertEquals("English, Original language, tha", rules.said(audio = true).english())
+        assertEquals("English, Original language", rules.said(audio = false).english())
+        // One unticked stays in the open list; all languages leaves only what can still change.
+        val without = rules.toggle(true, "tha")
+        assertEquals(false, without.lines(true, seen = rules.audio).single { it.key == "tha" }.ticked)
+        val all = without.toggle(true, "all")
+        assertEquals(listOf("eng", "original", "all"), all.lines(true).map { it.key })
+        assertEquals("All languages", all.said(audio = true).english())
     }
 
     @Test fun theServersStatsAreReadByThisDevicesDays() = runBlocking {

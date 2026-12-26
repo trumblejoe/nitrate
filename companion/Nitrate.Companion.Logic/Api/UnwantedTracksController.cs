@@ -14,11 +14,13 @@ namespace Nitrate.Companion.Api;
 /// <param name="Subtitles">Subtitle languages to keep.</param>
 /// <param name="KeepCommentary">Commentary in a kept language is kept.</param>
 /// <param name="KeepSdh">Subtitles for the hearing-impaired in a kept language are kept.</param>
+/// <param name="AllAudio">No audio goes for its language.</param>
+/// <param name="AllSubtitles">No subtitles go for their language.</param>
 /// <param name="Always">The server's own language, kept whatever the rules say (each title's original language is too); empty when it isn't set, and then nothing would be removed.</param>
-public record TrackRulesOut(IReadOnlyList<string> Audio, IReadOnlyList<string> Subtitles, bool KeepCommentary, bool KeepSdh, IReadOnlyList<string> Always);
+public record TrackRulesOut(IReadOnlyList<string> Audio, IReadOnlyList<string> Subtitles, bool KeepCommentary, bool KeepSdh, bool AllAudio, bool AllSubtitles, IReadOnlyList<string> Always);
 
 /// <summary>What to look at in a dry run.</summary>
-/// <param name="ParentId">The library.</param>
+/// <param name="ParentId">The library, or one film, show or season.</param>
 /// <param name="Newest">Only this many of its titles, the latest added; null for all of them.</param>
 public record DryRunIn(Guid ParentId, int? Newest = null);
 
@@ -135,7 +137,7 @@ public class UnwantedTracksController : ControllerBase
         return NoContent();
     }
 
-    private TrackRulesOut Out(TrackRules r) => new(r.Audio, r.Subtitles, r.KeepCommentary, r.KeepSdh, _tracks.Always);
+    private TrackRulesOut Out(TrackRules r) => new(r.Audio, r.Subtitles, r.KeepCommentary, r.KeepSdh, r.AllAudio, r.AllSubtitles, _tracks.Always);
 
     private DryRunOut Page(DryRun run, string? state, int start, int limit) => new(
         run.Running, run.Stopped, run.ParentId, run.Newest, !run.Rules.Same(_tracks.Rules) || !run.Always.SequenceEqual(_tracks.Always), run.StartedAt, run.Total, run.Done, run.Counts,

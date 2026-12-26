@@ -4,20 +4,26 @@ using Nitrate.Companion.TrackFixes;
 
 namespace Nitrate.Companion.Unwanted;
 
-/// <summary>Which audio and subtitle tracks an admin wants kept. An empty language list leaves that kind of track alone.</summary>
+/// <summary>Which audio and subtitle tracks an admin wants kept, besides those always kept (the server's language and each title's original).</summary>
 /// <param name="Audio">Audio languages to keep (any code: "eng", "en").</param>
 /// <param name="Subtitles">Subtitle languages to keep.</param>
 /// <param name="KeepCommentary">Commentary in a kept language is kept.</param>
 /// <param name="KeepSdh">Subtitles for the hearing-impaired in a kept language are kept.</param>
-public record TrackRules(IReadOnlyList<string> Audio, IReadOnlyList<string> Subtitles, bool KeepCommentary = true, bool KeepSdh = true)
+/// <param name="AllAudio">No audio goes for its language.</param>
+/// <param name="AllSubtitles">No subtitles go for their language.</param>
+public record TrackRules(IReadOnlyList<string> Audio, IReadOnlyList<string> Subtitles, bool KeepCommentary = true, bool KeepSdh = true, bool AllAudio = false, bool AllSubtitles = false)
 {
-    /// <summary>Gets the rules before anyone has set them: nothing would be removed.</summary>
-    public static TrackRules None { get; } = new([], []);
+    /// <summary>
+    /// Gets what is shown before anyone has chosen: only the languages always kept. For looking
+    /// only: nothing may be removed by rules nobody saved (<see cref="UnwantedTracks.Saved"/>).
+    /// </summary>
+    public static TrackRules Unset { get; } = new([], []);
 
     /// <summary>Whether these are the same rules as [other] (lists compared by what they hold).</summary>
     public bool Same(TrackRules other) =>
         Audio.ToHashSet().SetEquals(other.Audio) && Subtitles.ToHashSet().SetEquals(other.Subtitles)
-        && KeepCommentary == other.KeepCommentary && KeepSdh == other.KeepSdh;
+        && KeepCommentary == other.KeepCommentary && KeepSdh == other.KeepSdh
+        && AllAudio == other.AllAudio && AllSubtitles == other.AllSubtitles;
 }
 
 /// <summary>An audio or subtitle track inside a file.</summary>
@@ -32,15 +38,17 @@ public record TrackRules(IReadOnlyList<string> Audio, IReadOnlyList<string> Subt
 /// <param name="Described">Audio describing the picture.</param>
 /// <param name="Original">Tagged as the original language.</param>
 /// <param name="Bytes">About how much of the file it takes; null when not known.</param>
+/// <param name="Full">Subtitles read as carrying the whole dialogue (false: only some lines; null: not read yet).</param>
+/// <param name="SdhLikely">Picture subtitles with clearly more lines than others in the same language: probably for the hearing-impaired, which their words can't confirm.</param>
 /// <param name="Assumed">The file doesn't say its language: <paramref name="Language"/> is only what the format says that means.</param>
-public record FileTrack(int Index, bool Audio, string? Language, string? Name = null, string? Codec = null, bool Forced = false, bool Sdh = false, bool Commentary = false, bool Described = false, bool Original = false, long? Bytes = null, bool Assumed = false);
+public record FileTrack(int Index, bool Audio, string? Language, string? Name = null, string? Codec = null, bool Forced = false, bool Sdh = false, bool Commentary = false, bool Described = false, bool Original = false, long? Bytes = null, bool Assumed = false, bool? Full = null, bool SdhLikely = false);
 
 /// <summary>What the rules say of one track.</summary>
 /// <param name="Track">The track, its language as a three-letter code (null: not known).</param>
 /// <param name="Remove">It would be removed.</param>
 /// <param name="Why">
-/// Why, for the apps to word. Kept: "language", "server", "original", "unknown_language", "unrecognized" (a code for no language known here, such as an invented one's), "last_audio",
-/// "last_subtitles", "only_subtitles", "not_asked", "unsure". Removed: "other_language", "commentary", "sdh".
+/// Why, for the apps to word. Kept: "language", "all", "server", "original", "unknown_language", "unrecognized" (a code for no language known here, such as an invented one's), "last_audio",
+/// "last_subtitles", "only_subtitles", "sdh_likely", "unsure". Removed: "other_language", "commentary", "sdh".
 /// </param>
 public record TrackVerdict(FileTrack Track, bool Remove, string Why);
 
@@ -114,6 +122,43 @@ public static partial class TrackPlanner
         };
     }
 
+    /// <summary>The share of lines describing sounds or naming speakers that makes full subtitles those for the hearing-impaired (the apps' too).</summary>
+    private const double SdhSounds = 0.08;
+
+    /// <summary>Picture subtitles with this many times another full track's lines in the same language are probably for the hearing-impaired.</summary>
+    private const double SdhLines = 1.08;
+
+    /// <summary>
+    /// [tracks] with what the Companion [read] inside the subtitles added to their tags: which carry
+    /// the whole dialogue (as the apps tell, core <c>TrackKinds</c>), and which are for the
+    /// hearing-impaired whatever they are tagged. Picture subtitles' words aren't read, so those are
+    /// only likely.
+    /// </summary>
+    public static IReadOnlyList<FileTrack> WithContents(IReadOnlyList<FileTrack> tracks, Nitrate.Companion.Tracks.TrackFactsResult? read)
+    {
+        if (read is not { RuntimeMs: > 0 })
+        {
+            return tracks;
+        }
+
+        var facts = read.Subtitles.GroupBy(f => f.Index).ToDictionary(g => g.Key, g => g.First());
+        var fullest = facts.Values.Select(f => f.Lines).DefaultIfEmpty(0).Max();
+        var told = tracks.Select(Named).Select(t =>
+        {
+            if (t.Audio || !facts.TryGetValue(t.Index, out var f))
+            {
+                return t;
+            }
+
+            var full = f.Spread >= 0.6 && f.SpokenMs >= read.RuntimeMs * 0.12 && f.Lines >= fullest * 0.35;
+            return t with { Full = full, Sdh = t.Sdh || (full && !f.Picture && f.Sounds >= SdhSounds) };
+        }).ToList();
+        bool Plain(FileTrack t) => t is { Audio: false, Full: true, Sdh: false, Forced: false, Commentary: false } && facts[t.Index].Picture;
+        return told.Select(t => Plain(t) && Language(t.Language) is { } language
+            && told.Any(o => o.Index != t.Index && Plain(o) && Language(o.Language) == language && facts[t.Index].Lines >= facts[o.Index].Lines * SdhLines)
+                ? t with { SdhLikely = true } : t).ToList();
+    }
+
     /// <summary>
     /// What [rules] say of a file's [tracks], for a title originally in [original] (null: not known)
     /// on a server whose languages are [server]. Those two are kept whatever the rules say.
@@ -125,7 +170,7 @@ public static partial class TrackPlanner
         var always = server.Select(Language).OfType<string>().ToHashSet();
         // An assumed language can keep a track, never remove it.
         var known = tracks.Select(t => Named(t) with { Language = Language(t.Language) })
-            .Select(t => t.Assumed && KeptFor(t.Audio ? rules.Audio : rules.Subtitles, always, original, t) == null ? t with { Language = null } : t).ToList();
+            .Select(t => t.Assumed && KeptFor(rules, always, original, t) == null ? t with { Language = null } : t).ToList();
         var audio = KeepMainAudio(known.Where(t => t.Audio).Select(t => Audio(rules, always, original, t)).ToList());
         var subtitles = KeepSomeSubtitles(known.Where(t => !t.Audio).Select(t => Subtitle(rules, always, original, t, known)).ToList());
 
@@ -156,27 +201,26 @@ public static partial class TrackPlanner
     }
 
     /// <summary>Why a track's language is kept: chosen, or the floor's ("server", "original"); null when it isn't.</summary>
-    private static string? KeptFor(IReadOnlyList<string> chosen, HashSet<string> always, string? original, FileTrack t) =>
-        t.Language is not { } language ? null
+    private static string? KeptFor(TrackRules rules, HashSet<string> always, string? original, FileTrack t)
+    {
+        var chosen = t.Audio ? rules.Audio : rules.Subtitles;
+        return t.Language is not { } language ? null
         : chosen.Contains(language) ? "language"
         : always.Any(a => Family(a) == Family(language)) ? "server"
         : t.Original || (original != null && Family(original) == Family(language)) ? "original"
         : chosen.Any(c => Family(c) == Family(language)) ? "language"
+        : (t.Audio ? rules.AllAudio : rules.AllSubtitles) ? "all"
         : null;
+    }
 
     private static TrackVerdict Audio(TrackRules rules, HashSet<string> always, string? original, FileTrack t)
     {
-        if (rules.Audio.Count == 0)
-        {
-            return new(t, false, "not_asked");
-        }
-
         if (t.Language == null)
         {
             return new(t, false, "unknown_language");
         }
 
-        return KeptFor(rules.Audio, always, original, t) is not { } kept ? new(t, true, "other_language")
+        return KeptFor(rules, always, original, t) is not { } kept ? new(t, true, "other_language")
             : t.Commentary && !rules.KeepCommentary ? new(t, true, "commentary")
             : new(t, false, kept);
     }
@@ -200,17 +244,12 @@ public static partial class TrackPlanner
 
     private static TrackVerdict Subtitle(TrackRules rules, HashSet<string> always, string? original, FileTrack t, IReadOnlyList<FileTrack> all)
     {
-        if (rules.Subtitles.Count == 0)
-        {
-            return new(t, false, "not_asked");
-        }
-
         if (t.Language == null)
         {
             return new(t, false, "unknown_language");
         }
 
-        if (KeptFor(rules.Subtitles, always, original, t) is not { } kept)
+        if (KeptFor(rules, always, original, t) is not { } kept)
         {
             return new(t, true, "other_language");
         }
@@ -222,9 +261,15 @@ public static partial class TrackPlanner
 
         if (t.Sdh && !t.Forced && !rules.KeepSdh)
         {
-            // Only where the same language has plain full subtitles to use instead.
-            var plain = all.Any(o => !o.Audio && o.Language == t.Language && !o.Assumed && !o.Sdh && !o.Forced && !o.Commentary);
+            // Only where the same language has plain subtitles read as carrying the whole dialogue: an
+            // untagged track of signs, or one not read yet, is nothing to use instead.
+            var plain = all.Any(o => !o.Audio && o.Language == t.Language && !o.Assumed && !o.Sdh && !o.SdhLikely && !o.Forced && !o.Commentary && o.Full == true);
             return plain ? new(t, true, "sdh") : new(t, false, "only_subtitles");
+        }
+
+        if (t.SdhLikely && !rules.KeepSdh)
+        {
+            return new(t, false, "sdh_likely");
         }
 
         return new(t, false, kept);
@@ -239,6 +284,7 @@ public static partial class TrackPlanner
     [GeneratedRegex(@"\bforced\b", RegexOptions.IgnoreCase)]
     private static partial Regex ForcedName();
 
-    [GeneratedRegex(@"\b(SDH|CC|HOH|HI|hearing[ -]impaired|hard of hearing)\b")]
+    // "HI" and "CC" only as written in capitals: "Hi" may be a name or Hindi.
+    [GeneratedRegex(@"(?<![A-Za-z])(HI|CC|(?i:sdh|hoh|hearing[ _-]?impaired|hard[ _-]of[ _-]hearing|deaf|closed[ _-]caption(s|ed)?|hörgeschädigte?|malentendants?|sordos|non[ _-]udenti))(?![A-Za-z])")]
     private static partial Regex SdhName();
 }

@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,14 +13,22 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,12 +42,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.nitrate.android.admin.UnwantedTracksModel
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.saidText
+import dev.nitrate.android.words.string
 import dev.nitrate.android.words.text
 import dev.nitrate.core.admin.DryRunReach
 import dev.nitrate.core.admin.FilePlan
@@ -46,17 +58,17 @@ import dev.nitrate.core.admin.TrackDryRun
 import dev.nitrate.core.admin.TrackRules
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
-import dev.nitrate.core.playback.languageName
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.companion_required
 import dev.nitrate.mobile.ui.res.unwanted_audio
-import dev.nitrate.mobile.ui.res.unwanted_choose_first
 import dev.nitrate.mobile.ui.res.unwanted_commentary
+import dev.nitrate.mobile.ui.res.unwanted_copied
+import dev.nitrate.mobile.ui.res.unwanted_copy
 import dev.nitrate.mobile.ui.res.unwanted_dry_run
-import dev.nitrate.mobile.ui.res.unwanted_dry_run_detail
 import dev.nitrate.mobile.ui.res.unwanted_failed
-import dev.nitrate.mobile.ui.res.unwanted_intro
+import dev.nitrate.mobile.ui.res.unwanted_find
+import dev.nitrate.mobile.ui.res.unwanted_keep
 import dev.nitrate.mobile.ui.res.unwanted_looked_at
 import dev.nitrate.mobile.ui.res.unwanted_no_files
 import dev.nitrate.mobile.ui.res.unwanted_open_title
@@ -64,7 +76,6 @@ import dev.nitrate.mobile.ui.res.unwanted_preview_title
 import dev.nitrate.mobile.ui.res.unwanted_progress
 import dev.nitrate.mobile.ui.res.unwanted_rules_changed
 import dev.nitrate.mobile.ui.res.unwanted_sdh
-import dev.nitrate.mobile.ui.res.unwanted_sdh_detail
 import dev.nitrate.mobile.ui.res.unwanted_show_more
 import dev.nitrate.mobile.ui.res.unwanted_state_count
 import dev.nitrate.mobile.ui.res.unwanted_stop
@@ -72,14 +83,15 @@ import dev.nitrate.mobile.ui.res.unwanted_stopped
 import dev.nitrate.mobile.ui.res.unwanted_subtitles
 import dev.nitrate.mobile.ui.res.unwanted_title
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private val TRACK_LIBRARIES = setOf(CollectionKind.MOVIES, CollectionKind.TV_SHOWS, CollectionKind.MIXED)
 
 /**
- * Settings → Tools → Unwanted tracks (admins, Companion feature `unwantedtracks`): which audio and
- * subtitle languages to keep, and a dry run over part or all of one library showing what would be removed and which
- * files would wait or be left alone. No file is changed.
+ * Settings → Tools → Unwanted tracks (admins, Companion feature `unwantedtracks`): one group for the
+ * tracks to keep (the rules themselves), another for the dry run with only what it goes through (one
+ * title, or part or all of a library) and what it found. No file is changed.
  */
 @Composable
 fun UnwantedTracksScreen(actions: AppActions) {
@@ -95,6 +107,9 @@ fun UnwantedTracksScreen(actions: AppActions) {
     var chosen by remember { mutableStateOf<String?>(null) }
     val library = chosen ?: libraries.firstOrNull()?.id
     var reach by remember { mutableStateOf(DryRunReach.FEW) }
+    var words by remember { mutableStateOf("") }
+    // One title found and chosen instead of a library.
+    var picked by remember { mutableStateOf<MediaItem?>(null) }
     var choosing by remember { mutableStateOf<Boolean?>(null) }
     var opened by remember { mutableStateOf<FilePlan?>(null) }
     LaunchedEffect(available) { if (available) model.open() }
@@ -103,38 +118,45 @@ fun UnwantedTracksScreen(actions: AppActions) {
         item("head") {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(Res.string.unwanted_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(stringResource(if (available) Res.string.unwanted_intro else Res.string.companion_required), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!available) Text(stringResource(Res.string.companion_required), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 state.error?.let { Text(it.saidText() ?: stringResource(Res.string.unwanted_failed), color = MaterialTheme.colorScheme.error) }
                 if (available && state.rules == null && state.error == null) CircularProgressIndicator()
             }
         }
         val rules = state.rules?.takeIf { available } ?: return@LazyColumn
         item("rules") {
-            Column {
-                Text(rules.floor.text(), modifier = Modifier.padding(horizontal = ScreenPadding))
-                LanguagesLine(stringResource(Res.string.unwanted_audio), rules.audio) { choosing = true }
-                LanguagesLine(stringResource(Res.string.unwanted_subtitles), rules.subtitles) { choosing = false }
-                Toggle(stringResource(Res.string.unwanted_sdh), stringResource(Res.string.unwanted_sdh_detail), rules.keepSdh) { model.change(rules.copy(keepSdh = it)) }
-                Toggle(stringResource(Res.string.unwanted_commentary), null, rules.keepCommentary) { model.change(rules.copy(keepCommentary = it)) }
+            Panel(stringResource(Res.string.unwanted_keep)) {
+                LanguagesLine(stringResource(Res.string.unwanted_audio), rules.said(audio = true).text()) { choosing = true }
+                LanguagesLine(stringResource(Res.string.unwanted_subtitles), rules.said(audio = false).text()) { choosing = false }
+                KeepLine(stringResource(Res.string.unwanted_sdh), rules.keepSdh) { model.change(rules.copy(keepSdh = it)) }
+                KeepLine(stringResource(Res.string.unwanted_commentary), rules.keepCommentary) { model.change(rules.copy(keepCommentary = it)) }
             }
         }
         item("run") {
-            Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(Res.string.unwanted_dry_run), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(stringResource(if (rules.empty) Res.string.unwanted_choose_first else Res.string.unwanted_dry_run_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val run = state.run
-                if (run != null && state.running) {
-                    LinearProgressIndicator(progress = { if (run.total > 0) run.done / run.total.toFloat() else 0f }, modifier = Modifier.fillMaxWidth())
-                    Text(stringResource(Res.string.unwanted_progress, run.done, run.total), style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = model::stop) { Text(stringResource(Res.string.unwanted_stop)) }
-                } else {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        libraries.forEach { l -> FilterChip(library == l.id, { chosen = l.id }, label = { Text(l.name) }) }
+            Panel(stringResource(Res.string.unwanted_dry_run)) {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val run = state.run
+                    if (run != null && state.running) {
+                        LinearProgressIndicator(progress = { if (run.total > 0) run.done / run.total.toFloat() else 0f }, modifier = Modifier.fillMaxWidth())
+                        Text(stringResource(Res.string.unwanted_progress, run.done, run.total), style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = model::stop) { Text(stringResource(Res.string.unwanted_stop)) }
+                    } else {
+                        OutlinedTextField(
+                            words, { words = it; model.find(it) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(Res.string.unwanted_find)) }, leadingIcon = { Icon(Icons.Filled.Search, null) },
+                        )
+                        state.found.forEach { t ->
+                            Text(t.named(), Modifier.fillMaxWidth().pressable({ picked = t; words = ""; model.find("") }).padding(vertical = 10.dp))
+                        }
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            picked?.let { t -> FilterChip(true, {}, label = { Text(t.named()) }) }
+                            libraries.forEach { l -> FilterChip(picked == null && library == l.id, { chosen = l.id; picked = null }, label = { Text(l.name) }) }
+                        }
+                        if (picked == null) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            DryRunReach.entries.forEach { r -> FilterChip(reach == r, { reach = r }, label = { Text(r.label.text()) }) }
+                        }
+                        Button(onClick = { picked?.let(model::start) ?: library?.let { model.start(it, reach) } }, enabled = (picked != null || library != null) && !state.busy) { Text(stringResource(Res.string.unwanted_dry_run)) }
                     }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        DryRunReach.entries.forEach { r -> FilterChip(reach == r, { reach = r }, label = { Text(r.label.text()) }) }
-                    }
-                    Button(onClick = { library?.let { model.start(it, reach) } }, enabled = library != null && !rules.empty && !state.busy) { Text(stringResource(Res.string.unwanted_dry_run)) }
                 }
             }
         }
@@ -167,14 +189,14 @@ fun UnwantedTracksScreen(actions: AppActions) {
     val rules = state.rules
     choosing?.let { audio ->
         if (rules != null) LanguagesDialog(
-            stringResource(if (audio) Res.string.unwanted_audio else Res.string.unwanted_subtitles), if (audio) rules.audio else rules.subtitles,
-            onToggle = { model.change(if (audio) rules.toggleAudio(it) else rules.toggleSubtitles(it)) }, onDismiss = { choosing = null },
+            stringResource(if (audio) Res.string.unwanted_audio else Res.string.unwanted_subtitles), rules, audio,
+            onToggle = { model.change(rules.toggle(audio, it)) }, onDismiss = { choosing = null },
         )
     }
     opened?.let { f ->
         NitrateDialog(
             onDismissRequest = { opened = null },
-            title = { Text(f.title.text()) },
+            title = { CopiedTitle(f.title.text(), listOf(f)) },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) { FileTracks(f) } },
             confirmButton = { TextButton(onClick = { opened = null }) { Text(stringResource(Res.string.close)) } },
             dismissButton = { TextButton(onClick = { opened = null; actions.nav.navigate(DetailsRoute(f.itemId)) }) { Text(stringResource(Res.string.unwanted_open_title)) } },
@@ -182,30 +204,65 @@ fun UnwantedTracksScreen(actions: AppActions) {
     }
 }
 
+/** A group of settings under its heading, set apart from the others. */
 @Composable
-private fun LanguagesLine(label: String, chosen: List<String>, onClick: () -> Unit) {
-    ListItem(modifier = Modifier.pressable(onClick), headlineContent = { Text(label) }, supportingContent = { Text(TrackRules.said(chosen).text()) })
+private fun Panel(title: String, content: @Composable () -> Unit) {
+    Column(Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer).padding(vertical = 14.dp)) {
+        Text(title, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        content()
+    }
+}
+
+/** "Silver Screen (2019)". */
+private fun MediaItem.named() = productionYear?.let { "$name ($it)" } ?: name
+
+@Composable
+private fun LanguagesLine(label: String, kept: String, onClick: () -> Unit) {
+    ListItem(modifier = Modifier.pressable(onClick), headlineContent = { Text(label) }, supportingContent = { Text(kept) }, colors = ListItemDefaults.colors(containerColor = Color.Transparent))
 }
 
 @Composable
-private fun LanguagesDialog(title: String, chosen: List<String>, onToggle: (String) -> Unit, onDismiss: () -> Unit) {
+private fun KeepLine(label: String, kept: Boolean, onToggle: (Boolean) -> Unit) {
+    ListItem(
+        modifier = Modifier.toggleable(kept, role = Role.Switch, onValueChange = onToggle), headlineContent = { Text(label) },
+        trailingContent = { Switch(kept, onCheckedChange = null) }, colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
+}
+
+@Composable
+private fun LanguagesDialog(title: String, rules: TrackRules, audio: Boolean, onToggle: (String) -> Unit, onDismiss: () -> Unit) {
     // The list stays as it opened: a language unticked doesn't vanish from under the finger.
-    val offered = remember { TrackRules.offered(chosen) }
+    val seen = remember { if (audio) rules.audio else rules.subtitles }
     NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                offered.forEach { l ->
-                    Row(Modifier.fillMaxWidth().toggleable(l in chosen, role = Role.Checkbox) { onToggle(l) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Checkbox(l in chosen, onCheckedChange = null)
-                        Text(languageName(l).text())
+                rules.lines(audio, seen).forEach { l ->
+                    Row(Modifier.fillMaxWidth().toggleable(l.ticked, enabled = !l.fixed, role = Role.Checkbox) { onToggle(l.key) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Checkbox(l.ticked, onCheckedChange = null, enabled = !l.fixed)
+                        Text(l.name.text())
                     }
                 }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
     )
+}
+
+/** A track list's heading, with a button that copies the [files]' tracks as text. */
+@Composable
+private fun CopiedTitle(title: String, files: List<FilePlan>) {
+    val platformActions = dev.nitrate.mobile.platform.rememberPlatformActions()
+    val scope = rememberCoroutineScope()
+    var copied by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f))
+        IconButton(
+            onClick = { scope.launch { platformActions.copy(files.map { f -> f.copied.map { it.string() }.joinToString("\n") }.joinToString("\n\n"), title); copied = true } },
+            enabled = files.isNotEmpty(),
+        ) { Icon(if (copied) Icons.Filled.Check else CopyIcon, stringResource(if (copied) Res.string.unwanted_copied else Res.string.unwanted_copy)) }
+    }
 }
 
 /** One file: what would happen to it, then each track with whether it stays and why. */
@@ -246,7 +303,7 @@ fun UnwantedTracksPreview(actions: AppActions, item: MediaItem, onDismiss: () ->
     }
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.unwanted_preview_title)) },
+        title = { CopiedTitle(stringResource(Res.string.unwanted_preview_title), files.orEmpty()) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

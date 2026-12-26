@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * Which audio and subtitle tracks an admin wants kept (Companion feature `unwantedtracks`), by
- * three-letter language code. An empty list leaves that kind of track alone.
+ * three-letter language code, besides the server's language and each title's original one.
  */
 @Serializable
 data class TrackRules(
@@ -20,31 +20,50 @@ data class TrackRules(
     val subtitles: List<String> = emptyList(),
     val keepCommentary: Boolean = true,
     val keepSdh: Boolean = true,
-    /** The server's own language, from the Companion: kept whatever is chosen, as each title's original language is. Empty: not set. */
+    /** No audio goes for its language. */
+    val allAudio: Boolean = false,
+    /** No subtitles go for their language. */
+    val allSubtitles: Boolean = false,
+    /** The server's own language, from the Companion: kept whatever is chosen. Empty: not set, and nothing can be checked. */
     val always: List<String> = emptyList(),
 ) {
-    /** Nothing chosen yet: there is nothing to preview. */
-    val empty: Boolean get() = audio.isEmpty() && subtitles.isEmpty()
+    /**
+     * The lines to tick for audio (else subtitles): those always kept first, ticked and fixed, then
+     * all languages, then (unless all are kept) each one offered, with any in [seen] so that one
+     * unticked stays in the open list.
+     */
+    fun lines(audio: Boolean, seen: List<String> = emptyList()): List<LanguageLine> {
+        val chosen = if (audio) this.audio else subtitles
+        val all = if (audio) allAudio else allSubtitles
+        return always.map { LanguageLine(it, languageName(it), ticked = true, fixed = true) } +
+            LanguageLine(ORIGINAL, words("unwanted_original_language"), ticked = true, fixed = true) +
+            LanguageLine(ALL, words("unwanted_all_languages"), ticked = all, fixed = false) +
+            (OFFERED + seen + chosen).distinct().filter { it !in always && !all }.map { LanguageLine(it, languageName(it), ticked = it in chosen, fixed = false) }
+    }
 
-    /** What no choice here can remove. */
-    val floor: Words get() = if (always.isEmpty()) words("unwanted_floor_missing") else words("unwanted_floor", always.map(::languageName).joined(words("words_comma")))
+    /** Ticks or unticks the line [key]. */
+    fun toggle(audio: Boolean, key: String): TrackRules = when {
+        key == ALL -> if (audio) copy(allAudio = !allAudio) else copy(allSubtitles = !allSubtitles)
+        audio -> copy(audio = this.audio.toggled(key))
+        else -> copy(subtitles = subtitles.toggled(key))
+    }
 
-    fun toggleAudio(language: String): TrackRules = copy(audio = audio.toggled(language))
-
-    fun toggleSubtitles(language: String): TrackRules = copy(subtitles = subtitles.toggled(language))
+    /** "English, Original language, Japanese", or that all are kept. */
+    fun said(audio: Boolean): Words =
+        if (if (audio) allAudio else allSubtitles) words("unwanted_all_languages")
+        else (always.map(::languageName) + words("unwanted_original_language") + (if (audio) this.audio else subtitles).filter { it !in always }.map(::languageName)).joined(words("words_comma"))
 
     private fun List<String>.toggled(language: String) = if (language in this) this - language else this + language
 
     companion object {
+        private const val ORIGINAL = "original"
+        private const val ALL = "all"
         private val OFFERED = listOf("eng", "jpn", "spa", "fra", "deu", "ita", "por", "kor", "zho", "rus", "nld", "swe", "nor", "dan", "fin", "pol", "hin", "ara")
-
-        /** The languages to choose from: those Nitrate has names for, and any other already [chosen]. */
-        fun offered(chosen: List<String>): List<String> = OFFERED + chosen.filter { it !in OFFERED }
-
-        /** "English, Japanese", or that these tracks are left alone. */
-        fun said(chosen: List<String>): Words = if (chosen.isEmpty()) words("unwanted_left_alone") else chosen.map(::languageName).joined(words("words_comma"))
     }
 }
+
+/** A language to keep, as a line to tick; [fixed] ones can't be changed. */
+data class LanguageLine(val key: String, val name: Words, val ticked: Boolean, val fixed: Boolean)
 
 /** An audio or subtitle track inside a file. */
 @Serializable
@@ -60,12 +79,16 @@ data class FileTrack(
     val described: Boolean = false,
     val original: Boolean = false,
     val bytes: Long? = null,
+    /** Picture subtitles with more lines than the others in their language: probably SDH, which their words can't confirm. */
+    val sdhLikely: Boolean = false,
 ) {
     /** "English · TrueHD · Director's commentary". */
     val label: Words get() = listOfNotNull(
         Languages.normal(language)?.let(::languageName) ?: words("unwanted_language_unknown"),
         formatName(codec)?.let(Words::plain),
         words("track_forced").takeIf { forced },
+        words("unwanted_sdh_mark").takeIf { sdh },
+        words("unwanted_sdh_likely_mark").takeIf { sdhLikely },
         name?.takeIf { it.isNotBlank() }?.let(Words::plain),
     ).joined()
 }
@@ -83,7 +106,8 @@ data class TrackVerdict(val track: FileTrack, val remove: Boolean = false, val w
         "last_audio" -> words("unwanted_why_last_audio")
         "last_subtitles" -> words("unwanted_why_last_subtitles")
         "only_subtitles" -> words("unwanted_why_only_subtitles")
-        "not_asked" -> words("unwanted_why_not_asked")
+        "sdh_likely" -> words("unwanted_why_sdh_likely")
+        "all" -> words("unwanted_why_all")
         "unsure" -> words("unwanted_why_unsure")
         "other_language" -> words("unwanted_why_other_language")
         "commentary" -> words("unwanted_why_commentary")
@@ -143,6 +167,9 @@ data class FilePlan(
         PlanState.LINKED -> listOfNotNull(removal, words("unwanted_waits_for_link")).joined()
         else -> removal
     }
+
+    /** The file's tracks as lines to copy: its title, what would happen, then each track and why. */
+    val copied: List<Words> get() = listOf(title, detail) + tracks.map { words("unwanted_copied_track", it.track.label, it.said) }
 
     private val removal: Words get() = listOfNotNull(
         plural("unwanted_remove_tracks", removed, removed),

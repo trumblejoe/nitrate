@@ -29,12 +29,17 @@ public class UnwantedTracksTests
     }
 
     [Fact]
-    public void NoRulesRemoveNothing() =>
-        Assert.Empty(Removed(Plan(TrackRules.None with { KeepCommentary = false, KeepSdh = false }, "en", [Audio(1, "fra"), Audio(2, "eng", "Commentary"), Subs(3, "eng", sdh: true), Subs(4, "eng")])));
+    public void AllLanguagesKeptMeansNoneGoForTheirs()
+    {
+        FileTrack[] tracks = [Audio(1, "fra"), Audio(2, "eng"), Subs(3, "fra"), Subs(4, "eng")];
+        Assert.Equal([3], Removed(Plan(new TrackRules([], [], AllAudio: true), "en", tracks)));
+        Assert.Equal([1], Removed(Plan(new TrackRules([], [], AllSubtitles: true), "en", tracks)));
+        Assert.Equal("all", Why(Plan(new TrackRules([], [], AllAudio: true), "en", tracks), 1));
+    }
 
     [Fact]
-    public void OnlyTheKindAskedForIsTouched() =>
-        Assert.Equal([3], Removed(Plan(new TrackRules([], ["eng"]), "en", [Audio(1, "fra"), Audio(2, "eng"), Subs(3, "fra"), Subs(4, "eng")])));
+    public void BeforeAnyoneChoosesOnlyTheLanguagesAlwaysKeptAreKept() =>
+        Assert.Equal([3, 5], Removed(Plan(TrackRules.Unset, "ja", [Audio(1, "jpn"), Audio(2, "eng"), Audio(3, "fra"), Subs(4, "eng"), Subs(5, "fra")])));
 
     [Fact]
     public void AFileKeepsItsAudioWhenNoneIsWanted()
@@ -186,11 +191,54 @@ public class UnwantedTracksTests
     [InlineData("null")]
     [InlineData("{}")]
     [InlineData("{\"Audio\":[\"eng\"")]
-    public void LostOrDamagedRulesRemoveNothing(string? kept)
+    [InlineData("{\"Audio\":[\"eng\"]}")]
+    public void LostOrDamagedRulesAreNoRules(string? kept) => Assert.Null(UnwantedTracks.ReadRules(kept));
+
+    [Theory]
+    [InlineData("English (Hearing Impaired)", true)]
+    [InlineData("english sdh", true)]
+    [InlineData("English_SDH", true)]
+    [InlineData("English [CC]", true)]
+    [InlineData("Closed Captions", true)]
+    [InlineData("Deutsch für Hörgeschädigte", true)]
+    [InlineData("Français (malentendants)", true)]
+    [InlineData("Hi", false)]
+    [InlineData("English", false)]
+    [InlineData("Access", false)]
+    public void HearingImpairedSubtitlesAreKnownByName(string name, bool sdh) => Assert.Equal(sdh, TrackPlanner.Named(Subs(1, "eng", name)).Sdh);
+
+    private static Nitrate.Companion.Tracks.SubtitleFacts Read(int index, int lines, double sounds = 0, bool picture = false, double spread = 1) => new(index, lines, lines * 2_000L, spread, sounds, picture);
+
+    private static IReadOnlyList<FileTrack> WithContents(FileTrack[] tracks, params Nitrate.Companion.Tracks.SubtitleFacts[] read) => TrackPlanner.WithContents(tracks, new(string.Empty, 6_000_000, read, DateTimeOffset.UnixEpoch));
+
+    [Fact]
+    public void UntaggedHearingImpairedSubtitlesAreKnownByWhatTheySay()
     {
-        var rules = UnwantedTracks.ReadRules(kept);
-        Assert.True(rules.Same(TrackRules.None));
-        Assert.Empty(Removed(Plan(rules, "en", [Audio(1, "eng"), Audio(2, "fra"), Subs(3, "fra"), Subs(4, "eng")])));
+        var tracks = WithContents([Audio(1, "eng"), Subs(2, "eng"), Subs(3, "eng")], Read(2, 1000, 0.01), Read(3, 1200, 0.2));
+        Assert.Equal([3], Removed(Plan(English with { KeepSdh = false }, "en", [.. tracks])));
+        Assert.Empty(Removed(Plan(English, "en", [.. tracks])));
+    }
+
+    [Fact]
+    public void AnUntaggedSignsTrackOrOneNotReadIsNothingToUseInstead()
+    {
+        var rules = English with { KeepSdh = false };
+        FileTrack[] file = [Audio(1, "eng"), Subs(2, "eng"), Subs(3, "eng", sdh: true)];
+        Assert.Empty(Removed(Plan(rules, "en", [.. WithContents(file, Read(2, 40), Read(3, 1200, 0.2))])));
+        Assert.Empty(Removed(Plan(rules, "en", file)));
+        Assert.Equal("only_subtitles", Why(Plan(rules, "en", file), 3));
+    }
+
+    [Fact]
+    public void PictureSubtitlesWithMoreLinesAreOnlyLikelyHearingImpairedAndStay()
+    {
+        var tracks = WithContents([Audio(1, "eng"), Subs(2, "eng"), Subs(3, "eng"), Subs(4, "fra"), Subs(5, "eng", "Commentary")], Read(2, 1000, picture: true), Read(3, 1300, picture: true), Read(4, 1290, picture: true), Read(5, 2000, picture: true));
+        Assert.Equal([3], tracks.Where(t => t.SdhLikely).Select(t => t.Index));
+        var plan = Plan(English with { KeepSdh = false }, "en", [.. tracks]);
+        Assert.Equal([4], Removed(plan));
+        Assert.Equal("sdh_likely", Why(plan, 3));
+        // Tagged, with plain ones read: picture subtitles go like any other.
+        Assert.Equal([3], Removed(Plan(English with { KeepSdh = false }, "en", [.. WithContents([Audio(1, "eng"), Subs(2, "eng"), Subs(3, "eng", sdh: true)], Read(2, 1000, picture: true), Read(3, 1300, picture: true))])));
     }
 
     [Fact]
@@ -201,7 +249,7 @@ public class UnwantedTracksTests
     public void HearingImpairedSubtitlesGoOnlyWithPlainOnesToUseInstead()
     {
         var rules = English with { KeepSdh = false };
-        Assert.Equal([3], Removed(Plan(rules, "en", [Audio(1, "eng"), Subs(2, "eng"), Subs(3, "eng", "English SDH")])));
+        Assert.Equal([3], Removed(Plan(rules, "en", [Audio(1, "eng"), Subs(2, "eng") with { Full = true }, Subs(3, "eng", "English SDH")])));
         var alone = Plan(rules, "en", [Audio(1, "eng"), Subs(2, "eng", forced: true), Subs(3, "eng", sdh: true)]);
         Assert.Empty(Removed(alone));
         Assert.Equal("only_subtitles", Why(alone, 3));

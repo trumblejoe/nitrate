@@ -3112,12 +3112,16 @@ class TvScreenshotTest {
             fake.companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
             c.refreshCompanionForTests()
         }, act = {
-            check(focusedHasText("Audio languages to keep")) { "the first rule takes focus; focused: ${focusedNodes()}" }
+            check(focusedHasText("Audio languages")) { "the first rule takes focus; focused: ${focusedNodes()}" }
             press("ok")
-            check(focusedHasText("English")) { "the first language has focus; focused: ${focusedNodes()}" }
-            press("ok", "up", "ok")
-            check(fake.unwantedRules.audio == listOf("eng")) { "saved: ${fake.unwantedRules}" }
-            press("down", "down", "down", "down", "down", "down")
+            check(focusedHasText("All languages")) { "the first that can change has focus; focused: ${focusedNodes()}" }
+            check(shows("English") && shows("Original language")) { "always kept" }
+            press("down", "ok", "up", "up", "ok")
+            check(focusedHasText("Original language") && !fake.unwantedRules.allAudio) { "a fixed one can be read, not changed; focused: ${focusedNodes()}" }
+            press("up", "up", "ok")
+            check(!shows("Close")) { "closed; focused: ${focusedNodes()}" }
+            check(fake.unwantedRules.audio == listOf("jpn")) { "saved: ${fake.unwantedRules}" }
+            press("down", "down", "down", "down", "down", "down", "down")
             check(focusedHasText("Dry run")) { "the button; focused: ${focusedNodes()}" }
             press("ok")
             settle(3_000)
@@ -3126,6 +3130,36 @@ class TvScreenshotTest {
             press("down", "down", "ok")
             check(shows("Remove · Not a language you keep · 480.0 MB") || shows("Not a language you keep")) { "each track says why; focused: ${focusedNodes()}" }
             press("ok")
+        }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
+    }
+
+    /** The languages: those always kept are on and can't be changed. */
+    @Test fun unwantedTracksLanguages() = shoot("tv-unwanted-languages", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
+        c.refreshCompanionForTests()
+    }, act = { press("ok") }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
+
+    /** One title found by name is the dry run's instead of a library; its tracks can be copied. */
+    @Test fun unwantedTracksOneTitle() {
+        lateinit var fake: dev.nitrate.testing.FakeServer
+        shoot("tv-unwanted-title", setup = { c ->
+            fake = c.server as dev.nitrate.testing.FakeServer
+            fake.companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
+            c.refreshCompanionForTests()
+        }, act = {
+            press("down", "down", "down", "down")
+            dev.nitrate.tv.ui.components.RemoteTyping.typed.tryEmit("Silver")
+            settle(1_000)
+            press("down")
+            check(focusedHasText("Silver Screen (2019)")) { "the film found; focused: ${focusedNodes()}" }
+            press("ok")
+            check(focusedHasText("Dry run")) { "on to the button; focused: ${focusedNodes()}" }
+            check(!shows("Whole library")) { "how much of a library is not asked" }
+            press("ok")
+            settle(3_000)
+            check(fake.unwantedRun?.newest == null && fake.unwantedRun?.parentId == "m2") { "the film: ${fake.unwantedRun}" }
+            press("down", "down", "ok", "right", "right", "ok")
+            check(focusedNodes().contains("Copied")) { "copied; focused: ${focusedNodes()}" }
         }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
     }
 

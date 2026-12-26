@@ -83,13 +83,15 @@ data class TrackLabels(
 )
 
 /** A format as people know it: "SRT" for SubRip, "PGS" for Blu-ray pictures; others as the server names them, in capitals. */
-fun formatName(codec: String?): String? = when (val c = codec?.lowercase()) {
+fun formatName(codec: String?): String? = when (val c = codec?.lowercase()?.removePrefix("s_")?.removePrefix("a_")) { // Matroska writes "S_HDMV/PGS", "A_TRUEHD".
     null, "" -> null
-    "subrip", "srt" -> "SRT"
-    "pgssub", "hdmv_pgs_subtitle", "pgs", "sup" -> "PGS"
+    "subrip", "srt", "text/utf8" -> "SRT"
+    "text/ass" -> "ASS"
+    "text/ssa" -> "SSA"
+    "hdmv/pgs", "pgssub", "hdmv_pgs_subtitle", "pgs", "sup" -> "PGS"
     "dvdsub", "dvd_subtitle", "vobsub" -> "VobSub"
     "dvbsub", "dvb_subtitle" -> "DVB"
-    "webvtt", "vtt" -> "WebVTT"
+    "webvtt", "vtt", "text/webvtt" -> "WebVTT"
     "mov_text" -> "MOV_TEXT"
     else -> c.uppercase()
 }

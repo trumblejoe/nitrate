@@ -5,6 +5,7 @@ import dev.nitrate.core.admin.DryRunReach
 import dev.nitrate.core.admin.PlanState
 import dev.nitrate.core.admin.TrackDryRun
 import dev.nitrate.core.admin.TrackRules
+import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -28,6 +29,8 @@ class UnwantedTracksModel(private val server: MediaServer, private val scope: Co
         /** Which files are listed. */
         val showing: PlanState = PlanState.CHANGE,
         val busy: Boolean = false,
+        /** Titles found for the words typed, films and shows. */
+        val found: List<MediaItem> = emptyList(),
         val error: Throwable? = null,
     ) {
         val running: Boolean get() = run?.running == true
@@ -65,10 +68,31 @@ class UnwantedTracksModel(private val server: MediaServer, private val scope: Co
         }
     }
 
+    private var finding: Job? = null
+
+    /** Looks for the films and shows called [words]; nothing for fewer than two letters. */
+    fun find(words: String) {
+        finding?.cancel()
+        val term = words.trim()
+        if (term.length < 2) return state.update { it.copy(found = emptyList()) }
+        finding = scope.launch {
+            delay(TYPING_MS)
+            attempt {
+                val r = server.search(term)
+                state.update { it.copy(found = (r.movies + r.shows).sortedByDescending { t -> t.name.startsWith(term, ignoreCase = true) }.take(FOUND)) }
+            }
+        }
+    }
+
+    /** Starts a dry run of one film or show. */
+    fun start(title: MediaItem) = begin(title.id, null)
+
     /** Starts a dry run over [reach] of library [libraryId] with the rules as they are now. */
-    fun start(libraryId: String, reach: DryRunReach) = ask {
+    fun start(libraryId: String, reach: DryRunReach) = begin(libraryId, reach.newest)
+
+    private fun begin(id: String, newest: Int?) = ask {
         saving?.join()
-        val run = server.startTrackDryRun(libraryId, reach.newest)
+        val run = server.startTrackDryRun(id, newest)
         state.update { it.copy(run = run) }
         watch()
     }
@@ -129,5 +153,7 @@ class UnwantedTracksModel(private val server: MediaServer, private val scope: Co
 
     private companion object {
         const val POLL_MS = 2_000L
+        const val TYPING_MS = 300L
+        const val FOUND = 6
     }
 }

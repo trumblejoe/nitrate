@@ -107,6 +107,8 @@ public sealed class UnwantedTracks : IDisposable
     private readonly IMediaSourceManager _sources;
     private readonly IServerConfigurationManager _config;
     private readonly TrackLists _lists;
+    private readonly Nitrate.Companion.Tracks.TrackFactsStore _facts;
+    private readonly TrackFixer _fixer;
     private readonly CompanionDb _db;
     private readonly TimeProvider _time;
     private readonly ILogger<UnwantedTracks> _log;
@@ -115,12 +117,14 @@ public sealed class UnwantedTracks : IDisposable
     private DryRun? _run;
 
     /// <summary>Initializes a new instance of the <see cref="UnwantedTracks"/> class.</summary>
-    public UnwantedTracks(ILibraryManager library, IMediaSourceManager sources, IServerConfigurationManager config, TrackLists lists, CompanionDb db, TimeProvider time, ILogger<UnwantedTracks> log)
+    public UnwantedTracks(ILibraryManager library, IMediaSourceManager sources, IServerConfigurationManager config, TrackLists lists, Nitrate.Companion.Tracks.TrackFactsStore facts, TrackFixer fixer, CompanionDb db, TimeProvider time, ILogger<UnwantedTracks> log)
     {
         _library = library;
         _sources = sources;
         _config = config;
         _lists = lists;
+        _facts = facts;
+        _fixer = fixer;
         _db = db;
         _time = time;
         _log = log;
@@ -140,21 +144,27 @@ public sealed class UnwantedTracks : IDisposable
         }
     }
 
-    /// <summary>The kept rules; missing or unreadable, those that remove nothing.</summary>
-    public static TrackRules ReadRules(string? kept)
+    /// <summary>The rules somebody saved; null when there are none or they can't be read whole.</summary>
+    public static TrackRules? ReadRules(string? kept)
     {
         try
         {
-            return kept != null && JsonSerializer.Deserialize<TrackRules>(kept, Json) is { } rules ? TrackPlanner.Tidy(rules) : TrackRules.None;
+            return kept != null && JsonSerializer.Deserialize<TrackRules>(kept, Json) is { Audio: not null, Subtitles: not null } rules ? TrackPlanner.Tidy(rules) : null;
         }
         catch (JsonException)
         {
-            return TrackRules.None;
+            return null;
         }
     }
 
-    /// <summary>Gets the rules as last saved.</summary>
-    public TrackRules Rules => ReadRules(_db.Pair(Kind, "rules"));
+    /// <summary>
+    /// Gets the rules as last saved, or null when nobody has, or they were lost or damaged. Whatever
+    /// comes to change files must go by these and do nothing without them, never by <see cref="Rules"/>.
+    /// </summary>
+    public TrackRules? Saved => ReadRules(_db.Pair(Kind, "rules"));
+
+    /// <summary>Gets the rules to show and to try out: those saved, else only the languages always kept.</summary>
+    public TrackRules Rules => Saved ?? TrackRules.Unset;
 
     /// <summary>Gets the server's preferred language, read from Jellyfin each time: kept in every file whatever the rules say. Empty when it isn't set.</summary>
     public IReadOnlyList<string> Always => TrackPlanner.Language(_config.Configuration.PreferredMetadataLanguage) is { } own ? [own] : [];
@@ -193,13 +203,19 @@ public sealed class UnwantedTracks : IDisposable
         return parts.SelectMany(Versions).DistinctBy(v => v.Path).Select(v => Look(rules, v)).ToList();
     }
 
-    /// <summary>Starts looking at the [newest] films and episodes of library [parentId] (null: all of it), one file at a time in the background.</summary>
+    /// <summary>Starts looking at the [newest] films and episodes of [parentId], a library, a show, a season or one film (null: all of it), one file at a time in the background.</summary>
     public DryRun Start(User user, Guid parentId, int? newest)
     {
         // Never every library at once: an empty id would mean that.
         if (parentId == Guid.Empty)
         {
-            throw new UnwantedException(Said.It("unwanted_choose_library", "Choose a library to check first."));
+            throw new UnwantedException(Said.It("unwanted_choose_library", "Choose a library or a title to check first."));
+        }
+
+        // One title, asked for by its id, must be there; a library is whatever the user can see in it.
+        if (_library.GetItemById(parentId) is Video or Series or Season && !_library.GetItemById(parentId)!.IsVisibleStandalone(user))
+        {
+            throw new UnwantedException(Said.It("unwanted_no_such_title", "This title is no longer in the library."));
         }
 
         var rules = Asked();
@@ -239,9 +255,7 @@ public sealed class UnwantedTracks : IDisposable
             throw new UnwantedException(Said.It("unwanted_no_server_language", "The server's preferred metadata language is not set. Set it in Jellyfin's Dashboard first."));
         }
 
-        return rules.Audio.Count == 0 && rules.Subtitles.Count == 0
-            ? throw new UnwantedException(Said.It("unwanted_no_rules", "Choose at least one language to keep first."))
-            : rules;
+        return rules;
     }
 
     private void Go(User user, Guid parentId, int? newest, TrackRules rules, CancellationToken stop)
@@ -251,7 +265,7 @@ public sealed class UnwantedTracks : IDisposable
         var stopped = false;
         try
         {
-            var titles = Titles(user, parentId, newest);
+            var titles = _library.GetItemById(parentId) is Video one ? [one] : Titles(user, parentId, newest);
             var seen = new HashSet<string>(StringComparer.Ordinal);
             for (var i = 0; i < titles.Count; i++)
             {
@@ -337,7 +351,7 @@ public sealed class UnwantedTracks : IDisposable
             }
 
             var original = string.IsNullOrWhiteSpace(video.OriginalLanguage) ? episode?.Series?.OriginalLanguage : video.OriginalLanguage;
-            var plan = TrackPlanner.Plan(rules, Always.Count == 0 ? [] : [.. Always, video.GetPreferredMetadataLanguage()], original, Tracks(video, path));
+            var plan = TrackPlanner.Plan(rules, Always.Count == 0 ? [] : [.. Always, video.GetPreferredMetadataLanguage()], original, WithContents(video, Tracks(video, path)));
             var state = plan.Unsure != null ? "unsure"
                 : !plan.Tracks.Any(t => t.Remove) ? "nothing"
                 : HardLinks.Count(path) > 1 ? "linked"
@@ -355,6 +369,10 @@ public sealed class UnwantedTracks : IDisposable
             return Say("failed", Said.It("unwanted_file_unreadable", "The file could not be read: " + e.Message, e.Message));
         }
     }
+
+    /// <summary>[tracks] with what was read inside the subtitles, when that is of the file as it is now (told without waking a disk).</summary>
+    private IReadOnlyList<FileTrack> WithContents(Video video, IReadOnlyList<FileTrack> tracks) =>
+        TrackPlanner.WithContents(tracks, _facts.Get(video.Id) is { } read && _fixer.FactsCurrent(video.Id, read) ? read : null);
 
     private IReadOnlyList<FileTrack> Tracks(Video video, string path)
     {

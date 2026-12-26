@@ -16,6 +16,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
@@ -597,16 +599,48 @@ class ScreenshotTest {
             fake.companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
             c.refreshCompanionForTests()
         }, act = {
-            compose.onNodeWithText("Audio languages to keep").performClick()
-            compose.onNodeWithText("English").performClick()
+            compose.onNodeWithText("Audio languages").performClick()
+            compose.onNodeWithText("English").assertIsOn().assertIsNotEnabled()
+            compose.onNodeWithText("Original language").assertIsOn().assertIsNotEnabled()
+            compose.onNodeWithText("Japanese").performClick()
             compose.onNodeWithText("Close").performClick()
             settle(500)
-            check(fake.unwantedRules.audio == listOf("eng")) { "saved: ${fake.unwantedRules}" }
+            check(fake.unwantedRules.audio == listOf("jpn")) { "saved: ${fake.unwantedRules}" }
+            compose.onNodeWithText("English, Original language, Japanese").assertExists()
             compose.onAllNodesWithText("Dry run").onLast().performClick()
             settle(3_000)
             compose.onNodeWithText("Would change: 1").assertExists()
             check(fake.unwantedRun?.newest == 25 && fake.unwantedRun?.parentId != null) { "one library's newest: ${fake.unwantedRun}" }
         }) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
+    }
+
+    /** The languages: those always kept are ticked and can't be changed. */
+    @Test fun unwantedTracksLanguages() = shoot("phone-unwanted-languages", wholeScreen = true, setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
+        c.refreshCompanionForTests()
+    }, act = { compose.onNodeWithText("Audio languages").performClick() }) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
+
+    /** One title found by name is the dry run's instead of a library. */
+    @Test fun unwantedTracksOneTitle() {
+        lateinit var fake: dev.nitrate.testing.FakeServer
+        shoot("phone-unwanted-title", setup = { c ->
+            fake = c.server as dev.nitrate.testing.FakeServer
+            fake.companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
+            c.refreshCompanionForTests()
+        }, act = {
+            compose.onNodeWithText("Find a film or show").performTextInput("Silver")
+            settle(1_000)
+            compose.onAllNodesWithText("Silver Screen", substring = true).onFirst().performClick()
+            settle(500)
+            check(compose.onAllNodesWithText("Whole library").fetchSemanticsNodes().isEmpty()) { "how much of a library is not asked" }
+            compose.onAllNodesWithText("Dry run").onLast().performClick()
+            settle(3_000)
+            check(fake.unwantedRun?.newest == null && fake.unwantedRun?.parentId == "m2") { "the film: ${fake.unwantedRun}" }
+            compose.onAllNodesWithText("Silver Screen", substring = true).onLast().performClick()
+            compose.onNodeWithContentDescription("Copy").performClick()
+            settle(500)
+            compose.onNodeWithContentDescription("Copied").assertExists()
+        }, wholeScreen = true) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
     }
 
     @Test fun unwantedTracksSeason() = shoot("phone-unwanted-season", wholeScreen = true, act = { compose.onAllNodesWithText("Remove 2 tracks", substring = true).onFirst().performClick() }) { a ->

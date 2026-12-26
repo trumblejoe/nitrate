@@ -914,13 +914,13 @@ class FakeServer : MediaServer {
         unwantedRun = unwantedRun?.copy(rulesChanged = true)
     }
     private fun unwantedPlans(): List<dev.nitrate.core.admin.FilePlan> {
-        fun track(i: Int, audio: Boolean, language: String?, codec: String, why: String, remove: Boolean = false, name: String? = null, bytes: Long? = null) =
-            dev.nitrate.core.admin.TrackVerdict(dev.nitrate.core.admin.FileTrack(i, audio, language, name, codec, bytes = bytes), remove, why)
+        fun track(i: Int, audio: Boolean, language: String?, codec: String, why: String, remove: Boolean = false, name: String? = null, bytes: Long? = null, sdh: Boolean = false) =
+            dev.nitrate.core.admin.TrackVerdict(dev.nitrate.core.admin.FileTrack(i, audio, language, name, codec, sdh = sdh, bytes = bytes), remove, why)
         val tracks = listOf(
             track(1, true, "jpn", "truehd", "original"),
-            track(2, true, "eng", "eac3", "language"),
+            track(2, true, "eng", "eac3", "server"),
             track(3, true, "fra", "ac3", "other_language", remove = true, bytes = 480_000_000),
-            track(4, false, "eng", "hdmv_pgs_subtitle", "language"),
+            track(4, false, "eng", "S_HDMV/PGS", "server", sdh = true),
             track(5, false, "deu", "hdmv_pgs_subtitle", "other_language", remove = true),
         )
         return listOf(
