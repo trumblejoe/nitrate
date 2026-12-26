@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Entities;
+using Jellyfin.Database.Implementations.Enums;
 using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
@@ -79,14 +80,15 @@ public record DryRunCounts(int Change = 0, int Nothing = 0, int Linked = 0, int 
 /// <summary>A dry run, going or finished.</summary>
 /// <param name="Running">Still going.</param>
 /// <param name="Stopped">Ended before every file was looked at.</param>
-/// <param name="ParentId">The library, show or season looked at; null for every library.</param>
+/// <param name="ParentId">The library looked at.</param>
+/// <param name="Newest">Only this many of its titles, the latest added; null for all of them.</param>
 /// <param name="Rules">The rules it used.</param>
 /// <param name="StartedAt">When it started.</param>
 /// <param name="Total">Titles to look at.</param>
 /// <param name="Done">Titles looked at.</param>
 /// <param name="Counts">Files by state.</param>
 /// <param name="Files">Every file but those with nothing to remove.</param>
-public record DryRun(bool Running, bool Stopped, Guid? ParentId, TrackRules Rules, long StartedAt, int Total, int Done, DryRunCounts Counts, IReadOnlyList<FilePlan> Files);
+public record DryRun(bool Running, bool Stopped, Guid ParentId, int? Newest, TrackRules Rules, long StartedAt, int Total, int Done, DryRunCounts Counts, IReadOnlyList<FilePlan> Files);
 
 /// <summary>
 /// Unwanted tracks (admins): the rules saying which audio and subtitle languages to keep, what they
@@ -116,7 +118,20 @@ public sealed class UnwantedTracks : IDisposable
         _db = db;
         _time = time;
         _log = log;
-        _run = _db.Pair(Kind, "run") is { } kept ? JsonSerializer.Deserialize<DryRun>(kept, Json) : null;
+        _run = _db.Pair(Kind, "run") is { } kept ? ReadRun(kept) : null;
+    }
+
+    /// <summary>A kept dry run, or null when it can't be read: another run replaces it, so it never stops the page opening.</summary>
+    public static DryRun? ReadRun(string kept)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<DryRun>(kept, Json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Gets the rules as last saved.</summary>
@@ -142,21 +157,29 @@ public sealed class UnwantedTracks : IDisposable
         return tidy;
     }
 
-    /// <summary>What the rules would do to each file of a film or an episode.</summary>
+    /// <summary>What the rules would do to each file of a film, an episode or a whole season.</summary>
     public IReadOnlyList<FilePlan> Preview(User user, Guid itemId)
     {
-        if (_library.GetItemById(itemId) is not Video video || !video.IsVisibleStandalone(user))
+        var item = _library.GetItemById(itemId);
+        if (item is not (Video or Season) || !item.IsVisibleStandalone(user))
         {
             throw new UnwantedException(Said.It("unwanted_no_such_title", "This title is no longer in the library."));
         }
 
         var rules = Asked();
-        return Versions(video).Select(v => Look(rules, v)).ToList();
+        var parts = item is Video video ? [video] : Titles(user, itemId, null).OrderBy(v => v.IndexNumber).ToList();
+        return parts.SelectMany(Versions).DistinctBy(v => v.Path).Select(v => Look(rules, v)).ToList();
     }
 
-    /// <summary>Starts looking at every film and episode under [parentId] (null: every library), one file at a time in the background.</summary>
-    public DryRun Start(User user, Guid? parentId)
+    /// <summary>Starts looking at the [newest] films and episodes of library [parentId] (null: all of it), one file at a time in the background.</summary>
+    public DryRun Start(User user, Guid parentId, int? newest)
     {
+        // Never every library at once: an empty id would mean that.
+        if (parentId == Guid.Empty)
+        {
+            throw new UnwantedException(Said.It("unwanted_choose_library", "Choose a library to check first."));
+        }
+
         var rules = Asked();
         lock (_lock)
         {
@@ -167,9 +190,9 @@ public sealed class UnwantedTracks : IDisposable
 
             _going?.Dispose();
             _going = new CancellationTokenSource();
-            _run = new DryRun(true, false, parentId, rules, _time.GetUtcNow().ToUnixTimeMilliseconds(), 0, 0, new DryRunCounts(), []);
+            _run = new DryRun(true, false, parentId, newest, rules, _time.GetUtcNow().ToUnixTimeMilliseconds(), 0, 0, new DryRunCounts(), []);
             var token = _going.Token;
-            _ = Task.Run(() => Go(user, parentId, rules, token), CancellationToken.None);
+            _ = Task.Run(() => Go(user, parentId, newest, rules, token), CancellationToken.None);
             return _run;
         }
     }
@@ -194,21 +217,14 @@ public sealed class UnwantedTracks : IDisposable
             : rules;
     }
 
-    private void Go(User user, Guid? parentId, TrackRules rules, CancellationToken stop)
+    private void Go(User user, Guid parentId, int? newest, TrackRules rules, CancellationToken stop)
     {
         var files = new List<FilePlan>();
         var counts = new DryRunCounts();
         var stopped = false;
         try
         {
-            var titles = _library.GetItemList(new InternalItemsQuery(user)
-            {
-                IncludeItemTypes = Kinds,
-                Recursive = true,
-                IsVirtualItem = false,
-                ParentId = parentId ?? Guid.Empty,
-                DtoOptions = new DtoOptions(false) { EnableImages = false },
-            }).OfType<Video>().ToList();
+            var titles = Titles(user, parentId, newest);
             var seen = new HashSet<string>(StringComparer.Ordinal);
             for (var i = 0; i < titles.Count; i++)
             {
@@ -256,6 +272,18 @@ public sealed class UnwantedTracks : IDisposable
             return _run = change(_run!);
         }
     }
+
+    /// <summary>The films and episodes under [parentId], the latest added first; only the [newest] when given.</summary>
+    private List<Video> Titles(User user, Guid parentId, int? newest) => _library.GetItemList(new InternalItemsQuery(user)
+    {
+        IncludeItemTypes = Kinds,
+        Recursive = true,
+        IsVirtualItem = false,
+        ParentId = parentId,
+        OrderBy = [(ItemSortBy.DateCreated, SortOrder.Descending)],
+        Limit = newest is { } n ? Math.Max(1, n) : null,
+        DtoOptions = new DtoOptions(false) { EnableImages = false },
+    }).OfType<Video>().ToList();
 
     /// <summary>A title's own file and its other versions.</summary>
     private List<Video> Versions(Video video) =>

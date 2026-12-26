@@ -605,7 +605,12 @@ class ScreenshotTest {
             compose.onAllNodesWithText("Dry run").onLast().performClick()
             settle(3_000)
             compose.onNodeWithText("Would change: 1").assertExists()
+            check(fake.unwantedRun?.newest == 25 && fake.unwantedRun?.parentId != null) { "one library's newest: ${fake.unwantedRun}" }
         }) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
+    }
+
+    @Test fun unwantedTracksSeason() = shoot("phone-unwanted-season", wholeScreen = true, act = { compose.onAllNodesWithText("Remove 2 tracks", substring = true).onFirst().performClick() }) { a ->
+        dev.nitrate.mobile.ui.UnwantedTracksPreview(a, dev.nitrate.core.model.MediaItem("season-1", "Season 2", dev.nitrate.core.model.ItemKind.SEASON)) {}
     }
 
     @Test fun unwantedTracksPreview() = shoot("phone-unwanted-preview", wholeScreen = true) { a ->

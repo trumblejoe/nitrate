@@ -10,20 +10,22 @@ using Nitrate.Companion.Unwanted;
 namespace Nitrate.Companion.Api;
 
 /// <summary>What to look at in a dry run.</summary>
-/// <param name="ParentId">A library, show or season; null for every library.</param>
-public record DryRunIn(Guid? ParentId);
+/// <param name="ParentId">The library.</param>
+/// <param name="Newest">Only this many of its titles, the latest added; null for all of them.</param>
+public record DryRunIn(Guid ParentId, int? Newest = null);
 
 /// <summary>A dry run as the apps show it: how far it has got, its totals and one page of its files.</summary>
 /// <param name="Running">Still going.</param>
 /// <param name="Stopped">Ended before every file was looked at.</param>
-/// <param name="ParentId">What was looked at; null for every library.</param>
+/// <param name="ParentId">The library looked at.</param>
+/// <param name="Newest">Only this many of its titles, the latest added; null for all of them.</param>
 /// <param name="RulesChanged">The rules have changed since it started.</param>
 /// <param name="StartedAt">When it started.</param>
 /// <param name="Total">Titles to look at.</param>
 /// <param name="Done">Titles looked at.</param>
 /// <param name="Counts">Files by state.</param>
 /// <param name="Files">The files asked for (none while it is going).</param>
-public record DryRunOut(bool Running, bool Stopped, Guid? ParentId, bool RulesChanged, long StartedAt, int Total, int Done, DryRunCounts Counts, IReadOnlyList<FilePlan> Files);
+public record DryRunOut(bool Running, bool Stopped, Guid ParentId, int? Newest, bool RulesChanged, long StartedAt, int Total, int Done, DryRunCounts Counts, IReadOnlyList<FilePlan> Files);
 
 /// <summary>
 /// Unwanted tracks (admins, feature <c>unwantedtracks</c>): the rules for which tracks to keep, what
@@ -58,7 +60,7 @@ public class UnwantedTracksController : ControllerBase
     [HttpPut("Rules")]
     public ActionResult<TrackRules> SaveRules([FromBody] TrackRules rules) => Admin() is null ? StatusCode(StatusCodes.Status403Forbidden) : Ok(_tracks.Save(rules));
 
-    /// <summary>What the rules would do to each file of a film or an episode.</summary>
+    /// <summary>What the rules would do to each file of a film, an episode or a season.</summary>
     [HttpGet("Preview/{itemId}")]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<IReadOnlyList<FilePlan>>> Preview([FromRoute] Guid itemId)
@@ -90,7 +92,7 @@ public class UnwantedTracksController : ControllerBase
 
         try
         {
-            return Ok(Page(_tracks.Start(user, body.ParentId), null, 0, 0));
+            return Ok(Page(_tracks.Start(user, body.ParentId, body.Newest), null, 0, 0));
         }
         catch (UnwantedException e)
         {
@@ -126,7 +128,7 @@ public class UnwantedTracksController : ControllerBase
     }
 
     private DryRunOut Page(DryRun run, string? state, int start, int limit) => new(
-        run.Running, run.Stopped, run.ParentId, !run.Rules.Same(_tracks.Rules), run.StartedAt, run.Total, run.Done, run.Counts,
+        run.Running, run.Stopped, run.ParentId, run.Newest, !run.Rules.Same(_tracks.Rules), run.StartedAt, run.Total, run.Done, run.Counts,
         run.Files.Where(f => state == null || f.State == state).Skip(Math.Max(0, start)).Take(Math.Clamp(limit, 0, MostFiles)).ToList());
 
     private Jellyfin.Database.Implementations.Entities.User? Admin()

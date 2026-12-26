@@ -890,9 +890,8 @@
     <string name="unwanted_sdh_detail">When off, they are kept only where a language has no plain subtitles</string>
     <string name="unwanted_commentary">Keep commentary</string>
     <string name="unwanted_dry_run">Dry run</string>
-    <string name="unwanted_dry_run_detail">Checks every film and episode against these rules and lists the result. It continues on the server if you leave this page.</string>
+    <string name="unwanted_dry_run_detail">Checks one library against these rules, newest titles first, and lists the result. It continues on the server if you leave this page.</string>
     <string name="unwanted_choose_first">Choose at least one language to keep first.</string>
-    <string name="unwanted_all_libraries">All libraries</string>
     <string name="unwanted_progress">%1$d of %2$d titles checked</string>
     <string name="unwanted_stop">Stop</string>
     <string name="unwanted_looked_at">Files checked: %1$d. Nothing to remove: %2$d.</string>

@@ -110,6 +110,8 @@ class SpaceAndComingUpTest {
         assertEquals("French · DTS · VFF", run.files[0].tracks[0].track.label.english())
         assertEquals("Remove · Not a language you keep · 1.5 GB", run.files[0].tracks[0].said.english())
         assertEquals("The title's original language is not known.", run.files[1].detail.english())
+        c.startTrackDryRun("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", 25)
+        assertEquals("""{"ParentId":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Newest":25}""", (asked.last().body as io.ktor.http.content.TextContent).text)
         refuse = true
         try {
             c.previewUnwantedTracks("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0")

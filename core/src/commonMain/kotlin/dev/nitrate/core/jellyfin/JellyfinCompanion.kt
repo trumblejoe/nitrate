@@ -455,11 +455,17 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
     }
 
     suspend fun previewUnwantedTracks(itemId: String): List<dev.nitrate.core.admin.FilePlan> =
-        JellyfinJson.decodeFromString<List<dev.nitrate.core.admin.FilePlan>>(refusable { client.get("Nitrate", "UnwantedTracks", "Preview", itemId.replace("-", "")) }.bodyAsText()).map(::known)
+        JellyfinJson.decodeFromString<List<dev.nitrate.core.admin.FilePlan>>(refusable {
+            client.http.get(client.url("Nitrate", "UnwantedTracks", "Preview", itemId.replace("-", ""))) {
+                with(client) { auth() }
+                // A season's disk may have to spin up first.
+                timeout { requestTimeoutMillis = SPACE_WAIT_MS }
+            }
+        }.bodyAsText()).map(::known)
 
-    suspend fun startTrackDryRun(libraryId: String?): dev.nitrate.core.admin.TrackDryRun = known(
+    suspend fun startTrackDryRun(libraryId: String, newest: Int?): dev.nitrate.core.admin.TrackDryRun = known(
         JellyfinJson.decodeFromString<dev.nitrate.core.admin.TrackDryRun>(refusable {
-            client.http.post(client.url("Nitrate", "UnwantedTracks", "DryRun")) { json(TrackDryRunDto(libraryId?.replace("-", ""))) }
+            client.http.post(client.url("Nitrate", "UnwantedTracks", "DryRun")) { json(TrackDryRunDto(libraryId.replace("-", ""), newest)) }
         }.bodyAsText()),
     )
 
@@ -1131,7 +1137,7 @@ internal data class PlaybackStatsDto(
 }
 
 @Serializable
-internal data class TrackDryRunDto(val parentId: String? = null)
+internal data class TrackDryRunDto(val parentId: String, val newest: Int? = null)
 
 @Serializable
 internal data class SpaceTitleDto(val id: String, val name: String = "", val kind: String = "", val year: Int? = null, val bytes: Long = 0, val files: Int = 0, val addedAt: Long? = null, val watched: Boolean = false, val watchedAt: Long? = null, val deletable: Boolean = false)

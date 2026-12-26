@@ -100,6 +100,10 @@ public class UnwantedTracksTests
     }
 
     [Fact]
+    public void AKeptRunThatCannotBeReadIsForgotten() =>
+        Assert.Null(UnwantedTracks.ReadRun("""{"Running":false,"ParentId":null}"""));
+
+    [Fact]
     public void CountsAddUp()
     {
         var plan = TrackPlanner.Plan(English, "en", [Audio(1, "eng"), Audio(2, "fra") with { Bytes = 500 }, Subs(3, "fra")]);

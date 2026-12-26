@@ -40,6 +40,7 @@ import dev.nitrate.android.admin.UnwantedTracksModel
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.saidText
 import dev.nitrate.android.words.text
+import dev.nitrate.core.admin.DryRunReach
 import dev.nitrate.core.admin.FilePlan
 import dev.nitrate.core.admin.TrackDryRun
 import dev.nitrate.core.admin.TrackRules
@@ -49,7 +50,6 @@ import dev.nitrate.core.playback.languageName
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.companion_required
-import dev.nitrate.mobile.ui.res.unwanted_all_libraries
 import dev.nitrate.mobile.ui.res.unwanted_audio
 import dev.nitrate.mobile.ui.res.unwanted_choose_first
 import dev.nitrate.mobile.ui.res.unwanted_commentary
@@ -80,7 +80,7 @@ private val TRACK_LIBRARIES = setOf(CollectionKind.MOVIES, CollectionKind.TV_SHO
 
 /**
  * Settings → Tools → Unwanted tracks (admins, Companion feature `unwantedtracks`): which audio and
- * subtitle languages to keep, and a dry run over a library showing what would be removed and which
+ * subtitle languages to keep, and a dry run over part or all of one library showing what would be removed and which
  * files would wait or be left alone. No file is changed.
  */
 @Composable
@@ -94,7 +94,9 @@ fun UnwantedTracksScreen(actions: AppActions) {
     val libraries by produceState(emptyList<MediaItem>()) {
         value = runCatching { actions.server.views() }.getOrDefault(emptyList()).filter { it.collection in TRACK_LIBRARIES }
     }
-    var library by remember { mutableStateOf<String?>(null) }
+    var chosen by remember { mutableStateOf<String?>(null) }
+    val library = chosen ?: libraries.firstOrNull()?.id
+    var reach by remember { mutableStateOf(DryRunReach.FEW) }
     var choosing by remember { mutableStateOf<Boolean?>(null) }
     var opened by remember { mutableStateOf<FilePlan?>(null) }
     LaunchedEffect(available) { if (available) model.open() }
@@ -129,10 +131,12 @@ fun UnwantedTracksScreen(actions: AppActions) {
                     OutlinedButton(onClick = model::stop) { Text(stringResource(Res.string.unwanted_stop)) }
                 } else {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(library == null, { library = null }, label = { Text(stringResource(Res.string.unwanted_all_libraries)) })
-                        libraries.forEach { l -> FilterChip(library == l.id, { library = l.id }, label = { Text(l.name) }) }
+                        libraries.forEach { l -> FilterChip(library == l.id, { chosen = l.id }, label = { Text(l.name) }) }
                     }
-                    Button(onClick = { model.start(library) }, enabled = !rules.empty && !state.busy) { Text(stringResource(Res.string.unwanted_dry_run)) }
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        DryRunReach.entries.forEach { r -> FilterChip(reach == r, { reach = r }, label = { Text(r.label.text()) }) }
+                    }
+                    Button(onClick = { library?.let { model.start(it, reach) } }, enabled = library != null && !rules.empty && !state.busy) { Text(stringResource(Res.string.unwanted_dry_run)) }
                 }
             }
         }
@@ -218,7 +222,20 @@ private fun FileTracks(f: FilePlan) {
     }
 }
 
-/** A film's or an episode's More → Preview unwanted tracks: what the saved rules would remove from it. No file is changed. */
+/** One file's tracks, or several files (a season, versions) each opening its tracks. */
+@Composable
+private fun FileList(files: List<FilePlan>) {
+    var open by remember { mutableStateOf<Int?>(null) }
+    if (files.size == 1) FileTracks(files.single())
+    else files.forEachIndexed { i, f ->
+        Column(Modifier.fillMaxWidth().pressable({ open = if (open == i) null else i }).padding(vertical = 6.dp)) {
+            Text(f.title.text(), style = MaterialTheme.typography.titleSmall)
+            if (open == i) FileTracks(f) else Text(f.detail.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** A film's, an episode's or a season's More → Preview unwanted tracks: what the saved rules would remove from it. No file is changed. */
 @Composable
 fun UnwantedTracksPreview(actions: AppActions, item: MediaItem, onDismiss: () -> Unit) {
     var files by remember { mutableStateOf<List<FilePlan>?>(null) }
@@ -236,7 +253,7 @@ fun UnwantedTracksPreview(actions: AppActions, item: MediaItem, onDismiss: () ->
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (files == null && error == null) CircularProgressIndicator()
-                files.orEmpty().forEach { FileTracks(it) }
+                FileList(files.orEmpty())
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },

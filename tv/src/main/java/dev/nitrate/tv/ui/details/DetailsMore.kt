@@ -176,7 +176,7 @@ internal fun MorePanel(
                 if (video && item.kind != ItemKind.SERIES && container?.account?.value?.isAdmin == true && dev.nitrate.core.diagnostics.TrackFixes.FEATURE in features && !easyMode) {
                     add(MoreChoice(dev.nitrate.core.details.MoreEntry.MAKE_TRACKS, Icons.Filled.Build, makeTrackLabel, null, { open = "maketrack" }))
                 }
-                if ((item.kind == ItemKind.MOVIE || item.kind == ItemKind.EPISODE) && container?.account?.value?.isAdmin == true && dev.nitrate.core.admin.TrackDryRun.FEATURE in features && !easyMode) {
+                if ((item.kind == ItemKind.MOVIE || item.kind == ItemKind.EPISODE || item.kind == ItemKind.SEASON) && container?.account?.value?.isAdmin == true && dev.nitrate.core.admin.TrackDryRun.FEATURE in features && !easyMode) {
                     add(MoreChoice(dev.nitrate.core.details.MoreEntry.UNWANTED_TRACKS, Icons.Filled.Search, stringResource(R.string.unwanted_preview_entry), null, { open = "unwanted" }))
                 }
                 // The same for every episode of a show or season, made on the server.

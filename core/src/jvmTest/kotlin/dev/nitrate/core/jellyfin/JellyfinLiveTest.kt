@@ -1535,11 +1535,11 @@ class JellyfinLiveTest {
         try {
             client.saveTrackRules(dev.nitrate.core.admin.TrackRules(audio = listOf("en"), subtitles = listOf("eng"), keepOriginal = false))
             assertEquals(listOf("eng"), client.trackRules().audio)
-            client.startTrackDryRun(null)
+            client.startTrackDryRun(client.views().first { it.collection == dev.nitrate.core.model.CollectionKind.MOVIES }.id, 3)
             var run = client.trackDryRun(limit = 0)!!
             repeat(60) { if (run.running) { kotlinx.coroutines.delay(1_000); run = client.trackDryRun()!! } }
             println("Unwanted tracks: ${run.done} of ${run.total}, ${run.counts}: " + run.files.map { "${it.title.english()}: ${it.detail.english()}" })
-            assertTrue("Finished", !run.running && !run.stopped && run.total > 0 && run.done == run.total)
+            assertTrue("Finished", !run.running && !run.stopped && run.total == 3 && run.done == 3)
             assertEquals("Every file could be read: ${run.files}", 0, run.counts.failed)
             val film = client.search("a").movies.firstOrNull()
             if (film != null) assertTrue(client.previewUnwantedTracks(film.id).single().let { it.itemId == film.id && it.tracks.isNotEmpty() })

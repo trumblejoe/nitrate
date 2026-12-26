@@ -929,9 +929,9 @@ class FakeServer : MediaServer {
             dev.nitrate.core.admin.FilePlan("m3", "Gate Weave", 2024, state = "unsure", note = dev.nitrate.core.companion.SaidDto("unwanted_original_unknown"), tracks = tracks.map { if (it.remove) it.copy(remove = false, why = "unsure") else it }),
         )
     }
-    override suspend fun previewUnwantedTracks(itemId: String) = unwantedPlans().take(1).map { it.copy(itemId = itemId) }
-    override suspend fun startTrackDryRun(libraryId: String?): dev.nitrate.core.admin.TrackDryRun {
-        val run = dev.nitrate.core.admin.TrackDryRun(parentId = libraryId, startedAt = 1, total = 40, done = 40, counts = dev.nitrate.core.admin.DryRunCounts(1, 37, 1, 1, 0, 4, 960_000_000, 2), files = unwantedPlans())
+    override suspend fun previewUnwantedTracks(itemId: String) = if (itemId.startsWith("season")) unwantedPlans().filter { it.season != null }.flatMap { p -> (1..3).map { p.copy(itemId = "e$it", episode = it) } } else unwantedPlans().take(1).map { it.copy(itemId = itemId) }
+    override suspend fun startTrackDryRun(libraryId: String, newest: Int?): dev.nitrate.core.admin.TrackDryRun {
+        val run = dev.nitrate.core.admin.TrackDryRun(parentId = libraryId, newest = newest, startedAt = 1, total = 40, done = 40, counts = dev.nitrate.core.admin.DryRunCounts(1, 37, 1, 1, 0, 4, 960_000_000, 2), files = unwantedPlans())
         unwantedRun = run
         return run.copy(running = true, done = 12, files = emptyList())
     }

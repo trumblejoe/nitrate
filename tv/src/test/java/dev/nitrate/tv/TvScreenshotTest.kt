@@ -3093,15 +3093,20 @@ class TvScreenshotTest {
             check(focusedHasText("English")) { "the first language has focus; focused: ${focusedNodes()}" }
             press("ok", "up", "ok")
             check(fake.unwantedRules.audio == listOf("eng")) { "saved: ${fake.unwantedRules}" }
-            press("down", "down", "down", "down", "down", "down")
+            press("down", "down", "down", "down", "down", "down", "down")
             check(focusedHasText("Dry run")) { "the button; focused: ${focusedNodes()}" }
             press("ok")
             settle(3_000)
             check(focusedHasText("Dry run")) { "the button keeps focus; focused: ${focusedNodes()}" }
+            check(fake.unwantedRun?.newest == 25 && fake.unwantedRun?.parentId != null) { "one library's newest: ${fake.unwantedRun}" }
             press("down", "down", "ok")
             check(shows("Remove · Not a language you keep · 480.0 MB") || shows("Not a language you keep")) { "each track says why; focused: ${focusedNodes()}" }
             press("ok")
         }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
+    }
+
+    @Test fun unwantedTracksSeason() = shoot("tv-unwanted-season", act = { press("down", "ok") }) { c ->
+        dev.nitrate.tv.ui.settings.UnwantedTracksPreview(c, dev.nitrate.core.model.MediaItem("season-1", "Season 2", dev.nitrate.core.model.ItemKind.SEASON)) {}
     }
 
     @Test fun unwantedTracksPreview() = shoot("tv-unwanted-preview") { c ->

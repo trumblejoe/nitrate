@@ -175,12 +175,21 @@ data class DryRunCounts(
     ).joined(words("words_space"))
 }
 
+/** How much of a library a dry run checks: its latest titles, or all of it. */
+enum class DryRunReach(val newest: Int?, val label: Words) {
+    FEW(25, words("unwanted_reach_newest", 25)),
+    MORE(100, words("unwanted_reach_newest", 100)),
+    ALL(null, words("unwanted_reach_all")),
+}
+
 /** A dry run, going or finished, with the page of its [files] asked for. */
 @Serializable
 data class TrackDryRun(
     val running: Boolean = false,
     val stopped: Boolean = false,
+    /** The library checked, and how many of its latest titles (null: all). */
     val parentId: String? = null,
+    val newest: Int? = null,
     val rulesChanged: Boolean = false,
     val startedAt: Long = 0,
     val total: Int = 0,

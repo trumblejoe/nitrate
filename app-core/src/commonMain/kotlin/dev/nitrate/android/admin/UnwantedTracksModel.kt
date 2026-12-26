@@ -1,6 +1,7 @@
 package dev.nitrate.android.admin
 
 import dev.nitrate.core.MediaServer
+import dev.nitrate.core.admin.DryRunReach
 import dev.nitrate.core.admin.PlanState
 import dev.nitrate.core.admin.TrackDryRun
 import dev.nitrate.core.admin.TrackRules
@@ -64,10 +65,10 @@ class UnwantedTracksModel(private val server: MediaServer, private val scope: Co
         }
     }
 
-    /** Starts a dry run over [libraryId] (null: every library) with the rules as they are now. */
-    fun start(libraryId: String?) = ask {
+    /** Starts a dry run over [reach] of library [libraryId] with the rules as they are now. */
+    fun start(libraryId: String, reach: DryRunReach) = ask {
         saving?.join()
-        val run = server.startTrackDryRun(libraryId)
+        val run = server.startTrackDryRun(libraryId, reach.newest)
         state.update { it.copy(run = run) }
         watch()
     }

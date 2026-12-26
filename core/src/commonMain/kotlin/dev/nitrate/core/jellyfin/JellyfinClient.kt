@@ -2415,7 +2415,7 @@ class JellyfinClient(
 
     override suspend fun previewUnwantedTracks(itemId: String) = companionApi.previewUnwantedTracks(itemId)
 
-    override suspend fun startTrackDryRun(libraryId: String?) = companionApi.startTrackDryRun(libraryId)
+    override suspend fun startTrackDryRun(libraryId: String, newest: Int?) = companionApi.startTrackDryRun(libraryId, newest)
 
     override suspend fun trackDryRun(state: dev.nitrate.core.admin.PlanState?, start: Int, limit: Int) = companionApi.trackDryRun(state, start, limit)
 

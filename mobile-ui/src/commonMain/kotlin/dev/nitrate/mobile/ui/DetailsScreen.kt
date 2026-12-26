@@ -1135,7 +1135,7 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
             if (video && item.kind != ItemKind.SERIES && container.account.value?.isAdmin == true && container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) && !prefs.easyMode) {
                 add(dev.nitrate.core.details.MoreEntry.MAKE_TRACKS to SheetChoice(Icons.Default.Build, stringResource(Res.string.make_track_entry)) { open = "maketrack" })
             }
-            if ((item.kind == ItemKind.MOVIE || item.kind == ItemKind.EPISODE) && container.account.value?.isAdmin == true && container.companionOffers(dev.nitrate.core.admin.TrackDryRun.FEATURE) && !prefs.easyMode) {
+            if ((item.kind == ItemKind.MOVIE || item.kind == ItemKind.EPISODE || item.kind == ItemKind.SEASON) && container.account.value?.isAdmin == true && container.companionOffers(dev.nitrate.core.admin.TrackDryRun.FEATURE) && !prefs.easyMode) {
                 add(dev.nitrate.core.details.MoreEntry.UNWANTED_TRACKS to SheetChoice(Icons.Default.Search, stringResource(Res.string.unwanted_preview_entry)) { open = "unwanted" })
             }
             // The same for every episode of a show or season, made on the server.
