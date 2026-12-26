@@ -82,9 +82,9 @@ object RowChanges {
     /** What's kept with a custom row: the counters it was loaded under and what it is. */
     fun stampOf(source: dev.nitrate.core.pages.RowSource, token: String) = "$token#$source"
 
-    /** The rows of [rows] that can be kept as they are, given [changed]. */
-    fun keepable(rows: List<MediaRow>, changed: Set<ChangeArea>): List<MediaRow> =
-        rows.filter { r -> dependsOn(r.key)?.let { it.none(changed::contains) } == true }
+    /** The rows of [rows] that can be kept as they are at [nowMs], given [changed]. */
+    fun keepable(rows: List<MediaRow>, changed: Set<ChangeArea>, nowMs: Long): List<MediaRow> =
+        rows.filter { r -> r.keepUntilMs?.let { nowMs < it } != false && dependsOn(r.key)?.let { it.none(changed::contains) } == true }
 
     /**
      * The page: [fresh] rows and the [kept] ones together, in [before]'s order (the order the page

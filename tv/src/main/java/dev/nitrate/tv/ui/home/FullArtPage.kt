@@ -182,7 +182,7 @@ fun FullArtPage(
                         }
                         true
                     }
-                    Key.MediaPlay, Key.MediaPlayPause -> { if (!down && together?.select(item) != true) onPlay(item); true }
+                    Key.MediaPlay, Key.MediaPlayPause -> { if (!down && together?.select(item) != true) { if (item.playsNow && item.kind != dev.nitrate.core.model.ItemKind.OTHER) onPlay(item) else open(item) }; true }
                     else -> false
                 }
             }

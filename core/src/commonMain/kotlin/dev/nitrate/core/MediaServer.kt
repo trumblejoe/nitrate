@@ -380,6 +380,11 @@ interface MediaServer {
     /** The episodes airing on [from] (days since 1 January 1970; null: today) and in the [days] - 1 days after it, as far as the server knows of them, and whether the user follows each show. */
     suspend fun comingUp(days: Int, from: Long? = null): List<dev.nitrate.core.comingup.UpcomingEpisode> = emptyList()
 
+    /** What comes round in the days after today, that many of them, on the broadcast schedules the user is up to date with (each title with its day), for the Coming up row: set by the app, which keeps the schedules. */
+    var comingRound: suspend (days: Int) -> List<Pair<Long, MediaItem>>
+        get() = { emptyList() }
+        set(_) {}
+
     /**
      * Who is in each of a show's episodes (episode id → its people), for "Cast so far" with spoilers
      * hidden. One request, asked only then.

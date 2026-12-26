@@ -199,6 +199,10 @@ data class MediaRow(
     val more: RowMore? = null,
     /** Started titles and next episodes together (`ContinueAndNext`), wherever the row is shown. */
     val mixesNext: Boolean = false,
+    /** What's coming up (`ComingUp.row`), wherever the row is shown: the way to the whole calendar goes with it. */
+    val comingUp: Boolean = false,
+    /** Its cards say days ("Due tonight"): never kept past this moment (epoch ms), when the user's day turns. */
+    val keepUntilMs: Long? = null,
 )
 
 /**

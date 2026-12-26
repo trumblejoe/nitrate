@@ -115,7 +115,12 @@ data class MediaItem(
      * opening it opens that playlist's page at this entry. False everywhere else.
      */
     val playlistCard: Boolean = false,
+    /** Not from the server: on the card of a playlist followed on its broadcast schedule, where the user is with it. Null everywhere else. */
+    val onSchedule: ScheduleNote? = null,
 ) {
+    /** Whether Play has something to start here now: not an episode the library is missing, nor a title whose day on its schedule hasn't come (its card opens instead). */
+    val playsNow: Boolean get() = !isMissing && onSchedule?.waiting != true
+
     val isEpisode get() = kind == ItemKind.EPISODE
     /** How many episodes its file holds: 2 for a double (S01E01-E02), else 1. Every count of episodes goes by this. */
     val episodeCount: Int get() {
@@ -301,3 +306,7 @@ data class AudioFacts(
     val language: String? = null,
     val isDefault: Boolean = false,
 )
+
+/** A broadcast schedule's word on a playlist's card: [line] ("Due tonight", "Next: Tue 12 Oct"); [waiting]: nothing is due until then. */
+@kotlinx.serialization.Serializable
+data class ScheduleNote(val line: dev.nitrate.core.words.Words, val waiting: Boolean = false)

@@ -148,6 +148,8 @@ class JellyfinClient(
     /** The device's time zone, ms east of UTC (set by the app): which day is today, for what's coming up. */
     var utcOffsetMs: () -> Long = { 0L }
 
+    override var comingRound: suspend (days: Int) -> List<Pair<Long, MediaItem>> = { emptyList() }
+
     /** Titles per row (`MediaServer.rowLimit`): every row request reads it as it's made. */
     @kotlin.concurrent.Volatile
     override var rowLimit: Int = dev.nitrate.core.rows.RowTitles.DEFAULT
@@ -1598,9 +1600,14 @@ class JellyfinClient(
         return episodes.map { dev.nitrate.core.comingup.UpcomingEpisode(it, it.seriesId in followed) }
     }
 
-    /** What's coming up this week in the shows the user follows, as Home's row and as a page's own. */
-    internal suspend fun comingUpRow(key: String): MediaRow? =
-        dev.nitrate.core.comingup.ComingUp.row(comingUp(dev.nitrate.core.comingup.ComingUp.ROW_DAYS), key, WIDE_DEFAULT, rowLimit)
+    /** What's coming up this week in the shows and broadcast schedules the user follows, as Home's row and as a page's own. */
+    internal suspend fun comingUpRow(key: String): MediaRow? = coroutineScope {
+        val days = dev.nitrate.core.comingup.ComingUp.ROW_DAYS
+        val rounds = async {
+            try { comingRound(days) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
+        }
+        dev.nitrate.core.comingup.ComingUp.row(comingUp(days), key, WIDE_DEFAULT, rowLimit, rounds.await())
+    }
 
     override suspend fun episodePeople(seriesId: String): Map<String, List<dev.nitrate.core.model.Person>> =
         get("Shows", seriesId, "Episodes", query = mapOf("fields" to "People", "enableImages" to false, "enableUserData" to false))

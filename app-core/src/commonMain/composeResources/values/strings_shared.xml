@@ -207,6 +207,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_party_next_off">The next Group Watch Session is off</string>
     <string name="partners_party_tonight_at">Tonight's Group Watch Session: %1$s</string>
     <string name="partners_party_next_at">Next Group Watch Session: %1$s, %2$s</string>
+    <string name="partners_party_card_today">Session today %1$s</string>
+    <string name="partners_party_card_tonight">Session tonight %1$s</string>
+    <string name="partners_party_card_tomorrow">Session tomorrow %1$s</string>
+    <string name="partners_party_card_day">Session %1$s %2$s</string>
     <string name="partners_party_ask_skip">%1$s asks to skip tonight's Group Watch Session</string>
     <string name="partners_party_your_group">your group</string>
     <string name="partners_party_someone">Someone</string>
@@ -5136,6 +5140,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- Coming up (core comingup/ComingUp): the calendar page and Home's row -->
     <string name="coming_row_title">Coming up this week</string>
     <string name="approw_coming_up_what">The next episodes to air of the shows you follow</string>
+    <string name="coming_calendar_name">Full calendar</string>
+    <string name="coming_calendar_about">Everything coming up, day by day or by month.</string>
     <string name="coming_today">Today</string>
     <string name="coming_tomorrow">Tomorrow</string>
     <string name="coming_episode">S%1$d:E%2$d</string>

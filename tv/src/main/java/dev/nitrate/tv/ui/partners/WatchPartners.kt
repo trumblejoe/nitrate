@@ -149,6 +149,8 @@ fun spoilerSafe(item: MediaItem): MediaItem = spoilerSafe(listOf(item)).first()
 /** Rows as screens show them: each row's titles spoiler-safe. */
 @Composable
 fun spoilerSafeRows(rows: List<dev.nitrate.core.rows.MediaRow>): List<dev.nitrate.core.rows.MediaRow> {
+    // What's coming up ends with the way to the whole calendar.
+    @Suppress("NAME_SHADOWING") val rows = androidx.compose.runtime.remember(rows) { rows.map(dev.nitrate.core.comingup.ComingUp::withCalendar) }
     val all = spoilerSafe(rows.flatMap { it.items })
     return androidx.compose.runtime.remember(rows, all) {
         var at = 0

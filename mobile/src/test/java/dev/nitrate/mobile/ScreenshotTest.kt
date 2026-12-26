@@ -589,6 +589,23 @@ class ScreenshotTest {
         compose.onNodeWithText("Harbour Lights").assertExists()
     }
 
+    /** Home's coming up row: a broadcast schedule's next title says when it is, and the whole calendar is beside the heading. */
+    @Test fun comingUpOnHome() {
+        shoot("phone-coming-up-home") { a ->
+            val soon = dev.nitrate.core.model.MediaItem("e4", "Episode 4", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4,
+                playlistId = "reel-all~broadcast", playlistCard = true,
+                onSchedule = dev.nitrate.core.model.ScheduleNote(dev.nitrate.core.words.words("broadcast_next", dev.nitrate.core.words.DayDate(System.currentTimeMillis() / 86_400_000L + 3, short = true)), waiting = true))
+            val due = soon.copy(id = "e2", indexNumber = 2, onSchedule = dev.nitrate.core.model.ScheduleNote(dev.nitrate.core.words.words("broadcast_due_tonight")))
+            androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(28.dp)) {
+                dev.nitrate.mobile.ui.CinematicRow(dev.nitrate.core.rows.MediaRow("home/continue_playlists", dev.nitrate.core.words.words("row_continue_playlists"), listOf(due, soon), dev.nitrate.core.rows.RowDisplay()), dev.nitrate.core.rows.RowDisplay(), a)
+                dev.nitrate.mobile.ui.CinematicRow(dev.nitrate.core.rows.MediaRow(dev.nitrate.core.comingup.ComingUp.ROW_KEY, dev.nitrate.core.comingup.ComingUp.TITLE, listOf(soon), dev.nitrate.core.rows.RowDisplay(), comingUp = true),
+                    dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, showTitles = true), a)
+            }
+        }
+        compose.onNodeWithText("Due tonight").assertExists()
+        compose.onNodeWithText("Full calendar").assertExists()
+    }
+
     /** Free up space: what could go, biggest first. */
     @Test fun freeSpace() = shoot("phone-free-space", setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.SpaceOverview.FEATURE

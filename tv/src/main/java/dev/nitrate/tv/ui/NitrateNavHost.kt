@@ -1159,6 +1159,7 @@ fun NavController.openItem(item: MediaItem, group: String? = item.watchGroupId) 
     val seriesId = item.seriesId
     val playlistId = item.playlistId
     when {
+        dev.nitrate.core.comingup.ComingUp.isCalendar(item) -> navigate(ComingUpRoute)
         // A "Continue your playlists" card: its playlist, at this entry.
         item.playlistCard && playlistId != null -> navigate(PlaylistRoute(playlistId, group = group, at = item.id))
         item.kind == ItemKind.SEASON && seriesId != null ->

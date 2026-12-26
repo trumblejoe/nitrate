@@ -103,6 +103,24 @@ data class WatchParty(
     /** "8:00", "8:15" (the group's time, as set). */
     val clock: Words get() = clockAt(startsAtMs, offsetMinutes)
 
+    /**
+     * When it is, for the group's card on Home: "Session tonight 8:15 PM", "Session Thursday 8:00 PM"; null
+     * when it's off, the user can't make it, it's over, or it's a week away or more.
+     */
+    fun cardLine(nowMs: Long): Words? {
+        if (!going || nowMs >= startsAtMs + GRACE_MS) return null
+        val offsetMs = offsetMinutes * 60_000L
+        val days = (startsAtMs + offsetMs).floorDiv(PartyTime.DAY_MS) - (nowMs + offsetMs).floorDiv(PartyTime.DAY_MS)
+        val evening = (startsAtMs + offsetMs).mod(PartyTime.DAY_MS) >= EVENING_MS
+        return when {
+            days >= 7 -> null
+            days >= 2 -> words("partners_party_card_day", dayOf(startsAtMs, offsetMinutes), clock)
+            days == 1L -> words("partners_party_card_tomorrow", clock)
+            evening -> words("partners_party_card_tonight", clock)
+            else -> words("partners_party_card_today", clock)
+        }
+    }
+
     /** When this party's reminder is due: 15 minutes before it starts. */
     val reminderAtMs: Long get() = startsAtMs - LEAD_MS
 
@@ -134,6 +152,9 @@ data class WatchParty(
         const val LEAD_MS = 15 * 60_000L
         const val JOIN_EARLY_MS = 60 * 60_000L
         const val GRACE_MS = 3 * 3_600_000L
+
+        /** From 5 PM on it's "tonight". */
+        const val EVENING_MS = 17 * 3_600_000L
 
         /** "8:00 PM" at [ms] in a zone [offsetMinutes] from UTC. */
         fun clockAt(ms: Long, offsetMinutes: Int): Words {
