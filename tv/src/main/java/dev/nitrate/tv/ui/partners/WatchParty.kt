@@ -197,7 +197,7 @@ fun SessionJoinPrompt(container: AppContainer, inPlayer: Boolean, easy: Boolean)
     var problem by remember { mutableStateOf<String?>(null) }
     val s = asking ?: return
     // Over the player too, taking focus: it plays on meanwhile; Join closes it (its place kept) for the session's part.
-    val prompt = dev.nitrate.core.partners.SessionPrompt.of(s, container.groupSessions.serverNow(), easy) ?: return
+    val prompt = dev.nitrate.core.partners.SessionPrompt.of(s, container.groupSessions.serverNow(), easy, onMyOwn = container.groupSessions.offersOwnWay) ?: return
     SessionJoinDialog(prompt, problem, onDismiss = { container.groupSessions.dismiss() }) { c ->
         scope.launch { problem = container.groupSessions.choose(s, c) }
     }

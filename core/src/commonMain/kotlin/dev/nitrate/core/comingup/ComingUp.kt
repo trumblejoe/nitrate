@@ -3,6 +3,8 @@ package dev.nitrate.core.comingup
 import dev.nitrate.core.effects.Day
 import dev.nitrate.core.model.AirDates
 import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.partners.GroupIds
+import dev.nitrate.core.partners.GroupWatchSession
 import dev.nitrate.core.partners.PartyTime
 import dev.nitrate.core.partners.WatchGroup
 import dev.nitrate.core.partners.WatchParty
@@ -58,8 +60,10 @@ data class EpisodesAiring(
     val here: Boolean get() = episodes.none { it.isMissing }
 }
 
-/** A watch group's Group Watch Session, at the group's own time. */
-data class SessionPlanned(override val day: Long, val groupId: String, val group: Words, val startsAtMs: Long, val clock: Words, val part: String?, val going: Boolean) : ComingUpEntry {
+/** A watch group's Group Watch Session, at the group's own time; [live]: it's going on now (planned or not, so without a time). */
+data class SessionPlanned(
+    override val day: Long, val groupId: String, val group: Words, val startsAtMs: Long, val clock: Words, val part: String?, val going: Boolean, val live: Boolean = false,
+) : ComingUpEntry {
     override val key get() = "session/$groupId/$startsAtMs"
 }
 
@@ -107,8 +111,8 @@ data class ComingUpWeek(val days: List<ComingUpDay>, val failed: Boolean = false
     /** How many things are on [today] (a Group Watch Session the user isn't going to doesn't count). */
     fun countOn(today: Long): Int = days.firstOrNull { it.day == today }?.entries.orEmpty().count { it !is SessionPlanned || it.going }
 
-    /** "2 today", for the stop's own line; null with nothing on. */
-    fun todayWords(today: Long): Words? = countOn(today).takeIf { it > 0 }?.let { words("coming_week_today", it) }
+    /** "2 today", or "Live now" while a watch group's session is going on, for the stop's own line; null with nothing on. */
+    fun todayWords(today: Long): Words? = if (days.any { d -> d.day == today && d.entries.any { it is SessionPlanned && it.live } }) words("partners_live_now") else countOn(today).takeIf { it > 0 }?.let { words("coming_week_today", it) }
 
     /** What stands in for the days when none are shown. */
     val emptyWords: Words get() = if (failed) FAILED else EMPTY
@@ -165,6 +169,22 @@ object ComingUp {
         val entries = groups.flatMap { sessions(it, nowMs, window) + opens(it, nowMs, window) }.sortedBy(::at) +
             schedules.flatMap { comingRound(it, window) } + airing(upcoming.filter { everyShow || it.followed }, window)
         return entries.groupBy { it.day }.entries.sortedBy { it.key }.map { (day, of) -> ComingUpDay(day, of.sortedBy { e -> e.time?.let { it.hour * 60 + it.minute } ?: Int.MAX_VALUE }) }
+    }
+
+    /**
+     * [days] with the Group Watch Sessions going on now ([live], of [groups]) first [today], each in
+     * place of the one its group had planned for today. Kept apart from [days]: they come and go while
+     * the rest stays as read.
+     */
+    fun withLive(days: List<ComingUpDay>, live: List<GroupWatchSession>, groups: List<WatchGroup>, today: Long): List<ComingUpDay> {
+        val on = live.filter { it.live }.mapNotNull { s ->
+            val group = groups.firstOrNull { GroupIds.same(it.id, s.groupId) } ?: return@mapNotNull null
+            SessionPlanned(today, group.id, WithChip.nameOf(group), 0, Words.NONE, s.partLabel, going = true, live = true)
+        }.distinctBy { it.groupId }
+        if (on.isEmpty()) return days
+        val planned = days.firstOrNull { it.day == today }?.entries.orEmpty()
+        val replaced = on.mapNotNull { l -> planned.firstOrNull { it is SessionPlanned && it.groupId == l.groupId } }.toSet()
+        return (days.filter { it.day != today } + ComingUpDay(today, on + planned.filterNot { it in replaced })).sortedBy { it.day }
     }
 
     /** [groups] with only the titles in [shown] (what this device may show: its lock on grown-up titles), groups left with none dropped. */
@@ -291,7 +311,7 @@ private val ComingUpEntry.time: Clock? get() = when (this) {
 /** What an entry says under its name: "9:00 PM · S1:E4", "S3:E1–E8 · In your library"; [name]: a single episode's, as safe to show. */
 fun ComingUpEntry.detail(name: String? = null): Words = when (this) {
     is EpisodesAiring -> listOfNotNull(airs?.let { Words("", listOf(it)) }, numbers, name?.takeIf { it.isNotBlank() && single != null }?.let(Words::plain), words("coming_here").takeIf { here }).joined()
-    is SessionPlanned -> listOfNotNull(words("coming_session"), clock, part?.let(Words::plain), words("coming_not_going").takeIf { !going }).joined()
+    is SessionPlanned -> listOfNotNull(words("partners_live_now").takeIf { live }, words("coming_session"), clock.takeIf { !live }, part?.let(Words::plain), words("coming_not_going").takeIf { !going }).joined()
     is PartOpens -> listOf(words("coming_opens", titleName), clock).joined()
     is TitlesComeRound -> listOfNotNull(Words.plain(titleName), group?.let { words("coming_group", it) }).joined()
 }

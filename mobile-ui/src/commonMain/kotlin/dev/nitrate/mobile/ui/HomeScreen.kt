@@ -337,7 +337,7 @@ private fun HomeHero(titles: List<Pair<MediaItem, MediaRow>>, rowActions: AppAct
                     }
                     if (words[page].line.isNotEmpty()) Text(words[page].line, color = Color.White.copy(alpha = 0.88f), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     // Only the title in front takes focus: a focused page beside it would pull the pager along.
-                    TitleButtons(words[page], page == pager.currentPage, onPlay = { actions.playOrOpen(item) }, onDetails = { actions.open(item, sharedKey) })
+                    TitleButtons(words[page], page == pager.currentPage, onPlay = { actions.playOrOpen(item) }, onDetails = { actions.open(item, sharedKey, details = true) })
                 }
             }
         }
@@ -635,7 +635,7 @@ private fun FullShowcasePage(item: MediaItem, sharedKey: String, display: RowDis
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
                 if (item.playsNow) PillButton(if (item.kind == ItemKind.SERIES) stringResource(Res.string.home_screen_watch) else if (item.user.positionMs > 0) stringResource(Res.string.home_screen_resume) else stringResource(Res.string.home_screen_play), Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) })
-                PillButton(stringResource(Res.string.home_screen_details), null, primary = false, onClick = { actions.open(item, sharedKey) })
+                PillButton(stringResource(Res.string.home_screen_details), null, primary = false, onClick = { actions.open(item, sharedKey, details = true) })
             }
         }
     }

@@ -96,7 +96,8 @@ fun ComingUpScreen(actions: AppActions) {
     var ahead by rememberSaveable { mutableStateOf<Int?>(null) }
     val thisDay = ComingUp.today(nowMs(), container.platform.utcOffsetMs())
     val month = ahead?.let { ComingUpMonth.of(thisDay).plus(it) }
-    val answer by produceState<Result<ComingUpPage>?>(null, partners, tries, month) {
+    // Read again when a group changes, not as its sessions come and go (those are added below).
+    val answer by produceState<Result<ComingUpPage>?>(null, partners?.copy(live = emptyList()), tries, month) {
         // Another month: never the last one's days under it.
         if (value?.isFailure == true || month != null) value = null
         // Asked again meanwhile (a group changed): that one answers, and this one's end is no error.
@@ -108,7 +109,10 @@ fun ComingUpScreen(actions: AppActions) {
     // The four weeks from today, or a month (what's left of it, when it's this one).
     val from = month?.let { maxOf(it.firstDay, today) } ?: today
     val span = month?.let { (it.firstDay + it.length - from).toInt() } ?: ComingUp.DAYS
-    val days = remember(page, everyShow, from) { page?.let { ComingUp.days(it.upcoming, it.groups, now, from, everyShow, span, it.schedules) }.orEmpty() }
+    val live = partners?.live.orEmpty()
+    val days = remember(page, everyShow, from, live) {
+        page?.let { p -> ComingUp.days(p.upcoming, p.groups, now, from, everyShow, span, p.schedules).let { if (from == today) ComingUp.withLive(it, live, p.groups, today) else it } }.orEmpty()
+    }
 
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()

@@ -211,6 +211,19 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_party_card_tonight">Session tonight %1$s</string>
     <string name="partners_party_card_tomorrow">Session tomorrow %1$s</string>
     <string name="partners_party_card_day">Session %1$s %2$s</string>
+    <string name="partners_party_card_past">Session was set for %1$s</string>
+    <string name="partners_live_now">Live now</string>
+    <string name="partners_live_starting">Starting</string>
+    <plurals name="partners_live_watching">
+        <item quantity="one">%1$s is watching</item>
+        <item quantity="other">%1$s are watching</item>
+    </plurals>
+    <plurals name="partners_live_waiting">
+        <item quantity="one">%1$s is waiting for you</item>
+        <item quantity="other">%1$s are waiting for you</item>
+    </plurals>
+    <string name="partners_live_you">You are in it</string>
+    <string name="partners_session_on_my_own">Watch on my own</string>
     <string name="partners_party_ask_skip">%1$s asks to skip tonight's Group Watch Session</string>
     <string name="partners_party_your_group">your group</string>
     <string name="partners_party_someone">Someone</string>

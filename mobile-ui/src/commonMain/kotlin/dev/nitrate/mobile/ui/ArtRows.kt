@@ -156,7 +156,7 @@ fun FilmStripRow(row: MediaRow, actions: AppActions) {
                 LocalCardLine.current(item)?.let { Text(it.text(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
                     if (item.playsNow) PillButton(playLabel(item), Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) })
-                    PillButton(stringResource(Res.string.art_rows_details), Icons.Default.Info, primary = false, onClick = { actions.open(item, "${row.key}-${item.id}") })
+                    PillButton(stringResource(Res.string.art_rows_details), Icons.Default.Info, primary = false, onClick = { actions.open(item, "${row.key}-${item.id}", details = true) })
                 }
             }
         }

@@ -205,4 +205,22 @@ class ComingUpTest {
         assertEquals(1, more)
         assertEquals(0, week.from(11).second)
     }
+
+    /** A session going on now heads today, in place of the one planned, and the stop says so; other days are as they were. */
+    @Test fun aLiveSessionHeadsToday() {
+        val group = WatchGroup("g", "s", "Reel", listOf(UserRef("u", "Will")), 0)
+        fun planned(day: Long, id: String) = SessionPlanned(day, id, dev.nitrate.core.words.Words.plain(id), day * 86_400_000L, dev.nitrate.core.words.Words.plain("8:00 PM"), null, going = true)
+        val live = dev.nitrate.core.partners.GroupWatchSession("s1", "g", "e4", "S1:E4", "Reel", "Will", false, dev.nitrate.core.partners.GroupWatchSession.PLAYING, 0, 0, 0, false, 0, emptyList(), false, 0)
+        val days = listOf(ComingUpDay(11, listOf(planned(11, "other"), planned(11, "g"))), ComingUpDay(12, listOf(planned(12, "g"))))
+        val now = ComingUp.withLive(days, listOf(live), listOf(group), 11)
+        assertEquals(listOf("g" to true, "other" to false), now.first().entries.map { it as SessionPlanned; it.groupId to it.live })
+        assertEquals(days[1], now[1])
+        assertEquals("Live now", ComingUpWeek(now).todayWords(11)?.english())
+        assertTrue(now.first().entries.first().detail("Reel").english().startsWith("Live now · "))
+        assertFalse("8:00" in now.first().entries.first().detail("Reel").english())
+        // With nothing else on today it's a day of its own; one of a group that isn't shown is left out.
+        assertEquals(listOf(10L, 11L, 12L), ComingUp.withLive(days, listOf(live), listOf(group), 10).map { it.day })
+        assertEquals(days, ComingUp.withLive(days, listOf(live), emptyList(), 11))
+        assertEquals(days, ComingUp.withLive(days, emptyList(), listOf(group), 11))
+    }
 }

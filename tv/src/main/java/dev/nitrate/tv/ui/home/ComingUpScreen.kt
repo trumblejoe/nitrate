@@ -80,7 +80,8 @@ fun ComingUpScreen(container: AppContainer, onOpenShow: (String) -> Unit, onOpen
     var ahead by rememberSaveable { mutableStateOf<Int?>(null) }
     val thisDay = ComingUp.today(nowMs(), container.platform.utcOffsetMs())
     val month = ahead?.let { ComingUpMonth.of(thisDay).plus(it) }
-    val answer by produceState<Result<ComingUpPage>?>(null, partners, tries, month) {
+    // Read again when a group changes, not as its sessions come and go (those are added below).
+    val answer by produceState<Result<ComingUpPage>?>(null, partners?.copy(live = emptyList()), tries, month) {
         // Another month: never the last one's days under it.
         if (value?.isFailure == true || month != null) value = null
         // Asked again meanwhile (a group changed): that one answers, and this one's end is no error.
@@ -92,7 +93,10 @@ fun ComingUpScreen(container: AppContainer, onOpenShow: (String) -> Unit, onOpen
     // The four weeks from today, or a month (what's left of it, when it's this one).
     val from = month?.let { maxOf(it.firstDay, today) } ?: today
     val span = month?.let { (it.firstDay + it.length - from).toInt() } ?: ComingUp.DAYS
-    val days = remember(page, everyShow, from) { page?.let { ComingUp.days(it.upcoming, it.groups, now, from, everyShow, span, it.schedules) }.orEmpty() }
+    val live = partners?.live.orEmpty()
+    val days = remember(page, everyShow, from, live) {
+        page?.let { p -> ComingUp.days(p.upcoming, p.groups, now, from, everyShow, span, p.schedules).let { if (from == today) ComingUp.withLive(it, live, p.groups, today) else it } }.orEmpty()
+    }
     val first = remember { FocusRequester() }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -152,7 +156,7 @@ fun ComingUpScreen(container: AppContainer, onOpenShow: (String) -> Unit, onOpen
                 EntryLine(container, page!!, e, if (jumped == day.day && e === day.entries.first()) Modifier.focusRequester(dayFocus) else Modifier) {
                     when (e) {
                         is EpisodesAiring -> onOpenShow(e.seriesId ?: e.episodes.first().id)
-                        is SessionPlanned -> onOpenGroup(e.groupId, null)
+                        is SessionPlanned -> if (!e.live || !container.groupSessions.offerLive(e.groupId)) onOpenGroup(e.groupId, null)
                         is PartOpens -> onOpenGroup(e.groupId, e.titleId)
                         is TitlesComeRound -> e.groupId?.let { onOpenGroup(it, e.titleId) } ?: onOpenPlaylist(e.titleId, e.items.first().id)
                     }

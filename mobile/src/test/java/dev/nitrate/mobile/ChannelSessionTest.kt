@@ -5,11 +5,13 @@ import dev.nitrate.android.partners.SessionOpen
 import dev.nitrate.android.partners.SessionPlayback
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.partners.GroupWatchSession
+import dev.nitrate.core.partners.SessionChoice
 import dev.nitrate.core.partners.SessionNews
 import dev.nitrate.testing.FakeServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -106,5 +108,44 @@ class ChannelSessionTest {
         assertEquals(1, opened.size)
         first.close()
         assertNull(sessions.current.value)
+    }
+
+    /** What the groups' cards say is live: from a start to its end, and what was already going when the app opened. */
+    @Test fun whatIsLiveFollowsStartsAndEnds() = runBlocking {
+        val s = fake.sampleSession()
+        news(s, SessionNews.STARTED)
+        assertEquals(listOf("ws1"), sessions.liveNow.value.map { it.id })
+        news(s.copy(state = GroupWatchSession.ENDED), SessionNews.ENDED)
+        assertTrue(sessions.liveNow.value.isEmpty())
+        assertNull(sessions.asking.value)
+        fake.watchSessionState = s
+        sessions.refreshLive()
+        assertEquals(listOf("ws1"), sessions.liveNow.value.map { it.id })
+        assertNull("only a start asks", sessions.asking.value)
+        sessions.clear()
+        assertTrue(sessions.liveNow.value.isEmpty())
+    }
+
+    /** Pressing a live group's card: asked first, and only "Watch on my own" goes on without them. */
+    @Test fun aLiveCardAsksBeforePlaying() = runBlocking {
+        val s = fake.sampleSession()
+        fake.watchSessionState = s
+        suspend fun press(choice: SessionChoice?): Boolean? {
+            val answer = scope.async { sessions.joinFirst(s.summary) }
+            kotlinx.coroutines.withTimeout(5_000) { while (sessions.asking.value == null) kotlinx.coroutines.delay(5) }
+            assertTrue(sessions.offersOwnWay)
+            if (choice == null) sessions.dismiss() else sessions.choose(sessions.asking.value!!, choice)
+            assertFalse(sessions.offersOwnWay)
+            return answer.await()
+        }
+        assertEquals(true, press(SessionChoice.OnMyOwn))
+        assertEquals(false, press(SessionChoice.NotNow))
+        assertEquals(false, press(null))
+        assertTrue(opened.isEmpty())
+        assertEquals(false, press(SessionChoice.Join()))
+        assertEquals("s1e2", opened.single().itemId)
+        sessions.clear()
+        fake.watchSessionState = null
+        assertNull("it ended meanwhile", sessions.joinFirst(s.summary))
     }
 }

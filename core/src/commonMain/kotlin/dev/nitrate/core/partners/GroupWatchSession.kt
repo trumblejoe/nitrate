@@ -73,6 +73,12 @@ data class GroupWatchSession(
 
     val me: SessionMember? get() = members.firstOrNull { it.me }
 
+    /** What stays the same while it plays on: who is in it, what it plays and whether it has started, for the cards that say it's live. */
+    val summary: GroupWatchSession get() = copy(
+        state = if (startsTogether) WAITING else state, startAtMs = null, positionMs = 0, paused = false, gatherUntilMs = 0, serverTimeMs = 0,
+        members = members.map { it.copy(positionMs = 0, paused = false) }.sortedBy { it.id },
+    )
+
     /** Who sets the pace. */
     val leader: SessionMember? get() = members.firstOrNull { it.leader }
 
@@ -334,6 +340,9 @@ sealed interface SessionChoice {
     /** "Start from the beginning" (a late joiner). */
     data object FromStart : SessionChoice { override val label = words("partners_session_from_start") }
 
+    /** From the group's card: what pressing it does without a session. */
+    data object OnMyOwn : SessionChoice { override val label = words("partners_session_on_my_own") }
+
     data object NotNow : SessionChoice { override val label = words("partners_session_not_now") }
 
     /** The starter: "Start now" without waiting for the rest. */
@@ -363,20 +372,24 @@ data class SessionPrompt(val sessionId: String, val title: Words, val text: Word
     companion object {
         val TITLE = words("partners_setup_session")
 
-        /** The prompt for [s] at the server's [serverNowMs]; null when the user is in it already or it's over. */
-        fun of(s: GroupWatchSession, serverNowMs: Long, easy: Boolean = false): SessionPrompt? {
+        /**
+         * The prompt for [s] at the server's [serverNowMs]; null when the user is in it already or it's over.
+         * [onMyOwn]: asked by pressing the group's card, which can still be played alone.
+         */
+        fun of(s: GroupWatchSession, serverNowMs: Long, easy: Boolean = false, onMyOwn: Boolean = false): SessionPrompt? {
             if (!s.live || s.joined) return null
+            val not = listOfNotNull(SessionChoice.OnMyOwn.takeIf { onMyOwn }, SessionChoice.NotNow)
             val started = if (s.startedByMe) words("partners_session_you_started", s.what) else words("partners_session_started", s.startedBy, s.what)
             return if (s.startsTogether) SessionPrompt(
-                s.id, TITLE, listOfNotNull(started, with(s)).joined(), listOf(SessionChoice.Join(), SessionChoice.NotNow),
+                s.id, TITLE, listOfNotNull(started, with(s)).joined(), listOf(SessionChoice.Join()) + not,
             ) else {
                 val at = SessionSync.groupPosition(s, serverNowMs)
                 val join = SessionChoice.Join(words("partners_session_join_at", SessionSync.clock(at)))
                 SessionPrompt(
                     s.id, TITLE, words("partners_session_they_are_at", started, SessionSync.clock(at)),
                     // A channel is watched live: never from the beginning.
-                    if (easy || s.channelId != null) listOf(join, SessionChoice.NotNow)
-                    else listOf(join, SessionChoice.FromStart, SessionChoice.NotNow),
+                    if (easy || s.channelId != null) listOf(join) + not
+                    else listOf(join, SessionChoice.FromStart) + not,
                 )
             }
         }

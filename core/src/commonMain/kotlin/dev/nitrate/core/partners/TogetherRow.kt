@@ -2,6 +2,7 @@ package dev.nitrate.core.partners
 
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.plural
 import dev.nitrate.core.words.words
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
@@ -340,17 +341,48 @@ object TogetherRow {
     /**
      * The line under a card: the start card's hint, an invite ("Sam invites you"), else where the
      * user stands in the shared show ([WatchPartners.standing]). A group's card begins with its next
-     * Group Watch Session, when that's within the week ([WatchParty.cardLine]).
+     * Group Watch Session, when that's within the week ([WatchParty.cardLine]). While one is going on
+     * the card says that instead ([liveLine]).
      */
     fun line(
         item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>,
         nowMs: Long = kotlin.time.Clock.System.now().toEpochMilliseconds(),
     ): Standing? {
-        val st = standingOf(item, info, standings) ?: return null
+        val stands = standingOf(item, info, standings)
+        info?.liveOn(item.watchGroupId)?.let { return liveLine(it, item, stands) }
+        val st = stands ?: return null
         val session = sessionOn(item, info)?.cardLine(nowMs)
         val which = which(item, info, standings)
         if (session == null && which == null) return st
         return st.copy(short = listOfNotNull(session, st.short, which).joined(), partners = listOfNotNull(session, st.partners.takeIf { it != Words.NONE }, which).joined())
+    }
+
+    /**
+     * A group's card while its Group Watch Session is going on: "Live now" ("Starting" while it can still
+     * be started together), who is in it and which part it plays.
+     */
+    private fun liveLine(s: GroupWatchSession, item: MediaItem, stands: Standing?): Standing {
+        val word = if (s.startsTogether) words("partners_live_starting") else words("partners_live_now")
+        val others = s.others.map { it.name }
+        val who = when {
+            others.isEmpty() -> words("partners_live_you").takeIf { s.joined }
+            s.startsTogether && !s.joined -> plural("partners_live_waiting", others.size, WatchPartners.names(others))
+            else -> plural("partners_live_watching", others.size, WatchPartners.names(others))
+        }
+        // A film's part is its name, which the card has already.
+        val part = s.partLabel?.takeIf { it.isNotBlank() && it != item.name }?.let(Words::plain)
+        val rest = listOfNotNull(who, part)
+        return Standing(
+            short = rest.ifEmpty { listOf(word) }.joined(), long = listOfNotNull(listOf(word).plus(rest).joined(), stands?.long).joined(words("words_space")),
+            catchUp = true, word = word, partners = if (rest.isEmpty()) Words.NONE else rest.joined(), live = true,
+        )
+    }
+
+    /** [row] with the cards whose Group Watch Session is going on in front (the row's other cards as they were). */
+    fun liveFirst(row: dev.nitrate.core.rows.MediaRow, info: PartnersInfo?): dev.nitrate.core.rows.MediaRow {
+        if (row.key !in ROW_KEYS || info == null || info.live.isEmpty()) return row
+        val (live, rest) = row.items.partition { info.liveOn(it.watchGroupId) != null }
+        return if (live.isEmpty() || row.items.take(live.size) == live) row else row.copy(items = live + rest)
     }
 
     /** The Group Watch Session [item]'s card (a group's) tells of: the group's next, on the card of the title it plays, where that's known. */

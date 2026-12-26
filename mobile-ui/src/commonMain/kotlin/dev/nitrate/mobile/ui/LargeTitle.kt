@@ -155,7 +155,7 @@ internal fun LargeTitle(titles: List<Pair<MediaItem, MediaRow>>, rowActions: App
                         textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     // Only the title in front takes focus: a focused page beside it would pull the pager along.
-                    TitleButtons(words[i], current, onPlay = { actions.playOrOpen(item) }, onDetails = { actions.open(item, sharedKey) })
+                    TitleButtons(words[i], current, onPlay = { actions.playOrOpen(item) }, onDetails = { actions.open(item, sharedKey, details = true) })
                 }
             }
         }
@@ -281,13 +281,16 @@ internal fun titleWords(items: List<MediaItem>, rowActions: AppActions): List<Ti
     val standings by rowActions.container.groupStandings.collectAsState()
     return items.map { item ->
         val left = timeLeft(item)
+        val stands = if (item.watchGroupId != null || TogetherRow.onSchedule(item) || together?.shares?.invoke(item) == true) TogetherRow.line(item, partners, standings) else null
         val button = when {
+            // Its group is watching now: the button asks to join them.
+            stands?.live == true && partners?.liveOn(item.watchGroupId)?.joined == false -> dev.nitrate.core.words.words("partners_party_join").text()
             item.kind == ItemKind.SERIES -> watch
             left != null -> stringResource(Res.string.home_screen_resume_left, left)
             item.user.positionMs > 0 -> resume
             else -> play
         }
-        val group = if (item.watchGroupId != null || TogetherRow.onSchedule(item) || together?.shares?.invoke(item) == true) TogetherRow.line(item, partners, standings)?.short?.text() else null
+        val group = stands?.let { listOfNotNull(it.word.takeIf { _ -> it.live }?.text(), it.short.text()).distinct().joinToString("  ·  ") }
         val facts = if (item.isEpisode) listOfNotNull(item.episodeLabel) else listOfNotNull(
             prefs.yearOf(item),
             item.runtimeMs?.takeIf { prefs.runtime && item.kind != ItemKind.SERIES }?.let { formatRuntime(it).text() },

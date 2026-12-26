@@ -105,10 +105,13 @@ data class WatchParty(
 
     /**
      * When it is, for the group's card on Home: "Session tonight 8:15 PM", "Session Thursday 8:00 PM"; null
-     * when it's off, the user can't make it, it's over, or it's a week away or more.
+     * when it's off, the user can't make it, it's over, or it's a week away or more. Its time gone by
+     * with nobody having started it: "Session was set for 8:15 PM" (one going on now is said by the
+     * session itself, [TogetherRow.line]).
      */
     fun cardLine(nowMs: Long): Words? {
         if (!going || nowMs >= startsAtMs + GRACE_MS) return null
+        if (nowMs >= startsAtMs) return if (started) null else words("partners_party_card_past", clock)
         val offsetMs = offsetMinutes * 60_000L
         val days = (startsAtMs + offsetMs).floorDiv(PartyTime.DAY_MS) - (nowMs + offsetMs).floorDiv(PartyTime.DAY_MS)
         val evening = (startsAtMs + offsetMs).mod(PartyTime.DAY_MS) >= EVENING_MS

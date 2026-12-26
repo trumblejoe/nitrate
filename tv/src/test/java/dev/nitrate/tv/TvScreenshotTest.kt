@@ -5935,6 +5935,53 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.partners.SessionJoinDialog(prompt, onDismiss = {}, onChoose = {})
     }
 
+    /** Will's group is watching now: its card comes first in Watching together, says so, and OK asks before anything plays. */
+    @Test fun togetherRowLive() {
+        fun ep(n: Int, group: String?) = dev.nitrate.core.model.MediaItem("s1e$n", "Episode $n", dev.nitrate.core.model.ItemKind.EPISODE,
+            seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = n, watchGroupId = group)
+        val row = dev.nitrate.core.rows.MediaRow(dev.nitrate.core.partners.TogetherRow.KEY, dev.nitrate.core.partners.TogetherRow.TITLE, listOf(ep(4, "g2"), ep(2, "g1")), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE))
+        var played: String? = null
+        shoot("tv-together-live", setup = { c ->
+            (c.server as FakeServer).let { it.watchSessionState = it.sampleSession(positionMs = 120_000) }
+            c.groupSessions.refreshLive(); c.refreshPartners()
+        }, act = {
+            waitFor { shows("Live now") }
+            check(shows("Will is watching · S1:E2")) { "who is in it" }
+            press("down"); settle(1_000)
+            check(somethingFocused()) { "a card has focus" }
+        }) { c -> LiveRow(c, row) { played = it } }
+        press("ok")
+        waitFor { shows("Watch on my own") }
+        settle(500)
+        compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { r -> r[r.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-together-live-ask.png")
+        check(played == null && focusedHasText("Join at")) { "asked first, Join focused; played $played, focused ${focusedNodes()}" }
+        press("right", "right", "ok"); settle(500)
+        check(played == "s1e2") { "on their own: $played" }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun LiveRow(c: AppContainer, row: dev.nitrate.core.rows.MediaRow, onPlay: (String) -> Unit) {
+        val info = c.partners.collectAsState().value
+        androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.components.LocalPartnersInfo provides info) {
+            dev.nitrate.tv.ui.partners.TogetherHost(c, true, onPlay = { onPlay(it.id) }, onOpenShow = { _, _ -> }) {
+                dev.nitrate.tv.ui.rows.RowsPage(listOf(row), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, startOnRows = true)
+            }
+            dev.nitrate.tv.ui.partners.SessionJoinPrompt(c, inPlayer = false, easy = false)
+        }
+    }
+
+    /** The menu's Coming up stop while a watch group is watching: Live now, and its line first today. */
+    @Test fun comingUpStopLive() = shoot("tv-coming-up-live", setup = { c ->
+        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvMenu = dev.nitrate.core.pages.TvMenuStyle.OVERLAY))
+        comingUpGroup(c)
+        (c.server as FakeServer).let { it.watchSessionState = it.sampleSession() }
+        c.groupSessions.refreshLive(); c.refreshPartners()
+    }, act = {
+        press("menu"); settle(500); press("down"); settle(500)
+        waitFor { focusedHasText("Coming up") && shows("Live now") }
+        check(shows("Live now")) { "its line says so; focused: ${focusedNodes()}" }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
+
     /** In the player too: someone starts a Group Watch Session and the question takes focus over the video (Join first), not just a note. */
     @Test fun sessionJoinPromptInPlayer() = shoot("tv-session-join-in-player", setup = { c -> c.refreshCompanionForTests() }, act = {
         settle(600)

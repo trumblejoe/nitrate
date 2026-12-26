@@ -87,12 +87,13 @@ fun MediaServer.cardImage(item: MediaItem, shape: CardShape, height: Int = CARD_
 /** Cards drawn in a row whose started titles say "In progress" (core `ContinueAndNext.marks`); false everywhere else. */
 val LocalInProgressLabels = androidx.compose.runtime.staticCompositionLocalOf { false }
 
-/** "In progress" on a started title, in a row that labels them ([LocalInProgressLabels]); else nothing. */
+/** "Live now" ("Starting") on a group's card while its Group Watch Session is going on; "In progress" on a started title, in a row that labels them ([LocalInProgressLabels]); else nothing. */
 @Composable
 internal fun InProgressLabel(item: MediaItem, modifier: Modifier = Modifier) {
-    if (!LocalInProgressLabels.current || !dev.nitrate.core.rows.ContinueAndNext.started(item)) return
+    val live = LocalPartnersInfo.current?.takeIf { it.liveOn(item.watchGroupId) != null }?.let { dev.nitrate.core.partners.TogetherRow.line(item, it, LocalGroupStandings.current)?.word }
+    if (live == null && (!LocalInProgressLabels.current || !dev.nitrate.core.rows.ContinueAndNext.started(item))) return
     Text(
-        dev.nitrate.core.rows.ContinueAndNext.IN_PROGRESS.text(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = contentOn(accentColor()), maxLines = 1, softWrap = false,
+        (live ?: dev.nitrate.core.rows.ContinueAndNext.IN_PROGRESS).text(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = contentOn(accentColor()), maxLines = 1, softWrap = false,
         modifier = modifier.background(accentColor(), pillShape()).padding(horizontal = 7.dp, vertical = 2.dp),
     )
 }

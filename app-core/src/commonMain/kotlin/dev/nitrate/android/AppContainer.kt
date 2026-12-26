@@ -550,6 +550,7 @@ class AppContainer(
             followParties()
             // Asks sent while the app was closed are asked now.
             if (asksAvailable()) groupAsks.refresh()
+            if (sessionsAvailable()) groupSessions.refreshLive()
             if (nightsAvailable()) movieNights.refreshAsks()
         }
         chat
@@ -578,6 +579,8 @@ class AppContainer(
     fun onAppShown() {
         appShownState.value = nowMs()
         networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Trusted devices")) { refreshReturns() }
+        // A session that started or ended while the app was away.
+        if (server.currentAccountKey != null && sessionsAvailable()) networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Watch partners")) { groupSessions.refreshLive() }
         if (server.currentAccountKey == null || nowMs() - companionCheckedAt < 10 * 60_000L) return
         // Its answer isn't needed: a sign-in gone while the app was away is noticed by it (confirmRefused).
         networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Signed in?")) { server.checkSession() }
@@ -674,7 +677,7 @@ class AppContainer(
 
     init {
         // Kept as fresh as Home's row: an invite that arrived since the app opened answers a tap on its card.
-        server.onPartnersLoaded { partnersState.value = it }
+        server.onPartnersLoaded { partnersState.value = it?.copy(live = groupSessions.liveNow.value) }
         server.onPlaylistsChanged { playlists.playlistsChanged() }
         server.comingRound = { days -> playlists.comingSoon(days) }
     }
@@ -700,7 +703,7 @@ class AppContainer(
     }
 
     suspend fun refreshPartners() {
-        runCatching { server.partners() }.onSuccess { partnersState.value = it; partiesChanged() }
+        runCatching { server.partners() }.onSuccess { partnersState.value = it?.copy(live = groupSessions.liveNow.value); partiesChanged() }
     }
 
     /**
@@ -738,6 +741,7 @@ class AppContainer(
         networkScope.launch { remote.partyNews.collect { parties.heard(it) } }
         networkScope.launch { remote.scheduleNews.collect { scheduleAsks.heard(it) } }
         networkScope.launch { remote.sessionNews.collect { groupSessions.heard(it) } }
+        networkScope.launch { groupSessions.liveNow.collect { sessionsLive(it) } }
         networkScope.launch { remote.askNews.collect { groupAsks.heard(it) } }
         networkScope.launch { remote.nightNews.collect { movieNights.heard(it) } }
         // A new invite: the card shows on Home, and the device notifies at once (not at its next 15-minute look).
@@ -749,6 +753,15 @@ class AppContainer(
                 runCatching { newEpisodes.checkInvites() }
             }
         }
+    }
+
+    /** Which Group Watch Sessions are going on now: the groups' cards and Coming up say so at once. */
+    private suspend fun sessionsLive(live: List<dev.nitrate.core.partners.GroupWatchSession>) {
+        val before = partnersState.value?.live.orEmpty()
+        partnersState.value = partnersState.value?.copy(live = live)
+        showComingWeek()
+        // One ended: what the group had planned is over with it (its card must not say it never started).
+        if (before.any { b -> live.none { it.id == b.id } }) refreshPartners()
     }
 
     /** The groups' parties changed: a phone moves its own reminders (TVs show the prompts only while open). */
@@ -2004,6 +2017,16 @@ class AppContainer(
     private var comingWeekAt = 0L
     private var comingWeekGroups: Any? = null
 
+    /** The week as last read, with the groups it may name (none with only locked titles). */
+    private var comingWeekRead: Pair<dev.nitrate.core.comingup.ComingUpWeek, List<dev.nitrate.core.partners.WatchGroup>>? = null
+
+    /** [comingWeek] from what was read, with the Group Watch Sessions going on now. */
+    private fun showComingWeek() {
+        val (week, groups) = comingWeekRead ?: return
+        val today = dev.nitrate.core.comingup.ComingUp.today(nowMs(), platform.utcOffsetMs())
+        comingWeekState.value = week.copy(days = dev.nitrate.core.comingup.ComingUp.withLive(week.days, groupSessions.liveNow.value, groups, today))
+    }
+
     /**
      * Reads [comingWeek] again in the background when it is older than [olderThanMs], from another day, or the
      * watch groups have changed since. Asked once Home shows (never awaited by it), and as the week is looked at.
@@ -2021,7 +2044,8 @@ class AppContainer(
             val days = dev.nitrate.core.comingup.ComingUp.ROW_DAYS
             try {
                 val page = comingUp(day(now), days)
-                comingWeekState.value = dev.nitrate.core.comingup.ComingUpWeek(dev.nitrate.core.comingup.ComingUp.days(page.upcoming, page.groups, now, day(now), days = days, schedules = page.schedules))
+                comingWeekRead = dev.nitrate.core.comingup.ComingUpWeek(dev.nitrate.core.comingup.ComingUp.days(page.upcoming, page.groups, now, day(now), days = days, schedules = page.schedules)) to page.groups
+                showComingWeek()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -2648,7 +2672,7 @@ class AppContainer(
         scheduleAsks.clear()
         partnersState.value = null
         // And what's coming up for it.
-        comingWeekJob?.cancel(); comingWeekState.value = null; comingWeekAt = 0L; comingWeekGroups = null
+        comingWeekJob?.cancel(); comingWeekState.value = null; comingWeekRead = null; comingWeekAt = 0L; comingWeekGroups = null
         countAsksState.value = emptyList()
         if (deviceKind != dev.nitrate.core.pages.DeviceKind.TV) runCatching { newEpisodes.scheduleParties(emptyList(), nowMs()) }
         writing.account = null
