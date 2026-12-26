@@ -476,6 +476,16 @@ fun ScheduleChangeDialog(actions: AppActions, group: dev.nitrate.core.partners.W
     @Suppress("NAME_SHADOWING") val group = remember { actions.container.partners.value?.wholeGroup(group.id) ?: group }
     var schedule by remember { mutableStateOf(group.schedule ?: dev.nitrate.core.partners.GroupSchedule()) }
     var error by remember { mutableStateOf<String?>(null) }
+    var asked by remember { mutableStateOf(false) }
+    if (asked) {
+        NitrateDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(Res.string.watch_partners_change_schedule_title)) },
+            text = { Text(dev.nitrate.core.playlists.BroadcastWords.asked.text()) },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
+        )
+        return
+    }
     NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.watch_partners_change_schedule_title)) },
@@ -486,7 +496,7 @@ fun ScheduleChangeDialog(actions: AppActions, group: dev.nitrate.core.partners.W
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(onClick = { scope.launch { val e = actions.container.proposeSchedule(group.id, schedule); if (e != null) error = e else onDismiss() } }) { Text(stringResource(Res.string.watch_partners_ask_group)) } },
+        confirmButton = { TextButton(onClick = { scope.launch { error = actions.container.proposeSchedule(group.id, schedule); if (error == null) { if (actions.container.askedGroup(group.id)) asked = true else onDismiss() } } }) { Text(stringResource(Res.string.watch_partners_ask_group)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
