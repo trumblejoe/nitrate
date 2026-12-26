@@ -9,6 +9,14 @@ using Nitrate.Companion.Unwanted;
 
 namespace Nitrate.Companion.Api;
 
+/// <summary>The rules, with what is kept beneath them.</summary>
+/// <param name="Audio">Audio languages to keep.</param>
+/// <param name="Subtitles">Subtitle languages to keep.</param>
+/// <param name="KeepCommentary">Commentary in a kept language is kept.</param>
+/// <param name="KeepSdh">Subtitles for the hearing-impaired in a kept language are kept.</param>
+/// <param name="Always">The server's own language, kept whatever the rules say (each title's original language is too); empty when it isn't set, and then nothing would be removed.</param>
+public record TrackRulesOut(IReadOnlyList<string> Audio, IReadOnlyList<string> Subtitles, bool KeepCommentary, bool KeepSdh, IReadOnlyList<string> Always);
+
 /// <summary>What to look at in a dry run.</summary>
 /// <param name="ParentId">The library.</param>
 /// <param name="Newest">Only this many of its titles, the latest added; null for all of them.</param>
@@ -54,11 +62,11 @@ public class UnwantedTracksController : ControllerBase
 
     /// <summary>The rules.</summary>
     [HttpGet("Rules")]
-    public ActionResult<TrackRules> Rules() => Admin() is null ? StatusCode(StatusCodes.Status403Forbidden) : Ok(_tracks.Rules);
+    public ActionResult<TrackRulesOut> Rules() => Admin() is null ? StatusCode(StatusCodes.Status403Forbidden) : Ok(Out(_tracks.Rules));
 
     /// <summary>Saves the rules.</summary>
     [HttpPut("Rules")]
-    public ActionResult<TrackRules> SaveRules([FromBody] TrackRules rules) => Admin() is null ? StatusCode(StatusCodes.Status403Forbidden) : Ok(_tracks.Save(rules));
+    public ActionResult<TrackRulesOut> SaveRules([FromBody] TrackRules rules) => Admin() is null ? StatusCode(StatusCodes.Status403Forbidden) : Ok(Out(_tracks.Save(rules)));
 
     /// <summary>What the rules would do to each file of a film, an episode or a season.</summary>
     [HttpGet("Preview/{itemId}")]
@@ -127,8 +135,10 @@ public class UnwantedTracksController : ControllerBase
         return NoContent();
     }
 
+    private TrackRulesOut Out(TrackRules r) => new(r.Audio, r.Subtitles, r.KeepCommentary, r.KeepSdh, _tracks.Always);
+
     private DryRunOut Page(DryRun run, string? state, int start, int limit) => new(
-        run.Running, run.Stopped, run.ParentId, run.Newest, !run.Rules.Same(_tracks.Rules), run.StartedAt, run.Total, run.Done, run.Counts,
+        run.Running, run.Stopped, run.ParentId, run.Newest, !run.Rules.Same(_tracks.Rules) || !run.Always.SequenceEqual(_tracks.Always), run.StartedAt, run.Total, run.Done, run.Counts,
         run.Files.Where(f => state == null || f.State == state).Skip(Math.Max(0, start)).Take(Math.Clamp(limit, 0, MostFiles)).ToList());
 
     private Jellyfin.Database.Implementations.Entities.User? Admin()

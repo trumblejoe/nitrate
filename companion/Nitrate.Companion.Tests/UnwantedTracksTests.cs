@@ -13,6 +13,8 @@ public class UnwantedTracksTests
 
     private static FileTrack Subs(int index, string? language, string? name = null, bool forced = false, bool sdh = false) => new(index, false, language, name, Forced: forced, Sdh: sdh);
 
+    private static TrackPlan Plan(TrackRules rules, string? original, FileTrack[] tracks) => TrackPlanner.Plan(rules, ["en"], original, tracks);
+
     private static int[] Removed(TrackPlan plan) => plan.Tracks.Where(t => t.Remove).Select(t => t.Track.Index).ToArray();
 
     private static string Why(TrackPlan plan, int index) => plan.Tracks.Single(t => t.Track.Index == index).Why;
@@ -20,28 +22,24 @@ public class UnwantedTracksTests
     [Fact]
     public void OtherLanguagesGoAndTheOriginalStays()
     {
-        var plan = TrackPlanner.Plan(English, "ja", [Audio(1, "jpn"), Audio(2, "en-US"), Audio(3, "fre"), Subs(4, "eng"), Subs(5, "ger")]);
+        var plan = Plan(English, "ja", [Audio(1, "jpn"), Audio(2, "en-US"), Audio(3, "fre"), Subs(4, "eng"), Subs(5, "ger")]);
         Assert.Equal([3, 5], Removed(plan));
         Assert.Equal("original", Why(plan, 1));
         Assert.Null(plan.Unsure);
     }
 
     [Fact]
-    public void WithoutTheOriginalRuleItGoesToo() =>
-        Assert.Equal([1], Removed(TrackPlanner.Plan(English with { KeepOriginal = false }, "ja", [Audio(1, "jpn"), Audio(2, "eng")])));
-
-    [Fact]
     public void NoRulesRemoveNothing() =>
-        Assert.Empty(Removed(TrackPlanner.Plan(TrackRules.None with { KeepCommentary = false, KeepSdh = false }, "en", [Audio(1, "fra"), Audio(2, "eng", "Commentary"), Subs(3, "eng", sdh: true), Subs(4, "eng")])));
+        Assert.Empty(Removed(Plan(TrackRules.None with { KeepCommentary = false, KeepSdh = false }, "en", [Audio(1, "fra"), Audio(2, "eng", "Commentary"), Subs(3, "eng", sdh: true), Subs(4, "eng")])));
 
     [Fact]
     public void OnlyTheKindAskedForIsTouched() =>
-        Assert.Equal([3], Removed(TrackPlanner.Plan(new TrackRules([], ["eng"]), null, [Audio(1, "fra"), Audio(2, "eng"), Subs(3, "fra")])));
+        Assert.Equal([3], Removed(Plan(new TrackRules([], ["eng"]), "en", [Audio(1, "fra"), Audio(2, "eng"), Subs(3, "fra"), Subs(4, "eng")])));
 
     [Fact]
     public void AFileKeepsItsAudioWhenNoneIsWanted()
     {
-        var plan = TrackPlanner.Plan(English with { KeepOriginal = false }, "ja", [Audio(1, "jpn"), Audio(2, "kor")]);
+        var plan = Plan(English, "de", [Audio(1, "jpn"), Audio(2, "kor")]);
         Assert.Empty(Removed(plan));
         Assert.Equal("last_audio", Why(plan, 1));
     }
@@ -49,7 +47,7 @@ public class UnwantedTracksTests
     [Fact]
     public void CommentaryIsNeverTheOnlyAudioLeft()
     {
-        var plan = TrackPlanner.Plan(English with { KeepOriginal = false }, "ja", [Audio(1, "jpn"), Audio(2, "eng", "Director's Commentary")]);
+        var plan = Plan(English, "de", [Audio(1, "jpn"), Audio(2, "eng", "Director's Commentary")]);
         Assert.Empty(Removed(plan));
         Assert.Equal("last_audio", Why(plan, 1));
     }
@@ -57,38 +55,133 @@ public class UnwantedTracksTests
     [Fact]
     public void AnUnlabelledAudioTrackLeavesTheWholeFileAlone()
     {
-        var plan = TrackPlanner.Plan(English, "en", [Audio(1, "eng"), Audio(2, "und"), Audio(3, "fra"), Subs(4, "fra")]);
+        var plan = Plan(English, "en", [Audio(1, "eng"), Audio(2, "und"), Audio(3, "fra"), Subs(4, "fra"), Subs(5, "eng")]);
         Assert.Empty(Removed(plan));
         Assert.Equal("unwanted_audio_language_unknown", plan.Unsure?.Code);
         Assert.Equal("unsure", Why(plan, 4));
     }
 
     [Fact]
-    public void AnUnknownOriginalLanguageLeavesAudioAloneOnlyWhenItMatters()
+    public void AnUnknownOriginalLanguageLeavesTheWholeFileAlone()
     {
-        Assert.Equal("unwanted_original_unknown", TrackPlanner.Plan(English, null, [Audio(1, "eng"), Audio(2, "fra")]).Unsure?.Code);
-        Assert.Equal([2], Removed(TrackPlanner.Plan(English, null, [Audio(1, "eng"), Subs(2, "fra")])));
-        Assert.Equal([2], Removed(TrackPlanner.Plan(English with { KeepOriginal = false }, null, [Audio(1, "eng"), Audio(2, "fra")])));
-        Assert.Equal([2], Removed(TrackPlanner.Plan(English, null, [Audio(1, "eng") with { Original = true }, Audio(2, "fra")])));
+        Assert.Equal("unwanted_original_unknown", Plan(English, null, [Audio(1, "eng"), Audio(2, "fra")]).Unsure?.Code);
+        Assert.Equal("unwanted_original_unknown", Plan(English, "xx", [Audio(1, "eng"), Subs(2, "eng"), Subs(3, "fra")]).Unsure?.Code);
+        Assert.Null(Plan(English, null, [Audio(1, "eng"), Subs(2, "eng")]).Unsure);
+    }
+
+    [Theory]
+    [InlineData("cn", "yue")]
+    [InlineData("cn", "chi")]
+    [InlineData("hy", "arm")]
+    [InlineData("ka", "geo")]
+    [InlineData("sh", "hrv")]
+    [InlineData("sr", "scc")]
+    [InlineData("nb", "nor")]
+    [InlineData("tl", "fil")]
+    [InlineData("id", "may")]
+    [InlineData("fa", "per")]
+    [InlineData("iw", "heb")]
+    [InlineData("pt-BR", "por")]
+    public void TheOriginalIsKnownByAnyOfItsCodes(string original, string tagged) =>
+        Assert.Equal([3], Removed(Plan(English, original, [Audio(1, tagged), Audio(2, "eng"), Audio(3, "fra")])));
+
+    [Theory]
+    [InlineData("xx")]
+    [InlineData("qq")]
+    [InlineData("English")]
+    [InlineData(" ")]
+    [InlineData("zxx")]
+    public void ACodeNotRecognisedIsNoLanguage(string code) => Assert.Null(TrackPlanner.Language(code));
+
+    [Fact]
+    public void WithoutAServerLanguageNothingGoesForItsLanguage()
+    {
+        var plan = TrackPlanner.Plan(English, [null, ""], "ja", [Audio(1, "jpn"), Audio(2, "eng"), Audio(3, "fra")]);
+        Assert.Empty(Removed(plan));
+        Assert.Equal("unwanted_no_server_language", plan.Unsure?.Code);
+    }
+
+    [Fact]
+    public void ALostLanguageChoiceStillKeepsTheServersAndTheOriginal()
+    {
+        // The choice reads only Spanish: English (the server's) and Japanese (the original) stay all the same.
+        var plan = Plan(new TrackRules(["es"], ["es"]), "ja", [Audio(1, "jpn"), Audio(2, "eng"), Audio(3, "fra"), Subs(4, "jpn"), Subs(5, "eng"), Subs(6, "fra")]);
+        Assert.Equal([3, 6], Removed(plan));
+        Assert.Equal(["original", "server", "original", "server"], new[] { 1, 2, 4, 5 }.Select(i => Why(plan, i)));
+    }
+
+    /// <summary>The promise itself, tried on every choice of rules and every mix of tracks in four languages and none.</summary>
+    [Fact]
+    public void NoRulesEverRemoveTheServersOrTheOriginalLanguage()
+    {
+        string?[] languages = ["eng", "jpn", "fra", "deu", null];
+        IReadOnlyList<string>[] choices = [[], ["eng"], ["fra"], ["jpn", "deu"], ["spa"]];
+        var rules = from a in choices from s in choices select new TrackRules(a, s);
+        var mixes = Enumerable.Range(1, 1023).Select(m => Enumerable.Range(0, 10).Where(i => (m & (1 << i)) != 0).Select(i => i < 5 ? Audio(i, languages[i]) : Subs(i, languages[i - 5])).ToArray()).ToList();
+        foreach (var rule in rules)
+        {
+            foreach (var original in new[] { "en", "ja", "fr", null })
+            {
+                foreach (var mix in mixes)
+                {
+                    var plan = Plan(rule, original, mix);
+                    var gone = plan.Tracks.Where(t => t.Remove).Select(t => t.Track).ToList();
+                    Assert.DoesNotContain(gone, t => t.Language is null or "eng" || t.Language == TrackPlanner.Language(original));
+                    Assert.True(original != null || gone.Count == 0);
+                    Assert.All(new[] { true, false }, audio => Assert.True(!mix.Any(t => t.Audio == audio) || plan.Tracks.Any(t => t.Track.Audio == audio && !t.Remove)));
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void AFileNeverLosesAllItsSubtitles()
+    {
+        var plan = Plan(English, "en", [Audio(1, "eng"), Subs(2, "fra"), Subs(3, "deu")]);
+        Assert.Empty(Removed(plan));
+        Assert.Equal("last_subtitles", Why(plan, 2));
+    }
+
+    [Fact]
+    public void AnAssumedLanguageKeepsATrackButNeverRemovesIt()
+    {
+        var untagged = Audio(1, "eng") with { Assumed = true };
+        Assert.Equal([2], Removed(Plan(English, "en", [untagged, Audio(2, "fra")])));
+        var german = TrackPlanner.Plan(new TrackRules(["de"], []), ["de"], "de", [untagged, Audio(2, "deu")]);
+        Assert.Empty(Removed(german));
+        Assert.Equal("unknown_language", Why(german, 1));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("{\"Audio\":[\"eng\"")]
+    public void LostOrDamagedRulesRemoveNothing(string? kept)
+    {
+        var rules = UnwantedTracks.ReadRules(kept);
+        Assert.True(rules.Same(TrackRules.None));
+        Assert.Empty(Removed(Plan(rules, "en", [Audio(1, "eng"), Audio(2, "fra"), Subs(3, "fra"), Subs(4, "eng")])));
     }
 
     [Fact]
     public void CommentaryGoesWhenAsked() =>
-        Assert.Equal([2, 4], Removed(TrackPlanner.Plan(English with { KeepCommentary = false }, "en", [Audio(1, "eng"), Audio(2, "eng", "Commentary with the cast"), Subs(3, "eng"), Subs(4, "eng", "Commentary")])));
+        Assert.Equal([2, 4], Removed(Plan(English with { KeepCommentary = false }, "en", [Audio(1, "eng"), Audio(2, "eng", "Commentary with the cast"), Subs(3, "eng"), Subs(4, "eng", "Commentary")])));
 
     [Fact]
     public void HearingImpairedSubtitlesGoOnlyWithPlainOnesToUseInstead()
     {
         var rules = English with { KeepSdh = false };
-        Assert.Equal([3], Removed(TrackPlanner.Plan(rules, "en", [Audio(1, "eng"), Subs(2, "eng"), Subs(3, "eng", "English SDH")])));
-        var alone = TrackPlanner.Plan(rules, "en", [Audio(1, "eng"), Subs(2, "eng", forced: true), Subs(3, "eng", sdh: true)]);
+        Assert.Equal([3], Removed(Plan(rules, "en", [Audio(1, "eng"), Subs(2, "eng"), Subs(3, "eng", "English SDH")])));
+        var alone = Plan(rules, "en", [Audio(1, "eng"), Subs(2, "eng", forced: true), Subs(3, "eng", sdh: true)]);
         Assert.Empty(Removed(alone));
         Assert.Equal("only_subtitles", Why(alone, 3));
     }
 
     [Fact]
     public void SubtitlesInNoKnownLanguageStay() =>
-        Assert.Empty(Removed(TrackPlanner.Plan(English, "en", [Audio(1, "eng"), Subs(2, null), Subs(3, "und")])));
+        Assert.Empty(Removed(Plan(English, "en", [Audio(1, "eng"), Subs(2, null), Subs(3, "und")])));
 
     [Fact]
     public void RulesAreKeptAsOneCodePerLanguage()
@@ -106,7 +199,7 @@ public class UnwantedTracksTests
     [Fact]
     public void CountsAddUp()
     {
-        var plan = TrackPlanner.Plan(English, "en", [Audio(1, "eng"), Audio(2, "fra") with { Bytes = 500 }, Subs(3, "fra")]);
+        var plan = Plan(English, "en", [Audio(1, "eng"), Audio(2, "fra") with { Bytes = 500 }, Subs(3, "fra"), Subs(4, "eng")]);
         var counts = new DryRunCounts().With(new FilePlan(Guid.Empty, "A", null, null, null, "linked", null, 1, plan.Tracks)).With(new FilePlan(Guid.Empty, "B", null, null, null, "nothing", null, 1, []));
         Assert.Equal(new DryRunCounts(Nothing: 1, Linked: 1, Tracks: 2, FreedBytes: 500, UnknownSizes: 1), counts);
     }

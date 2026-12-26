@@ -87,12 +87,12 @@ fun UnwantedTracksScreen(container: AppContainer, onOpen: (String) -> Unit) {
                     modifier = Modifier.widthIn(max = 820.dp).then(if (rules == null) Modifier.focusRequester(first).focusable() else Modifier),
                 )
                 state.error?.let { Text(it.saidText() ?: stringResource(R.string.unwanted_failed), color = MaterialTheme.colorScheme.error) }
+                rules?.let { Text(it.floor.text(), modifier = Modifier.widthIn(max = 820.dp)) }
                 if (available && rules == null && state.error == null) Text(stringResource(R.string.working))
             }
         }
         if (rules == null) return@LazyColumn
         item(key = "audio") { LanguagesLine(stringResource(R.string.unwanted_audio), rules.audio, Modifier.focusRequester(first)) { choosing = true } }
-        item(key = "original") { ToggleRow(stringResource(R.string.unwanted_original), rules.keepOriginal, stringResource(R.string.unwanted_original_detail)) { model.change(rules.copy(keepOriginal = it)) } }
         item(key = "subtitles") { LanguagesLine(stringResource(R.string.unwanted_subtitles), rules.subtitles) { choosing = false } }
         item(key = "sdh") { ToggleRow(stringResource(R.string.unwanted_sdh), rules.keepSdh, stringResource(R.string.unwanted_sdh_detail)) { model.change(rules.copy(keepSdh = it)) } }
         item(key = "commentary") { ToggleRow(stringResource(R.string.unwanted_commentary), rules.keepCommentary, null) { model.change(rules.copy(keepCommentary = it)) } }

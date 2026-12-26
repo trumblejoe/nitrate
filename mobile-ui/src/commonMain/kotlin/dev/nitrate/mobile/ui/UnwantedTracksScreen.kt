@@ -60,8 +60,6 @@ import dev.nitrate.mobile.ui.res.unwanted_intro
 import dev.nitrate.mobile.ui.res.unwanted_looked_at
 import dev.nitrate.mobile.ui.res.unwanted_no_files
 import dev.nitrate.mobile.ui.res.unwanted_open_title
-import dev.nitrate.mobile.ui.res.unwanted_original
-import dev.nitrate.mobile.ui.res.unwanted_original_detail
 import dev.nitrate.mobile.ui.res.unwanted_preview_title
 import dev.nitrate.mobile.ui.res.unwanted_progress
 import dev.nitrate.mobile.ui.res.unwanted_rules_changed
@@ -113,8 +111,8 @@ fun UnwantedTracksScreen(actions: AppActions) {
         val rules = state.rules?.takeIf { available } ?: return@LazyColumn
         item("rules") {
             Column {
+                Text(rules.floor.text(), modifier = Modifier.padding(horizontal = ScreenPadding))
                 LanguagesLine(stringResource(Res.string.unwanted_audio), rules.audio) { choosing = true }
-                Toggle(stringResource(Res.string.unwanted_original), stringResource(Res.string.unwanted_original_detail), rules.keepOriginal) { model.change(rules.copy(keepOriginal = it)) }
                 LanguagesLine(stringResource(Res.string.unwanted_subtitles), rules.subtitles) { choosing = false }
                 Toggle(stringResource(Res.string.unwanted_sdh), stringResource(Res.string.unwanted_sdh_detail), rules.keepSdh) { model.change(rules.copy(keepSdh = it)) }
                 Toggle(stringResource(Res.string.unwanted_commentary), null, rules.keepCommentary) { model.change(rules.copy(keepCommentary = it)) }

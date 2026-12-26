@@ -1533,8 +1533,9 @@ class JellyfinLiveTest {
         assumeTrue("Needs the Companion plugin with unwanted tracks", client.companion()?.features?.contains(dev.nitrate.core.admin.TrackDryRun.FEATURE) == true)
         val before = client.trackRules()
         try {
-            client.saveTrackRules(dev.nitrate.core.admin.TrackRules(audio = listOf("en"), subtitles = listOf("eng"), keepOriginal = false))
+            client.saveTrackRules(dev.nitrate.core.admin.TrackRules(audio = listOf("en"), subtitles = listOf("eng")))
             assertEquals(listOf("eng"), client.trackRules().audio)
+            assertEquals("The server's own language is always kept", listOf("eng"), client.trackRules().always)
             client.startTrackDryRun(client.views().first { it.collection == dev.nitrate.core.model.CollectionKind.MOVIES }.id, 3)
             var run = client.trackDryRun(limit = 0)!!
             repeat(60) { if (run.running) { kotlinx.coroutines.delay(1_000); run = client.trackDryRun()!! } }

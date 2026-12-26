@@ -884,8 +884,6 @@
     <string name="unwanted_failed">The server could not be read.</string>
     <string name="unwanted_audio">Audio languages to keep</string>
     <string name="unwanted_subtitles">Subtitle languages to keep</string>
-    <string name="unwanted_original">Keep the original audio</string>
-    <string name="unwanted_original_detail">Audio in the language each title was made in</string>
     <string name="unwanted_sdh">Keep SDH subtitles</string>
     <string name="unwanted_sdh_detail">When off, they are kept only where a language has no plain subtitles</string>
     <string name="unwanted_commentary">Keep commentary</string>

@@ -18,12 +18,16 @@ import kotlinx.serialization.Serializable
 data class TrackRules(
     val audio: List<String> = emptyList(),
     val subtitles: List<String> = emptyList(),
-    val keepOriginal: Boolean = true,
     val keepCommentary: Boolean = true,
     val keepSdh: Boolean = true,
+    /** The server's own language, from the Companion: kept whatever is chosen, as each title's original language is. Empty: not set. */
+    val always: List<String> = emptyList(),
 ) {
     /** Nothing chosen yet: there is nothing to preview. */
     val empty: Boolean get() = audio.isEmpty() && subtitles.isEmpty()
+
+    /** What no choice here can remove. */
+    val floor: Words get() = if (always.isEmpty()) words("unwanted_floor_missing") else words("unwanted_floor", always.map(::languageName).joined(words("words_comma")))
 
     fun toggleAudio(language: String): TrackRules = copy(audio = audio.toggled(language))
 
@@ -72,9 +76,11 @@ data class TrackVerdict(val track: FileTrack, val remove: Boolean = false, val w
     /** Why, in words; nothing for a reason a newer Companion gives. */
     val reason: Words? get() = when (why) {
         "language" -> words("unwanted_why_language")
+        "server" -> words("unwanted_why_server")
         "original" -> words("unwanted_why_original")
         "unknown_language" -> words("unwanted_why_unknown_language")
         "last_audio" -> words("unwanted_why_last_audio")
+        "last_subtitles" -> words("unwanted_why_last_subtitles")
         "only_subtitles" -> words("unwanted_why_only_subtitles")
         "not_asked" -> words("unwanted_why_not_asked")
         "unsure" -> words("unwanted_why_unsure")

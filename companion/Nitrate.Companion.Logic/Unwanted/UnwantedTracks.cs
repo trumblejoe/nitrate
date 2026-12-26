@@ -2,6 +2,7 @@ using System.Text.Json;
 using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Database.Implementations.Enums;
+using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
@@ -83,12 +84,13 @@ public record DryRunCounts(int Change = 0, int Nothing = 0, int Linked = 0, int 
 /// <param name="ParentId">The library looked at.</param>
 /// <param name="Newest">Only this many of its titles, the latest added; null for all of them.</param>
 /// <param name="Rules">The rules it used.</param>
+/// <param name="Always">The server's own languages, kept whatever the rules said.</param>
 /// <param name="StartedAt">When it started.</param>
 /// <param name="Total">Titles to look at.</param>
 /// <param name="Done">Titles looked at.</param>
 /// <param name="Counts">Files by state.</param>
 /// <param name="Files">Every file but those with nothing to remove.</param>
-public record DryRun(bool Running, bool Stopped, Guid ParentId, int? Newest, TrackRules Rules, long StartedAt, int Total, int Done, DryRunCounts Counts, IReadOnlyList<FilePlan> Files);
+public record DryRun(bool Running, bool Stopped, Guid ParentId, int? Newest, TrackRules Rules, IReadOnlyList<string> Always, long StartedAt, int Total, int Done, DryRunCounts Counts, IReadOnlyList<FilePlan> Files);
 
 /// <summary>
 /// Unwanted tracks (admins): the rules saying which audio and subtitle languages to keep, what they
@@ -103,6 +105,7 @@ public sealed class UnwantedTracks : IDisposable
     private static readonly BaseItemKind[] Kinds = [BaseItemKind.Movie, BaseItemKind.Episode];
     private readonly ILibraryManager _library;
     private readonly IMediaSourceManager _sources;
+    private readonly IServerConfigurationManager _config;
     private readonly CompanionDb _db;
     private readonly TimeProvider _time;
     private readonly ILogger<UnwantedTracks> _log;
@@ -111,10 +114,11 @@ public sealed class UnwantedTracks : IDisposable
     private DryRun? _run;
 
     /// <summary>Initializes a new instance of the <see cref="UnwantedTracks"/> class.</summary>
-    public UnwantedTracks(ILibraryManager library, IMediaSourceManager sources, CompanionDb db, TimeProvider time, ILogger<UnwantedTracks> log)
+    public UnwantedTracks(ILibraryManager library, IMediaSourceManager sources, IServerConfigurationManager config, CompanionDb db, TimeProvider time, ILogger<UnwantedTracks> log)
     {
         _library = library;
         _sources = sources;
+        _config = config;
         _db = db;
         _time = time;
         _log = log;
@@ -134,8 +138,24 @@ public sealed class UnwantedTracks : IDisposable
         }
     }
 
+    /// <summary>The kept rules; missing or unreadable, those that remove nothing.</summary>
+    public static TrackRules ReadRules(string? kept)
+    {
+        try
+        {
+            return kept != null && JsonSerializer.Deserialize<TrackRules>(kept, Json) is { } rules ? TrackPlanner.Tidy(rules) : TrackRules.None;
+        }
+        catch (JsonException)
+        {
+            return TrackRules.None;
+        }
+    }
+
     /// <summary>Gets the rules as last saved.</summary>
-    public TrackRules Rules => _db.Pair(Kind, "rules") is { } kept ? JsonSerializer.Deserialize<TrackRules>(kept, Json)! : TrackRules.None;
+    public TrackRules Rules => ReadRules(_db.Pair(Kind, "rules"));
+
+    /// <summary>Gets the server's preferred language, read from Jellyfin each time: kept in every file whatever the rules say. Empty when it isn't set.</summary>
+    public IReadOnlyList<string> Always => TrackPlanner.Language(_config.Configuration.PreferredMetadataLanguage) is { } own ? [own] : [];
 
     /// <summary>Gets the dry run going, or the last one finished.</summary>
     public DryRun? Run
@@ -190,7 +210,7 @@ public sealed class UnwantedTracks : IDisposable
 
             _going?.Dispose();
             _going = new CancellationTokenSource();
-            _run = new DryRun(true, false, parentId, newest, rules, _time.GetUtcNow().ToUnixTimeMilliseconds(), 0, 0, new DryRunCounts(), []);
+            _run = new DryRun(true, false, parentId, newest, rules, Always, _time.GetUtcNow().ToUnixTimeMilliseconds(), 0, 0, new DryRunCounts(), []);
             var token = _going.Token;
             _ = Task.Run(() => Go(user, parentId, newest, rules, token), CancellationToken.None);
             return _run;
@@ -212,6 +232,11 @@ public sealed class UnwantedTracks : IDisposable
     private TrackRules Asked()
     {
         var rules = Rules;
+        if (Always.Count == 0)
+        {
+            throw new UnwantedException(Said.It("unwanted_no_server_language", "The server's preferred metadata language is not set. Set it in Jellyfin's Dashboard first."));
+        }
+
         return rules.Audio.Count == 0 && rules.Subtitles.Count == 0
             ? throw new UnwantedException(Said.It("unwanted_no_rules", "Choose at least one language to keep first."))
             : rules;
@@ -309,7 +334,7 @@ public sealed class UnwantedTracks : IDisposable
             }
 
             var original = string.IsNullOrWhiteSpace(video.OriginalLanguage) ? episode?.Series?.OriginalLanguage : video.OriginalLanguage;
-            var plan = TrackPlanner.Plan(rules, original, Tracks(video, path));
+            var plan = TrackPlanner.Plan(rules, Always.Count == 0 ? [] : [.. Always, video.GetPreferredMetadataLanguage()], original, Tracks(video, path));
             var state = plan.Unsure != null ? "unsure"
                 : !plan.Tracks.Any(t => t.Remove) ? "nothing"
                 : HardLinks.Count(path) > 1 ? "linked"
@@ -346,7 +371,7 @@ public sealed class UnwantedTracks : IDisposable
             // Matroska: a track with no language written is English.
             var track = t with { Language = t.Language ?? "eng" };
             var same = stream != null && TrackFixer.SameTrack(stream, track);
-            return new FileTrack(t.Ordinal, t.Type == 2, track.Language, t.Name, (same ? stream!.Codec : null) ?? t.Codec, t.Forced, t.HearingImpaired, t.Commentary, t.Described, t.Original, same ? Size(stream) : null);
+            return new FileTrack(t.Ordinal, t.Type == 2, track.Language, t.Name, (same ? stream!.Codec : null) ?? t.Codec, t.Forced, t.HearingImpaired, t.Commentary, t.Described, t.Original, same ? Size(stream) : null, Assumed: t.Language == null);
         }).ToList();
     }
 }

@@ -3093,7 +3093,7 @@ class TvScreenshotTest {
             check(focusedHasText("English")) { "the first language has focus; focused: ${focusedNodes()}" }
             press("ok", "up", "ok")
             check(fake.unwantedRules.audio == listOf("eng")) { "saved: ${fake.unwantedRules}" }
-            press("down", "down", "down", "down", "down", "down", "down")
+            press("down", "down", "down", "down", "down", "down")
             check(focusedHasText("Dry run")) { "the button; focused: ${focusedNodes()}" }
             press("ok")
             settle(3_000)

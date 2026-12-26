@@ -906,7 +906,7 @@ class FakeServer : MediaServer {
     }
 
     /** Unwanted tracks: the rules saved, and the dry run (null: none yet; [startTrackDryRun] finishes one at once). */
-    var unwantedRules = dev.nitrate.core.admin.TrackRules()
+    var unwantedRules = dev.nitrate.core.admin.TrackRules(always = listOf("eng"))
     var unwantedRun: dev.nitrate.core.admin.TrackDryRun? = null
     override suspend fun trackRules() = unwantedRules
     override suspend fun saveTrackRules(rules: dev.nitrate.core.admin.TrackRules) {

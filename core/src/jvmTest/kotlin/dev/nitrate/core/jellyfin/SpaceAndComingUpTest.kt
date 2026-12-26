@@ -38,7 +38,7 @@ class SpaceAndComingUpTest {
                 HttpStatusCode.OK, json,
             )
             path.startsWith("/Nitrate/UnwantedTracks/Preview/") && refuse -> respond("""{"Code":"unwanted_no_rules","Args":[],"Message":"No","More":[]}""", HttpStatusCode.Conflict, json)
-            path == "/Nitrate/UnwantedTracks/Rules" -> respond("""{"Audio":["eng"],"Subtitles":[],"KeepOriginal":true,"KeepCommentary":false,"KeepSdh":true}""", HttpStatusCode.OK, json)
+            path == "/Nitrate/UnwantedTracks/Rules" -> respond("""{"Audio":["eng"],"Subtitles":[],"KeepCommentary":false,"KeepSdh":true,"Always":["eng"]}""", HttpStatusCode.OK, json)
             path == "/Nitrate/UnwantedTracks/DryRun" -> respond(
                 """{"Running":false,"Stopped":false,"ParentId":null,"RulesChanged":true,"StartedAt":5,"Total":3,"Done":3,
                     "Counts":{"Change":1,"Nothing":1,"Linked":1,"Unsure":0,"Failed":0,"Tracks":3,"FreedBytes":1500000000,"UnknownSizes":1},
@@ -100,7 +100,7 @@ class SpaceAndComingUpTest {
 
     @Test fun unwantedTracksAreReadInWords() = runBlocking {
         val c = client()
-        assertEquals(dev.nitrate.core.admin.TrackRules(audio = listOf("eng"), keepCommentary = false), c.trackRules())
+        assertEquals(dev.nitrate.core.admin.TrackRules(audio = listOf("eng"), keepCommentary = false, always = listOf("eng")), c.trackRules())
         val run = c.trackDryRun(dev.nitrate.core.admin.PlanState.LINKED, start = 100)!!
         val q = asked.last { it.url.encodedPath == "/Nitrate/UnwantedTracks/DryRun" }.url.parameters
         assertEquals(listOf("linked", "100", "100"), listOf(q["state"], q["start"], q["limit"]))
