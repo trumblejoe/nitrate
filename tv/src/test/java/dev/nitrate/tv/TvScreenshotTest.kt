@@ -7749,6 +7749,14 @@ class TvScreenshotTest {
     @Test fun manageItemDatabase() = shoot("tv-manage-item-database", setup = { c -> (c.server as FakeServer).metadataDbMatched = true }, act = {
         compose.onAllNodesWithText("From Nitrate Metadata DB: Wikidata").onFirst().assertExists()
         compose.onAllNodesWithText("Nitrate Metadata DB has: Nitrate").onFirst().assertExists()
+        compose.onNodeWithText("Nitrate Metadata DB has: Japanese").assertExists()
+    }) { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "m1") }
+
+    /** Manage → Details → Original language: the server's languages to choose from. */
+    @Test fun manageItemLanguage() = shoot("tv-manage-item-language", act = {
+        compose.onNodeWithText("Not set").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(400)
+        compose.onNodeWithText("Japanese").assertExists()
     }) { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "m1") }
 
     @Test fun serverAdmin() = shoot("tv-server-admin") { c -> dev.nitrate.tv.ui.admin.ServerAdminScreen(c.server) }

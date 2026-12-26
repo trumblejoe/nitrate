@@ -423,6 +423,7 @@ class FakeServer : MediaServer {
         undoRefusal?.let { throw dev.nitrate.core.admin.MetadataEditRefused(dev.nitrate.core.words.Words.plain(it), 409) }
         metadataEditLog.removeAll { it.id == editId }
     }
+    override suspend fun metadataLanguages() = listOf("en" to "English", "fr" to "French", "ja" to "Japanese").map { (code, name) -> dev.nitrate.core.admin.MetadataPlace(code, name) }
     override suspend fun metadata(itemId: String) = getItem(itemId).let { i ->
         dev.nitrate.core.admin.ItemMetadata(
             id = i.id, name = i.name, overview = i.overview, productionYear = i.productionYear, officialRating = i.officialRating,
@@ -440,7 +441,7 @@ class FakeServer : MediaServer {
 
         return dev.nitrate.core.admin.DatabaseValues(
             entryId = "mv-8f2h4j6k",
-            values = mapOf(dev.nitrate.core.admin.DbField.NAME to m.name, dev.nitrate.core.admin.DbField.YEAR to m.productionYear.toString(), dev.nitrate.core.admin.DbField.PREMIERE_DATE to "2023-10-20", dev.nitrate.core.admin.DbField.OVERVIEW to "A projectionist finds a reel that should not exist, and the cinema it came from.", dev.nitrate.core.admin.DbField.ORIGINAL_TITLE to m.name),
+            values = mapOf(dev.nitrate.core.admin.DbField.NAME to m.name, dev.nitrate.core.admin.DbField.YEAR to m.productionYear.toString(), dev.nitrate.core.admin.DbField.PREMIERE_DATE to "2023-10-20", dev.nitrate.core.admin.DbField.OVERVIEW to "A projectionist finds a reel that should not exist, and the cinema it came from.", dev.nitrate.core.admin.DbField.ORIGINAL_TITLE to m.name, dev.nitrate.core.admin.DbField.ORIGINAL_LANGUAGE to "ja"),
             lists = mapOf(dev.nitrate.core.admin.DbField.GENRES to m.genres, dev.nitrate.core.admin.DbField.TAGS to listOf("cult", "Film archive")),
             sources = mapOf(
                 dev.nitrate.core.admin.DbField.NAME to dev.nitrate.core.admin.FieldSource("wikidata"),

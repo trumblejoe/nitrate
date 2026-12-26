@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -125,7 +126,10 @@ import dev.nitrate.mobile.ui.res.manage_item_field_ended
 import dev.nitrate.mobile.ui.res.manage_item_field_episode
 import dev.nitrate.mobile.ui.res.manage_item_field_lock
 import dev.nitrate.mobile.ui.res.manage_item_field_locked
+import dev.nitrate.mobile.ui.res.manage_item_field_original_language
 import dev.nitrate.mobile.ui.res.manage_item_field_original_title
+import dev.nitrate.mobile.ui.res.manage_item_language_not_set
+import dev.nitrate.mobile.ui.res.library_settings_find
 import dev.nitrate.mobile.ui.res.manage_item_db_differs
 import dev.nitrate.mobile.ui.res.manage_item_db_entry
 import dev.nitrate.mobile.ui.res.manage_item_db_from
@@ -394,6 +398,7 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
             DbLine(db, dev.nitrate.core.admin.DbField.NAME, meta, stringResource(Res.string.manage_item_field_title)) { m = it }
             Field(stringResource(Res.string.manage_item_field_original_title), meta.originalTitle.orEmpty()) { m = meta.copy(originalTitle = it) }
             DbLine(db, dev.nitrate.core.admin.DbField.ORIGINAL_TITLE, meta, stringResource(Res.string.manage_item_field_original_title)) { m = it }
+            if (item.kind in ORIGINAL_LANGUAGE_KINDS) OriginalLanguage(server, db, meta) { m = it }
             Field(stringResource(Res.string.manage_item_field_sort_title), meta.sortName.orEmpty()) { m = meta.copy(sortName = it) }
             Field(stringResource(Res.string.manage_item_field_tagline), meta.tagline.orEmpty()) { m = meta.copy(tagline = it) }
             DbLine(db, dev.nitrate.core.admin.DbField.TAGLINE, meta, stringResource(Res.string.manage_item_field_tagline)) { m = it }
@@ -499,7 +504,7 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
  * what the database has instead, with Use. Nothing when the database has no value for it.
  */
 @Composable
-private fun DbLine(db: dev.nitrate.core.admin.DatabaseValues, field: dev.nitrate.core.admin.DbField, meta: ItemMetadata, label: String, onUse: (ItemMetadata) -> Unit) {
+private fun DbLine(db: dev.nitrate.core.admin.DatabaseValues, field: dev.nitrate.core.admin.DbField, meta: ItemMetadata, label: String, said: (String) -> String = { it }, onUse: (ItemMetadata) -> Unit) {
     val mark = db.mark(field, meta) ?: return
     when (mark) {
         is dev.nitrate.core.admin.DbMark.Same -> Text(
@@ -508,7 +513,7 @@ private fun DbLine(db: dev.nitrate.core.admin.DatabaseValues, field: dev.nitrate
         )
         is dev.nitrate.core.admin.DbMark.Differs -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 4.dp)) {
             Text(
-                stringResource(Res.string.manage_item_db_differs, mark.theirs), style = MaterialTheme.typography.labelSmall,
+                stringResource(Res.string.manage_item_db_differs, said(mark.theirs)), style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
             val useFor = stringResource(Res.string.manage_item_db_use_for, label)
@@ -516,6 +521,44 @@ private fun DbLine(db: dev.nitrate.core.admin.DatabaseValues, field: dev.nitrate
                 Text(stringResource(Res.string.manage_item_db_use))
             }
         }
+    }
+}
+
+/** The kinds of title made in a language: what decides which audio is the original and which tracks are kept. */
+private val ORIGINAL_LANGUAGE_KINDS = setOf(ItemKind.MOVIE, ItemKind.SERIES, ItemKind.EPISODE)
+
+/** The title's original language, chosen from the server's list so that it is always one the server knows. */
+@Composable
+private fun OriginalLanguage(server: dev.nitrate.core.MediaServer, db: dev.nitrate.core.admin.DatabaseValues, meta: ItemMetadata, onChange: (ItemMetadata) -> Unit) {
+    val languages by produceState(emptyList<dev.nitrate.core.admin.MetadataPlace>()) { value = runCatching { server.metadataLanguages() }.getOrDefault(emptyList()) }
+    var picking by remember { mutableStateOf(false) }
+    val label = stringResource(Res.string.manage_item_field_original_language)
+    fun named(code: String) = languages.firstOrNull { dev.nitrate.core.playback.Languages.same(it.code, code) }?.name ?: code
+    Row(Modifier.fillMaxWidth().clickable { picking = true }.padding(horizontal = 4.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(meta.originalLanguage?.let(::named) ?: stringResource(Res.string.manage_item_language_not_set), color = accentColor())
+    }
+    DbLine(db, dev.nitrate.core.admin.DbField.ORIGINAL_LANGUAGE, meta, label, said = ::named, onUse = onChange)
+    if (picking) {
+        var filter by remember { mutableStateOf("") }
+        NitrateDialog(
+            onDismissRequest = { picking = false },
+            title = { Text(label) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(filter, { filter = it }, singleLine = true, label = { Text(stringResource(Res.string.library_settings_find)) }, modifier = Modifier.fillMaxWidth())
+                    FadingLazyColumn(Modifier.heightIn(max = 360.dp)) {
+                        item {
+                            Text(stringResource(Res.string.manage_item_language_not_set), Modifier.fillMaxWidth().clickable { onChange(meta.copy(originalLanguage = null)); picking = false }.padding(vertical = 10.dp), color = accentColor())
+                        }
+                        items(languages.filter { filter.isBlank() || it.name.contains(filter, true) || it.code.equals(filter, true) }, key = { it.code }) { l ->
+                            Text(l.name, Modifier.fillMaxWidth().clickable { onChange(meta.copy(originalLanguage = l.code)); picking = false }.padding(vertical = 10.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { picking = false }) { Text(stringResource(Res.string.cancel)) } },
+        )
     }
 }
 

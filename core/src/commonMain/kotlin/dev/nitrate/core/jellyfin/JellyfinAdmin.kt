@@ -190,6 +190,7 @@ internal class JellyfinAdmin(private val c: JellyfinClient) {
             id = normalizeId(o.str("Id") ?: itemId),
             name = o.str("Name").orEmpty(),
             originalTitle = o.str("OriginalTitle"),
+            originalLanguage = o.str("OriginalLanguage")?.takeIf { it.isNotBlank() },
             sortName = o.str("ForcedSortName") ?: o.str("SortName"),
             overview = o.str("Overview"),
             tagline = o["Taglines"]?.strings()?.firstOrNull(),
@@ -227,6 +228,7 @@ internal class JellyfinAdmin(private val c: JellyfinClient) {
             current + mapOf(
                 "Name" to JsonPrimitive(m.name),
                 "OriginalTitle" to m.originalTitle.json(),
+                "OriginalLanguage" to m.originalLanguage.json(),
                 "ForcedSortName" to m.sortName.json(),
                 "Overview" to m.overview.json(),
                 "Taglines" to JsonArray(listOfNotNull(m.tagline?.takeIf { it.isNotBlank() }).map(::JsonPrimitive)),

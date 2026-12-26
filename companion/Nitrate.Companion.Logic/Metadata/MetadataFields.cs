@@ -27,7 +27,7 @@ public static class MetadataFields
     /// <summary>The editable fields, by their JSON names.</summary>
     public static readonly IReadOnlyList<string> Editable = new[]
     {
-        "Name", "OriginalTitle", "ForcedSortName", "Overview", "Taglines", "ProductionYear", "PremiereDate", "EndDate",
+        "Name", "OriginalTitle", "OriginalLanguage", "ForcedSortName", "Overview", "Taglines", "ProductionYear", "PremiereDate", "EndDate",
         "OfficialRating", "CommunityRating", "CriticRating", "Genres", "Tags", "Studios", "People", "IndexNumber",
         "ParentIndexNumber", "AirsBeforeSeasonNumber", "AirsAfterSeasonNumber", "AirsBeforeEpisodeNumber", "ProviderIds",
         "LockData", "LockedFields",
@@ -103,6 +103,7 @@ public static class MetadataFields
     {
         "Name" => item.Name,
         "OriginalTitle" => item.OriginalTitle,
+        "OriginalLanguage" => item.OriginalLanguage,
         "ForcedSortName" => item.ForcedSortName,
         "Overview" => item.Overview,
         "Taglines" => string.IsNullOrEmpty(item.Tagline) ? new JsonArray() : new JsonArray(item.Tagline),
@@ -178,6 +179,9 @@ public static class MetadataFields
                 break;
             case "OriginalTitle":
                 item.OriginalTitle = Text(v);
+                break;
+            case "OriginalLanguage":
+                item.OriginalLanguage = Text(v);
                 break;
             case "ForcedSortName":
                 item.ForcedSortName = Text(v);

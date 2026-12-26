@@ -82,6 +82,10 @@ class DatabaseValuesTest {
         assertEquals(DbMark.Same(null), values.mark(DbField.GENRES, meta)) // the same genres in any order
         assertEquals(DbMark.Same(null), values.mark(DbField.TAGS, meta)) // tags combine: the database's are all there
         assertNull(values.mark(DbField.OVERVIEW, meta)) // the database has none
+        val english = DatabaseValues("mv-8f2h4j6k", mapOf(DbField.ORIGINAL_LANGUAGE to "en"))
+        assertEquals(DbMark.Same(null), english.mark(DbField.ORIGINAL_LANGUAGE, meta.copy(originalLanguage = "eng")))
+        assertEquals(DbMark.Differs("en"), english.mark(DbField.ORIGINAL_LANGUAGE, meta.copy(originalLanguage = "American Sign Language")))
+        assertEquals("en", english.use(DbField.ORIGINAL_LANGUAGE, meta).originalLanguage)
 
         assertEquals(DbMark.Differs("Drama, Mystery"), values.mark(DbField.GENRES, meta.copy(genres = listOf("Drama"))))
         assertEquals(DbMark.Differs("cult, Film archive"), values.mark(DbField.TAGS, meta.copy(tags = listOf("cult"))))

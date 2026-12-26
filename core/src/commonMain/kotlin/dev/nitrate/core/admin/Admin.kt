@@ -34,6 +34,8 @@ data class ItemMetadata(
     val id: String,
     val name: String = "",
     val originalTitle: String? = null,
+    /** The language the title was made in, as the server has it ("en"); an episode usually leaves it to its show. */
+    val originalLanguage: String? = null,
     val sortName: String? = null,
     val overview: String? = null,
     val tagline: String? = null,

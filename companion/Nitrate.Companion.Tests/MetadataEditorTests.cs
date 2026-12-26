@@ -237,14 +237,15 @@ public sealed class MetadataEditorTests : IDisposable
     {
         var movie = new Movie { Name = "A", Tagline = "Old" };
         var changes = MetadataFields.Apply(movie, Json("""
-            {"Taglines":["New","Second"],"PremiereDate":"1995-12-15T00:00:00.0000000Z","CommunityRating":7.9,"OfficialRating":"","AirsBeforeSeasonNumber":2,"IndexNumber":null}
+            {"Taglines":["New","Second"],"OriginalLanguage":"ja","PremiereDate":"1995-12-15T00:00:00.0000000Z","CommunityRating":7.9,"OfficialRating":"","AirsBeforeSeasonNumber":2,"IndexNumber":null}
             """), []);
         Assert.Equal("New", movie.Tagline);
+        Assert.Equal("ja", movie.OriginalLanguage);
         Assert.Equal(new DateTime(1995, 12, 15, 0, 0, 0, DateTimeKind.Utc), movie.PremiereDate);
         Assert.Equal(7.9f, movie.CommunityRating);
         Assert.Null(movie.OfficialRating);
         // Not an episode: the "airs before" numbers don't apply; an unchanged null isn't a change.
-        Assert.Equal(new[] { "Taglines", "PremiereDate", "CommunityRating" }, changes.Changed);
+        Assert.Equal(new[] { "OriginalLanguage", "Taglines", "PremiereDate", "CommunityRating" }, changes.Changed);
         Assert.Equal("Old", changes.Old["Taglines"]![0]!.GetValue<string>());
     }
 

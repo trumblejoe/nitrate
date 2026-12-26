@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -171,13 +172,13 @@ private fun LabeledField(label: String, value: String, modifier: Modifier = Modi
  * what the database has instead, with Use. Nothing when the database has no value for it.
  */
 @Composable
-private fun DbLine(db: dev.nitrate.core.admin.DatabaseValues, field: dev.nitrate.core.admin.DbField, meta: ItemMetadata, label: String, onUse: (ItemMetadata) -> Unit) {
+private fun DbLine(db: dev.nitrate.core.admin.DatabaseValues, field: dev.nitrate.core.admin.DbField, meta: ItemMetadata, label: String, said: (String) -> String = { it }, onUse: (ItemMetadata) -> Unit) {
     val mark = db.mark(field, meta) ?: return
     when (mark) {
         is dev.nitrate.core.admin.DbMark.Same -> Text(dbSource(mark.source), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         is dev.nitrate.core.admin.DbMark.Differs -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                stringResource(R.string.admin_db_differs, mark.theirs), style = MaterialTheme.typography.labelSmall,
+                stringResource(R.string.admin_db_differs, said(mark.theirs)), style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
             val useFor = stringResource(R.string.admin_db_use_for, label)
@@ -185,6 +186,41 @@ private fun DbLine(db: dev.nitrate.core.admin.DatabaseValues, field: dev.nitrate
                 onClick = { onUse(db.use(field, meta)) },
                 modifier = Modifier.semantics { contentDescription = useFor },
             ) { Text(stringResource(R.string.admin_db_use)) }
+        }
+    }
+}
+
+/** The title's original language, chosen from the server's list so that it is always one the server knows. */
+@Composable
+private fun OriginalLanguage(repository: MediaServer, db: dev.nitrate.core.admin.DatabaseValues, meta: ItemMetadata, onChange: (ItemMetadata) -> Unit) {
+    val languages by produceState(emptyList<dev.nitrate.core.admin.MetadataPlace>()) { value = runCatching { repository.metadataLanguages() }.getOrDefault(emptyList()) }
+    var picking by remember { mutableStateOf(false) }
+    val label = stringResource(R.string.admin_field_original_language)
+    fun named(code: String) = languages.firstOrNull { dev.nitrate.core.playback.Languages.same(it.code, code) }?.name ?: code
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val value = meta.originalLanguage?.let(::named) ?: stringResource(R.string.admin_language_not_set)
+        OutlinedButton(onClick = { picking = true }, modifier = Modifier.semantics { contentDescription = "$label, $value" }) { Text(value) }
+        DbLine(db, dev.nitrate.core.admin.DbField.ORIGINAL_LANGUAGE, meta, label, said = ::named, onUse = onChange)
+    }
+    if (picking) {
+        val current = remember { languages.indexOfFirst { dev.nitrate.core.playback.Languages.same(it.code, meta.originalLanguage) } }
+        val top = remember { FocusRequester() }
+        // Opens at the language chosen, a few above it in view.
+        val list = androidx.compose.foundation.lazy.rememberLazyListState((current - 1).coerceAtLeast(0))
+        dev.nitrate.tv.ui.lists.TvDialog({ picking = false }, width = 560) {
+            Text(label, style = MaterialTheme.typography.headlineSmall)
+            LazyColumn(Modifier.height(420.dp), state = list) {
+                item {
+                    ListItem(selected = meta.originalLanguage == null, onClick = { onChange(meta.copy(originalLanguage = null)); picking = false },
+                        headlineContent = { Text(stringResource(R.string.admin_language_not_set)) }, modifier = if (current < 0) Modifier.focusRequester(top) else Modifier)
+                }
+                itemsIndexed(languages, key = { _, l -> l.code }) { i, l ->
+                    ListItem(selected = i == current, onClick = { onChange(meta.copy(originalLanguage = l.code)); picking = false },
+                        headlineContent = { Text(l.name) }, modifier = if (i == current) Modifier.focusRequester(top) else Modifier)
+                }
+            }
+            TakeFocus(top)
         }
     }
 }
@@ -262,6 +298,7 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
                 LabeledField(stringResource(R.string.admin_field_original_title), meta.originalTitle.orEmpty(), Modifier.weight(1f), below = mark(dev.nitrate.core.admin.DbField.ORIGINAL_TITLE, stringResource(R.string.admin_field_original_title))) { m = meta.copy(originalTitle = it) }
             }
         }
+        if (item.kind == ItemKind.MOVIE || item.kind == ItemKind.SERIES || item.kind == ItemKind.EPISODE) item { OriginalLanguage(repository, db, meta) { m = it } }
         item { LabeledField(stringResource(R.string.admin_field_tagline), meta.tagline.orEmpty(), below = mark(dev.nitrate.core.admin.DbField.TAGLINE, stringResource(R.string.admin_field_tagline))) { m = meta.copy(tagline = it) } }
         item { LabeledField(stringResource(R.string.admin_field_overview), meta.overview.orEmpty(), below = mark(dev.nitrate.core.admin.DbField.OVERVIEW, stringResource(R.string.admin_field_overview))) { m = meta.copy(overview = it) } }
         item {

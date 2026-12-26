@@ -3881,6 +3881,14 @@ class ScreenshotTest {
         compose.waitForIdle()
         compose.onAllNodesWithText("From Nitrate Metadata DB: Wikipedia (en), written by an AI").onFirst().assertExists()
         compose.onAllNodesWithText("Nitrate Metadata DB has: 2023-10-20").onFirst().performScrollTo().assertExists()
+        // The original language is named, not coded, and chosen from the server's list.
+        compose.onNodeWithText("Nitrate Metadata DB has: Japanese").assertExists()
+        compose.onNodeWithText("Original language").performScrollTo().performClick()
+        settle(300)
+        compose.onNodeWithText("Japanese").performClick()
+        settle(300)
+        compose.onNodeWithText("Japanese").assertExists()
+        compose.onNodeWithText("Nitrate Metadata DB has: Japanese").assertDoesNotExist()
     }) { ManageItemScreen(it, "m1") }
 
     @Test fun serverAdmin() = shoot("phone-server-admin") { ServerAdminScreen(it) }

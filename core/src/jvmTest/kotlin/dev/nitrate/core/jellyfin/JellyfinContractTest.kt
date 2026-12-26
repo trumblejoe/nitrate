@@ -237,7 +237,7 @@ class JellyfinContractTest {
         val meta = client.metadata(DASHED)
         client.saveMetadata(
             meta.copy(
-                tagline = "New", genres = listOf("Drama"), studios = listOf("A24"), premiereDate = "2024-05-01", lockData = true,
+                tagline = "New", originalLanguage = "ja", genres = listOf("Drama"), studios = listOf("A24"), premiereDate = "2024-05-01", lockData = true,
                 // Every field Jellyfin can lock (checked against its MetadataField enum), plus one it can't take.
                 lockedFields = dev.nitrate.core.admin.LockableField.entries.map { it.wire } + "SortName", people = listOf(dev.nitrate.core.admin.PersonCredit("Maya", "Lead")), providerIds = mapOf("Tmdb" to "1"),
             ),
@@ -245,6 +245,7 @@ class JellyfinContractTest {
         // The server can't read its own Trickplay field back, so it must not be sent.
         val saved = sent.last { it.method == HttpMethod.Post && it.url.encodedPath.endsWith("/Items/$DASHED") }
         assertTrue(saved.body!!.contains("\"Tagline") || saved.body!!.contains("Taglines"))
+        assertTrue("\"OriginalLanguage\":\"ja\"" in saved.body!!)
         assertTrue("Trickplay" !in saved.body!! && "MediaSources" !in saved.body!!)
         assertTrue("SortName\"]" !in saved.body!! && "\"ProductionLocations\"" in saved.body!!)
         val match = client.remoteSearch(item.copy(kind = ItemKind.MOVIE), "Nitrate", 2023).single()
