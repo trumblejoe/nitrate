@@ -268,7 +268,7 @@ internal fun LookHeader(
         tuck = if (season != null) SteadySeasonTuck else 0.dp,
     )
     if (moreOpen) MorePanel(item, repository, target, canCollect, onManage, onBrowse, checkPlayback, applyPlaybackFix, onPlayFrom, onPlay = { onPlay(it, false) },
-        onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) }, places = placesOf(item, season, state, onOpen), anchor = moreAt.value) { moreOpen = false }
+        onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) }, places = placesOf(item, season, state, onOpen), onTrailer = trailerOf(item, state, onPlay), anchor = moreAt.value) { moreOpen = false }
     }
 }
 
@@ -577,20 +577,14 @@ private class LookParts(
         actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
     }
 
-    /** The buttons after Play: From start, Trailer, Watched (or the group's mark), Favourite and More. [cell]: each by its icon alone in this room (the side panel). */
+    /** The buttons after Play: From start, Watched (or the group's mark), Favourite and More. [cell]: each by its icon alone in this room (the side panel). */
     @Composable
     private fun Marks(resumeMs: Long, cell: Modifier? = null) {
         val marks = dev.nitrate.tv.ui.partners.LocalGroupMarks.current
-        val trailer = state.extras.firstOrNull { it.extraType == "Trailer" }
-        val context = androidx.compose.ui.platform.LocalContext.current
         val named = @Composable { icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit ->
             if (cell != null) RoundAction(icon, label, active, modifier = cell, onClick = onClick) else PillAction(icon, label, active, onClick)
         }
         if (resumeMs > 0 && target != null) RoundAction(Icons.Filled.Refresh, stringResource(R.string.details_header_from_start), modifier = cell) { onPlay(target, true) }
-        if (trailer != null || item.remoteTrailers.isNotEmpty()) named(TrailerIcon, stringResource(R.string.details_header_trailer), false) {
-            if (trailer != null) onPlay(trailer, true)
-            else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.remoteTrailers.first().url))) }
-        }
         // Individual: the check; Group: the people mark (never both).
         // Watched and Favourite by their marks alone (their names spoken): the page's words come first.
         if (marks == null) RoundAction(
@@ -986,7 +980,7 @@ internal fun Filmstrip(item: MediaItem, repository: MediaServer, onPlayFrom: (Me
 }
 
 /** A strip of film (trailer): the core icon set has none. */
-private val TrailerIcon: ImageVector by lazy {
+internal val TrailerIcon: ImageVector by lazy {
     ImageVector.Builder("Trailer", 24.dp, 24.dp, 24f, 24f).addPath(
         androidx.compose.ui.graphics.vector.PathParser().parsePathString(
             "M18,4l2,4h-3l-2,-4h-2l2,4h-3l-2,-4H8l2,4H7L5,4H4C2.9,4 2,4.9 2,6v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4h-4z",

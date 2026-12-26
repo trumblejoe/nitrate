@@ -30,6 +30,8 @@ enum class MoreEntry(val group: MoreGroup) {
     TITLE_THEME(MoreGroup.LOOK_AND_SOUND),
     /** How this kind of page looks: its settings (TV). */
     PAGE_LOOK(MoreGroup.LOOK_AND_SOUND),
+    /** The title's trailer: the server's own file, else one on the web. */
+    TRAILER(MoreGroup.FIND_MORE),
     MORE_FROM_STUDIO(MoreGroup.FIND_MORE),
     MORE_FROM_YEAR(MoreGroup.FIND_MORE),
     MANAGE(MoreGroup.ADMIN),

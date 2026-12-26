@@ -6974,8 +6974,13 @@ class TvScreenshotTest {
         press("up")
         settle(800)
         check(kotlin.math.abs(titleTop() - top) < 2f) { "back in the buttons the page should be at its top: ${titleTop()} vs $top" }
+        // The trailer is one of More's choices, not a button in the row.
+        check(compose.onAllNodesWithText("Trailer").fetchSemanticsNodes().isEmpty()) { "the row should have no Trailer button" }
+        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription("More")), useUnmergedTree = true).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(800)
+        compose.onAllNodesWithText("Trailer").onFirst().assertExists()
     }) { c ->
-        // The longest row: Continue part-way, From start, the time it ends, Trailer, the marks and More.
+        // The longest row: Continue part-way, From start, the time it ends, the marks and More (which has the trailer).
         val server = androidx.compose.runtime.remember {
             object : dev.nitrate.core.MediaServer by c.server {
                 override suspend fun getItem(id: String) = c.server.getItem(id).let {

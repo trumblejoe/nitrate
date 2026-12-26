@@ -218,14 +218,12 @@ internal fun Header(
                 resumeMs > 0 -> stringResource(R.string.details_header_resume_from, formatClock(resumeMs))
                 else -> stringResource(R.string.details_header_play)
             }
-            val trailer = state.extras.firstOrNull { it.extraType == "Trailer" }
-            val context = androidx.compose.ui.platform.LocalContext.current
             var moreOpen by remember { mutableStateOf(false) }
             var hint by remember { mutableStateOf<String?>(null) }
             // Group or Individual: the page's pill, for a title in one of the user's groups (one OK to switch).
             dev.nitrate.tv.ui.partners.ViewingPill(item)
             val marks = dev.nitrate.tv.ui.partners.LocalGroupMarks.current
-            // One short row: play, start over, the trailer, then watched, favourite and everything else under More.
+            // One short row: play, start over, then watched, favourite and everything else under More.
             // At its own width, past the header's text column when it needs to be: never squeezed, so More
             // and the round buttons always show whole.
             Row(
@@ -238,10 +236,6 @@ internal fun Header(
                     modifier = Modifier.focusRequester(playFocus),
                 ) { Text(playLabel) }
                 if (resumeMs > 0 && playTarget != null) RoundAction(Icons.Filled.Refresh, stringResource(R.string.details_header_from_start), active = false, onHint = { hint = it }, onClick = { onPlay(playTarget, true) })
-                if (trailer != null || item.remoteTrailers.isNotEmpty()) OutlinedButton(onClick = {
-                    if (trailer != null) onPlay(trailer, true)
-                    else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.remoteTrailers.first().url))) }
-                }) { Text(stringResource(R.string.details_header_trailer)) }
                 // Individual: the check (the user's own Watched); Group: the people mark (the group's), never both.
                 if (marks == null) RoundAction(
                     Icons.Filled.Check,
@@ -273,7 +267,7 @@ internal fun Header(
             StartsWithLine(item, playTarget, trackSetup, pickTrack, chat, removeMadeTrack)
             if (item.isPlayable && !factsPanel) TechnicalLines(item)
             if (moreOpen) MorePanel(item, repository, playTarget, canCollect, onManage, onBrowse, checkPlayback, applyPlaybackFix, onPlayFrom, onPlay = { onPlay(it, false) }, onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) },
-                places = placesOf(item, season, state, onOpen)) { moreOpen = false }
+                places = placesOf(item, season, state, onOpen), onTrailer = trailerOf(item, state, onPlay)) { moreOpen = false }
         }
         val partners = dev.nitrate.tv.ui.partners.LocalPartnerProgress.current
         val notStarted = stringResource(R.string.details_header_not_started)
