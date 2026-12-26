@@ -609,7 +609,7 @@ class ScreenshotTest {
             compose.onNodeWithText("English, Original language, Japanese").assertExists()
             compose.onAllNodesWithText("Dry run").onLast().performClick()
             settle(3_000)
-            compose.onNodeWithText("Would change: 1").assertExists()
+            showTracks("Would change: 1")
             check(fake.unwantedRun?.newest == 25 && fake.unwantedRun?.parentId != null) { "one library's newest: ${fake.unwantedRun}" }
         }) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
     }
@@ -636,11 +636,18 @@ class ScreenshotTest {
             compose.onAllNodesWithText("Dry run").onLast().performClick()
             settle(3_000)
             check(fake.unwantedRun?.newest == null && fake.unwantedRun?.parentId == "m2") { "the film: ${fake.unwantedRun}" }
-            compose.onAllNodesWithText("Silver Screen", substring = true).onLast().performClick()
+            showTracks("Remove 2 tracks")
+            compose.onAllNodesWithText("Remove 2 tracks", substring = true).onLast().performClick()
             compose.onNodeWithContentDescription("Copy").performClick()
             settle(500)
             compose.onNodeWithContentDescription("Copied").assertExists()
         }, wholeScreen = true) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
+    }
+
+    /** Scrolls the Unwanted tracks page to the part saying [text]. */
+    private fun showTracks(text: String) {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText(text, substring = true))
+        settle(300)
     }
 
     /** What a dry run found is removed only after asking; then what changed and what was left, and one put back. */
@@ -652,8 +659,9 @@ class ScreenshotTest {
             c.refreshCompanionForTests()
             fake.startTrackDryRun("lib", 25)
         }, act = {
-            compose.onNodeWithText("Remove tracks from 1 file…").performScrollTo().performClick()
-            compose.onNodeWithText("The original is kept for 7 days.").assertExists()
+            showTracks("Remove tracks from 1 file…")
+            compose.onNodeWithText("Remove tracks from 1 file…").performClick()
+            compose.onNodeWithText("Undo is available for 7 days.").assertExists()
             compose.onNodeWithText("Cancel").performClick()
             check(fake.tracksRemoved.isEmpty()) { "Cancel removes nothing" }
             compose.onNodeWithText("Remove tracks from 1 file…").performClick()
@@ -664,6 +672,11 @@ class ScreenshotTest {
             compose.onNodeWithText("It is being played.").assertExists()
             compose.onNodeWithText("Undo").assertExists()
         }) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
+        compose.onNodeWithText("Delete now", substring = true).performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        check(fake.unwantedRemovals.keptBytes > 0) { "Cancel deletes nothing" }
+        showTracks("Files changed: 1")
+        compose.onNodeWithText("Files changed: 1").performClick()
         compose.onNodeWithText("Undo").performClick()
         settle(500)
         check(fake.unwantedRemovals.changed.single().state == "undone") { "put back" }
@@ -676,7 +689,8 @@ class ScreenshotTest {
         c.refreshCompanionForTests()
         fake.startTrackDryRun("lib", 25)
     }, act = {
-        compose.onAllNodesWithText("Silver Screen", substring = true).onLast().performScrollTo().performClick()
+        showTracks("Remove 2 tracks")
+        compose.onAllNodesWithText("Remove 2 tracks", substring = true).onLast().performClick()
         compose.onNodeWithText("Remove…").performClick()
     }) { dev.nitrate.mobile.ui.UnwantedTracksScreen(it) }
 

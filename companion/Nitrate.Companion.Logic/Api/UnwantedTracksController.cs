@@ -32,7 +32,9 @@ public record RemoveIn(long StartedAt, Guid? ItemId = null);
 /// <summary>Removing: the one going or the last one, and the files changed.</summary>
 /// <param name="Run">The one going, or the last since the server started; null when there was none.</param>
 /// <param name="Changed">The files changed, the latest first.</param>
-public record RemovalsOut(RemovalRun? Run, IReadOnlyList<RemovalOut> Changed);
+/// <param name="Space">How much room it may take.</param>
+/// <param name="KeptBytes">The size of everything kept for undoing.</param>
+public record RemovalsOut(RemovalRun? Run, IReadOnlyList<RemovalOut> Changed, SpaceRules Space, long KeptBytes);
 
 /// <summary>A file that had tracks removed.</summary>
 /// <param name="Id">The removal.</param>
@@ -45,8 +47,8 @@ public record RemovalsOut(RemovalRun? Run, IReadOnlyList<RemovalOut> Changed);
 /// <param name="At">When.</param>
 /// <param name="Tracks">The tracks removed.</param>
 /// <param name="FreedBytes">How much smaller the file is.</param>
-/// <param name="KeptUntil">When the original is deleted.</param>
-/// <param name="State">"kept" (the original can be put back), "undone" or "deleted".</param>
+/// <param name="KeptUntil">When what was removed is deleted.</param>
+/// <param name="State">"kept" (it can be undone), "undone" or "deleted".</param>
 public record RemovalOut(string Id, Guid ItemId, string Name, int? Year, int? Season, int? Episode, string By, long At, IReadOnlyList<FileTrack> Tracks, long FreedBytes, long KeptUntil, string State);
 
 /// <summary>A dry run as the apps show it: how far it has got, its totals and one page of its files.</summary>
@@ -203,10 +205,10 @@ public class UnwantedTracksController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Puts a changed file's original back.</summary>
+    /// <summary>Starts putting a changed file's tracks back.</summary>
     [HttpPost("Remove/{id}/Undo")]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<RemovalsOut>> Undo([FromRoute] string id, CancellationToken cancellationToken)
+    public ActionResult<RemovalsOut> Undo([FromRoute] string id)
     {
         if (Admin() is null)
         {
@@ -215,7 +217,7 @@ public class UnwantedTracksController : ControllerBase
 
         try
         {
-            await _remover.UndoAsync(id, cancellationToken).ConfigureAwait(false);
+            _remover.Undo(id);
             return Ok(Removals());
         }
         catch (UnwantedException e)
@@ -224,8 +226,49 @@ public class UnwantedTracksController : ControllerBase
         }
     }
 
-    private RemovalsOut Removals() => new(_remover.Run, _remover.All.Where(r => r.State != "swapping").Take(MostFiles)
-        .Select(r => new RemovalOut(r.Id, r.ItemId, r.Name, r.Year, r.Season, r.Episode, r.By, r.At, r.Tracks, r.BytesBefore - r.BytesAfter, r.KeptUntil, r.State)).ToList());
+    /// <summary>Deletes everything kept for undoing.</summary>
+    [HttpDelete("Remove/Kept")]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<RemovalsOut>> DeleteKept(CancellationToken cancellationToken)
+    {
+        if (Admin() is null)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        try
+        {
+            await _remover.DeleteKeptAsync(cancellationToken).ConfigureAwait(false);
+            return Ok(Removals());
+        }
+        catch (UnwantedException e)
+        {
+            return StatusCode(StatusCodes.Status409Conflict, e.Said.Body);
+        }
+    }
+
+    /// <summary>Saves how much room removing may take.</summary>
+    [HttpPut("Remove/Space")]
+    public ActionResult<RemovalsOut> PutSpace([FromBody] SpaceRules space)
+    {
+        if (Admin() is null)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        _remover.Save(space);
+        return Ok(Removals());
+    }
+
+    private RemovalsOut Removals()
+    {
+        var all = _remover.All;
+        return new RemovalsOut(
+            _remover.Run,
+            all.Where(r => r.State is not ("swapping" or "restoring")).Take(MostFiles).Select(r => new RemovalOut(r.Id, r.ItemId, r.Name, r.Year, r.Season, r.Episode, r.By, r.At, r.Tracks, r.BytesBefore - r.BytesAfter, r.KeptUntil, r.State)).ToList(),
+            _remover.Space,
+            all.Sum(r => r.KeptBytes));
+    }
 
     private TrackRulesOut Out(TrackRules r) => new(r.Audio, r.Subtitles, r.KeepCommentary, r.KeepSdh, r.AllAudio, r.AllSubtitles, _tracks.Always);
 

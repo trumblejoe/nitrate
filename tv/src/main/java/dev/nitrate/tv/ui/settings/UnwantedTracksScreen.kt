@@ -59,6 +59,7 @@ import dev.nitrate.core.admin.FilePlan
 import dev.nitrate.core.admin.PlanState
 import dev.nitrate.core.admin.TrackDryRun
 import dev.nitrate.core.admin.TrackRules
+import dev.nitrate.core.admin.TrackSpace
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.words.Words
@@ -78,7 +79,7 @@ private val TRACK_LIBRARIES = setOf(CollectionKind.MOVIES, CollectionKind.TV_SHO
  * Settings → Tools → Unwanted tracks (admins, Companion feature `unwantedtracks`): one group for the
  * tracks to keep (the rules themselves), another for the dry run with only what it goes through (one
  * title, or part or all of a library) and what it found. What a dry run listed can then be removed, after
- * asking; the files changed are listed with Undo while their originals are kept.
+ * asking; the files changed are listed with Undo while the removed tracks are kept.
  */
 @Composable
 fun UnwantedTracksScreen(container: AppContainer, onOpen: (String) -> Unit) {
@@ -106,6 +107,7 @@ fun UnwantedTracksScreen(container: AppContainer, onOpen: (String) -> Unit) {
     var asking by remember { mutableStateOf(false) }
     var only by remember { mutableStateOf<FilePlan?>(null) }
     var history by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
     val historyLine = remember { FocusRequester() }
     val list = rememberLazyListState()
     LaunchedEffect(available) { if (available) model.open() }
@@ -154,12 +156,16 @@ fun UnwantedTracksScreen(container: AppContainer, onOpen: (String) -> Unit) {
                 if (run != null && state.running) Text(stringResource(R.string.unwanted_progress, run.done, run.total))
             }
         }
-        state.removals?.takeIf { it.run != null || it.changed.isNotEmpty() }?.let { r ->
+        state.removals?.let { r ->
             item(key = "removed") {
                 Panel(stringResource(R.string.unwanted_removal)) {
                     val line = if (state.removing) stringResource(R.string.unwanted_removing, r.run?.done ?: 0, r.run?.total ?: 0)
                         else stringResource(R.string.unwanted_state_count, stringResource(R.string.unwanted_changed), r.changed.size)
-                    ListItem(selected = false, onClick = { history = true }, modifier = Modifier.focusRequester(historyLine), headlineContent = { Text(line) })
+                    if (r.run != null || r.changed.isNotEmpty()) ListItem(selected = false, onClick = { history = true }, modifier = Modifier.focusRequester(historyLine), headlineContent = { Text(line) })
+                    Text(stringResource(R.string.unwanted_day), style = MaterialTheme.typography.bodyMedium)
+                    Chips { items(TrackSpace.DAY) { s -> FilterChip(s == r.space.dayBytes, { model.change(r.space.copy(dayBytes = s)) }) { Text(TrackSpace.dayLabel(s).text()) } } }
+                    Text(stringResource(R.string.unwanted_free), style = MaterialTheme.typography.bodyMedium)
+                    Chips { items(TrackSpace.FREE) { s -> FilterChip(s == r.space.leaveFree, { model.change(r.space.copy(leaveFree = s)) }) { Text(TrackSpace.freeLabel(s).text()) } } }
                 }
             }
         }
@@ -229,6 +235,18 @@ fun UnwantedTracksScreen(container: AppContainer, onOpen: (String) -> Unit) {
             }
         }
     }
+    if (deleting) {
+        val cancel = remember { FocusRequester() }
+        TvDialog({ deleting = false; history = true }) {
+            TakeFocus(cancel)
+            Text(stringResource(R.string.unwanted_delete_ask), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.unwanted_delete_detail, state.removals?.kept?.text().orEmpty()))
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = { deleting = false; history = true }, modifier = Modifier.focusRequester(cancel)) { Text(stringResource(R.string.unwanted_cancel)) }
+                Button(onClick = { deleting = false; model.deleteKept(); history = true }) { Text(stringResource(R.string.unwanted_delete)) }
+            }
+        }
+    }
     if (history) {
         val close = remember { FocusRequester() }
         val leave: () -> Unit = {
@@ -246,6 +264,7 @@ fun UnwantedTracksScreen(container: AppContainer, onOpen: (String) -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = leave, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.close)) }
                 if (state.removing) OutlinedButton(onClick = model::stopRemoving) { Text(stringResource(R.string.unwanted_stop)) }
+                else state.removals?.takeIf { it.keptBytes > 0 }?.let { k -> OutlinedButton(onClick = { history = false; deleting = true }) { Text(stringResource(R.string.unwanted_delete_kept, k.kept.text())) } }
             }
             Removals(state, model::undo)
         }
@@ -263,7 +282,7 @@ private fun Fact(label: String, value: String) {
     }
 }
 
-/** Removing as it goes, then the files left as they were with why, and those changed: OK on one puts its original back. */
+/** Removing as it goes, then the files left as they were with why, and those changed: OK on one puts its tracks back. */
 @Composable
 private fun Removals(state: UnwantedTracksModel.State, onUndo: (String) -> Unit) {
     val run = state.removals?.run
@@ -276,6 +295,7 @@ private fun Removals(state: UnwantedTracksModel.State, onUndo: (String) -> Unit)
         }
     } else if (state.busy) Text(stringResource(R.string.working))
     if (run != null && run.stopped) Text(stringResource(R.string.unwanted_stopped, run.done, run.total))
+    run?.note?.words()?.let { Text(it.text()) }
     if (run != null && run.left.isNotEmpty()) {
         Text(stringResource(R.string.unwanted_left), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
         run.left.forEach { l -> ListItem(selected = false, onClick = {}, headlineContent = { Text(l.title.text()) }, supportingContent = { l.note?.words()?.let { Text(it.text()) } }) }
@@ -284,7 +304,7 @@ private fun Removals(state: UnwantedTracksModel.State, onUndo: (String) -> Unit)
     if (changed.isNotEmpty()) Text(stringResource(R.string.unwanted_changed), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
     changed.forEach { r ->
         ListItem(
-            selected = false, onClick = { if (r.undoable && !state.busy) onUndo(r.id) }, headlineContent = { Text(r.title.text()) },
+            selected = false, onClick = { if (r.undoable && !state.busy && !state.removing) onUndo(r.id) }, headlineContent = { Text(r.title.text()) },
             supportingContent = { Column { listOf<Words>(r.removed, r.detail(nowMs())).forEach { Text(it.text()) } } },
             trailingContent = if (r.undoable) ({ Text(stringResource(R.string.unwanted_undo)) }) else null,
         )

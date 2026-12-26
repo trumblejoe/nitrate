@@ -3127,7 +3127,7 @@ class TvScreenshotTest {
             settle(3_000)
             check(focusedHasText("Dry run")) { "the button keeps focus; focused: ${focusedNodes()}" }
             check(fake.unwantedRun?.newest == 25 && fake.unwantedRun?.parentId != null) { "one library's newest: ${fake.unwantedRun}" }
-            press("down", "down", "down", "ok")
+            press("down", "down", "down", "down", "down", "ok")
             check(shows("Remove · Not a language you keep · 480.0 MB") || shows("Not a language you keep")) { "each track says why; focused: ${focusedNodes()}" }
             press("ok")
         }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
@@ -3158,7 +3158,7 @@ class TvScreenshotTest {
             press("ok")
             settle(3_000)
             check(fake.unwantedRun?.newest == null && fake.unwantedRun?.parentId == "m2") { "the film: ${fake.unwantedRun}" }
-            press("down", "down", "down", "ok", "right", "right", "right", "ok")
+            press("down", "down", "down", "down", "down", "ok", "right", "right", "right", "ok")
             check(focusedNodes().contains("Copied")) { "copied; focused: ${focusedNodes()}" }
         }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
     }
@@ -3173,7 +3173,9 @@ class TvScreenshotTest {
         }, act = {
             press("down", "down", "down", "down", "down", "down", "down", "ok")
             settle(3_000)
-            press("down")
+            press("down", "right", "ok")
+            check(fake.unwantedRemovals.space.dayBytes == 200_000_000_000) { "saved: ${fake.unwantedRemovals.space}" }
+            press("down", "down")
             check(focusedHasText("Remove tracks from 1 file…")) { "the button; focused: ${focusedNodes()}" }
             press("ok")
             check(shows("Remove tracks from 1 file?") && focusedHasText("Cancel")) { "asks first; focused: ${focusedNodes()}" }
@@ -3184,10 +3186,14 @@ class TvScreenshotTest {
             check(fake.tracksRemoved == listOf(1L to null)) { "what the dry run listed: ${fake.tracksRemoved}" }
             settle(3_000)
             check(shows("Files left as they were") && shows("It is being played.")) { "why one was left" }
+            press("right", "ok")
+            check(shows("Delete the removed tracks?") && focusedHasText("Cancel")) { "asks first; focused: ${focusedNodes()}" }
+            press("ok")
+            check(fake.unwantedRemovals.keptBytes > 0 && focusedHasText("Close")) { "Cancel deletes nothing; focused: ${focusedNodes()}" }
             press("down", "down")
             check(focusedHasText("Silver Screen (2019)") && shows("Undo")) { "the file changed; focused: ${focusedNodes()}" }
             press("ok")
-            check(shows("Original put back") || fake.unwantedRemovals.changed.single().state == "undone") { "put back" }
+            check(shows("Tracks put back") || fake.unwantedRemovals.changed.single().state == "undone") { "put back" }
             press("up", "up", "ok")
             check(focusedHasText("Files changed: 1")) { "back on the line that opens it; focused: ${focusedNodes()}" }
             press("ok")
@@ -3201,7 +3207,7 @@ class TvScreenshotTest {
     }, act = {
         press("down", "down", "down", "down", "down", "down", "down", "ok")
         settle(3_000)
-        press("down", "ok")
+        press("down", "down", "down", "ok")
     }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
 
     @Test fun unwantedTracksSeason() = shoot("tv-unwanted-season", act = { press("down", "ok") }) { c ->

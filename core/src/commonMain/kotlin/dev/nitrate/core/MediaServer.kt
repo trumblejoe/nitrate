@@ -784,7 +784,13 @@ interface MediaServer {
     /** Stops removing tracks; the file being worked on stays as it was. */
     suspend fun stopRemovingTracks(): Unit = unsupported()
 
-    /** Puts a changed file's original back. */
+    /** Saves how much room removing tracks may take. */
+    suspend fun saveTrackSpace(space: dev.nitrate.core.admin.TrackSpace): dev.nitrate.core.admin.TrackRemovals = unsupported()
+
+    /** Deletes the removed tracks kept for undoing. */
+    suspend fun deleteRemovedTracks(): dev.nitrate.core.admin.TrackRemovals = unsupported()
+
+    /** Starts putting a changed file's tracks back; [trackRemovals] says how far it is. */
     suspend fun undoTrackRemoval(id: String): dev.nitrate.core.admin.TrackRemovals = unsupported()
 
     /** Forgets one device's summary. */

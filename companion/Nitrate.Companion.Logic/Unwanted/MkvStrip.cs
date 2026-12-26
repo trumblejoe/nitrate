@@ -65,9 +65,10 @@ public static class MkvStrip
 
     /// <summary>
     /// Writes [source] to [output] without the tracks at places [remove] in its track list, and gives
-    /// a digest of everything that stayed, which <see cref="Digest"/> of the copy must equal.
+    /// a digest of everything that stayed, which <see cref="Digest"/> of the copy must equal. What was
+    /// taken over unchanged is added to [copied], in order.
     /// </summary>
-    public static string Write(Stream source, Stream output, IReadOnlyCollection<int> remove, CancellationToken cancellationToken, Action<double>? progress = null)
+    public static string Write(Stream source, Stream output, IReadOnlyCollection<int> remove, CancellationToken cancellationToken, Action<double>? progress = null, List<CopiedRun>? copied = null)
     {
         if (remove.Count == 0)
         {
@@ -76,9 +77,23 @@ public static class MkvStrip
 
         var layout = Read(source, remove);
         using var kept = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        void Took(long was, long now, long length)
+        {
+            if (copied != null)
+            {
+                RemovedTracks.Add(copied, new CopiedRun(was, now, length));
+            }
+        }
+
+        void Whole(Part part, IncrementalHash? into)
+        {
+            Took(part.Start, output.Position, part.End - part.Start);
+            Copy(source, output, part, into, cancellationToken);
+        }
+
         foreach (var part in layout.Head)
         {
-            Copy(source, output, part, kept, cancellationToken);
+            Whole(part, kept);
         }
 
         output.Write([0x18, 0x53, 0x80, 0x67, 0x01, 0, 0, 0, 0, 0, 0, 0]);
@@ -215,6 +230,7 @@ public static class MkvStrip
                         }
 
                         var raw = data.AsSpan(piece.Start, piece.End - piece.Start);
+                        Took(part.Data + piece.Start, output.Position + ElementHead + body.Position, raw.Length);
                         body.Write(raw);
                         kept.AppendData(raw);
                     }
@@ -226,7 +242,7 @@ public static class MkvStrip
 
                 default:
                     moved[was] = now;
-                    Copy(source, output, part, part.Id == Void ? null : kept, cancellationToken);
+                    Whole(part, part.Id == Void ? null : kept);
                     break;
             }
 
@@ -592,6 +608,9 @@ public static class MkvStrip
 
         return MkvTags.Element(Cues, body.ToArray());
     }
+
+    /// <summary>What <see cref="WriteElement"/> writes before the data: a four-byte id and an eight-byte size.</summary>
+    private const int ElementHead = 12;
 
     private static void WriteElement(Stream output, uint id, MemoryStream body)
     {

@@ -11,7 +11,7 @@ using Xunit;
 
 namespace Nitrate.Companion.Tests;
 
-/// <summary>Putting originals back, deleting them when their time is up, and what a stop part-way leaves. The removal itself is run against a real server.</summary>
+/// <summary>Putting removed tracks back, deleting them when their time is up, and what a stop part-way leaves. The removal itself is run against a real server.</summary>
 public sealed class TrackRemoverTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
@@ -27,7 +27,9 @@ public sealed class TrackRemoverTests : IDisposable
         _film = Path.Combine(_folder, "film.mkv");
     }
 
-    private string Original => _film + TrackRemover.OriginalEnd;
+    private string Aside => _film + TrackRemover.AsideEnd;
+
+    private string Left => _film + TrackRemover.RemovedEnd;
 
     private string Copy => _film + TrackRemover.NewEnd;
 
@@ -42,88 +44,146 @@ public sealed class TrackRemoverTests : IDisposable
     private void Recorded(string state, long written = 0)
     {
         var now = _time.GetUtcNow();
-        var removal = new TrackRemoval("r1", Guid.NewGuid(), "Film", 2020, null, null, _film, "joe", now.ToUnixTimeMilliseconds(), [], 5, 3, written, (now + TrackRemover.Kept).ToUnixTimeMilliseconds(), state);
+        var removal = new TrackRemoval("r1", Guid.NewGuid(), "Film", 2020, null, null, _film, "joe", now.ToUnixTimeMilliseconds(), [], 5, 3, written, (now + TrackRemover.Kept).ToUnixTimeMilliseconds(), state, 9, DateTime.UnixEpoch.AddDays(9_000).Ticks);
         _db.PutPair("trackremovals", removal.Id, JsonSerializer.Serialize(removal));
     }
 
-    private void Removed()
+    private void Removed(string state = "kept")
     {
-        File.WriteAllText(Original, "whole");
+        _remover.Save(new SpaceRules(0, 0));
+        using (var left = File.Create(Left))
+        {
+            RemovedTracks.Write(new MemoryStream("whole"u8.ToArray()), 3, [], left, CancellationToken.None);
+        }
+
         File.WriteAllText(_film, "new");
-        Recorded("kept", new FileInfo(_film).LastWriteTimeUtc.Ticks);
+        Recorded(state, new FileInfo(_film).LastWriteTimeUtc.Ticks);
     }
 
+    private async Task<RemovalRun> Undone()
+    {
+        _remover.Undo("r1");
+        for (var i = 0; i < 500 && _remover.Run!.Running; i++)
+        {
+            await Task.Delay(10);
+        }
+
+        return _remover.Run!;
+    }
+
+    private string Refused() => Assert.Throws<UnwantedException>(() => _remover.Undo("r1")).Said.Code;
+
     [Fact]
-    public async Task UndoPutsTheOriginalBack()
+    public async Task UndoMakesTheOriginalAgain()
     {
         Removed();
-        Assert.Equal("undone", (await _remover.UndoAsync("r1", CancellationToken.None)).State);
+        Assert.Empty((await Undone()).Left);
         Assert.Equal("whole", File.ReadAllText(_film));
-        Assert.False(File.Exists(Original));
-        Assert.Equal("unwanted_original_gone", (await Assert.ThrowsAsync<UnwantedException>(() => _remover.UndoAsync("r1", CancellationToken.None))).Said.Code);
+        Assert.Equal(DateTime.UnixEpoch.AddDays(9_000), File.GetLastWriteTimeUtc(_film));
+        Assert.Equal(["companion.db", "film.mkv"], Directory.GetFiles(_folder).Select(f => Path.GetFileName(f)!).Where(f => !f.Contains(".db-", StringComparison.Ordinal)).Order());
+        Assert.Equal("undone", _remover.All.Single().State);
+        Assert.Equal("unwanted_removed_gone", Refused());
     }
 
     [Fact]
-    public async Task UndoNeverWritesOverAFilePutThereSince()
+    public async Task UndoWithDamagedTracksChangesNothing()
+    {
+        Removed();
+        var bytes = File.ReadAllBytes(Left);
+        bytes[^20] ^= 1;
+        File.WriteAllBytes(Left, bytes);
+        Assert.Equal("unwanted_check_failed", (await Undone()).Left.Single().Note.Code);
+        Assert.Equal("new", File.ReadAllText(_film));
+        Assert.False(File.Exists(Copy));
+    }
+
+    [Fact]
+    public async Task WithoutRoomNothingBegins()
+    {
+        Removed();
+        _remover.Save(new SpaceRules(0, long.MaxValue / 2));
+        var run = await Undone();
+        Assert.True(run.Stopped);
+        Assert.Equal("unwanted_no_space", run.Note?.Code);
+        Assert.Equal("new", File.ReadAllText(_film));
+    }
+
+    [Fact]
+    public void UndoNeverWritesOverAFilePutThereSince()
     {
         Removed();
         File.WriteAllText(_film, "a better copy");
-        Assert.Equal("unwanted_replaced_since", (await Assert.ThrowsAsync<UnwantedException>(() => _remover.UndoAsync("r1", CancellationToken.None))).Said.Code);
+        Assert.Equal("unwanted_replaced_since", Refused());
         Assert.Equal("a better copy", File.ReadAllText(_film));
-        Assert.True(File.Exists(Original));
     }
 
     [Fact]
-    public async Task AnOriginalIsKeptItsWholeTimeThenDeleted()
+    public async Task RemovedTracksAreKeptTheirWholeTimeThenDeleted()
     {
         Removed();
         _time.Advance(TrackRemover.Kept - TimeSpan.FromMinutes(1));
         await _remover.TidyAsync();
-        Assert.True(File.Exists(Original));
+        Assert.True(File.Exists(Left));
         _time.Advance(TimeSpan.FromMinutes(2));
         await _remover.TidyAsync();
-        Assert.False(File.Exists(Original));
+        Assert.False(File.Exists(Left));
         Assert.Equal("new", File.ReadAllText(_film));
         Assert.Equal("deleted", _remover.All.Single().State);
     }
 
     [Fact]
-    public async Task StoppedBetweenTheTwoRenamesTheOriginalGoesBack()
+    public async Task RemovedTracksCanBeDeletedAtOnce()
     {
-        File.WriteAllText(Original, "whole");
-        File.WriteAllText(Copy, "new");
-        Recorded("swapping");
+        Removed();
+        await _remover.DeleteKeptAsync(CancellationToken.None);
+        Assert.False(File.Exists(Left));
+        Assert.Equal("new", File.ReadAllText(_film));
+        Assert.Equal("unwanted_removed_gone", Refused());
+    }
+
+    /// <summary>A server stopped at any moment of a swap leaves one whole file: the one before, or the new one with its record.</summary>
+    [Theory]
+    [InlineData("swapping", "whole", null, "whole", null)]
+    [InlineData("swapping", null, "whole", "whole", null)]
+    [InlineData("swapping", "new", "whole", "new", "kept")]
+    [InlineData("swapping", "new", null, "new", "kept")]
+    [InlineData("restoring", "new", null, "new", "kept")]
+    [InlineData("restoring", null, "new", "new", "kept")]
+    [InlineData("restoring", "whole", "new", "whole", "undone")]
+    [InlineData("restoring", "whole", null, "whole", "undone")]
+    public async Task StoppedPartWayItIsPutRight(string state, string? here, string? aside, string then, string? recorded)
+    {
+        Removed(state);
+        File.WriteAllText(Copy, "part of a copy");
         _db.PutPair("trackremoving", _film, string.Empty);
+        File.Delete(_film);
+        if (here != null)
+        {
+            File.WriteAllText(_film, here);
+        }
+
+        if (aside != null)
+        {
+            File.WriteAllText(Aside, aside);
+        }
+
         await _remover.TidyAsync();
-        Assert.Equal("whole", File.ReadAllText(_film));
-        Assert.False(File.Exists(Original) || File.Exists(Copy));
-        Assert.Empty(_remover.All);
+        Assert.Equal(then, File.ReadAllText(_film));
+        Assert.False(File.Exists(Aside) || File.Exists(Copy));
+        Assert.Equal(recorded, _remover.All.SingleOrDefault()?.State);
+        Assert.Equal(recorded == "kept", File.Exists(Left));
         Assert.Empty(_db.Pairs("trackremoving"));
     }
 
     [Fact]
-    public async Task StoppedBeforeTheFirstRenameNothingHasHappened()
+    public async Task AFilePutThereMeanwhileIsNeverTouched()
     {
-        File.WriteAllText(_film, "whole");
-        File.WriteAllText(Copy, "new");
-        Recorded("swapping");
-        _db.PutPair("trackremoving", _film, string.Empty);
+        Removed("swapping");
+        File.WriteAllText(_film, "a better copy");
+        File.WriteAllText(Aside, "whole");
         await _remover.TidyAsync();
-        Assert.Equal("whole", File.ReadAllText(_film));
-        Assert.False(File.Exists(Copy));
-        Assert.Empty(_remover.All);
-    }
-
-    [Fact]
-    public async Task StoppedAfterBothRenamesItIsDoneAndCanBeUndone()
-    {
-        File.WriteAllText(Original, "whole");
-        File.WriteAllText(_film, "new");
-        Recorded("swapping");
-        await _remover.TidyAsync();
-        Assert.Equal("kept", _remover.All.Single().State);
-        await _remover.UndoAsync("r1", CancellationToken.None);
-        Assert.Equal("whole", File.ReadAllText(_film));
+        Assert.Equal("a better copy", File.ReadAllText(_film));
+        Assert.True(File.Exists(Aside));
     }
 
     /// <summary>A service that knows nothing and does nothing.</summary>
@@ -132,6 +192,6 @@ public sealed class TrackRemoverTests : IDisposable
         public static T Of<T>()
             where T : class => Create<T, Nothing>();
 
-        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => null;
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod!.ReturnType is { IsValueType: true } type && type != typeof(void) ? Activator.CreateInstance(type) : null;
     }
 }

@@ -2430,6 +2430,8 @@ class JellyfinClient(
     override suspend fun removeTracks(startedAt: Long, itemId: String?) = companionApi.removeTracks(startedAt, itemId)
     override suspend fun trackRemovals() = companionApi.trackRemovals()
     override suspend fun stopRemovingTracks() = companionApi.stopRemovingTracks()
+    override suspend fun saveTrackSpace(space: dev.nitrate.core.admin.TrackSpace) = companionApi.saveTrackSpace(space)
+    override suspend fun deleteRemovedTracks() = companionApi.deleteRemovedTracks()
     override suspend fun undoTrackRemoval(id: String) = companionApi.undoTrackRemoval(id)
 
     override suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk) = companionApi.spaceOverview(ask)

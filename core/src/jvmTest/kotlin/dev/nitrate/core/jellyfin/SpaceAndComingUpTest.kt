@@ -43,7 +43,7 @@ class SpaceAndComingUpTest {
             path.startsWith("/Nitrate/UnwantedTracks/Remove") && request.method != io.ktor.http.HttpMethod.Delete -> respond(
                 """{"Run":{"Running":true,"Stopped":false,"Total":4,"Done":1,"Percent":50,"Changed":0,
                     "Left":[{"ItemId":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Dune","Year":2021,"Note":{"Code":"unwanted_playing","English":"x","Args":[],"More":[]}}]},
-                    "Changed":[{"Id":"r1","ItemId":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Old Show","Season":2,"Episode":5,"By":"joe","At":0,"FreedBytes":1500000000,"KeptUntil":604800000,"State":"kept",
+                    "Space":{"DayBytes":0,"LeaveFree":100000000000},"KeptBytes":1600000000,"Changed":[{"Id":"r1","ItemId":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Old Show","Season":2,"Episode":5,"By":"joe","At":0,"FreedBytes":1500000000,"KeptUntil":604800000,"State":"kept",
                       "Tracks":[{"Index":1,"Audio":true,"Language":"fra","Codec":"dts"},{"Index":4,"Audio":false,"Language":"deu","Codec":"S_HDMV/PGS"}]}]}""",
                 HttpStatusCode.OK, json,
             )
@@ -137,12 +137,16 @@ class SpaceAndComingUpTest {
         assertEquals("Dune (2021): It is being played.", r.run!!.left.single().let { it.title.english() + ": " + it.note!!.words().english() })
         val one = r.changed.single()
         assertEquals("French · DTS; German · PGS", one.removed.english())
-        assertEquals("1.5 GB smaller · Original kept for 7 more days", one.detail(1).english())
-        assertEquals("1.5 GB smaller · Original kept for 1 more day", one.detail(604_799_999).english())
-        assertEquals("1.5 GB smaller · Original deleted", one.copy(state = "deleted").detail(1).english())
-        assertEquals("Original put back", one.copy(state = "undone").detail(1).english())
+        assertEquals("1.5 GB smaller · Undo for 7 more days", one.detail(1).english())
+        assertEquals("1.5 GB smaller · Undo for 1 more day", one.detail(604_799_999).english())
+        assertEquals("1.5 GB smaller · Can no longer be undone", one.copy(state = "deleted").detail(1).english())
+        assertEquals("Tracks put back", one.copy(state = "undone").detail(1).english())
         c.undoTrackRemoval("r1")
         assertEquals("/Nitrate/UnwantedTracks/Remove/r1/Undo", asked.last().url.encodedPath)
+        assertEquals("1.6 GB", r.kept.english())
+        assertEquals("No limit", dev.nitrate.core.admin.TrackSpace.dayLabel(r.space.dayBytes).english())
+        c.saveTrackSpace(r.space.copy(dayBytes = 200_000_000_000))
+        assertEquals("""{"DayBytes":200000000000,"LeaveFree":100000000000}""", (asked.last().body as io.ktor.http.content.TextContent).text)
         c.stopRemovingTracks()
         assertEquals(io.ktor.http.HttpMethod.Delete, asked.last().method)
         refuse = true

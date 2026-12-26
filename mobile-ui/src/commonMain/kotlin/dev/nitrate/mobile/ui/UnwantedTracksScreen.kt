@@ -58,6 +58,7 @@ import dev.nitrate.core.admin.FilePlan
 import dev.nitrate.core.admin.PlanState
 import dev.nitrate.core.admin.TrackDryRun
 import dev.nitrate.core.admin.TrackRules
+import dev.nitrate.core.admin.TrackSpace
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.words.Words
@@ -72,7 +73,13 @@ import dev.nitrate.mobile.ui.res.unwanted_confirm_files
 import dev.nitrate.mobile.ui.res.unwanted_confirm_title
 import dev.nitrate.mobile.ui.res.unwanted_copied
 import dev.nitrate.mobile.ui.res.unwanted_copy
+import dev.nitrate.mobile.ui.res.unwanted_day
+import dev.nitrate.mobile.ui.res.unwanted_delete
+import dev.nitrate.mobile.ui.res.unwanted_delete_ask
+import dev.nitrate.mobile.ui.res.unwanted_delete_detail
+import dev.nitrate.mobile.ui.res.unwanted_delete_kept
 import dev.nitrate.mobile.ui.res.unwanted_dry_run
+import dev.nitrate.mobile.ui.res.unwanted_free
 import dev.nitrate.mobile.ui.res.unwanted_failed
 import dev.nitrate.mobile.ui.res.unwanted_find
 import dev.nitrate.mobile.ui.res.unwanted_keep
@@ -110,7 +117,7 @@ private val TRACK_LIBRARIES = setOf(CollectionKind.MOVIES, CollectionKind.TV_SHO
  * Settings → Tools → Unwanted tracks (admins, Companion feature `unwantedtracks`): one group for the
  * tracks to keep (the rules themselves), another for the dry run with only what it goes through (one
  * title, or part or all of a library) and what it found. What a dry run listed can then be removed, after
- * asking; the files changed are listed with Undo while their originals are kept.
+ * asking; the files changed are listed with Undo while the removed tracks are kept.
  */
 @Composable
 fun UnwantedTracksScreen(actions: AppActions) {
@@ -135,6 +142,7 @@ fun UnwantedTracksScreen(actions: AppActions) {
     var asking by remember { mutableStateOf(false) }
     var only by remember { mutableStateOf<FilePlan?>(null) }
     var history by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
     LaunchedEffect(available) { if (available) model.open() }
 
     LazyColumn(Modifier.fillMaxSize()) {
@@ -183,15 +191,17 @@ fun UnwantedTracksScreen(actions: AppActions) {
                 }
             }
         }
-        state.removals?.takeIf { it.run != null || it.changed.isNotEmpty() }?.let { r ->
+        state.removals?.let { r ->
             item("removed") {
                 Panel(stringResource(Res.string.unwanted_removal)) {
                     val line = if (state.removing) stringResource(Res.string.unwanted_removing, r.run?.done ?: 0, r.run?.total ?: 0)
                         else stringResource(Res.string.unwanted_state_count, stringResource(Res.string.unwanted_changed), r.changed.size)
-                    Column(Modifier.fillMaxWidth().pressable({ history = true }).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (r.run != null || r.changed.isNotEmpty()) Column(Modifier.fillMaxWidth().pressable({ history = true }).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(line)
                         if (state.removing) LinearProgressIndicator(progress = { r.run?.part ?: 0f }, modifier = Modifier.fillMaxWidth())
                     }
+                    Sizes(stringResource(Res.string.unwanted_day), TrackSpace.DAY, r.space.dayBytes, TrackSpace::dayLabel) { model.change(r.space.copy(dayBytes = it)) }
+                    Sizes(stringResource(Res.string.unwanted_free), TrackSpace.FREE, r.space.leaveFree, TrackSpace::freeLabel) { model.change(r.space.copy(leaveFree = it)) }
                 }
             }
         }
@@ -258,13 +268,31 @@ fun UnwantedTracksScreen(actions: AppActions) {
         confirmButton = { TextButton(onClick = { asking = false; model.remove(only); history = true }) { Text(stringResource(Res.string.unwanted_remove), color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(Res.string.unwanted_cancel)) } },
     )
+    if (deleting) NitrateDialog(
+        onDismissRequest = { deleting = false },
+        title = { Text(stringResource(Res.string.unwanted_delete_ask)) },
+        text = { Text(stringResource(Res.string.unwanted_delete_detail, state.removals?.kept?.text().orEmpty())) },
+        confirmButton = { TextButton(onClick = { deleting = false; model.deleteKept(); history = true }) { Text(stringResource(Res.string.unwanted_delete), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(Res.string.unwanted_cancel)) } },
+    )
     if (history) NitrateDialog(
         onDismissRequest = { history = false },
         title = { Text(stringResource(Res.string.unwanted_removal)) },
-        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { Removals(state, model::undo) } },
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { Removals(state, model::undo) { history = false; deleting = true } } },
         confirmButton = { TextButton(onClick = { history = false }) { Text(stringResource(Res.string.close)) } },
         dismissButton = if (state.removing) ({ TextButton(onClick = model::stopRemoving) { Text(stringResource(Res.string.unwanted_stop)) } }) else null,
     )
+}
+
+/** Sizes to choose one from, under what they are for. */
+@Composable
+private fun Sizes(label: String, sizes: List<Long>, chosen: Long, said: (Long) -> Words, onChoose: (Long) -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            sizes.forEach { s -> FilterChip(s == chosen, { onChoose(s) }, label = { Text(said(s).text()) }) }
+        }
+    }
 }
 
 @Composable
@@ -277,7 +305,7 @@ private fun Fact(label: String, value: String) {
 
 /** Removing as it goes, then the files left as they were with why, and those changed with Undo. */
 @Composable
-private fun Removals(state: UnwantedTracksModel.State, onUndo: (String) -> Unit) {
+private fun Removals(state: UnwantedTracksModel.State, onUndo: (String) -> Unit, onDelete: () -> Unit) {
     val run = state.removals?.run
     state.error?.let { Text(it.saidText() ?: stringResource(Res.string.unwanted_failed), color = MaterialTheme.colorScheme.error) }
     if (run?.running == true) {
@@ -285,16 +313,18 @@ private fun Removals(state: UnwantedTracksModel.State, onUndo: (String) -> Unit)
         Text(stringResource(Res.string.unwanted_removing, run.done, run.total), style = MaterialTheme.typography.bodySmall)
     } else if (state.busy) CircularProgressIndicator()
     if (run != null && run.stopped) Text(stringResource(Res.string.unwanted_stopped, run.done, run.total), style = MaterialTheme.typography.bodySmall)
+    run?.note?.words()?.let { Text(it.text()) }
     if (run != null && run.left.isNotEmpty()) {
         Text(stringResource(Res.string.unwanted_left), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
         run.left.forEach { l -> TitleLine(l.title, l.note?.words()) }
     }
     val changed = state.removals?.changed.orEmpty()
     if (changed.isNotEmpty()) Text(stringResource(Res.string.unwanted_changed), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
+    state.removals?.takeIf { it.keptBytes > 0 }?.let { k -> OutlinedButton(onClick = onDelete, enabled = !state.busy && !state.removing) { Text(stringResource(Res.string.unwanted_delete_kept, k.kept.text())) } }
     changed.forEach { r ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { TitleLine(r.title, r.removed, r.detail(nowMs())) }
-            if (r.undoable) TextButton(onClick = { onUndo(r.id) }, enabled = !state.busy) { Text(stringResource(Res.string.unwanted_undo)) }
+            if (r.undoable) TextButton(onClick = { onUndo(r.id) }, enabled = !state.busy && !state.removing) { Text(stringResource(Res.string.unwanted_undo)) }
         }
     }
 }

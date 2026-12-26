@@ -259,11 +259,13 @@ data class RemovalRun(
     val percent: Int = 0,
     val changed: Int = 0,
     val left: List<LeftAlone> = emptyList(),
+    /** Why it ended early, when nobody stopped it: no room, or the day's limit. */
+    val note: SaidDto? = null,
 ) {
     val part: Float get() = if (total > 0) (done + percent / 100f) / total else 0f
 }
 
-/** A file that had tracks removed; its original is kept for a while and can be put back. */
+/** A file that had tracks removed; they are kept for a while and can be put back. */
 @Serializable
 data class TrackRemoval(
     val id: String,
@@ -281,19 +283,19 @@ data class TrackRemoval(
 ) {
     val title: Words get() = titled(name, year, season, episode)
 
-    /** The original can be put back. */
+    /** Its tracks can be put back. */
     val undoable: Boolean get() = state == "kept"
 
     /** "French · AC3; German · PGS". */
     val removed: Words get() = tracks.map { it.label }.joined(Words.plain("; "))
 
-    /** "480 MB smaller · Original kept for 6 more days". */
+    /** "480 MB smaller · Undo for 6 more days". */
     fun detail(nowMs: Long): Words = listOfNotNull(
         words("unwanted_smaller", bytesLabel(freedBytes)).takeIf { state != "undone" },
         when (state) {
-            "kept" -> ((keptUntil - nowMs + DAY_MS - 1) / DAY_MS).toInt().coerceAtLeast(1).let { plural("unwanted_original_kept", it, it) }
-            "undone" -> words("unwanted_original_back")
-            else -> words("unwanted_original_deleted")
+            "kept" -> ((keptUntil - nowMs + DAY_MS - 1) / DAY_MS).toInt().coerceAtLeast(1).let { plural("unwanted_undo_days", it, it) }
+            "undone" -> words("unwanted_put_back")
+            else -> words("unwanted_undo_over")
         },
     ).joined()
 
@@ -302,6 +304,21 @@ data class TrackRemoval(
     }
 }
 
-/** Removing going or last done ([run]), and every file [changed], the latest first. */
+/** How much room removing may take: the most written in a day (0: no limit), and the free space always left. */
 @Serializable
-data class TrackRemovals(val run: RemovalRun? = null, val changed: List<TrackRemoval> = emptyList())
+data class TrackSpace(val dayBytes: Long = 100 * GB, val leaveFree: Long = 50 * GB) {
+    companion object {
+        private const val GB = 1_000_000_000L
+        val DAY = listOf(100 * GB, 200 * GB, 500 * GB, 0L)
+        val FREE = listOf(50 * GB, 100 * GB, 200 * GB)
+
+        fun dayLabel(bytes: Long): Words = if (bytes == 0L) words("unwanted_no_limit") else bytesLabel(bytes)
+        fun freeLabel(bytes: Long): Words = bytesLabel(bytes)
+    }
+}
+
+/** Removing going or last done ([run]), every file [changed], the latest first, and the size of what is kept to undo them. */
+@Serializable
+data class TrackRemovals(val run: RemovalRun? = null, val changed: List<TrackRemoval> = emptyList(), val space: TrackSpace = TrackSpace(), val keptBytes: Long = 0) {
+    val kept: Words get() = bytesLabel(keptBytes)
+}

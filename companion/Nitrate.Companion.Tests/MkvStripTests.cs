@@ -64,6 +64,26 @@ public class MkvStripTests
     }
 
     [Fact]
+    public void TheCopyAndWhatWasLeftOutMakeTheOriginalAgain()
+    {
+        var film = Film();
+        using var copy = new MemoryStream();
+        var runs = new List<CopiedRun>();
+        MkvStrip.Write(new MemoryStream(film), copy, [1], CancellationToken.None, null, runs);
+        using var left = new MemoryStream();
+        RemovedTracks.Write(new MemoryStream(film), copy.Length, runs, left, CancellationToken.None);
+        using var again = new MemoryStream();
+        Assert.True(RemovedTracks.Rebuild(copy, left, again, CancellationToken.None));
+        Assert.Equal(film, again.ToArray());
+
+        var harmed = copy.ToArray();
+        harmed[(int)runs.MaxBy(r => r.Length).Now + 5] ^= 1;
+        Assert.False(RemovedTracks.Rebuild(new MemoryStream(harmed), left, null, CancellationToken.None));
+        Assert.False(RemovedTracks.Rebuild(copy, new MemoryStream(left.ToArray()[..^9]), null, CancellationToken.None));
+        Assert.False(RemovedTracks.Rebuild(new MemoryStream([.. harmed, 0]), left, null, CancellationToken.None));
+    }
+
+    [Fact]
     public void ADamagedCopyIsNoticed()
     {
         var (made, kept) = Strip(Film(), 1);
@@ -128,10 +148,18 @@ public class MkvStripTests
 
             var copy = Path.Combine(folder, "copy.mkv");
             string kept;
+            var runs = new List<CopiedRun>();
             using (var source = File.OpenRead(film))
             using (var output = File.Create(copy))
             {
-                kept = MkvStrip.Write(source, output, [1, 3], CancellationToken.None);
+                kept = MkvStrip.Write(source, output, [1, 3], CancellationToken.None, null, runs);
+                using var left = new MemoryStream();
+                RemovedTracks.Write(source, output.Length, runs, left, CancellationToken.None);
+                using var again = new MemoryStream();
+                Assert.True(RemovedTracks.Rebuild(output, left, again, CancellationToken.None));
+                Assert.Equal(File.ReadAllBytes(film), again.ToArray());
+                // Small: about what the copy saved, never the whole file.
+                Assert.True(left.Length < (source.Length - output.Length) + (source.Length / 10), $"{left.Length} kept, {source.Length - output.Length} saved");
             }
 
             using (var again = File.OpenRead(copy))

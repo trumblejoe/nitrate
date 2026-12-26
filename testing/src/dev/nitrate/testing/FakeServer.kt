@@ -947,14 +947,23 @@ class FakeServer : MediaServer {
         val left = dev.nitrate.core.admin.LeftAlone("m4", "Persistence", 2020, note = dev.nitrate.core.companion.SaidDto("unwanted_playing"))
         unwantedRemovals = dev.nitrate.core.admin.TrackRemovals(
             dev.nitrate.core.admin.RemovalRun(total = 2, done = 2, changed = 1, left = listOf(left)),
-            listOf(dev.nitrate.core.admin.TrackRemoval("r1", plan.itemId, plan.name, plan.year, by = "joe", tracks = plan.tracks.filter { it.remove }.map { it.track }, freedBytes = 480_000_000, keptUntil = System.currentTimeMillis() + 7 * 86_400_000L, state = "kept")),
+            changed = listOf(dev.nitrate.core.admin.TrackRemoval("r1", plan.itemId, plan.name, plan.year, by = "joe", tracks = plan.tracks.filter { it.remove }.map { it.track }, freedBytes = 480_000_000, keptUntil = System.currentTimeMillis() + 7 * 86_400_000L, state = "kept")),
+            keptBytes = 482_000_000,
         )
         unwantedRun = unwantedRun?.let { r -> r.copy(counts = r.counts.copy(change = 0, nothing = r.counts.nothing + 1, tracks = 2, freedBytes = 480_000_000, unknownSizes = 1), files = r.files.filter { it.state != "change" }) }
         return unwantedRemovals.copy(run = dev.nitrate.core.admin.RemovalRun(running = true, total = 2, percent = 40))
     }
     override suspend fun stopRemovingTracks() { unwantedRemovals = unwantedRemovals.copy(run = unwantedRemovals.run?.copy(running = false, stopped = true)) }
     override suspend fun undoTrackRemoval(id: String): dev.nitrate.core.admin.TrackRemovals {
-        unwantedRemovals = unwantedRemovals.copy(changed = unwantedRemovals.changed.map { if (it.id == id) it.copy(state = "undone") else it })
+        unwantedRemovals = unwantedRemovals.copy(changed = unwantedRemovals.changed.map { if (it.id == id) it.copy(state = "undone") else it }, keptBytes = 0)
+        return unwantedRemovals
+    }
+    override suspend fun saveTrackSpace(space: dev.nitrate.core.admin.TrackSpace): dev.nitrate.core.admin.TrackRemovals {
+        unwantedRemovals = unwantedRemovals.copy(space = space)
+        return unwantedRemovals
+    }
+    override suspend fun deleteRemovedTracks(): dev.nitrate.core.admin.TrackRemovals {
+        unwantedRemovals = unwantedRemovals.copy(changed = unwantedRemovals.changed.map { it.copy(state = "deleted") }, keptBytes = 0)
         return unwantedRemovals
     }
     override suspend fun stopTrackDryRun() { unwantedRun = unwantedRun?.copy(running = false, stopped = true) }

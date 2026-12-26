@@ -29,9 +29,12 @@ namespace Nitrate.Companion.Unwanted;
 /// <param name="BytesBefore">The original's size.</param>
 /// <param name="BytesAfter">The new file's size.</param>
 /// <param name="Written">When the new file was last changed (UTC ticks): what tells it from one put there since.</param>
-/// <param name="KeptUntil">When the original is deleted.</param>
-/// <param name="State">"swapping" (between the two renames), "kept" (the original is kept), "undone" or "deleted" (the original is gone).</param>
-public record TrackRemoval(string Id, Guid ItemId, string Name, int? Year, int? Season, int? Episode, string Path, string By, long At, IReadOnlyList<FileTrack> Tracks, long BytesBefore, long BytesAfter, long Written, long KeptUntil, string State);
+/// <param name="KeptUntil">When what was removed is deleted.</param>
+/// <param name="State">"kept" (what was removed is kept, so it can be undone), "undone" or "deleted" (it can't be any more); "swapping" and "restoring" while one file takes the other's place.</param>
+/// <param name="KeptBytes">The size of what is kept to undo it.</param>
+/// <param name="WrittenBefore">When the original was last changed (UTC ticks).</param>
+/// <param name="UndoneAt">When it was undone.</param>
+public record TrackRemoval(string Id, Guid ItemId, string Name, int? Year, int? Season, int? Episode, string Path, string By, long At, IReadOnlyList<FileTrack> Tracks, long BytesBefore, long BytesAfter, long Written, long KeptUntil, string State, long KeptBytes = 0, long WrittenBefore = 0, long? UndoneAt = null);
 
 /// <summary>A file asked for that was left as it is, and why.</summary>
 public record LeftAlone(Guid ItemId, string Name, int? Year, int? Season, int? Episode, Said Note);
@@ -44,22 +47,35 @@ public record LeftAlone(Guid ItemId, string Name, int? Year, int? Season, int? E
 /// <param name="Percent">How far the current file has got.</param>
 /// <param name="Changed">Files changed.</param>
 /// <param name="Left">Files left as they are, with why.</param>
-public record RemovalRun(bool Running, bool Stopped, int Total, int Done, int Percent, int Changed, IReadOnlyList<LeftAlone> Left);
+/// <param name="Note">Why it ended early, when it wasn't stopped by anyone.</param>
+public record RemovalRun(bool Running, bool Stopped, int Total, int Done, int Percent, int Changed, IReadOnlyList<LeftAlone> Left, Said? Note = null);
+
+/// <summary>How much room removing may take.</summary>
+/// <param name="DayBytes">Files are changed until this much was written in the last 24 hours (0: no limit), so a cache drive is emptied between times.</param>
+/// <param name="LeaveFree">Free space always left where the file is, as far as the server can see it.</param>
+public record SpaceRules(long DayBytes = 100_000_000_000, long LeaveFree = 50_000_000_000);
+
+/// <summary>There is no room to go on: the rest is left for another time.</summary>
+public class NoRoomException(Said said) : SaidException(said);
 
 /// <summary>
 /// Removes unwanted tracks from MKV files, only when an admin asks and only what a finished dry run
 /// listed. Each file is read and judged afresh, and left alone unless the answer is exactly what the
 /// dry run showed. A copy without the tracks is written beside it (<see cref="MkvStrip"/>), read back
-/// and compared, and opened by the server's own ffmpeg, before it takes the file's name. The original
-/// is kept beside it for <see cref="Kept"/>, and can be put back.
+/// and compared, and opened by the server's own ffmpeg. What was left out is kept in a small file
+/// beside it (<see cref="RemovedTracks"/>) for <see cref="Kept"/>, once it is shown to make the
+/// original again byte for byte; only then does the copy take the file's place and the original go.
 /// </summary>
 public sealed class TrackRemover : IHostedService, IDisposable
 {
-    /// <summary>How long an original is kept.</summary>
+    /// <summary>How long what was removed is kept.</summary>
     public static readonly TimeSpan Kept = TimeSpan.FromDays(7);
 
-    /// <summary>What an original's name ends in while it is kept: no longer a video's, so nothing plays or lists it.</summary>
-    public const string OriginalEnd = ".nitrate-original";
+    /// <summary>What the name of what was removed ends in: no video's, so nothing plays or lists it.</summary>
+    public const string RemovedEnd = ".nitrate-removed";
+
+    /// <summary>What a file's name ends in for the moment another takes its place.</summary>
+    public const string AsideEnd = ".nitrate-original";
 
     /// <summary>What a copy's name ends in until it takes the file's.</summary>
     public const string NewEnd = ".nitrate-new";
@@ -67,7 +83,7 @@ public sealed class TrackRemover : IHostedService, IDisposable
     private const string Kind = "trackremovals";
     private const string WorkingKind = "trackremoving";
     private const int MostRecords = 500;
-    private const long SpareBytes = 1024L * 1024 * 1024;
+    private const string SpaceKind = "trackspace";
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
     private readonly UnwantedTracks _tracks;
     private readonly ILibraryManager _library;
@@ -114,6 +130,13 @@ public sealed class TrackRemover : IHostedService, IDisposable
     public IReadOnlyList<TrackRemoval> All =>
         _db.Pairs(Kind).Values.Select(j => JsonSerializer.Deserialize<TrackRemoval>(j, Json)!).OrderByDescending(r => r.At).ToList();
 
+    /// <summary>Gets how much room removing may take.</summary>
+    public SpaceRules Space => _db.Pair(SpaceKind, "rules") is { } kept ? JsonSerializer.Deserialize<SpaceRules>(kept, Json)! : new SpaceRules();
+
+    /// <summary>Saves how much room removing may take.</summary>
+    public void Save(SpaceRules space) =>
+        _db.PutPair(SpaceKind, "rules", JsonSerializer.Serialize(new SpaceRules(Math.Max(0, space.DayBytes), Math.Max(1_000_000_000, space.LeaveFree)), Json));
+
     /// <summary>
     /// Starts removing what the dry run started at [startedAt] listed: from [itemId]'s file, or every
     /// file it said would change. Refused unless that is still the last dry run, with the same rules.
@@ -132,21 +155,29 @@ public sealed class TrackRemover : IHostedService, IDisposable
             throw new UnwantedException(Said.It("unwanted_nothing_to_remove", "The dry run lists nothing to remove."));
         }
 
+        return Begin(plans.Select(p => (new LeftAlone(p.ItemId, p.Name, p.Year, p.Season, p.Episode, Unsound().Said), (Func<CancellationToken, Task>)(stop => ChangeAsync(user.Username, rules, p, stop)))).ToList());
+    }
+
+    /// <summary>Starts [work], one file after another, unless some is under way.</summary>
+    private RemovalRun Begin(IReadOnlyList<(LeftAlone File, Func<CancellationToken, Task> Work)> work)
+    {
         lock (_lock)
         {
             if (_run is { Running: true })
             {
-                throw new UnwantedException(Said.It("unwanted_already_removing", "Tracks are already being removed. Wait for that to finish, or stop it first."));
+                throw Busy();
             }
 
             _going?.Dispose();
             _going = new CancellationTokenSource();
-            _run = new RemovalRun(true, false, plans.Count, 0, 0, 0, []);
+            _run = new RemovalRun(true, false, work.Count, 0, 0, 0, []);
             var token = _going.Token;
-            _ = Task.Run(() => GoAsync(user.Username, rules, plans, token), CancellationToken.None);
+            _ = Task.Run(() => GoAsync(work, token), CancellationToken.None);
             return _run;
         }
     }
+
+    private static UnwantedException Busy() => new(Said.It("unwanted_already_removing", "Tracks are already being removed. Wait for that to finish, or stop it first."));
 
     /// <summary>Stops after what can't be left half done: a file not yet replaced stays as it was.</summary>
     public void Stop()
@@ -157,35 +188,29 @@ public sealed class TrackRemover : IHostedService, IDisposable
         }
     }
 
-    /// <summary>Puts [id]'s original back, tracks and all.</summary>
-    public async Task<TrackRemoval> UndoAsync(string id, CancellationToken cancellationToken)
+    /// <summary>Starts making [id]'s original again and putting it back, tracks and all.</summary>
+    public RemovalRun Undo(string id)
     {
+        var r = Find(id);
+        Undoable(r);
+        return Begin([(new LeftAlone(r.ItemId, r.Name, r.Year, r.Season, r.Episode, Unsound().Said), stop => RestoreAsync(id, stop))]);
+    }
+
+    /// <summary>Deletes everything kept for undoing, now rather than when its time is up.</summary>
+    public async Task DeleteKeptAsync(CancellationToken cancellationToken)
+    {
+        if (Run is { Running: true })
+        {
+            throw Busy();
+        }
+
         await _changing.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var removal = Find(id);
-            var original = removal.Path + OriginalEnd;
-            if (removal.State != "kept" || !File.Exists(original))
+            foreach (var r in All.Where(r => r.State == "kept"))
             {
-                throw new UnwantedException(Said.It("unwanted_original_gone", "The original file is no longer kept."));
+                Alone(r.Path, () => Forget(r));
             }
-
-            var now = new FileInfo(removal.Path);
-            if (!now.Exists || now.Length != removal.BytesAfter || now.LastWriteTimeUtc.Ticks != removal.Written)
-            {
-                throw new UnwantedException(Said.It("unwanted_replaced_since", "The file has been moved, replaced or changed since, so the original cannot be put back over it."));
-            }
-
-            Quietly(removal.Path, () => File.Move(original, removal.Path, overwrite: true));
-            var undone = removal with { State = "undone" };
-            Keep(undone);
-            Tell(removal.ItemId);
-            _log.LogInformation("Unwanted tracks: put back the original of {Path}", removal.Path);
-            return undone;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            throw new UnwantedException(Unwritable(e));
         }
         finally
         {
@@ -193,10 +218,156 @@ public sealed class TrackRemover : IHostedService, IDisposable
         }
     }
 
+    private void Forget(TrackRemoval r)
+    {
+        // The file itself is whole without it.
+        Gone(r.Path + RemovedEnd);
+        Keep(r with { State = "deleted", KeptBytes = 0 });
+    }
+
+    private static void Undoable(TrackRemoval r)
+    {
+        if (r.State != "kept" || !File.Exists(r.Path + RemovedEnd))
+        {
+            throw new UnwantedException(Said.It("unwanted_removed_gone", "The removed tracks are no longer kept."));
+        }
+
+        var now = new FileInfo(r.Path);
+        if (!now.Exists || now.Length != r.BytesAfter || now.LastWriteTimeUtc.Ticks != r.Written || HardLinks.Count(r.Path) != 1)
+        {
+            throw new UnwantedException(Said.It("unwanted_replaced_since", "The file has been moved, replaced or changed since, so its tracks cannot be put back."));
+        }
+    }
+
+    private async Task RestoreAsync(string id, CancellationToken stop)
+    {
+        var r = Find(id);
+        Undoable(r);
+        Room(r.Path, r.BytesBefore);
+        var made = r.Path + NewEnd;
+        _db.PutPair(WorkingKind, r.Path, string.Empty);
+        try
+        {
+            await Task.Run(
+                () =>
+                {
+                    using var copy = Open(r.Path);
+                    using var kept = Open(r.Path + RemovedEnd);
+                    using (var output = new FileStream(made, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1024 * 1024))
+                    {
+                        if (!RemovedTracks.Rebuild(copy, kept, output, stop, Percents(r.Path, 0, 50)) || output.Length != r.BytesBefore)
+                        {
+                            throw Unsound();
+                        }
+
+                        output.Flush(flushToDisk: true);
+                    }
+
+                    // Read back from the disk, against the same digest.
+                    using var again = Open(made);
+                    kept.Position = 24;
+                    var digest = new byte[32];
+                    kept.ReadExactly(digest);
+                    if (!System.Security.Cryptography.SHA256.HashData(again).AsSpan().SequenceEqual(digest))
+                    {
+                        throw Unsound();
+                    }
+                },
+                CancellationToken.None).ConfigureAwait(false);
+            stop.ThrowIfCancellationRequested();
+            HardLinks.OwnAs(r.Path, made);
+            File.SetLastWriteTimeUtc(made, new DateTime(r.WrittenBefore, DateTimeKind.Utc));
+            Undoable(r);
+            if (_library.GetItemById(r.ItemId) is Video video && Playing(video))
+            {
+                throw new UnwantedException(Said.It("unwanted_playing", "It is being played."));
+            }
+
+            var going = r with { State = "restoring" };
+            Keep(going);
+            Swap(r.Path, made, () => Keep(r));
+            Finish(going);
+            _log.LogInformation("Unwanted tracks: put back the tracks of {Path}", r.Path);
+        }
+        finally
+        {
+            Gone(made);
+            _db.DeletePair(WorkingKind, r.Path);
+        }
+    }
+
+    /// <summary>[made] takes [path]'s place. The file there is only moved aside: <see cref="Finish"/> deletes it.</summary>
+    private void Swap(string path, string made, Action failed) => Quietly(path, () =>
+    {
+        // Two renames, never one over the other: an Unraid share may hold the two on different drives.
+        File.Move(path, path + AsideEnd);
+        try
+        {
+            File.Move(made, path);
+        }
+        catch
+        {
+            File.Move(path + AsideEnd, path);
+            failed();
+            throw;
+        }
+    });
+
+    /// <summary>Once the new file is in place: the one before goes, and the record says so.</summary>
+    private void Finish(TrackRemoval r)
+    {
+        Alone(r.Path, () =>
+        {
+            // Not gone? Then the hourly tidy tries again.
+            Gone(r.Path + AsideEnd);
+            if (r.State == "restoring")
+            {
+                Gone(r.Path + RemovedEnd);
+                Keep(r with { State = "undone", KeptBytes = 0, UndoneAt = _time.GetUtcNow().ToUnixTimeMilliseconds() });
+            }
+            else
+            {
+                Keep(r with { State = "kept", Written = new FileInfo(r.Path).LastWriteTimeUtc.Ticks });
+            }
+        });
+        Tell(r.ItemId);
+    }
+
+    private static FileStream Open(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024);
+
+    /// <summary>Refuses to begin writing [bytes] beside [path] when that would take room that must stay free.</summary>
+    private void Room(string path, long bytes)
+    {
+        if (new DriveInfo(path).AvailableFreeSpace < bytes + Space.LeaveFree)
+        {
+            throw NoRoom();
+        }
+    }
+
+    private static NoRoomException NoRoom() => new(Said.It("unwanted_no_space", "There is not enough free space to go on. The remaining files are unchanged."));
+
+    /// <summary>Tells how far a file has got, and stops when something else is using up the free space meanwhile.</summary>
+    private Action<double> Percents(string path, int from, int span)
+    {
+        var told = -1;
+        return part =>
+        {
+            var percent = from + (int)(part * span);
+            if (percent == told)
+            {
+                return;
+            }
+
+            told = percent;
+            Update(r => r with { Percent = percent });
+            Room(path, 0);
+        };
+    }
+
     /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        // Puts right whatever a stop part-way left, then once an hour deletes originals whose time is up.
+        // Puts right whatever a stop part-way left, then once an hour deletes removed tracks whose time is up.
         _timer = new Timer(_ => _ = Task.Run(TidyAsync), null, TimeSpan.FromSeconds(5), TimeSpan.FromHours(1));
         return Task.CompletedTask;
     }
@@ -222,7 +393,7 @@ public sealed class TrackRemover : IHostedService, IDisposable
         _timer?.Dispose();
     }
 
-    /// <summary>Finishes or takes back what a crash left between two steps, and deletes originals kept long enough.</summary>
+    /// <summary>Finishes or takes back what a crash left between two steps, and deletes what was kept long enough.</summary>
     public async Task TidyAsync()
     {
         if (!await _changing.WaitAsync(0).ConfigureAwait(false))
@@ -238,6 +409,11 @@ public sealed class TrackRemover : IHostedService, IDisposable
                 Alone(path, () =>
                 {
                     Gone(path + NewEnd);
+                    if (All.All(r => r.Path != path || r.State is "undone" or "deleted"))
+                    {
+                        Gone(path + RemovedEnd);
+                    }
+
                     _db.DeletePair(WorkingKind, path);
                 });
             }
@@ -285,44 +461,50 @@ public sealed class TrackRemover : IHostedService, IDisposable
 
     private void Tidy(TrackRemoval r)
     {
-        var original = r.Path + OriginalEnd;
-        if (r.State == "swapping")
+        if (r.State is "swapping" or "restoring")
         {
-            // Told by their sizes, which always differ: the copy is the smaller.
-            long? Size(string path) => new FileInfo(path) is { Exists: true } file ? file.Length : null;
-            var (here, aside) = (Size(r.Path), Size(original));
-            if (here == r.BytesAfter && aside == r.BytesBefore)
+            // Told by their sizes, which always differ.
+            static long? Size(string path) => new FileInfo(path) is { Exists: true } file ? file.Length : null;
+            var (was, now) = r.State == "swapping" ? (r.BytesBefore, r.BytesAfter) : (r.BytesAfter, r.BytesBefore);
+            var (here, aside) = (Size(r.Path), Size(r.Path + AsideEnd));
+            if (here == now && (aside == null || aside == was))
             {
-                Keep(r with { State = "kept", Written = new FileInfo(r.Path).LastWriteTimeUtc.Ticks });
-                Tell(r.ItemId);
+                Finish(r);
+                return;
             }
-            else if (here == r.BytesBefore)
+
+            if (here == null && aside == was)
             {
-                // Stopped before the file had been moved aside.
-                _db.DeletePair(Kind, r.Id);
-            }
-            else if (aside == r.BytesBefore)
-            {
-                Quietly(r.Path, () => File.Move(original, r.Path, overwrite: true));
-                _db.DeletePair(Kind, r.Id);
+                Quietly(r.Path, () => File.Move(r.Path + AsideEnd, r.Path));
                 _log.LogWarning("Unwanted tracks: put back {Path}, whose replacement was interrupted", r.Path);
+            }
+            else if (here != was)
+            {
+                _log.LogWarning("Unwanted tracks: {Path} is neither file it should be, so what is beside it is left as it is", r.Path);
+                return;
+            }
+
+            if (r.State == "restoring")
+            {
+                Keep(r with { State = "kept" });
+            }
+            else
+            {
+                Gone(r.Path + RemovedEnd);
+                _db.DeletePair(Kind, r.Id);
             }
         }
         else if (r.State == "kept" && r.KeptUntil <= _time.GetUtcNow().ToUnixTimeMilliseconds())
         {
-            // Never the last copy of a title still in the library: the file that replaced it must be there.
-            if (File.Exists(r.Path) || _library.GetItemById(r.ItemId) == null)
-            {
-                Gone(original);
-                Keep(r with { State = "deleted" });
-            }
+            Forget(r);
         }
     }
 
-    private async Task GoAsync(string by, TrackRules rules, IReadOnlyList<FilePlan> plans, CancellationToken stop)
+    private async Task GoAsync(IReadOnlyList<(LeftAlone File, Func<CancellationToken, Task> Work)> work, CancellationToken stop)
     {
         var stopped = false;
-        foreach (var plan in plans)
+        Said? note = null;
+        foreach (var (file, change) in work)
         {
             Said? left = null;
             try
@@ -331,7 +513,7 @@ public sealed class TrackRemover : IHostedService, IDisposable
                 try
                 {
                     // One big read or write at a time on the server, before the nightly tasks' own.
-                    await FileReading.Gate.RunAsync(() => ChangeAsync(by, rules, plan, stop), stop, priority: true).ConfigureAwait(false);
+                    await FileReading.Gate.RunAsync(() => change(stop), stop, priority: true).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -341,6 +523,12 @@ public sealed class TrackRemover : IHostedService, IDisposable
             catch (OperationCanceledException)
             {
                 stopped = true;
+                break;
+            }
+            catch (NoRoomException e)
+            {
+                stopped = true;
+                note = e.Said;
                 break;
             }
             catch (SaidException e)
@@ -353,7 +541,7 @@ public sealed class TrackRemover : IHostedService, IDisposable
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
-                _log.LogWarning(e, "Unwanted tracks: {Name} was left as it is", plan.Name);
+                _log.LogWarning(e, "Unwanted tracks: {Name} was left as it is", file.Name);
                 left = Unwritable(e);
             }
 
@@ -362,11 +550,11 @@ public sealed class TrackRemover : IHostedService, IDisposable
                 Done = r.Done + 1,
                 Percent = 0,
                 Changed = r.Changed + (left == null ? 1 : 0),
-                Left = left == null ? r.Left : [.. r.Left, new LeftAlone(plan.ItemId, plan.Name, plan.Year, plan.Season, plan.Episode, left)],
+                Left = left == null ? r.Left : [.. r.Left, file with { Note = left }],
             });
         }
 
-        var ended = Update(r => r with { Running = false, Stopped = stopped, Percent = 0 });
+        var ended = Update(r => r with { Running = false, Stopped = stopped, Percent = 0, Note = note });
         _log.LogInformation("Unwanted tracks: {Changed} of {Total} files changed, {Left} left as they are", ended.Changed, ended.Total, ended.Left.Count);
     }
 
@@ -404,22 +592,26 @@ public sealed class TrackRemover : IHostedService, IDisposable
             throw new UnwantedException(Said.It("unwanted_playing", "It is being played."));
         }
 
-        var original = path + OriginalEnd;
         var made = path + NewEnd;
-        if (File.Exists(original))
+        var removed = path + RemovedEnd;
+        if (File.Exists(removed) || File.Exists(path + AsideEnd))
         {
-            throw new UnwantedException(Said.It("unwanted_original_there", "An earlier original of this file is still kept."));
+            throw new UnwantedException(Said.It("unwanted_removed_there", "Tracks removed from this file earlier are still kept. Delete them first."));
         }
 
-        if (new DriveInfo(path).AvailableFreeSpace < plan.Bytes + SpareBytes)
+        var space = Space;
+        var dayAgo = _time.GetUtcNow().AddDays(-1).ToUnixTimeMilliseconds();
+        var today = All.Sum(r => (r.At > dayAgo ? r.BytesBefore : 0) + (r.UndoneAt > dayAgo ? r.BytesBefore : 0));
+        if (space.DayBytes > 0 && today > 0 && today + plan.Bytes > space.DayBytes)
         {
-            throw new UnwantedException(Said.It("unwanted_no_space", "There is not enough free space to write the new file while keeping the original."));
+            throw new NoRoomException(Said.It("unwanted_day_reached", "The most to write in a day has been reached. The remaining files are unchanged."));
         }
 
+        Room(path, plan.Bytes);
         _db.PutPair(WorkingKind, path, string.Empty);
         try
         {
-            await Task.Run(() => MakeAndCheck(path, made, Going(plan).ToHashSet(), stop), CancellationToken.None).ConfigureAwait(false);
+            await Task.Run(() => MakeAndCheck(path, made, removed, Going(plan).ToHashSet(), stop), CancellationToken.None).ConfigureAwait(false);
             await ReadAsBeforeAsync(path, made, plan, stop).ConfigureAwait(false);
             stop.ThrowIfCancellationRequested();
 
@@ -441,68 +633,62 @@ public sealed class TrackRemover : IHostedService, IDisposable
             }
 
             var after = new FileInfo(made);
+            if (after.Length == plan.Bytes)
+            {
+                throw Unsound();
+            }
+
             var now = _time.GetUtcNow();
             var removal = new TrackRemoval(
                 Guid.NewGuid().ToString("N"), video.Id, plan.Name, plan.Year, plan.Season, plan.Episode, path, by, now.ToUnixTimeMilliseconds(),
-                plan.Tracks.Where(t => t.Remove).Select(t => t.Track).ToList(), plan.Bytes, after.Length, after.LastWriteTimeUtc.Ticks, (now + Kept).ToUnixTimeMilliseconds(), "swapping");
+                plan.Tracks.Where(t => t.Remove).Select(t => t.Track).ToList(), plan.Bytes, after.Length, after.LastWriteTimeUtc.Ticks, (now + Kept).ToUnixTimeMilliseconds(), "swapping", new FileInfo(removed).Length, plan.Written);
             Keep(removal);
-            Quietly(path, () =>
-            {
-                File.Move(path, original);
-                try
-                {
-                    File.Move(made, path);
-                }
-                catch
-                {
-                    File.Move(original, path);
-                    _db.DeletePair(Kind, removal.Id);
-                    throw;
-                }
-            });
-            Keep(removal with { State = "kept", Written = new FileInfo(path).LastWriteTimeUtc.Ticks });
+            Swap(path, made, () => _db.DeletePair(Kind, removal.Id));
+            Finish(removal);
             _log.LogInformation("Unwanted tracks: removed {Count} tracks from {Path} for {By}", removal.Tracks.Count, path, by);
         }
         finally
         {
-            File.Delete(made);
+            Gone(made);
+            if (All.All(r => r.Path != path || r.State is "undone" or "deleted"))
+            {
+                Gone(removed);
+            }
+
             _db.DeletePair(WorkingKind, path);
         }
 
         _tracks.Removed(plan);
-        Tell(video.Id);
     }
 
-    private void MakeAndCheck(string path, string made, HashSet<int> going, CancellationToken stop)
+    private void MakeAndCheck(string path, string made, string removed, HashSet<int> going, CancellationToken stop)
     {
         string kept;
         IReadOnlyList<MkvTrack> before;
-        var told = -1;
-        void Progress(double part, int from)
-        {
-            var percent = from + (int)(part * 50);
-            if (percent != told)
-            {
-                told = percent;
-                Update(r => r with { Percent = percent });
-            }
-        }
-
-        using (var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024))
+        var runs = new List<CopiedRun>();
+        using (var source = Open(path))
         {
             before = MkvTags.Read(source);
             using var output = new FileStream(made, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1024 * 1024);
-            kept = MkvStrip.Write(source, output, going, stop, p => Progress(p, 0));
+            kept = MkvStrip.Write(source, output, going, stop, Percents(path, 0, 40), runs);
             output.Flush(flushToDisk: true);
+            using var rest = new FileStream(removed, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1024 * 1024);
+            RemovedTracks.Write(source, output.Length, runs, rest, stop);
+            rest.Flush(flushToDisk: true);
         }
 
-        // Read back from the disk, whole.
-        using var again = new FileStream(made, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024);
+        // Read back from the disk, whole; then, with what was left out, it must make the original again.
+        using var again = Open(made);
+        using var left = Open(removed);
         var after = MkvTags.Read(again);
-        if (!after.SequenceEqual(before.Where(t => !going.Contains(t.Ordinal)).Select((t, i) => t with { Ordinal = i })) || MkvStrip.Digest(again, stop, p => Progress(p, 50)) != kept)
+        if (!after.SequenceEqual(before.Where(t => !going.Contains(t.Ordinal)).Select((t, i) => t with { Ordinal = i }))
+            || MkvStrip.Digest(again, stop, Percents(path, 40, 30)) != kept
+            || !RemovedTracks.Rebuild(again, left, null, stop, Percents(path, 70, 30)))
         {
             throw Unsound();
         }
+
+        HardLinks.OwnAs(path, removed);
     }
 
     /// <summary>

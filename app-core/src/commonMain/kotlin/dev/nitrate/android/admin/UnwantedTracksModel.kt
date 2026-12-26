@@ -7,6 +7,7 @@ import dev.nitrate.core.admin.PlanState
 import dev.nitrate.core.admin.TrackDryRun
 import dev.nitrate.core.admin.TrackRemovals
 import dev.nitrate.core.admin.TrackRules
+import dev.nitrate.core.admin.TrackSpace
 import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -127,9 +128,22 @@ class UnwantedTracksModel(private val server: MediaServer, private val scope: Co
 
     fun stopRemoving() = ask { server.stopRemovingTracks() }
 
-    /** Puts a changed file's original back. */
+    /** Puts a changed file's tracks back. */
     fun undo(id: String) = ask {
         val removals = server.undoTrackRemoval(id)
+        state.update { it.copy(removals = removals) }
+        follow()
+    }
+
+    /** Changes how much room removing may take. */
+    fun change(space: TrackSpace) = ask {
+        val removals = server.saveTrackSpace(space)
+        state.update { it.copy(removals = removals) }
+    }
+
+    /** Deletes the removed tracks kept for undoing. */
+    fun deleteKept() = ask {
+        val removals = server.deleteRemovedTracks()
         state.update { it.copy(removals = removals) }
     }
 

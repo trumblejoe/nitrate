@@ -488,6 +488,13 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         call { client.http.delete(client.url("Nitrate", "UnwantedTracks", "Remove")) { with(client) { auth() } } }
     }
 
+    suspend fun saveTrackSpace(space: dev.nitrate.core.admin.TrackSpace): dev.nitrate.core.admin.TrackRemovals =
+        call { client.http.put(client.url("Nitrate", "UnwantedTracks", "Remove", "Space")) { json(space) } }.decode()
+
+    suspend fun deleteRemovedTracks(): dev.nitrate.core.admin.TrackRemovals = JellyfinJson.decodeFromString(refusable {
+        client.http.delete(client.url("Nitrate", "UnwantedTracks", "Remove", "Kept")) { with(client) { auth() } }
+    }.bodyAsText())
+
     suspend fun undoTrackRemoval(id: String): dev.nitrate.core.admin.TrackRemovals = JellyfinJson.decodeFromString(refusable {
         client.http.post(client.url("Nitrate", "UnwantedTracks", "Remove", id, "Undo")) { with(client) { auth() } }
     }.bodyAsText())
