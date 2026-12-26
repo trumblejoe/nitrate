@@ -424,6 +424,7 @@ class FakeServer : MediaServer {
         metadataEditLog.removeAll { it.id == editId }
     }
     override suspend fun metadataLanguages() = listOf("en" to "English", "fr" to "French", "ja" to "Japanese").map { (code, name) -> dev.nitrate.core.admin.MetadataPlace(code, name) }
+    override suspend fun metadataCountries() = listOf("JP" to "Japan", "US" to "United States").map { (code, name) -> dev.nitrate.core.admin.MetadataPlace(code, name) }
     override suspend fun metadata(itemId: String) = getItem(itemId).let { i ->
         dev.nitrate.core.admin.ItemMetadata(
             id = i.id, name = i.name, overview = i.overview, productionYear = i.productionYear, officialRating = i.officialRating,

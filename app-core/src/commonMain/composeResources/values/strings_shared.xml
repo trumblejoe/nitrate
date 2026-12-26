@@ -5266,6 +5266,19 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">Remove %1$d track</item>
         <item quantity="other">Remove %1$d tracks</item>
     </plurals>
+    <string name="series_state_continuing">Continuing</string>
+    <string name="series_state_ended">Ended</string>
+    <string name="series_state_unreleased">Unreleased</string>
+    <string name="episode_order_original_air_date">Original air date</string>
+    <string name="episode_order_absolute">Absolute</string>
+    <string name="episode_order_dvd">DVD</string>
+    <string name="episode_order_digital">Digital</string>
+    <string name="episode_order_story_arc">Story arc</string>
+    <string name="episode_order_production">Production</string>
+    <string name="episode_order_tv">TV</string>
+    <string name="episode_order_alternate">Alternate</string>
+    <string name="episode_order_regional">Regional</string>
+    <string name="episode_order_alternate_dvd">Alternate DVD</string>
     <string name="unwanted_testing">Running the self-test…</string>
     <string name="unwanted_test_passed">Self-test passed</string>
     <string name="unwanted_smaller">%1$s smaller</string>

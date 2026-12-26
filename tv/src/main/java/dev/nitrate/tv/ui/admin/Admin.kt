@@ -192,32 +192,37 @@ private fun DbLine(db: dev.nitrate.core.admin.DatabaseValues, field: dev.nitrate
 
 /** The title's original language, chosen from the server's list so that it is always one the server knows. */
 @Composable
-private fun OriginalLanguage(repository: MediaServer, db: dev.nitrate.core.admin.DatabaseValues, meta: ItemMetadata, onChange: (ItemMetadata) -> Unit) {
-    val languages by produceState(emptyList<dev.nitrate.core.admin.MetadataPlace>()) { value = runCatching { repository.metadataLanguages() }.getOrDefault(emptyList()) }
-    var picking by remember { mutableStateOf(false) }
+private fun OriginalLanguage(languages: List<dev.nitrate.core.admin.MetadataPlace>, db: dev.nitrate.core.admin.DatabaseValues, meta: ItemMetadata, onChange: (ItemMetadata) -> Unit) {
     val label = stringResource(R.string.admin_field_original_language)
-    fun named(code: String) = languages.firstOrNull { dev.nitrate.core.playback.Languages.same(it.code, code) }?.name ?: code
+    fun same(code: String?) = languages.firstOrNull { dev.nitrate.core.playback.Languages.same(it.code, code) }
+    PickField(label, same(meta.originalLanguage)?.code ?: meta.originalLanguage, stringResource(R.string.admin_language_not_set), languages.map { it.code to it.name }, below = {
+        DbLine(db, dev.nitrate.core.admin.DbField.ORIGINAL_LANGUAGE, meta, label, said = { same(it)?.name ?: it }, onUse = onChange)
+    }) { onChange(meta.copy(originalLanguage = it)) }
+}
+
+/** A value chosen from a list ([choices]: what's stored, and its name), or none, said as [none]. */
+@Composable
+private fun PickField(label: String, value: String?, none: String, choices: List<Pair<String, String>>, below: (@Composable () -> Unit)? = null, onPick: (String?) -> Unit) {
+    var picking by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val value = meta.originalLanguage?.let(::named) ?: stringResource(R.string.admin_language_not_set)
-        OutlinedButton(onClick = { picking = true }, modifier = Modifier.semantics { contentDescription = "$label, $value" }) { Text(value) }
-        DbLine(db, dev.nitrate.core.admin.DbField.ORIGINAL_LANGUAGE, meta, label, said = ::named, onUse = onChange)
+        val said = value?.let { v -> choices.firstOrNull { it.first == v }?.second ?: v } ?: none
+        OutlinedButton(onClick = { picking = true }, modifier = Modifier.semantics { contentDescription = "$label, $said" }) { Text(said) }
+        below?.invoke()
     }
     if (picking) {
-        val current = remember { languages.indexOfFirst { dev.nitrate.core.playback.Languages.same(it.code, meta.originalLanguage) } }
+        val current = remember { choices.indexOfFirst { it.first == value } }
         val top = remember { FocusRequester() }
-        // Opens at the language chosen, a few above it in view.
-        val list = androidx.compose.foundation.lazy.rememberLazyListState((current - 1).coerceAtLeast(0))
+        // Opens at the one chosen, with the one above it in view.
+        val list = androidx.compose.foundation.lazy.rememberLazyListState(current.coerceAtLeast(0))
         dev.nitrate.tv.ui.lists.TvDialog({ picking = false }, width = 560) {
             Text(label, style = MaterialTheme.typography.headlineSmall)
             LazyColumn(Modifier.height(420.dp), state = list) {
                 item {
-                    ListItem(selected = meta.originalLanguage == null, onClick = { onChange(meta.copy(originalLanguage = null)); picking = false },
-                        headlineContent = { Text(stringResource(R.string.admin_language_not_set)) }, modifier = if (current < 0) Modifier.focusRequester(top) else Modifier)
+                    ListItem(selected = value == null, onClick = { onPick(null); picking = false }, headlineContent = { Text(none) }, modifier = if (current < 0) Modifier.focusRequester(top) else Modifier)
                 }
-                itemsIndexed(languages, key = { _, l -> l.code }) { i, l ->
-                    ListItem(selected = i == current, onClick = { onChange(meta.copy(originalLanguage = l.code)); picking = false },
-                        headlineContent = { Text(l.name) }, modifier = if (i == current) Modifier.focusRequester(top) else Modifier)
+                itemsIndexed(choices, key = { _, c -> c.first }) { i, (code, name) ->
+                    ListItem(selected = i == current, onClick = { onPick(code); picking = false }, headlineContent = { Text(name) }, modifier = if (i == current) Modifier.focusRequester(top) else Modifier)
                 }
             }
             TakeFocus(top)
@@ -241,7 +246,10 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    LaunchedEffect(item.id) { runCatching { repository.metadata(item.id) }.onSuccess { m = it }.onFailure { error = it.said() } }
+    // The order of episodes as the server has it: changing it asks first.
+    var order by remember { mutableStateOf<String?>(null) }
+    var reordering by remember { mutableStateOf(false) }
+    LaunchedEffect(item.id) { runCatching { repository.metadata(item.id) }.onSuccess { m = it; order = it.displayOrder }.onFailure { error = it.said() } }
     // What the Nitrate Metadata DB plugin would fill, to mark the values that are the database's (none without it).
     val db by produceState(dev.nitrate.core.admin.DatabaseValues.NONE, item.id) {
         value = runCatching { repository.databaseValues(item.id) }.getOrDefault(dev.nitrate.core.admin.DatabaseValues.NONE)
@@ -256,6 +264,17 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
         m = meta.copy(lockedFields = (if (f in locked) locked - f else locked + f).sortedBy { it.ordinal }.map { it.wire })
     }
     fun mark(field: dev.nitrate.core.admin.DbField, label: String): @Composable () -> Unit = { DbLine(db, field, meta, label) { m = it } }
+    suspend fun save() {
+        runCatching { repository.saveMetadata(meta) }
+            .onSuccess { order = meta.displayOrder; notify(context.getString(R.string.admin_saved)) }
+            .onFailure { notify(context.getString(R.string.save_failed, it.said().toString())) }
+    }
+    if (reordering) dev.nitrate.tv.ui.pages.ConfirmChange(
+        stringResource(R.string.admin_order_change_title), listOf(stringResource(R.string.admin_order_change_body)), stringResource(R.string.admin_order_change_action),
+        onConfirm = { scope.launch { save() } }, onDismiss = { reordering = false },
+    )
+    val languages by produceState(emptyList<dev.nitrate.core.admin.MetadataPlace>()) { value = runCatching { repository.metadataLanguages() }.getOrDefault(emptyList()) }
+    val countries by produceState(emptyList<dev.nitrate.core.admin.MetadataPlace>()) { value = runCatching { repository.metadataCountries() }.getOrDefault(emptyList()) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyColumn(Modifier.fillMaxSize().fadingEdges(listState), state = listState, verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 8.dp, bottom = 48.dp)) {
         db.entryId?.let { entry ->
@@ -298,15 +317,23 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
                 LabeledField(stringResource(R.string.admin_field_original_title), meta.originalTitle.orEmpty(), Modifier.weight(1f), below = mark(dev.nitrate.core.admin.DbField.ORIGINAL_TITLE, stringResource(R.string.admin_field_original_title))) { m = meta.copy(originalTitle = it) }
             }
         }
-        if (item.kind == ItemKind.MOVIE || item.kind == ItemKind.SERIES || item.kind == ItemKind.EPISODE) item { OriginalLanguage(repository, db, meta) { m = it } }
+        if (item.kind == ItemKind.MOVIE || item.kind == ItemKind.SERIES || item.kind == ItemKind.EPISODE) item { OriginalLanguage(languages, db, meta) { m = it } }
         item { LabeledField(stringResource(R.string.admin_field_tagline), meta.tagline.orEmpty(), below = mark(dev.nitrate.core.admin.DbField.TAGLINE, stringResource(R.string.admin_field_tagline))) { m = meta.copy(tagline = it) } }
         item { LabeledField(stringResource(R.string.admin_field_overview), meta.overview.orEmpty(), below = mark(dev.nitrate.core.admin.DbField.OVERVIEW, stringResource(R.string.admin_field_overview))) { m = meta.copy(overview = it) } }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 LabeledField(stringResource(R.string.admin_field_year), meta.productionYear?.toString().orEmpty(), Modifier.weight(1f), below = mark(dev.nitrate.core.admin.DbField.YEAR, stringResource(R.string.admin_field_year))) { m = meta.copy(productionYear = it.toIntOrNull()) }
-                LabeledField(stringResource(R.string.admin_field_released), meta.premiereDate.orEmpty(), Modifier.weight(1f), below = mark(dev.nitrate.core.admin.DbField.PREMIERE_DATE, stringResource(R.string.admin_field_released))) { m = meta.copy(premiereDate = it) }
+                LabeledField(stringResource(R.string.admin_field_released), meta.premiereDate.orEmpty(), Modifier.weight(1.4f), below = mark(dev.nitrate.core.admin.DbField.PREMIERE_DATE, stringResource(R.string.admin_field_released))) { m = meta.copy(premiereDate = it) }
                 LabeledField(stringResource(R.string.admin_field_age_rating), meta.officialRating.orEmpty(), Modifier.weight(1f), below = mark(dev.nitrate.core.admin.DbField.OFFICIAL_RATING, stringResource(R.string.admin_field_age_rating))) { m = meta.copy(officialRating = it) }
                 LabeledField(stringResource(R.string.admin_field_rating), meta.communityRating?.toString().orEmpty(), Modifier.weight(1f)) { m = meta.copy(communityRating = it.toFloatOrNull()) }
+                LabeledField(stringResource(R.string.admin_field_critics), meta.criticRating?.toInt()?.toString().orEmpty(), Modifier.weight(1f)) { m = meta.copy(criticRating = it.toFloatOrNull()) }
+            }
+        }
+        if (item.kind == ItemKind.SERIES) item {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                LabeledField(stringResource(R.string.admin_field_ended), meta.endDate.orEmpty(), Modifier.width(260.dp), below = mark(dev.nitrate.core.admin.DbField.END_DATE, stringResource(R.string.admin_field_ended))) { m = meta.copy(endDate = it) }
+                PickField(stringResource(R.string.admin_field_status), meta.status, stringResource(R.string.admin_language_not_set), dev.nitrate.core.admin.SeriesState.choices.map { (key, name) -> key to name.text() }) { m = meta.copy(status = it) }
+                PickField(stringResource(R.string.admin_field_episode_order), meta.displayOrder, stringResource(R.string.admin_order_aired), dev.nitrate.core.admin.EpisodeNumbering.choices.map { (key, name) -> key to name.text() }) { m = meta.copy(displayOrder = it) }
             }
         }
         if (item.kind == ItemKind.EPISODE) item {
@@ -329,6 +356,13 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
                     Box(Modifier.width(320.dp)) { TvTextField(newGenre, { newGenre = it }, placeholder = stringResource(R.string.admin_add_genre)) }
                     OutlinedButton(onClick = { if (newGenre.isNotBlank()) m = meta.copy(genres = meta.genres + newGenre.trim()); newGenre = "" }) { Text(stringResource(R.string.admin_add)) }
                 }
+            }
+        }
+        if (item.kind == ItemKind.MOVIE || item.kind == ItemKind.SERIES) item {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                val own = stringResource(R.string.admin_as_library)
+                PickField(stringResource(R.string.admin_field_metadata_language), meta.metadataLanguage, own, languages.map { it.code to it.name }) { m = meta.copy(metadataLanguage = it) }
+                PickField(stringResource(R.string.admin_field_metadata_country), meta.metadataCountry, own, countries.map { it.code to it.name }) { m = meta.copy(metadataCountry = it) }
             }
         }
         item {
@@ -370,7 +404,10 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
         }
         item {
             Button(onClick = {
-                scope.launch { runCatching { repository.saveMetadata(meta) }.onSuccess { notify(context.getString(R.string.admin_saved)) }.onFailure { notify(context.getString(R.string.save_failed, it.said().toString())) } }
+                scope.launch {
+                    // An admin's change of order makes Jellyfin fetch the whole show again at once; an editor's goes through the Companion, which doesn't.
+                    if (meta.displayOrder != order && runCatching { repository.account().isAdmin }.getOrDefault(true)) reordering = true else save()
+                }
             }) { Text(stringResource(R.string.admin_save_changes)) }
         }
     }

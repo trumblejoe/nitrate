@@ -7753,6 +7753,22 @@ class TvScreenshotTest {
         compose.onNodeWithText("Nitrate Metadata DB has: Japanese").assertExists()
     }) { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "m1") }
 
+    /** A show's Manage → Details: when it ended, its status and the order its episodes are numbered in. */
+    @Test fun manageItemShow() = shoot("tv-manage-item-show", act = {
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Episode order"))
+        compose.onNodeWithText("Aired").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(400)
+        compose.onNodeWithText("Absolute").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(400)
+        compose.onNodeWithText("Absolute").assertExists()
+        compose.onAllNodesWithText("Critics").onFirst().assertExists()
+        // A new order replaces hand edits, so it asks.
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Save changes"))
+        compose.onNodeWithText("Save changes").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(500)
+        compose.onNodeWithText("Change the episode order?").assertExists()
+    }) { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "series-1") }
+
     /** Manage → Details → Original language: the server's languages to choose from. */
     @Test fun manageItemLanguage() = shoot("tv-manage-item-language", act = {
         compose.onNodeWithText("Not set").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)

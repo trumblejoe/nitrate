@@ -28,6 +28,7 @@ public static class MetadataFields
     public static readonly IReadOnlyList<string> Editable = new[]
     {
         "Name", "OriginalTitle", "OriginalLanguage", "ForcedSortName", "Overview", "Taglines", "ProductionYear", "PremiereDate", "EndDate",
+        "Status", "DisplayOrder", "PreferredMetadataLanguage", "PreferredMetadataCountryCode",
         "OfficialRating", "CommunityRating", "CriticRating", "Genres", "Tags", "Studios", "People", "IndexNumber",
         "ParentIndexNumber", "AirsBeforeSeasonNumber", "AirsAfterSeasonNumber", "AirsBeforeEpisodeNumber", "ProviderIds",
         "LockData", "LockedFields",
@@ -110,6 +111,10 @@ public static class MetadataFields
         "ProductionYear" => item.ProductionYear,
         "PremiereDate" => item.PremiereDate?.ToString("o", CultureInfo.InvariantCulture),
         "EndDate" => item.EndDate?.ToString("o", CultureInfo.InvariantCulture),
+        "Status" => (item as Series)?.Status?.ToString(),
+        "DisplayOrder" => (item as Series)?.DisplayOrder,
+        "PreferredMetadataLanguage" => item.PreferredMetadataLanguage,
+        "PreferredMetadataCountryCode" => item.PreferredMetadataCountryCode,
         "OfficialRating" => item.OfficialRating,
         "CommunityRating" => item.CommunityRating,
         "CriticRating" => item.CriticRating,
@@ -166,9 +171,9 @@ public static class MetadataFields
         return list;
     }
 
-    /// <summary>A field applies to this kind of item (the "airs before/after" numbers are an episode's).</summary>
+    /// <summary>A field applies to this kind of item (the "airs before/after" numbers are an episode's; the state and the order of episodes a show's).</summary>
     private static bool Applies(BaseItem item, string field) =>
-        !field.StartsWith("Airs", StringComparison.Ordinal) || item is Episode;
+        field is "Status" or "DisplayOrder" ? item is Series : !field.StartsWith("Airs", StringComparison.Ordinal) || item is Episode;
 
     private static void Write(BaseItem item, string field, JsonElement v)
     {
@@ -200,6 +205,20 @@ public static class MetadataFields
                 break;
             case "EndDate":
                 item.EndDate = Date(v);
+                break;
+            case "Status":
+                ((Series)item).Status = Text(v) is not { } status ? null
+                    : Enum.TryParse<SeriesStatus>(status, true, out var state) && Enum.IsDefined(state) ? state
+                    : throw new FormatException($"Unknown status {status}.");
+                break;
+            case "DisplayOrder":
+                ((Series)item).DisplayOrder = Text(v);
+                break;
+            case "PreferredMetadataLanguage":
+                item.PreferredMetadataLanguage = Text(v);
+                break;
+            case "PreferredMetadataCountryCode":
+                item.PreferredMetadataCountryCode = Text(v);
                 break;
             case "OfficialRating":
                 item.OfficialRating = Text(v);

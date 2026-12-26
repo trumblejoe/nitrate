@@ -925,6 +925,17 @@
     <string name="admin_play">Play</string>
     <string name="admin_field_title">Title</string>
     <string name="admin_field_sort_title">Sort title</string>
+    <string name="admin_field_status">Status</string>
+    <string name="admin_field_episode_order">Episode order</string>
+    <string name="admin_order_change_title">Change the episode order?</string>
+    <string name="admin_order_change_body">Jellyfin will download the details of this show, its seasons and its episodes again. Edits that are not locked will be replaced.</string>
+    <string name="admin_order_change_action">Change</string>
+    <string name="admin_order_aired">Aired</string>
+    <string name="admin_field_metadata_language">Metadata language</string>
+    <string name="admin_field_metadata_country">Metadata country</string>
+    <string name="admin_as_library">Same as the library</string>
+    <string name="admin_field_ended">Ended (YYYY-MM-DD)</string>
+    <string name="admin_field_critics">Critics</string>
     <string name="admin_field_original_language">Original language</string>
     <string name="admin_language_not_set">Not set</string>
     <string name="admin_field_original_title">Original title</string>

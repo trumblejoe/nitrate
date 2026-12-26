@@ -3872,6 +3872,30 @@ class ScreenshotTest {
 
     @Test fun manageDetails() = shoot("phone-manage-details") { ManageItemScreen(it, "m1") }
 
+    /** A show's Manage → Details: its status, the order its episodes are numbered in, and the metadata language and country of its own. */
+    @Test fun manageDetailsShow() = shoot("phone-manage-details-show", act = {
+        fun choose(line: String, choice: String) {
+            compose.onNodeWithText(line).performScrollTo().performClick()
+            settle(300)
+            compose.onNodeWithText(choice).performClick()
+            settle(300)
+        }
+        choose("Metadata language", "Japanese")
+        choose("Metadata country", "Japan")
+        choose("Status", "Ended")
+        choose("Episode order", "Absolute")
+        for (chosen in listOf("Japanese", "Japan", "Ended", "Absolute")) compose.onNodeWithText(chosen).assertExists()
+        // A new order replaces hand edits, so it asks once.
+        compose.onNodeWithText("Save changes").performClick()
+        settle(300)
+        compose.onNodeWithText("Change the episode order?").assertExists()
+        compose.onNodeWithText("Change").performClick()
+        settle(500)
+        compose.onNodeWithText("Save changes").performClick()
+        settle(300)
+        compose.onNodeWithText("Change the episode order?").assertDoesNotExist()
+    }) { ManageItemScreen(it, "series-1") }
+
     /** Manage → Details with the Nitrate Metadata DB plugin: values that are the database's marked with their source, others with the database's and Use. */
     @Test fun manageDetailsDatabase() = shoot("phone-manage-details-database", setup = { c -> (c.server as FakeServer).metadataDbMatched = true }, act = {
         compose.onAllNodesWithText("From Nitrate Metadata DB: Wikidata").onFirst().assertExists()

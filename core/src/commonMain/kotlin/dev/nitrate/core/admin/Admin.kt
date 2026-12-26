@@ -42,6 +42,12 @@ data class ItemMetadata(
     val productionYear: Int? = null,
     val premiereDate: String? = null,
     val endDate: String? = null,
+    /** A show's state ([SeriesState.wire]) and the order its files are numbered in ([EpisodeNumbering.wire]; null: as aired). */
+    val status: String? = null,
+    val displayOrder: String? = null,
+    /** The language and country this title's metadata is fetched in, instead of its library's (episodes follow their show). */
+    val metadataLanguage: String? = null,
+    val metadataCountry: String? = null,
     val officialRating: String? = null,
     val communityRating: Float? = null,
     val criticRating: Float? = null,

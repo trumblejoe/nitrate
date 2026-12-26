@@ -250,6 +250,22 @@ public sealed class MetadataEditorTests : IDisposable
     }
 
     [Fact]
+    public void AShowsStateAndOrderAreItsOwn()
+    {
+        const string Edit = """{"Status":"Ended","DisplayOrder":"absolute","PreferredMetadataLanguage":"ja","PreferredMetadataCountryCode":"JP"}""";
+        var show = new MediaBrowser.Controller.Entities.TV.Series { Name = "A", Status = SeriesStatus.Continuing };
+        var changes = MetadataFields.Apply(show, Json(Edit), []);
+        Assert.Equal((SeriesStatus.Ended, "absolute", "ja", "JP"), (show.Status, show.DisplayOrder, show.PreferredMetadataLanguage, show.PreferredMetadataCountryCode));
+        Assert.Equal("Continuing", changes.Old["Status"]!.GetValue<string>());
+        // Undo, and a name Jellyfin doesn't have.
+        MetadataFields.Apply(show, Json("""{"Status":null,"DisplayOrder":null}"""), []);
+        Assert.Null(show.Status);
+        Assert.Null(show.DisplayOrder);
+        Assert.Throws<FormatException>(() => { MetadataFields.Apply(show, Json("""{"Status":"Paused"}"""), []); });
+        Assert.Equal(["PreferredMetadataLanguage", "PreferredMetadataCountryCode"], MetadataFields.Apply(new Movie { Name = "B" }, Json(Edit), []).Changed);
+    }
+
+    [Fact]
     public async Task ImagesMustBeJpegPngOrWebpAndAtMostTwentyMegabytes()
     {
         var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13 };
