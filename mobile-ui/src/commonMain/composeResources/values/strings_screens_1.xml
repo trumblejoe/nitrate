@@ -705,7 +705,6 @@
     <!-- Watch group schedules (WatchParty.kt) -->
     <string name="watch_party_title">Group Watch Session</string>
     <string name="watch_party_none">None</string>
-    <string name="watch_party_reminder">%1$s · reminder 15 minutes before</string>
     <string name="watch_party_decides">Most of the group decides · expires after 7 days</string>
     <string name="watch_party_yes">Yes</string>
     <string name="watch_party_no">No</string>

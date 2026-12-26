@@ -124,7 +124,8 @@ import dev.nitrate.mobile.ui.res.watch_partners_private_by_admin
 import dev.nitrate.mobile.ui.res.watch_partners_private_detail
 import dev.nitrate.mobile.ui.res.watch_partners_recently_watched
 import dev.nitrate.mobile.ui.res.watch_partners_release_schedule
-import dev.nitrate.mobile.ui.res.watch_partners_schedule_now
+import dev.nitrate.mobile.ui.res.watch_partners_now_most_agree
+import dev.nitrate.mobile.ui.res.watch_partners_now_one_agrees
 import dev.nitrate.mobile.ui.res.watch_partners_screen_title
 import dev.nitrate.mobile.ui.res.watch_partners_send
 import dev.nitrate.mobile.ui.res.watch_partners_send_failed
@@ -369,6 +370,7 @@ fun PlayAheadPicker(schedule: dev.nitrate.core.partners.GroupSchedule, onChange:
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         g.LOCK_CHOICES.forEach { (locked, label) -> FilterChip(schedule.locked == locked, { onChange(schedule.copy(locked = locked)) }, label = { Text(label.text()) }) }
     }
+    Text(schedule.lockNote.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /**
@@ -394,6 +396,7 @@ private fun PaceChoices(schedule: dev.nitrate.core.partners.GroupSchedule, title
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         g.CADENCES.forEach { (id, name) -> FilterChip(g.pickerCadence(schedule.cadence) == id, { onChange(schedule.picked(id)) }, label = { Text(name.text()) }) }
     }
+    Text(schedule.paceNote.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (!schedule.paced) return
     when (g.pickerCadence(schedule.cadence)) {
         g.EVERY_FEW_DAYS -> {
@@ -456,14 +459,17 @@ private fun PaceChoices(schedule: dev.nitrate.core.partners.GroupSchedule, title
     }
 }
 
-/** The Together switch: the whole line toggles it, and says what on or off means. */
+/** The Keep pace switch: the whole line toggles it, and says what it does. */
 @Composable
 fun TogetherSwitch(schedule: dev.nitrate.core.partners.GroupSchedule, onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
     Row(
         Modifier.fillMaxWidth().toggleable(schedule.together, role = androidx.compose.ui.semantics.Role.Switch) { onChange(schedule.copy(together = it)) }.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(Res.string.watch_partners_together), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(stringResource(Res.string.watch_partners_together), style = MaterialTheme.typography.titleMedium)
+            Text(schedule.togetherNote.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Switch(schedule.together, onCheckedChange = null)
     }
 }
@@ -480,7 +486,7 @@ fun ScheduleChangeDialog(actions: AppActions, group: dev.nitrate.core.partners.W
     if (asked) {
         NitrateDialog(
             onDismissRequest = onDismiss,
-            title = { Text(stringResource(Res.string.watch_partners_change_schedule_title)) },
+            title = { Text(stringResource(Res.string.watch_partners_change_schedule_title, dev.nitrate.core.partners.Viewing.name(group).text())) },
             text = { Text(dev.nitrate.core.playlists.BroadcastWords.asked.text()) },
             confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
         )
@@ -488,10 +494,14 @@ fun ScheduleChangeDialog(actions: AppActions, group: dev.nitrate.core.partners.W
     }
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.watch_partners_change_schedule_title)) },
+        title = { Text(stringResource(Res.string.watch_partners_change_schedule_title, dev.nitrate.core.partners.Viewing.name(group).text())) },
         text = {
             Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(Res.string.watch_partners_schedule_now, group.schedule?.label?.text() ?: stringResource(Res.string.watch_partners_binge)), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    (group.schedule?.label?.text() ?: stringResource(Res.string.watch_partners_binge)).let { now ->
+                        if (group.others.size == 1) stringResource(Res.string.watch_partners_now_one_agrees, now, group.label.text()) else stringResource(Res.string.watch_partners_now_most_agree, now)
+                    }, style = MaterialTheme.typography.bodySmall,
+                )
                 SchedulePicker(schedule, lockable(actions), group.titles.distinctBy { it.id }, remember(group) { actions.container.startedInGroup(group) }) { schedule = it }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }

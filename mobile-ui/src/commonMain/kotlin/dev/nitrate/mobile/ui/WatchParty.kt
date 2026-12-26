@@ -35,7 +35,6 @@ import dev.nitrate.mobile.ui.res.watch_party_later
 import dev.nitrate.mobile.ui.res.watch_party_no
 import dev.nitrate.mobile.ui.res.watch_party_none
 import dev.nitrate.mobile.ui.res.watch_party_ok
-import dev.nitrate.mobile.ui.res.watch_party_reminder
 import dev.nitrate.mobile.ui.res.watch_party_title
 import dev.nitrate.mobile.ui.res.watch_party_yes
 import org.jetbrains.compose.resources.stringResource
@@ -49,6 +48,7 @@ import org.jetbrains.compose.resources.stringResource
 fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit) {
     val party = schedule.party
     Text(stringResource(Res.string.watch_party_title), style = MaterialTheme.typography.labelLarge)
+    Text(GroupSchedule.SESSION_NOTE.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         FilterChip(party == null, { onChange(schedule.copy(party = null)) }, label = { Text(stringResource(Res.string.watch_party_none)) })
         GroupSchedule.DAYS.forEachIndexed { i, d ->
@@ -66,10 +66,7 @@ fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit) 
                 FilterChip(party.hour == h && party.minute == 0, { onChange(schedule.copy(party = party.copy(hour = h, minute = 0))) }, label = { Text(GroupSchedule.clockOf(h, 0).text()) })
             }
         }
-        Text(
-            stringResource(Res.string.watch_party_reminder, party.label),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Text(party.label.text(), style = MaterialTheme.typography.titleSmall)
     }
 }
 

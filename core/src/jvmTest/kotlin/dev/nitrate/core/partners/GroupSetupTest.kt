@@ -50,7 +50,9 @@ class GroupSetupTest {
         assertEquals(GroupSetup.Step.SESSION, s.back()!!.step)
         s = s.copy(schedule = s.schedule.copy(together = true))
         assertEquals("The Bear and Severance · Binge, keep pace", s.summary)
-        assertEquals(GroupSchedule.TOGETHER_ON, s.schedule.togetherNote)
+        // Under the switch, on or off: what it does; with playing ahead not allowed, that instead of asking.
+        assertEquals(GroupSchedule().togetherNote, s.schedule.togetherNote)
+        assertTrue("asks before" in s.schedule.togetherNote.english() && "only when you watch it together" in s.schedule.copy(locked = true).togetherNote.english())
     }
 
     @Test fun everyoneInvitedTogetherSharesOneBatch() = kotlinx.coroutines.runBlocking {

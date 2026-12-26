@@ -57,7 +57,6 @@
     <string name="partners_invite_terms_together_locked">Keep pace is on: spoilers are hidden by the group's progress, and what the group has not watched yet plays only when you watch it together.</string>
     <string name="partners_invite_terms_together_ask">Keep pace is on: spoilers are hidden by the group's progress, and playing something the group has not watched yet asks first.</string>
     <string name="partners_schedule_note_open">Anything someone in the group has watched with it stays open, so whoever is behind can catch up.</string>
-    <string name="partners_schedule_note_together">Keep pace: spoilers are hidden by the group's progress, and playing what the group has not watched yet from anywhere but the group's card asks first.</string>
     <string name="partners_schedule_note_locked">Playing ahead is not allowed.</string>
     <string name="partners_schedule_note_nitrate_only">Only Nitrate keeps to it: Jellyfin's own apps do not know about it.</string>
     <string name="partners_cadence_binge">Binge</string>
@@ -71,8 +70,11 @@
     <string name="partners_order_separate">Separate</string>
     <string name="partners_order_sequential">Sequential</string>
     <string name="partners_order_note">Separate: each title keeps its own pace. Sequential: the titles go one after another, each starting when the one before is done. For a mixed order, such as two shows interleaved, make a playlist and watch that.</string>
-    <string name="partners_together_on">Keep pace on: spoilers are hidden by the group's progress, and playing what the group has not watched yet asks first.</string>
-    <string name="partners_together_off">Keep pace off: the group keeps track of its progress; everyone watches when they like.</string>
+    <string name="partners_together_about">When on, spoilers past the group's progress are hidden, and Nitrate asks before you play something the group has not watched yet.</string>
+    <string name="partners_together_about_locked">When on, spoilers past the group's progress are hidden, and what the group has not watched yet plays only when you watch it together.</string>
+    <string name="partners_pace_note_binge">Everything is available now. Everyone watches when they like.</string>
+    <string name="partners_pace_note_paced">New parts become available to the group on this schedule. Everyone watches them when they like from then on.</string>
+    <string name="partners_session_note">A regular time to watch live together. Everyone is reminded 15 minutes before.</string>
     <string name="partners_how_off">Keep pace off</string>
     <string name="partners_how_on">Keep pace</string>
     <string name="partners_play_ahead">If someone plays ahead</string>

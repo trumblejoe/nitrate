@@ -6709,9 +6709,9 @@ class TvScreenshotTest {
 
     /** The last step: the Together switch (focused) with what on means, what's chosen, and Send. */
     @Test fun groupSetupTogether() = shoot("tv-group-setup-together", setup = { c -> c.refreshCompanionForTests() }, act = {
-        check(focusedHasText("Keep pace: Off")) { "focus on the switch; focused: ${focusedNodes()}" }
+        check(focusedHasText("Keep pace with the group: Off")) { "focus on the switch; focused: ${focusedNodes()}" }
         press("ok")
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Keep pace: On")).fetchSemanticsNodes().isNotEmpty()) { "OK turns it on" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Keep pace with the group: On")).fetchSemanticsNodes().isNotEmpty()) { "OK turns it on" }
     }) { c ->
         val start = dev.nitrate.core.partners.GroupSetup(
             dev.nitrate.core.partners.GroupSetup.Step.TOGETHER,
@@ -6760,7 +6760,7 @@ class TvScreenshotTest {
     /** The last step with a paced schedule: "If someone plays ahead" under the switch, reached with ▼; Do not allow shows in the summary. */
     @Test fun groupSetupPlayAhead() = shoot("tv-group-setup-play-ahead", setup = { c -> c.refreshCompanionForTests() }, act = {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.core.partners.GroupSchedule.PLAY_AHEAD.en())).fetchSemanticsNodes().isNotEmpty()) { "the play-ahead line" }
-        check(focusedHasText("Keep pace: Off")) { "focus on the switch; focused: ${focusedNodes()}" }
+        check(focusedHasText("Keep pace with the group: Off")) { "focus on the switch; focused: ${focusedNodes()}" }
         press("down")
         check(focusedHasText("Ask first") || focusedHasText("Do not allow")) { "▼ reaches the choice; focused: ${focusedNodes()}" }
         if (focusedHasText("Ask first")) press("right")

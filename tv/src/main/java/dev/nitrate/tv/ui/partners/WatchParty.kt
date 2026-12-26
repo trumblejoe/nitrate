@@ -54,6 +54,7 @@ import dev.nitrate.tv.R
 fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit, first: Modifier = Modifier) {
     val party = schedule.party
     Text(stringResource(R.string.watch_party_picker_title), style = MaterialTheme.typography.titleSmall)
+    Text(GroupSchedule.SESSION_NOTE.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(party == null, { onChange(schedule.copy(party = null)) }, first) { Text(stringResource(R.string.watch_party_none)) }
         GroupSchedule.DAYS.forEachIndexed { i, d ->
@@ -69,10 +70,7 @@ fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit, 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GroupSchedule.HOURS.forEach { h -> FilterChip(party.hour == h && party.minute == 0, { onChange(schedule.copy(party = party.copy(hour = h, minute = 0))) }) { Text(GroupSchedule.clockOf(h, 0).text()) } }
         }
-        Text(
-            stringResource(R.string.watch_party_reminder, party.label),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Text(party.label.text(), style = MaterialTheme.typography.titleSmall)
     }
 }
 

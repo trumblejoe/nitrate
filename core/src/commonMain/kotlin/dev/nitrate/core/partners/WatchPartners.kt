@@ -388,13 +388,15 @@ data class GroupSchedule(
         ).joined(words("words_space"))
     }
 
-    /** The Together switch's one line, on or off (the setup's last step and the schedule pickers). */
-    val togetherNote: Words get() = if (together) TOGETHER_ON else TOGETHER_OFF
+    /** What the Keep pace switch does when it's on, under it whether it's on or off. */
+    val togetherNote: Words get() = if (locked) words("partners_together_about_locked") else words("partners_together_about")
+
+    /** What the release schedule chosen means, under its choices. */
+    val paceNote: Words get() = if (paced) words("partners_pace_note_paced") else words("partners_pace_note_binge")
 
     /** The schedule picker's note under its choices. */
     val note: Words get() = listOfNotNull(
         words("partners_schedule_note_open"),
-        words("partners_schedule_note_together").takeIf { together },
         words("partners_schedule_note_locked").takeIf { locked && active },
         words("partners_schedule_note_nitrate_only"),
     ).joined(words("words_space"))
@@ -438,11 +440,8 @@ data class GroupSchedule(
         /** The days of the week, Sunday first (0), for the weekly pickers. */
         val DAYS = (0..6).map { Weekday(it) }
 
-        /** What Together on means, in one line. */
-        val TOGETHER_ON = words("partners_together_on")
-
-        /** What Together off means, in one line. */
-        val TOGETHER_OFF = words("partners_together_off")
+        /** What a Group Watch Session is, under its heading. */
+        val SESSION_NOTE = words("partners_session_note")
 
         /** The Together switch, as offered: off (the default) or on. */
         val HOW = listOf(false to words("partners_how_off"), true to words("partners_how_on"))

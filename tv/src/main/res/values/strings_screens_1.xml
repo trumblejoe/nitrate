@@ -206,7 +206,6 @@
     <!-- WatchParty -->
     <string name="watch_party_picker_title">Group Watch Session</string>
     <string name="watch_party_none">None</string>
-    <string name="watch_party_reminder">%1$s · reminder 15 minutes before</string>
     <string name="watch_party_ok">OK</string>
     <string name="watch_party_majority_decides">The majority of the group decides · expires after 7 days</string>
     <string name="watch_party_yes">Yes</string>

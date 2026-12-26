@@ -305,6 +305,7 @@ private fun PaceChoices(
     FlowRow(horizontalArrangement = row, verticalArrangement = row) {
         g.CADENCES.forEachIndexed { i, (id, name) -> FilterChip(g.pickerCadence(schedule.cadence) == id, { onChange(schedule.picked(id)) }, if (i == 0) first else Modifier) { Text(name.text()) } }
     }
+    Text(schedule.paceNote.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (!schedule.paced) return
     when (g.pickerCadence(schedule.cadence)) {
         g.EVERY_FEW_DAYS -> {
@@ -369,7 +370,7 @@ private fun PaceChoices(
     }
 }
 
-/** The Together switch: the whole line toggles it, and says what on or off means. */
+/** The Keep pace switch: the whole line toggles it, and says what it does. */
 @Composable
 fun TogetherSwitch(schedule: dev.nitrate.core.partners.GroupSchedule, onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit, modifier: Modifier = Modifier) {
     androidx.tv.material3.ListItem(
@@ -402,7 +403,7 @@ fun ScheduleChangeDialog(container: AppContainer, group: dev.nitrate.core.partne
         return
     }
     TvDialog(onDismiss, width = 900) {
-        Text(stringResource(R.string.watch_partners_change_schedule, group.titleNames.text()), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.watch_partners_change_schedule, dev.nitrate.core.partners.Viewing.name(group).text()), style = MaterialTheme.typography.headlineSmall)
         Text((group.schedule?.label?.text() ?: stringResource(R.string.watch_partners_binge)).let { now -> if (group.others.size == 1) stringResource(R.string.watch_partners_now_one_agrees, now, group.label.text()) else stringResource(R.string.watch_partners_now_most_agree, now) }, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SchedulePicker(schedule, lockable(container), group.titles.distinctBy { it.id }, remember(group) { container.startedInGroup(group) }) { schedule = it }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -1036,12 +1037,10 @@ fun GroupSetupDialog(container: AppContainer, start: dev.nitrate.core.partners.G
                     PacePicker(setup.schedule, { setup = setup.copy(schedule = it) }, Modifier.focusRequester(first), setup.titles)
                 }
                 dev.nitrate.core.partners.GroupSetup.Step.SESSION -> {
-                    if (!easy) Text(stringResource(R.string.watch_partners_session_optional), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     PartyTimePicker(setup.schedule, { setup = setup.copy(schedule = it) }, Modifier.focusRequester(first))
                 }
                 dev.nitrate.core.partners.GroupSetup.Step.TOGETHER -> {
                     TogetherSwitch(setup.schedule, { setup = setup.copy(schedule = it) }, Modifier.focusRequester(first))
-                    if (!easy) Text((if (setup.schedule.together) dev.nitrate.core.partners.GroupSchedule.TOGETHER_OFF else dev.nitrate.core.partners.GroupSchedule.TOGETHER_ON).text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // Whether anyone may play ahead of what the schedule and Together hold back (shown once something is held back).
                     if (lockable(container)) PlayAheadPicker(setup.schedule, { setup = setup.copy(schedule = it) })
                     Text(setup.summary.text(), style = MaterialTheme.typography.titleSmall)

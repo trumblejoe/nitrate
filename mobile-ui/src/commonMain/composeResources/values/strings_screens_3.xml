@@ -28,9 +28,10 @@
     <string name="watch_partners_titles">Titles</string>
     <string name="watch_partners_move_up">Move %1$s up</string>
     <string name="watch_partners_move_down">Move %1$s down</string>
-    <string name="watch_partners_together">Together</string>
-    <string name="watch_partners_change_schedule_title">Change the schedule</string>
-    <string name="watch_partners_schedule_now">Now: %1$s</string>
+    <string name="watch_partners_together">Keep pace with the group</string>
+    <string name="watch_partners_change_schedule_title">Schedule with %1$s</string>
+    <string name="watch_partners_now_one_agrees">Now: %1$s. %2$s must agree to any change.</string>
+    <string name="watch_partners_now_most_agree">Now: %1$s. Most of the group must agree to any change.</string>
     <string name="watch_partners_binge">Binge</string>
     <string name="watch_partners_ask_group">Ask the group</string>
     <string name="watch_partners_invite_schedule">The group's schedule</string>
