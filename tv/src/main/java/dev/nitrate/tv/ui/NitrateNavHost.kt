@@ -289,7 +289,6 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                         gate.play(item.copy(playlistId = pl.id, watchGroupId = openGroup))
                     }
                 },
-                onHideWatched = { on -> savePrefs { p -> p.copy(hideWatchedInPlaylists = on) } },
                 onApart = { id, on -> savePrefs { p -> p.copy(apartPlaylists = if (on) p.apartPlaylists + id else p.apartPlaylists - id) } },
             )
     }
@@ -395,7 +394,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 // Its Play counts as this page's does (the group, the playlist it was opened from).
                 dev.nitrate.tv.ui.player.LocalOpenCatchUp provides { next ->
                     val group = (container.detailsOrigin(viewing, next) as? dev.nitrate.core.partners.PlayOrigin.GroupCard)?.groupId
-                    container.openingCatchUp(next.inPlaylist(route.playlist).copy(watchGroupId = group), route.playlist?.takeIf { dev.nitrate.core.playlists.PlaylistRuns.playlist(it) in displayPrefs.recapPlaylists })
+                    container.openingCatchUp(next.inPlaylist(route.playlist).copy(watchGroupId = group), route.playlist)
                     nav.navigate(CatchUpRoute)
                 }) {
             DetailsScreen(

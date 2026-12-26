@@ -86,6 +86,13 @@ class GroupRunsTest {
         assertTrue(line("$g~$marvel~broadcast").endsWith("Marvel (broadcast schedule)"), line("$g~$marvel~broadcast"))
         // Beside each other for the episode itself, each says its title.
         assertEquals(listOf("Will (Marvel)", "Will (Superheroes)"), Viewing.names(listOf(info.groups[0], info.groups[2])).map { it.english() })
+        // One pill for all of them: the user's own schedule stands beside Individual; alone, the user's two ways.
+        val ways = Viewing.choices(listOf(info.groups[0], info.groups[2]), scheduled = true)
+        assertEquals(listOf("Individual", "Individual (broadcast schedule)", "Will (Marvel)", "Will (Superheroes)"), ways.map { it.name.english() })
+        assertEquals(ways[1], Viewing.current(ways, null, broadcast = true))
+        assertEquals(ways[2], Viewing.current(ways, info.groups[0], broadcast = true))
+        assertEquals(listOf("Your own pace", "Broadcast schedule"), Viewing.choices(emptyList(), scheduled = true).map { it.name.english() })
+        assertEquals(emptyList(), Viewing.choices(emptyList()))
     }
 
     @Test fun whatIsTheWholeGroupsGoesByItsOwnId() = runBlocking {

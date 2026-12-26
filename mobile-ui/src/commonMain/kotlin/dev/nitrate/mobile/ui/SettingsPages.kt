@@ -208,6 +208,8 @@ import dev.nitrate.mobile.ui.res.settings_pages_quality_away
 import dev.nitrate.mobile.ui.res.settings_pages_quality_away_detail
 import dev.nitrate.mobile.ui.res.settings_pages_quality_home
 import dev.nitrate.mobile.ui.res.settings_pages_quality_mobile
+import dev.nitrate.mobile.ui.res.settings_pages_hide_watched_playlists
+import dev.nitrate.mobile.ui.res.settings_pages_hide_watched_playlists_detail
 import dev.nitrate.mobile.ui.res.settings_pages_recap_detail
 import dev.nitrate.mobile.ui.res.settings_pages_recap_playlists
 import dev.nitrate.mobile.ui.res.settings_pages_recap_shows
@@ -807,6 +809,9 @@ internal fun LazyListScope.watchingSettings(prefs: DisplayPrefs, update: ((Displ
         val choices = dev.nitrate.core.recap.RECAP_CHOICES
         val i = choices.indexOfFirst { it.first == prefs.playlistRecapAfterDays }.coerceAtLeast(0)
         Choice(stringResource(Res.string.settings_pages_recap_playlists), choices[i].second, stringResource(Res.string.settings_pages_recap_detail)) { update { it.copy(playlistRecapAfterDays = choices[(i + 1) % choices.size].first) } }
+    }
+    item(key = "hide-watched-playlists") {
+        Toggle(stringResource(Res.string.settings_pages_hide_watched_playlists), stringResource(Res.string.settings_pages_hide_watched_playlists_detail), prefs.hideWatchedInPlaylists) { v -> update { it.copy(hideWatchedInPlaylists = v) } }
     }
     item(key = "described") {
         Toggle(

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.partners
 
+import androidx.compose.material.icons.filled.DateRange
 import dev.nitrate.core.partners.withId
 import dev.nitrate.android.words.text
 import androidx.compose.runtime.Composable
@@ -99,19 +100,29 @@ fun ProvideGroupMarks(container: AppContainer, groupId: String?, onSwitch: ((Str
  * The page's viewing pill, for a title in at least one of the user's groups: "Individual ▾" or the
  * group's people mark and name ("Will ▾"). OK flips between Individual and the group when there's
  * one; with several it lists Individual and each group. Shown only where the page can switch.
+ * A playlist followed on its broadcast schedule ([onSchedule]: whether the page shows that; null: not
+ * followed) has that among its choices ([onScheduled]), in a group or not.
  */
 @Composable
-fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier) {
-    val viewing = LocalViewing.current ?: return
-    val switch = viewing.switch ?: return
+fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier, onSchedule: Boolean? = null, onScheduled: (Boolean) -> Unit = {}) {
+    val viewing = LocalViewing.current?.takeIf { it.switch != null }
+    if (viewing == null) {
+        val own = dev.nitrate.core.partners.Viewing.choices(emptyList(), scheduled = onSchedule != null)
+        dev.nitrate.core.partners.Viewing.current(own, null, onSchedule == true)?.let { now -> ViewingWays(own, now) { onScheduled(it.broadcast) } }
+        return
+    }
     val info by viewing.container.partners.collectAsState()
     val standings by viewing.container.groupStandings.collectAsState()
     val groups = dev.nitrate.core.partners.Viewing.groupsOn(item, info, standings)
-    if (groups.isEmpty()) return
     val current = groups.withId(viewing.groupId)
+    val ways = dev.nitrate.core.partners.Viewing.choices(groups, scheduled = onSchedule != null)
+    val now = dev.nitrate.core.partners.Viewing.current(ways, current, onSchedule == true) ?: return
     // Wraps where it's narrow (the details looks' side panel).
     androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-        ViewingChoice(groups, current, switch)
+        ViewingWays(ways, now) { way ->
+            if (way.group == null) onScheduled(way.broadcast)
+            if (way.group?.id != current?.id) viewing.switch?.invoke(way.group?.id)
+        }
         // The page is the group's: its group page (titles, where everyone is, the conversation), on this title.
         val open = viewing.openGroup
         if (current != null && open != null) dev.nitrate.tv.ui.theme.OutlinedButton(
@@ -121,33 +132,37 @@ fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier) {
     }
 }
 
-/** The pill itself: Individual, or [current] of [groups]. OK flips with one group, lists them with several ([onPick]: a group's id, null for Individual). */
+/** Individual, or [current] of [groups] ([onPick]: a group's id, null for Individual). */
 @Composable
 fun ViewingChoice(groups: List<WatchGroup>, current: WatchGroup?, onPick: (String?) -> Unit) {
-    // The same people for two titles holding this one: each says which title.
-    val named = dev.nitrate.core.partners.Viewing.names(groups)
+    val ways = dev.nitrate.core.partners.Viewing.choices(groups)
+    ViewingWays(ways, dev.nitrate.core.partners.Viewing.current(ways, current) ?: return) { onPick(it.group?.id) }
+}
+
+/** The pill itself: which of [ways] the page shows ([now]). OK flips between two, lists more. */
+@Composable
+private fun ViewingWays(ways: List<dev.nitrate.core.partners.ViewingWay>, now: dev.nitrate.core.partners.ViewingWay, onPick: (dev.nitrate.core.partners.ViewingWay) -> Unit) {
     var choosing by remember { mutableStateOf(false) }
+    fun icon(way: dev.nitrate.core.partners.ViewingWay) = when {
+        way.group != null -> GroupIcon
+        way.broadcast -> androidx.compose.material.icons.Icons.Filled.DateRange
+        else -> androidx.compose.material.icons.Icons.Filled.Check
+    }
     dev.nitrate.tv.ui.theme.OutlinedButton(
-        onClick = { if (groups.size == 1) onPick(if (current == null) groups[0].id else null) else choosing = true },
+        onClick = { if (ways.size == 2) onPick(ways.first { it != now }) else choosing = true },
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),
     ) {
-        if (current != null) androidx.tv.material3.Icon(GroupIcon, null, Modifier.padding(end = 6.dp).size(18.dp))
-        else androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.Check, null, Modifier.padding(end = 6.dp).size(18.dp))
-        Text((current?.let { named.getOrNull(groups.indexOf(it)) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL).text() + "  ▾")
+        androidx.tv.material3.Icon(icon(now), null, Modifier.padding(end = 6.dp).size(18.dp))
+        Text(now.name.text() + "  ▾")
     }
     if (choosing) dev.nitrate.tv.ui.lists.TvDialog({ choosing = false }, width = 520) {
         val first = remember { FocusRequester() }
         Text(stringResource(R.string.group_marks_viewing_title), style = MaterialTheme.typography.headlineSmall)
-        fun pick(id: String?) { choosing = false; if (id != current?.id) onPick(id) }
         androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { pick(null) }, modifier = Modifier.focusRequester(first)) {
-                androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.Check, null, Modifier.padding(end = 8.dp).size(18.dp))
-                Text(dev.nitrate.core.partners.Viewing.INDIVIDUAL.text().let { if (current == null) stringResource(R.string.group_marks_viewing_now, it) else it })
-            }
-            groups.forEachIndexed { i, g ->
-                OutlinedButton(onClick = { pick(g.id) }) {
-                    androidx.tv.material3.Icon(GroupIcon, null, Modifier.padding(end = 8.dp).size(18.dp))
-                    Text(named[i].text().let { if (g.id == current?.id) stringResource(R.string.group_marks_viewing_now, it) else it })
+            ways.forEachIndexed { i, way ->
+                OutlinedButton(onClick = { choosing = false; if (way != now) onPick(way) }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) {
+                    androidx.tv.material3.Icon(icon(way), null, Modifier.padding(end = 8.dp).size(18.dp))
+                    Text(way.name.text().let { if (way == now) stringResource(R.string.group_marks_viewing_now, it) else it })
                 }
             }
         }

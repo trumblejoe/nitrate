@@ -1949,7 +1949,7 @@ class ScreenshotTest {
     /** From a playlist's More: its dates from a year chosen, saved for the user alone; from next year once this year's first day has gone by. */
     @Test fun scheduleFollowed() = schedulePage("follow", followed = false) { c ->
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performClick(); settle(600)
-        compose.onAllNodesWithText("Follow the broadcast schedule").onFirst().performClick(); settle(800)
+        compose.onAllNodesWithText("Schedule").onFirst().performClick(); settle(800)
         compose.onAllNodesWithText("Follow the broadcast schedule").onFirst().performClick(); settle(1_500)
         check(saysAny("March 8")) { "its dates" }
         compose.onAllNodesWithText("Save").onFirst().performClick(); settle(1_000)
@@ -1967,7 +1967,7 @@ class ScreenshotTest {
     /** Starting it with something watched already: begun fresh unless that's carried over. */
     @Test fun scheduleCarriedOver() = schedulePage("carry", followed = false, own = "reel3") {
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performClick(); settle(600)
-        compose.onAllNodesWithText("Follow the broadcast schedule").onFirst().performClick(); settle(800)
+        compose.onAllNodesWithText("Schedule").onFirst().performClick(); settle(800)
         compose.onAllNodesWithText("Follow the broadcast schedule").onFirst().performClick(); settle(1_500)
         compose.onAllNodesWithText("Carry over what has been watched").onFirst().performClick(); settle(300)
         compose.onAllNodesWithText("Save").onFirst().performClick(); settle(1_200)
@@ -1976,7 +1976,7 @@ class ScreenshotTest {
     /** One in story order has no broadcast schedule to follow: said so, and nothing to press. */
     @Test fun scheduleRefused() = schedulePage("refused", followed = false, page = "booth-timeline") {
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performClick(); settle(600)
-        compose.onAllNodesWithText("Follow the broadcast schedule").onFirst().performClick(); settle(800)
+        compose.onAllNodesWithText("Schedule").onFirst().performClick(); settle(800)
         compose.onAllNodesWithText("Follow the broadcast schedule").onFirst().performClick(); settle(1_500)
         check(saysAny("This is not in release order")) { "why not" }
     }
@@ -1989,6 +1989,33 @@ class ScreenshotTest {
         }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "reel-all", group = "g1~reel-all~broadcast") }
         compose.onAllNodesWithText("Will").onFirst().performClick(); settle(1_200)
         check(saysAny("3 of 10 watched") && !saysAny("to catch up on")) { "at the group's own pace" }
+    }
+    /** The user's own schedule and a group at once: one pill lists every way, each with its own progress. */
+    @Test fun schedulePillWithAGroup() {
+        val server = dev.nitrate.testing.PlaylistsServer().apply { starts = 14; groupOnBothWays() }
+        shoot("phone-schedule-pill", server = server, setup = { c ->
+            c.refreshCompanionForTests(); c.refreshPartners(); c.playlists.markUpTo("reel-all", "reel5", true); c.playlists.follow("reel-all", server.thisYear); c.playlists.loadSchedules()
+        }, act = {
+            check(saysAny("Individual (broadcast schedule)") && !saysAny("Your own pace")) { "one pill" }
+            compose.onAllNodesWithText("Individual (broadcast schedule)", substring = true).onFirst().performClick(); settle(600)
+        }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "reel-all") }
+        compose.onAllNodesWithText("Will").onFirst().performClick(); settle(1_500)
+        check(saysAny("3 of 10 watched")) { "the group's" }
+        compose.onAllNodesWithText("Will  ▾").onFirst().performClick(); settle(600)
+        compose.onAllNodesWithText("Individual").onFirst().performClick(); settle(1_500)
+        check(saysAny("5 of 10 watched") && !saysAny("to catch up on")) { "the user's own pace" }
+    }
+    /** A playlist's More: a few choices, editing one step in. */
+    @Test fun playlistMoreShort() {
+        shoot("phone-playlist-more", server = dev.nitrate.testing.PlaylistsServer(), setup = { c -> c.refreshCompanionForTests(); c.playlists.markUpTo("reel-all", "reel5", true) }, act = {
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performClick(); settle(600)
+            listOf("Schedule", "Edit playlist", "Reset watched status").forEach { w -> check(saysAny(w)) { "has $w" } }
+            listOf("Rename", "In story order", "Hide watched titles", "Carry on from").forEach { w -> check(!saysAny(w)) { "not $w" } }
+        }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "reel-all") }
+        compose.onAllNodesWithText("Edit playlist").onFirst().performClick(); settle(800)
+        check(saysAny("Move or remove titles") && saysAny("Rename") && saysAny("Delete playlist")) { "changing it" }
+        compose.onAllNodesWithText("Rename").onFirst().performClick(); settle(800)
+        check(saysAny("Save")) { "renaming opens" }
     }
     /** The group's page has a title once for each way, and progress of its own in each. */
     @Test fun groupPageOfSeveralTitles() {

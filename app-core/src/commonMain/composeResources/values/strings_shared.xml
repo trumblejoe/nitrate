@@ -2417,6 +2417,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="scope_profile">Your display profile</string>
     <string name="scope_everywhere">All your devices</string>
     <!-- Settings search: two names in quotes -->
+    <string name="ssearch_hide_watched_playlists">Hide watched titles in playlists</string>
+    <string name="ssearch_hide_watched_playlists_find">playlist watched hidden seen finished next first show all</string>
     <string name="ssearch_last_time_recaps">Catch up after a break</string>
     <string name="ssearch_last_time_recaps_find">recap last time previously catch up break days story pictures</string>
     <string name="ssearch_still_watching">"Still watching?"</string>

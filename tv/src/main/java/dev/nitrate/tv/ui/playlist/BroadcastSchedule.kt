@@ -1,7 +1,5 @@
 package dev.nitrate.tv.ui.playlist
 
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,7 +40,6 @@ import dev.nitrate.core.partners.WatchGroup
 import dev.nitrate.core.playlists.BroadcastPace
 import dev.nitrate.core.playlists.BroadcastSchedule
 import dev.nitrate.core.playlists.BroadcastWords
-import dev.nitrate.core.playlists.PlaylistRuns
 import dev.nitrate.core.words.DayDate
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
@@ -189,21 +186,5 @@ private fun FreshOrCarried(carried: Boolean, onChange: (Boolean) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(!carried, { onChange(false) }) { Text(BroadcastWords.beginFresh.text()) }
         FilterChip(carried, { onChange(true) }) { Text(BroadcastWords.carryOver.text()) }
-    }
-}
-
-/**
- * Which way the playlist's page shows while its broadcast schedule is followed: "Your own pace ▾" or
- * "Broadcast schedule ▾", each with progress of its own. OK goes to the other.
- */
-@Composable
-internal fun RunPill(run: String, onRun: (String) -> Unit) {
-    val broadcast = PlaylistRuns.isBroadcast(run)
-    OutlinedButton(
-        onClick = { onRun(if (broadcast) PlaylistRuns.playlist(run) else PlaylistRuns.broadcast(run)) },
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-    ) {
-        androidx.tv.material3.Icon(if (broadcast) androidx.compose.material.icons.Icons.Filled.DateRange else androidx.compose.material.icons.Icons.Filled.PlayArrow, null, Modifier.padding(end = 6.dp).size(18.dp))
-        Text((if (broadcast) BroadcastWords.runSchedule else BroadcastWords.runOwnPace).text() + "  ▾")
     }
 }

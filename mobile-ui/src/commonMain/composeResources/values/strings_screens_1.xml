@@ -92,7 +92,9 @@
     <string name="settings_pages_group_chat_detail">A watch group's conversation in the player</string>
     <string name="settings_pages_credit_scenes">Skip to scenes in the credits</string>
     <string name="settings_pages_recap_shows">Catch up before shows</string>
-    <string name="settings_pages_recap_playlists">Catch up before playlists in story order</string>
+    <string name="settings_pages_recap_playlists">Catch up before playlists</string>
+    <string name="settings_pages_hide_watched_playlists">Hide watched titles in playlists</string>
+    <string name="settings_pages_hide_watched_playlists_detail">Every video playlist opens on what is still to watch</string>
     <string name="settings_pages_recap_detail">When it has been this long since they were last watched</string>
     <string name="settings_pages_audio_description">Audio description</string>
     <string name="settings_pages_theme_music">Theme music</string>

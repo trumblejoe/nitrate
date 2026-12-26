@@ -1,5 +1,6 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.playlists.BroadcastWords
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
 import dev.nitrate.core.model.MediaItem
@@ -185,6 +186,25 @@ object Viewing {
         if (apart) words("partners_on_title", name(g), g.titles.first().name) else name(g)
     }
 
+    /**
+     * What a playlist's one pill chooses between: Individual (with [scheduled], also on its broadcast
+     * schedule, a record of its own) and each of its [groups]. In no group, the user's two ways by
+     * themselves; empty where there's nothing to choose.
+     */
+    fun choices(groups: List<WatchGroup>, scheduled: Boolean = false): List<ViewingWay> {
+        val own = when {
+            groups.isEmpty() && !scheduled -> return emptyList()
+            groups.isEmpty() -> listOf(ViewingWay(null, false, BroadcastWords.runOwnPace), ViewingWay(null, true, BroadcastWords.runSchedule))
+            else -> listOfNotNull(ViewingWay(null, false, INDIVIDUAL), if (scheduled) ViewingWay(null, true, words("partners_on_broadcast", INDIVIDUAL)) else null)
+        }
+        return own + names(groups).mapIndexed { i, name -> ViewingWay(groups[i], false, name) }
+    }
+
+    /** The one of [choices] a page shows: [group]'s, else Individual, at one's own pace or on the [broadcast] schedule. */
+    fun current(choices: List<ViewingWay>, group: WatchGroup?, broadcast: Boolean = false): ViewingWay? =
+        if (group != null) choices.firstOrNull { it.group?.id == group.id }
+        else choices.firstOrNull { it.group == null && it.broadcast == broadcast } ?: choices.firstOrNull { it.group == null }
+
     /** "Group · Will", where a sentence names it. */
     fun group(g: WatchGroup): Words = words("partners_viewing_group_named", name(g))
 
@@ -207,6 +227,9 @@ object Viewing {
     fun withAGroup(item: dev.nitrate.core.model.MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Boolean =
         item.watchGroupId == null && !TogetherRow.isStart(item) && groupsOn(item, info, standings).isNotEmpty()
 }
+
+/** One choice of a page's viewing pill: a [group], or Individual (null), there also on the playlist's [broadcast] schedule. */
+data class ViewingWay(val group: WatchGroup?, val broadcast: Boolean, val name: Words)
 
 /** Where the item playing had got to, sampled as it plays (with where it counts as watched). */
 data class PlaySample(val itemId: String, val positionMs: Long, val durationMs: Long, val watchedAtMs: Long?) {

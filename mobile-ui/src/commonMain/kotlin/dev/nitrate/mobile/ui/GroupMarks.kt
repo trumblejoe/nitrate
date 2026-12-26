@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import androidx.compose.material.icons.filled.DateRange
 import dev.nitrate.core.partners.withId
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
@@ -124,49 +125,64 @@ val LocalViewing = androidx.compose.runtime.staticCompositionLocalOf<Viewing?> {
  * there's one; with several it lists Individual and each group.
  */
 @Composable
-fun ViewingPill(actions: AppActions, item: MediaItem) {
-    val viewing = LocalViewing.current ?: return
+fun ViewingPill(
+    actions: AppActions,
+    item: MediaItem,
+    /** A playlist followed on its broadcast schedule: whether the page shows that, among the pill's choices ([onScheduled]); null: not followed. */
+    onSchedule: Boolean? = null,
+    onScheduled: (Boolean) -> Unit = {},
+) {
+    val viewing = LocalViewing.current
     val info by actions.container.partners.collectAsState()
     val standings by actions.container.groupStandings.collectAsState()
-    val groups = dev.nitrate.core.partners.Viewing.groupsOn(item, info, standings)
-    if (groups.isEmpty()) return
-    val current = groups.withId(viewing.groupId)
+    val groups = if (viewing == null) emptyList() else dev.nitrate.core.partners.Viewing.groupsOn(item, info, standings)
+    val current = groups.withId(viewing?.groupId)
+    val ways = dev.nitrate.core.partners.Viewing.choices(groups, scheduled = onSchedule != null)
+    val now = dev.nitrate.core.partners.Viewing.current(ways, current, onSchedule == true) ?: return
     androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-    ViewingChoice(groups, current, viewing.switch)
-    // The page is the group's: its group page (titles, where everyone is, the conversation), on this title.
-    if (current != null) androidx.compose.material3.AssistChip(
-        onClick = { actions.nav.navigate(GroupRoute(current.id, dev.nitrate.core.partners.TogetherRow.titleOf(item, standings))) },
-        label = { Text(stringResource(Res.string.viewing_group_page)) },
-    )
+        ViewingWays(ways, now) { way ->
+            if (way.group == null) onScheduled(way.broadcast)
+            if (way.group?.id != current?.id) viewing?.switch?.invoke(way.group?.id)
+        }
+        // The page is the group's: its group page (titles, where everyone is, the conversation), on this title.
+        if (current != null) androidx.compose.material3.AssistChip(
+            onClick = { actions.nav.navigate(GroupRoute(current.id, dev.nitrate.core.partners.TogetherRow.titleOf(item, standings))) },
+            label = { Text(stringResource(Res.string.viewing_group_page)) },
+        )
     }
 }
 
-/** The pill itself: Individual, or [current] of [groups]. A tap flips with one group, lists them with several ([onPick]: a group's id, null for Individual). */
+/** Individual, or [current] of [groups] ([onPick]: a group's id, null for Individual). */
 @Composable
 fun ViewingChoice(groups: List<dev.nitrate.core.partners.WatchGroup>, current: dev.nitrate.core.partners.WatchGroup?, onPick: (String?) -> Unit) {
+    val ways = dev.nitrate.core.partners.Viewing.choices(groups)
+    ViewingWays(ways, dev.nitrate.core.partners.Viewing.current(ways, current) ?: return) { onPick(it.group?.id) }
+}
+
+/** The pill itself: which of [ways] the page shows ([now]). A tap flips between two, lists more. */
+@Composable
+private fun ViewingWays(ways: List<dev.nitrate.core.partners.ViewingWay>, now: dev.nitrate.core.partners.ViewingWay, onPick: (dev.nitrate.core.partners.ViewingWay) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    // The same people for two titles holding this one: each says which title.
-    val named = dev.nitrate.core.partners.Viewing.names(groups)
-    val name = (current?.let { named.getOrNull(groups.indexOf(it)) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL).text()
-    val viewingLabel = stringResource(Res.string.group_marks_viewing, if (current != null) dev.nitrate.core.words.words("partners_viewing_group_named", name).text() else name)
+    fun icon(way: dev.nitrate.core.partners.ViewingWay) = when {
+        way.group != null -> NitrateIcons.Group
+        way.broadcast -> androidx.compose.material.icons.Icons.Default.DateRange
+        else -> androidx.compose.material.icons.Icons.Default.Check
+    }
+    val name = now.name.text()
+    val viewingLabel = stringResource(Res.string.group_marks_viewing, if (now.group != null) dev.nitrate.core.words.words("partners_viewing_group_named", name).text() else name)
     androidx.compose.foundation.layout.Box {
         androidx.compose.material3.AssistChip(
-            onClick = { if (groups.size == 1) onPick(if (current == null) groups[0].id else null) else open = true },
+            onClick = { if (ways.size == 2) onPick(ways.first { it != now }) else open = true },
             label = { Text(name + "  ▾") },
-            leadingIcon = { Icon(if (current != null) NitrateIcons.Group else androidx.compose.material.icons.Icons.Default.Check, null, Modifier.size(18.dp)) },
+            leadingIcon = { Icon(icon(now), null, Modifier.size(18.dp)) },
             modifier = Modifier.semantics { contentDescription = viewingLabel },
         )
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            androidx.compose.material3.DropdownMenuItem(
-                text = { Text(dev.nitrate.core.partners.Viewing.INDIVIDUAL.text()) },
-                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.Check, null) },
-                onClick = { open = false; if (current != null) onPick(null) },
-            )
-            groups.forEachIndexed { i, g ->
+            ways.forEach { way ->
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(named[i].text()) },
-                    leadingIcon = { Icon(NitrateIcons.Group, null) },
-                    onClick = { open = false; if (g.id != current?.id) onPick(g.id) },
+                    text = { Text(way.name.text()) },
+                    leadingIcon = { Icon(icon(way), null) },
+                    onClick = { open = false; if (way != now) onPick(way) },
                 )
             }
         }

@@ -6935,7 +6935,7 @@ class TvScreenshotTest {
     /** From a playlist's More: its dates from a year chosen, saved for the user alone. */
     @Test fun scheduleFollowed() = schedulePage("follow", followed = false) { c ->
         chooseIcon("More"); settle(600)
-        choose("Follow the broadcast schedule"); settle(600)
+        choose("Schedule"); settle(600)
         check(focusedHasText("Watch at your own pace")) { "as it is now: ${focusedNodes()}" }
         choose("Follow the broadcast schedule"); settle(1_500)
         check(shows("March 8")) { "its dates" }
@@ -6954,7 +6954,7 @@ class TvScreenshotTest {
     /** Starting it with something watched already: begun fresh unless that's carried over. */
     @Test fun scheduleCarriedOver() = schedulePage("carry", followed = false, own = "reel3") { c ->
         chooseIcon("More"); settle(600)
-        choose("Follow the broadcast schedule"); settle(600)
+        choose("Schedule"); settle(600)
         choose("Follow the broadcast schedule"); settle(1_500)
         check(shows("Begin fresh")) { "asked which" }
         choose("Carry over what has been watched"); settle(300)
@@ -6983,6 +6983,46 @@ class TvScreenshotTest {
         WithMenu(c) { dev.nitrate.tv.ui.partners.ProvideGroupMarks(c, on, onSwitch = { on = it }, onOpenGroup = { _, _ -> }) {
             dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "reel-all", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists)
         } }
+    }
+    private fun chooseExactly(text: String) = compose.onNode(androidx.compose.ui.test.hasTextExactly(text) and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    /** The user's own schedule and a group at once: one pill lists every way, each with its own progress. */
+    @Test fun schedulePillWithAGroup() = shoot("tv-schedule-pill", settleMs = 2_000, server = dev.nitrate.testing.PlaylistsServer().apply { starts = 14; groupOnBothWays() },
+        setup = { c -> c.refreshCompanionForTests(); c.refreshPartners(); c.playlists.markUpTo("reel-all", "reel5", true); c.playlists.follow("reel-all", dev.nitrate.testing.PlaylistsServer().thisYear); c.playlists.loadSchedules() }, act = {
+            check(shows("Individual (broadcast schedule)") && !shows("Your own pace")) { "one pill" }
+            choose("Individual (broadcast schedule)  ▾"); settle(600)
+            chooseExactly("Will"); settle(1_500)
+            check(shows("3 of 10 watched")) { "the group's" }
+            choose("Will  ▾"); settle(600)
+            chooseExactly("Individual"); settle(1_500)
+            check(shows("5 of 10 watched") && !shows("to catch up on")) { "the user's own pace" }
+            choose("Individual  ▾"); settle(600)
+        }) { c ->
+        var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        WithMenu(c) { dev.nitrate.tv.ui.partners.ProvideGroupMarks(c, on, onSwitch = { on = it }, onOpenGroup = { _, _ -> }) {
+            dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "reel-all", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists)
+        } }
+    }
+    /** A playlist's More: a few choices, where it appears and editing one step in. */
+    private fun playlistMore(name: String, act: () -> Unit) = shoot("tv-playlist-more$name", server = dev.nitrate.testing.PlaylistsServer(), settleMs = 2_000,
+        setup = { c -> c.refreshCompanionForTests(); c.playlists.markUpTo("reel-all", "reel5", true) }, act = { chooseIcon("More"); settle(600); act() }) { c ->
+        WithMenu(c) { dev.nitrate.tv.ui.playlist.PlaylistScreen(
+            c.server, c.displaySettings, "reel-all", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists,
+            onCatchUp = { _, _ -> }, onStoryOrder = { _, _ -> }, onApart = { _, _ -> },
+            pinning = dev.nitrate.tv.ui.playlist.PlaylistPinning(onHome = true, inMenu = false, setHome = { _, _, _ -> }, setMenu = { _, _, _ -> }),
+        ) }
+    }
+    @Test fun playlistMoreShort() = playlistMore("") {
+        listOf("Schedule", "Where it appears", "Edit playlist", "Reset watched status").forEach { w -> check(shows(w)) { "has $w" } }
+        listOf("Rename", "Pin to Home", "In story order", "Hide watched titles", "Carry on from").forEach { w -> check(!shows(w)) { "not $w" } }
+        check(focusedHasText("Schedule")) { "the first has focus: ${focusedNodes()}" }
+    }
+    @Test fun playlistMoreAppears() = playlistMore("-appears") {
+        choose("Where it appears"); settle(600)
+        check(focusedHasText("Pin to Home") && shows("Add to the menu") && shows("Keep separate from other versions")) { "its places: ${focusedNodes()}" }
+    }
+    @Test fun playlistMoreEdit() = playlistMore("-edit") {
+        choose("Edit playlist"); settle(600)
+        check(focusedHasText("Move or remove titles") && shows("Rename") && shows("Delete playlist")) { "changing it: ${focusedNodes()}" }
     }
     /** The group's page has a title once for each way, and progress of its own in each. */
     @Test fun groupPageOfSeveralTitles() = shoot("tv-group-page-titles", settleMs = 1_500, server = dev.nitrate.testing.PlaylistsServer().apply { starts = 14; groupOnBothWays() },
@@ -7038,7 +7078,7 @@ class TvScreenshotTest {
         compose.onAllNodes(androidx.compose.ui.test.isFocused()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick); settle(800)
         choose("Mark watched up to here"); settle(1_500)
         check(!shows("Booth 9") && focusedHasText("Booth 8")) { "the one after it: ${focusedNodes()}" }
-    }) { c -> dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "booth-timeline", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists, onHideWatched = {}) }
+    }) { c -> dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "booth-timeline", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists) }
     @Test fun playlistHideWatchedClassic() = playlistHideWatched("-classic", rowsHome.copy(detailsStyle = dev.nitrate.core.details.DetailsLook.CLASSIC.style))
     @Test fun playlistHideWatchedInALook() = playlistHideWatched("-look", rowsHome.copy(detailsStyle = dev.nitrate.core.details.DetailsLook.FULL_FRAME.style))
 

@@ -599,8 +599,8 @@ class AppContainer(
 
     /**
      * Whether the Catch up page comes before playing [item] (resumed or played as the next one, not from
-     * the top on purpose or at a moment picked): it's been long enough since the show (or the playlist in
-     * story order it plays in) was last watched, and there are pictures to show. Asks only for what the
+     * the top on purpose or at a moment picked): it's been long enough since the show (or the
+     * playlist it plays in) was last watched, and there are pictures to show. Asks only for what the
      * server knows, never opening a media file, and gives up after a moment so playing never waits long.
      */
     suspend fun catchUpDue(item: MediaItem): Boolean {
@@ -611,7 +611,7 @@ class AppContainer(
         return kotlinx.coroutines.withTimeoutOrNull(CATCH_UP_LOOK_MS) {
             runCatching {
                 val prefs = displaySettings.prefs(user).first()
-                val playlist = playlists.startingFrom(item.id)?.takeIf { it in prefs.recapPlaylists }
+                val playlist = playlists.startingFrom(item.id)
                 fun due(last: Long?) = dev.nitrate.core.recap.CatchUps.due(prefs, last, nowMs(), playlist = playlist != null)
                 // Nothing to ask when it's switched off, or the title itself was part watched lately.
                 if ((if (playlist != null) prefs.playlistRecapAfterDays else prefs.recapAfterDays) <= 0) return@runCatching false
@@ -648,7 +648,7 @@ class AppContainer(
         ((!next.user.played && next.user.positionMs >= dev.nitrate.core.recap.CatchUps.PART_WATCHED_MS && (next.kind == dev.nitrate.core.model.ItemKind.EPISODE || next.kind == dev.nitrate.core.model.ItemKind.MOVIE)) ||
             (next.kind == dev.nitrate.core.model.ItemKind.EPISODE && ((next.seasonNumber ?: 1) > 1 || (next.indexNumber ?: 1) > 1)))
 
-    /** Marks a playlist "in story order" (Catch up then goes by it), or not. Shared on every device. */
+    /** A music playlist carries on from its first track not played yet, or not. Shared on every device. */
     suspend fun setRecapPlaylist(playlistId: String, on: Boolean) {
         val user = server.userId ?: return
         displaySettings.updatePrefs(user) { it.copy(recapPlaylists = dev.nitrate.core.playlists.PlaylistRuns.playlist(playlistId).let { id -> if (on) it.recapPlaylists + id else it.recapPlaylists - id }) }

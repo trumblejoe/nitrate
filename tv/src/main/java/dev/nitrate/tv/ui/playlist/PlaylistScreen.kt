@@ -101,13 +101,12 @@ fun PlaylistScreen(
     onDeleted: () -> Unit = {},
     /** In story order: carries on from [next]. Null: no story-order switch. */
     onContinue: ((playlist: MediaItem, next: MediaItem, rest: List<MediaItem>) -> Unit)? = null,
-    /** Marks the playlist in story order, or not. */
+    /** Opens Catch up before the next one. */
     onCatchUp: ((playlist: MediaItem, next: MediaItem) -> Unit)? = null,
+    /** A music playlist carries on from its first track not played yet, or not. */
     onStoryOrder: ((playlistId: String, on: Boolean) -> Unit)? = null,
     /** Keeps the playlist out of the Playlists page's stacks, or not. */
     onApart: ((playlistId: String, on: Boolean) -> Unit)? = null,
-    /** Leaves watched titles out of every video playlist's page, or not (`DisplayPrefs.hideWatchedInPlaylists`). */
-    onHideWatched: ((Boolean) -> Unit)? = null,
     /**
      * A video playlist: plays [item] as part of it, so it carries on in the playlist's order (Up Next,
      * Continue Watching, Home) from where it's left; resuming, not from the top. Null: played as a queue.
@@ -148,6 +147,8 @@ fun PlaylistScreen(
     var deleting by remember { mutableStateOf(false) }
     var resetting by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
+    var placing by remember { mutableStateOf(false) }
+    var changing by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     var focused by remember { mutableStateOf<MediaItem?>(null) }
@@ -244,7 +245,14 @@ fun PlaylistScreen(
         }
         wasReset = false
     }
-    val runPill: @Composable () -> Unit = { if (video && group == null && playlists?.followedFrom(id) != null) RunPill(run) { chosenRun = it } }
+    // Whose watching the page shows, in one pill: Individual (while its broadcast schedule is followed, at one's own
+    // pace or on that) or one of the user's groups.
+    val viewingPill: @Composable () -> Unit = {
+        dev.nitrate.tv.ui.partners.ViewingPill(
+            pl, onSchedule = if (video && playlists?.followedFrom(id) != null) PlaylistRuns.isBroadcast(run) else null,
+            onScheduled = { chosenRun = if (it) PlaylistRuns.broadcast(id) else id },
+        )
+    }
     // Recommended and the breaks the Watch Order Playlists plugin puts in (core `PlaylistGuide`); one counting down stands in Continue's place.
     val pauses = reader.of(run, all.takeIf { video && entries != null }, group)
     val recommended = reader.recommended(id)
@@ -286,7 +294,7 @@ fun PlaylistScreen(
             recommended = recommended,
             missing = missing,
             onBreak = pauses.now != null || waits,
-            runPill = runPill,
+            viewingPill = viewingPill,
             line = paceLine?.takeIf { !waits }?.let { it to { comingShown = true } },
             restToo = pace == null,
             main = when {
@@ -352,12 +360,7 @@ fun PlaylistScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
             ) {
                 TitleOrLogo(shown, repository.logoUrl(shown))
-                // Group or Individual: the playlist's pill (in one of the user's groups), always there to switch.
-                // While its broadcast schedule is followed, Individual is one of two: that, or the user's own pace.
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    dev.nitrate.tv.ui.partners.ViewingPill(pl)
-                    runPill()
-                }
+                viewingPill()
                 if (shown.id == pl.id) {
                     GuidePills(recommended, missing)
                     val runtime = all.sumOf { it.runtimeMs ?: 0L }
@@ -382,7 +385,7 @@ fun PlaylistScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // As on a details page: one primary button, a second way to play, then round Shuffle and
-                // More (editing, renaming, deleting, story order), the focused one's name under the row.
+                // More (the schedule, Catch up, where it appears, editing, resetting), the focused one's name under the row.
                 // Continue from where it was left (or the first one under way), when that isn't the very start.
                 val canContinue = video && next != null && (pace != null || placeAt != null || next.id != all.firstOrNull()?.id)
                 // Story order (not a video playlist played as itself): carry on from the first unwatched, with a recap after a break.
@@ -450,57 +453,53 @@ fun PlaylistScreen(
 
     if (more) {
         val first = remember { FocusRequester() }
+        // Few and each its own job: watching first, then the playlist itself (what's in it and where it appears one step in).
+        val choices = buildList<Pair<String, () -> Unit>> {
+            // At one's own pace, or on its broadcast schedule: the user's own choice, or the group's whose page this is.
+            if (video && schedules) add(dev.nitrate.core.playlists.BroadcastWords.title.text() to { scheduling = true })
+            // Pictures from what was last watched here, before carrying on.
+            if (onCatchUp != null && next != null && dev.nitrate.core.recap.CatchUps.lastWatched(all, next) != null) add(stringResource(R.string.catch_up) to { onCatchUp(sitting, next) })
+            if (pinning != null || onApart != null && video) add(stringResource(R.string.playlist_screen_appears) to { placing = true })
+            add(stringResource(R.string.playlist_screen_edit_playlist) to { changing = true })
+            // From the beginning again: only once something in it was watched, by the record the page shows.
+            if (video && playlists != null && entries != null && PlaylistPlaces.started(all)) add(stringResource(R.string.playlist_screen_reset) to { resetting = true })
+        }
         dev.nitrate.tv.ui.lists.TvDialog({ more = false }) {
             Text(pl.name.orEmpty(), style = MaterialTheme.typography.headlineSmall)
-            ListItem(selected = false, onClick = { more = false; editing = !editing }, headlineContent = { Text(if (editing) stringResource(R.string.playlist_screen_done_editing) else stringResource(R.string.playlist_screen_edit)) },
-                modifier = Modifier.focusRequester(first))
-            // At one's own pace, or on its broadcast schedule: the user's own choice, or the group's whose page this is.
-            if (video && schedules) ListItem(
-                selected = false, onClick = { more = false; scheduling = true },
-                headlineContent = { Text((if (reader.followedFrom(id, group) != null) dev.nitrate.core.playlists.BroadcastWords.change else dev.nitrate.core.playlists.BroadcastWords.follow).text()) },
-            )
-            // Pictures from what was last watched here, before carrying on.
-            if (onCatchUp != null && next != null && dev.nitrate.core.recap.CatchUps.lastWatched(all, next) != null) ListItem(
-                selected = false, onClick = { more = false; onCatchUp(sitting, next) }, headlineContent = { Text(stringResource(R.string.catch_up)) },
-            )
-            if (onStoryOrder != null) ListItem(
-                selected = false, onClick = { onStoryOrder(pl.id, !inOrder) },
-                headlineContent = { Text(stringResource(R.string.playlist_screen_story_order)) },
-                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = inOrder, onCheckedChange = null) },
-            )
-            pinning?.let { pin ->
-                ListItem(
-                    selected = false, onClick = { pin.setHome(pl.id, pl.name.orEmpty(), !pin.onHome) },
-                    headlineContent = { Text(if (pin.onHome) stringResource(R.string.playlist_screen_unpin_home) else stringResource(R.string.playlist_screen_pin_home)) },
-                    trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = pin.onHome, onCheckedChange = null) },
-                )
-                ListItem(
-                    selected = false, onClick = { pin.setMenu(pl.id, pl.name.orEmpty(), !pin.inMenu) },
-                    headlineContent = { Text(if (pin.inMenu) stringResource(R.string.playlist_screen_remove_menu) else stringResource(R.string.playlist_screen_add_menu)) },
-                    trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = pin.inMenu, onCheckedChange = null) },
-                )
+            choices.forEachIndexed { i, (label, act) ->
+                ListItem(selected = false, onClick = { more = false; act() }, headlineContent = { Text(label) }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier)
             }
-            // Every video playlist's page begins with what's not watched yet.
-            if (onHideWatched != null && video) ListItem(
-                selected = false, onClick = { onHideWatched(!prefsNow.hideWatchedInPlaylists) },
-                headlineContent = { Text(stringResource(R.string.playlist_screen_hide_watched)) },
-                supportingContent = { Text(stringResource(R.string.playlist_screen_hide_watched_detail)) },
-                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = prefsNow.hideWatchedInPlaylists, onCheckedChange = null) },
-            )
-            // Out of the Playlists page's stacks, a tile of its own (core `PlaylistStacks`).
-            if (onApart != null && video) ListItem(
-                selected = false, onClick = { onApart(pl.id, pl.id !in prefsNow.apartPlaylists) },
-                headlineContent = { Text(stringResource(R.string.playlist_screen_apart)) },
-                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = pl.id in prefsNow.apartPlaylists, onCheckedChange = null) },
-            )
-            // From the beginning again: only once something in it was watched, by the record the page shows.
-            if (video && playlists != null && entries != null && PlaylistPlaces.started(all)) ListItem(
-                selected = false, onClick = { more = false; resetting = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_reset)) },
-            )
-            ListItem(selected = false, onClick = { more = false; renaming = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_rename)) })
-            ListItem(selected = false, onClick = { more = false; deleting = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_delete_playlist)) }, supportingContent = { Text(stringResource(R.string.playlist_screen_delete_playlist_detail)) })
+            // Music: carries on from the first track not played yet, not the top.
+            if (onStoryOrder != null && !video) Switchable(stringResource(R.string.playlist_screen_carry_on), inOrder) { onStoryOrder(pl.id, !inOrder) }
+            TakeFocus(first)
         }
-        TakeFocus(first)
+    }
+    if (placing) {
+        val first = remember { FocusRequester() }
+        dev.nitrate.tv.ui.lists.TvDialog({ placing = false }) {
+            Text(stringResource(R.string.playlist_screen_appears), style = MaterialTheme.typography.headlineSmall)
+            pinning?.let { pin ->
+                Switchable(stringResource(R.string.playlist_screen_pin_home), pin.onHome, Modifier.focusRequester(first)) { pin.setHome(pl.id, pl.name.orEmpty(), !pin.onHome) }
+                Switchable(stringResource(R.string.playlist_screen_add_menu), pin.inMenu) { pin.setMenu(pl.id, pl.name.orEmpty(), !pin.inMenu) }
+            }
+            // Out of the Playlists page's stacks, a tile of its own (core `PlaylistStacks`).
+            if (onApart != null && video) {
+                val apart = pl.id in prefsNow.apartPlaylists
+                Switchable(stringResource(R.string.playlist_screen_apart), apart, if (pinning == null) Modifier.focusRequester(first) else Modifier) { onApart(pl.id, !apart) }
+            }
+            TakeFocus(first)
+        }
+    }
+    if (changing) {
+        val first = remember { FocusRequester() }
+        dev.nitrate.tv.ui.lists.TvDialog({ changing = false }) {
+            Text(stringResource(R.string.playlist_screen_edit_playlist), style = MaterialTheme.typography.headlineSmall)
+            ListItem(selected = false, onClick = { changing = false; editing = !editing }, modifier = Modifier.focusRequester(first),
+                headlineContent = { Text(if (editing) stringResource(R.string.playlist_screen_done_editing) else stringResource(R.string.playlist_screen_edit)) })
+            ListItem(selected = false, onClick = { changing = false; renaming = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_rename)) })
+            ListItem(selected = false, onClick = { changing = false; deleting = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_delete_playlist)) }, supportingContent = { Text(stringResource(R.string.playlist_screen_delete_playlist_detail)) })
+            TakeFocus(first)
+        }
     }
 
     fun change(block: suspend () -> Unit) {
@@ -613,6 +612,13 @@ fun PlaylistScreen(
     }
 }
 
+/** A line of a panel that is on or off, the whole line its switch. */
+@Composable
+private fun Switchable(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = ListItem(
+    selected = false, onClick = onClick, modifier = modifier, headlineContent = { Text(label) },
+    trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = on, onCheckedChange = null) },
+)
+
 /** Holding OK on a video playlist's entry. */
 @Composable
 private fun EntryMenu(item: MediaItem, onPlay: () -> Unit, onOpen: () -> Unit, onMark: ((Boolean) -> Unit)?, onDismiss: () -> Unit) {
@@ -712,8 +718,8 @@ private fun PlaylistLook(
     listState: androidx.compose.foundation.lazy.LazyListState,
     header: (@Composable () -> Unit)?,
     facts: String,
-    /** Its own pace or its broadcast schedule, while both are watched. */
-    runPill: @Composable () -> Unit,
+    /** Whose watching the page shows: Individual, its broadcast schedule or a group. */
+    viewingPill: @Composable () -> Unit,
     status: dev.nitrate.core.playlists.PlaylistStatus?,
     recommended: Boolean,
     missing: Int,
@@ -758,11 +764,7 @@ private fun PlaylistLook(
                                 playlist.overview?.takeIf { it.isNotBlank() }?.let { Box { dev.nitrate.tv.ui.details.Description(it, playlist.name) } }
                             },
                             actions = {
-                                // Group or Individual: the playlist's pill (in one of the user's groups).
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    dev.nitrate.tv.ui.partners.ViewingPill(playlist)
-                                    runPill()
-                                }
+                                viewingPill()
                                 dev.nitrate.showviews.look.LookButtonBar(dev.nitrate.tv.ui.components.LocalCentred.current, choices = {}) {
                                     dev.nitrate.showviews.look.LookWrapping(gap = dev.nitrate.tv.ui.details.ButtonGap) {
                                         if (editing) dev.nitrate.tv.ui.details.BrightButton(stringResource(R.string.playlist_screen_done_editing), null, focus = playFocus, onClick = onDoneEditing)

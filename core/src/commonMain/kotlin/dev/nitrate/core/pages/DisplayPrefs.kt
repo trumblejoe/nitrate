@@ -73,7 +73,7 @@ data class DisplayPrefs(
     val easyMode: Boolean = false,
     /** The Catch up page comes before playing a show after this many days away; 0: never. */
     val recapAfterDays: Int = 14,
-    /** The same for playlists marked in story order, set separately; 0: never. */
+    /** The same for video playlists, set separately; 0: never. */
     val playlistRecapAfterDays: Int = 14,
     /** Shared shows whose spoiler hiding goes by the user's own progress, not the furthest-behind member's. */
     val ownSpoilerShows: Set<String> = emptySet(),
@@ -81,7 +81,7 @@ data class DisplayPrefs(
     val groupChat: Map<String, Boolean> = emptyMap(),
     /** Group chat in the player (the group's conversation popping up, writing), on unless turned off; one setting for every group. */
     val chatOn: Boolean = true,
-    /** Playlists marked "in story order", which Catch up goes by (shared on every device, like spoiler hiding). */
+    /** Music playlists that carry on from the first track not played yet (shared on every device, like spoiler hiding); stored under its old name, from when Catch up went by it. */
     val recapPlaylists: Set<String> = emptySet(),
     /** The look of every screen (core `look/AppTheme`): colours, fonts, corners and the focus frame. */
     val appTheme: dev.nitrate.core.look.AppTheme = dev.nitrate.core.look.AppTheme.DEFAULT,

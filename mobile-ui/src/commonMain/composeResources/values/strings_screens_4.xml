@@ -377,11 +377,10 @@
     <string name="library_screens_delete_failed">Could not delete it</string>
     <string name="library_screens_delete">Delete</string>
     <string name="library_screens_playlist_more">Playlist</string>
-    <string name="library_screens_edit_order">Edit order</string>
-    <string name="library_screens_story_order_on">In story order: on</string>
-    <string name="library_screens_story_order_off">In story order: off</string>
-    <string name="library_screens_hide_watched_on">Hide watched titles: on</string>
-    <string name="library_screens_hide_watched_off">Hide watched titles: off</string>
+    <string name="library_screens_edit_order">Move or remove titles</string>
+    <string name="library_screens_edit_playlist">Edit playlist</string>
+    <string name="library_screens_carry_on_on">Carry on from the first track not played: on</string>
+    <string name="library_screens_carry_on_off">Carry on from the first track not played: off</string>
     <plurals name="library_screens_show_watched">
         <item quantity="one">Show %1$d watched title</item>
         <item quantity="other">Show %1$d watched titles</item>
