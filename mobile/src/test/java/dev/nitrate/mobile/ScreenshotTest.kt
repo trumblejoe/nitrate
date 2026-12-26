@@ -2176,7 +2176,8 @@ class ScreenshotTest {
         shoot("phone-schedule-group", server = server, setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }, act = {
             check(saysAny("Will") && saysAny("Group page")) { "the group's page" }
             compose.onAllNodesWithText("Schedule").onFirst().performClick(); settle(1_000)
-        }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "reel-all", group = "g1") }
+        }) { a -> androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.mobile.ui.LocalAppContainer provides a.container) { dev.nitrate.mobile.ui.PlaylistScreen(a, "reel-all", group = "g1") } }
+        check(saysAny("Follow the broadcast schedule")) { "with its broadcast schedule among the choices" }
         check(saysAny("Ask the group") && !saysAny("Watch at your own pace")) { "the group's" }
         compose.onAllNodesWithText("Ask the group").onFirst().performClick(); settle(1_000)
         check(saysAny("The group has been asked.")) { "and it says so" }

@@ -6900,11 +6900,12 @@ class TvScreenshotTest {
         check(shows("Will")) { "the pill says the page is the group's" }
         compose.onNode(androidx.compose.ui.test.hasText("Group page") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         check(opened.lastOrNull() == ("g1" to "series-1")) { "the group page opens on the show: $opened" }
-        choose("Schedule"); settle(800)
+        compose.onNode(androidx.compose.ui.test.hasTextExactly("Schedule") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        settle(300); press("ok"); settle(800)
         check(focusedHasText("Ask the group") && shows("Release schedule")) { "the group's schedule, from beside the pill: ${focusedNodes()}" }
-        choose("Ask the group"); settle(800)
+        press("ok"); settle(800)
         check(shows("The group has been asked.") && focusedHasText("Close")) { "said so: ${focusedNodes()}" }
-        choose("Close"); settle(500)
+        press("ok"); settle(500)
         check(focusedHasText("Schedule")) { "back on its button: ${focusedNodes()}" }
     }) { c ->
         var viewing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>("g1") }
