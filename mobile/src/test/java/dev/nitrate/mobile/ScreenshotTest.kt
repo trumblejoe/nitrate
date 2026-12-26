@@ -1107,6 +1107,13 @@ class ScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Picked: Arclight")).fetchSemanticsNodes().isNotEmpty()) { "a tap picks it" }
     }) { actions -> dev.nitrate.mobile.ui.GroupSetupPages(actions) {} }
 
+    /** Playlists: square pictures shown whole, and names long enough to tell two orders of one series apart. */
+    @Test fun titlePickerPlaylists() = shoot("phone-title-picker-playlists", server = dev.nitrate.testing.SquarePlaylistsServer(), setup = { c -> c.refreshCompanionForTests() }, act = {
+        settleUntil("the libraries") { compose.onAllNodes(androidx.compose.ui.test.hasText("Playlists")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Playlists")).performClick()
+        settleUntil("the playlists") { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Booth Saga Release Order", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }) { actions -> dev.nitrate.mobile.ui.GroupSetupPages(actions) {} }
+
     /** Recently watched as a sheet over the picker: posters, two picked, the sheet still open. */
     @Test fun titlePickerRecent() = shoot("phone-title-picker-recent", setup = { c -> c.refreshCompanionForTests() }, wholeScreen = true, act = {
         compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Recently watched")).performClick()

@@ -61,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.partners.PartnerProgress
 import dev.nitrate.core.partners.WatchPartners
@@ -924,9 +925,11 @@ private fun LetterJump(current: String, onJump: (String) -> Unit) {
 /**
  * Titles as a grid of posters, three across: a tap toggles one; a picked one has an outline and a
  * tick, and says "Picked". [onLastRowSeen] when the last row scrolls into view (to load more).
+ * Playlists on their own are square, as their pictures are.
  */
 @Composable
 private fun PosterPicks(actions: AppActions, items: List<MediaItem>, isPicked: (String) -> Boolean, onToggle: (MediaItem) -> Unit, onLastRowSeen: () -> Unit = {}) {
+    val square = items.isNotEmpty() && items.all { it.kind == ItemKind.PLAYLIST }
     val rows = items.chunked(3)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
         rows.forEachIndexed { r, row ->
@@ -936,7 +939,7 @@ private fun PosterPicks(actions: AppActions, items: List<MediaItem>, isPicked: (
                     if (r == rows.lastIndex) Modifier.onGloballyPositioned { if (it.boundsInWindow().height > 0f) onLastRowSeen() } else Modifier,
                 ),
             ) {
-                row.forEach { item -> PosterPick(actions, item, isPicked(item.id), { onToggle(item) }, Modifier.weight(1f)) }
+                row.forEach { item -> PosterPick(actions, item, square, isPicked(item.id), { onToggle(item) }, Modifier.weight(1f)) }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -944,18 +947,20 @@ private fun PosterPicks(actions: AppActions, items: List<MediaItem>, isPicked: (
 }
 
 @Composable
-private fun PosterPick(actions: AppActions, item: MediaItem, on: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun PosterPick(actions: AppActions, item: MediaItem, square: Boolean, on: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val accent = MaterialTheme.colorScheme.primary
     val spoken = listOfNotNull(item.name, item.productionYear?.toString(), dev.nitrate.core.partners.TogetherRow.kindLabel(item)?.text()).joinToString(", ")
     val shape = MaterialTheme.shapes.medium
     Column(modifier.toggleable(on, role = androidx.compose.ui.semantics.Role.Checkbox) { onClick() }.semantics { contentDescription = spoken }) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)
+            Modifier.fillMaxWidth().aspectRatio(if (square) 1f else 2f / 3f).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)
                 .then(if (on) Modifier.border(3.dp, accent, shape) else Modifier.border(1.dp, pageWash(0.06f), shape)),
         ) {
             val url = actions.container.server.imageUrl(item, dev.nitrate.core.model.ImageKind.PRIMARY, 480)
+            // A playlist's picture comes in any shape, often with its name on it: shown whole.
+            val scale = if (item.kind == ItemKind.PLAYLIST) androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop
             if (url != null) coil3.compose.AsyncImage(
-                url, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                url, contentDescription = null, contentScale = scale,
                 modifier = Modifier.fillMaxSize().then(if (spoilerStill(item)) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier),
             ) else Text(item.name, Modifier.align(Alignment.Center).padding(6.dp), style = MaterialTheme.typography.labelMedium, maxLines = 3)
             if (on) Box(
@@ -965,7 +970,7 @@ private fun PosterPick(actions: AppActions, item: MediaItem, on: Boolean, onClic
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Default.Check, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(16.dp)) }
         }
-        Text(item.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+        Text(item.name, style = MaterialTheme.typography.labelMedium, maxLines = if (item.kind == ItemKind.PLAYLIST) 3 else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

@@ -56,6 +56,7 @@ import androidx.tv.material3.MaterialTheme
 import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.android.AppContainer
+import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.partners.PartnerProgress
 import dev.nitrate.core.partners.WatchPartners
@@ -850,32 +851,35 @@ private fun LetterJump(current: String, onJump: (String) -> Unit) {
 /**
  * Titles as a grid of posters, [columns] across: OK toggles one; a picked one has an outline and a
  * tick, and says "Picked". [onLastRow] when focus reaches the last row (to load more); [first] on the
- * first poster.
+ * first poster. Playlists on their own are square, as their pictures are, and at most five across, so
+ * their long, much alike names can be read.
  */
 @Composable
 private fun PosterPicks(
     container: AppContainer, items: List<MediaItem>, columns: Int, isPicked: (String) -> Boolean, onToggle: (MediaItem) -> Unit,
     onLastRow: () -> Unit = {}, first: Modifier = Modifier,
 ) {
-    val rows = items.chunked(columns)
+    val square = items.isNotEmpty() && items.all { it.kind == ItemKind.PLAYLIST }
+    val across = if (square) minOf(columns, 5) else columns
+    val rows = items.chunked(across)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         rows.forEachIndexed { r, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 row.forEachIndexed { c, item ->
                     PosterPick(
-                        container, item, isPicked(item.id), { onToggle(item) },
+                        container, item, square, isPicked(item.id), { onToggle(item) },
                         (if (r == 0 && c == 0) first else Modifier).weight(1f),
                         onFocus = { if (r == rows.lastIndex) onLastRow() },
                     )
                 }
-                repeat(columns - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
+                repeat(across - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
 
 @Composable
-private fun PosterPick(container: AppContainer, item: MediaItem, on: Boolean, onClick: () -> Unit, modifier: Modifier, onFocus: () -> Unit) {
+private fun PosterPick(container: AppContainer, item: MediaItem, square: Boolean, on: Boolean, onClick: () -> Unit, modifier: Modifier, onFocus: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val spoken = listOfNotNull(item.name, item.productionYear?.toString(), dev.nitrate.core.partners.TogetherRow.kindLabel(item)?.text()).joinToString(", ")
     val pickedState = stringResource(R.string.watch_partners_picked_state)
@@ -883,7 +887,7 @@ private fun PosterPick(container: AppContainer, item: MediaItem, on: Boolean, on
     Column(modifier) {
         androidx.tv.material3.Card(
             onClick = onClick,
-            modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+            modifier = Modifier.fillMaxWidth().aspectRatio(if (square) 1f else 2f / 3f)
                 .onFocusChanged { if (it.isFocused) onFocus() }
                 .semantics {
                     contentDescription = spoken
@@ -897,7 +901,9 @@ private fun PosterPick(container: AppContainer, item: MediaItem, on: Boolean, on
         ) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
                 val url = container.server.imageUrl(item, dev.nitrate.core.model.ImageKind.PRIMARY, 360)
-                if (url != null) coil3.compose.AsyncImage(url, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
+                // A playlist's picture comes in any shape, often with its name on it: shown whole.
+                val scale = if (item.kind == ItemKind.PLAYLIST) androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop
+                if (url != null) coil3.compose.AsyncImage(url, contentDescription = null, contentScale = scale, modifier = Modifier.fillMaxSize().spoilerBlur(item))
                 else Text(item.name, Modifier.align(Alignment.Center).padding(6.dp), style = MaterialTheme.typography.labelMedium, maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 if (on) {
                     Box(Modifier.matchParentSize().border(3.dp, accent, MaterialTheme.shapes.medium))
@@ -910,7 +916,8 @@ private fun PosterPick(container: AppContainer, item: MediaItem, on: Boolean, on
                 }
             }
         }
-        Text(item.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+        // Clear of the focused card, which grows over what's right under it.
+        Text(item.name, style = MaterialTheme.typography.labelMedium, maxLines = if (item.kind == ItemKind.PLAYLIST) 3 else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
     }
 }
 

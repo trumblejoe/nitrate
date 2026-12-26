@@ -117,3 +117,15 @@ class PlaylistsServer(private val base: FakeServer = FakeServer()) : MediaServer
     override fun backdropUrl(item: MediaItem, maxWidth: Int) = backdropUrl(item)
 
 }
+
+/** The title picker's Playlists: long names that differ only at their end, each with a square picture that carries its name edge to edge. */
+class SquarePlaylistsServer(private val base: FakeServer = FakeServer()) : MediaServer by base {
+    private val lists = listOf("Booth Saga", "Midnight Carnival", "Projectionist Files")
+        .flatMap { listOf("$it Chronological Order", "$it Release Order") }
+        .mapIndexed { i, name -> MediaItem("square$i", name, ItemKind.PLAYLIST) }
+
+    override suspend fun queryPage(query: dev.nitrate.core.pages.ItemQuery, startIndex: Int, limit: Int) =
+        if (ItemKind.PLAYLIST in query.types) lists.drop(startIndex).take(limit) to lists.size else base.queryPage(query, startIndex, limit)
+    override fun imageUrl(item: MediaItem, kind: ImageKind, maxHeight: Int) =
+        if (item.kind == ItemKind.PLAYLIST) base.imageUrl(item.copy(id = "square"), kind, maxHeight) else base.imageUrl(item, kind, maxHeight)
+}

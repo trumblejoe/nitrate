@@ -6688,6 +6688,19 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() || focusedHasText("Find a show")) { "and the search box; focused: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.partners.GroupSetupDialog(c) {} }
 
+    /** Playlists: square pictures shown whole, five across, and names long enough to tell two orders of one series apart. */
+    @Test fun titlePickerPlaylists() = shoot("tv-title-picker-playlists", server = dev.nitrate.testing.SquarePlaylistsServer(), setup = { c -> c.refreshCompanionForTests() }, act = {
+        settleUntil("the libraries") { compose.onAllNodes(androidx.compose.ui.test.hasText("Playlists")).fetchSemanticsNodes().isNotEmpty() }
+        press("down")
+        repeat(4) { if (!focusedHasText("Movies")) press("left") }
+        repeat(6) { if (!focusedHasText("Playlists")) press("right") }
+        press("ok")
+        settleUntil("the playlists") { compose.onAllNodes(androidx.compose.ui.test.hasStateDescription("Not picked")).fetchSemanticsNodes().size == 6 }
+        press("down", "down", "down")
+        val focused = compose.onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasStateDescription("Not picked")).fetchSemanticsNode().size
+        check(kotlin.math.abs(focused.width - focused.height) <= 2) { "a square card; $focused" }
+    }) { c -> dev.nitrate.tv.ui.partners.GroupSetupDialog(c) {} }
+
     /** Recently watched as a side panel over the picker: focus on its first poster, OK picks (the panel stays open). */
     @Test fun titlePickerRecent() = shoot("tv-title-picker-recent", setup = { c -> c.refreshCompanionForTests() }, act = {
         settleUntil("the libraries") { compose.onAllNodes(androidx.compose.ui.test.hasText("Movies")).fetchSemanticsNodes().isNotEmpty() }
