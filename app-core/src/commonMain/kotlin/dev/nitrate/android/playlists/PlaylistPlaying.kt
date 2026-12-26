@@ -262,10 +262,15 @@ class PlaylistPlaying(
         return known.value.any { (k, r) -> k.startsWith(account) && itemId in r.watched }
     }
 
-    private class Kept(val atMs: Long, val entries: List<MediaItem>)
+    private class Kept(val atMs: Long, val entries: List<MediaItem>, val version: String? = null)
 
     @kotlinx.serialization.Serializable
-    private data class OnDisk(val atMs: Long, val entries: List<MediaItem>)
+    private data class OnDisk(
+        val atMs: Long,
+        val entries: List<MediaItem>,
+        /** The playlist's version when they were read (`MediaItem.version`); null: not known, or it holds whole shows, which gain episodes without it changing. */
+        val version: String? = null,
+    )
 
     private val lock = Mutex()
     private val kept = HashMap<String, Kept>()
@@ -289,8 +294,8 @@ class PlaylistPlaying(
      * Everything in [playlistId] in its order, fresh within [fresherThanMs], each one watched, part
      * watched or not by the playlist's own record (not the user's own marks).
      */
-    suspend fun entries(playlistId: String, fresherThanMs: Long = KEEP_MS): List<MediaItem> {
-        val raw = rawEntries(playlistId, fresherThanMs)
+    suspend fun entries(playlistId: String, fresherThanMs: Long = KEEP_MS, version: String? = null): List<MediaItem> {
+        val raw = rawEntries(playlistId, fresherThanMs, version)
         val record = recordFor(playlistId, raw) ?: return raw
         return dev.nitrate.core.playlists.PlaylistRecords.apply(raw, record)
     }
@@ -301,30 +306,36 @@ class PlaylistPlaying(
         return schedule(playlistId)?.arrange(entries) ?: entries
     }
 
-    /** The playlist's entries with the user's own marks, as the server gives them. */
-    private suspend fun rawEntries(run: String, fresherThanMs: Long = KEEP_MS): List<MediaItem> {
+    /**
+     * The playlist's entries with the user's own marks, as the server gives them. Where its [version] now is
+     * known, those kept from the same one are trusted for [UNCHANGED_MS].
+     */
+    private suspend fun rawEntries(run: String, fresherThanMs: Long = KEEP_MS, version: String? = null): List<MediaItem> {
         val playlistId = PlaylistRuns.playlist(run)
-        fun fresh(atMs: Long) = nowMs() - atMs < fresherThanMs && atMs >= changedAtMs
-        lock.withLock { kept[playlistId]?.takeIf { fresh(it.atMs) }?.let { return it.entries } }
+        fun fresh(atMs: Long, of: String?) =
+            nowMs() - atMs < (if (version != null && of == version) maxOf(fresherThanMs, UNCHANGED_MS) else fresherThanMs) && atMs >= changedAtMs
+        lock.withLock { kept[playlistId]?.takeIf { fresh(it.atMs, it.version) }?.let { return it.entries } }
         // Kept on disk from an earlier run, still fresh enough.
-        fromDisk(playlistId)?.takeIf { fresh(it.atMs) }?.let { disk ->
-            lock.withLock { kept[playlistId] = Kept(disk.atMs, disk.entries) }
+        fromDisk(playlistId)?.takeIf { fresh(it.atMs, it.version) }?.let { disk ->
+            lock.withLock { kept[playlistId] = Kept(disk.atMs, disk.entries, disk.version) }
             return disk.entries
         }
-        val entries = load(playlistId)
+        val (entries, whole) = load(playlistId)
         val at = nowMs()
-        lock.withLock { kept[playlistId] = Kept(at, entries) }
-        server.currentAccountKey?.let { account -> runCatching { cache?.write(account, cacheKey(playlistId), OnDisk(at, entries), OnDisk.serializer()) } }
+        val from = version.takeIf { !whole }
+        lock.withLock { kept[playlistId] = Kept(at, entries, from) }
+        server.currentAccountKey?.let { account -> runCatching { cache?.write(account, cacheKey(playlistId), OnDisk(at, entries, from), OnDisk.serializer()) } }
         return entries
     }
 
     private fun cacheKey(playlistId: String) = "playlist-kept/$playlistId"
 
-    private suspend fun load(playlistId: String): List<MediaItem> = coroutineScope {
+    /** What's in it, and whether whole shows or seasons are. */
+    private suspend fun load(playlistId: String): Pair<List<MediaItem>, Boolean> = coroutineScope {
         val items = server.playlistItems(playlistId)
         val shows = PlaylistPlaces.wholeShows(items).map { id -> async { id to runCatching { server.allEpisodes(id) }.getOrDefault(emptyList()) } }
         val seasons = PlaylistPlaces.wholeSeasons(items).map { s -> async { s.id to runCatching { server.episodes(s.seriesId ?: s.parentId.orEmpty(), s.id) }.getOrDefault(emptyList()) } }
-        PlaylistPlaces.entries(items, (shows + seasons).awaitAll().toMap())
+        PlaylistPlaces.entries(items, (shows + seasons).awaitAll().toMap()) to (shows.isNotEmpty() || seasons.isNotEmpty())
     }
 
     private fun arranged(playlistId: String, entries: List<MediaItem>) = scheduleOf(playlistId)?.arrange(entries) ?: entries
@@ -339,12 +350,13 @@ class PlaylistPlaying(
 
     /**
      * What's in each of [playlistIds], for the Playlists page's stacks (core `PlaylistStacks`): as kept from last
-     * time at once, then, a few at a time, read again where that's older than [STRUCTURE_MS]. Said whole,
+     * time at once, then, a few at a time, read again where that's older than [STRUCTURE_MS] and the playlist
+     * changed since (its [versions] now, by id: `MediaItem.version`; not known: always). Said whole,
      * so the page doesn't rearrange itself as each arrives, then again when a playlist's own record moves on
      * (the player's stop can arrive after the page is back). One that can't be read is left out; one
      * holding no video is empty. One watched both ways is as in the one watched last ([currentRun]).
      */
-    fun contentsOf(playlistIds: List<String>): kotlinx.coroutines.flow.Flow<Map<String, List<MediaItem>>> = kotlinx.coroutines.flow.flow {
+    fun contentsOf(playlistIds: List<String>, versions: Map<String, String> = emptyMap()): kotlinx.coroutines.flow.Flow<Map<String, List<MediaItem>>> = kotlinx.coroutines.flow.flow {
         val before = playlistIds.mapNotNull { id -> cached(currentRun(id))?.let { id to arranged(currentRun(id), it) } }.toMap()
         if (before.isNotEmpty()) emit(before)
         val few = kotlinx.coroutines.sync.Semaphore(AT_ONCE)
@@ -353,7 +365,7 @@ class PlaylistPlaying(
                 async {
                     few.acquire()
                     try {
-                        id to entries(id, fresherThanMs = STRUCTURE_MS)
+                        id to entries(id, fresherThanMs = STRUCTURE_MS, version = versions[id])
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -629,6 +641,8 @@ class PlaylistPlaying(
         const val KEEP_MS = 60_000L
         /** How long what a playlist holds is trusted before it's read again (watch state comes fresh regardless). */
         const val STRUCTURE_MS = 6 * 60 * 60_000L
+        /** How long it's trusted while the playlist itself hasn't changed: Jellyfin answers for one playlist by going through them all. */
+        const val UNCHANGED_MS = 7 * 24 * 60 * 60_000L
         /** How many video playlists are looked through for one being watched. */
         const val LOOK_IN = 20
         /** How long what the plugin says about playlists is kept before it's read again (a playlist's page always reads it). */

@@ -129,8 +129,9 @@ fun PlaylistsLibrary(
     val save: (PlaylistLibraryView) -> Unit = { scope.launch { settings.saveView(userId, pageKey, it) } }
     var showOptions by remember { mutableStateOf(false) }
 
+    val container = dev.nitrate.tv.ui.pages.LocalTvContainer.current
     val vm = viewModel(key = "playlists-${library.id}") {
-        LibraryGridViewModel(repository, library, LibrarySort.NAME, includeTags = true)
+        LibraryGridViewModel(repository, library, LibrarySort.NAME, includeTags = true, kept = container?.dataCache)
     }
     val state by vm.state.collectAsStateWithLifecycle()
     // Stacking and grouping need every playlist, not just the first page.
@@ -138,7 +139,6 @@ fun PlaylistsLibrary(
 
     // Kept on the device as the page last showed them (as every page of rows is), so the menu's
     // pop-up can show a few of them without asking the server.
-    val container = dev.nitrate.tv.ui.pages.LocalTvContainer.current
     LaunchedEffect(state.items.take(PLAYLIST_PREVIEW_KEPT).map { it.id }) {
         val cache = container?.dataCache ?: return@LaunchedEffect
         if (state.items.isEmpty()) return@LaunchedEffect
@@ -150,8 +150,9 @@ fun PlaylistsLibrary(
     // What's in each, read once they're all listed: as kept at once, then again where that's old.
     var contents by dev.nitrate.tv.ui.components.retained<Map<String, List<MediaItem>>>("playlist-contents/${library.id}") { emptyMap() }
     val ids = state.items.map { it.id }
-    LaunchedEffect(ids, state.complete) {
-        if (playlists != null && state.complete && ids.isNotEmpty()) playlists.contentsOf(ids).collect { contents = it }
+    val versions = remember(state.items) { state.items.mapNotNull { p -> p.version?.let { p.id to it } }.toMap() }
+    LaunchedEffect(ids, versions, state.complete) {
+        if (playlists != null && state.complete && ids.isNotEmpty()) playlists.contentsOf(ids, versions).collect { contents = it }
     }
     val stacks = remember(state.items, contents, view.stacks) {
         PlaylistStacks.of(state.items, contents, together = view.stacks)
@@ -244,11 +245,21 @@ private fun PlaylistsFrame(
     val rowFirst = remember { FocusRequester() }
     var onTiles by remember { mutableStateOf(false) }
     val rowFromTheStart = remember { underWay.isNotEmpty() }
+    // Whether a tile had focus just before these came: tiles joining a stack (or gone from the server's list)
+    // take focus with them, and it's then handed on below. Only then, so the menu keeps what it took.
+    val hadFocus = remember(items, underWay) { androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { onTiles } }
     LaunchedEffect(underWay.isNotEmpty()) {
         if (underWay.isEmpty() || rowFromTheStart || backTo != null) return@LaunchedEffect
         if (picked != null && (picked?.second != 0 || picked?.first != groups.firstOrNull()?.name)) return@LaunchedEffect
         grid.scrollToItem(0)
-        if (onTiles) repeat(10) { if (runCatching { rowFirst.requestFocus() }.getOrDefault(false)) return@LaunchedEffect; kotlinx.coroutines.delay(32) }
+        if (onTiles || hadFocus) repeat(10) { if (runCatching { rowFirst.requestFocus() }.getOrDefault(false)) return@LaunchedEffect; kotlinx.coroutines.delay(32) }
+    }
+    LaunchedEffect(items, underWay) {
+        if (!hadFocus) return@LaunchedEffect
+        repeat(10) {
+            kotlinx.coroutines.delay(32)
+            if (onTiles || runCatching { inFront.requestFocus() }.getOrDefault(false) || runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+        }
     }
     // A card in the row stops short of its edges, where a focused one would be cut.
     val edge = with(androidx.compose.ui.platform.LocalDensity.current) { SteadyPostersSide.toPx() }

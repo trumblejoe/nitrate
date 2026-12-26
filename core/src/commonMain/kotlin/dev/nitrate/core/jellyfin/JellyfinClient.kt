@@ -1483,7 +1483,7 @@ class JellyfinClient(
         return dev.nitrate.core.comics.ComicSeries.of(book, siblings.ifEmpty { listOf(book) })
     }
 
-    override suspend fun libraryPage(library: MediaItem, sort: LibrarySort, startIndex: Int, limit: Int, includeTags: Boolean): Pair<List<MediaItem>, Int> {
+    override suspend fun libraryPage(library: MediaItem, sort: LibrarySort, startIndex: Int, limit: Int, includeTags: Boolean): Pair<List<MediaItem>, Int> = coroutineScope {
         val types = when (library.collection) {
             CollectionKind.MOVIES -> "Movie"
             CollectionKind.TV_SHOWS -> "Series"
@@ -1498,23 +1498,36 @@ class JellyfinClient(
             LibrarySort.RATING -> "CommunityRating" to "Descending"
             LibrarySort.RANDOM -> "Random" to "Ascending"
         }
+        // Playlists: no watch data, for which the server counts what's watched among everything in every one
+        // (whole shows' episodes too), and which Nitrate shows from each playlist's own record. Only the
+        // favourites are asked for, beside. With each one's etag, so its kept contents are read again only once it changes.
+        val lists = library.collection == CollectionKind.PLAYLISTS
+        val favourites = if (lists) async { runCatching { favouritePlaylists() }.getOrDefault(emptySet()) } else null
         val result = get(
             "Items",
             query = mapOf(
                 "parentId" to library.id,
                 "includeItemTypes" to types,
                 "recursive" to (types != null),
+                "enableUserData" to if (lists) false else null,
                 "sortBy" to "$field,SortName",
                 "sortOrder" to "$order,Ascending",
                 "startIndex" to startIndex,
                 "limit" to limit,
-                "fields" to if (includeTags) "$ROW_FIELDS,Tags" else ROW_FIELDS,
+                "fields" to listOfNotNull(ROW_FIELDS, "Tags".takeIf { includeTags }, "Etag".takeIf { lists }).joinToString(","),
                 // Only the first page counts every match; later pages know the total already.
                 "enableTotalRecordCount" to (startIndex == 0),
             ),
         ).decode<QueryResultDto<ItemDto>>()
-        return result.items.map { it.toMediaItem() }.shown() to pageTotal(startIndex, limit, result.items.size, result.totalRecordCount)
+        val loved = favourites?.await().orEmpty()
+        val items = result.items.map { it.toMediaItem() }.shown().map { if (it.id in loved) it.copy(user = it.user.copy(isFavorite = true)) else it }
+        items to pageTotal(startIndex, limit, result.items.size, result.totalRecordCount)
     }
+
+    private suspend fun favouritePlaylists(): Set<String> = items(
+        "Items",
+        query = mapOf("includeItemTypes" to "Playlist", "recursive" to true, "isFavorite" to true, "enableUserData" to false, "enableImages" to false),
+    ).mapTo(HashSet()) { it.id }
 
     override suspend fun getItem(id: String): MediaItem {
         if (refused("item", id)) return itemById(id) ?: throw dev.nitrate.core.ItemUnavailable(id)

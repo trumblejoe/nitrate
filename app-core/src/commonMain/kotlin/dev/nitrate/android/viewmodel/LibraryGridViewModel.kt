@@ -7,12 +7,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.LibrarySort
+import dev.nitrate.android.storage.DataCache
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import dev.nitrate.core.model.MediaItem
+import kotlinx.serialization.builtins.ListSerializer
 
 data class GridState(
     val items: List<MediaItem> = emptyList(),
@@ -23,12 +26,17 @@ data class GridState(
     val complete get() = total >= 0 && items.size >= total
 }
 
-/** Pages through a library for the grid views, loading more as the user scrolls. */
+/**
+ * Pages through a library for the grid views, loading more as the user scrolls. With [kept] (a page that
+ * needs its whole library, such as Playlists), everything is loaded at once and kept on the device: the page
+ * opens with what it showed last time, and the server's answer replaces it whole when it arrives.
+ */
 class LibraryGridViewModel(
     private val repository: MediaServer,
     private val library: MediaItem,
     initialSort: LibrarySort,
     private val includeTags: Boolean = false,
+    private val kept: DataCache? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(GridState(sort = initialSort))
     val state: StateFlow<GridState> = _state
@@ -55,11 +63,45 @@ class LibraryGridViewModel(
 
     fun loadMore() {
         if (loading?.isActive == true || _state.value.complete) return
+        if (kept != null) {
+            loading = viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Library grid")) { loadWhole(kept, _state.value.sort) }
+            return
+        }
         val start = _state.value.items.size
         loading = viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Library grid")) {
             runCatching { repository.libraryPage(library, _state.value.sort, start, PAGE_SIZE, includeTags) }
                 .onSuccess { (items, total) -> _state.update { it.copy(items = it.items + items, total = if (total >= 0) total else it.total, error = null) } }
                 .onFailure { e -> val why = e.said() ?: words("rows_failed_to_load").string(); _state.update { it.copy(error = why) } }
+        }
+    }
+
+    /** The library as kept (at once), then as the server has it now, put in place whole. */
+    private suspend fun loadWhole(cache: DataCache, sort: LibrarySort) {
+        val account = repository.currentAccountKey
+        // A random order is a new one each time.
+        val key = "grid-kept/${library.id}/${sort.name}".takeIf { sort != LibrarySort.RANDOM }
+        if (account != null && key != null) {
+            val before = runCatching { cache.read(account, key, KEPT) }.getOrNull().orEmpty()
+            if (before.isNotEmpty()) _state.update { it.copy(items = before, total = before.size, error = null) }
+        }
+        try {
+            val all = mutableListOf<MediaItem>()
+            var total = -1
+            var start = 0
+            do {
+                val (items, count) = repository.libraryPage(library, sort, start, PAGE_SIZE, includeTags)
+                all += items
+                if (count >= 0) total = count
+                start += PAGE_SIZE
+            } while (start < total)
+            _state.update { it.copy(items = all.toList(), total = all.size, error = null) }
+            if (account != null && key != null) runCatching { cache.write(account, key, all, KEPT) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // With last time's on show, the page stays as it is.
+            val why = e.said() ?: words("rows_failed_to_load").string()
+            _state.update { if (it.items.isEmpty()) it.copy(error = why) else it }
         }
     }
 
@@ -77,5 +119,6 @@ class LibraryGridViewModel(
 
     private companion object {
         const val PAGE_SIZE = 100
+        val KEPT = ListSerializer(MediaItem.serializer())
     }
 }

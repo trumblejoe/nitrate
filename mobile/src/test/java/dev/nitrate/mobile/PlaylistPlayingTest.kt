@@ -10,7 +10,10 @@ import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.testing.FakeServer
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -78,6 +81,67 @@ class PlaylistPlayingTest {
         repeat(3) { playing.continueRow() }
         assertEquals(emptyList<String>(), asked)
         following.cancel()
+    }
+
+    /** The Playlists page, a day later: a playlist that hasn't changed isn't read again; one that has is, and so is one holding a whole show. */
+    @Test
+    fun onlyPlaylistsThatChangedAreReadAgain() = runBlocking {
+        var clock = now
+        val films = object : MediaServer by server {
+            override suspend fun playlistItems(playlistId: String): List<MediaItem> =
+                if (playlistId == "p1") server.playlistItems("p1") else { asked += "items:$playlistId"; listOf(MediaItem("m-$playlistId", "Film", ItemKind.MOVIE)) }
+        }
+        val ids = listOf("p1", "p2", "p3")
+        val playing = PlaylistPlaying(films, null, nowMs = { clock })
+        suspend fun read(versions: Map<String, String>): List<String> {
+            asked.clear()
+            // What's kept comes first; the last answer needed is the one after everything was read.
+            val job = launch(kotlinx.coroutines.Dispatchers.Unconfined) { playing.contentsOf(ids, versions).collect {} }
+            kotlinx.coroutines.delay(50)
+            job.cancel()
+            return asked.filter { it.startsWith("items:") }.sorted()
+        }
+        assertEquals(listOf("items:p1", "items:p2", "items:p3"), read(mapOf("p1" to "a", "p2" to "a", "p3" to "a")))
+        clock += day
+        assertEquals(listOf("items:p1", "items:p3"), read(mapOf("p1" to "a", "p2" to "a", "p3" to "b")))
+        clock += 8 * day
+        assertEquals("a week at most", ids.map { "items:$it" }, read(mapOf("p1" to "a", "p2" to "a", "p3" to "b")))
+    }
+
+    /** The Playlists page opens with the list as it was last shown, while the server is still answering, then shows the server's. */
+    @Test
+    fun theListOpensAsItWasKept() = runBlocking {
+        val dispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+        kotlinx.coroutines.Dispatchers.setMain(dispatcher)
+        try {
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            var names = listOf("Halloween", "Rainy day")
+            var wait = false
+            val lists = object : MediaServer by fake {
+                override val currentAccountKey = "kept-list"
+                override suspend fun libraryPage(library: MediaItem, sort: dev.nitrate.core.LibrarySort, startIndex: Int, limit: Int, includeTags: Boolean): Pair<List<MediaItem>, Int> {
+                    if (wait) gate.await()
+                    return names.map { MediaItem(it, it, ItemKind.PLAYLIST) } to names.size
+                }
+            }
+            val library = MediaItem("lib", "Playlists", ItemKind.LIBRARY, collection = dev.nitrate.core.model.CollectionKind.PLAYLISTS)
+            val cache = DataCache(ApplicationProvider.getApplicationContext<Context>())
+            fun page() = dev.nitrate.android.viewmodel.LibraryGridViewModel(lists, library, dev.nitrate.core.LibrarySort.NAME, kept = cache)
+            suspend fun shows(vm: dev.nitrate.android.viewmodel.LibraryGridViewModel, expected: List<String>) =
+                kotlinx.coroutines.withTimeout(5_000) { vm.state.first { s -> s.complete && s.items.map { it.name } == expected } }
+            shows(page(), names)
+            // Kept just after it's shown.
+            kotlinx.coroutines.withTimeout(5_000) { cache.kept.first { it > 0 } }
+            wait = true
+            val again = page()
+            shows(again, listOf("Halloween", "Rainy day"))
+            names = listOf("Halloween", "Road trip")
+            gate.complete(Unit)
+            shows(again, listOf("Halloween", "Road trip"))
+            Unit
+        } finally {
+            kotlinx.coroutines.Dispatchers.resetMain()
+        }
     }
 
     /** On its broadcast schedule: on Home once something is due, in the order titles come round, playback stopping at one not out yet; stopped, with nothing watched at the user's own pace, that carries on from there. */
