@@ -89,7 +89,7 @@ class GroupRunsTest {
         val party = dev.nitrate.core.partners.WatchParty(g, now + 12 * 3_600_000L, now + 12 * 3_600_000L, runId = "$g~$marvel")
         val meeting = info.copy(groups = info.groups.map { it.copy(party = party) })
         fun said(run: String, p: dev.nitrate.core.partners.WatchParty = party) =
-            TogetherRow.line(eps[1].copy(watchGroupId = run), meeting.copy(groups = meeting.groups.map { it.copy(party = p) }), standings, now)!!.short.english()
+            TogetherRow.line((if (run.endsWith(heroes)) eps[0] else eps[1]).copy(watchGroupId = run), meeting.copy(groups = meeting.groups.map { it.copy(party = p) }), standings, now)!!.short.english()
         assertTrue(said("$g~$marvel").startsWith("Session tonight 8:00 PM · "), said("$g~$marvel"))
         assertTrue("Session" !in said("$g~$heroes"))
         fun at(hours: Int) = said("$g~$marvel", party.copy(startsAtMs = now + hours * 3_600_000L))

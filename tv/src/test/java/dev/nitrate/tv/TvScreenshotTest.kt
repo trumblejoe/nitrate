@@ -3079,9 +3079,10 @@ class TvScreenshotTest {
         )
         shoot("tv-coming-up-home", act = {
             check(shows("Due tonight") && shows("Next: ")) { "the cards say when" }
-            press("right"); compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.MediaPlay) }; settle(300)
+            press("down"); settle(500); press("right"); settle(300); compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.MediaPlay) }; settle(300)
             check(opened == "e4" && played == null) { "not out yet: Play opens it; opened $opened, played $played" }
             press("down", "right", "ok"); settle(300)
+            check(shows("Full calendar")) { "the calendar card says what it is" }
             check(opened == dev.nitrate.core.comingup.ComingUp.calendar.id) { "the calendar, not $opened; focused: ${focusedNodes()}" }
         }) { c -> dev.nitrate.tv.ui.rows.RowsPage(rows, emptyMap(), c.server, onOpen = { opened = it.id }, onPlay = { played = it.id }, onSaveDisplay = { _, _ -> }) }
     }
