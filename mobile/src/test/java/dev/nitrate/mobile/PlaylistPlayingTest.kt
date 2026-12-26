@@ -144,7 +144,7 @@ class PlaylistPlayingTest {
         }
     }
 
-    /** On its broadcast schedule: on Home once something is due, in the order titles come round, playback stopping at one not out yet; stopped, with nothing watched at the user's own pace, that carries on from there. */
+    /** On its broadcast schedule: on Home with what is due, else when the next one is, in the order titles come round, playback stopping at one not out yet; stopped, with nothing watched at the user's own pace, that carries on from there. */
     @Test
     fun aPlaylistOnItsBroadcastScheduleGoesByItsDates() = runBlocking {
         var clock = now
@@ -157,8 +157,14 @@ class PlaylistPlayingTest {
         assertEquals("the next is a week off", null, playing.contextOf(episode(1, 1, null))!!.next)
         playing.markUpTo(run, "s1e1", true)
         playing.stoppedOffline(run, "s1e1", 1_200_000, 1_200_000, played = true)
-        assertEquals("nothing due", null, playing.continueRow())
+        val waiting = playing.continueRow()!!.items.single()
+        assertEquals("nothing due: the next one, not to be played yet", "m1", waiting.id)
+        assertTrue(waiting.onSchedule!!.waiting && !waiting.playsNow)
+        assertEquals("a week off: not in the seven days", emptyList<Any>(), playing.comingSoon(7))
+        assertEquals(listOf(first + 7 to "m1"), playing.comingSoon(8).map { it.first to it.second.id })
         clock = now + 14 * day
+        assertEquals("behind: only in its own row", emptyList<Any>(), playing.comingSoon(8))
+        assertTrue(playing.continueRow()!!.items.single().playsNow)
         assertEquals("two waiting: the earlier first", "m1", playing.continueRow()!!.items.single().id)
         assertEquals("the coming month", listOf("s1e2", "s1e3", "s1e4"), playing.comingRound(first + 14, 28).single().items.map { it.second.id })
         // Stopped, with nothing watched at their own pace: that carries on from there, in the playlist's own order.
@@ -199,7 +205,7 @@ class PlaylistPlayingTest {
         playing.stoppedOffline(run, "s1e1", 1_200_000, 1_200_000, played = true)
         assertEquals(setOf("s1e1"), playing.seen(run))
         assertEquals(setOf("m1", "s1e1", "s1e2"), playing.seen("p1"))
-        assertEquals("p1" to "s1e3", playing.continueRow()!!.items.single().let { it.playlistId to it.id })
+        assertEquals("up to date on the schedule: after the rest", listOf("p1" to "s1e3", run to "m1"), playing.continueRow()!!.items.map { it.playlistId to it.id })
         // Stopped: the own pace keeps its own; started again, it's fresh.
         playing.follow("p1", null)
         assertEquals(setOf("m1", "s1e1", "s1e2"), playing.seen("p1"))

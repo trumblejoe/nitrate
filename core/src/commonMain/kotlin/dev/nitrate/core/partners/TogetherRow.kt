@@ -339,16 +339,29 @@ object TogetherRow {
 
     /**
      * The line under a card: the start card's hint, an invite ("Sam invites you"), else where the
-     * user stands in the shared show ([WatchPartners.standing]).
+     * user stands in the shared show ([WatchPartners.standing]). A group's card begins with its next
+     * Group Watch Session, when that's within the week ([WatchParty.cardLine]).
      */
-    fun line(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Standing? {
+    fun line(
+        item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>,
+        nowMs: Long = kotlin.time.Clock.System.now().toEpochMilliseconds(),
+    ): Standing? {
         val st = standingOf(item, info, standings) ?: return null
-        val which = which(item, info, standings) ?: return st
-        return st.copy(short = listOf(st.short, which).joined(), partners = listOf(st.partners, which).joined())
+        val session = sessionOn(item, info)?.cardLine(nowMs)
+        val which = which(item, info, standings)
+        if (session == null && which == null) return st
+        return st.copy(short = listOfNotNull(session, st.short, which).joined(), partners = listOfNotNull(session, st.partners.takeIf { it != Words.NONE }, which).joined())
     }
 
-    /** Whether [item] is a playlist's card for its broadcast schedule: it says so, the user's own pace having a card of its own. */
-    fun onSchedule(item: MediaItem): Boolean = item.playlistCard && item.playlistId?.let(dev.nitrate.core.playlists.PlaylistRuns::isBroadcast) == true
+    /** The Group Watch Session [item]'s card (a group's) tells of: the group's next, on the card of the title it plays, where that's known. */
+    private fun sessionOn(item: MediaItem, info: PartnersInfo?): WatchParty? {
+        val id = item.watchGroupId ?: return null
+        val party = info?.group(id)?.party ?: return null
+        return party.takeIf { p -> p.runId == null || p.runId == id || info.group(p.runId) == null }
+    }
+
+    /** Whether [item] is a playlist's card for its broadcast schedule: it says what's due or when the next is ("Due tonight"), the user's own pace having a card of its own. */
+    fun onSchedule(item: MediaItem): Boolean = item.playlistCard && item.onSchedule != null
 
     /** What tells a group's card from its others: its broadcast schedule, or the title, where another of the group's titles holds the same part. */
     private fun which(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Words? {
@@ -364,7 +377,7 @@ object TogetherRow {
     }
 
     private fun standingOf(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Standing? {
-        if (onSchedule(item)) return Standing(dev.nitrate.core.playlists.BroadcastWords.runSchedule, dev.nitrate.core.playlists.BroadcastWords.runSchedule, catchUp = false)
+        item.onSchedule?.takeIf { onSchedule(item) }?.let { return Standing(it.line, it.line, catchUp = false) }
         if (isStart(item)) return Standing(
             words("partners_start_short"), words("partners_start_long"), catchUp = false, word = words("partners_start_word"), partners = words("partners_start_partners"),
         )

@@ -150,6 +150,13 @@ class BroadcastPace(val schedule: BroadcastSchedule, listed: List<MediaItem>, pr
         }
     }
 
+    /** [line] as short as a card needs it (the show and season are on the card): "Due tonight", "2 to catch up on", "Next: Tue 12 Oct". */
+    val cardNote: dev.nitrate.core.model.ScheduleNote get() {
+        val day = nextDay?.takeIf { it > today } ?: return dev.nitrate.core.model.ScheduleNote(line)
+        val date = DayDate(day, short = true)
+        return dev.nitrate.core.model.ScheduleNote(if (nextAt == 0) words("broadcast_premieres", date) else words("broadcast_next", date), waiting = true)
+    }
+
     /** What comes round in the next [WEEKS] weeks, today's included; with nothing in them, the next day something does. */
     val coming: List<BroadcastDay> get() {
         val byDay = entries.mapNotNull { e -> schedule.dayOf(e.id)?.takeIf { it >= today }?.let { it to e } }
@@ -159,11 +166,12 @@ class BroadcastPace(val schedule: BroadcastSchedule, listed: List<MediaItem>, pr
 
     /**
      * Whether it belongs on Home now, for someone who last sat in it at [lastSatDay] (null: never):
-     * something is due; one begun and then left alone for [FORGOTTEN_DAYS] since then, and since what's
+     * something is due, or everything out so far is watched and more is to come; one begun and then left alone for [FORGOTTEN_DAYS] since then, and since what's
      * next came round, is let go.
      */
     fun onHome(lastSatDay: Long?): Boolean {
-        if (!isDue) return false
+        if (next == null) return false
+        if (!isDue) return true
         return !started || today - maxOf(nextDay ?: 0, lastSatDay ?: nextDay ?: today) <= FORGOTTEN_DAYS
     }
 

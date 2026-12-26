@@ -66,11 +66,19 @@ class BroadcastScheduleTest {
         assertEquals(listOf(day("2028-09-26")), pace("2027-06-01").coming.map { it.day })
     }
 
-    @Test fun homeShowsItWhileFollowedAndDue() {
-        assertFalse(pace("2027-03-07").onHome(null))
+    @Test fun homeShowsItWhileFollowed() {
+        // Not due: it stays, saying when the next one is.
+        assertTrue(pace("2027-03-07").onHome(null))
+        assertEquals("Premieres Mon 8 Mar 2027", pace("2027-03-07").cardNote.line)
+        assertTrue(pace("2027-03-07").cardNote.waiting)
+        assertEquals("Next: Mon 22 Mar 2027", pace("2027-03-16", watched = 2).cardNote.line)
+        assertEquals("Next: Tue 26 Sep 2028", pace("2027-06-01", watched = 3).cardNote.line)
+        assertEquals("2 to catch up on", pace("2027-03-15").cardNote.line)
+        assertFalse(pace("2027-03-15").cardNote.waiting)
+        assertFalse(pace("2028-10-04", watched = 5).onHome(day("2028-10-03")))
         assertTrue(pace("2027-03-10").onHome(null))
         assertTrue(pace("2027-03-16", watched = 1).onHome(day("2027-03-08")))
-        assertFalse(pace("2027-03-16", watched = 2).onHome(day("2027-03-15")))
+        assertTrue(pace("2027-03-16", watched = 2).onHome(day("2027-03-15")))
         // Left alone for two months.
         assertFalse(pace("2027-06-01", watched = 1).onHome(day("2027-03-08")))
         // The first after a long gap comes back by itself.

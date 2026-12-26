@@ -285,6 +285,8 @@ class AppActions(
     fun playOrOpen(item: MediaItem) {
         if (cards?.select(item) == true) return
         when {
+            // A title whose day on its schedule hasn't come: its playlist.
+            !item.playsNow -> open(item)
             item.isPlayable -> play(item, false)
             item.kind == ItemKind.SERIES -> scope.launch {
                 val next = dev.nitrate.core.playback.PlayTargets.episodeFor(server, item)

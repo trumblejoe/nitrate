@@ -126,14 +126,18 @@ fun spoilerSafe(items: List<MediaItem>): List<MediaItem> {
     val plain = dev.nitrate.core.words.words("spoiler_episode").text()
     val startName = dev.nitrate.core.partners.TogetherRow.START_NAME.text()
     val startAbout = dev.nitrate.core.partners.TogetherRow.START_ABOUT.text()
+    val calendarName = dev.nitrate.core.comingup.ComingUp.CALENDAR_NAME.text()
+    val calendarAbout = dev.nitrate.core.comingup.ComingUp.CALENDAR_ABOUT.text()
     val written: (dev.nitrate.core.words.Words) -> String = { w ->
         when (w) {
             dev.nitrate.core.partners.TogetherRow.START_NAME -> startName
             dev.nitrate.core.partners.TogetherRow.START_ABOUT -> startAbout
+            dev.nitrate.core.comingup.ComingUp.CALENDAR_NAME -> calendarName
+            dev.nitrate.core.comingup.ComingUp.CALENDAR_ABOUT -> calendarAbout
             else -> (w.args.firstOrNull() as? Int)?.let { numbered.replace(NUMBER_MARK.toString(), it.toString()) } ?: plain
         }
     }
-    return androidx.compose.runtime.remember(items, prefs, info, standings, progress, numbered, plain, startName) {
+    return androidx.compose.runtime.remember(items, prefs, info, standings, progress, numbered, plain, startName, calendarName) {
         // Blur needs Android 12; before it a spoiler shows the show's picture (or none), never its own.
         items.map { i -> dev.nitrate.core.partners.Spoilers.safe(i, prefs, progress, info, blurs = android.os.Build.VERSION.SDK_INT >= 31, written = written) { dev.nitrate.core.partners.PartLock.of(it, info, standings) != null } }
     }
@@ -149,6 +153,8 @@ fun spoilerSafe(item: MediaItem): MediaItem = spoilerSafe(listOf(item)).first()
 /** Rows as screens show them: each row's titles spoiler-safe. */
 @Composable
 fun spoilerSafeRows(rows: List<dev.nitrate.core.rows.MediaRow>): List<dev.nitrate.core.rows.MediaRow> {
+    // What's coming up ends with the way to the whole calendar.
+    @Suppress("NAME_SHADOWING") val rows = androidx.compose.runtime.remember(rows) { rows.map(dev.nitrate.core.comingup.ComingUp::withCalendar) }
     val all = spoilerSafe(rows.flatMap { it.items })
     return androidx.compose.runtime.remember(rows, all) {
         var at = 0

@@ -171,7 +171,9 @@ fun MediaCard(
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                             color = if (st.catchUp) androidx.tv.material3.MaterialTheme.colorScheme.onPrimary else Color.White,
-                            maxLines = 1,
+                            // Two lines on a narrow poster ("Next: Tue 12 Oct 2027").
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.background(if (st.catchUp) androidx.tv.material3.MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.shapes.small).padding(horizontal = 4.dp),
                         )
                         st.partners.text().takeIf { it.isNotEmpty() }?.let { partners -> Text(partners, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis) }

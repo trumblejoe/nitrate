@@ -442,6 +442,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                 RowHeader(row.title.text(), Modifier.rowCustomize(row, actions)) {
                     // Watching together: the way to the groups' pages (a card's long press is only a shortcut).
                     if (cards != null) WatchGroupsLink(rowActions)
+                    if (row.comingUp) CalendarLink(rowActions)
                     // A library's newest titles: the whole library.
                     if (row.key.startsWith(LATEST)) {
                         val all = stringResource(Res.string.home_screen_see_all)
@@ -468,6 +469,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                             width = cardWidth(CardShape.WIDE, display),
                             title = item.displayTitle.takeIf { display.showTitles },
                             subtitle = line(item)?.text() ?: listOfNotNull(dev.nitrate.core.model.AirDates.status(item, dev.nitrate.android.nowMs())?.text() ?: item.episodeLabel ?: LocalDisplayPrefs.current.yearOf(item), timeLeft(item)).joinToString(" · ").takeIf { display.showTitles },
+                            subtitleLines = if (line(item) != null) 2 else 1,
                             sharedKey = key,
                             onClick = { actions.open(item, key) },
                             onLongClick = cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } },
@@ -485,6 +487,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                             width = cardWidth(CardShape.POSTER, display),
                             title = item.name.takeIf { display.showTitles },
                             subtitle = line(item)?.text() ?: LocalDisplayPrefs.current.yearOf(item).takeIf { display.showTitles },
+                            subtitleLines = if (line(item) != null) 2 else 1,
                             sharedKey = key,
                             onClick = { actions.open(item, key) },
                             onLongClick = cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } },
@@ -539,6 +542,12 @@ private fun WatchGroupsLink(actions: AppActions) {
     }
 }
 
+/** Beside the Coming up heading: the whole calendar. */
+@Composable
+private fun CalendarLink(actions: AppActions) {
+    androidx.compose.material3.TextButton(onClick = { actions.nav.navigate(ComingUpRoute) }) { Text(dev.nitrate.core.comingup.ComingUp.CALENDAR_NAME.text()) }
+}
+
 @Composable
 private fun FullShowcaseRow(row: MediaRow, display: RowDisplay, actions: AppActions) {
     if (row.items.isEmpty()) return
@@ -562,6 +571,7 @@ private fun FullShowcaseRow(row: MediaRow, display: RowDisplay, actions: AppActi
         ) {
             Text(row.title.text(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
             if (row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS) WatchGroupsLink(actions)
+            if (row.comingUp) CalendarLink(actions)
         }
         Text(
             "${pager.currentPage + 1} / ${row.items.size}",
@@ -623,7 +633,7 @@ private fun FullShowcasePage(item: MediaItem, sharedKey: String, display: RowDis
                 plotOf(item)?.let { Text(it, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
-                PillButton(if (item.kind == ItemKind.SERIES) stringResource(Res.string.home_screen_watch) else if (item.user.positionMs > 0) stringResource(Res.string.home_screen_resume) else stringResource(Res.string.home_screen_play), Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) })
+                if (item.playsNow) PillButton(if (item.kind == ItemKind.SERIES) stringResource(Res.string.home_screen_watch) else if (item.user.positionMs > 0) stringResource(Res.string.home_screen_resume) else stringResource(Res.string.home_screen_play), Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) })
                 PillButton(stringResource(Res.string.home_screen_details), null, primary = false, onClick = { actions.open(item, sharedKey) })
             }
         }

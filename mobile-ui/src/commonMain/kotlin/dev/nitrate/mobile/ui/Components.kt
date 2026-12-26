@@ -108,6 +108,8 @@ fun MediaCard(
     width: Dp? = null,
     title: String? = null,
     subtitle: String? = null,
+    /** How many lines [subtitle] may take: two where it says when (a date cut off says nothing). */
+    subtitleLines: Int = 1,
     /** Lets the artwork morph into the page this card opens. */
     sharedKey: String? = null,
     /** Holding the card, or a mouse's right-click (the "Watching together" row's choices, a library's menu). */
@@ -244,7 +246,7 @@ fun MediaCard(
             Text(shownTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         }
         if (shownSubtitle != null) {
-            Text(shownSubtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(shownSubtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = subtitleLines, overflow = TextOverflow.Ellipsis)
         }
     }
 }

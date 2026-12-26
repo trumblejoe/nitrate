@@ -205,7 +205,7 @@ class RowsViewModel(
                 val before = lastRows.orEmpty()
                 val fits = dev.nitrate.core.rows.ContinueAndNext.fits(before, combine)
                 val kept = if (!checked || !fits || check == null || stamps == null) emptyList() else {
-                    val keep = dev.nitrate.core.rows.RowChanges.keepable(before, check.changed)
+                    val keep = dev.nitrate.core.rows.RowChanges.keepable(before, check.changed, dev.nitrate.android.nowMs())
                     if (keep.isNotEmpty() && dev.nitrate.core.rows.ChangeArea.WATCH in check.changed)
                         dev.nitrate.core.diagnostics.withQueryOrigin(origin) { server.withFreshMarks(keep) } else keep
                 }
@@ -341,7 +341,7 @@ class RowsViewModel(
                     is RowSource.Playlist -> server.moreOfPlaylist(src.id)
                     else -> null
                 } ?: app?.more
-                items?.let { e.id to MediaRow(e.rowKey, e.title?.takeIf { it.isNotBlank() }?.let(Words::plain) ?: app?.title ?: defaultTitle(e), it, (e.display ?: app?.defaultDisplay ?: PageComposer.defaultDisplay(e.source)).normalized(), more, mixesNext = app?.mixesNext == true) }
+                items?.let { e.id to MediaRow(e.rowKey, e.title?.takeIf { it.isNotBlank() }?.let(Words::plain) ?: app?.title ?: defaultTitle(e), it, (e.display ?: app?.defaultDisplay ?: PageComposer.defaultDisplay(e.source)).normalized(), more, mixesNext = app?.mixesNext == true, comingUp = app?.comingUp == true) }
             }
         }.awaitAll().filterNotNull().toMap()
         if (token != null) (kept.keys + loaded.keys).forEach { id -> entries.firstOrNull { it.id == id }?.let { customStamps[id] = dev.nitrate.core.rows.RowChanges.stampOf(it.source, token) } }

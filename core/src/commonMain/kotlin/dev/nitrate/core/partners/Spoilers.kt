@@ -73,6 +73,7 @@ object Spoilers {
         locked: (MediaItem) -> Boolean,
     ): MediaItem {
         if (TogetherRow.isStart(item)) return item.copy(name = written(TogetherRow.START_NAME), overview = written(TogetherRow.START_ABOUT))
+        if (dev.nitrate.core.comingup.ComingUp.isCalendar(item)) return item.copy(name = written(dev.nitrate.core.comingup.ComingUp.CALENDAR_NAME), overview = written(dev.nitrate.core.comingup.ComingUp.CALENDAR_ABOUT))
         if (item.spoiler) return item
         val lock = locked(item)
         return when {

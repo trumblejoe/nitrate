@@ -523,33 +523,48 @@ class PlaylistPlaying(
     /**
      * Home's "Continue your playlists": each playlist sat in lately (its own record, most recent
      * first), what carries on from where it was left; finished ones drop out. Each card stands for its
-     * playlist ([MediaItem.playlistId]): playing it is a sitting of that playlist. Reads only the
-     * records and the playlists' kept contents.
+     * playlist ([MediaItem.playlistId]): playing it is a sitting of that playlist. One on its broadcast
+     * schedule says where the user is with it: due first, before the rest, and up to date last, with when the
+     * next one is ("Next: Tue 12 Oct"), so it never leaves Home between dates. Reads only the records and the
+     * playlists' kept contents.
      */
     suspend fun continueRow(max: Int = 12): MediaRow? {
         val since = nowMs() - PlaylistPlaces.ACTIVE_MS
         val (active, guides) = activeRecords(since)
-        val due = dueOnSchedules().map { (id, pace) -> pace.next!!.copy(playlistId = id, playlistCard = true) }
-        val items = due + active.mapNotNull { r ->
+        val (due, waiting) = onSchedules().partition { it.second.isDue }
+        val items = due.map(::scheduleCard) + active.mapNotNull { r ->
             val entries = runCatching { entries(r.playlistId, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return@mapNotNull null
             val place = entries.indexOfFirst { it.id == r.lastId }.takeIf { it >= 0 } ?: return@mapNotNull null
             // On a break: back on Home when it's over (the Playlists page keeps it meanwhile, with how long is left).
             if (rested(r, guides[r.playlistId], entries, place, since)) return@mapNotNull null
             // Opening the card opens the playlist at this entry; playing it is a sitting of it.
             PlaylistPlaces.continueFrom(entries, place)?.copy(playlistId = r.playlistId, playlistCard = true)
-        }
+        } + waiting.map(::scheduleCard)
         val shown = items.distinctBy { it.playlistId to it.id }.take(max)
-        return if (shown.isEmpty()) null else MediaRow(ROW_KEY, dev.nitrate.core.words.words("row_continue_playlists"), shown, RowDisplay())
+        return if (shown.isEmpty()) null else MediaRow(ROW_KEY, dev.nitrate.core.words.words("row_continue_playlists"), shown, RowDisplay(), keepUntilMs = (today() + 1) * DAY_MS - utcOffsetMs())
     }
 
+    /** A playlist's card on its broadcast schedule: its next title, due or not, saying which. */
+    private fun scheduleCard(on: Pair<String, BroadcastPace>): MediaItem =
+        on.second.next!!.copy(playlistId = on.first, playlistCard = true, onSchedule = on.second.cardNote)
+
+    /** The next title of each broadcast schedule the user follows and is up to date with, where its day is one of the [days] from today on, with that day: for the Coming up row. */
+    suspend fun comingSoon(days: Int): List<Pair<Long, MediaItem>> =
+        onSchedules().mapNotNull { on -> on.second.nextDay?.takeIf { !on.second.isDue && it < today() + days }?.let { it to scheduleCard(on) } }
+
     /** The playlists followed on their broadcast schedule with something due, the latest due first. */
-    private suspend fun dueOnSchedules(): List<Pair<String, BroadcastPace>> {
+    private suspend fun dueOnSchedules(): List<Pair<String, BroadcastPace>> = onSchedules().filter { it.second.isDue }
+
+    /** The playlists followed on their broadcast schedule that belong on Home: those with something due, the latest due first, then those with only days to come, the nearest first. */
+    private suspend fun onSchedules(): List<Pair<String, BroadcastPace>> {
         val today = today()
-        return loadRecords().filter { it.startYear != null }.mapNotNull { r ->
-            val schedule = schedule(r.playlistId)?.takeIf { s -> s.parts.any { it.day <= today } } ?: return@mapNotNull null
+        val all = loadRecords().filter { it.startYear != null }.mapNotNull { r ->
+            val schedule = schedule(r.playlistId) ?: return@mapNotNull null
             val entries = runCatching { entries(r.playlistId, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return@mapNotNull null
             BroadcastPace(schedule, entries, today).takeIf { it.onHome(r.lastAtMs.takeIf { _ -> r.lastId != null }?.let(::day)) }?.let { r.playlistId to it }
-        }.sortedByDescending { it.second.nextDay }
+        }
+        val (due, waiting) = all.partition { it.second.isDue }
+        return due.sortedByDescending { it.second.nextDay } + waiting.sortedBy { it.second.nextDay }
     }
 
     /**
@@ -639,6 +654,7 @@ class PlaylistPlaying(
         /** Stored in page layouts: never rename. */
         const val ROW_KEY = "home/continue_playlists"
         const val KEEP_MS = 60_000L
+        private const val DAY_MS = 86_400_000L
         /** How long what a playlist holds is trusted before it's read again (watch state comes fresh regardless). */
         const val STRUCTURE_MS = 6 * 60 * 60_000L
         /** How long it's trusted while the playlist itself hasn't changed: Jellyfin answers for one playlist by going through them all. */

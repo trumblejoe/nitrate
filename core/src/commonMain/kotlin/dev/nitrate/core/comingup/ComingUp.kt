@@ -134,14 +134,29 @@ object ComingUp {
     fun shownGroups(groups: List<WatchGroup>, shown: Set<String>): List<WatchGroup> =
         groups.mapNotNull { g -> g.titles.filter { it.id in shown }.takeIf { it.isNotEmpty() }?.let { g.copy(titleList = it) } }
 
-    /** Home's row: the next episodes still to come of the shows the user follows, one for each show and day; null with none. */
-    fun row(upcoming: List<UpcomingEpisode>, key: String, display: RowDisplay, limit: Int): MediaRow? =
-        upcoming.filter { it.followed && it.episode.isMissing }
+    /**
+     * Home's row, day by day: the next episodes still to come of the shows the user follows, one for each show
+     * and day, and the next title of each broadcast schedule they're up to date with ([rounds], with its day);
+     * null with none.
+     */
+    fun row(upcoming: List<UpcomingEpisode>, key: String, display: RowDisplay, limit: Int, rounds: List<Pair<Long, MediaItem>> = emptyList()): MediaRow? {
+        val airing = upcoming.filter { it.followed && it.episode.isMissing }
             .sortedWith(ORDER)
             .distinctBy { dayOf(it.episode) to (it.episode.seriesId ?: it.episode.id) }
-            .take(limit)
-            .takeIf { it.isNotEmpty() }
-            ?.let { list -> MediaRow(key, TITLE, list.map { it.episode }, display) }
+            .map { (dayOf(it.episode) ?: 0L) to it.episode }
+        return (airing + rounds).sortedBy { it.first }.take(limit).takeIf { it.isNotEmpty() }
+            ?.let { list -> MediaRow(key, TITLE, list.map { it.second }, display, comingUp = true) }
+    }
+
+    /** The last card of the row on the TV: opens the whole calendar. Not a server item (no art; the card shows its name, [CALENDAR_NAME], as the start card of Watching together does). */
+    val calendar = MediaItem("nitrate-coming-up-calendar", "", dev.nitrate.core.model.ItemKind.OTHER)
+    val CALENDAR_NAME = words("coming_calendar_name")
+    val CALENDAR_ABOUT = words("coming_calendar_about")
+
+    fun isCalendar(item: MediaItem) = item.id == calendar.id
+
+    /** [row] with [calendar] last, when it's what's coming up. */
+    fun withCalendar(row: MediaRow): MediaRow = if (!row.comingUp || row.items.isEmpty()) row else row.copy(items = row.items.filterNot(::isCalendar) + calendar)
 
     /** A show the user follows: a favourite, begun, or one of their watch groups' titles ([groupTitles]). */
     fun follows(show: MediaItem, groupTitles: Set<String>): Boolean =

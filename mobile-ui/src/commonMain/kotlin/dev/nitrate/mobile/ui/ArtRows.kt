@@ -155,7 +155,7 @@ fun FilmStripRow(row: MediaRow, actions: AppActions) {
                 if (line.isNotEmpty()) Text(line.joinToString("  ·  "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 LocalCardLine.current(item)?.let { Text(it.text(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    PillButton(playLabel(item), Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) })
+                    if (item.playsNow) PillButton(playLabel(item), Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) })
                     PillButton(stringResource(Res.string.art_rows_details), Icons.Default.Info, primary = false, onClick = { actions.open(item, "${row.key}-${item.id}") })
                 }
             }
@@ -223,7 +223,7 @@ private fun SingleBill(item: MediaItem, actions: AppActions, modifier: Modifier)
             InProgressLabel(item, Modifier.padding(bottom = 6.dp))
             Text(item.displayTitle.uppercase(), color = Color.White, fontSize = 24.sp, lineHeight = 26.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
             LocalCardLine.current(item)?.let { Text(it.text(), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2) }
-            PillButton(playLabel(item), Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) }, modifier = Modifier.padding(top = 10.dp))
+            if (item.playsNow) PillButton(playLabel(item), Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) }, modifier = Modifier.padding(top = 10.dp))
         }
     }
 }
@@ -285,11 +285,11 @@ fun CressidaCard(item: MediaItem, actions: AppActions, sharedKey: String, displa
             val facts = factsOf(item).take(3)
             if (facts.isNotEmpty()) Text(facts.joinToString(" · "), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
             if (compact) {
-                Box(Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(accent).pressable({ actions.playOrOpen(item) }), Alignment.Center) {
+                if (item.playsNow) Box(Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(accent).pressable({ actions.playOrOpen(item) }), Alignment.Center) {
                     androidx.compose.material3.Icon(Icons.Default.PlayArrow, playLabel(item), tint = contentOn(accent))
                 }
             } else {
-                PillButton(playLabel(item), Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) })
+                if (item.playsNow) PillButton(playLabel(item), Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) })
             }
         }
     }

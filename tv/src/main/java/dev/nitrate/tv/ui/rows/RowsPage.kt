@@ -277,7 +277,7 @@ fun RowsPage(
             onOpen = { item -> if (together == null || !inTogetherRow() || !together.select(item)) onOpen(item) },
             onPlay = { item ->
                 if (together != null && inTogetherRow() && together.select(item)) Unit
-                else if (item.isPlayable) onPlay(item) else onOpen(item)
+                else if (item.isPlayable && item.playsNow) onPlay(item) else onOpen(item)
             },
             onEditRow = { row ->
                 val card = focused

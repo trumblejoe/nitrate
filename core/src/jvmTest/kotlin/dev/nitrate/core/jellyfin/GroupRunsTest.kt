@@ -84,6 +84,20 @@ class GroupRunsTest {
         fun line(run: String) = TogetherRow.line(eps[0].copy(watchGroupId = run), info, standings)!!.partners.english()
         assertTrue(line("$g~$heroes").endsWith("Superheroes"), line("$g~$heroes"))
         assertTrue(line("$g~$marvel~broadcast").endsWith("Marvel (broadcast schedule)"), line("$g~$marvel~broadcast"))
+        // Its next Group Watch Session, on the card of the title it plays only.
+        val now = 1_800_000_000_000L // Friday 15 January 2027, 08:00 UTC.
+        val party = dev.nitrate.core.partners.WatchParty(g, now + 12 * 3_600_000L, now + 12 * 3_600_000L, runId = "$g~$marvel")
+        val meeting = info.copy(groups = info.groups.map { it.copy(party = party) })
+        fun said(run: String, p: dev.nitrate.core.partners.WatchParty = party) =
+            TogetherRow.line((if (run.endsWith(heroes)) eps[0] else eps[1]).copy(watchGroupId = run), meeting.copy(groups = meeting.groups.map { it.copy(party = p) }), standings, now)!!.short.english()
+        assertTrue(said("$g~$marvel").startsWith("Session tonight 8:00 PM · "), said("$g~$marvel"))
+        assertTrue("Session" !in said("$g~$heroes"))
+        fun at(hours: Int) = said("$g~$marvel", party.copy(startsAtMs = now + hours * 3_600_000L))
+        assertTrue(at(2).startsWith("Session today 10:00 AM · "))
+        assertTrue(at(36).startsWith("Session tomorrow 8:00 PM · "))
+        assertTrue(at(60).startsWith("Session Sunday 8:00 PM · "))
+        assertTrue("Session" !in at(7 * 24 + 12))
+        assertTrue("Session" !in said("$g~$marvel", party.copy(skipped = true)) && "Session" !in said("$g~$marvel", party.copy(iCantMake = true)))
         // Beside each other for the episode itself, each says its title.
         assertEquals(listOf("Will (Marvel)", "Will (Superheroes)"), Viewing.names(listOf(info.groups[0], info.groups[2])).map { it.english() })
         // One pill for all of them: the user's own schedule stands beside Individual; alone, the user's two ways.
