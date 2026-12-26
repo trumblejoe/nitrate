@@ -113,6 +113,8 @@ internal fun MorePanel(
     onOpenShow: (String) -> Unit = {},
     /** Where it belongs ("Go to show", "Go to season": the page's name and how to open it), first in the list. */
     places: List<Triple<String, String, () -> Unit>> = emptyList(),
+    /** Plays the title's trailer (null: it has none). */
+    onTrailer: (() -> Unit)? = null,
     /** The More button it opened from (its bounds in the window): the list opens beside it, else in the side panel. */
     anchor: androidx.compose.ui.geometry.Rect? = null,
     onDismiss: () -> Unit,
@@ -167,6 +169,7 @@ internal fun MorePanel(
                 if (openSettings != null && !easyMode && item.kind in dev.nitrate.core.details.DetailsStyle.KINDS) {
                     add(MoreChoice(dev.nitrate.core.details.MoreEntry.PAGE_LOOK, Icons.Filled.Settings, pageLookLabel, pageLookNow, { onDismiss(); openSettings(dev.nitrate.core.settings.SettingsPlace.DISPLAY_DETAILS) }))
                 }
+                onTrailer?.let { play -> add(MoreChoice(dev.nitrate.core.details.MoreEntry.TRAILER, TrailerIcon, stringResource(R.string.details_more_trailer), null, { onDismiss(); play() })) }
                 studio?.let { add(MoreChoice(dev.nitrate.core.details.MoreEntry.MORE_FROM_STUDIO, Icons.Filled.Search, stringResource(R.string.details_more_more_from, it), null, { onDismiss(); onBrowse(it, it, null) })) }
                 year?.let { add(MoreChoice(dev.nitrate.core.details.MoreEntry.MORE_FROM_YEAR, Icons.Filled.DateRange, stringResource(R.string.details_more_more_from, it.toString()), null, { onDismiss(); onBrowse(fromYear.orEmpty(), null, it) })) }
                 if (onManage != null) add(MoreChoice(dev.nitrate.core.details.MoreEntry.MANAGE, Icons.Filled.Settings, stringResource(R.string.details_more_manage), null, { onDismiss(); onManage(item.id) }))
@@ -219,6 +222,19 @@ internal fun MorePanel(
             val info by container.partners.collectAsState()
             dev.nitrate.tv.ui.partners.TogetherChoicesDialog(container, item, info, onPlay = onPlay, onOpenShow = { id, _ -> onOpenShow(id) }, onStart = {}, onCustomize = null, onDismiss = onDismiss)
         }
+    }
+}
+
+/** Plays [item]'s trailer: the server's own file, else the first one on the web; null when it has none. */
+@Composable
+internal fun trailerOf(item: MediaItem, state: DetailsState, onPlay: (MediaItem, Boolean) -> Unit): (() -> Unit)? {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val file = state.extras.firstOrNull { it.extraType == "Trailer" }
+    val web = item.remoteTrailers.firstOrNull()
+    return when {
+        file != null -> { { onPlay(file, true) } }
+        web != null -> { { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(web.url))) } } }
+        else -> null
     }
 }
 

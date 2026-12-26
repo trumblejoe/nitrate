@@ -1635,10 +1635,18 @@ class ScreenshotTest {
 
     /** A film's More, grouped under its headings (core `MoreMenu`): the poster and facts at its head, each group on its own panel. */
     @Test fun detailsMoreGrouped() {
+        val fake = FakeServer()
         shoot("phone-details-more-grouped", wholeScreen = true, act = {
+            // The trailer is one of More's choices, not a button beside Play.
+            check(compose.onAllNodesWithText("Trailer").fetchSemanticsNodes().isEmpty()) { "no Trailer button beside Play" }
             compose.onNodeWithContentDescription("More").performClick()
             compose.waitForIdle()
             settle(1_000)
+            compose.onAllNodesWithText("Trailer").onFirst().assertExists()
+        }, server = object : dev.nitrate.core.MediaServer by fake {
+            override suspend fun getItem(id: String) = fake.getItem(id).let {
+                if (id == "m1") it.copy(remoteTrailers = listOf(dev.nitrate.core.model.RemoteTrailer("https://example.com/trailer"))) else it
+            }
         }) { DetailsScreen(it, "m1", null) }
         listOf("SAVE AND SHARE", "LOOK AND SOUND", "FIND MORE").forEach { compose.onAllNodesWithText(it).onFirst().assertExists() }
     }
@@ -3873,6 +3881,30 @@ class ScreenshotTest {
 
     @Test fun manageDetails() = shoot("phone-manage-details") { ManageItemScreen(it, "m1") }
 
+    /** A show's Manage → Details: its status, the order its episodes are numbered in, and the metadata language and country of its own. */
+    @Test fun manageDetailsShow() = shoot("phone-manage-details-show", act = {
+        fun choose(line: String, choice: String) {
+            compose.onNodeWithText(line).performScrollTo().performClick()
+            settle(300)
+            compose.onNodeWithText(choice).performClick()
+            settle(300)
+        }
+        choose("Metadata language", "Japanese")
+        choose("Metadata country", "Japan")
+        choose("Status", "Ended")
+        choose("Episode order", "Absolute")
+        for (chosen in listOf("Japanese", "Japan", "Ended", "Absolute")) compose.onNodeWithText(chosen).assertExists()
+        // A new order replaces hand edits, so it asks once.
+        compose.onNodeWithText("Save changes").performClick()
+        settle(300)
+        compose.onNodeWithText("Change the episode order?").assertExists()
+        compose.onNodeWithText("Change").performClick()
+        settle(500)
+        compose.onNodeWithText("Save changes").performClick()
+        settle(300)
+        compose.onNodeWithText("Change the episode order?").assertDoesNotExist()
+    }) { ManageItemScreen(it, "series-1") }
+
     /** Manage → Details with the Nitrate Metadata DB plugin: values that are the database's marked with their source, others with the database's and Use. */
     @Test fun manageDetailsDatabase() = shoot("phone-manage-details-database", setup = { c -> (c.server as FakeServer).metadataDbMatched = true }, act = {
         compose.onAllNodesWithText("From Nitrate Metadata DB: Wikidata").onFirst().assertExists()
@@ -3882,6 +3914,14 @@ class ScreenshotTest {
         compose.waitForIdle()
         compose.onAllNodesWithText("From Nitrate Metadata DB: Wikipedia (en), written by an AI").onFirst().assertExists()
         compose.onAllNodesWithText("Nitrate Metadata DB has: 2023-10-20").onFirst().performScrollTo().assertExists()
+        // The original language is named, not coded, and chosen from the server's list.
+        compose.onNodeWithText("Nitrate Metadata DB has: Japanese").assertExists()
+        compose.onNodeWithText("Original language").performScrollTo().performClick()
+        settle(300)
+        compose.onNodeWithText("Japanese").performClick()
+        settle(300)
+        compose.onNodeWithText("Japanese").assertExists()
+        compose.onNodeWithText("Nitrate Metadata DB has: Japanese").assertDoesNotExist()
     }) { ManageItemScreen(it, "m1") }
 
     @Test fun serverAdmin() = shoot("phone-server-admin") { ServerAdminScreen(it) }

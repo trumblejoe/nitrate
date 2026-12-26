@@ -26,7 +26,12 @@ data class DatabaseValues(
         }
         val ours = values[field] ?: return null
         val theirs = field.value(meta)?.trim().orEmpty()
-        val same = if (field == DbField.OFFICIAL_RATING) theirs.equals(ours, ignoreCase = true) else theirs == ours.trim()
+        val same = when (field) {
+            DbField.OFFICIAL_RATING -> theirs.equals(ours, ignoreCase = true)
+            // "en" and "eng" are one language.
+            DbField.ORIGINAL_LANGUAGE -> dev.nitrate.core.playback.Languages.same(theirs, ours)
+            else -> theirs == ours.trim()
+        }
         return if (same) DbMark.Same(sources[field]) else DbMark.Differs(ours)
     }
 
@@ -49,6 +54,7 @@ data class DatabaseValues(
         return when (field) {
             DbField.NAME -> meta.copy(name = v)
             DbField.ORIGINAL_TITLE -> meta.copy(originalTitle = v)
+            DbField.ORIGINAL_LANGUAGE -> meta.copy(originalLanguage = v)
             DbField.TAGLINE -> meta.copy(tagline = v)
             DbField.OVERVIEW -> meta.copy(overview = v)
             DbField.YEAR -> meta.copy(productionYear = v.toIntOrNull())
@@ -72,7 +78,7 @@ data class DatabaseValues(
 
 /** The fields compared, by the plugin's names (Jellyfin's item JSON in camelCase). */
 enum class DbField(val wire: String, val isList: Boolean = false, val combined: Boolean = false) {
-    NAME("name"), ORIGINAL_TITLE("originalTitle"), TAGLINE("tagline"), OVERVIEW("overview"),
+    NAME("name"), ORIGINAL_TITLE("originalTitle"), ORIGINAL_LANGUAGE("originalLanguage"), TAGLINE("tagline"), OVERVIEW("overview"),
     YEAR("productionYear"), PREMIERE_DATE("premiereDate"), END_DATE("endDate"), OFFICIAL_RATING("officialRating"),
     SEASON("parentIndexNumber"), NUMBER("indexNumber"),
     AIRS_BEFORE_SEASON("airsBeforeSeason"), AIRS_BEFORE_EPISODE("airsBeforeEpisode"), AIRS_AFTER_SEASON("airsAfterSeason"),
@@ -83,6 +89,7 @@ enum class DbField(val wire: String, val isList: Boolean = false, val combined: 
     internal fun value(m: ItemMetadata): String? = when (this) {
         NAME -> m.name
         ORIGINAL_TITLE -> m.originalTitle
+        ORIGINAL_LANGUAGE -> m.originalLanguage
         TAGLINE -> m.tagline
         OVERVIEW -> m.overview
         YEAR -> m.productionYear?.toString()

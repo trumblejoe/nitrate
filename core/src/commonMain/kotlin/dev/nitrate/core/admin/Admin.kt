@@ -34,12 +34,20 @@ data class ItemMetadata(
     val id: String,
     val name: String = "",
     val originalTitle: String? = null,
+    /** The language the title was made in, as the server has it ("en"); an episode usually leaves it to its show. */
+    val originalLanguage: String? = null,
     val sortName: String? = null,
     val overview: String? = null,
     val tagline: String? = null,
     val productionYear: Int? = null,
     val premiereDate: String? = null,
     val endDate: String? = null,
+    /** A show's state ([SeriesState.wire]) and the order its files are numbered in ([EpisodeNumbering.wire]; null: as aired). */
+    val status: String? = null,
+    val displayOrder: String? = null,
+    /** The language and country this title's metadata is fetched in, instead of its library's (episodes follow their show). */
+    val metadataLanguage: String? = null,
+    val metadataCountry: String? = null,
     val officialRating: String? = null,
     val communityRating: Float? = null,
     val criticRating: Float? = null,

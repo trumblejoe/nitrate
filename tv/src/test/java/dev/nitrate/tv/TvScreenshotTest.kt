@@ -6974,8 +6974,13 @@ class TvScreenshotTest {
         press("up")
         settle(800)
         check(kotlin.math.abs(titleTop() - top) < 2f) { "back in the buttons the page should be at its top: ${titleTop()} vs $top" }
+        // The trailer is one of More's choices, not a button in the row.
+        check(compose.onAllNodesWithText("Trailer").fetchSemanticsNodes().isEmpty()) { "the row should have no Trailer button" }
+        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription("More")), useUnmergedTree = true).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(800)
+        compose.onAllNodesWithText("Trailer").onFirst().assertExists()
     }) { c ->
-        // The longest row: Continue part-way, From start, the time it ends, Trailer, the marks and More.
+        // The longest row: Continue part-way, From start, the time it ends, the marks and More (which has the trailer).
         val server = androidx.compose.runtime.remember {
             object : dev.nitrate.core.MediaServer by c.server {
                 override suspend fun getItem(id: String) = c.server.getItem(id).let {
@@ -7755,6 +7760,30 @@ class TvScreenshotTest {
     @Test fun manageItemDatabase() = shoot("tv-manage-item-database", setup = { c -> (c.server as FakeServer).metadataDbMatched = true }, act = {
         compose.onAllNodesWithText("From Nitrate Metadata DB: Wikidata").onFirst().assertExists()
         compose.onAllNodesWithText("Nitrate Metadata DB has: Nitrate").onFirst().assertExists()
+        compose.onNodeWithText("Nitrate Metadata DB has: Japanese").assertExists()
+    }) { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "m1") }
+
+    /** A show's Manage → Details: when it ended, its status and the order its episodes are numbered in. */
+    @Test fun manageItemShow() = shoot("tv-manage-item-show", act = {
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Episode order"))
+        compose.onNodeWithText("Aired").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(400)
+        compose.onNodeWithText("Absolute").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(400)
+        compose.onNodeWithText("Absolute").assertExists()
+        compose.onAllNodesWithText("Critics").onFirst().assertExists()
+        // A new order replaces hand edits, so it asks.
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Save changes"))
+        compose.onNodeWithText("Save changes").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(500)
+        compose.onNodeWithText("Change the episode order?").assertExists()
+    }) { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "series-1") }
+
+    /** Manage → Details → Original language: the server's languages to choose from. */
+    @Test fun manageItemLanguage() = shoot("tv-manage-item-language", act = {
+        compose.onNodeWithText("Not set").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(400)
+        compose.onNodeWithText("Japanese").assertExists()
     }) { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "m1") }
 
     @Test fun serverAdmin() = shoot("tv-server-admin") { c -> dev.nitrate.tv.ui.admin.ServerAdminScreen(c.server) }

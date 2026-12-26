@@ -292,16 +292,17 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                 else QuietLink(stringResource(Res.string.details_screen_plot_hidden), NitrateIcons.Hidden) { revealed = true }
             }
         }
-        // Everything to do beside Play, in the fixed order (docs/design.md): Trailer, Watched or the group's mark,
+        // Everything to do beside Play, in the fixed order (docs/design.md): Watched or the group's mark,
         // Favourite, Download, Play on, then More.
         val otherButtons: @Composable () -> Unit = {
             // What everyone knows by its mark is a round icon (its name spoken), on every look (docs/design.md).
             val music = item.kind == ItemKind.MUSIC_ALBUM || item.kind == ItemKind.MUSIC_ARTIST
             val trailer = state.extras.firstOrNull { it.extraType == "Trailer" }
             val uri = androidx.compose.ui.platform.LocalUriHandler.current
-            if (trailer != null || item.remoteTrailers.isNotEmpty()) RoundAction(Icons.Default.PlayArrow, stringResource(Res.string.details_screen_trailer), onClick = {
-                if (trailer != null) actions.play(trailer, true) else runCatching { uri.openUri(item.remoteTrailers.first().url) }
-            })
+            // The trailer (the server's own file, else the first on the web), under More.
+            val onTrailer: (() -> Unit)? = if (trailer == null && item.remoteTrailers.isEmpty()) null else {
+                { if (trailer != null) actions.play(trailer, true) else runCatching { uri.openUri(item.remoteTrailers.first().url) } }
+            }
             // Individual: the check (the user's own Watched); Group: the people mark (the group's), never both.
             if (!music && LocalViewing.current?.groupId == null) RoundAction(Icons.Default.Check, stringResource(Res.string.details_screen_watched), onClick = vm::togglePlayed, active = item.user.played, iconOnly = true)
             if (!music) GroupMarkAction(actions, item, marker)
@@ -316,7 +317,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             RoundAction(Icons.Default.MoreVert, stringResource(Res.string.details_screen_more), iconOnly = true, onClick = { more = true })
             // Manage: admins, and metadata editors for titles in their libraries (the Companion says).
             val canManage by produceState(account?.isAdmin == true, item.id, account) { value = actions.container.canManageMetadata(item.id) }
-            if (more) DetailsMoreSheet(actions, item, canManage = canManage, music = music, places = placesOf(actions, item, season, state.seasons), playTarget = playTarget) { more = false }
+            if (more) DetailsMoreSheet(actions, item, canManage = canManage, music = music, places = placesOf(actions, item, season, state.seasons), playTarget = playTarget, onTrailer = onTrailer) { more = false }
         }
         // A page in a look: the words, Play and everything to do in the look's arrangement.
         val lookHeader: @Composable (dev.nitrate.core.details.DetailsStyle, Boolean) -> Unit = { style, wide ->
@@ -1091,7 +1092,7 @@ private fun placesOf(actions: AppActions, item: MediaItem, season: MediaItem?, s
 
 /** Everything the action row leaves out: how it plays, moments, chat, lists, more like it, managing. */
 @Composable
-internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Boolean, music: Boolean, places: List<Triple<String, String, () -> Unit>> = emptyList(), playTarget: MediaItem? = null, onDismiss: () -> Unit) {
+internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Boolean, music: Boolean, places: List<Triple<String, String, () -> Unit>> = emptyList(), playTarget: MediaItem? = null, onTrailer: (() -> Unit)? = null, onDismiss: () -> Unit) {
     var open by remember { mutableStateOf<String?>(null) }
     val container = actions.container
     val video = item.isPlayable && !music
@@ -1128,6 +1129,7 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
             if (together) add(dev.nitrate.core.details.MoreEntry.WATCH_GROUP to SheetChoice(NitrateIcons.Group, stringResource(Res.string.details_screen_watch_group)) { open = "together" })
             if (item.isPlayable || item.kind == ItemKind.SERIES || item.kind == ItemKind.MUSIC_ALBUM) add(dev.nitrate.core.details.MoreEntry.ADD_TO_LIST to SheetChoice(Icons.Default.Add, stringResource(Res.string.details_screen_add_to_list)) { open = "add" })
             if (themeOn) add(dev.nitrate.core.details.MoreEntry.TITLE_THEME to SheetChoice(Icons.Default.Star, stringResource(Res.string.details_screen_title_theme), themeChoiceLabel) { open = "ttheme" })
+            onTrailer?.let { play -> add(dev.nitrate.core.details.MoreEntry.TRAILER to SheetChoice(Icons.Default.PlayArrow, stringResource(Res.string.details_screen_trailer)) { onDismiss(); play() }) }
             studio?.let { add(dev.nitrate.core.details.MoreEntry.MORE_FROM_STUDIO to SheetChoice(Icons.Default.Search, stringResource(Res.string.details_screen_more_from, it)) { onDismiss(); actions.nav.navigate(PersonRoute("", it, studio = it)) }) }
             year?.let { val fromYear = stringResource(Res.string.details_screen_from_year, it); add(dev.nitrate.core.details.MoreEntry.MORE_FROM_YEAR to SheetChoice(Icons.Default.DateRange, stringResource(Res.string.details_screen_more_from, it)) { onDismiss(); actions.nav.navigate(PersonRoute("", fromYear, year = it)) }) }
             if (canManage) add(dev.nitrate.core.details.MoreEntry.MANAGE to SheetChoice(Icons.Default.Settings, stringResource(Res.string.details_screen_manage)) { onDismiss(); actions.nav.navigate(ManageItemRoute(item.id)) })

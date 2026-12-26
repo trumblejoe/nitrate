@@ -821,7 +821,7 @@
     <string name="details_header_add_to">Add to…</string>
     <string name="details_header_resume_from">Resume from %1$s</string>
     <string name="details_header_from_start">From start</string>
-    <string name="details_header_trailer">Trailer</string>
+    <string name="details_more_trailer">Trailer</string>
     <string name="details_header_watched">Watched</string>
     <string name="details_header_mark_watched">Mark watched</string>
     <string name="details_header_more">More</string>

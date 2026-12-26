@@ -40,7 +40,7 @@ A page has one order, top to bottom, and the same order on every app:
 5. **Everything to do, together** under the words (`ButtonBar`): never buttons scattered between the
    paragraphs, and no slab or panel behind them: the buttons stand on their own.
 
-Always in this order: Resume or Play, From start, Trailer, Watched (or the group's mark), Favourite, More;
+Always in this order: Resume or Play, From start, Watched (or the group's mark), Favourite, More;
 then, a little apart, what Play starts with (Audio, Subtitles, Version, Chat) and a show's finish time.
 These take a line of their own under the buttons, starting where the words above do: beside the buttons they
 ran out over the artwork. (Steady keeps them beside while they fit: its ground there is the page's own.)
@@ -81,8 +81,8 @@ between groups, never the same gap everywhere.
   (`ButtonGlass`), never see-through, so it reads over any artwork.
 - Round, icon-only buttons only for what everyone knows by its mark: More, Watched, Favourite, Download,
   From start, Shuffle, Play on (the TV mark) and an episode's previous and next (the arrows, a
-  pair after its title so the title keeps the left edge; one each side where the page is centred), on every look, Classic too (lit when on). Their names are still spoken, and whether they're on. Trailer
-  and Play in order keep their names.
+  pair after its title so the title keeps the left edge; one each side where the page is centred), on every look, Classic too (lit when on). Their names are still spoken, and whether they're on. Play
+  in order keeps its name. A trailer is under More, never a button of its own.
 - What the bright button starts says what it needs beside its name: the time left, or for a show when what it
   starts would end ("Play S2:E4 · Ends 8:32 PM"), never a line of its own under the buttons.
 - A choice (Audio, Subtitles, Version, Chat) opens its choices beside itself (`AnchoredPanel`), not in a

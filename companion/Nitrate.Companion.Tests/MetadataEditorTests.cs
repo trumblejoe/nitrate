@@ -237,15 +237,32 @@ public sealed class MetadataEditorTests : IDisposable
     {
         var movie = new Movie { Name = "A", Tagline = "Old" };
         var changes = MetadataFields.Apply(movie, Json("""
-            {"Taglines":["New","Second"],"PremiereDate":"1995-12-15T00:00:00.0000000Z","CommunityRating":7.9,"OfficialRating":"","AirsBeforeSeasonNumber":2,"IndexNumber":null}
+            {"Taglines":["New","Second"],"OriginalLanguage":"ja","PremiereDate":"1995-12-15T00:00:00.0000000Z","CommunityRating":7.9,"OfficialRating":"","AirsBeforeSeasonNumber":2,"IndexNumber":null}
             """), []);
         Assert.Equal("New", movie.Tagline);
+        Assert.Equal("ja", movie.OriginalLanguage);
         Assert.Equal(new DateTime(1995, 12, 15, 0, 0, 0, DateTimeKind.Utc), movie.PremiereDate);
         Assert.Equal(7.9f, movie.CommunityRating);
         Assert.Null(movie.OfficialRating);
         // Not an episode: the "airs before" numbers don't apply; an unchanged null isn't a change.
-        Assert.Equal(new[] { "Taglines", "PremiereDate", "CommunityRating" }, changes.Changed);
+        Assert.Equal(new[] { "OriginalLanguage", "Taglines", "PremiereDate", "CommunityRating" }, changes.Changed);
         Assert.Equal("Old", changes.Old["Taglines"]![0]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void AShowsStateAndOrderAreItsOwn()
+    {
+        const string Edit = """{"Status":"Ended","DisplayOrder":"absolute","PreferredMetadataLanguage":"ja","PreferredMetadataCountryCode":"JP"}""";
+        var show = new MediaBrowser.Controller.Entities.TV.Series { Name = "A", Status = SeriesStatus.Continuing };
+        var changes = MetadataFields.Apply(show, Json(Edit), []);
+        Assert.Equal((SeriesStatus.Ended, "absolute", "ja", "JP"), (show.Status, show.DisplayOrder, show.PreferredMetadataLanguage, show.PreferredMetadataCountryCode));
+        Assert.Equal("Continuing", changes.Old["Status"]!.GetValue<string>());
+        // Undo, and a name Jellyfin doesn't have.
+        MetadataFields.Apply(show, Json("""{"Status":null,"DisplayOrder":null}"""), []);
+        Assert.Null(show.Status);
+        Assert.Null(show.DisplayOrder);
+        Assert.Throws<FormatException>(() => { MetadataFields.Apply(show, Json("""{"Status":"Paused"}"""), []); });
+        Assert.Equal(["PreferredMetadataLanguage", "PreferredMetadataCountryCode"], MetadataFields.Apply(new Movie { Name = "B" }, Json(Edit), []).Changed);
     }
 
     [Fact]

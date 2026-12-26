@@ -117,6 +117,7 @@ public sealed class UnwantedTracks : IDisposable
     private readonly ILibraryManager _library;
     private readonly IMediaSourceManager _sources;
     private readonly IServerConfigurationManager _config;
+    private readonly OriginalLanguages _originals;
     private readonly TrackLists _lists;
     private readonly Nitrate.Companion.Tracks.TrackFactsStore _facts;
     private readonly TrackFixer _fixer;
@@ -128,11 +129,12 @@ public sealed class UnwantedTracks : IDisposable
     private DryRun? _run;
 
     /// <summary>Initializes a new instance of the <see cref="UnwantedTracks"/> class.</summary>
-    public UnwantedTracks(ILibraryManager library, IMediaSourceManager sources, IServerConfigurationManager config, TrackLists lists, Nitrate.Companion.Tracks.TrackFactsStore facts, TrackFixer fixer, CompanionDb db, TimeProvider time, ILogger<UnwantedTracks> log)
+    public UnwantedTracks(ILibraryManager library, IMediaSourceManager sources, IServerConfigurationManager config, OriginalLanguages originals, TrackLists lists, Nitrate.Companion.Tracks.TrackFactsStore facts, TrackFixer fixer, CompanionDb db, TimeProvider time, ILogger<UnwantedTracks> log)
     {
         _library = library;
         _sources = sources;
         _config = config;
+        _originals = originals;
         _lists = lists;
         _facts = facts;
         _fixer = fixer;
@@ -201,7 +203,7 @@ public sealed class UnwantedTracks : IDisposable
     }
 
     /// <summary>What the rules would do to each file of a film, an episode or a whole season.</summary>
-    public IReadOnlyList<FilePlan> Preview(User user, Guid itemId)
+    public async Task<IReadOnlyList<FilePlan>> PreviewAsync(User user, Guid itemId)
     {
         var item = _library.GetItemById(itemId);
         if (item is not (Video or Season) || !item.IsVisibleStandalone(user))
@@ -211,7 +213,14 @@ public sealed class UnwantedTracks : IDisposable
 
         var rules = Asked();
         var parts = item is Video video ? [video] : Titles(user, itemId, null).OrderBy(v => v.IndexNumber).ToList();
-        return parts.SelectMany(Versions).DistinctBy(v => v.Path).Select(v => Look(rules, v)).ToList();
+        var asked = new HashSet<Guid>();
+        var plans = new List<FilePlan>();
+        foreach (var version in parts.SelectMany(Versions).DistinctBy(v => v.Path))
+        {
+            plans.Add(await LookAskingAsync(rules, version, asked, CancellationToken.None).ConfigureAwait(false));
+        }
+
+        return plans;
     }
 
     /// <summary>Starts looking at the [newest] films and episodes of [parentId], a library, a show, a season or one film (null: all of it), one file at a time in the background.</summary>
@@ -241,7 +250,7 @@ public sealed class UnwantedTracks : IDisposable
             _going = new CancellationTokenSource();
             _run = new DryRun(true, false, parentId, newest, rules, Always, _time.GetUtcNow().ToUnixTimeMilliseconds(), 0, 0, new DryRunCounts(), []);
             var token = _going.Token;
-            _ = Task.Run(() => Go(user, parentId, newest, rules, token), CancellationToken.None);
+            _ = Task.Run(() => GoAsync(user, parentId, newest, rules, token), CancellationToken.None);
             return _run;
         }
     }
@@ -269,7 +278,7 @@ public sealed class UnwantedTracks : IDisposable
         return rules;
     }
 
-    private void Go(User user, Guid parentId, int? newest, TrackRules rules, CancellationToken stop)
+    private async Task GoAsync(User user, Guid parentId, int? newest, TrackRules rules, CancellationToken stop)
     {
         var files = new List<FilePlan>();
         var counts = new DryRunCounts();
@@ -278,12 +287,13 @@ public sealed class UnwantedTracks : IDisposable
         {
             var titles = _library.GetItemById(parentId) is Video one ? [one] : Titles(user, parentId, newest);
             var seen = new HashSet<string>(StringComparer.Ordinal);
+            var asked = new HashSet<Guid>();
             for (var i = 0; i < titles.Count; i++)
             {
                 stop.ThrowIfCancellationRequested();
                 foreach (var version in Versions(titles[i]).Where(v => seen.Add(v.Path ?? v.Id.ToString("N"))))
                 {
-                    var plan = Look(rules, version);
+                    var plan = await LookAskingAsync(rules, version, asked, stop).ConfigureAwait(false);
                     counts = counts.With(plan);
                     if (plan.State != "nothing")
                     {
@@ -373,6 +383,15 @@ public sealed class UnwantedTracks : IDisposable
 
     private static UnwantedException NoServerLanguage() => new(Said.It("unwanted_no_server_language", "The server's preferred metadata language is not set. Set it in Jellyfin's Dashboard first."));
 
+    /// <summary>As <see cref="Look"/>, asking the metadata providers (once a title: [asked]) when only its original language is missing.</summary>
+    private async Task<FilePlan> LookAskingAsync(TrackRules rules, Video video, HashSet<Guid> asked, CancellationToken stop)
+    {
+        var plan = Look(rules, video);
+        return plan.Note?.Code == TrackPlanner.OriginalUnknown && asked.Add(OriginalLanguages.Title(video).Id) && await _originals.AskAsync(video, stop).ConfigureAwait(false)
+            ? Look(rules, video)
+            : plan;
+    }
+
     private FilePlan Look(TrackRules rules, Video video, bool afresh = false)
     {
         var episode = video as Episode;
@@ -393,8 +412,7 @@ public sealed class UnwantedTracks : IDisposable
             }
 
             var (length, written) = (file.Length, file.LastWriteTimeUtc.Ticks);
-            var original = string.IsNullOrWhiteSpace(video.OriginalLanguage) ? episode?.Series?.OriginalLanguage : video.OriginalLanguage;
-            var plan = TrackPlanner.Plan(rules, Always.Count == 0 ? [] : [.. Always, video.GetPreferredMetadataLanguage()], original, WithContents(video, Tracks(video, path, afresh)));
+            var plan = TrackPlanner.Plan(rules, Always.Count == 0 ? [] : [.. Always, video.GetPreferredMetadataLanguage()], _originals.Of(video), WithContents(video, Tracks(video, path, afresh)));
             if (plan.Unsure == null && plan.Tracks.Any(t => t.Remove) && (!TrackLists.Reads(path) || file.LinkTarget != null))
             {
                 return Say("unsure", Said.It("unwanted_only_mkv", "Tracks can only be removed from MKV files."), length, plan.Tracks.Select(v => v.Remove ? v with { Remove = false, Why = "unsure" } : v).ToList(), written);
