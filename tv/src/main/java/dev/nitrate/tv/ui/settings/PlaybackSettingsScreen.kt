@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.settings
 
+import androidx.compose.ui.graphics.Color
+import dev.nitrate.tv.ui.theme.errorText
 import dev.nitrate.android.words.text
 import dev.nitrate.core.words.code
 import dev.nitrate.core.words.isBlank
@@ -666,7 +668,7 @@ private fun CapabilityRow(
                 Text(
                     if (cap.allowed) dev.nitrate.core.playback.Decoders.playsHere(cap.id).text() else dev.nitrate.core.playback.Decoders.serverConverts(cap.id).text(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (cap.allowed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                    color = if (cap.allowed) Color.Unspecified else errorText(),
                 )
             }
         },

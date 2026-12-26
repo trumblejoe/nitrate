@@ -165,7 +165,7 @@ class SpaceAndComingUpTest {
         val lines = rules.lines(audio = true)
         assertEquals(listOf("English", "Original language"), lines.filter { it.fixed }.map { it.name.english() })
         assertEquals(listOf("eng", "tha"), lines.filter { it.ticked && it.key != "original" }.map { it.key })
-        assertEquals("English, Original language, tha", rules.said(audio = true).english())
+        assertEquals("English, Original language, Thai", rules.said(audio = true).english())
         assertEquals("English, Original language", rules.said(audio = false).english())
         // One unticked stays in the open list; all languages leaves only what can still change.
         val without = rules.toggle(true, "tha")

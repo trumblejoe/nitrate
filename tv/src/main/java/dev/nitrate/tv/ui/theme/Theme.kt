@@ -222,6 +222,14 @@ fun accentText(): Color =
     else MaterialTheme.colorScheme.primary
 
 /**
+ * Red for words inside something focusable (a track that goes, a failed task): the theme's on the dark
+ * page, a dark red once the item is focused and turns bright (the page's pale red vanished on it).
+ */
+@Composable
+fun errorText(): Color =
+    if (androidx.tv.material3.LocalContentColor.current.luminance() < 0.4f) Color(0xFFB3261E) else MaterialTheme.colorScheme.error
+
+/**
  * A shade or fade over artwork (the menu over the page, a caption's shade), in the theme's dark ground
  * rather than plain black: show-views `OnArt`. Words over it stay white.
  */

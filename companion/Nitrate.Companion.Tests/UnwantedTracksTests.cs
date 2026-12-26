@@ -248,7 +248,24 @@ public class UnwantedTracksTests
         FileTrack[] file = [Audio(1, "eng"), Subs(2, "eng"), Subs(3, "eng", sdh: true)];
         Assert.Empty(Removed(Plan(rules, "en", [.. WithContents(file, Read(2, 40), Read(3, 1200, 0.2))])));
         Assert.Empty(Removed(Plan(rules, "en", file)));
-        Assert.Equal("only_subtitles", Why(Plan(rules, "en", file), 3));
+        Assert.Equal("plain_unread", Why(Plan(rules, "en", file), 3));
+    }
+
+    [Fact]
+    public void EnglishLeftOutOfAFileThatWritesTheOthersIsEnglish()
+    {
+        MkvTrack Track(int ordinal, int type, string? language) => new(ordinal, type, language, true, false);
+        Assert.True(UnwantedTracks.EnglishLeftOut([Track(0, 1, "und"), Track(1, 2, null), Track(2, 17, "ita"), Track(3, 17, null)]));
+        // English written on some: leaving it out of others means nothing. None written: neither does that.
+        Assert.False(UnwantedTracks.EnglishLeftOut([Track(0, 1, "und"), Track(1, 2, "en"), Track(2, 17, "ita"), Track(3, 17, null)]));
+        Assert.False(UnwantedTracks.EnglishLeftOut([Track(0, 1, null), Track(1, 2, null), Track(2, 17, null)]));
+
+        var rules = English with { KeepSdh = false };
+        FileTrack[] file = [Audio(1, "ita"), Subs(2, "eng") with { Full = true, Assumed = true }, Subs(3, "eng", "SDH") with { Assumed = true }];
+        Assert.Equal("plain_untagged", Why(Plan(rules, "it", file), 3));
+        Assert.Equal([3], Removed(Plan(rules, "it", [.. file.Select(t => t with { Implied = t.Assumed })])));
+        // One of a few lines only is still nothing to use instead.
+        Assert.Equal("only_subtitles", Why(Plan(rules, "it", [.. file.Select(t => t with { Implied = t.Assumed, Full = false })]), 3));
     }
 
     [Fact]

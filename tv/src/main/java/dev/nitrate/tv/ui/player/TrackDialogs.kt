@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.tv.ui.theme.errorText
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -62,7 +63,7 @@ fun TrackDialog(
                         ListItem(
                             selected = false,
                             onClick = { if (sure) { confirming = null; onRemove(choice) } else confirming = choice.index },
-                            headlineContent = { Text(if (sure) stringResource(R.string.track_remove_confirm) else stringResource(R.string.track_remove), color = MaterialTheme.colorScheme.error) },
+                            headlineContent = { Text(if (sure) stringResource(R.string.track_remove_confirm) else stringResource(R.string.track_remove), color = errorText()) },
                             supportingContent = { Text(stringResource(R.string.track_remove_note)) },
                         )
                     }

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.tv.ui.theme.errorText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -389,7 +390,7 @@ private fun FileTracks(f: FilePlan) {
     f.tracks.forEach { t ->
         ListItem(
             selected = false, onClick = {}, headlineContent = { Text(t.track.label.text()) },
-            supportingContent = { Text(t.said.text(), color = if (t.remove) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
+            supportingContent = { Text(t.said.text(), color = if (t.remove) errorText() else Color.Unspecified) },
         )
     }
 }

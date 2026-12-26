@@ -927,8 +927,8 @@ class FakeServer : MediaServer {
             track(1, true, "jpn", "truehd", "original"),
             track(2, true, "eng", "eac3", "server"),
             track(3, true, "fra", "ac3", "other_language", remove = true, bytes = 480_000_000),
-            track(4, false, "eng", "S_HDMV/PGS", "server", sdh = true),
-            track(5, false, "deu", "hdmv_pgs_subtitle", "other_language", remove = true),
+            track(4, false, "eng", "S_HDMV/PGS", "server", name = "English (SDH)", sdh = true),
+            track(5, false, "ces", "hdmv_pgs_subtitle", "other_language", remove = true),
         )
         return listOf(
             dev.nitrate.core.admin.FilePlan("m2", "Silver Screen", 2019, state = "change", bytes = 71_000_000_000, tracks = tracks, freedBytes = 480_000_000, removed = 2),

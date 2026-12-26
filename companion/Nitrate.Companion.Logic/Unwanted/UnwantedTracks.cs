@@ -452,13 +452,22 @@ public sealed class UnwantedTracks : IDisposable
         }
 
         // The server's reading only adds sizes, and only from a track that is plainly the same one.
-        return (afresh ? MkvTags.Read(path) : _lists.Of(video.Id, path)).Where(t => t.Type is 2 or 17).Select(t =>
+        var listed = afresh ? MkvTags.Read(path) : _lists.Of(video.Id, path);
+        var implied = EnglishLeftOut(listed);
+        return listed.Where(t => t.Type is 2 or 17).Select(t =>
         {
             var stream = streams.FirstOrDefault(s => s.Index == t.Ordinal);
             // Matroska: a track with no language written is English.
             var track = t with { Language = t.Language ?? "eng" };
             var same = stream != null && TrackFixer.SameTrack(stream, track);
-            return new FileTrack(t.Ordinal, t.Type == 2, track.Language, t.Name, (same ? stream!.Codec : null) ?? t.Codec, t.Forced, t.HearingImpaired, t.Commentary, t.Described, t.Original, same ? Size(stream) : null, Assumed: t.Language == null);
+            return new FileTrack(t.Ordinal, t.Type == 2, track.Language, t.Name, (same ? stream!.Codec : null) ?? t.Codec, t.Forced, t.HearingImpaired, t.Commentary, t.Described, t.Original, same ? Size(stream) : null, Assumed: t.Language == null, Implied: t.Language == null && implied);
         }).ToList();
     }
+
+    /// <summary>
+    /// Whether an MKV's unwritten languages are English on purpose: it writes a language for some of its
+    /// [tracks] (even "und", not known) and never writes English, the one the format lets a maker leave out.
+    /// </summary>
+    public static bool EnglishLeftOut(IReadOnlyList<MkvTrack> tracks) =>
+        tracks.Any(t => !string.IsNullOrWhiteSpace(t.Language)) && !tracks.Any(t => TrackPlanner.Language(t.Language) == "eng");
 }
