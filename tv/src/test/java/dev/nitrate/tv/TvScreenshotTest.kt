@@ -6080,6 +6080,39 @@ class TvScreenshotTest {
         }
     }
 
+    /** A long line of who's where wraps in the Steady caption, everyone in it, and the title stays where a short one has it. */
+    @Test fun togetherRowSteadyEveryone() {
+        val people = listOf("Alexandra", "Bartholomew", "Christopher")
+        val group = dev.nitrate.core.partners.WatchGroup("g1", "series-1", "The Night Reel", people.map { dev.nitrate.core.writing.UserRef("u-$it", it) }, 0,
+            dev.nitrate.core.partners.GroupSchedule(dev.nitrate.core.partners.GroupSchedule.WEEKLY, day = 4, hour = 19), lockedFromId = "s1e1", opensAtMs = System.currentTimeMillis() + 300 * 86_400_000L, opensDay = 4)
+        val overview = "The booth has been dark for a year. ".repeat(8)
+        val eps = (1..3).map { dev.nitrate.core.model.MediaItem("s1e$it", "Episode $it", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = it, overview = overview) }
+        val keep = dev.nitrate.core.partners.KeepUp.of("series-1", eps, people.map { dev.nitrate.core.partners.PartnerProgress("g1", "u-$it", it, emptySet(), null, null) }).copy(own = mapOf("g1" to emptySet()))
+        val row = dev.nitrate.core.rows.MediaRow(dev.nitrate.core.partners.TogetherRow.KEY, dev.nitrate.core.partners.TogetherRow.TITLE,
+            listOf(eps[0].copy(watchGroupId = "g1"), dev.nitrate.core.partners.TogetherRow.start), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE))
+        shoot("tv-together-steady-everyone", { c -> c.displaySettings.savePrefs("user-1", steadyHome) }, act = {
+            waitFor { shows("Bartholomew") }; press("down"); settle(1_000)
+            val line = compose.onAllNodesWithText("Bartholomew", substring = true).onFirst().fetchSemanticsNode()
+            val laid = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            line.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(laid)
+            check(laid.single().lineCount == 2 && !laid.single().hasVisualOverflow) { "everyone on two lines: ${laid.single().lineCount}" }
+            val top = topOf("The Night Reel")
+            press("right"); settle(1_000)
+            val other = topOf("Watch with someone")
+            press("left"); settle(1_000)
+            check(kotlin.math.abs(top - other) < 1f) { "the title stays put: $top, $other" }
+        }) { c ->
+            androidx.compose.runtime.CompositionLocalProvider(
+                dev.nitrate.tv.ui.components.LocalPartnersInfo provides dev.nitrate.core.partners.PartnersInfo(listOf(group), emptyList(), emptyList()),
+                dev.nitrate.tv.ui.components.LocalGroupStandings provides mapOf("series-1" to keep),
+            ) {
+                dev.nitrate.tv.ui.partners.TogetherHost(c, true, onPlay = {}, onOpenShow = { _, _ -> }) {
+                    dev.nitrate.tv.ui.rows.RowsPage(listOf(row), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, startOnRows = true)
+                }
+            }
+        }
+    }
+
     /** Will's group is watching now: its card comes first in Watching together, says so, and OK asks before anything plays. */
     @Test fun togetherRowLive() {
         fun ep(n: Int, group: String?) = dev.nitrate.core.model.MediaItem("s1e$n", "Episode $n", dev.nitrate.core.model.ItemKind.EPISODE,
