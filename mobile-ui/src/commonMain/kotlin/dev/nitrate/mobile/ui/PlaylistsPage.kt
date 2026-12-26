@@ -90,9 +90,10 @@ import org.jetbrains.compose.resources.stringResource
 private fun playlistStacks(actions: AppActions, libraryId: String, state: GridState, view: PlaylistLibraryView): List<PlaylistStack> {
     var contents by retained<Map<String, List<MediaItem>>>("playlist-contents/$libraryId") { emptyMap() }
     val ids = remember(state.items) { state.items.map { it.id } }
+    val versions = remember(state.items) { state.items.mapNotNull { p -> p.version?.let { p.id to it } }.toMap() }
     // Whatever the sort, the same playlists: not read again for a new order.
-    LaunchedEffect(ids.toSet(), state.complete) {
-        if (state.complete && ids.isNotEmpty()) actions.container.playlists.contentsOf(ids).collect { contents = it }
+    LaunchedEffect(ids.toSet(), versions, state.complete) {
+        if (state.complete && ids.isNotEmpty()) actions.container.playlists.contentsOf(ids, versions).collect { contents = it }
     }
     return remember(state.items, contents, view.stacks) {
         PlaylistStacks.of(state.items, contents, together = view.stacks)
@@ -155,7 +156,7 @@ private fun AppActions.carryOn(version: PlaylistVersion) {
  */
 @Composable
 internal fun PlaylistsPage(actions: AppActions, library: MediaItem, options: Boolean, onOptions: (Boolean) -> Unit) {
-    val vm = viewModel(key = "grid-${library.id}") { LibraryGridViewModel(actions.server, library, LibrarySort.NAME, includeTags = true) }
+    val vm = viewModel(key = "grid-${library.id}") { LibraryGridViewModel(actions.server, library, LibrarySort.NAME, includeTags = true, kept = actions.container.dataCache) }
     val state by vm.state.collectAsStateWithLifecycle()
     // Stacking needs every playlist, not just the first page (again after a new sort).
     LaunchedEffect(state.sort) { vm.loadAll() }
@@ -317,7 +318,7 @@ private fun PlaylistsOptions(actions: AppActions, libraryId: String, view: Playl
 @Composable
 fun PlaylistVersionsScreen(actions: AppActions, libraryId: String, playlistId: String) {
     val library = remember(libraryId) { MediaItem(libraryId, "", dev.nitrate.core.model.ItemKind.LIBRARY, collection = dev.nitrate.core.model.CollectionKind.PLAYLISTS) }
-    val vm = viewModel(key = "grid-$libraryId") { LibraryGridViewModel(actions.server, library, LibrarySort.NAME, includeTags = true) }
+    val vm = viewModel(key = "grid-$libraryId") { LibraryGridViewModel(actions.server, library, LibrarySort.NAME, includeTags = true, kept = actions.container.dataCache) }
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.loadAll() }
     val view = playlistsView(actions, libraryId)
