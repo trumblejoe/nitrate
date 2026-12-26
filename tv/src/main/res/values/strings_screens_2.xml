@@ -484,8 +484,12 @@
     <string name="playlist_screen_carry_on">Carry on from the first track not played</string>
     <string name="playlist_screen_pin_home">Pin to Home</string>
     <string name="playlist_screen_add_menu">Add to the menu</string>
-    <string name="playlist_screen_apart">Keep separate from other versions</string>
-    <string name="playlist_screen_hidden">%1$d watched hidden</string>
+    <plurals name="playlist_screen_watched_line">
+        <item quantity="one">%1$d watched</item>
+        <item quantity="other">%1$d watched</item>
+    </plurals>
+    <string name="playlist_screen_watched_show">Show</string>
+    <string name="playlist_screen_watched_hide">Hide</string>
     <string name="playlist_screen_reset">Reset watched status</string>
     <string name="playlist_screen_reset_title">Reset watched status?</string>
     <string name="playlist_screen_reset_note">Everything in “%1$s” is marked unwatched in this playlist, and it starts from the beginning. Your own watched marks elsewhere stay as they are.</string>
@@ -1090,8 +1094,6 @@
     <string name="pages_prerolls">Before it plays</string>
     <string name="pages_recap_shows">Catch up before a show, after a break of</string>
     <string name="pages_recap_playlists">Catch up before a playlist, after a break of</string>
-    <string name="pages_hide_watched_playlists">Hide watched titles in playlists</string>
-    <string name="pages_hide_watched_playlists_detail">Every video playlist opens on what is still to watch.</string>
     <string name="pages_still_watching">Ask \"Still watching?\"</string>
     <string name="pages_pip">Picture-in-picture</string>
     <string name="pages_missing_episodes">Show missing episodes</string>

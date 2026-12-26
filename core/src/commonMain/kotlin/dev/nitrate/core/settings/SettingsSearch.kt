@@ -192,7 +192,6 @@ object SettingsSearch {
         SettingEntry(words("ssearch_while_watching"), SettingsPlace.WATCHING, words("ssearch_while_watching_find")),
         SettingEntry(words("ssearch_before_it_plays"), SettingsPlace.BEFORE_IT_PLAYS, words("ssearch_before_it_plays_find"), T),
         SettingEntry(words("ssearch_skip_to_scenes_in"), SettingsPlace.WATCHING, words("ssearch_skip_to_scenes_in_find")),
-        SettingEntry(words("ssearch_hide_watched_playlists"), SettingsPlace.WATCHING, words("ssearch_hide_watched_playlists_find")),
         SettingEntry(words("ssearch_last_time_recaps"), SettingsPlace.WATCHING, words("ssearch_last_time_recaps_find")),
         SettingEntry(words("ssearch_hide_spoilers"), SettingsPlace.WATCHING, words("ssearch_hide_spoilers_find")),
         SettingEntry(words("ssearch_audio_description"), SettingsPlace.WATCHING, words("ssearch_audio_description_find")),

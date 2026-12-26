@@ -201,10 +201,6 @@ data class DisplayPrefs(
     val homePlaylists: Map<String, String> = emptyMap(),
     /** Playlists added to the menu as stops `playlist:<id>` (TV), id → name. */
     val menuPlaylists: Map<String, String> = emptyMap(),
-    /** Playlists kept out of the Playlists page's stacks (ids; core `playlists/PlaylistStacks`), each a tile of its own. */
-    val apartPlaylists: Set<String> = emptySet(),
-    /** Video playlists' pages leave out what's watched, by the record the page shows, so what's next is first (`PlaylistPlaces.shown`). */
-    val hideWatchedInPlaylists: Boolean = false,
     /** TV rail and dial: show every page's sections, not only the open page's ([PageSections.shownInMenu]). */
     val tvMenuShowAllSections: Boolean = false,
 ) {

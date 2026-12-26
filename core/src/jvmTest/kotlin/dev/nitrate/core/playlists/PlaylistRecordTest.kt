@@ -48,10 +48,18 @@ class PlaylistRecordTest {
     }
 
     @Test
-    fun hidingWatchedKeepsEachEntrysPlaceInThePlaylist() {
+    fun watchedEntriesFoldAndTheRestKeepTheirPlaces() {
         val listed = PlaylistPlaces.asListed(listOf(ep("e1"), ep("e2"), ep("e3")), PlaylistRecords.apply(listOf(ep("e1"), ep("e2"), ep("e3")), PlaylistRecord("pl", watched = setOf("e1", "e3"))))
-        assertEquals(listOf(1 to "e2"), PlaylistPlaces.shown(listed, hideWatched = true).map { it.index to it.value.id })
-        assertEquals(3, PlaylistPlaces.shown(listed, hideWatched = false).size)
+        val fold = PlaylistPlaces.fold(listed, next = 1)
+        assertEquals(listOf(1 to "e2"), fold.left.map { it.index to it.value.id })
+        assertEquals(listOf(0, 2), fold.watched.map { it.index })
+        // Opened at the last one watched before what's next; the break between them stays, one further back only while it counts down.
+        assertEquals(0, fold.openAt(1))
+        assertEquals(listOf(true, false, true), listOf(fold.showsBreak(0, 1, now = false), fold.showsBreak(0, 2, now = false), fold.showsBreak(0, 2, now = true)))
+        // What's next shows even when it was watched before; all watched, or nothing yet: nothing folds.
+        assertEquals(listOf(1, 2), PlaylistPlaces.fold(listed, next = 2).left.map { it.index })
+        assertEquals(0, PlaylistPlaces.fold(listed.filter { it.user.played }, next = null).watched.size)
+        assertEquals(0, PlaylistPlaces.fold(listOf(ep("e1"), ep("e2")), next = 0).watched.size)
     }
 
     @Test

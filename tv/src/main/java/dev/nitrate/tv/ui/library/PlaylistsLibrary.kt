@@ -153,9 +153,8 @@ fun PlaylistsLibrary(
     LaunchedEffect(ids, state.complete) {
         if (playlists != null && state.complete && ids.isNotEmpty()) playlists.contentsOf(ids).collect { contents = it }
     }
-    val apart = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.apartPlaylists
-    val stacks = remember(state.items, contents, view.stacks, apart) {
-        PlaylistStacks.of(state.items, contents, apart = if (view.stacks) apart else state.items.mapTo(HashSet()) { it.id })
+    val stacks = remember(state.items, contents, view.stacks) {
+        PlaylistStacks.of(state.items, contents, together = view.stacks)
     }
     fun tile(s: PlaylistStack) = PlaylistStackTile(s.card { repository.imageUrl(it, ImageKind.THUMB, 400) != null || repository.backdropUrl(it) != null || repository.imageUrl(it, ImageKind.PRIMARY, 400) != null }, s)
     val tiles = remember(stacks) { stacks.map(::tile) }

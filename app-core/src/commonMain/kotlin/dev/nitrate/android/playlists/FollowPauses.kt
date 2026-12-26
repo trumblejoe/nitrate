@@ -16,6 +16,9 @@ import dev.nitrate.core.playlists.PlaylistRuns
 class PauseReader(private val playing: PlaylistPlaying?) {
     fun recommended(playlistId: String): Boolean = playing?.guides?.value?.get(PlaylistRuns.playlist(playlistId))?.recommended == true
 
+    /** Whether the plugin keeps it: made to be watched in its order. */
+    fun kept(playlistId: String): Boolean = playing?.guides?.value?.containsKey(PlaylistRuns.playlist(playlistId)) == true
+
     /** How many of its titles aren't in the library: 0 for anyone but an admin (the plugin tells nobody else). */
     fun missing(playlistId: String): Int = playing?.guides?.value?.get(PlaylistRuns.playlist(playlistId))?.missing ?: 0
 

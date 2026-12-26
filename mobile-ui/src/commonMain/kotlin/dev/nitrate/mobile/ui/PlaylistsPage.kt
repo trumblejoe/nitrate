@@ -94,9 +94,8 @@ private fun playlistStacks(actions: AppActions, libraryId: String, state: GridSt
     LaunchedEffect(ids.toSet(), state.complete) {
         if (state.complete && ids.isNotEmpty()) actions.container.playlists.contentsOf(ids).collect { contents = it }
     }
-    val apart = LocalDisplayPrefs.current.apartPlaylists
-    return remember(state.items, contents, view.stacks, apart) {
-        PlaylistStacks.of(state.items, contents, apart = if (view.stacks) apart else ids.toSet())
+    return remember(state.items, contents, view.stacks) {
+        PlaylistStacks.of(state.items, contents, together = view.stacks)
     }
 }
 

@@ -10,6 +10,15 @@ data class PlaylistStatus(val watched: Int, val total: Int, val next: MediaItem?
     val line: dev.nitrate.core.words.Words get() = if (total == 0) dev.nitrate.core.words.words("playlist_nothing_yet") else if (watched == total) dev.nitrate.core.words.plural("playlist_all_watched", total, total) else dev.nitrate.core.words.words("season_seen_of", watched, total)
 }
 
+/** A playlist page's entries, each with its place in the playlist: those [left] to watch, and those [watched], one line until opened. */
+data class PlaylistFold(val left: List<IndexedValue<MediaItem>>, val watched: List<IndexedValue<MediaItem>>) {
+    /** Opened, the page goes to the last one watched before [next], with the earlier ones above it. */
+    fun openAt(next: Int?): Int? = (watched.lastOrNull { next == null || it.index < next } ?: watched.lastOrNull())?.index
+
+    /** Whether the break after the entry at [anchor] shows under the folded line: the one just before what's next, or the one [now]. */
+    fun showsBreak(anchor: Int, next: Int?, now: Boolean): Boolean = watched.any { it.index == anchor } && (now || next != null && anchor == next - 1)
+}
+
 /**
  * Video playlists played in their order: a playlist's order is the watch order the user curated
  * (often with a plugin that builds such playlists). Shows and seasons put in whole count as their
@@ -112,9 +121,15 @@ object PlaylistPlaces {
         }
     }
 
-    /** A playlist page's entries to show, each with its place in the playlist: with [hideWatched], only those not watched ([listed] by [asListed]). */
-    fun shown(listed: List<MediaItem>, hideWatched: Boolean): List<IndexedValue<MediaItem>> =
-        listed.withIndex().filterNot { hideWatched && it.value.user.played }
+    /**
+     * A playlist page's entries with what's watched folded into one line ([listed] by [asListed]), so the page
+     * opens on what's next: the entry marked NEXT ([next]) always shows. Nothing is folded once all of it is watched.
+     */
+    fun fold(listed: List<MediaItem>, next: Int?): PlaylistFold {
+        val all = listed.withIndex().toList()
+        val left = all.filter { !it.value.user.played || it.index == next }
+        return if (left.isEmpty() || left.size == all.size) PlaylistFold(all, emptyList()) else PlaylistFold(left, all - left.toSet())
+    }
 
     /** Whether anything in [entries] was watched, part-watched or played from the playlist: there's something to reset. */
     fun started(entries: List<MediaItem>): Boolean =

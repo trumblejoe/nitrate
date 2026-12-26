@@ -18,8 +18,8 @@ class PlaylistStacksTest {
     private val marvel = (1..8).map { film("m$it", it.toLong()) } + (1..4).map { ep("e$it", it, 8L + it) }
     private val dc = (1..8).map { film("d$it", it.toLong()) }
 
-    private fun stacks(vararg lists: Triple<String, String, List<MediaItem>?>, apart: Set<String> = emptySet()) =
-        PlaylistStacks.of(lists.map { list(it.first, it.second) }, lists.mapNotNull { l -> l.third?.let { l.first to it } }.toMap(), apart)
+    private fun stacks(vararg lists: Triple<String, String, List<MediaItem>?>, together: Boolean = true) =
+        PlaylistStacks.of(lists.map { list(it.first, it.second) }, lists.mapNotNull { l -> l.third?.let { l.first to it } }.toMap(), together)
 
     @Test fun marvelAndDcAreEachOneStack() {
         val s = stacks(
@@ -56,10 +56,9 @@ class PlaylistStacksTest {
         assertEquals("The same as Release.", stacks(Triple("a", "Marvel Release", marvel), Triple("b", "Marvel Everything", marvel)).single().versions.last().difference?.english())
     }
 
-    @Test fun keptSeparateStaysOut() {
-        val s = stacks(Triple("a", "DC Release", dc), Triple("b", "DC Chronological", dc.reversed()), Triple("c", "DC Timeline", dc.reversed()), apart = setOf("b"))
-        assertEquals(listOf("DC", "DC Chronological"), s.map { it.name })
-        assertEquals(2, s[0].versions.size)
+    @Test fun notStackedEachIsATileOfItsOwn() {
+        val s = stacks(Triple("a", "DC Release", dc), Triple("b", "DC Chronological", dc.reversed()), Triple("c", "DC Timeline", dc.reversed()), together = false)
+        assertEquals(listOf("DC Release", "DC Chronological", "DC Timeline"), s.map { it.name })
     }
 
     @Test fun aNameThatIsOnlyAVersionKeepsIt() {

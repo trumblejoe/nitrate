@@ -5652,7 +5652,7 @@ class TvScreenshotTest {
             dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "p1", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists)
         }
         compose.onAllNodesWithText("Rainy day", substring = true).onFirst().assertExists()
-        compose.onAllNodesWithText("of 6 watched", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("of 6 watched", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("NEXT").onFirst().assertExists()
         compose.onAllNodesWithText("Compact view").assertCountEquals(0)
     }
@@ -7007,12 +7007,12 @@ class TvScreenshotTest {
         setup = { c -> c.refreshCompanionForTests(); c.playlists.markUpTo("reel-all", "reel5", true) }, act = { chooseIcon("More"); settle(600); act() }) { c ->
         WithMenu(c) { dev.nitrate.tv.ui.playlist.PlaylistScreen(
             c.server, c.displaySettings, page, onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists,
-            onCatchUp = { _, _ -> }, onStoryOrder = { _, _ -> }, onApart = { _, _ -> },
+            onCatchUp = { _, _ -> }, onStoryOrder = { _, _ -> },
             pinning = dev.nitrate.tv.ui.playlist.PlaylistPinning(onHome = true, inMenu = false, setHome = { _, _, _ -> }, setMenu = { _, _, _ -> }),
         ) }
     }
     @Test fun playlistMoreShort() = playlistMore("") {
-        listOf("Schedule", "Where it appears", "Edit playlist", "Reset watched status").forEach { w -> check(shows(w)) { "has $w" } }
+        listOf("Schedule", "Play from the start", "Shuffle", "Where it appears", "Edit playlist", "Reset watched status").forEach { w -> check(shows(w)) { "has $w" } }
         listOf("Rename", "Pin to Home", "In story order", "Hide watched titles", "Carry on from").forEach { w -> check(!shows(w)) { "not $w" } }
         check(focusedHasText("Schedule")) { "the first has focus: ${focusedNodes()}" }
     }
@@ -7021,11 +7021,11 @@ class TvScreenshotTest {
         check(shows("Schedule") && shows("Reset watched status") && !shows("Edit playlist")) { "no editing" }
     }
     @Test fun playlistMoreForAViewersOwn() = playlistMore("-viewer-own", dev.nitrate.testing.PlaylistsServer().asViewer(), page = "rainy") {
-        check(shows("Edit playlist")) { "their own" }
+        check(shows("Edit playlist") && !shows("Shuffle")) { "their own, whose Shuffle is on the page" }
     }
     @Test fun playlistMoreAppears() = playlistMore("-appears") {
         choose("Where it appears"); settle(600)
-        check(focusedHasText("Pin to Home") && shows("Add to the menu") && shows("Keep separate from other versions")) { "its places: ${focusedNodes()}" }
+        check(focusedHasText("Pin to Home") && shows("Add to the menu") && !shows("Keep separate")) { "its places: ${focusedNodes()}" }
     }
     @Test fun playlistMoreEdit() = playlistMore("-edit") {
         choose("Edit playlist"); settle(600)
@@ -7073,13 +7073,21 @@ class TvScreenshotTest {
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(800)
     }
-    /** Hide watched titles: what's next is first; the entry in focus marked watched goes, and focus moves to the one after it. */
+    /** What's watched is one line: what's next is first; opened, the last one watched has focus, and closed again the line; the entry in focus marked watched goes, and focus moves to the one after it. */
     private fun playlistHideWatched(name: String, prefs: DisplayPrefs) = shoot("tv-playlist-hide-watched$name", server = dev.nitrate.testing.PlaylistsServer(), settleMs = 2_000, setup = { c ->
-        c.displaySettings.savePrefs("user-1", prefs.copy(hideWatchedInPlaylists = true))
+        c.displaySettings.savePrefs("user-1", prefs)
         c.playlists.markUpTo("booth-timeline", "saga11", true)
         c.playlists.stoppedOffline("booth-timeline", "saga10", 7_200_000, 7_200_000, played = true)
     }, act = {
-        check(shows("3 watched hidden") && !shows("Booth 12") && shows("Booth 9")) { "watched ones left out" }
+        check(shows("3 of 8 watched") && !shows("Booth 12") && shows("Booth 9") && !shows("Play from the start")) { "watched ones folded away" }
+        for (i in 0 until 4) { if (focusedHasText("Show")) break; press("down"); settle(300) }
+        check(focusedHasText("3 watched")) { "the line comes first: ${focusedNodes()}" }
+        press("ok"); settle(1_000)
+        check(focusedHasText("Booth 10") && !focusedHasText("Continue")) { "on the last one watched: ${focusedNodes()}" }
+        for (i in 0 until 4) { if (focusedHasText("Hide")) break; press("up"); settle(300) }
+        check(focusedHasText("Hide")) { "back up to the line: ${focusedNodes()}" }
+        press("ok"); settle(1_000)
+        check(focusedHasText("Show") && !shows("Booth 10")) { "folded again: ${focusedNodes()}" }
         for (i in 0 until 6) { if (focusedHasText("Booth 9") && !focusedHasText("Continue")) break; press("down"); settle(300) }
         check(focusedHasText("Booth 9")) { "on the first entry: ${focusedNodes()}" }
         compose.onAllNodes(androidx.compose.ui.test.isFocused()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick); settle(800)
@@ -7100,7 +7108,7 @@ class TvScreenshotTest {
             check(shows("Reset watched status?") && focusedHasText("Cancel")) { "asks first" }
         }) { c -> dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "booth-timeline", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists) }
         chooseExact("Reset"); settle(800)
-        check(shows("0 of 8 watched") && shows("Play from the start") && !shows("Continue")) { "from the beginning" }
+        check(!shows("of 8 watched") && shows("Play from the start") && !shows("Continue")) { "from the beginning" }
         check(focusedHasText("Play from the start")) { "on the first button: ${focusedNodes()}" }
     }
 
@@ -7113,7 +7121,9 @@ class TvScreenshotTest {
 
     /** A break that's over: its details have something to press. */
     @Test fun playlistBreakOver() = playlistBreak("-over", {
-        repeat(4) { press("down"); settle(300) }
+        // With the watched titles, as it's further back than what's next.
+        for (i in 0 until 4) { if (focusedHasText("Show")) break; press("down"); settle(300) }
+        press("ok"); settle(1_000)
         compose.onAllNodesWithText("1-week break").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(800)
         check(shows("Over") && shows("Close") && !shows("Mark as watched")) { "over" }
     }, over = true)
@@ -7186,8 +7196,8 @@ class TvScreenshotTest {
         check(shows("Sacred Timeline") && !shows("3 of 8 watched") && !shows("Not started")) { "nor on the versions" }
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }; settle(1_000)
     }
-    @Test fun playlistStacksGroupedAndOptions() = playlistStacks("options", dev.nitrate.core.rows.PlaylistLibraryView(groupByTag = true), prefs = rowsHome.copy(apartPlaylists = setOf("booth-release"))) {
-        check(shows("Long watches") && shows("2 versions") && shows("Booth Saga: Release Order")) { "one kept separate has its own tile" }
+    @Test fun playlistStacksGroupedAndOptions() = playlistStacks("options", dev.nitrate.core.rows.PlaylistLibraryView(groupByTag = true)) {
+        check(shows("Long watches") && shows("3 versions")) { "the groups, and the stacks in them" }
         fun push(button: String) { compose.onAllNodesWithText(button).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(600) }
         fun windows() = compose.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().size
         push("Groups")

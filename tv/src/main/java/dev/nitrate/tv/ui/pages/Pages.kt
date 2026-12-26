@@ -760,11 +760,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         }
                     }
                 }
-                item(key = "hide-watched-playlists") {
-                    Toggle(stringResource(R.string.pages_hide_watched_playlists), stringResource(R.string.pages_hide_watched_playlists_detail), prefs.hideWatchedInPlaylists) {
-                        update { it.copy(hideWatchedInPlaylists = !it.hideWatchedInPlaylists) }
-                    }
-                }
                 item { Toggle(stringResource(R.string.pages_audio_description), null, prefs.describedAudio) { update { it.copy(describedAudio = !it.describedAudio) } } }
                 item { Toggle(stringResource(R.string.pages_theme_music), null, prefs.themeMusic ?: true) { update { it.copy(themeMusic = !(it.themeMusic ?: true)) } } }
                 item { Toggle(stringResource(R.string.pages_theme_videos), stringResource(R.string.pages_theme_videos_detail), prefs.themeVideos) { update { it.copy(themeVideos = !it.themeVideos) } } }

@@ -341,8 +341,6 @@
     <string name="playlists_page_sort">Sort by</string>
     <string name="playlists_page_stacks">Stack versions together</string>
     <string name="playlists_page_stacks_note">Playlists of the same series, such as its release and chronological orders, share one tile</string>
-    <string name="playlists_page_apart_on">Keep separate from other versions: on</string>
-    <string name="playlists_page_apart_off">Keep separate from other versions: off</string>
     <plurals name="playlists_page_versions">
         <item quantity="one">%1$d version</item>
         <item quantity="other">%1$d versions</item>
@@ -376,15 +374,16 @@
     <string name="library_screens_delete_text">The playlist is deleted; the movies and episodes in it remain.</string>
     <string name="library_screens_delete_failed">Could not delete it</string>
     <string name="library_screens_delete">Delete</string>
-    <string name="library_screens_playlist_more">Playlist</string>
     <string name="library_screens_edit_order">Move or remove titles</string>
     <string name="library_screens_edit_playlist">Edit playlist</string>
     <string name="library_screens_carry_on_on">Carry on from the first track not played: on</string>
     <string name="library_screens_carry_on_off">Carry on from the first track not played: off</string>
-    <plurals name="library_screens_show_watched">
-        <item quantity="one">Show %1$d watched title</item>
-        <item quantity="other">Show %1$d watched titles</item>
+    <plurals name="library_screens_watched_line">
+        <item quantity="one">%1$d watched</item>
+        <item quantity="other">%1$d watched</item>
     </plurals>
+    <string name="library_screens_watched_show">Show</string>
+    <string name="library_screens_watched_hide">Hide</string>
     <string name="library_screens_reset">Reset watched status</string>
     <string name="library_screens_reset_title">Reset watched status?</string>
     <string name="library_screens_reset_text">Everything in “%1$s” is marked unwatched in this playlist, and it starts from the beginning. Your own watched marks elsewhere stay as they are.</string>

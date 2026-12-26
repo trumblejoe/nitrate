@@ -51,16 +51,16 @@ data class PlaylistStack(val name: String, val versions: List<PlaylistVersion>) 
 object PlaylistStacks {
     /**
      * [playlists] as stacks, each where its first playlist was. [contents]: what's in each, by playlist id, for
-     * those known (a music playlist's is empty). Those in [apart] are never put with others.
+     * those known (a music playlist's is empty). Not [together]: each a tile of its own.
      */
-    fun of(playlists: List<MediaItem>, contents: Map<String, List<MediaItem>>, apart: Set<String> = emptySet()): List<PlaylistStack> {
+    fun of(playlists: List<MediaItem>, contents: Map<String, List<MediaItem>>, together: Boolean = true): List<PlaylistStack> {
         val sets = playlists.map { p -> contents[p.id]?.mapTo(HashSet()) { it.id } }
         val bases = playlists.map { base(it.name).lowercase() }
         val firsts = playlists.map { firstWord(it.name) }
         // Joined pair by pair: the lowest place in the list stands for its stack.
         val stack = IntArray(playlists.size) { it }
-        for (a in playlists.indices) for (b in a + 1 until playlists.size) {
-            if (stack[a] == stack[b] || playlists[a].id in apart || playlists[b].id in apart) continue
+        if (together) for (a in playlists.indices) for (b in a + 1 until playlists.size) {
+            if (stack[a] == stack[b]) continue
             if (!together(bases[a], bases[b], firsts[a], firsts[b], sets[a], sets[b])) continue
             val to = minOf(stack[a], stack[b])
             val from = maxOf(stack[a], stack[b])

@@ -2009,7 +2009,7 @@ class ScreenshotTest {
     @Test fun playlistMoreShort() {
         shoot("phone-playlist-more", server = dev.nitrate.testing.PlaylistsServer(), setup = { c -> c.refreshCompanionForTests(); c.playlists.markUpTo("reel-all", "reel5", true) }, act = {
             compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performClick(); settle(600)
-            listOf("Schedule", "Edit playlist", "Reset watched status").forEach { w -> check(saysAny(w)) { "has $w" } }
+            listOf("Night Reel Complete", "Schedule", "Play from the start", "Shuffle", "Edit playlist", "Reset watched status").forEach { w -> check(saysAny(w)) { "has $w" } }
             listOf("Rename", "In story order", "Hide watched titles", "Carry on from").forEach { w -> check(!saysAny(w)) { "not $w" } }
         }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "reel-all") }
         compose.onAllNodesWithText("Edit playlist").onFirst().performClick(); settle(800)
@@ -2020,7 +2020,7 @@ class ScreenshotTest {
     /** One the plugin keeps isn't a viewer's to change; one of their own is. */
     private fun playlistMoreAsViewer(name: String, page: String, edits: Boolean) = shoot("phone-playlist-more-$name", server = dev.nitrate.testing.PlaylistsServer().asViewer(), setup = { c -> c.refreshCompanionForTests() }, act = {
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performClick(); settle(600)
-        check(saysAny("Keep separate from other versions") && saysAny("Edit playlist") == edits) { "editing: $edits" }
+        check(saysAny("Schedule") && !saysAny("Keep separate") && saysAny("Edit playlist") == edits) { "editing: $edits" }
     }) { dev.nitrate.mobile.ui.PlaylistScreen(it, page) }
     @Test fun playlistMoreForAViewer() = playlistMoreAsViewer("viewer", "reel-all", edits = false)
     @Test fun playlistMoreForAViewersOwn() = playlistMoreAsViewer("viewer-own", "rainy", edits = true)
@@ -2064,16 +2064,15 @@ class ScreenshotTest {
         check(saysAny("Continue: Booth 9") || saysAny("Booth 9")) { "and what follows is next" }
         check(!saysAny("days left")) { "passed" }
     }
-    /** Hide watched titles: the page begins with what's next, and says what's left out. */
+    /** What's watched is one line: the page begins with what's next, and a tap shows the rest. */
     @Test fun playlistHideWatched() {
         shoot("phone-playlist-hide-watched", server = dev.nitrate.testing.PlaylistsServer(), setup = { c ->
-            c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(hideWatchedInPlaylists = true))
             c.playlists.markUpTo("booth-timeline", "saga11", true)
             c.playlists.stoppedOffline("booth-timeline", "saga10", 7_200_000, 7_200_000, played = true)
         }, act = {
-            check(saysAny("3 of 8 watched") && saysAny("Show 3 watched titles") && !saysAny("Booth 12") && saysAny("Booth 9")) { "watched ones left out" }
+            check(saysAny("3 of 8 watched") && saysAny("Show") && !saysAny("Booth 12") && saysAny("Booth 9")) { "watched ones folded away" }
         }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "booth-timeline") }
-        compose.onAllNodesWithText("Show 3 watched titles").onFirst().performClick(); settle(1_000)
+        compose.onAllNodesWithText("Show").onFirst().performClick(); settle(1_000)
         check(saysAny("Booth 12")) { "and back" }
     }
     /** More → Reset watched status asks first, then the playlist starts from the beginning. */
@@ -2088,7 +2087,7 @@ class ScreenshotTest {
             check(saysAny("Reset watched status?") && saysAny("Your own watched marks elsewhere stay as they are.")) { "asks first" }
         }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "booth-timeline") }
         compose.onAllNodesWithText("Reset").onFirst().performClick(); settle(1_000)
-        check(saysAny("0 of 8 watched") && saysAny("Play from the start") && !saysAny("Continue")) { "from the beginning" }
+        check(!saysAny("of 8 watched") && saysAny("Play from the start") && !saysAny("Continue")) { "from the beginning" }
     }
     /** On the Playlists page a playlist on a break says how long is left where Continue was. */
     @Test fun playlistsOnABreak() {
@@ -2126,7 +2125,7 @@ class ScreenshotTest {
     @Test fun videoPlaylist() {
         shoot("phone-playlist") { actions -> dev.nitrate.mobile.ui.PlaylistScreen(actions, "p1") }
         compose.onAllNodesWithText("Rainy day", substring = true).onFirst().assertExists()
-        compose.onAllNodesWithText("of 6 watched", substring = true).onFirst().assertExists()
+        check(!saysAny("of 6 watched")) { "no progress before anything is watched" }
         compose.onAllNodesWithText("NEXT").onFirst().assertExists()
         // Each video entry's ⋮ opens what a long press does (mark watched up to here…).
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More for", substring = true)).onFirst().performClick()
