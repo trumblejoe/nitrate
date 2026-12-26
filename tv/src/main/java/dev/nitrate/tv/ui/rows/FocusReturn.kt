@@ -19,7 +19,7 @@ class FocusReturn {
 
 val LocalFocusReturn = staticCompositionLocalOf<FocusReturn?> { null }
 
-/** The card to come back to: its item id, and the requester it takes. */
+/** The card to come back to: its `MediaItem.cardId`, and the requester it takes. */
 class ReturnTarget(val id: String, val requester: FocusRequester)
 
 val LocalReturnTarget = compositionLocalOf<ReturnTarget?> { null }

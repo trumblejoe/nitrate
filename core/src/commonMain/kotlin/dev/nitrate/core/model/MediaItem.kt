@@ -105,19 +105,24 @@ data class MediaItem(
      */
     val watchGroupId: String? = null,
     /**
-     * Not from the server: the playlist this card stands for (Home's "Continue your playlists", a
+     * Not from the server: the playlist this card stands for (in Home's Continue Watching and Next Up, a
      * title opened from a playlist, the next one in a playlist being watched): playing it is a sitting
      * of that playlist, counted in the playlist's own record, not the user's. Null everywhere else.
      */
     val playlistId: String? = null,
     /**
-     * Not from the server: a card on Home's "Continue your playlists" ([playlistId] its playlist):
+     * Not from the server: a playlist's card in Home's Continue Watching and Next Up ([playlistId] its playlist):
      * opening it opens that playlist's page at this entry. False everywhere else.
      */
     val playlistCard: Boolean = false,
     /** Not from the server: on the card of a playlist followed on its broadcast schedule, where the user is with it. Null everywhere else. */
     val onSchedule: ScheduleNote? = null,
+    /** Not from the server: [playlistId]'s name, on its card ([playlistCard]), to tell it from the title's own. */
+    val playlistName: String? = null,
 ) {
+    /** What tells this card from others in its row: a title can be there for the user, for a playlist and for a group. */
+    val cardId: String get() = listOfNotNull(id, playlistId?.let { "playlist:$it" }, watchGroupId?.let { "group:$it" }).joinToString("@")
+
     /** Whether Play has something to start here now: not an episode the library is missing, nor a title whose day on its schedule hasn't come (its card opens instead). */
     val playsNow: Boolean get() = !isMissing && onSchedule?.waiting != true
 

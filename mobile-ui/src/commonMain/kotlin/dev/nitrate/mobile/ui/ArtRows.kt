@@ -174,7 +174,7 @@ fun LightningRow(row: MediaRow, actions: AppActions) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cardWidth = (maxWidth - ScreenPadding * 2).coerceAtMost(520.dp)
         LazyRow(state = state, contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp), flingBehavior = rememberSnapFlingBehavior(state)) {
-            items(pairs, key = { p -> p.joinToString { it.id } }) { pair ->
+            items(pairs, key = { p -> p.joinToString { it.cardId } }) { pair ->
                 if (pair.size == 2) DoubleBill(pair[0], pair[1], actions, Modifier.width(cardWidth))
                 else SingleBill(pair[0], actions, Modifier.width(cardWidth))
             }

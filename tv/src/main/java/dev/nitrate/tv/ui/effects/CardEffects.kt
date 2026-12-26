@@ -60,7 +60,7 @@ class CardFx internal constructor(
                 onFocus = actions.onFocus,
                 onOpen = { item ->
                     if (clicked.value == null) {
-                        clicked.value = item.id
+                        clicked.value = item.cardId
                         scope.launch {
                             delay(CLICK_MS.toLong())
                             clicked.value = null

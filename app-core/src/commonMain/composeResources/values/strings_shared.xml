@@ -3572,7 +3572,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="approw_continue_listening_what">Audiobooks you are part way through</string>
     <string name="approw_continue_reading">Continue Reading</string>
     <string name="approw_continue_reading_what">Partly read comics and books, and the next issue of series you are reading</string>
-    <string name="approw_watching_together">Watching together</string>
+    <string name="approw_watching_together">Continue Watching and Next Up with your groups</string>
     <string name="approw_watching_together_what">Shows you watch with someone, and invites</string>
     <string name="approw_latest_in">Latest in %1$s</string>
     <string name="approw_in_library">%1$s · %2$s</string>
@@ -3595,8 +3595,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="row_because_you_watched_slot">Because you watched…</string>
     <string name="row_continue_and_next">Continue Watching and Next Up</string>
     <string name="row_in_progress_label">In progress</string>
-    <!-- Row titles: Watching together -->
-    <string name="row_watching_together">Watching together</string>
+    <!-- Row titles: what is watched with groups (home/up_next_together) -->
+    <string name="row_watching_together">Continue Watching and Next Up with your groups</string>
     <!-- Row titles: the job loading every library's latest row -->
     <string name="row_latest_job">Latest in each library</string>
     <string name="row_decade">%1$ds</string>

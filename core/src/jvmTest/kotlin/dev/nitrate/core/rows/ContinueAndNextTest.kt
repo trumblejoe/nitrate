@@ -38,4 +38,40 @@ class ContinueAndNextTest {
         assertEquals(listOf(true, false), listOf(ContinueAndNext.fits(one, combine = true), ContinueAndNext.fits(two, combine = true)))
         assertEquals(listOf(false, true), listOf(ContinueAndNext.fits(one, combine = false), ContinueAndNext.fits(two, combine = false)))
     }
+
+    private fun part(id: String, at: Long) = item(id).let { it.copy(user = it.user.copy(positionMs = 5_000, lastPlayedMs = at)) }
+    private fun next(id: String, show: String) = item(id).copy(seriesId = show)
+    private fun place(id: String, at: Long, begun: Boolean = false, due: Boolean = false) =
+        PlaylistPlace(item(id).let { it.copy(playlistId = "p-$id", playlistCard = true, user = it.user.copy(positionMs = if (begun) 5_000 else 0)) }, at, due)
+    private fun ids(rows: List<MediaRow>, key: String) = rows.firstOrNull { it.key == key }?.items?.map { it.id }
+
+    private val under = PlaylistsUnderWay(listOf(place("due", 1, due = true), place("begun", 25, begun = true), place("recent", 35), place("old", 5)), keepUntilMs = 99)
+    private val played = mapOf("a" to 40L, "c" to 30L)
+
+    @Test fun playlistsAreAmongTheTitlesByWhenEachWasWatched() {
+        val rows = listOf(MediaRow(ContinueAndNext.KEY, ContinueAndNext.TITLE, listOf(part("x", 30), part("y", 20), next("a1", "a"), next("b1", "b"), next("c1", "c")), RowDisplay()))
+        val all = ContinueAndNext.withPlaylists(rows, combine = true, under, played)
+        // Part way, then due, then next: b's time isn't known, but the server has it before c, so it's no older.
+        assertEquals(listOf("x", "begun", "y", "due", "a1", "recent", "b1", "c1", "old"), ids(all, ContinueAndNext.KEY))
+        assertEquals(99L, all.single().keepUntilMs)
+    }
+
+    @Test fun withTwoRowsWhatIsPartWayGoesInContinueWatching() {
+        val cw = MediaRow("home/continue_watching", ContinueAndNext.TITLE, listOf(part("x", 30)), RowDisplay())
+        val latest = MediaRow("home/latest/m", ContinueAndNext.TITLE, listOf(item("m")), RowDisplay())
+        val all = ContinueAndNext.withPlaylists(listOf(cw, latest), combine = false, under, played)
+        assertEquals(listOf("home/continue_watching", "home/next_up", "home/latest/m"), all.map { it.key })
+        assertEquals(listOf("x", "begun"), ids(all, "home/continue_watching"))
+        assertEquals(listOf("due", "recent", "old"), ids(all, "home/next_up"))
+        // Hidden: never made. Not whole yet: Next Up may still come.
+        assertEquals(null, ids(ContinueAndNext.withPlaylists(listOf(cw), combine = false, under, played, hidden = setOf("home/next_up")), "home/next_up"))
+        assertEquals(null, ids(ContinueAndNext.withPlaylists(listOf(cw), combine = false, under, played, whole = false), "home/next_up"))
+    }
+
+    @Test fun aTitleInTheRowTwiceIsTwoCards() {
+        val own = item("e")
+        val cards = listOf(own, own.copy(playlistId = "p"), own.copy(watchGroupId = "g"), own.copy(watchGroupId = "h"))
+        assertEquals("e", own.cardId)
+        assertEquals(4, cards.map { it.cardId }.toSet().size)
+    }
 }

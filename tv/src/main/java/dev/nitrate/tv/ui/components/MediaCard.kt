@@ -97,7 +97,7 @@ fun MediaCard(
             border = look.border,
             glow = look.glow,
             modifier = Modifier
-                .cardFx(item.id).returnFocus(item.id)
+                .cardFx(item.cardId).returnFocus(item.cardId)
                 .fillMaxWidth()
                 .aspectRatio(aspectRatio)
                 .then(if (look.marked) Modifier.focusMarkExtras(focused, look.corners) else Modifier)

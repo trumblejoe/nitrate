@@ -3063,23 +3063,24 @@ class TvScreenshotTest {
         }) { c -> dev.nitrate.tv.ui.home.ComingUpScreen(c, onOpenShow = { opened = it }, onOpenGroup = { _, _ -> }) }
     }
 
-    /** Home's playlists and coming up rows: what's due and when the next is on the cards, the whole calendar last; OK on it asks for the calendar. */
+    /** The user's own row, with a title of their own beside its playlist's card, and the coming up row: the playlist's name, what's due and when the next is on the cards, the whole calendar last; OK on it asks for the calendar. */
     @Test fun comingUpOnHome() {
         var opened: String? = null
         var played: String? = null
         fun card(id: String, n: Int, line: dev.nitrate.core.words.Words, waiting: Boolean) = dev.nitrate.core.model.MediaItem(id, "Episode $n", dev.nitrate.core.model.ItemKind.EPISODE,
-            seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = n, playlistId = "reel-all~broadcast", playlistCard = true,
+            seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = n, playlistId = "reel-all~broadcast", playlistCard = true, playlistName = "Every reel",
             onSchedule = dev.nitrate.core.model.ScheduleNote(line, waiting))
         val next = dev.nitrate.core.words.words("broadcast_next", dev.nitrate.core.words.DayDate(System.currentTimeMillis() / 86_400_000L + 3, short = true))
         val soon = card("e4", 4, next, waiting = true)
         val rows = listOf(
-            dev.nitrate.core.rows.MediaRow("home/continue_playlists", dev.nitrate.core.words.words("row_continue_playlists"),
-                listOf(card("e2", 2, dev.nitrate.core.words.words("broadcast_due_tonight"), false), soon), dev.nitrate.core.rows.RowDisplay()),
+            dev.nitrate.core.rows.MediaRow(dev.nitrate.core.rows.ContinueAndNext.KEY, dev.nitrate.core.rows.ContinueAndNext.TITLE,
+                card("e2", 2, dev.nitrate.core.words.words("broadcast_due_tonight"), false).let { due -> listOf(due, due.copy(playlistId = null, playlistCard = false, playlistName = null, onSchedule = null), soon) },
+                dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, showTitles = true)),
             dev.nitrate.core.rows.MediaRow("app/coming_up", dev.nitrate.core.comingup.ComingUp.TITLE, listOf(soon), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE), comingUp = true),
         )
         shoot("tv-coming-up-home", act = {
-            check(shows("Due tonight") && shows("Next: ")) { "the cards say when" }
-            press("down"); settle(500); press("right"); settle(300); compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.MediaPlay) }; settle(300)
+            check(shows("Every reel") && shows("Due tonight") && shows("Next: ")) { "the cards say which playlist, and when" }
+            press("down"); settle(500); press("right", "right"); settle(300); compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.MediaPlay) }; settle(300)
             check(opened == "e4" && played == null) { "not out yet: Play opens it; opened $opened, played $played" }
             press("down", "right", "ok"); settle(300)
             check(shows("Full calendar")) { "the calendar card says what it is" }

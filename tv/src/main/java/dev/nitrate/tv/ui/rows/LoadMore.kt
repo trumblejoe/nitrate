@@ -35,12 +35,13 @@ fun rememberLoadMore(row: MediaRow, on: Boolean, repository: MediaServer): Loade
     val safeExtra = dev.nitrate.tv.ui.partners.spoilerSafe(extra.toList())
     val all = if (safeExtra.isEmpty()) row else row.copy(items = row.items + safeExtra)
     val onFocus: (MediaItem) -> Unit = { item ->
-        val at = all.items.indexOfFirst { it.id == item.id }
+        val at = all.items.indexOfFirst { it.cardId == item.cardId }
         if (at >= 0 && at >= all.items.size - MORE_AHEAD && !loading && !ended) {
             loading = true
             scope.launch {
-                val next = runCatching { repository.moreOfRow(more, all.items.size, MORE_BATCH) }.getOrDefault(emptyList())
-                val known = all.items.map { it.id }.toSet()
+                // The user's playlists among a row's titles aren't the server's to count.
+                val next = runCatching { repository.moreOfRow(more, all.items.count { !it.playlistCard }, MORE_BATCH) }.getOrDefault(emptyList())
+                val known = all.items.filterNot { it.playlistCard }.map { it.id }.toSet()
                 val fresh = next.filter { it.id !in known }
                 extra.addAll(fresh)
                 if (next.size < MORE_BATCH || fresh.isEmpty()) ended = true

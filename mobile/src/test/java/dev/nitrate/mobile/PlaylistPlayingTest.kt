@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 /**
  * Playlists keep their own record, apart from the user's own: a playlist is watched through only by
  * sittings started from it (never guessed from what was played), its place moves only by those, and
- * "Continue your playlists" reads only the records and the playlists' kept contents.
+ * Home's playlists under way read only the records and the playlists' kept contents.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], application = android.app.Application::class)
@@ -48,6 +48,7 @@ class PlaylistPlayingTest {
         }
         override suspend fun allEpisodes(seriesId: String): List<MediaItem> { asked += "episodes:$seriesId"; return (1..4).map { episode(1, it, null) } }
         override suspend fun recentlyPlayed(limit: Int): List<MediaItem> { asked += "recent"; return listOf(episode(1, 2, 1), episode(1, 1, 3)) }
+        override suspend fun cardsFor(ids: List<String>): List<MediaItem> { asked += "names"; return ids.map { MediaItem(it, "Marathon", ItemKind.PLAYLIST) } }
         override suspend fun userData(itemId: String) = dev.nitrate.core.model.RemoteUserData(played = false, positionMs = 0, lastPlayedMs = null)
         override suspend fun keepOwnState(itemId: String, playlistId: String, before: dev.nitrate.core.model.UserState) { kept += itemId }
         override val playStops = stops
@@ -58,7 +59,7 @@ class PlaylistPlayingTest {
     fun watchingOnYourOwnNeverPutsAPlaylistInTheRow() = runBlocking {
         // S1 E1 and E2 (in p1, as part of a whole show) watched on their own: p1 isn't being watched.
         val playing = PlaylistPlaying(server, DataCache(ApplicationProvider.getApplicationContext<Context>()), nowMs = { now })
-        assertEquals(null, playing.continueRow())
+        assertEquals(emptyList<Any>(), playing.cards())
         // Nothing asked of the server to know it: the row reads only the playlists' own records.
         assertEquals(emptyList<String>(), asked)
     }
@@ -71,14 +72,15 @@ class PlaylistPlayingTest {
         playing.contextOf(episode(1, 2, null))
         stops.emit(dev.nitrate.core.model.PlayStop("s1e2", 1_200_000, forGroup = false))
         kotlinx.coroutines.delay(50)
-        val card = playing.continueRow()!!.items.single()
+        val card = playing.cards().single()
         // Carries on where the sitting left it, standing for p1: opening it opens p1 there.
         assertEquals("s1e2", card.id)
         assertEquals("p1", card.playlistId)
         assertTrue(card.playlistCard)
+        assertEquals("Marathon", card.playlistName)
         asked.clear()
         // Every reload after that: nothing asked of the server (records, and contents kept).
-        repeat(3) { playing.continueRow() }
+        repeat(3) { playing.cards() }
         assertEquals(emptyList<String>(), asked)
         following.cancel()
     }
@@ -151,21 +153,20 @@ class PlaylistPlayingTest {
         val first = now / day
         val playing = PlaylistPlaying(dated, null, nowMs = { clock })
         playing.follow("p1", 2027)
-        assertEquals("on its first night", listOf(run to "s1e1"), playing.continueRow()!!.items.map { it.playlistId to it.id })
+        assertEquals("on its first night", listOf(run to "s1e1"), playing.cards().map { it.playlistId to it.id })
         assertEquals(listOf("s1e1", "m1", "s1e2", "s1e3", "s1e4"), playing.inOrder(run).map { it.id })
         playing.startedFrom(run, "s1e1")
         assertEquals("the next is a week off", null, playing.contextOf(episode(1, 1, null))!!.next)
         playing.markUpTo(run, "s1e1", true)
         playing.stoppedOffline(run, "s1e1", 1_200_000, 1_200_000, played = true)
-        val waiting = playing.continueRow()!!.items.single()
-        assertEquals("nothing due: the next one, not to be played yet", "m1", waiting.id)
-        assertTrue(waiting.onSchedule!!.waiting && !waiting.playsNow)
+        assertEquals("nothing due: only in Coming up and on its page", emptyList<Any>(), playing.cards())
+        assertEquals("looked at again once the day turns", (first + 1) * day, playing.underWayOnHome().keepUntilMs)
         assertEquals("a week off: not in the seven days", emptyList<Any>(), playing.comingSoon(7))
         assertEquals(listOf(first + 7 to "m1"), playing.comingSoon(8).map { it.first to it.second.id })
         clock = now + 14 * day
         assertEquals("behind: only in its own row", emptyList<Any>(), playing.comingSoon(8))
-        assertTrue(playing.continueRow()!!.items.single().playsNow)
-        assertEquals("two waiting: the earlier first", "m1", playing.continueRow()!!.items.single().id)
+        assertTrue(playing.cards().single().playsNow)
+        assertEquals("two waiting: the earlier first", "m1", playing.cards().single().id)
         assertEquals("the coming month", listOf("s1e2", "s1e3", "s1e4"), playing.comingRound(first + 14, 28).single().items.map { it.second.id })
         // Stopped, with nothing watched at their own pace: that carries on from there, in the playlist's own order.
         playing.follow("p1", null)
@@ -188,6 +189,9 @@ class PlaylistPlayingTest {
         override suspend fun titleItems(titleId: String) = server.playlistItems(titleId).filter { it.kind != ItemKind.SERIES } + server.allEpisodes("series-1")
     }
 
+    /** The playlists' cards in Home's Continue Watching and Next Up. */
+    private suspend fun PlaylistPlaying.cards() = underWayOnHome().places.map { it.card }
+
     private suspend fun PlaylistPlaying.seen(id: String) = entries(id).filter { it.user.played }.map { it.id }.toSet()
 
     /** Both ways at once: each has its own progress and its own card, whichever is watched. */
@@ -200,12 +204,12 @@ class PlaylistPlayingTest {
         playing.follow("p1", 2027)
         assertEquals("begun fresh", emptySet<String>(), playing.seen(run))
         assertEquals("own pace as it was", setOf("m1", "s1e1", "s1e2"), playing.seen("p1"))
-        assertEquals(listOf(run to "s1e1", "p1" to "s1e3"), playing.continueRow()!!.items.map { it.playlistId to it.id })
+        assertEquals(listOf(run to "s1e1", "p1" to "s1e3"), playing.cards().map { it.playlistId to it.id })
         // Watched on the schedule: only that moves on; what follows stays on it.
         playing.stoppedOffline(run, "s1e1", 1_200_000, 1_200_000, played = true)
         assertEquals(setOf("s1e1"), playing.seen(run))
         assertEquals(setOf("m1", "s1e1", "s1e2"), playing.seen("p1"))
-        assertEquals("up to date on the schedule: after the rest", listOf("p1" to "s1e3", run to "m1"), playing.continueRow()!!.items.map { it.playlistId to it.id })
+        assertEquals("up to date on the schedule: only the own pace's", listOf("p1" to "s1e3"), playing.cards().map { it.playlistId to it.id })
         // Stopped: the own pace keeps its own; started again, it's fresh.
         playing.follow("p1", null)
         assertEquals(setOf("m1", "s1e1", "s1e2"), playing.seen("p1"))
@@ -248,18 +252,18 @@ class PlaylistPlayingTest {
 
         playing.markUpTo("p1", "s1e3", true)
         playing.stoppedOffline("p1", "s1e3", 1_200_000, 1_200_000, played = true)
-        assertEquals(null, playing.continueRow())
+        assertEquals(emptyList<Any>(), playing.cards())
         assertEquals("s1e4", playing.pausesOf("p1", playing.entries("p1")).now?.next?.id)
         // Marked watched: what follows is on Home at once; and not after all.
         playing.markBreak("p1", "b1", true)
-        assertEquals("s1e4", playing.continueRow()!!.items.single().id)
+        assertEquals("s1e4", playing.cards().single().id)
         playing.markBreak("p1", "b1", false)
-        assertEquals(null, playing.continueRow())
+        assertEquals(emptyList<Any>(), playing.cards())
         // Run out: back by itself, for 60 days from then.
         clock = now + 65 * day
-        assertEquals("s1e4", playing.continueRow()!!.items.single().id)
+        assertEquals("s1e4", playing.cards().single().id)
         clock = now + 68 * day
-        assertEquals(null, playing.continueRow())
+        assertEquals(emptyList<Any>(), playing.cards())
     }
 
     /** Played for a watch group from its playlist: the playlist's order follows, a break stops it unless the group passed it, and it's never the user's own sitting. */
@@ -351,7 +355,7 @@ class PlaylistPlayingTest {
         val playing = PlaylistPlaying(counting, null, nowMs = { now }, onMarked = { marked++ })
         playing.markUpTo("p1", "s1e1", watched = true)
         playing.stoppedOffline("p1", "s1e2", 1_200_000, null, played = false)
-        assertEquals("s1e2", playing.continueRow()!!.items.single().id)
+        assertEquals("s1e2", playing.cards().single().id)
         assertTrue(dev.nitrate.core.playlists.PlaylistPlaces.started(playing.entries("p1")))
         marked = 0
         playing.reset("p1")
@@ -359,7 +363,7 @@ class PlaylistPlayingTest {
         assertEquals(false, dev.nitrate.core.playlists.PlaylistPlaces.started(entries))
         assertEquals("m1", dev.nitrate.core.playlists.PlaylistPlaces.nextUp(entries)?.id)
         assertEquals(0L, playing.resumeIn("p1", "s1e2"))
-        assertEquals(null, playing.continueRow())
+        assertEquals(emptyList<Any>(), playing.cards())
         assertEquals("Home is told", 1, marked)
         assertEquals(0, setPlayed)
     }

@@ -8,8 +8,6 @@ import dev.nitrate.core.playlists.BroadcastSchedule
 import dev.nitrate.core.partners.withId
 import dev.nitrate.core.playlists.PlaylistPlaces
 import dev.nitrate.core.playlists.PlaylistRuns
-import dev.nitrate.core.rows.MediaRow
-import dev.nitrate.core.rows.RowDisplay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -25,10 +23,10 @@ data class PlaylistContext(val playlistId: String, val index: Int, val total: In
 /**
  * Video playlists played in their own order: everything in each (whole shows and seasons as their
  * episodes). Each playlist keeps its own record (what was watched in it, resume points, where it was
- * left), moved on only by its own sittings: plays started from it (its page, a "Continue your
- * playlists" card, a title opened from it, the next one rolling on). Watching a title on its own never
- * touches a playlist. From the records: what comes next in the player, Home's "Continue your
- * playlists" and each playlist page's Continue. A playlist's contents are kept [STRUCTURE_MS], in
+ * left), moved on only by its own sittings: plays started from it (its page, its
+ * card on Home, a title opened from it, the next one rolling on). Watching a title on its own never
+ * touches a playlist. From the records: what comes next in the player, the playlists in Home's Continue
+ * Watching and Next Up and each playlist page's Continue. A playlist's contents are kept [STRUCTURE_MS], in
  * memory and on disk, and read again after this app changes a playlist.
  *
  * One person can watch a playlist both at their own pace and on its broadcast schedule: an id here names
@@ -42,7 +40,7 @@ class PlaylistPlaying(
     private val records: PlaylistRecordStore = PlaylistRecordStore.InMemory(),
     /** The user's watch groups as last read, for what a group plays from a playlist. */
     private val groups: () -> List<dev.nitrate.core.partners.WatchGroup> = { emptyList() },
-    /** The user marked something in a playlist (or reset it): Home's "Continue your playlists" is made again. */
+    /** The user marked something in a playlist (or reset it): Home's rows are made again. */
     private val onMarked: () -> Unit = {},
     /** How far east of UTC the user is: a broadcast schedule goes by their day. */
     private val utcOffsetMs: () -> Long = { 0L },
@@ -384,7 +382,7 @@ class PlaylistPlaying(
     }
 
     // Titles about to play as a sitting of a playlist (title id → playlist id): said where the play
-    // starts (the playlist's page, a "Continue your playlists" card, a title opened from a playlist, the
+    // starts (the playlist's page, its card on Home, a title opened from a playlist, the
     // next one rolling on in it). Nothing else is a playlist sitting: no guessing from what was played.
     private val started = kotlinx.coroutines.flow.MutableStateFlow<Map<String, String>>(emptyMap())
 
@@ -521,28 +519,66 @@ class PlaylistPlaying(
     }
 
     /**
-     * Home's "Continue your playlists": each playlist sat in lately (its own record, most recent
-     * first), what carries on from where it was left; finished ones drop out. Each card stands for its
-     * playlist ([MediaItem.playlistId]): playing it is a sitting of that playlist. One on its broadcast
-     * schedule says where the user is with it: due first, before the rest, and up to date last, with when the
-     * next one is ("Next: Tue 12 Oct"), so it never leaves Home between dates. Reads only the records and the
-     * playlists' kept contents.
+     * The playlists the user is watching, for Home's Continue Watching and Next Up (core
+     * `ContinueAndNext.withPlaylists`): each one sat in lately (its own record), with what carries on from
+     * where it was left; finished ones drop out. Each card stands for its playlist ([MediaItem.playlistId]):
+     * playing it is a sitting of that playlist. One on its broadcast schedule is there while something is
+     * due; when the next one is, is in Coming up and on its page. Reads only the records and the playlists'
+     * kept contents and names.
      */
-    suspend fun continueRow(max: Int = 12): MediaRow? {
-        val since = nowMs() - PlaylistPlaces.ACTIVE_MS
+    suspend fun underWayOnHome(max: Int = 12): dev.nitrate.core.rows.PlaylistsUnderWay {
+        val now = nowMs()
+        val since = now - PlaylistPlaces.ACTIVE_MS
+        if (loadRecords().none { it.lastId != null || it.startYear != null }) return dev.nitrate.core.rows.PlaylistsUnderWay()
         val (active, guides) = activeRecords(since)
-        val (due, waiting) = onSchedules().partition { it.second.isDue }
-        val items = due.map(::scheduleCard) + active.mapNotNull { r ->
+        // Good until the user's day turns (something comes round), or a break ends before that.
+        var until = (today() + 1) * DAY_MS - utcOffsetMs()
+        val due = dueOnSchedules().map { on -> dev.nitrate.core.rows.PlaylistPlace(scheduleCard(on), known.value[knownKey(on.first)]?.lastAtMs ?: 0L, due = true) }
+        val places = due + active.mapNotNull { r ->
             val entries = runCatching { entries(r.playlistId, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return@mapNotNull null
             val place = entries.indexOfFirst { it.id == r.lastId }.takeIf { it >= 0 } ?: return@mapNotNull null
             // On a break: back on Home when it's over (the Playlists page keeps it meanwhile, with how long is left).
-            if (rested(r, guides[r.playlistId], entries, place, since)) return@mapNotNull null
+            val guide = guides[r.playlistId]
+            dev.nitrate.core.playlists.PlaylistBreaks.now(guide, entries, r.watched, now)?.endsAtMs?.let { until = minOf(until, it) }
+            if (rested(r, guide, entries, place, since)) return@mapNotNull null
             // Opening the card opens the playlist at this entry; playing it is a sitting of it.
-            PlaylistPlaces.continueFrom(entries, place)?.copy(playlistId = r.playlistId, playlistCard = true)
-        } + waiting.map(::scheduleCard)
-        val shown = items.distinctBy { it.playlistId to it.id }.take(max)
-        return if (shown.isEmpty()) null else MediaRow(ROW_KEY, dev.nitrate.core.words.words("row_continue_playlists"), shown, RowDisplay(), keepUntilMs = (today() + 1) * DAY_MS - utcOffsetMs())
+            PlaylistPlaces.continueFrom(entries, place)?.let { dev.nitrate.core.rows.PlaylistPlace(it.copy(playlistId = r.playlistId, playlistCard = true), r.lastAtMs) }
+        }
+        val shown = places.distinctBy { it.card.cardId }.take(max)
+        val names = namesOf(shown.mapNotNull { it.card.playlistId })
+        return dev.nitrate.core.rows.PlaylistsUnderWay(shown.map { p -> p.copy(card = p.card.copy(playlistName = names[PlaylistRuns.playlist(p.card.playlistId!!)])) }, until)
     }
+
+    /**
+     * When each show was last watched on its own, by id, from the last [SHOWS_LOOKED_AT] films and episodes: for a
+     * playlist's place among Next Up's shows. Empty when it can't be read.
+     */
+    suspend fun showsPlayed(): Map<String, Long> =
+        runCatching { server.recentlyPlayed(SHOWS_LOOKED_AT) }.getOrDefault(emptyList())
+            .mapNotNull { e -> e.seriesId?.let { s -> e.user.lastPlayedMs?.let { s to it } } }
+            .groupBy({ it.first }, { it.second }).mapValues { it.value.max() }
+
+    /** The names of [runs]' playlists, by playlist: as kept on the device, those missing or old read in one request. */
+    private suspend fun namesOf(runs: List<String>): Map<String, String> {
+        val ids = runs.map(PlaylistRuns::playlist).distinct()
+        if (ids.isEmpty()) return emptyMap()
+        val account = server.currentAccountKey
+        val kept = namesKept?.takeIf { it.account == account.orEmpty() }
+            ?: account?.let { a -> runCatching { cache?.read(a, NAMES_KEY, NamesKept.serializer()) }.getOrNull() }
+        val fresh = kept != null && nowMs() - kept.atMs < STRUCTURE_MS && kept.atMs >= changedAtMs
+        if (fresh && ids.all { it in kept!!.names }) { namesKept = kept; return kept!!.names }
+        val read = runCatching { server.cardsFor(ids) }.getOrNull()?.filter { it.name.isNotEmpty() }?.associate { it.id to it.name } ?: return kept?.names.orEmpty()
+        val now = NamesKept(account.orEmpty(), nowMs(), kept?.names.orEmpty().filterKeys { it in ids } + read)
+        namesKept = now
+        account?.let { a -> runCatching { cache?.write(a, NAMES_KEY, now, NamesKept.serializer()) } }
+        return now.names
+    }
+
+    @kotlinx.serialization.Serializable
+    private data class NamesKept(val account: String, val atMs: Long, val names: Map<String, String>)
+
+    @kotlin.concurrent.Volatile
+    private var namesKept: NamesKept? = null
 
     /** A playlist's card on its broadcast schedule: its next title, due or not, saying which. */
     private fun scheduleCard(on: Pair<String, BroadcastPace>): MediaItem =
@@ -641,7 +677,7 @@ class PlaylistPlaying(
 
     /**
      * [playlistId] from the beginning again: its own record emptied (what was watched in it, resume points,
-     * breaks passed and where it was left; the broadcast schedule it follows stays), so it also leaves "Continue your playlists" until it's played
+     * breaks passed and where it was left; the broadcast schedule it follows stays), so it also leaves Home until it's played
      * from again. The user's own marks stay as they are. Throws when it can't be saved, changing nothing.
      */
     suspend fun reset(playlistId: String) {
@@ -651,8 +687,9 @@ class PlaylistPlaying(
     }
 
     companion object {
-        /** Stored in page layouts: never rename. */
-        const val ROW_KEY = "home/continue_playlists"
+        private const val NAMES_KEY = "playlist-names"
+        /** How many of the films and episodes watched last say when each show was. */
+        const val SHOWS_LOOKED_AT = 60
         const val KEEP_MS = 60_000L
         private const val DAY_MS = 86_400_000L
         /** How long what a playlist holds is trusted before it's read again (watch state comes fresh regardless). */

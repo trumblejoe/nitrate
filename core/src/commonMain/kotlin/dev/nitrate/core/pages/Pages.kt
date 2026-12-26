@@ -166,13 +166,16 @@ object PageKeys {
 }
 
 object PageComposer {
+    /** Rows there are no more, which a saved layout may still name: the user's playlists are in Continue Watching and Next Up. */
+    private val GONE = setOf("home/continue_playlists")
+
     /**
      * The page's entries: the user's order, plus any built-in rows the layout doesn't mention yet
      * (new in an update, or never edited), placed after the built-in row they follow by default.
      * Built-in rows that are empty right now (nothing to continue) keep their place.
      */
     fun entries(builtIn: List<String>, layout: PageLayout): List<RowEntry> {
-        val result = layout.entries.toMutableList()
+        val result = layout.entries.filterNot { it.rowKey in GONE }.toMutableList()
         val known = result.map { it.rowKey }.toMutableSet()
         builtIn.forEachIndexed { i, key ->
             if (key in known) return@forEachIndexed

@@ -128,10 +128,11 @@ sealed interface TogetherChoice {
 }
 
 /**
- * Home's "Watching together" row: invites waiting first, then one card per group and title (the
- * user's next part of it by that group's record, else the title while waiting on the others), by
- * whose turn it is (the user's, catching up, waiting on the others), then a card to start
- * watching with someone. Continue Watching and Next Up stay the user's own.
+ * Home's row of what's watched with groups, "Continue Watching and Next Up with your groups", right
+ * below the user's own: invites waiting first, then one card per group and title (the user's next
+ * part of it by that group's record, else the title while waiting on the others): part way first
+ * ([begunFirst]), then by whose turn it is (the user's, catching up, waiting on the others), then a
+ * card to start watching with someone.
  */
 object TogetherRow {
     /** The row's key, kept from when it was "Up next together": display settings are saved against it. */
@@ -194,6 +195,10 @@ object TogetherRow {
     /** The row's cards: [invites] (each the invited title) first, then each group's cards by whose turn it is. */
     fun cards(invites: List<MediaItem>, shows: List<SharedShow>): TogetherCards =
         TogetherCards(invites.distinctBy { it.id }, shows.flatMap { cardsOf(it) }.sortedBy { it.turn.ordinal })
+
+    /** [cards] with what's part way with a group first, as in the user's own row; what waits on the others stays last. Their progress is the group's by now. */
+    fun begunFirst(cards: TogetherCards): TogetherCards =
+        cards.copy(cards = cards.cards.sortedBy { c -> if (c.turn == Turn.WAITING) 2 else if (dev.nitrate.core.rows.ContinueAndNext.started(c.item)) 0 else 1 })
 
     /** The row's items ([cards]), then [start] (alone when there's neither an invite nor a shared title). */
     fun items(invites: List<MediaItem>, shows: List<SharedShow>): List<MediaItem> = cards(invites, shows).items
@@ -336,7 +341,7 @@ object TogetherRow {
      * group carries just the people mark ([Viewing.withAGroup]), never "Level" or "Behind".
      */
     fun cardLine(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>, inTogetherRow: Boolean): Standing? =
-        if (item.watchGroupId != null || onSchedule(item) || inTogetherRow && (isStart(item) || inviteFor(item, info) != null)) line(item, info, standings) else null
+        if (item.watchGroupId != null || ofPlaylist(item) || inTogetherRow && (isStart(item) || inviteFor(item, info) != null)) line(item, info, standings) else null
 
     /**
      * The line under a card: the start card's hint, an invite ("Sam invites you"), else where the
@@ -444,8 +449,8 @@ object TogetherRow {
         return party.takeIf { p -> p.runId == null || p.runId == id || info.group(p.runId) == null }
     }
 
-    /** Whether [item] is a playlist's card for its broadcast schedule: it says what's due or when the next is ("Due tonight"), the user's own pace having a card of its own. */
-    fun onSchedule(item: MediaItem): Boolean = item.playlistCard && item.onSchedule != null
+    /** Whether [item] is a playlist's card, which says so: the playlist's name and, on its broadcast schedule, what's due or when the next is ("Marvel · Due tonight"). */
+    fun ofPlaylist(item: MediaItem): Boolean = item.playlistCard && (item.playlistName != null || item.onSchedule != null)
 
     /** What tells a group's card from its others: its broadcast schedule, or the title, where another of the group's titles holds the same part. */
     private fun which(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Words? {
@@ -461,7 +466,10 @@ object TogetherRow {
     }
 
     private fun standingOf(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Standing? {
-        item.onSchedule?.takeIf { onSchedule(item) }?.let { return Standing(it.line, it.line) }
+        if (ofPlaylist(item)) {
+            val says = listOfNotNull(item.playlistName?.let(Words::plain), item.onSchedule?.line)
+            return Standing(says.joined(), says.joined(), word = says.first(), partners = says.getOrNull(1) ?: Words.NONE)
+        }
         if (isStart(item)) return Standing(
             words("partners_start_short"), words("partners_start_long"), word = words("partners_start_word"), partners = words("partners_start_partners"),
         )

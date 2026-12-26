@@ -273,6 +273,10 @@ internal fun JellyfinClient.homeJobList(fresh: Boolean, skip: Set<String>, combi
         },
     )
     return watching + listOf(
+        // The groups' progress, right below the user's own.
+        dev.nitrate.core.rows.RowJob(dev.nitrate.core.partners.TogetherRow.TITLE, dev.nitrate.core.partners.TogetherRow.KEY) {
+            watchingTogether().let { if (it.isEmpty()) emptyList() else listOf(MediaRow(dev.nitrate.core.partners.TogetherRow.KEY, dev.nitrate.core.partners.TogetherRow.TITLE, it, WIDE_DEFAULT)) }
+        },
         dev.nitrate.core.rows.RowJob(words("row_continue_listening"), "home/continue_listening") {
             if (!mayHoldBooks() || stillQuiet("home/continue_listening")) return@RowJob emptyList()
             items("UserItems", "Resume", query = listeningQuery()).also { if (it.isEmpty()) keepQuiet("home/continue_listening") }.let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/continue_listening", words("row_continue_listening"), it, RowDisplay())) }
@@ -280,9 +284,6 @@ internal fun JellyfinClient.homeJobList(fresh: Boolean, skip: Set<String>, combi
         dev.nitrate.core.rows.RowJob(words("row_continue_reading"), "home/continue_reading") {
             if (!mayHoldBooks() || stillQuiet("home/continue_reading")) return@RowJob emptyList()
             continueReading(null).also { if (it.isEmpty()) keepQuiet("home/continue_reading") }.let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/continue_reading", words("row_continue_reading"), it, RowDisplay())) }
-        },
-        dev.nitrate.core.rows.RowJob(dev.nitrate.core.partners.TogetherRow.TITLE, dev.nitrate.core.partners.TogetherRow.KEY) {
-            watchingTogether().let { if (it.isEmpty()) emptyList() else listOf(MediaRow(dev.nitrate.core.partners.TogetherRow.KEY, dev.nitrate.core.partners.TogetherRow.TITLE, it, WIDE_DEFAULT)) }
         },
         dev.nitrate.core.rows.RowJob.showing(LATEST_JOB) { show ->
             coroutineScope {
@@ -539,7 +540,7 @@ internal suspend fun JellyfinClient.togetherCards(): dev.nitrate.core.partners.T
     // Each card's progress is the group's own (where the user left it with that group), never their solo resume point.
     if (dev.nitrate.core.partners.WatchPartners.RESUME_FEATURE !in features) return@coroutineScope cards
     val byId = info.groups.associateBy { it.id }
-    cards.copy(cards = cards.cards.map { c -> c.copy(item = dev.nitrate.core.partners.WatchPartners.withGroupResume(c.item, byId[c.groupId])) })
+    dev.nitrate.core.partners.TogetherRow.begunFirst(cards.copy(cards = cards.cards.map { c -> c.copy(item = dev.nitrate.core.partners.WatchPartners.withGroupResume(c.item, byId[c.groupId])) }))
 }
 
 /** The Companion says when everyone in a group finished a part, and which breaks it passed. */

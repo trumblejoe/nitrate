@@ -121,6 +121,21 @@ class WatchPartnersTest {
         assertTrue(TogetherCards(available = false).items.isEmpty())
     }
 
+    @Test fun partWayWithAGroupComesFirstAndWaitingLast() {
+        fun card(id: String, turn: Turn, at: Long = 0, percent: Double? = null) =
+            TogetherCard(MediaItem(id, id, ItemKind.EPISODE, watchGroupId = "g", user = UserState(positionMs = at, playedPercentage = percent)), "g", "t", turn)
+        val cards = TogetherCards(cards = listOf(card("yours", Turn.YOURS, percent = 40.0), card("begun", Turn.CATCH_UP, at = 5_000), card("waiting", Turn.WAITING, at = 5_000)))
+        // By the group's resume point: how far the user got on their own doesn't count.
+        assertEquals(listOf("begun", "yours", "waiting"), TogetherRow.begunFirst(cards).cards.map { it.item.id })
+    }
+
+    @Test fun aPlaylistsCardSaysWhichPlaylistAndWhatIsDue() {
+        val card = MediaItem("e", "E", ItemKind.EPISODE, playlistId = "p", playlistCard = true, playlistName = "Marvel")
+        assertEquals("Marvel", TogetherRow.cardLine(card, null, emptyMap(), inTogetherRow = false)?.short?.english())
+        val due = card.copy(onSchedule = dev.nitrate.core.model.ScheduleNote(dev.nitrate.core.words.words("broadcast_due_tonight")))
+        assertEquals("Marvel · Due tonight", TogetherRow.cardLine(due, null, emptyMap(), inTogetherRow = false)?.short?.english())
+    }
+
     @Test fun onlySharedCardsAnswerForWatchingTogether() {
         val info = PartnersInfo(listOf(WatchGroup("g1", "bear", "Bear", listOf(dev.nitrate.core.writing.UserRef("sam", "Sam")), 0L)), emptyList(), emptyList())
         val standings = mapOf("bear" to keep(setOf("e1-1"), sam))

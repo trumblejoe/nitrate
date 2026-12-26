@@ -47,7 +47,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **New episode** (New release) | A part a watch group's schedule lets out: watch it any time from then | Next part opens | `TogetherRow.release` |
 | **Group Watch Session** | Watching at the same moment in different places, started at the group's session time or any time | Watch party, Party | `party` |
 | **Watching in the same room** | Everyone in the group here, on one screen | | `partners_choice_in_room` |
-| **Watching together** | Home's row of what the user watches with a group, and nothing else | | `home/up_next_together` |
+| **Continue Watching and Next Up with your groups** | Home's row of what the user watches with a group, and nothing else, right below their own; the docs and code call it the Watching together row | Watching together (on screen) | `home/up_next_together` |
 | **Movie night** | Choosing tonight's film or show together: who's here, deal three picks, vote | Tonight (as the feature's name) | `nights` |
 | **Keep pace** | A watch group's switch: spoilers hidden by the group's progress, and what the group hasn't watched waits for it | Together (as the switch's name) | `together` (stored) |
 | **Browse more** | The rest of a movie night's deal | Discover | `discover`, `DiscoverModel` |
