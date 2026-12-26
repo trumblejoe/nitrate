@@ -96,7 +96,7 @@ public record DryRun(bool Running, bool Stopped, Guid ParentId, int? Newest, Tra
 /// Unwanted tracks (admins): the rules saying which audio and subtitle languages to keep, what they
 /// would do to one title, and a dry run over a library. Nothing here writes to a media file. An
 /// MKV's tracks are read from its own track list, not by probing the video, so a subtitle track
-/// whose first line comes late is seen like any other; other files' tracks are the server's.
+/// whose first line comes late is seen like any other, and kept until the file changes (<see cref="TrackLists"/>); other files' tracks are the server's.
 /// </summary>
 public sealed class UnwantedTracks : IDisposable
 {
@@ -106,6 +106,7 @@ public sealed class UnwantedTracks : IDisposable
     private readonly ILibraryManager _library;
     private readonly IMediaSourceManager _sources;
     private readonly IServerConfigurationManager _config;
+    private readonly TrackLists _lists;
     private readonly CompanionDb _db;
     private readonly TimeProvider _time;
     private readonly ILogger<UnwantedTracks> _log;
@@ -114,11 +115,12 @@ public sealed class UnwantedTracks : IDisposable
     private DryRun? _run;
 
     /// <summary>Initializes a new instance of the <see cref="UnwantedTracks"/> class.</summary>
-    public UnwantedTracks(ILibraryManager library, IMediaSourceManager sources, IServerConfigurationManager config, CompanionDb db, TimeProvider time, ILogger<UnwantedTracks> log)
+    public UnwantedTracks(ILibraryManager library, IMediaSourceManager sources, IServerConfigurationManager config, TrackLists lists, CompanionDb db, TimeProvider time, ILogger<UnwantedTracks> log)
     {
         _library = library;
         _sources = sources;
         _config = config;
+        _lists = lists;
         _db = db;
         _time = time;
         _log = log;
@@ -283,6 +285,7 @@ public sealed class UnwantedTracks : IDisposable
         try
         {
             _db.PutPair(Kind, "run", JsonSerializer.Serialize(ended, Json));
+            _lists.ForgetGone();
         }
         catch (ObjectDisposedException)
         {
@@ -357,7 +360,7 @@ public sealed class UnwantedTracks : IDisposable
     {
         var streams = _sources.GetMediaStreams(video.Id).Where(s => !s.IsExternal).ToList();
         long? Size(MediaStream? s) => s?.BitRate is > 0 and var rate && video.RunTimeTicks is > 0 and var ticks ? (long)(rate / 8.0 * ticks / TimeSpan.TicksPerSecond) : null;
-        if (!path.EndsWith(".mkv", StringComparison.OrdinalIgnoreCase))
+        if (!TrackLists.Reads(path))
         {
             return streams.Where(s => s.Type is MediaStreamType.Audio or MediaStreamType.Subtitle)
                 .Select(s => new FileTrack(s.Index, s.Type == MediaStreamType.Audio, s.Language, s.Title, s.Codec, s.IsForced, s.IsHearingImpaired, Bytes: Size(s)))
@@ -365,7 +368,7 @@ public sealed class UnwantedTracks : IDisposable
         }
 
         // The server's reading only adds sizes, and only from a track that is plainly the same one.
-        return MkvTags.Read(path).Where(t => t.Type is 2 or 17).Select(t =>
+        return _lists.Of(video.Id, path).Where(t => t.Type is 2 or 17).Select(t =>
         {
             var stream = streams.FirstOrDefault(s => s.Index == t.Ordinal);
             // Matroska: a track with no language written is English.
