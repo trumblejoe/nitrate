@@ -134,7 +134,11 @@ class RowChangesPageTest {
             override suspend fun cardsFor(ids: List<String>) = ids.map { MediaItem(it, "Marathon", ItemKind.PLAYLIST) }
             override suspend fun recentlyPlayed(limit: Int): List<MediaItem> { recent++; return emptyList() }
             override fun homeRowsProgress(skip: Set<String>, combineContinueNextUp: Boolean) =
-                flowOf(RowsProgress(fake.homeRows().filter { it.key !in skip && !it.key.startsWith("home/continue") }, false), RowsProgress(fake.homeRows().filter { it.key !in skip }, true))
+                kotlinx.coroutines.flow.flow {
+                    val all = fake.homeRows().filter { it.key !in skip }
+                    emit(RowsProgress(all.filterNot { it.key.startsWith("home/continue") }, false))
+                    emit(RowsProgress(all, true))
+                }
         }
         val playlists = dev.nitrate.android.playlists.PlaylistPlaying(home, null, nowMs = { now })
         val load = dev.nitrate.android.viewmodel.homeRowsLoader(home, c.displaySettings, playlists)
