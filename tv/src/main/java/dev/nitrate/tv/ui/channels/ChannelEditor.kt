@@ -3,14 +3,28 @@ package dev.nitrate.tv.ui.channels
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import dev.nitrate.android.words.string
+import dev.nitrate.tv.ui.lists.ChoiceLine
+import dev.nitrate.tv.ui.lists.ClockLine
+import dev.nitrate.tv.ui.lists.OptionLine
+import dev.nitrate.tv.ui.lists.PanelDone
+import dev.nitrate.tv.ui.lists.PlainLine
+import dev.nitrate.tv.ui.lists.QuietButton
+import dev.nitrate.tv.ui.lists.SettingLine
+import dev.nitrate.tv.ui.lists.SettingLineWidth
+import dev.nitrate.tv.ui.lists.SettingLines
+import dev.nitrate.tv.ui.lists.StepLine
+import dev.nitrate.tv.ui.lists.SwitchLine
 import dev.nitrate.tv.ui.lists.TakeFocus
+import dev.nitrate.tv.ui.lists.TicksLine
+import dev.nitrate.tv.ui.lists.lineEdge
+import dev.nitrate.tv.ui.partners.DaysLine
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import dev.nitrate.tv.ui.components.fadingEdges
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,12 +43,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.nitrate.tv.ui.theme.Button
-import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
-import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.android.viewmodel.ChannelsViewModel
 import dev.nitrate.core.MediaServer
@@ -59,7 +70,6 @@ private val ALIGN_CHOICES = listOf(0 to R.string.channel_editor_align_back_to_ba
  * collections, playlists, libraries; order, shuffle), how they take turns, where programs start,
  * time slots with their own lineups, and who can watch it.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -69,6 +79,8 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> U
     var editingBlock by remember { mutableStateOf<Int?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
+    val addSlot = remember { FocusRequester() }
+    var slotRemoved by remember { mutableIntStateOf(0) }
     val couldNotLoad = stringResource(R.string.channel_editor_could_not_load)
     val couldNotSave = stringResource(R.string.channel_editor_could_not_save)
     val defaultSlotName = stringResource(R.string.channel_editor_default_slot_name)
@@ -101,61 +113,40 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> U
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = { save(false) }, enabled = !busy, modifier = Modifier.focusRequester(first)) { Text(if (busy) stringResource(R.string.channel_editor_saving) else stringResource(R.string.channel_editor_save)) }
-                if (channelId != null) OutlinedButton(onClick = { save(true) }, enabled = !busy) { Text(stringResource(R.string.channel_editor_save_start_over)) }
-                OutlinedButton(onClick = onDone) { Text(stringResource(R.string.channel_editor_cancel)) }
-                if (channelId != null) OutlinedButton(onClick = { confirmDelete = true }) { Text(stringResource(R.string.channel_editor_delete)) }
+                if (channelId != null) QuietButton(onClick = { save(true) }, enabled = !busy) { Text(stringResource(R.string.channel_editor_save_start_over)) }
+                QuietButton(onClick = onDone) { Text(stringResource(R.string.channel_editor_cancel)) }
+                if (channelId != null) QuietButton(onClick = { confirmDelete = true }) { Text(stringResource(R.string.channel_editor_delete)) }
             }
         }
         error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
+        item { TvTextField(c.name, { channel = c.copy(name = it) }, stringResource(R.string.channel_editor_name), modifier = Modifier.width(SettingLineWidth)) }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                TvTextField(c.name, { channel = c.copy(name = it) }, stringResource(R.string.channel_editor_name), modifier = Modifier.width(420.dp))
-                OutlinedButton(onClick = { channel = c.copy(number = (c.number - 1).coerceAtLeast(1)) }) { Text("−") }
-                Text(stringResource(R.string.channel_editor_number, c.number), style = MaterialTheme.typography.titleMedium)
-                OutlinedButton(onClick = { channel = c.copy(number = c.number + 1) }) { Text("+") }
+            SettingLines {
+                StepLine(stringResource(R.string.channel_editor_number), "${c.number}", stringResource(R.string.channel_editor_number_lower), stringResource(R.string.channel_editor_number_higher), Modifier.lineEdge().width(SettingLineWidth)) {
+                    channel = c.copy(number = (c.number + it).coerceAtLeast(1))
+                }
+                MixLine(c.mix) { channel = c.copy(mix = it) }
+                ChoiceLine(stringResource(R.string.channel_editor_programs_start), ALIGN_CHOICES.map { (m, label) -> m to stringResource(label) }, c.alignMinutes) { channel = c.copy(alignMinutes = it) }
+                SwitchLine(stringResource(R.string.channel_editor_everyone), c.everyone) { channel = c.copy(everyone = it) }
+                if (!c.everyone) TicksLine(
+                    stringResource(R.string.channel_editor_who_can_watch), users.map { it.id to it.name }, c.users, stringResource(R.string.channel_editor_nobody), note = stringResource(R.string.channel_editor_admins_see_all),
+                ) { id -> channel = c.copy(users = if (id in c.users) c.users - id else c.users + id) }
             }
         }
         item { Text(stringResource(R.string.channel_editor_lineup), style = MaterialTheme.typography.titleLarge) }
         item { LineupEditor(server, c.sources) { channel = c.copy(sources = it) } }
         item {
-            Text(stringResource(R.string.channel_editor_taking_turns), style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChannelMix.entries.forEach { m -> FilterChip(c.mix == m, { channel = c.copy(mix = m) }) { Text(m.label.text()) } }
-            }
-        }
-        item {
-            Text(stringResource(R.string.channel_editor_programs_start), style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ALIGN_CHOICES.forEach { (m, label) -> FilterChip(c.alignMinutes == m, { channel = c.copy(alignMinutes = m) }) { Text(stringResource(label)) } }
-            }
-        }
-        item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.channel_editor_time_slots), style = MaterialTheme.typography.titleLarge)
-                c.blocks.forEachIndexed { i, b ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.channel_editor_slot_line, b.name, Channels.describe(b).text(), b.sources.size), modifier = Modifier.width(620.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        OutlinedButton(onClick = { editingBlock = i }) { Text(stringResource(R.string.channel_editor_edit)) }
-                        OutlinedButton(onClick = { channel = c.copy(blocks = c.blocks.filterIndexed { j, _ -> j != i }) }) { Text(stringResource(R.string.channel_editor_remove)) }
+                SettingLines {
+                    c.blocks.forEachIndexed { i, b ->
+                        PlainLine(b.name, stringResource(R.string.channel_editor_slot_value, Channels.describe(b).text(), b.sources.size), { editingBlock = i })
                     }
+                    PlainLine(stringResource(R.string.channel_editor_add_slot), null, {
+                        channel = c.copy(blocks = c.blocks + ChannelBlock(defaultSlotName, listOf(6), 8 * 60, 10 * 60, emptyList()))
+                        editingBlock = c.blocks.size
+                    }, Modifier.focusRequester(addSlot))
                 }
-                OutlinedButton(onClick = {
-                    channel = c.copy(blocks = c.blocks + ChannelBlock(defaultSlotName, listOf(6), 8 * 60, 10 * 60, emptyList()))
-                    editingBlock = c.blocks.size
-                }) { Text(stringResource(R.string.channel_editor_add_slot)) }
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.channel_editor_who_can_watch), style = MaterialTheme.typography.titleLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(c.everyone, { channel = c.copy(everyone = !c.everyone) }) { Text(stringResource(R.string.channel_editor_everyone)) }
-                    if (!c.everyone) users.forEach { u ->
-                        val on = u.id in c.users
-                        FilterChip(on, { channel = c.copy(users = if (on) c.users - u.id else c.users + u.id) }) { Text(u.name) }
-                    }
-                }
-                if (!c.everyone) Text(stringResource(R.string.channel_editor_admins_see_all), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -163,15 +154,21 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> U
 
     val blockIndex = editingBlock
     if (c != null && blockIndex != null && blockIndex in c.blocks.indices) {
-        BlockDialog(server, c.blocks[blockIndex], onChange = { b -> channel = c.copy(blocks = c.blocks.mapIndexed { j, x -> if (j == blockIndex) b else x }) }, onDone = { editingBlock = null })
+        BlockDialog(server, c.blocks[blockIndex], onChange = { b -> channel = c.copy(blocks = c.blocks.mapIndexed { j, x -> if (j == blockIndex) b else x }) }, onDone = { editingBlock = null }, onRemove = {
+            editingBlock = null
+            channel = c.copy(blocks = c.blocks.filterIndexed { j, _ -> j != blockIndex })
+            slotRemoved += 1
+        })
     }
+    // A slot removed takes its line with it: focus goes to the one that adds another.
+    if (slotRemoved > 0) TakeFocus(addSlot, slotRemoved)
     if (confirmDelete && c != null) {
         val focus = remember { FocusRequester() }
         TvDialog({ confirmDelete = false }) {
             Text(stringResource(R.string.channel_editor_delete_title, c.name), style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.channel_editor_delete_note))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { confirmDelete = false }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.channel_editor_keep_it)) }
+                QuietButton(onClick = { confirmDelete = false }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.channel_editor_keep_it)) }
                 Button(onClick = {
                     confirmDelete = false
                     scope.launch { runCatching { server.deleteChannel(c.id) }.onSuccess { onDone() }.onFailure { error = it.said() } }
@@ -182,58 +179,48 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> U
     }
 }
 
-/** A time slot: its name, days, hours, lineup and turns. */
-@OptIn(ExperimentalLayoutApi::class)
+/** How the lineup's entries take turns. */
 @Composable
-private fun BlockDialog(server: MediaServer, block: ChannelBlock, onChange: (ChannelBlock) -> Unit, onDone: () -> Unit) {
+private fun MixLine(mix: ChannelMix, onPick: (ChannelMix) -> Unit) =
+    ChoiceLine(stringResource(R.string.channel_editor_taking_turns), ChannelMix.entries.map { it to it.label.text() }, mix, onPick = onPick)
+
+/** A time slot: its name, days, hours, turns and lineup. */
+@Composable
+private fun BlockDialog(server: MediaServer, block: ChannelBlock, onChange: (ChannelBlock) -> Unit, onDone: () -> Unit, onRemove: () -> Unit) {
     val focus = remember { FocusRequester() }
-    TvDialog(onDone, width = 1000) {
+    TvDialog(onDone, width = 900) {
         // A set height: TvDialog scrolls its contents, and a lazy list given endless height crashes.
-        LazyColumn(Modifier.heightIn(max = 540.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.heightIn(max = 540.dp), contentPadding = PaddingValues(start = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.channel_editor_slot_title), style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.channel_editor_slot_title), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
                     Button(onClick = onDone, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.channel_editor_done)) }
+                    QuietButton(onClick = onRemove) { Text(stringResource(R.string.channel_editor_remove)) }
                 }
             }
-            item { TvTextField(block.name, { onChange(block.copy(name = it)) }, stringResource(R.string.channel_editor_guide_name)) }
+            item { TvTextField(block.name, { onChange(block.copy(name = it)) }, stringResource(R.string.channel_editor_guide_name), modifier = Modifier.width(SettingLineWidth)) }
             item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (0..6).forEach { d ->
-                        val on = d in block.days
-                        FilterChip(on, { onChange(block.copy(days = if (on) block.days - d else (block.days + d).sorted())) }) { Text(Channels.dayName(d).text()) }
-                    }
+                SettingLines {
+                    DaysLine(block.days, none = null) { d -> onChange(block.copy(days = if (d in block.days) block.days - d else (block.days + d).sorted())) }
+                    ClockLine(stringResource(R.string.channel_editor_starts), block.startMinute, { Channels.time(it) }) { onChange(block.copy(startMinute = it)) }
+                    ClockLine(stringResource(R.string.channel_editor_ends), block.endMinute, { Channels.time(it) }) { onChange(block.copy(endMinute = it)) }
+                    MixLine(block.mix) { onChange(block.copy(mix = it)) }
                 }
             }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.channel_editor_starts), modifier = Modifier.width(80.dp))
-                    OutlinedButton(onClick = { onChange(block.copy(startMinute = (block.startMinute + 1410) % 1440)) }) { Text("−30m") }
-                    Text(Channels.time(block.startMinute), style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(80.dp))
-                    OutlinedButton(onClick = { onChange(block.copy(startMinute = (block.startMinute + 30) % 1440)) }) { Text("+30m") }
-                    Text(stringResource(R.string.channel_editor_ends), modifier = Modifier.padding(start = 24.dp).width(60.dp))
-                    OutlinedButton(onClick = { onChange(block.copy(endMinute = (block.endMinute + 1410) % 1440)) }) { Text("−30m") }
-                    Text(Channels.time(block.endMinute), style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(80.dp))
-                    OutlinedButton(onClick = { onChange(block.copy(endMinute = (block.endMinute + 30) % 1440)) }) { Text("+30m") }
-                }
-            }
-            item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChannelMix.entries.forEach { m -> FilterChip(block.mix == m, { onChange(block.copy(mix = m)) }) { Text(m.label.text()) } }
-                }
-            }
+            item { Text(stringResource(R.string.channel_editor_lineup), style = MaterialTheme.typography.titleMedium) }
             item { LineupEditor(server, block.sources) { onChange(block.copy(sources = it)) } }
         }
     }
     TakeFocus(focus)
 }
 
-/** A lineup: each entry with move, shuffle and remove; then find shows, movies and collections, or pick a library or playlist. */
-@OptIn(ExperimentalLayoutApi::class)
+/** A lineup: each entry a line whose panel moves, shuffles or removes it; then find shows, movies and collections, or tick whole libraries and playlists. */
 @Composable
 private fun LineupEditor(server: MediaServer, sources: List<ChannelSource>, onChange: (List<ChannelSource>) -> Unit) {
     var query by remember { mutableStateOf("") }
     var found by remember { mutableStateOf(emptyList<MediaItem>()) }
+    val add = remember { FocusRequester() }
+    var removed by remember { mutableIntStateOf(0) }
     val more by produceState(emptyList<MediaItem>()) {
         value = runCatching { server.views() }.getOrDefault(emptyList()) + runCatching { server.playlists() }.getOrDefault(emptyList())
     }
@@ -241,27 +228,33 @@ private fun LineupEditor(server: MediaServer, sources: List<ChannelSource>, onCh
         delay(400)
         found = runCatching { ChannelsViewModel.findSources(server, query) }.getOrDefault(emptyList()).take(12)
     }
+    fun toggle(item: MediaItem) = onChange(if (sources.any { it.id == item.id }) sources.filter { it.id != item.id } else Channels.add(sources, item))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (sources.isEmpty()) Text(stringResource(R.string.channel_editor_nothing_added), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        sources.forEachIndexed { i, s ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${i + 1}. ${s.name}", modifier = Modifier.width(340.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(s.kind.label.text(), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(100.dp))
-                OutlinedButton(onClick = { onChange(Channels.move(sources, i, -1)) }, enabled = i > 0) { Text("▲") }
-                OutlinedButton(onClick = { onChange(Channels.move(sources, i, 1)) }, enabled = i < sources.lastIndex) { Text("▼") }
-                FilterChip(s.shuffle, { onChange(sources.mapIndexed { j, x -> if (j == i) x.copy(shuffle = !x.shuffle) else x }) }) { Text(stringResource(R.string.channel_editor_shuffle)) }
-                OutlinedButton(onClick = { onChange(sources.filterIndexed { j, _ -> j != i }) }) { Text(stringResource(R.string.channel_editor_remove)) }
+        SettingLines {
+            sources.forEachIndexed { i, s ->
+                // By its id, so its open panel moves with it.
+                key(s.id) {
+                    val kind = s.kind.label.text()
+                    SettingLine("${i + 1}. ${s.name}", if (s.shuffle) stringResource(R.string.channel_editor_kind_shuffled, kind) else kind) { close ->
+                        val first = remember { FocusRequester() }
+                        SwitchLine(stringResource(R.string.channel_editor_shuffle), s.shuffle, Modifier.focusRequester(first).padding(start = 12.dp), width = 300.dp) { on -> onChange(sources.map { if (it.id == s.id) it.copy(shuffle = on) else it }) }
+                        // At an end they still take focus, and do nothing, so it's never lost as the entry gets there.
+                        OptionLine(stringResource(R.string.channel_editor_move_up), false) { if (i > 0) onChange(Channels.move(sources, i, -1)) }
+                        OptionLine(stringResource(R.string.channel_editor_move_down), false) { if (i < sources.lastIndex) onChange(Channels.move(sources, i, 1)) }
+                        OptionLine(stringResource(R.string.channel_editor_remove), false) { onChange(sources.filter { it.id != s.id }); removed += 1 }
+                        PanelDone(onClose = close)
+                        TakeFocus(first)
+                    }
+                }
             }
         }
-        TvTextField(query, { query = it }, stringResource(R.string.channel_editor_find), modifier = Modifier.width(620.dp))
-        if (found.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            found.forEach { item -> FilterChip(sources.any { it.id == item.id }, { onChange(Channels.add(sources, item)) }) { Text("+ ${item.name}" + (item.productionYear?.let { " ($it)" } ?: "")) } }
-        }
-        if (more.isNotEmpty()) {
-            Text(stringResource(R.string.channel_editor_libraries_playlists), style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                more.forEach { item -> FilterChip(sources.any { it.id == item.id }, { onChange(Channels.add(sources, item)) }) { Text("+ ${item.name}") } }
-            }
+        TvTextField(query, { query = it }, stringResource(R.string.channel_editor_find), modifier = Modifier.width(SettingLineWidth).focusRequester(add))
+        SettingLines {
+            found.forEach { item -> OptionLine(item.name + (item.productionYear?.let { " ($it)" } ?: ""), sources.any { it.id == item.id }, Modifier.lineEdge().width(SettingLineWidth)) { toggle(item) } }
+            if (more.isNotEmpty()) TicksLine(stringResource(R.string.channel_editor_libraries_playlists), more.map { it to it.name }, more.filter { m -> sources.any { it.id == m.id } }, stringResource(R.string.channel_editor_none), onToggle = ::toggle)
         }
     }
+    // An entry removed takes its line with it: focus goes to where another is found.
+    if (removed > 0) TakeFocus(add, removed)
 }

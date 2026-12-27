@@ -6,11 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -44,13 +40,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.nitrate.tv.ui.lists.ChoiceLine
+import dev.nitrate.tv.ui.lists.QuietButton
+import dev.nitrate.tv.ui.lists.SettingLineWidth
+import dev.nitrate.tv.ui.lists.SettingLines
+import dev.nitrate.tv.ui.lists.SwitchLine
 import dev.nitrate.tv.ui.lists.TakeFocus
+import dev.nitrate.tv.ui.lists.TicksLine
 import dev.nitrate.tv.ui.theme.Button
-import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import dev.nitrate.tv.ui.theme.OutlinedButton
-import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import dev.nitrate.android.viewmodel.RowsState
@@ -248,7 +248,6 @@ private enum class Source(val label: Int) { FILTER(R.string.page_editor_source_f
 private val DECADES = listOf(2020, 2010, 2000, 1990, 1980, 1970, 1960)
 
 /** Builds a row from a filter over the library, a collection, or a playlist. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RowBuilder(
     repository: MediaServer,
@@ -285,7 +284,6 @@ fun RowBuilder(
         EditorPanel {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(if (initial == null) stringResource(R.string.page_editor_new_row) else stringResource(R.string.page_editor_row_contents), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                Source.entries.forEach { s -> FilterChip(selected = source == s, onClick = { source = s; picked = null }) { Text(stringResource(s.label)) } }
                 Button(
                     enabled = source == Source.FILTER || (source == Source.APP && appKind != null && (appKind.library != dev.nitrate.core.rows.LibraryUse.REQUIRED || appLibrary != null)) ||
                         (source != Source.APP && picked != null),
@@ -301,51 +299,52 @@ fun RowBuilder(
                             name.ifBlank { p?.name },
                         )
                     },
-                    modifier = Modifier.focusRequester(first),
                 ) { Text(stringResource(R.string.page_editor_save)) }
-                OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                QuietButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            }
+            // What the row is filled from comes first, in one place whatever it is, so focus stays on it as the rest changes.
+            SettingLines {
+                ChoiceLine(stringResource(R.string.page_editor_contents), Source.entries.map { it to stringResource(it.label) }, source, Modifier.focusRequester(first)) { source = it; picked = null }
+                if (source == Source.APP && appKind != null && appKind.library != dev.nitrate.core.rows.LibraryUse.NONE) {
+                    val all = listOf<Pair<String?, String>>(null to stringResource(R.string.page_editor_all_libraries)).takeIf { appKind.library == dev.nitrate.core.rows.LibraryUse.OPTIONAL }.orEmpty()
+                    ChoiceLine(stringResource(R.string.page_editor_section_from), all + libraries.map { it.id to it.name }, appLibrary, none = stringResource(R.string.page_editor_not_set)) { appLibrary = it }
+                }
             }
             when (source) {
-                Source.FILTER -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    TvTextField(name, { name = it }, placeholder = stringResource(R.string.page_editor_row_name))
-                    val p = preview
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.height(96.dp)) {
-                        if (p.isNullOrEmpty()) item { Text(if (p == null) stringResource(R.string.page_editor_finding) else stringResource(R.string.page_editor_nothing_matches), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        else items(p, key = { it.id }) { item ->
-                            AsyncImage(repository.imageUrl(item, ImageKind.PRIMARY, 200), item.name, modifier = Modifier.width(64.dp).height(96.dp))
+                Source.FILTER -> Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                    val any = stringResource(R.string.page_editor_any)
+                    Column(Modifier.width(SettingLineWidth).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TicksLine(
+                            stringResource(R.string.page_editor_section_show),
+                            listOf(ItemKind.MOVIE to stringResource(R.string.page_editor_kind_movies), ItemKind.SERIES to stringResource(R.string.page_editor_kind_shows), ItemKind.EPISODE to stringResource(R.string.page_editor_kind_episodes), ItemKind.BOX_SET to stringResource(R.string.page_editor_kind_collections)),
+                            query.types, any, onClear = { query = query.copy(types = emptyList()) },
+                        ) { k -> query = query.copy(types = if (k in query.types) query.types - k else query.types + k) }
+                        ChoiceLine(stringResource(R.string.page_editor_section_from), listOf<Pair<String?, String>>(null to stringResource(R.string.page_editor_all_libraries)) + libraries.map { it.id to it.name }, query.libraryId) { query = query.copy(libraryId = it, genres = emptyList()) }
+                        // One chosen before stays to be taken off, even where the library has it no more.
+                        val offered = (genres + query.genres).distinct()
+                        if (offered.isNotEmpty()) TicksLine(stringResource(R.string.page_editor_section_genres), offered.map { it to it }, query.genres, any, onClear = { query = query.copy(genres = emptyList()) }) { g ->
+                            query = query.copy(genres = if (g in query.genres) query.genres - g else query.genres + g)
+                        }
+                        ChoiceLine(stringResource(R.string.page_editor_section_watched), WatchFilter.entries.map { it to it.label.text() }, query.watched) { query = query.copy(watched = it) }
+                        ChoiceLine(stringResource(R.string.page_editor_section_released), listOf<Pair<Int?, String>>(null to stringResource(R.string.page_editor_any_time)) + DECADES.map { it to stringResource(R.string.page_editor_decade, it) }, query.yearFrom) { query = query.copy(yearFrom = it, yearTo = it?.plus(9)) }
+                        ChoiceLine(stringResource(R.string.page_editor_section_rating), ResolutionFilter.ratingSteps.map { r -> r to (r?.let { "★ ${it.toInt()}+" } ?: any) }, query.minRating) { query = query.copy(minRating = it) }
+                        ChoiceLine(stringResource(R.string.page_editor_section_picture), ResolutionFilter.choices.map { it to it.label.text() }, query.resolution) { query = query.copy(resolution = it) }
+                        ChoiceLine(stringResource(R.string.page_editor_section_sort), QuerySort.entries.map { it to it.label.text() }, query.sort) { query = query.copy(sort = it) }
+                        if (query.sort != QuerySort.RANDOM) ChoiceLine(stringResource(R.string.page_editor_order), listOf(true to stringResource(R.string.page_editor_descending), false to stringResource(R.string.page_editor_ascending)), query.descending) { query = query.copy(descending = it) }
+                        ChoiceLine(stringResource(R.string.page_editor_section_items), listOf(12, 24, 48).map { it to "$it" }, query.limit, none = "${query.limit}") { query = query.copy(limit = it) }
+                        SwitchLine(stringResource(R.string.page_editor_favourites_only), query.favoritesOnly) { query = query.copy(favoritesOnly = it) }
+                    }
+                    // What the row would show, in view while its settings change.
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TvTextField(name, { name = it }, placeholder = stringResource(R.string.page_editor_row_name))
+                        val p = preview
+                        if (p.isNullOrEmpty()) Text(if (p == null) stringResource(R.string.page_editor_finding) else stringResource(R.string.page_editor_nothing_matches), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else p.take(8).chunked(4).forEach { line ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                line.forEach { item -> AsyncImage(repository.imageUrl(item, ImageKind.PRIMARY, 200), item.name, modifier = Modifier.width(74.dp).height(111.dp)) }
+                            }
                         }
                     }
-                    Section(stringResource(R.string.page_editor_section_show)) {
-                        listOf(ItemKind.MOVIE to stringResource(R.string.page_editor_kind_movies), ItemKind.SERIES to stringResource(R.string.page_editor_kind_shows), ItemKind.EPISODE to stringResource(R.string.page_editor_kind_episodes), ItemKind.BOX_SET to stringResource(R.string.page_editor_kind_collections)).forEach { (k, l) ->
-                            FilterChip(selected = k in query.types, onClick = { query = query.copy(types = if (k in query.types) query.types - k else query.types + k) }) { Text(l) }
-                        }
-                    }
-                    Section(stringResource(R.string.page_editor_section_from)) {
-                        FilterChip(selected = query.libraryId == null, onClick = { query = query.copy(libraryId = null, genres = emptyList()) }) { Text(stringResource(R.string.page_editor_all_libraries)) }
-                        libraries.forEach { lib -> FilterChip(selected = query.libraryId == lib.id, onClick = { query = query.copy(libraryId = lib.id, genres = emptyList()) }) { Text(lib.name) } }
-                    }
-                    if (genres.isNotEmpty()) Section(stringResource(R.string.page_editor_section_genres)) {
-                        genres.forEach { g -> FilterChip(selected = g in query.genres, onClick = { query = query.copy(genres = if (g in query.genres) query.genres - g else query.genres + g) }) { Text(g) } }
-                    }
-                    Section(stringResource(R.string.page_editor_section_watched)) { WatchFilter.entries.forEach { w -> FilterChip(selected = query.watched == w, onClick = { query = query.copy(watched = w) }) { Text(w.label.text()) } } }
-                    Section(stringResource(R.string.page_editor_section_released)) {
-                        FilterChip(selected = query.yearFrom == null, onClick = { query = query.copy(yearFrom = null, yearTo = null) }) { Text(stringResource(R.string.page_editor_any_time)) }
-                        DECADES.forEach { d -> FilterChip(selected = query.yearFrom == d && query.yearTo == d + 9, onClick = { query = query.copy(yearFrom = d, yearTo = d + 9) }) { Text(stringResource(R.string.page_editor_decade, d)) } }
-                    }
-                    Section(stringResource(R.string.page_editor_section_rating)) {
-                        listOf<Float?>(null, 6f, 7f, 8f).forEach { r -> FilterChip(selected = query.minRating == r, onClick = { query = query.copy(minRating = r) }) { Text(r?.let { "★ ${it.toInt()}+" } ?: stringResource(R.string.page_editor_any)) } }
-                    }
-                    Section(stringResource(R.string.page_editor_section_picture)) { ResolutionFilter.entries.forEach { r -> FilterChip(selected = query.resolution == r, onClick = { query = query.copy(resolution = r) }) { Text(r.label.text()) } } }
-                    Section(stringResource(R.string.page_editor_section_sort)) {
-                        QuerySort.entries.forEach { s -> FilterChip(selected = query.sort == s, onClick = { query = query.copy(sort = s) }) { Text(s.label.text()) } }
-                        if (query.sort != QuerySort.RANDOM) FilterChip(selected = !query.descending, onClick = { query = query.copy(descending = !query.descending) }) { Text(stringResource(R.string.page_editor_ascending)) }
-                    }
-                    Section(stringResource(R.string.page_editor_section_items)) { listOf(12, 24, 48).forEach { n -> FilterChip(selected = query.limit == n, onClick = { query = query.copy(limit = n) }) { Text("$n") } } }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ListItem(selected = false, onClick = { query = query.copy(favoritesOnly = !query.favoritesOnly) }, headlineContent = { Text(stringResource(R.string.page_editor_favourites_only)) },
-                            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = query.favoritesOnly, onCheckedChange = null) })
-                    }
-                    Spacer(Modifier.height(8.dp))
                 }
                 Source.APP -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     dev.nitrate.core.rows.AppRows.ALL.forEach { k ->
@@ -356,10 +355,6 @@ fun RowBuilder(
                             supportingContent = { Text(k.description.text()) },
                             trailingContent = { if (appKey == k.key) Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) },
                         )
-                    }
-                    if (appKind != null && appKind.library != dev.nitrate.core.rows.LibraryUse.NONE) Section(stringResource(R.string.page_editor_section_from)) {
-                        if (appKind.library == dev.nitrate.core.rows.LibraryUse.OPTIONAL) FilterChip(selected = appLibrary == null, onClick = { appLibrary = null }) { Text(stringResource(R.string.page_editor_all_libraries)) }
-                        libraries.forEach { lib -> FilterChip(selected = appLibrary == lib.id, onClick = { appLibrary = lib.id }) { Text(lib.name) } }
                     }
                 }
                 else -> {
@@ -383,13 +378,4 @@ fun RowBuilder(
         }
     }
     TakeFocus(first)
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Section(title: String, chips: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
-    }
 }

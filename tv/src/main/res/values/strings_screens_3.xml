@@ -878,18 +878,18 @@
     </plurals>
     <string name="watch_partners_every_week">Every week</string>
     <string name="watch_partners_every_other_week">Every other week</string>
-    <string name="watch_partners_hour_earlier">An hour earlier, now %1$s</string>
-    <string name="watch_partners_hour_later">An hour later, now %1$s</string>
+    <string name="setting_line_hour_earlier">An hour earlier, now %1$s</string>
+    <string name="setting_line_hour_later">An hour later, now %1$s</string>
     <string name="watch_partners_how_often">How often</string>
     <string name="watch_partners_interval">Interval</string>
     <string name="watch_partners_repeats">Repeats</string>
     <string name="watch_partners_month_day">Day of the month</string>
     <string name="watch_partners_days">Days</string>
     <string name="watch_partners_time">Time</string>
-    <string name="watch_partners_hour">Hour</string>
-    <string name="watch_partners_minutes">Minutes</string>
-    <string name="watch_partners_minutes_earlier">15 minutes earlier</string>
-    <string name="watch_partners_minutes_later">15 minutes later</string>
+    <string name="setting_line_hour">Hour</string>
+    <string name="setting_line_minutes">Minutes</string>
+    <string name="setting_line_minutes_earlier">15 minutes earlier</string>
+    <string name="setting_line_minutes_later">15 minutes later</string>
     <string name="watch_partners_order">Order</string>
     <string name="watch_partners_people">People</string>
     <string name="watch_partners_library">Library</string>

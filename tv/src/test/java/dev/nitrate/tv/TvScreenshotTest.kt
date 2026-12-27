@@ -2816,6 +2816,50 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.channels.ChannelEditorScreen(c.server, "c1") {}
     }
 
+    /** A lineup entry's panel shuffles, moves and removes it; removing leaves focus on the search that adds another. */
+    @Test fun channelLineup() = shoot("tv-channel-lineup", act = {
+        val names = compose.onAllNodes(androidx.compose.ui.test.hasText("1. ", substring = true) and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().size
+        check(names == 1) { "the first entry's line: $names" }
+        choose("1. "); settle(500)
+        check(focusedHasText("Shuffle")) { "its panel: ${focusedNodes()}" }
+        press("ok"); settle(300)
+        check(shows("· shuffled")) { "the line says so" }
+        choose("Move down"); settle(300)
+        check(shows("Move up")) { "the panel moved with it, still open" }
+        choose("Remove"); settle(1_000)
+        check(!shows("Move up") && somethingFocused()) { "gone, and focus kept: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.channels.ChannelEditorScreen(c.server, "c1") {} }
+
+    /** The time slots are at the page's foot. */
+    private fun scrollToSlots() {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Add a time slot"))
+        settle(300)
+    }
+
+    /** A time slot: its days, hours and turns as lines. Remove (below) takes it out of the channel, focus on adding another. */
+    @Test fun channelSlot() = shoot("tv-channel-slot", act = {
+        scrollToSlots(); choose("Add a time slot"); settle(800)
+        check(shows("Starts") && shows("8:00") && shows("Ends") && shows("10:00")) { "a new slot" }
+    }) { c -> dev.nitrate.tv.ui.channels.ChannelEditorScreen(c.server, "c1") {} }
+
+    @Test fun channelSlotRemoved() = shoot("tv-channel-slot-removed", act = {
+        scrollToSlots(); choose("Add a time slot"); settle(800)
+        choose("Remove"); settle(1_000)
+        check(!shows("Name in the guide") && somethingFocused()) { "removed, and focus kept: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.channels.ChannelEditorScreen(c.server, "c1") {} }
+
+    /** Bulk edit: genres to remove ticked in a panel; a field locked leaves the ones to unlock; the rating asks only when set. */
+    @Test fun bulkEdit() = shoot("tv-bulk-edit", act = {
+        check(!shows("Age rating to set")) { "asked only when it is set" }
+        choose("Age rating"); settle(300); chooseExactly("Set a rating"); settle(600)
+        check(shows("Age rating to set")) { "asked now" }
+        choose("Fields to lock"); settle(300); chooseExactly("Genres"); settle(200); chooseExactly("Done"); settle(600)
+        choose("Fields to unlock"); settle(300); chooseExactly("Genres"); settle(200); chooseExactly("Done"); settle(600)
+        chooseExactly("Review"); settle(500)
+        check(shows("• Unlock")) { "unlocked, not both" }
+        check(!shows("• Lock")) { "unlocked, not both" }
+    }) { c -> dev.nitrate.tv.ui.library.BulkEditDialog(c.server, listOf(MediaItem("m1", "Arrival", ItemKind.MOVIE, genres = listOf("Drama", "Science Fiction"))), listOf("Drama", "Comedy")) {} }
+
     @Test fun chat() = shoot("tv-chat") { c ->
         val chat = androidx.compose.runtime.remember {
             dev.nitrate.core.companion.GroupChat(c.server, kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined)) { "user-1" }.also { it.follow("g1") }
@@ -3233,9 +3277,19 @@ class TvScreenshotTest {
             check(fake.tasksStarted == listOf("t3") && focusedHasText("Run now")) { "started: ${fake.tasksStarted}; focused: ${focusedNodes()}" }
             press("down", "ok"); settle(500)
             check(focusedHasText("Every day")) { "the first kind; focused: ${focusedNodes()}" }
-            press("right", "ok", "down", "left", "left", "right", "ok"); settle(300)
+            press("ok"); settle(500)
+            check(shows("At an interval")) { "how often, beside its line: ${focusedNodes()}" }
+            press("down", "ok"); settle(600)
+            check(panelClosed() && focusedHasText("How often")) { "chosen, back on its line: ${focusedNodes()}" }
+            press("down", "ok"); settle(500); press("down", "ok"); settle(600)
             check(shows("Mondays at 3:00\u202FAM")) { "says what it will be" }
-            press("down", "down", "down", "left", "left"); settle(300)
+            // The hour steps with ▶ and back with ◀.
+            press("down", "ok"); settle(500); press("right"); settle(200)
+            check(shows("Mondays at 4:00\u202FAM")) { "an hour later" }
+            press("left"); settle(200)
+            compose.onNode(androidx.compose.ui.test.hasText("Done") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(600)
+            check(focusedHasText("Time (server time)")) { "back on its line: ${focusedNodes()}" }
+            press("down"); settle(300)
             check(focusedHasText("Save")) { "focused: ${focusedNodes()}" }
             press("ok"); settle(500)
             check(times() == listOf(dev.nitrate.core.admin.TaskTrigger(dev.nitrate.core.admin.TriggerKind.WEEKLY, 180, 1))) { "added: ${times()}" }
@@ -5224,6 +5278,22 @@ class TvScreenshotTest {
 
     @Test fun rowBuilder() = shoot("tv-row-builder") { c -> RowBuilder(c.server, null, null, onSave = { _, _ -> }, onDismiss = {}) }
 
+    /** A row's filter with the remote: several genres ticked in one panel, then what it's filled from changed to a collection. */
+    @Test fun rowBuilderLines() {
+        var saved: dev.nitrate.core.pages.RowSource? = null
+        shoot("tv-row-builder-genres", act = {
+            check(focusedHasText("Contents")) { "starts on what it's filled from: ${focusedNodes()}" }
+            press("down", "ok"); settle(500)
+            check(panelOpen()) { "the kinds, beside their line: ${focusedNodes()}" }
+            press("down", "ok", "down", "ok", "back"); settle(700)
+            check(panelClosed() && focusedHasText("Movies and Shows")) { "both, on the line: ${focusedNodes()}" }
+            chooseExactly("Save"); settle(300)
+            check((saved as? dev.nitrate.core.pages.RowSource.Query)?.query?.types == listOf(ItemKind.MOVIE, ItemKind.SERIES)) { "saved: $saved" }
+            press("up", "ok"); settle(500); press("down", "ok"); settle(800)
+            check(focusedHasText("Collection") && !shows("Genres")) { "a collection instead: ${focusedNodes()}" }
+        }) { c -> RowBuilder(c.server, null, null, onSave = { s, _ -> saved = s }, onDismiss = {}) }
+    }
+
     @Test fun displaySettings() = shoot("tv-display-settings", { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(criticRating = false, hideSpoilers = true)) }) { c ->
         DisplaySettingsScreen(c)
     }
@@ -6787,7 +6857,14 @@ class TvScreenshotTest {
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Joe (you)") } }
         check(focusedHasText("Joe (you)")) { "the first person is focused; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Deal three picks")).fetchSemanticsNodes().isNotEmpty()) { "Deal" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("13+")).fetchSemanticsNodes().isNotEmpty()) { "the age limit, guests or not" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Age")).fetchSemanticsNodes().isNotEmpty()) { "the age limit, guests or not" }
+        // Each question a line: its choices open beside it, and choosing goes back to it.
+        press("down"); settle(200)
+        check(focusedHasText("How long")) { "the lines under the people: ${focusedNodes()}" }
+        press("ok"); settle(500)
+        check(shows("All night")) { "its choices" }
+        press("back"); settle(600)
+        check(!shows("All night") && focusedHasText("How long")) { "closed, back on the line: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
 
     /**
@@ -6890,11 +6967,12 @@ class TvScreenshotTest {
     /** With the Companion: the guests' QR code beside the choices (not focusable), the rules in words, Guest rules and the queue as buttons. */
     @Test fun movieNightGuests() = shoot("tv-movie-night-guests", setup = { c ->
         c.movieNights.showForTests(nightState().copy(night = hostedNight(), guestUrl = "http://192.168.1.20:8096/Nitrate/Night/k7QmXr2pLs9dWv4nTb8yHc1e",
-            libraries = mapOf("lib-movies" to "Movies", "lib-shows" to "Shows")))
+            libraries = mapOf("lib-movies" to "Movies", "lib-shows" to "Shows"), from = setOf("lib-movies", "lib-shows")))
     }, act = {
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Joe (you)") } }
         check(focusedHasText("Joe (you)")) { "the first person is focused; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Adding from Movies, Shows · 13+ · 2 guests of 12")).fetchSemanticsNodes().isNotEmpty()) { "the rules in words" }
+        check(shows("Movies and Shows") && shows("Guests can join")) { "where from, and whether guests may join" }
     }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
 
     /** Tonight's queue: most-voted first, Play focused on the first, Remove each, the guests each removable. */

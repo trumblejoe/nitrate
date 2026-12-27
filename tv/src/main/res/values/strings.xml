@@ -417,12 +417,10 @@
     <string name="tasks_run_now">Run now</string>
     <string name="tasks_schedule">Schedule</string>
     <string name="tasks_add_schedule">Add a time…</string>
-    <string name="tasks_hour">Hour (server time)</string>
-    <string name="tasks_minutes">Minutes past the hour</string>
-    <plurals name="tasks_minutes_past">
-        <item quantity="one">%1$d minute</item>
-        <item quantity="other">%1$d minutes</item>
-    </plurals>
+    <string name="tasks_how_often">How often</string>
+    <string name="tasks_day">Day</string>
+    <string name="tasks_time">Time (server time)</string>
+    <string name="tasks_interval">Interval</string>
     <string name="tasks_save">Save</string>
     <!-- Server stats (Settings, Tools; admins) -->
     <string name="server_stats_title">Server stats</string>

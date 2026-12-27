@@ -90,10 +90,12 @@ between groups, never the same gap everywhere.
   buttons ("Audio English · 5.1   Subtitles Off": the name faint, the choice plain, glass only when focused),
   so the buttons stay the page's actions; elsewhere (downloads, the remote) each is a button showing its name
   over what's chosen.
-- A form's settings (a watch group's schedule, a guided setup) are quiet lines, never a row of chips showing
+- A form's settings (a watch group's schedule, a guided setup, a row's filter, a channel, Movie night) are quiet lines, never a row of chips showing
   every answer to every question: the setting's name, what's chosen at the far end with "›", only the focused
   line lit, its choices and what they mean opening beside it (TV `lists/SettingLines.kt`: `ChoiceLine`, `SettingLine`,
-  `StepLine`). The form's own buttons are one bright one and quiet ones beside it (`QuietButton`: words only until focused).
+  `TicksLine` for several answers, `ClockLine`, `SwitchLine`, `StepLine`). Two answers that are all a dialog asks
+  stay in view as ticked lines (`OptionLine`), and Movie night's people stay as chips: several are ticked every
+  time. The form's own buttons are one bright one and quiet ones beside it (`QuietButton`: words only until focused).
 - Places and reveals are quiet links (`QuietLink`), not buttons: plain words, lined up with the text around
   them, taking the glass and a white edge only when focused (an episode's show, season and neighbours;
   "Description hidden"). Buttons are only for what the page does.

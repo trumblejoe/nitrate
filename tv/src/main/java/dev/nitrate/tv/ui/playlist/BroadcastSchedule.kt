@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,7 +22,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.DenseListItem
-import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -148,8 +146,8 @@ internal fun PlaylistScheduleDialog(container: AppContainer, playlist: MediaItem
     }
     TvDialog(onDismiss, width = 700) {
         Text(BroadcastWords.title.text(), style = MaterialTheme.typography.headlineSmall)
-        FilterChip(!follow, { follow = false }, if (now == null) Modifier.focusRequester(first) else Modifier) { Text(BroadcastWords.ownPace.text()) }
-        FilterChip(follow, { follow = true }, if (now == null) Modifier else Modifier.focusRequester(first)) { Text(BroadcastWords.follow.text()) }
+        OptionLine(BroadcastWords.ownPace.text(), !follow, if (now == null) Modifier.focusRequester(first) else Modifier) { follow = false }
+        OptionLine(BroadcastWords.follow.text(), follow, if (now == null) Modifier else Modifier.focusRequester(first)) { follow = true }
         Text((if (follow) BroadcastWords.about else if (now != null && started) BroadcastWords.stopNote else BroadcastWords.ownPaceNote).text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (follow) YearLine(container, year, rememberBroadcast(container, playlist.id, year, { year = it }, { suits = it }, fresh = now == null)) { year = it }
         if (follow && now == null && started) FreshOrCarried(carry) { carry = it }
@@ -189,9 +187,7 @@ internal fun BroadcastPicker(schedule: GroupSchedule, titles: List<GroupTitle>, 
                     )
                     if (year != null) YearLine(container, year, preview, ::from)
                     if (year != null && fresh && t.id in started) {
-                        val carried = t.id in schedule.carry
-                        OptionLine(BroadcastWords.beginFresh.text(), !carried) { onChange(schedule.broadcasting(t.id, year, carried = false)) }
-                        OptionLine(BroadcastWords.carryOver.text(), carried) { onChange(schedule.broadcasting(t.id, year, carried = true)) }
+                        FreshOrCarried(t.id in schedule.carry) { onChange(schedule.broadcasting(t.id, year, carried = it)) }
                     }
                     PanelDone(onClose = close)
                     TakeFocus(first)
@@ -203,9 +199,7 @@ internal fun BroadcastPicker(schedule: GroupSchedule, titles: List<GroupTitle>, 
 
 /** Starting a broadcast schedule where something was watched at the own pace already: fresh, or with that as its progress. */
 @Composable
-private fun FreshOrCarried(carried: Boolean, onChange: (Boolean) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(!carried, { onChange(false) }) { Text(BroadcastWords.beginFresh.text()) }
-        FilterChip(carried, { onChange(true) }) { Text(BroadcastWords.carryOver.text()) }
-    }
+private fun FreshOrCarried(carried: Boolean, onChange: (Boolean) -> Unit) = SettingLines {
+    OptionLine(BroadcastWords.beginFresh.text(), !carried) { onChange(false) }
+    OptionLine(BroadcastWords.carryOver.text(), carried) { onChange(true) }
 }

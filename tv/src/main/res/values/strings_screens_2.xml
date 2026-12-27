@@ -337,14 +337,11 @@
     <string name="movie_night_how_long">How long</string>
     <string name="movie_night_mood">Mood</string>
     <string name="movie_night_age">Age</string>
-    <string name="movie_night_any_age">Any age</string>
-    <string name="movie_night_age_limit">Age %1$s</string>
     <string name="movie_night_dealing">Dealing…</string>
     <string name="movie_night_deal_three">Deal three picks</string>
     <string name="movie_night_guests_scan">Guests: scan to add titles and vote</string>
     <string name="movie_night_code_description">A code for guests to scan with their phones</string>
     <string name="movie_night_guests_can_join">Guests can join</string>
-    <string name="movie_night_guests_cannot_join">Guests cannot join</string>
     <string name="movie_night_queue_count">Tonight\'s queue (%1$d)</string>
     <string name="movie_night_tonights_three">Tonight\'s three</string>
     <string name="movie_night_pick_description">%1$s. %2$s. Play it</string>
@@ -536,7 +533,7 @@
 
     <!-- Channels: channel editor -->
     <string name="channel_editor_align_back_to_back">Back to back</string>
-    <string name="channel_editor_align_05">:05s</string>
+    <string name="channel_editor_align_05">Every five minutes</string>
     <string name="channel_editor_align_quarter">Quarter hours</string>
     <string name="channel_editor_align_half">Half hours</string>
     <string name="channel_editor_align_hour">On the hour</string>
@@ -552,17 +549,19 @@
     <string name="channel_editor_cancel">Cancel</string>
     <string name="channel_editor_delete">Delete</string>
     <string name="channel_editor_name">Channel name</string>
-    <string name="channel_editor_number">Channel %1$d</string>
+    <string name="channel_editor_number">Channel number</string>
+    <string name="channel_editor_number_lower">One lower</string>
+    <string name="channel_editor_number_higher">One higher</string>
     <string name="channel_editor_lineup">Lineup</string>
     <string name="channel_editor_taking_turns">Taking turns</string>
     <string name="channel_editor_programs_start">Programmes start</string>
     <string name="channel_editor_time_slots">Time slots</string>
-    <string name="channel_editor_slot_line">%1$s · %2$s · %3$d in lineup</string>
-    <string name="channel_editor_edit">Edit</string>
+    <string name="channel_editor_slot_value">%1$s · %2$d in lineup</string>
     <string name="channel_editor_remove">Remove</string>
     <string name="channel_editor_add_slot">Add a time slot</string>
     <string name="channel_editor_who_can_watch">Who can watch</string>
-    <string name="channel_editor_everyone">Everyone</string>
+    <string name="channel_editor_everyone">Everyone can watch</string>
+    <string name="channel_editor_nobody">Nobody</string>
     <string name="channel_editor_admins_see_all">Admins can always see every channel.</string>
     <string name="channel_editor_delete_title">Delete %1$s?</string>
     <string name="channel_editor_delete_note">Everyone loses the channel and its guide. Nothing in the library changes.</string>
@@ -574,6 +573,10 @@
     <string name="channel_editor_ends">Ends</string>
     <string name="channel_editor_nothing_added">Nothing added yet</string>
     <string name="channel_editor_shuffle">Shuffle</string>
+    <string name="channel_editor_kind_shuffled">%1$s · shuffled</string>
+    <string name="channel_editor_move_up">Move up</string>
+    <string name="channel_editor_move_down">Move down</string>
+    <string name="channel_editor_none">None</string>
     <string name="channel_editor_find">Find a show, movie or collection to add</string>
     <string name="channel_editor_libraries_playlists">Whole libraries and playlists</string>
 

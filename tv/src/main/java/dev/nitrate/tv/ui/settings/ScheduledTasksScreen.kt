@@ -23,11 +23,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -45,8 +45,11 @@ import dev.nitrate.core.admin.schedule
 import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.lists.TvDialog
+import dev.nitrate.tv.ui.lists.ChoiceLine
+import dev.nitrate.tv.ui.lists.ClockLine
+import dev.nitrate.tv.ui.lists.QuietButton
+import dev.nitrate.tv.ui.lists.SettingLines
 import dev.nitrate.tv.ui.theme.Button
-import dev.nitrate.tv.ui.theme.OutlinedButton
 import dev.nitrate.tv.ui.theme.accentText
 import dev.nitrate.tv.ui.theme.errorText
 import kotlinx.coroutines.delay
@@ -186,25 +189,23 @@ internal fun LazyListScope.schedule(p: TaskParts) = item(key = "schedule") {
 @Composable
 private fun ScheduleDialog(now: TaskTrigger?, onSave: (TaskTrigger) -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
     var t by remember { mutableStateOf(now ?: TaskTrigger(TriggerKind.DAILY)) }
-    val minutes = remember { TaskTrigger.minutes(t.minute) }
     val intervals = remember { TaskTrigger.intervals(t.everyMinutes) }
     val first = remember { FocusRequester() }
+    val save = remember { FocusRequester() }
     TvDialog(onDismiss, width = 640) {
         TakeFocus(first)
         Text(t.said.text(), style = MaterialTheme.typography.headlineSmall)
-        Chips { itemsIndexed(TriggerKind.entries) { i, k -> FilterChip(t.kind == k, { t = t.copy(kind = k) }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { Text(k.label.text()) } } }
-        if (t.kind == TriggerKind.WEEKLY) Chips { itemsIndexed(TaskTrigger.DAYS) { _, d -> FilterChip(t.day == d, { t = t.copy(day = d) }) { Text(TaskTrigger.dayName(d).text()) } } }
-        if (t.kind == TriggerKind.DAILY || t.kind == TriggerKind.WEEKLY) {
-            Text(stringResource(R.string.tasks_hour))
-            Chips(startAt = t.hour) { itemsIndexed(TaskTrigger.HOURS) { _, h -> FilterChip(t.hour == h, { t = t.atHour(h) }) { Text(TaskTrigger.clock(h * 60).text()) } } }
-            Text(stringResource(R.string.tasks_minutes))
-            Chips { itemsIndexed(minutes) { _, m -> FilterChip(t.minute == m, { t = t.atMinute(m) }) { Text(pluralStringResource(R.plurals.tasks_minutes_past, m, m)) } } }
+        SettingLines {
+            ChoiceLine(stringResource(R.string.tasks_how_often), TriggerKind.entries.map { it to it.label.text() }, t.kind, Modifier.focusRequester(first)) { t = t.copy(kind = it) }
+            if (t.kind == TriggerKind.WEEKLY) ChoiceLine(stringResource(R.string.tasks_day), TaskTrigger.DAYS.map { it to TaskTrigger.dayName(it).text() }, t.day) { t = t.copy(day = it) }
+            if (t.kind == TriggerKind.DAILY || t.kind == TriggerKind.WEEKLY) ClockLine(stringResource(R.string.tasks_time), t.minuteOfDay, { TaskTrigger.clock(it).text() }) { t = t.copy(minuteOfDay = it) }
+            if (t.kind == TriggerKind.INTERVAL) ChoiceLine(stringResource(R.string.tasks_interval), intervals.map { it to t.copy(everyMinutes = it).said.text() }, t.everyMinutes) { t = t.copy(everyMinutes = it) }
         }
-        if (t.kind == TriggerKind.INTERVAL) Chips { itemsIndexed(intervals) { _, m -> FilterChip(t.everyMinutes == m, { t = t.copy(everyMinutes = m) }) { Text(t.copy(everyMinutes = m).said.text()) } } }
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { onSave(t) }) { Text(stringResource(R.string.tasks_save)) }
-            if (now != null) OutlinedButton(onClick = onDelete) { Text(stringResource(R.string.unwanted_delete)) }
-            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.unwanted_cancel)) }
+        // Down from the lines lands on Save, not on whichever button is under their middle.
+        Row(Modifier.padding(top = 8.dp).focusProperties { onEnter = { save.requestFocus() } }.focusGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = { onSave(t) }, modifier = Modifier.focusRequester(save)) { Text(stringResource(R.string.tasks_save)) }
+            if (now != null) QuietButton(onClick = onDelete) { Text(stringResource(R.string.unwanted_delete)) }
+            QuietButton(onClick = onDismiss) { Text(stringResource(R.string.unwanted_cancel)) }
         }
     }
 }

@@ -48,9 +48,12 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButtonDefaults
 import androidx.tv.material3.Text
+import dev.nitrate.android.words.text
+import dev.nitrate.core.words.listed
 import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.home.onGloballyPositionedBounds
 import dev.nitrate.tv.ui.theme.OutlinedButton
+import dev.nitrate.tv.ui.theme.ThemedSwitch
 import kotlinx.coroutines.delay
 
 /*
@@ -143,6 +146,58 @@ fun <T> ChoiceLine(label: String, options: List<Pair<T, String>>, chosen: T?, mo
         TakeFocus(first)
     }
 
+/**
+ * A setting with any number of answers: its [options] ticked in a panel that stays open, the line naming those
+ * [chosen]; [none] says what none of them means, and with [onClear] is a choice of its own.
+ */
+@Composable
+fun <T> TicksLine(label: String, options: List<Pair<T, String>>, chosen: Collection<T>, none: String, modifier: Modifier = Modifier, note: String? = null, width: Dp = SettingLineWidth, onClear: (() -> Unit)? = null, onToggle: (T) -> Unit) {
+    val names = options.filter { it.first in chosen }.map { it.second }
+    SettingLine(label, if (names.isEmpty()) none else listed(names).text(), modifier, width) { close ->
+        val first = remember { FocusRequester() }
+        // Where it opened: ticking more never moves the focus.
+        val at = remember { options.indexOfFirst { it.first in chosen }.let { if (it >= 0) it else if (onClear != null) -1 else 0 } }
+        note?.let { PanelNote(it) }
+        if (onClear != null) OptionLine(none, names.isEmpty(), if (at == -1) Modifier.focusRequester(first) else Modifier) { onClear(); close() }
+        options.forEachIndexed { i, (id, name) ->
+            OptionLine(name, id in chosen, if (i == at) Modifier.focusRequester(first) else Modifier) { onToggle(id) }
+        }
+        PanelDone(onClose = close)
+        TakeFocus(first)
+    }
+}
+
+/** A setting that is on or off: the whole line switches it. */
+@Composable
+fun SwitchLine(label: String, on: Boolean, modifier: Modifier = Modifier, width: Dp = SettingLineWidth, onChange: (Boolean) -> Unit) = DenseListItem(
+    selected = false, onClick = { onChange(!on) }, modifier = modifier.lineEdge().width(width),
+    headlineContent = { Text(label) },
+    trailingContent = { ThemedSwitch(checked = on, onCheckedChange = null) },
+)
+
+/** A time of day ([minuteOfDay], said by [clock]): its hour, then its minutes from [minutes], each stepped with ◀ ▶. */
+@Composable
+fun ClockLine(label: String, minuteOfDay: Int, clock: @Composable (Int) -> String, modifier: Modifier = Modifier, minutes: List<Int> = listOf(0, 15, 30, 45), onChange: (Int) -> Unit) {
+    val hour = minuteOfDay / 60
+    val minute = minuteOfDay % 60
+    val said = clock(minuteOfDay)
+    SettingLine(label, said, modifier) { close ->
+        val first = remember { FocusRequester() }
+        // One set to another minute keeps it as a step of its own.
+        val steps = remember { (minutes + minute).distinct().sorted() }
+        StepLine(
+            stringResource(R.string.setting_line_hour), said,
+            stringResource(R.string.setting_line_hour_earlier, said), stringResource(R.string.setting_line_hour_later, said), Modifier.focusRequester(first),
+        ) { onChange((hour + it).mod(24) * 60 + minute) }
+        StepLine(
+            stringResource(R.string.setting_line_minutes), ":" + minute.toString().padStart(2, '0'),
+            stringResource(R.string.setting_line_minutes_earlier), stringResource(R.string.setting_line_minutes_later),
+        ) { onChange(hour * 60 + steps[(steps.indexOf(minute).coerceAtLeast(0) + it).mod(steps.size)]) }
+        PanelDone(onClose = close)
+        TakeFocus(first)
+    }
+}
+
 /** One of a line's choices: ticked when [on]. */
 @Composable
 fun OptionLine(name: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = DenseListItem(
@@ -178,8 +233,8 @@ fun StepLine(label: String, value: String, back: String, on: String, modifier: M
 
 /** A button that isn't the page's main one: words only until focused, beside the bright one. */
 @Composable
-fun QuietButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = OutlinedButton(
-    onClick = onClick, modifier = modifier,
+fun QuietButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) = OutlinedButton(
+    onClick = onClick, modifier = modifier, enabled = enabled,
     colors = OutlinedButtonDefaults.colors(
         containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
     ),

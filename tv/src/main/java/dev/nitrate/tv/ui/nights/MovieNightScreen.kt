@@ -48,6 +48,10 @@ import dev.nitrate.core.nights.Pick
 import dev.nitrate.core.nights.Votes
 import dev.nitrate.tv.ui.components.MediaCard
 import dev.nitrate.tv.ui.components.QrCode
+import dev.nitrate.tv.ui.lists.ChoiceLine
+import dev.nitrate.tv.ui.lists.SettingLines
+import dev.nitrate.tv.ui.lists.SwitchLine
+import dev.nitrate.tv.ui.lists.TicksLine
 import dev.nitrate.tv.ui.partners.spoilerSafe
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.pluralStringResource
@@ -134,34 +138,17 @@ private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onTogg
                 }
                 state.night?.guests?.takeIf { it.isNotEmpty() }?.let { g -> Text(pluralStringResource(R.plurals.movie_night_guests, g.size, g.size), style = MaterialTheme.typography.bodyMedium) }
             }
-            // From: the libraries the deal draws from, and guests add from (the last one stays ticked).
-            if (state.libraries.size > 1) {
-                Text(stringResource(R.string.movie_night_from), style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
-                    state.libraries.forEach { (id, name) -> FilterChip(id in state.from, onClick = { onLibrary(id) }) { Text(name) } }
+            SettingLines {
+                // From: the libraries the deal draws from, and guests add from (the last one stays ticked).
+                if (state.libraries.size > 1) TicksLine(stringResource(R.string.movie_night_from), state.libraries.toList(), state.from, none = "", onToggle = onLibrary)
+                ChoiceLine(stringResource(R.string.movie_night_how_long), NightTime.entries.map { it to it.label.text() }, state.time, onPick = onTime)
+                if (!easy) {
+                    ChoiceLine(stringResource(R.string.movie_night_mood), Mood.entries.map { it to it.label.text() }, state.mood, onPick = onMood)
+                    // Watched before, for everyone here: one heavy watcher can't empty the deal unless it's Unwatched only.
+                    ChoiceLine(dev.nitrate.core.nights.WatchedBefore.heading.text(), dev.nitrate.core.nights.WatchedBefore.entries.map { it to it.label.text() }, state.watched, onPick = onWatched)
                 }
-            }
-            Text(stringResource(R.string.movie_night_how_long), style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
-                NightTime.entries.forEach { t -> FilterChip(state.time == t, onClick = { onTime(t) }) { Text(t.label.text()) } }
-            }
-            if (!easy) {
-                Text(stringResource(R.string.movie_night_mood), style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
-                    Mood.entries.forEach { m -> FilterChip(state.mood == m, onClick = { onMood(m) }) { Text(m.label.text()) } }
-                }
-            }
-            if (!easy) {
-                // Watched before, for everyone here: one heavy watcher can't empty the deal unless it's Unwatched only.
-                Text(dev.nitrate.core.nights.WatchedBefore.heading.text(), style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
-                    dev.nitrate.core.nights.WatchedBefore.entries.forEach { w -> FilterChip(state.watched == w, onClick = { onWatched(w) }) { Text(w.label.text()) } }
-                }
-            }
-            // Guests or not: the oldest age a pick may be rated for.
-            Text(stringResource(R.string.movie_night_age), style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
-                dev.nitrate.core.nights.AgeLimit.entries.forEach { a -> val ageDescription = if (a == dev.nitrate.core.nights.AgeLimit.ANY) stringResource(R.string.movie_night_any_age) else stringResource(R.string.movie_night_age_limit, a.label.text()); FilterChip(state.age == a, onClick = { onAge(a) }, modifier = Modifier.semantics { contentDescription = ageDescription }) { Text(a.label.text()) } }
+                // Guests or not: the oldest age a pick may be rated for.
+                ChoiceLine(stringResource(R.string.movie_night_age), dev.nitrate.core.nights.AgeLimit.entries.map { it to it.label.text() }, state.age, onPick = onAge)
             }
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(onClick = onDeal, enabled = !state.dealing) { Text(if (state.dealing) stringResource(R.string.movie_night_dealing) else stringResource(R.string.movie_night_deal_three)) }
@@ -176,10 +163,8 @@ private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onTogg
                 Text(NightWords.rules(night.rules, state.libraries, night.guests.size).text(), style = MaterialTheme.typography.bodySmall)
                 // Guests add from the same libraries and age as the deal: their only setting is whether they may join.
                 val open = night.rules?.open != false
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterChip(open, onClick = { onGuestsOpen(!open) }) { Text(if (open) stringResource(R.string.movie_night_guests_can_join) else stringResource(R.string.movie_night_guests_cannot_join)) }
-                    OutlinedButton(onClick = onQueue) { Text(stringResource(R.string.movie_night_queue_count, night.queue.size)) }
-                }
+                SwitchLine(stringResource(R.string.movie_night_guests_can_join), open, width = 280.dp, onChange = onGuestsOpen)
+                OutlinedButton(onClick = onQueue) { Text(stringResource(R.string.movie_night_queue_count, night.queue.size)) }
             }
         }
     }

@@ -70,7 +70,6 @@ import dev.nitrate.tv.ui.lists.QuietButton
 import dev.nitrate.tv.ui.lists.SettingLine
 import dev.nitrate.tv.ui.lists.SettingLineWidth
 import dev.nitrate.tv.ui.lists.SettingLines
-import dev.nitrate.tv.ui.lists.StepLine
 import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.tv.ui.lists.lineEdge
 import kotlinx.coroutines.delay
@@ -365,24 +364,11 @@ internal fun DaysLine(days: List<Int>, none: (() -> Unit)?, modifier: Modifier =
     }
 }
 
-/** The time new parts open: the hour, then the minutes in quarters, each stepped with ◀ ▶. */
+/** The time new parts open. */
 @Composable
-private fun TimeLine(schedule: dev.nitrate.core.partners.GroupSchedule, onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
-    val minutes = dev.nitrate.core.partners.GroupSchedule.MINUTES
-    SettingLine(stringResource(R.string.watch_partners_time), schedule.clock.text()) { close ->
-        val first = remember { FocusRequester() }
-        StepLine(
-            stringResource(R.string.watch_partners_hour), schedule.clock.text(),
-            stringResource(R.string.watch_partners_hour_earlier, schedule.clock.text()), stringResource(R.string.watch_partners_hour_later, schedule.clock.text()), Modifier.focusRequester(first),
-        ) { onChange(schedule.hourStep(it)) }
-        StepLine(
-            stringResource(R.string.watch_partners_minutes), ":" + schedule.minute.toString().padStart(2, '0'),
-            stringResource(R.string.watch_partners_minutes_earlier), stringResource(R.string.watch_partners_minutes_later),
-        ) { onChange(schedule.copy(minute = minutes[(minutes.indexOf(schedule.minute).coerceAtLeast(0) + it).mod(minutes.size)])) }
-        PanelDone(onClose = close)
-        TakeFocus(first)
-    }
-}
+private fun TimeLine(schedule: dev.nitrate.core.partners.GroupSchedule, onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) = dev.nitrate.tv.ui.lists.ClockLine(
+    stringResource(R.string.watch_partners_time), schedule.hour * 60 + schedule.minute, { schedule.copy(hour = it / 60, minute = it % 60).clock.text() }, minutes = dev.nitrate.core.partners.GroupSchedule.MINUTES,
+) { onChange(schedule.copy(hour = it / 60, minute = it % 60)) }
 
 /** The order the titles go in, one after another: each moved up or down in its panel. */
 @Composable
