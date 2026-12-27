@@ -68,7 +68,7 @@ enum class SubtitleContent(val words: Words) {
     FOREIGN_LINES(words("subcontent_foreign")),
     HEARING_IMPAIRED(words("subcontent_hi")),
     COMMENTARY(words("subcontent_commentary")),
-    /** No lines, or nearly none: nothing to show. */
+    /** No lines, or nearly none in a track not meant to be short: nothing to show. */
     EMPTY(words("subcontent_empty")),
     ;
 
@@ -180,7 +180,11 @@ object TrackKinds {
     /** The Companion feature that serves track readings (`GET /Nitrate/Tracks/{id}`). */
     const val FEATURE = "tracks"
 
-    /** Fewer lines than this is an empty track (a default flag on one is ignored). */
+    /**
+     * Fewer lines than this is an empty track (a default flag on one is ignored), unless it's tagged
+     * or named as a forced or signs track: an episode can need only a line or two translated, so
+     * those are empty only with no lines at all.
+     */
     const val EMPTY_LINES = 3
 
     /** A track spread through at least this share of the running time, and… */
@@ -228,7 +232,10 @@ object TrackKinds {
         val title = stream.title.orEmpty()
         if (COMMENTARY_WORDS.containsMatchIn(title)) return KnownSubtitle(stream, SubtitleContent.COMMENTARY, facts != null)
         if (facts == null || runtimeMs <= 0) return KnownSubtitle(stream, byName(stream, originalLanguage), false)
-        if (facts.lines < EMPTY_LINES) return KnownSubtitle(stream, SubtitleContent.EMPTY, true)
+        if (facts.lines < EMPTY_LINES) {
+            val meantShort = stream.isForced || SIGNS_WORDS.containsMatchIn(title) || FOREIGN_WORDS.containsMatchIn(title)
+            return KnownSubtitle(stream, if (facts.lines > 0 && meantShort) partialKind(stream, originalLanguage) else SubtitleContent.EMPTY, true)
+        }
         val spoken = facts.spokenMs.toFloat() / runtimeMs
         val small = fullest > 0 && facts.lines < fullest * PARTIAL_OF_FULLEST
         val full = facts.spread >= FULL_SPREAD && spoken >= FULL_SPOKEN && !small

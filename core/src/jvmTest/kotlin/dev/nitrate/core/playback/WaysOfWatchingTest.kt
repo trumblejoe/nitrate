@@ -108,6 +108,20 @@ class WaysOfWatchingTest {
         assertTrue(d.notes.any { "default tag on #4 ignored" in it }, d.notes.toString())
     }
 
+    @Test fun `a forced track of one or two lines isn't empty and is shown`() {
+        val source = MediaSource("s", "mkv", null, listOf(audio(1, "eng", default = true), sub(3, "eng"), sub(4, "eng", forced = true)))
+        fun facts(lines: Int) = TrackFacts("e", runtime, listOf(fullFacts(3), SubtitleFacts(4, lines, spokenMs = lines * 2000L, spread = if (lines > 0) 0.1f else 0f)))
+        for (lines in 1..2) {
+            assertEquals(SubtitleContent.FOREIGN_LINES, TrackKinds.subtitles(source, facts(lines), "en")[4]!!.kind)
+            for (mode in listOf(SubtitleMode.DEFAULT, SubtitleMode.SMART, SubtitleMode.ONLY_FORCED)) {
+                assertEquals(4, choose(source, facts(lines), "en", languages = english.copy(subtitleMode = mode)).subtitleIndex, "$lines lines, $mode")
+            }
+        }
+        // With no lines at all it is empty, whatever its tag says.
+        assertEquals(SubtitleContent.EMPTY, TrackKinds.subtitles(source, facts(0), "en")[4]!!.kind)
+        assertEquals(-1, choose(source, facts(0), "en").subtitleIndex)
+    }
+
     @Test fun `a forced full track is shown when no audio is in its language`() {
         // Japanese audio only: every line needs translating, so the forced English track starts on.
         val source = MediaSource("s", "mkv", null, listOf(audio(1, "jpn", default = true), sub(3, "eng", forced = true)), defaultAudioIndex = 1, defaultSubtitleIndex = 3, defaultsKnown = true)
