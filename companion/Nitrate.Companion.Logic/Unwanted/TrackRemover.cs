@@ -32,7 +32,8 @@ namespace Nitrate.Companion.Unwanted;
 /// <param name="KeptBytes">The size of what is kept to undo it.</param>
 /// <param name="WrittenBefore">When the original was last changed (UTC ticks).</param>
 /// <param name="UndoneAt">When it was undone.</param>
-public record TrackRemoval(string Id, Guid ItemId, string Name, int? Year, int? Season, int? Episode, string Path, long At, IReadOnlyList<FileTrack> Tracks, long BytesBefore, long BytesAfter, long Written, long KeptUntil, string State, long KeptBytes = 0, long WrittenBefore = 0, long? UndoneAt = null);
+/// <param name="Begun">When the run that removed them began: what the most to write in a day goes by.</param>
+public record TrackRemoval(string Id, Guid ItemId, string Name, int? Year, int? Season, int? Episode, string Path, long At, IReadOnlyList<FileTrack> Tracks, long BytesBefore, long BytesAfter, long Written, long KeptUntil, string State, long KeptBytes = 0, long WrittenBefore = 0, long? UndoneAt = null, long Begun = 0);
 
 /// <summary>A file asked for that was left as it is, and why.</summary>
 public record LeftAlone(Guid ItemId, string Name, int? Year, int? Season, int? Episode, Said Note);
@@ -50,7 +51,7 @@ public record LeftAlone(Guid ItemId, string Name, int? Year, int? Season, int? E
 public record RemovalRun(bool Running, bool Stopped, int Total, int Done, int Percent, int Changed, IReadOnlyList<LeftAlone> Left, Said? Note = null, string? Test = null);
 
 /// <summary>How much room removing may take.</summary>
-/// <param name="DayBytes">Files are changed until this much was written in the last 24 hours (0: no limit), so a cache drive is emptied between times.</param>
+/// <param name="DayBytes">Files are changed until this much was written by the runs of one day (0: no limit), so a cache drive is emptied between times.</param>
 /// <param name="LeaveFree">Free space always left where the file is, as far as the server can see it.</param>
 public record SpaceRules(long DayBytes = 100_000_000_000, long LeaveFree = 50_000_000_000);
 
@@ -78,6 +79,12 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
 
     /// <summary>What a copy's name ends in until it takes the file's.</summary>
     public const string NewEnd = ".nitrate-new";
+
+    /// <summary>
+    /// How long a run counts towards the most to write in a day, from when it began: an hour short of
+    /// a day, so the same time the next day always has the whole of it again, however long the run took.
+    /// </summary>
+    public static readonly TimeSpan Day = TimeSpan.FromHours(23);
 
     private const string Kind = "trackremovals";
     private const string WorkingKind = "trackremoving";
@@ -150,6 +157,16 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
             return null;
         }
 
+        // Both tasks set for the same time: this one waits for the list the other is making.
+        if (_tracks.Run is { Running: true })
+        {
+            _log.LogInformation("Unwanted tracks: removing waits for the check to finish");
+            while (_tracks.Run is { Running: true })
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
+            }
+        }
+
         var rules = _tracks.Saved ?? throw new UnwantedException(Said.It("unwanted_rules_missing", "The tracks to keep have not been chosen, or could not be read. Choose them again first."));
         if (_tracks.Run is not { Running: false } run || run.Always.Count == 0 || _tracks.Outdated)
         {
@@ -162,7 +179,14 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
             return null;
         }
 
-        Begin(plans.Select(p => (new LeftAlone(p.ItemId, p.Name, p.Year, p.Season, p.Episode, Unsound().Said), (Func<CancellationToken, Task>)(stop => ChangeAsync(rules, p, stop)))).ToList(), stop => TestAsync(plans, stop), progress);
+        var begun = _time.GetUtcNow().ToUnixTimeMilliseconds();
+        var smallest = plans.Min(p => p.Bytes);
+        Begin(plans.Select(p => (new LeftAlone(p.ItemId, p.Name, p.Year, p.Season, p.Episode, Unsound().Said), (Func<CancellationToken, Task>)(stop => ChangeAsync(rules, p, begun, stop)))).ToList(), stop =>
+        {
+            // Before the self-test, which writes in every folder: for nothing when no file may follow it.
+            WithinDay(smallest, begun);
+            return TestAsync(plans, stop);
+        }, progress);
         var work = _work;
         using (cancellationToken.Register(Stop))
         {
@@ -366,6 +390,18 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
         if (new DriveInfo(path).AvailableFreeSpace < bytes + Space.LeaveFree)
         {
             throw NoRoom();
+        }
+    }
+
+    /// <summary>Refuses to write [bytes] more in the run that [begun] then, when that would pass the most to write in a day.</summary>
+    private void WithinDay(long bytes, long begun)
+    {
+        var most = Space.DayBytes;
+        var since = begun - (long)Day.TotalMilliseconds;
+        var written = most > 0 ? All.Sum(r => (r.Begun > since ? r.BytesBefore : 0) + (r.UndoneAt > since ? r.BytesBefore : 0)) : 0;
+        if (written > 0 && written + bytes > most)
+        {
+            throw new NoRoomException(Said.It("unwanted_day_reached", "The most to write in a day has been reached. The remaining files are unchanged."));
         }
     }
 
@@ -607,7 +643,7 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
     }
 
     /// <summary>One file: judged afresh, copied without the tracks, the copy checked, then put in its place.</summary>
-    private async Task ChangeAsync(TrackRules rules, FilePlan listed, CancellationToken stop)
+    private async Task ChangeAsync(TrackRules rules, FilePlan listed, long begun, CancellationToken stop)
     {
         var video = _library.GetItemById(listed.ItemId) as Video ?? throw new UnwantedException(Said.It("unwanted_no_such_title", "This title is no longer in the library."));
         // The rules and the server's language as they are now, not as they were when this began.
@@ -653,14 +689,7 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
             throw new UnwantedException(Said.It("unwanted_removed_there", "Tracks removed from this file earlier are still kept. Delete them first."));
         }
 
-        var space = Space;
-        var dayAgo = _time.GetUtcNow().AddDays(-1).ToUnixTimeMilliseconds();
-        var today = All.Sum(r => (r.At > dayAgo ? r.BytesBefore : 0) + (r.UndoneAt > dayAgo ? r.BytesBefore : 0));
-        if (space.DayBytes > 0 && today > 0 && today + plan.Bytes > space.DayBytes)
-        {
-            throw new NoRoomException(Said.It("unwanted_day_reached", "The most to write in a day has been reached. The remaining files are unchanged."));
-        }
-
+        WithinDay(plan.Bytes, begun);
         Room(path, plan.Bytes);
         _db.PutPair(WorkingKind, path, string.Empty);
         try
@@ -695,7 +724,7 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
             var now = _time.GetUtcNow();
             var removal = new TrackRemoval(
                 Guid.NewGuid().ToString("N"), video.Id, plan.Name, plan.Year, plan.Season, plan.Episode, path, now.ToUnixTimeMilliseconds(),
-                plan.Tracks.Where(t => t.Remove).Select(t => t.Track).ToList(), plan.Bytes, after.Length, after.LastWriteTimeUtc.Ticks, (now + Kept).ToUnixTimeMilliseconds(), "swapping", new FileInfo(removed).Length, plan.Written);
+                plan.Tracks.Where(t => t.Remove).Select(t => t.Track).ToList(), plan.Bytes, after.Length, after.LastWriteTimeUtc.Ticks, (now + Kept).ToUnixTimeMilliseconds(), "swapping", new FileInfo(removed).Length, plan.Written, Begun: begun);
             Keep(removal);
             Swap(path, made, () => _db.DeletePair(Kind, removal.Id));
             Finish(removal);

@@ -46,6 +46,8 @@ public sealed partial class TrackRemover
     public async Task TestAsync(string folder, string file, CancellationToken stop)
     {
         var place = Path.Combine(folder, TestFolder);
+        // Else Jellyfin's folder watch takes the test video for a new one, and scans the whole library folder again.
+        _monitor.ReportFileSystemChangeBeginning(place);
         try
         {
             ClearTest(place);
@@ -67,6 +69,7 @@ public sealed partial class TrackRemover
                 ClearTest(place);
                 _db.DeletePair(TestKind, place);
             });
+            _monitor.ReportFileSystemChangeComplete(place, false);
         }
     }
 

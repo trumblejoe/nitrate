@@ -76,7 +76,7 @@ public sealed class TrackRemoveJob(UnwantedTracks tracks, TrackRemover remover, 
 
         Say(string.Create(CultureInfo.InvariantCulture, $"finished: {run.Changed:N0} of {run.Total:N0} files changed, {run.Left.Count:N0} left as they were") + (run.Note is { } note ? ". " + note.English : string.Empty));
         // The self-test failed: Jellyfin shows the task as failed, with why.
-        if (run.Note is { } why && run.Test != "passed")
+        if (run.Note is { } why && run.Test == "running")
         {
             throw new UnwantedException(why);
         }

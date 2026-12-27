@@ -134,6 +134,51 @@ public sealed class TrackRemoverTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(24, 0, true)] // Last night's, still writing hours after it began: tonight has the whole amount again.
+    [InlineData(24, 40, true)]
+    [InlineData(4, 0, false)] // This evening's by hand counts tonight.
+    public async Task ANightlyRunHasTheWholeDaysAmountEachNight(int hoursAgo, int secondsLate, bool goes)
+    {
+        var (tracks, remover) = Set(new TrackTasks(true, [Films], 25), checkedLibraries: [Films]);
+        using (remover)
+        {
+            remover.Save(new SpaceRules(100, 0));
+            var now = _time.GetUtcNow();
+            var begun = now.AddHours(-hoursAgo).AddSeconds(secondsLate).ToUnixTimeMilliseconds();
+            var removal = new TrackRemoval("r1", Guid.NewGuid(), "Film", 2020, null, null, _film, now.AddHours(-1).ToUnixTimeMilliseconds(), [], 100, 3, 0, now.AddDays(1).ToUnixTimeMilliseconds(), "kept", Begun: begun);
+            _db.PutPair("trackremovals", removal.Id, JsonSerializer.Serialize(removal));
+
+            var run = await remover.RemoveAsync(null, CancellationToken.None);
+
+            // It gets as far as the self-test (which this library with nothing in it can't finish), or ends before it.
+            Assert.Equal(goes ? "running" : null, run!.Test);
+            Assert.Equal(!goes, run.Note?.Code == "unwanted_day_reached");
+            if (!goes)
+            {
+                // And that is no failed task.
+                await new TrackRemoveJob(tracks, remover, NullLogger<TrackRemoveJob>.Instance).ExecuteAsync(new Progress<double>(), CancellationToken.None);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task RemovingWaitsForACheckUnderWay()
+    {
+        var (tracks, remover) = Set(new TrackTasks(true, [Films], 25), checkedLibraries: [Films]);
+        using (remover)
+        {
+            var field = typeof(UnwantedTracks).GetField("_run", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            var done = tracks.Run!;
+            field.SetValue(tracks, done with { Running = true });
+            var removing = remover.RemoveAsync(null, CancellationToken.None);
+            Assert.False(removing.IsCompleted);
+            Assert.Null(remover.Run);
+            field.SetValue(tracks, done);
+            Assert.Equal("running", (await removing)!.Test);
+        }
+    }
+
     [Fact]
     public async Task NoLibraryIsCheckedUntilOneIsChosen() =>
         Assert.Equal("unwanted_choose_library", (await Assert.ThrowsAsync<UnwantedException>(() => Set(TrackTasks.Unset).Tracks.CheckAsync(null, CancellationToken.None))).Said.Code);
