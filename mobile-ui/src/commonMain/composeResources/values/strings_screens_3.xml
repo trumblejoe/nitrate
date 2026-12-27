@@ -20,9 +20,19 @@
     </plurals>
     <string name="watch_partners_every_week">Every week</string>
     <string name="watch_partners_every_other_week">Every other week</string>
-    <string name="watch_partners_time_at">At</string>
-    <string name="watch_partners_hour_earlier">An hour earlier</string>
-    <string name="watch_partners_hour_later">An hour later</string>
+    <string name="setting_line_done">Done</string>
+    <string name="watch_partners_how_often">How often</string>
+    <string name="watch_partners_interval">Interval</string>
+    <string name="watch_partners_repeats">Repeats</string>
+    <string name="watch_partners_month_day">Day of the month</string>
+    <string name="watch_partners_days">Days</string>
+    <string name="watch_partners_time">Time</string>
+    <string name="watch_partners_order">Order</string>
+    <string name="watch_partners_library">Library</string>
+    <string name="watch_party_titles">Titles</string>
+    <string name="broadcast_starts_in">Starts in</string>
+    <string name="broadcast_from_year">From %1$d</string>
+    <string name="broadcast_off">Off</string>
     <string name="watch_partners_each_release">Each release opens</string>
     <string name="watch_partners_first_part">The first part</string>
     <string name="watch_partners_titles">Titles</string>

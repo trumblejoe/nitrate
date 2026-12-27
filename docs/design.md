@@ -95,7 +95,8 @@ between groups, never the same gap everywhere.
   line lit, its choices and what they mean opening beside it (TV `lists/SettingLines.kt`: `ChoiceLine`, `SettingLine`,
   `TicksLine` for several answers, `ClockLine`, `SwitchLine`, `StepLine`). Two answers that are all a dialog asks
   stay in view as ticked lines (`OptionLine`), and Movie night's people stay as chips: several are ticked every
-  time. The form's own buttons are one bright one and quiet ones beside it (`QuietButton`: words only until focused).
+  time. On the phone, iPhone and Windows the same lines (mobile-ui `SettingLines.kt`) open a sheet from the bottom.
+  The form's own buttons are one bright one and quiet ones beside it (`QuietButton`: words only until focused).
 - Places and reveals are quiet links (`QuietLink`), not buttons: plain words, lined up with the text around
   them, taking the glass and a white edge only when focused (an episode's show, season and neighbours;
   "Description hidden"). Buttons are only for what the page does.

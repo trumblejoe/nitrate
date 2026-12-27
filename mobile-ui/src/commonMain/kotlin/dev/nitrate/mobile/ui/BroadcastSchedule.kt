@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,7 +39,12 @@ import dev.nitrate.core.playlists.BroadcastWords
 import dev.nitrate.core.words.DayDate
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.broadcast_from_year
+import dev.nitrate.mobile.ui.res.broadcast_off
+import dev.nitrate.mobile.ui.res.broadcast_starts_in
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The coming weeks of a broadcast schedule, opened from the line saying where the user is: what comes round
@@ -72,26 +75,37 @@ internal fun BroadcastSheet(pace: BroadcastPace, today: Long, onWatchNow: (Media
     }
 }
 
-/** A start year and what it gives: earlier or later, the first day and the last (or that it doesn't suit). [fresh]: not followed yet. */
+/**
+ * What a start [year] gives, asked for as it changes (null until answered). [fresh]: not followed yet, so one whose
+ * first day this year has gone by is offered from next year (once: an earlier year can still be chosen).
+ */
 @Composable
-internal fun StartYear(container: AppContainer, titleId: String, year: Int, onYear: (Int) -> Unit, onSuits: (Boolean) -> Unit, fresh: Boolean) {
-    // A new one whose first day this year has gone by is offered from next year (once: an earlier year can still be chosen).
+private fun rememberBroadcast(container: AppContainer, titleId: String, year: Int, onYear: (Int) -> Unit, onSuits: (Boolean) -> Unit, fresh: Boolean): BroadcastSchedule? {
     var offered by remember(titleId) { mutableStateOf(!fresh) }
     var preview by remember(titleId) { mutableStateOf<BroadcastSchedule?>(null) }
+    // The answer comes later: by then the rest of the schedule may have changed.
+    val currentYear by androidx.compose.runtime.rememberUpdatedState(onYear)
     LaunchedEffect(titleId, year) {
         // A few taps in a row ask once.
         kotlinx.coroutines.delay(250)
         preview = runCatching { container.server.broadcastSchedule(titleId, year) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
         onSuits(preview?.suits == true)
-        preview?.firstDay?.let { first -> if (!offered && first < container.playlists.today()) onYear(year + 1) }
+        preview?.firstDay?.let { first -> if (!offered && first < container.playlists.today()) currentYear(year + 1) }
         if (preview != null) offered = true
     }
+    return preview
+}
+
+/** The start year, earlier or later, and what it gives: the first day and the last (or that it doesn't suit). */
+@Composable
+private fun YearLine(container: AppContainer, year: Int, preview: BroadcastSchedule?, onYear: (Int) -> Unit) {
     val years = BroadcastSchedule.years(Day.fromEpochDay(container.playlists.today()).year)
     val earlier = BroadcastWords.earlier.text()
     val later = BroadcastWords.later.text()
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(Res.string.broadcast_starts_in), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         TextButton(onClick = { onYear(year - 1) }, enabled = year > years.first, modifier = Modifier.semantics { contentDescription = earlier }) { Text("−") }
-        Text(BroadcastWords.startsIn(year).text(), style = MaterialTheme.typography.titleMedium)
+        Text(year.toString(), style = MaterialTheme.typography.titleMedium)
         TextButton(onClick = { onYear(year + 1) }, enabled = year < years.last, modifier = Modifier.semantics { contentDescription = later }) { Text("+") }
     }
     preview?.let { p ->
@@ -131,10 +145,12 @@ fun PlaylistScheduleSheet(container: AppContainer, playlist: MediaItem, onChange
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().fadingScroll().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(BroadcastWords.title.text(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            FilterChip(!follow, { follow = false }, label = { Text(BroadcastWords.ownPace.text()) })
-            FilterChip(follow, { follow = true }, label = { Text(BroadcastWords.follow.text()) })
+            SettingLines {
+                OptionLine(BroadcastWords.ownPace.text(), !follow) { follow = false }
+                OptionLine(BroadcastWords.follow.text(), follow) { follow = true }
+            }
             Text((if (follow) BroadcastWords.about else if (now != null && started) BroadcastWords.stopNote else BroadcastWords.ownPaceNote).text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (follow) StartYear(container, playlist.id, year, { year = it }, { suits = it }, fresh = now == null)
+            if (follow) YearLine(container, year, rememberBroadcast(container, playlist.id, year, { year = it }, { suits = it }, fresh = now == null)) { year = it }
             if (follow && now == null && started) FreshOrCarried(carry) { carry = it }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             androidx.compose.material3.Button(onClick = ::save, enabled = !busy && (!follow || suits), modifier = Modifier.fillMaxWidth()) { Text(BroadcastWords.save.text()) }
@@ -152,21 +168,30 @@ internal fun BroadcastPicker(schedule: GroupSchedule, titles: List<GroupTitle>, 
     val offered = titles.filter { it.id in suited || it.id in schedule.broadcasts }
     if (offered.isEmpty()) return
     Text(BroadcastWords.follow.text(), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
-    Text(BroadcastWords.about.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    offered.forEach { t ->
-        val fresh = remember(t.id) { t.id !in schedule.broadcasts }
-        val year = schedule.broadcasts[t.id]
-        FilterChip(year != null, { onChange(schedule.broadcasting(t.id, if (year == null) Day.fromEpochDay(container.playlists.today()).year else null)) }, label = { Text(t.name) })
-        if (year != null) StartYear(container, t.id, year, { onChange(schedule.broadcasting(t.id, it, carried = t.id in schedule.carry)) }, {}, fresh = fresh)
-        if (year != null && fresh && t.id in started) FreshOrCarried(t.id in schedule.carry) { onChange(schedule.broadcasting(t.id, year, carried = it)) }
+    val off = stringResource(Res.string.broadcast_off)
+    SettingLines {
+        offered.forEach { t ->
+            androidx.compose.runtime.key(t.id) {
+                val fresh = remember { t.id !in schedule.broadcasts }
+                val year = schedule.broadcasts[t.id]
+                fun from(y: Int?) = onChange(schedule.broadcasting(t.id, y, carried = t.id in schedule.carry))
+                // Asked for here, not in the sheet: closing it early still settles the year.
+                val preview = year?.let { rememberBroadcast(container, t.id, it, ::from, {}, fresh) }
+                SettingLine(t.name, if (year == null) off else stringResource(Res.string.broadcast_from_year, year)) { close ->
+                    PanelNote(BroadcastWords.about.text())
+                    SwitchLine(BroadcastWords.follow.text(), year != null) { on -> from(if (on) Day.fromEpochDay(container.playlists.today()).year else null) }
+                    if (year != null) YearLine(container, year, preview, ::from)
+                    if (year != null && fresh && t.id in started) FreshOrCarried(t.id in schedule.carry) { onChange(schedule.broadcasting(t.id, year, carried = it)) }
+                    PanelDone(close)
+                }
+            }
+        }
     }
 }
 
 /** Starting a broadcast schedule where something was watched at the own pace already: fresh, or with that as its progress. */
 @Composable
-private fun FreshOrCarried(carried: Boolean, onChange: (Boolean) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(!carried, { onChange(false) }, label = { Text(BroadcastWords.beginFresh.text()) })
-        FilterChip(carried, { onChange(true) }, label = { Text(BroadcastWords.carryOver.text()) })
-    }
+private fun FreshOrCarried(carried: Boolean, onChange: (Boolean) -> Unit) = SettingLines {
+    OptionLine(BroadcastWords.beginFresh.text(), !carried) { onChange(false) }
+    OptionLine(BroadcastWords.carryOver.text(), carried) { onChange(true) }
 }

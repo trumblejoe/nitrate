@@ -1131,6 +1131,8 @@ class ScreenshotTest {
 
     /** The title picker with a library opened: A–Z and Recently added, the letters, its posters (one picked). */
     @Test fun titlePickerLibrary() = shoot("phone-title-picker-library", setup = { c -> c.refreshCompanionForTests() }, act = {
+        settleUntil("the library's line") { saysAny("Library") }
+        compose.onAllNodesWithText("Library").onFirst().performClick()
         settleUntil("the libraries") { compose.onAllNodes(androidx.compose.ui.test.hasText("Movies")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Movies")).performClick()
         settleUntil("the library's posters") { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Arclight", substring = true)).fetchSemanticsNodes().isNotEmpty() }
@@ -1141,6 +1143,8 @@ class ScreenshotTest {
 
     /** Playlists: square pictures shown whole, and names long enough to tell two orders of one series apart. */
     @Test fun titlePickerPlaylists() = shoot("phone-title-picker-playlists", server = dev.nitrate.testing.SquarePlaylistsServer(), setup = { c -> c.refreshCompanionForTests() }, act = {
+        settleUntil("the library's line") { saysAny("Library") }
+        compose.onAllNodesWithText("Library").onFirst().performClick()
         settleUntil("the libraries") { compose.onAllNodes(androidx.compose.ui.test.hasText("Playlists")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Playlists")).performClick()
         settleUntil("the playlists") { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Booth Saga Release Order", substring = true)).fetchSemanticsNodes().isNotEmpty() }
@@ -1177,6 +1181,32 @@ class ScreenshotTest {
             listOf(dev.nitrate.core.partners.GroupTitle("series-1", "The Night Reel")), people = listOf("user-2", "user-3"), typed = "suzy",
         )
         dev.nitrate.mobile.ui.GroupSetupPages(actions, start) {}
+    }
+
+    /** The release schedule as lines: how often chosen in its sheet, then days ticked in one that stays open, then the time from its two lists. */
+    @Test fun groupSetupPace() = shoot("phone-group-setup-pace", setup = { c -> c.refreshCompanionForTests() }, act = { pickPace() }) { actions -> dev.nitrate.mobile.ui.GroupSetupPages(actions, paceStep) {} }
+
+    @Test fun groupSetupTime() = shoot("phone-group-setup-time", wholeScreen = true, setup = { c -> c.refreshCompanionForTests() }, act = {
+        pickPace()
+        compose.onAllNodesWithText("Time").onFirst().performClick(); settle(800)
+        compose.onAllNodesWithText(":30").onFirst().performClick(); settle(300)
+        check(saysAny(":30\u202FPM")) { "the time says so at once" }
+    }) { actions -> dev.nitrate.mobile.ui.GroupSetupPages(actions, paceStep) {} }
+
+    private val paceStep = dev.nitrate.core.partners.GroupSetup(
+        dev.nitrate.core.partners.GroupSetup.Step.PACE,
+        listOf(dev.nitrate.core.partners.GroupTitle("series-1", "The Night Reel"), dev.nitrate.core.partners.GroupTitle("m1", "Nitrate")), people = listOf("user-2"),
+    )
+
+    private fun pickPace() {
+        compose.onAllNodesWithText("How often").onFirst().performClick(); settle(800)
+        compose.onAllNodesWithText("Weekly").onFirst().performClick(); settle(800)
+        check(saysAny("Weekly") && !saysAny("Monthly")) { "chosen, and its sheet closed" }
+        compose.onAllNodesWithText("Days").onFirst().performClick(); settle(800)
+        compose.onAllNodesWithText("Monday").onFirst().performClick(); settle(300)
+        check(saysAny("Tuesday")) { "the days stay open for more" }
+        compose.onAllNodesWithText("Done").onFirst().performClick(); settle(800)
+        check(saysAny("Mon") && !saysAny("Tuesday")) { "on the line" }
     }
 
     /** Its last step: the Together switch, what it means, what's chosen, and Send the invite. */

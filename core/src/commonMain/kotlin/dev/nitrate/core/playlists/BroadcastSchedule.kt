@@ -72,8 +72,6 @@ object BroadcastWords {
     val joinNow = words("broadcast_join_now")
     val joinNote = words("broadcast_join_note")
 
-    /** "Start in 2027". */
-    fun startsIn(year: Int) = words("broadcast_start_in", year)
     val earlier = words("broadcast_year_earlier")
     val later = words("broadcast_year_later")
 
