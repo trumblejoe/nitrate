@@ -88,7 +88,15 @@ class TogetherCards(
     val hold: (MediaItem, customize: () -> Unit) -> Unit,
     /** Whether a card is about watching together (an invite, a shared title): only those answer here. */
     val shares: (MediaItem) -> Boolean = { true },
+    /** Which of its groups the row shows. */
+    val choice: dev.nitrate.showviews.GroupChoice,
 )
+
+/** The groups the Watching together row among [rows] is of, by name; empty with nothing to choose between ([dev.nitrate.core.partners.TogetherTabs]). */
+@Composable
+fun togetherTabs(rows: List<dev.nitrate.core.rows.MediaRow>): List<dev.nitrate.core.partners.TogetherTab> =
+    if (LocalTogetherCards.current == null) emptyList()
+    else dev.nitrate.showviews.rememberTogetherTabs(rows, dev.nitrate.tv.ui.components.LocalPartnersInfo.current, dev.nitrate.tv.ui.components.LocalGroupStandings.current)
 
 val LocalTogetherCards = staticCompositionLocalOf<TogetherCards?> { null }
 
@@ -164,6 +172,8 @@ fun spoilerSafe(item: MediaItem): MediaItem = spoilerSafe(listOf(item)).first()
 fun spoilerSafeRows(rows: List<dev.nitrate.core.rows.MediaRow>): List<dev.nitrate.core.rows.MediaRow> {
     // What's coming up ends with the way to the whole calendar.
     @Suppress("NAME_SHADOWING") val rows = androidx.compose.runtime.remember(rows) { rows.map(dev.nitrate.core.comingup.ComingUp::withCalendar) }.map { dev.nitrate.core.partners.TogetherRow.liveFirst(it, dev.nitrate.tv.ui.components.LocalPartnersInfo.current) }
+    // Several groups: the row has one group's cards at a time, its names above them.
+        .let { r -> val tabs = togetherTabs(r); val chosen = LocalTogetherCards.current?.choice?.id; r.map { dev.nitrate.core.partners.TogetherTabs.only(it, tabs, chosen) } }
     val all = spoilerSafe(rows.flatMap { it.items })
     return androidx.compose.runtime.remember(rows, all) {
         var at = 0
@@ -593,7 +603,8 @@ fun TogetherHost(
     val scope = rememberCoroutineScope()
     val currentPlay by androidx.compose.runtime.rememberUpdatedState(onPlay)
     val currentOpen by androidx.compose.runtime.rememberUpdatedState(onOpenShow)
-    val cards = remember(enabled) {
+    val choice = dev.nitrate.showviews.rememberGroupChoice()
+    val cards = remember(enabled, choice) {
         if (!enabled) null else TogetherCards(
             select = { item ->
                 when {
@@ -612,6 +623,7 @@ fun TogetherHost(
             },
             hold = { item, customize -> holding = item to customize },
             shares = { item -> dev.nitrate.core.partners.TogetherRow.isShared(item, container.partners.value, container.groupStandings.value) },
+            choice = choice,
         )
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalTogetherCards provides cards) { content() }

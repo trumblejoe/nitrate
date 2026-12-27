@@ -38,6 +38,7 @@ import kotlin.time.Instant
     val record: Boolean = false, val mine: List<String>? = null,
     val party: PartyDto? = null,
     val titles: List<TitleDto>? = null,
+    val name: String = "",
 )
 @Serializable internal data class FinishedDto(val itemId: String, val at: String? = null, val waiting: List<String> = emptyList())
 @Serializable internal data class GroupBreakDto(val afterId: String, val passed: Boolean)
@@ -57,7 +58,8 @@ import kotlin.time.Instant
 @Serializable internal data class GroupMarkDto(val itemIds: List<String>, val watched: Boolean, val groupIds: List<String>? = null)
 @Serializable internal data class GroupMarkOutDto(val groupIds: List<String> = emptyList())
 @Serializable internal data class GroupSessionDto(val sessionId: String)
-@Serializable internal data class IncomingDto(val id: String, val fromId: String, val fromName: String = "", val seriesId: String, val seriesName: String = "", val groupId: String? = null, val willSee: List<String> = emptyList(), val at: String? = null, val schedule: ScheduleDto? = null, val titles: List<TitleRefDto>? = null)
+@Serializable internal data class IncomingDto(val id: String, val fromId: String, val fromName: String = "", val seriesId: String, val seriesName: String = "", val groupId: String? = null, val willSee: List<String> = emptyList(), val at: String? = null, val schedule: ScheduleDto? = null, val titles: List<TitleRefDto>? = null, val groupName: String = "")
+@Serializable internal data class GroupNameDto(val name: String)
 @Serializable internal data class VoteDto(val yes: Boolean)
 @Serializable internal data class OutgoingDto(val id: String, val to: String = "", val seriesId: String, val seriesName: String = "", val groupId: String? = null, val at: String? = null, val titles: List<TitleRefDto>? = null)
 @Serializable internal data class PartnersDto(val groups: List<GroupDto> = emptyList(), val incoming: List<IncomingDto> = emptyList(), val outgoing: List<OutgoingDto> = emptyList())
@@ -91,7 +93,7 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
             d.incoming.map {
                 IncomingRequest(
                     normalizeId(it.id), normalizeId(it.fromId), it.fromName, normalizeId(it.seriesId), it.seriesName, it.groupId?.let(::normalizeId), it.willSee, ms(it.at), it.schedule?.toModel(),
-                    titles(it.titles, it.seriesId, it.seriesName),
+                    titles(it.titles, it.seriesId, it.seriesName), it.groupName,
                 )
             },
             d.outgoing.map { it.toModel() },
@@ -110,6 +112,11 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
     /** Adds a title to the group (any member may). */
     suspend fun addTitle(groupId: String, titleId: String, name: String) {
         call { client.http.post(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Titles")) { json(TitleRefDto(titleId, name)) } }
+    }
+
+    /** Names the group for everyone in it (any member may); empty takes its name away. */
+    suspend fun rename(groupId: String, name: String) {
+        call { client.http.put(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Name")) { json(GroupNameDto(name)) } }
     }
 
     /** Removes a title from the group (any member may; a group keeps at least one); only its broadcast schedule, or the group's own pace, where [groupId] says which. */
@@ -240,7 +247,7 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
             pending?.let { dev.nitrate.core.partners.ScheduleChange(it.id, it.fromName, it.proposed.toModel(), it.yes, it.no, it.voted, ms(it.at)) },
             lockedFromId?.let(::normalizeId), opensAt?.let(::ms), opensDay, togetherFromId?.let(::normalizeId),
             ownRecord = if (record) mine.orEmpty().map(::normalizeId).toSet() else null,
-            party = party?.toModel(),
+            party = party?.toModel(), name = name,
         )
         val each = titles.orEmpty()
         val all = each.map { it.toModel() }

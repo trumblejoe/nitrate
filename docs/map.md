@@ -63,8 +63,9 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Menu stops** | Settings → Display → Menu stops | (No menu) |
 | **Movie night** | Menu stop "Movie night" | Library tab card "Movie night" or "Movie night with …"; the "asked" prompt |
 | **Browse more** | Movie night → Browse more | Movie night → Browse more |
-| **Watch groups list** (with "Watch something with someone" and "Invites and privacy") | Menu stop "Watch groups" (two or more groups) | Home's heading "Continue Watching and Next Up with your groups" → "Group pages" (two or more) |
+| **Watch groups list** (with "Watch something with someone" and "Invites and privacy") | Menu stop "Watch groups" (two or more groups) | Home's heading "With your groups" → "Group pages" (two or more) |
 | **Group page** | Menu stop (one group); the list; the Viewing pill → "Group page"; hold OK on a card in the groups' row on Home → "Open the group page" | Heading → "Group page" (one group); the list; the Viewing chip; long-press a card in the groups' row on Home |
+| **Name or rename a group** | Group page → "Group options" → "Name this group" / "Rename this group" | Group page → "Name this group" / "Rename this group" |
 | **A group's buttons** (Invite someone, Leave the group, Group Watch Session) | Its group page only (and the long-press choices, a shortcut) | Its group page only (and the long-press choices, a shortcut) |
 | **Group stats** (the group's own numbers; not in Easy mode) | Group page → This group → "Group stats" | Group page → under the titles, "Group stats" |
 | **Invites and privacy** (keep private, invitations to answer, the user's own waiting) | Settings → Your watching → "Watch group invites and privacy"; "Invites and privacy" on the list and on each group's page | Settings → Your watching → "Watch group invites and privacy"; Settings → Plugins; "Invites and privacy" on the list and on each group's page; the invite notification |

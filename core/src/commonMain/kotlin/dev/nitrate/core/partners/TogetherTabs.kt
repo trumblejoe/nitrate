@@ -1,0 +1,101 @@
+package dev.nitrate.core.partners
+
+import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.model.formatRuntime
+import dev.nitrate.core.rows.ContinueAndNext
+import dev.nitrate.core.rows.MediaRow
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.writing.UserRef
+import kotlin.time.Clock
+
+/**
+ * One of the Watching together row's groups, as its line of names has it: what it's called, the one
+ * thing to know about it now ([status], [bright] when there's a time to be there for), who is in it
+ * besides the user, and its cards. An invite is one too, before every group.
+ */
+data class TogetherTab(
+    /** The whole group's id, or [TogetherTabs.INVITE] with the invite's. */
+    val id: String,
+    val name: Words,
+    val status: Words,
+    val bright: Boolean,
+    val people: List<UserRef>,
+    /** Its cards (`MediaItem.cardId`), the most pressing first. */
+    val cards: List<String>,
+)
+
+/**
+ * The Watching together row in two levels: a line of the user's groups, and the chosen one's cards
+ * alone under it, so each group is a glance away however many titles they all have. With one group
+ * (and no invite) there's nothing to choose between: no line, the row as it is.
+ */
+object TogetherTabs {
+    const val INVITE = "invite:"
+
+    /** How pressing a card is, most first: what puts the groups in order, and which of a group's cards speaks for it. */
+    private enum class Need { INVITED, LIVE, TODAY, PART_WAY, NEXT, BEHIND, LATER, WAITING }
+
+    private class Says(val need: Need, val status: Words, val bright: Boolean = false, val atMs: Long = 0)
+
+    /** The groups [row]'s cards are of, the most pressing first; empty where there's nothing to choose between. */
+    fun of(row: MediaRow, info: PartnersInfo?, standings: Map<String, KeepUp>, nowMs: Long = Clock.System.now().toEpochMilliseconds()): List<TogetherTab> {
+        if (row.key !in TogetherRow.ROW_KEYS || info == null) return emptyList()
+        val invites = row.items.filter { it.watchGroupId == null }.mapNotNull { item -> TogetherRow.inviteFor(item, info)?.let { it to item } }
+            .groupBy({ it.first }, { it.second.cardId }).map { (r, cards) ->
+                val named = r.groupName.isNotBlank()
+                TogetherTab(
+                    INVITE + r.id, Words.plain(if (named) r.groupName else r.fromName),
+                    if (named) words("partners_tab_invited_by", r.fromName) else words("partners_tab_invited"), bright = true,
+                    people = r.willSee.ifEmpty { listOf(r.fromName) }.map { UserRef(if (it == r.fromName) r.fromId else "", it) }, cards = cards,
+                )
+            }
+        val groups = row.items.filter { it.watchGroupId != null }.groupBy { GroupIds.whole(it.watchGroupId!!) }.mapNotNull { (id, items) ->
+            val group = info.wholeGroup(id) ?: return@mapNotNull null
+            val said = items.map { it to says(it, info, standings, nowMs) }.sortedWith(compareBy({ it.second.need }, { it.second.atMs }))
+            val first = said.first().second
+            Triple(group, first, TogetherTab(group.id, group.called, first.status, first.bright, group.others, said.map { it.first.cardId }))
+        }.sortedWith(compareBy({ it.second.need }, { it.second.atMs }))
+        if (invites.size + groups.size < 2) return emptyList()
+        // Two groups of the same people, neither named: each with its first title, or nothing would tell them apart.
+        return invites + groups.map { (group, _, tab) ->
+            if (groups.count { it.third.name == tab.name } < 2) tab else tab.copy(name = words("partners_on_title", tab.name, group.titles.first().name))
+        }
+    }
+
+    /** The one of [tabs] shown: the [chosen] one while it's there, else the most pressing. */
+    fun shown(tabs: List<TogetherTab>, chosen: String?): TogetherTab? = tabs.firstOrNull { it.id == chosen } ?: tabs.firstOrNull()
+
+    /** [row] with only the shown group's cards ([of], [shown]) and the start card; as it is with nothing to choose between. */
+    fun only(row: MediaRow, tabs: List<TogetherTab>, chosen: String?): MediaRow {
+        if (row.key !in TogetherRow.ROW_KEYS) return row
+        val tab = shown(tabs, chosen) ?: return row
+        val byCard = row.items.associateBy { it.cardId }
+        return row.copy(items = tab.cards.mapNotNull(byCard::get) + row.items.filter(TogetherRow::isStart))
+    }
+
+    /** What a group's card says of the group, in a word or two. */
+    private fun says(item: MediaItem, info: PartnersInfo, standings: Map<String, KeepUp>, nowMs: Long): Says {
+        val id = item.watchGroupId!!
+        info.liveOn(id)?.let { return Says(Need.LIVE, if (it.startsTogether) words("partners_live_starting") else words("partners_live_now"), bright = true) }
+        val session = TogetherRow.sessionOn(item, info)
+        val at = session?.liveAt(nowMs)
+        if (at != null && session.todayAt(nowMs)) return Says(Need.TODAY, at, bright = true, atMs = session.startsAtMs)
+        if (ContinueAndNext.started(item)) {
+            val left = item.runtimeMs?.let { it - item.user.positionMs }?.takeIf { it >= 60_000 }
+            return Says(Need.PART_WAY, left?.let { words("partners_tab_left", formatRuntime(it)) } ?: ContinueAndNext.IN_PROGRESS)
+        }
+        if (at != null) return Says(Need.LATER, at, bright = true, atMs = session.startsAtMs)
+        val out = TogetherRow.release(item, info, standings)
+        if (out?.waiting == true) return Says(Need.LATER, out.at, atMs = Long.MAX_VALUE)
+        val title = TogetherRow.titleOf(item, standings)
+        val k = standings[title] ?: return Says(Need.NEXT, out?.name ?: words("partners_tab_next"))
+        // The title itself in place of a part: nothing of it is left for the user, or it's on a break.
+        if (item.id == title && !k.single) return Says(Need.WAITING, words("partners_tab_waiting"))
+        return when (TogetherRow.turnIn(k, setOf(id))) {
+            Turn.WAITING -> if (out != null) Says(Need.NEXT, out.name) else Says(Need.WAITING, words("partners_tab_waiting"))
+            Turn.CATCH_UP -> Says(Need.BEHIND, words("partners_standing_behind"))
+            Turn.YOURS -> Says(Need.NEXT, out?.name ?: words("partners_tab_next"))
+        }
+    }
+}

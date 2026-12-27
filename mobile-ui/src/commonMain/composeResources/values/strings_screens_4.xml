@@ -766,6 +766,15 @@
     <!-- A watch group's page and its conversation -->
     <string name="group_page_play">Play %1$s</string>
     <string name="group_page_all_watched">Everything here is watched with the group.</string>
+    <!-- A watch group's own name: any member changes it for everyone, without a vote -->
+    <string name="group_name_add">Name this group</string>
+    <string name="group_name_change">Rename this group</string>
+    <string name="group_name_field">Group name</string>
+    <string name="group_name_about">Everyone in the group sees it. Leave it empty to use its members' names.</string>
+    <string name="group_name_save">Save</string>
+    <string name="group_name_cancel">Cancel</string>
+    <string name="group_page_named">%1$s · %2$s</string>
+    <string name="watch_groups_card_named">%1$s: %2$s, with %3$s</string>
     <string name="group_page_watch_group">Watch group · %1$s</string>
     <string name="group_page_watch_together">Watch together</string>
     <string name="group_page_schedule">Schedule</string>

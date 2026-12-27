@@ -963,6 +963,30 @@ public class PartnerTests
     }
 
     [Fact]
+    public void AnyMemberNamesTheGroupForEveryone()
+    {
+        var hub = Hub();
+        hub.Request(Joe, Sam, null, Sev, "Severance");
+        var gid = hub.Accept(Sam, hub.Incoming(Sam).Single().Id).Id;
+        Assert.Equal(string.Empty, hub.Groups(Joe).Single().Name);
+
+        // No vote: Sam's name for it is there for Joe at once, on one line, and an invite into the group says it.
+        hub.Rename(Sam, gid, "  Sunday\nNight  Movies ");
+        Assert.Equal("Sunday Night Movies", hub.Groups(Joe).Single().Name);
+        hub.Request(Joe, Kid, null, Sev, "Severance", gid);
+        Assert.Equal("Sunday Night Movies", hub.Incoming(Kid).Single().GroupName);
+
+        // Someone only invited isn't in it yet; a name too long is refused and the old one kept.
+        Assert.Equal(PartnerError.NotFound, Assert.Throws<PartnerException>(() => hub.Rename(Kid, gid, "Mine")).Error);
+        Assert.Equal(PartnerError.Invalid, Assert.Throws<PartnerException>(() => hub.Rename(Joe, gid, new string('a', 41))).Error);
+        Assert.Equal("Sunday Night Movies", hub.Groups(Sam).Single().Name);
+
+        // Taken away again: it goes by its people.
+        hub.Rename(Joe, gid, " ");
+        Assert.Equal(string.Empty, hub.Groups(Sam).Single().Name);
+    }
+
+    [Fact]
     public void TogetherMarksWhatTheGroupHasNotWatchedPerTitle()
     {
         var hub = Hub();

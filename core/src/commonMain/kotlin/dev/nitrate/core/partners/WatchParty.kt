@@ -171,6 +171,9 @@ data class WatchParty(
      */
     fun liveAt(nowMs: Long): Words? = if (going && nowMs < startsAtMs && daysAway(nowMs) < 7) at(nowMs) else null
 
+    /** Whether it starts later today. */
+    fun todayAt(nowMs: Long): Boolean = going && nowMs < startsAtMs && daysAway(nowMs) == 0L
+
     /**
      * Its time gone by with nobody having started it: "Live session was set for 8:15 PM"; null otherwise
      * (one going on now is said by the session itself, [TogetherRow.line]).

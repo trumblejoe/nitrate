@@ -41,6 +41,9 @@ public record GroupMarkOut(IReadOnlyList<GroupRef> GroupIds);
 /// <summary>The live (SyncPlay) session started for a group.</summary>
 public record GroupSessionPut(string SessionId);
 
+/// <summary>What a group is to be called (empty: by its members' names).</summary>
+public record GroupNamePut(string? Name);
+
 /// <summary>A vote on a group's waiting schedule change.</summary>
 public record VotePost(bool Yes);
 
@@ -125,6 +128,10 @@ public class PartnersController : ControllerBase
     [HttpPost("Partners/Requests")]
     public ActionResult<OutgoingView> Ask([FromBody] PartnerRequestPost body) =>
         Run(me => _partners.Request(me, body.ToUserId, body.ToName, body.SeriesId, body.SeriesName ?? string.Empty, body.GroupId, body.Schedule, body.Titles, body.Batch));
+
+    /// <summary>Names the caller's group for everyone in it (any member may; feature <c>groupnames</c>); empty takes its name away.</summary>
+    [HttpPut("Partners/Groups/{id}/Name")]
+    public ActionResult Rename([FromRoute] Guid id, [FromBody] GroupNamePut body) => Done(me => _partners.Rename(me, id, body.Name ?? string.Empty));
 
     /// <summary>Adds a title to the caller's group (any member may).</summary>
     [HttpPost("Partners/Groups/{id}/Titles")]

@@ -2542,6 +2542,38 @@ class ScreenshotTest {
         compose.onAllNodesWithText("Watch any time", substring = true).assertCountEquals(2)
     }
 
+    /** Several groups: their names above the row, who is in the one shown, and its cards alone; a tap on a name shows that group's. */
+    @Test fun togetherGroups() {
+        val groups = dev.nitrate.testing.SampleGroups(invited = true)
+        shoot("phone-together-groups") { a ->
+            androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.mobile.ui.LocalPartnersInfo provides groups.info, dev.nitrate.mobile.ui.LocalGroupStandings provides groups.standings) {
+                dev.nitrate.mobile.ui.TogetherHost(a, true) {
+                    androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp)) {
+                        dev.nitrate.mobile.ui.CinematicRow(groups.row(), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, showTitles = true), a)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Jane invited you").assertExists()
+        compose.onAllNodesWithText("Paper Moons", substring = true).onFirst().assertExists()
+        compose.onNodeWithText("Sunday Night Movies").performClick(); settle(800)
+        compose.onAllNodesWithText("Second Feature", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Paper Moons", substring = true).assertCountEquals(0)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/phone-together-groups-chosen.png")
+    }
+
+    /** One title at a time over its picture: the names and people at the top of it. */
+    @Test fun togetherGroupsShowcase() = shoot("phone-together-groups-showcase") { a ->
+        val groups = dev.nitrate.testing.SampleGroups()
+        androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.mobile.ui.LocalPartnersInfo provides groups.info, dev.nitrate.mobile.ui.LocalGroupStandings provides groups.standings) {
+            dev.nitrate.mobile.ui.TogetherHost(a, true) { dev.nitrate.mobile.ui.CinematicRow(groups.row(), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.FULL_SHOWCASE), a) }
+        }
+    }
+
+    @Test fun groupNameDialog() = shoot("phone-group-name", setup = { c -> c.refreshPartners() }) { a ->
+        dev.nitrate.mobile.ui.GroupNameDialog(a, a.container.partners.collectAsState().value!!.groups.first()) {}
+    }
+
     /** Will's group is watching now: its card comes first in Watching together, says so, and a tap asks before anything plays. */
     @Test fun togetherRowLive() {
         fun ep(n: Int, group: String?) = dev.nitrate.core.model.MediaItem("s1e$n", "Episode $n", dev.nitrate.core.model.ItemKind.EPISODE,

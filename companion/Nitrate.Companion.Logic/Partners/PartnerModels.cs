@@ -43,6 +43,9 @@ public class WatchGroup
     /// <summary>Gets or sets the first title's name.</summary>
     public string SeriesName { get; set; } = string.Empty;
 
+    /// <summary>Gets or sets what its members call it (empty: it goes by their names).</summary>
+    public string Name { get; set; } = string.Empty;
+
     /// <summary>Gets or sets the group's titles, in the order they were added.</summary>
     public List<GroupTitle> Titles { get; set; } = new();
 

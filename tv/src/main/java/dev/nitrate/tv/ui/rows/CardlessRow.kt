@@ -77,6 +77,8 @@ fun CardlessRow(
     /** The picture to show behind the page while this row is in use. */
     onArtwork: (String?) -> Unit,
     modifier: Modifier = Modifier,
+    /** The watch groups' names and people, above the title; null: none ([dev.nitrate.tv.ui.partners.GroupNames]). */
+    names: (@Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit)? = null,
 ) {
     val items = row.items
     if (items.isEmpty()) return
@@ -113,8 +115,10 @@ fun CardlessRow(
 
     Box(
         modifier
-            .onFocusChanged { active = it.isFocused; onActiveChange(it.isFocused) }
+            .onFocusChanged { active = it.isFocused; onActiveChange(it.hasFocus) }
             .onPreviewKeyEvent { event ->
+                // Not while the groups' names above the title have focus: they take their own keys.
+                if (!active) return@onPreviewKeyEvent false
                 val down = event.type == KeyEventType.KeyDown
                 when (event.key) {
                     // Off either end: to the menu if it's that way, else round to the other end (unless
@@ -153,17 +157,18 @@ fun CardlessRow(
     ) {
         if (expanded) {
             androidx.compose.runtime.SideEffect { onArtwork(artwork) }
-            Expanded(row, item, current, repository, display.captionSize ?: dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvCaptionSize, options)
+            Expanded(row, item, current, repository, display.captionSize ?: dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvCaptionSize, options, names)
         } else {
-            Collapsed(row, item, artwork, display)
+            Collapsed(row, item, artwork, display, names)
         }
     }
 }
 
 @Composable
-private fun Collapsed(row: MediaRow, item: MediaItem, artwork: String?, display: RowDisplay) {
+private fun Collapsed(row: MediaRow, item: MediaItem, artwork: String?, display: RowDisplay, names: (@Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit)?) {
     Column {
-        Text(row.title.text(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = RowPadding, bottom = 12.dp))
+        Text(row.title.text(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = RowPadding, bottom = if (names == null) 12.dp else 4.dp))
+        names?.invoke(Modifier, RowPadding)
         Box(
             Modifier
                 .padding(horizontal = RowPadding)
@@ -198,7 +203,7 @@ private fun Collapsed(row: MediaRow, item: MediaItem, artwork: String?, display:
 }
 
 @Composable
-private fun Expanded(row: MediaRow, item: MediaItem, index: Int, repository: MediaServer, captionSize: dev.nitrate.core.pages.CaptionSize, options: dev.nitrate.core.rows.ShowcaseOptions) {
+private fun Expanded(row: MediaRow, item: MediaItem, index: Int, repository: MediaServer, captionSize: dev.nitrate.core.pages.CaptionSize, options: dev.nitrate.core.rows.ShowcaseOptions, names: (@Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit)?) {
     Box(Modifier.fillMaxSize()) {
         // The picture is the page's background here: sparks go over the whole of it, the click on the title.
         Box(Modifier.fillMaxSize().cardFx(item.cardId, click = false))
@@ -208,14 +213,15 @@ private fun Expanded(row: MediaRow, item: MediaItem, index: Int, repository: Med
         val corner = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvCaptionCorner
         val (capTop, end) = corner.resolve(index)
         dev.nitrate.tv.ui.components.ArtCaptionShade()
-        if (capTop) dev.nitrate.tv.ui.components.ArtCaptionShade(top = true)
+        if (capTop || names != null) dev.nitrate.tv.ui.components.ArtCaptionShade(top = true)
+        names?.invoke(Modifier.align(Alignment.TopStart).padding(top = 66.dp), RowPadding)
         dev.nitrate.tv.ui.components.ArtCaption(
             item, label = dev.nitrate.tv.ui.components.rowCaptionLabel(row.title.text(), index + 1, row.items.size), end = end,
             logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, item, size = captionSize).takeIf { options.showLogo }, size = captionSize,
             showDetails = options.showDetails, showRatings = options.showRatings, showOverview = options.showOverview,
-            inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true,
+            inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true, peopleNamed = names != null,
             modifier = Modifier.align(when { corner.centred -> Alignment.BottomCenter; capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
-                .padding(start = RowPadding, end = RowPadding, top = if (capTop) 72.dp else 0.dp, bottom = if (capTop) 0.dp else 56.dp).cardFx(item.cardId, spark = false),
+                .padding(start = RowPadding, end = RowPadding, top = if (capTop) 72.dp + (if (names != null) dev.nitrate.tv.ui.partners.GroupNamesHeight else 0.dp) else 0.dp, bottom = if (capTop) 0.dp else 56.dp).cardFx(item.cardId, spark = false),
         )
     }
 }

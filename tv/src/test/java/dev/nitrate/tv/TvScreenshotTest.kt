@@ -6102,9 +6102,13 @@ class TvScreenshotTest {
             .copy(own = seen.mapValues { (_, n) -> (1..n).map { "s1e$it" }.toSet() })
         val row = dev.nitrate.core.rows.MediaRow(dev.nitrate.core.partners.TogetherRow.KEY, dev.nitrate.core.partners.TogetherRow.TITLE, listOf(ep(4, "g1"), ep(3, "g2"), ep(3, "g3")), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE))
         shoot("tv-together-scheduled", act = {
-            waitFor { shows("Watch live") }; press("down"); settle(1_000)
-            // The cards say which they are in a word or two; the caption says the rest of the focused one.
-            check(shows("Watch live") && shows("New episode") && shows("Thursday")) { "each says which it is" }
+            waitFor { shows("New episode") }; press("down"); settle(1_000)
+            // What's out now comes before a session days away; that group's own card says it's live, and the caption the rest.
+            check(shows("New episode") && shows("Frank") && shows("Will") && shows("Jane")) { "each group by name" }
+            press("up"); settle(600)
+            repeat(2) { if (!focusedHasText("Will")) { press("right"); settle(800) } }
+            press("down"); settle(1_000)
+            check(shows("Watch live")) { "the group with the session; focused: ${focusedNodes()}" }
             check(shows("Episode out Thursday")) { "the release under the live session" }
         }) { c ->
             androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.components.LocalPartnersInfo provides info, dev.nitrate.tv.ui.components.LocalGroupStandings provides mapOf("series-1" to keep)) {
@@ -6129,7 +6133,8 @@ class TvScreenshotTest {
             dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE))
         shoot("tv-together-steady", { c -> c.displaySettings.savePrefs("user-1", steadyHome.copy(tvRowMarker = true)) }, server = server, act = {
             waitFor { shows("Invited") }; press("down"); settle(1_000)
-            check(shows("1 / 3")) { "the row's name and place, whole" }
+            check(shows("1 / 2")) { "the row's name and place among the invite's cards, whole" }
+            check(shows("Jessica") && shows("Invited you") && shows("Will")) { "the invite first, then the group" }
         }) { c ->
             androidx.compose.runtime.CompositionLocalProvider(
                 dev.nitrate.tv.ui.components.LocalPartnersInfo provides dev.nitrate.core.partners.PartnersInfo(listOf(group), listOf(invite), emptyList()),
@@ -6208,6 +6213,118 @@ class TvScreenshotTest {
                 }
             }
         }
+    }
+
+    /** The Watching together row of [groups] on a page drawn as [content]. */
+    @androidx.compose.runtime.Composable
+    private fun GroupsRow(c: AppContainer, groups: dev.nitrate.testing.SampleGroups, onPlay: (dev.nitrate.core.model.MediaItem) -> Unit = {}, content: @androidx.compose.runtime.Composable (dev.nitrate.core.rows.MediaRow) -> Unit) {
+        androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.components.LocalPartnersInfo provides groups.info, dev.nitrate.tv.ui.components.LocalGroupStandings provides groups.standings) {
+            dev.nitrate.tv.ui.partners.TogetherHost(c, true, onPlay = onPlay, onOpenShow = { _, _ -> }) { content(groups.row()) }
+        }
+    }
+
+    private fun otherRow(key: String) = dev.nitrate.core.rows.MediaRow(key, dev.nitrate.core.words.Words.plain(key), (1..4).map { dev.nitrate.core.model.MediaItem("$key-$it", "$key film $it", dev.nitrate.core.model.ItemKind.MOVIE) }, dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE))
+
+    /** Down lands on the cards, ▲ goes to the groups' names and then the row above; along the names the cards change, and ▼ goes back to them. */
+    private fun groupNamesByRemote(shotOnNames: String) {
+        // The page alone has no focus until the first press.
+        if (!focusedHasText("Above film")) { press("down"); settle(600) }
+        press("down"); settle(1_000)
+        check(focusedSays("The Night Reel")) { "down lands on a card; focused: ${focusedNodes()}" }
+        check(shows("Sunday Night Movies") && shows("Suzy and Kim") && shows("24m left") && shows("Waiting")) { "each group with how it stands" }
+        check(shows("1 ahead") && shows("1 behind")) { "the people say where they are" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$shotOnNames-card.png")
+        press("up"); settle(600)
+        check(focusedHasText("Sunday Night Movies")) { "up to the names, on the one shown; focused: ${focusedNodes()}" }
+        press("right"); settle(1_000)
+        check(focusedHasText("Suzy and Kim")) { "along the names; focused: ${focusedNodes()}" }
+        check(shows("Harbour Lights") && !shows("Second Feature")) { "the cards are that group's" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$shotOnNames.png")
+        press("down"); settle(1_000)
+        check(focusedSays("Harbour Lights")) { "down past the people to the card; focused: ${focusedNodes()}" }
+        press("up", "up"); settle(1_000)
+        check(focusedHasText("Above film")) { "and up to the row above; focused: ${focusedNodes()}" }
+        press("down"); settle(1_000)
+        check(focusedSays("Harbour Lights")) { "back into the group left; focused: ${focusedNodes()}" }
+        press("down"); settle(1_000)
+        check(focusedHasText("Below film")) { "down goes on to the row below; focused: ${focusedNodes()}" }
+        press("up"); settle(1_000)
+        check(focusedSays("Harbour Lights")) { "up from below lands on a card too; focused: ${focusedNodes()}" }
+    }
+
+    @Test fun togetherGroupsSteady() = shoot("tv-together-groups-steady", { c -> c.displaySettings.savePrefs("user-1", steadyHome.copy(tvRowMarker = true)) }, act = { groupNamesByRemote("tv-together-groups-steady-names") }) { c ->
+        GroupsRow(c, dev.nitrate.testing.SampleGroups()) { row -> dev.nitrate.tv.ui.rows.RowsPage(listOf(otherRow("Above"), row, otherRow("Below")), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, startOnRows = true) }
+    }
+
+    @Test fun togetherGroupsRows() = shoot("tv-together-groups-rows", { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvArrangement = dev.nitrate.core.pages.PageArrangement.ROWS)) }, act = { groupNamesByRemote("tv-together-groups-rows-names") }) { c ->
+        GroupsRow(c, dev.nitrate.testing.SampleGroups()) { row -> dev.nitrate.tv.ui.rows.RowsPage(listOf(otherRow("Above"), row, otherRow("Below")), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, startOnRows = true) }
+    }
+
+    /** Rows down a side: ▲ ▼ move along the column, and past its first card to the names. */
+    @Test fun togetherGroupsSide() = shoot("tv-together-groups-side", { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvArrangement = dev.nitrate.core.pages.PageArrangement.ROWS, tvRowPlace = dev.nitrate.core.pages.RowPlace.RIGHT)) }, act = {
+        if (!somethingFocused()) { press("down"); settle(600) }
+        if (focusedHasText("Above film")) { press("down"); settle(1_000) }
+        check(focusedSays("The Night Reel")) { "on a card; focused: ${focusedNodes()}" }
+        press("down"); settle(600)
+        check(focusedSays("Second Feature")) { "along the column; focused: ${focusedNodes()}" }
+        press("up", "up"); settle(600)
+        check(focusedHasText("Sunday Night Movies")) { "past the first card to the names; focused: ${focusedNodes()}" }
+        press("right"); settle(1_000)
+        check(focusedHasText("Suzy and Kim")) { "along the names; focused: ${focusedNodes()}" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-together-groups-side-names.png")
+        press("down"); settle(1_000)
+        check(focusedSays("Harbour Lights")) { "down to its card; focused: ${focusedNodes()}" }
+        press("up", "up"); settle(1_000)
+        check(focusedHasText("Above film")) { "and up to the row before; focused: ${focusedNodes()}" }
+    }) { c ->
+        GroupsRow(c, dev.nitrate.testing.SampleGroups()) { row -> dev.nitrate.tv.ui.rows.RowsPage(listOf(otherRow("Above").let { it.copy(items = it.items.take(1)) }, row), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, startOnRows = true) }
+    }
+
+    /** One title at a time, no cards: ▲ from the title goes to the names, and ▼ back to it. */
+    @Test fun togetherGroupsOneTitle() = shoot("tv-together-groups-one-title", { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvArrangement = dev.nitrate.core.pages.PageArrangement.ROWS)) }, act = {
+        press("down"); settle(1_000)
+        check(shows("The Night Reel") && somethingFocused() && !focusedHasText("Sunday Night Movies")) { "on the title; focused: ${focusedNodes()}" }
+        press("up"); settle(600)
+        check(focusedHasText("Sunday Night Movies")) { "up to the names; focused: ${focusedNodes()}" }
+        press("right"); settle(1_000)
+        check(focusedHasText("Suzy and Kim") && shows("Harbour Lights")) { "the next group and its title; focused: ${focusedNodes()}" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-together-groups-one-title-names.png")
+        press("down"); settle(1_000)
+        check(somethingFocused() && !focusedHasText("Suzy and Kim")) { "back to the title; focused: ${focusedNodes()}" }
+        press("right"); settle(1_000)
+        check(shows("Watch with someone")) { "right steps through that group's titles" }
+        press("down"); settle(1_000)
+        check(focusedHasText("Below film")) { "down goes on; focused: ${focusedNodes()}" }
+    }) { c ->
+        GroupsRow(c, dev.nitrate.testing.SampleGroups()) { row -> dev.nitrate.tv.ui.rows.RowsPage(listOf(row, otherRow("Below")), mapOf(row.key to dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.SHOWCASE, cards = false)), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, startOnRows = true) }
+    }
+
+    @Test fun togetherGroupsStacked() = shoot("tv-together-groups-stacked", { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvArrangement = dev.nitrate.core.pages.PageArrangement.STACKED)) }, act = { groupNamesByRemote("tv-together-groups-stacked-names") }) { c ->
+        GroupsRow(c, dev.nitrate.testing.SampleGroups()) { row -> dev.nitrate.tv.ui.rows.RowsPage(listOf(otherRow("Above"), row, otherRow("Below")), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, startOnRows = true) }
+    }
+
+    /** Over full-screen artwork the names stand at the top: ▲ goes to them, ◀ ▶ change the group and its picture. */
+    @Test fun togetherGroupsFullArt() {
+        var played: String? = null
+        shoot("tv-together-groups-full-art", act = {
+            waitFor { shows("Horror Club") }
+            check(shows("Jane invited you") && shows("Paper Moons")) { "the invite first" }
+            if (!somethingFocused()) { press("down"); settle(1_000) }
+            if (shows("Below film 1")) { press("up"); settle(1_000) }
+            press("up"); settle(600)
+            press("right"); settle(1_000)
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-together-groups-full-art-names.png")
+            check(shows("The Night Reel") && !shows("Paper Moons")) { "the next group's title" }
+            press("down"); settle(1_000)
+        }) { c -> GroupsRow(c, dev.nitrate.testing.SampleGroups(invited = true), onPlay = { played = it.id }) { row -> dev.nitrate.tv.ui.home.FullArtPage(listOf(row, otherRow("Below")), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, onEditPage = {}) } }
+        press("down"); settle(600)
+        check(shows("Below film 1")) { "down from the titles goes to the next row" }
+        check(played == null) { "nothing played on the way: $played" }
+    }
+
+    /** Naming a group: everyone sees it, and an older Companion isn't asked. */
+    @Test fun groupNameDialog() = shoot("tv-group-name", setup = { c -> c.refreshPartners() }, act = { settle(400) }) { c ->
+        dev.nitrate.tv.ui.partners.GroupNameDialog(c, c.partners.collectAsState().value!!.groups.first().copy(name = "Sunday Night Movies")) {}
     }
 
     /** Will's group is watching now: its card comes first in Watching together, says so, and OK asks before anything plays. */

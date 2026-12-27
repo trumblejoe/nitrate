@@ -51,6 +51,7 @@ data class WithChip(
         inSession -> if (session.isEmpty()) words("partners_chip_session_waiting") else words("partners_chip_session_with", and(session))
         roomNames.isNotEmpty() -> words("partners_chip_room_with", and(roomNames))
         context.justMe -> Viewing.INDIVIDUAL
+        context.groups.singleOrNull()?.name?.isNotBlank() == true -> Viewing.group(context.groups.single())
         else -> words("partners_viewing_group_named", and(context.groups.flatMap { g -> g.others.map { it.name } }.distinct()))
     }
 
@@ -92,9 +93,9 @@ data class WithChip(
         fun chatWho(chip: WithChip?, chatTitle: String?): Words =
             chip?.group?.let { nameOf(it) } ?: chatTitle?.takeIf { chip == null || chip.isGroup }?.let { Words.plain(it) } ?: Viewing.INDIVIDUAL
 
-        /** A group's line in "Counts for": "Tommy & Suzy"; "Tommy (broadcast schedule)" where they watch the title at their own pace too. */
+        /** A group's line in "Counts for": its name ("Sunday Night Movies"), else its people ("Tommy & Suzy"); "Tommy (broadcast schedule)" where they watch the title at their own pace too. */
         fun nameOf(g: WatchGroup): Words =
-            (if (g.others.isEmpty()) Words.plain(g.seriesName) else and(g.others.map { it.name })).let { if (g.besideOwnPace) words("partners_on_broadcast", it) else it }
+            (if (g.name.isNotBlank()) Words.plain(g.name) else if (g.others.isEmpty()) Words.plain(g.seriesName) else and(g.others.map { it.name })).let { if (g.besideOwnPace) words("partners_on_broadcast", it) else it }
 
         /** "you and Tommy", "you, Tommy & Suzy", "you, Tommy, Suzy, Kim & 2 more" (who a playback counts for). */
         fun youAnd(names: List<String>): Words = when {

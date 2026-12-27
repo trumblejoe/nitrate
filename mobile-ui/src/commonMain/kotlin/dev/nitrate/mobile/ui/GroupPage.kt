@@ -109,6 +109,14 @@ import dev.nitrate.mobile.ui.res.group_page_titles
 import dev.nitrate.mobile.ui.res.group_page_watch_together
 import dev.nitrate.mobile.ui.res.group_page_watched_up_to
 import dev.nitrate.mobile.ui.res.group_page_watch_group
+import dev.nitrate.mobile.ui.res.group_name_add
+import dev.nitrate.mobile.ui.res.group_name_change
+import dev.nitrate.mobile.ui.res.group_name_field
+import dev.nitrate.mobile.ui.res.group_name_about
+import dev.nitrate.mobile.ui.res.group_name_save
+import dev.nitrate.mobile.ui.res.group_name_cancel
+import dev.nitrate.mobile.ui.res.group_page_named
+import dev.nitrate.mobile.ui.res.watch_groups_card_named
 import dev.nitrate.mobile.ui.res.group_page_where
 import dev.nitrate.mobile.ui.res.group_page_you
 import dev.nitrate.mobile.ui.res.group_stats_open
@@ -163,6 +171,7 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
     var inviting by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
+    var naming by remember { mutableStateOf(false) }
     var stats by remember { mutableStateOf(false) }
     val companion by container.companion.collectAsState()
     val scope = rememberCoroutineScope()
@@ -240,6 +249,9 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
                 }
                 FlowRow(Modifier.padding(horizontal = 4.dp)) {
                     if (!easy && companion?.features?.contains(GroupStats.FEATURE) == true) TextButton(onClick = { stats = true }) { Text(stringResource(Res.string.group_stats_open)) }
+                    if (companion?.features?.contains(dev.nitrate.core.partners.WatchPartners.NAMES_FEATURE) == true) TextButton(onClick = { naming = true }) {
+                        Text(stringResource(if (group.name.isBlank()) Res.string.group_name_add else Res.string.group_name_change))
+                    }
                     if (!easy) TextButton(onClick = { leaving = true }) {
                         Text(stringResource(Res.string.group_page_leave), color = MaterialTheme.colorScheme.error)
                     }
@@ -250,6 +262,7 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
     }
 
     if (together) state.next?.let { next -> TogetherChoicesSheet(actions, next.copy(watchGroupId = group.id), onStart = {}, onDismiss = { together = false }) }
+    if (naming) GroupNameDialog(actions, state.whole ?: group) { naming = false }
     if (schedule) ScheduleChangeDialog(actions, group) { schedule = false }
     if (stats) NitrateSheet(onDismissRequest = { stats = false }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) { GroupStatsContent(actions, group.id) }
     if (inviting) WatchWithDialog(actions, dev.nitrate.core.model.MediaItem(group.seriesId, group.seriesName, dev.nitrate.core.model.ItemKind.SERIES), group.id) { inviting = false }
@@ -272,6 +285,32 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
     )
 }
 
+/** What the group is called, for everyone in it: any member changes it, with no vote; emptied, it goes by its people again. */
+@Composable
+fun GroupNameDialog(actions: AppActions, group: WatchGroup, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf(group.name) }
+    var error by remember { mutableStateOf<String?>(null) }
+    fun save() { scope.launch { error = actions.container.renameGroup(group.id, name); if (error == null) onDismiss() } }
+    NitrateDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (group.name.isBlank()) Res.string.group_name_add else Res.string.group_name_change)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                androidx.compose.material3.OutlinedTextField(
+                    name, { name = it.take(dev.nitrate.core.partners.WatchPartners.NAME_LENGTH) }, label = { Text(stringResource(Res.string.group_name_field)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save() }),
+                )
+                Text(stringResource(Res.string.group_name_about), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { save() }) { Text(stringResource(Res.string.group_name_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.group_name_cancel)) } },
+    )
+}
+
 @Composable
 private fun GroupHero(actions: AppActions, group: WatchGroup, state: GroupPageState) {
     val title = state.title
@@ -288,7 +327,8 @@ private fun GroupHero(actions: AppActions, group: WatchGroup, state: GroupPageSt
         Column(Modifier.align(Alignment.BottomStart).padding(horizontal = ScreenPadding, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Avatars(group.others.map { it.name } + stringResource(Res.string.group_page_you))
-                Text(stringResource(Res.string.group_page_watch_group, (state.whole ?: group).label.text()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val whole = state.whole ?: group
+                Text(if (whole.name.isBlank()) stringResource(Res.string.group_page_watch_group, whole.label.text()) else stringResource(Res.string.group_page_named, whole.name, whole.label.text()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(state.title?.name ?: group.titles.firstOrNull()?.name.orEmpty(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(groupLine(group, withNames = false), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -315,12 +355,11 @@ internal fun Avatars(names: List<String>, size: androidx.compose.ui.unit.Dp = 36
 
 @Composable
 internal fun Avatar(name: String, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
-    val colours = listOf(Color(0xFFE0A25B), Color(0xFF6FC3B2), Color(0xFF7C9CFF), Color(0xFFC98BE0), Color(0xFFE07A7A), Color(0xFF9AD07A))
     Box(
-        modifier.size(size).border(2.dp, MaterialTheme.colorScheme.background, CircleShape).background(colours[(name.hashCode() and 0x7fffffff) % colours.size], CircleShape),
+        modifier.size(size).border(2.dp, MaterialTheme.colorScheme.background, CircleShape).background(dev.nitrate.showviews.personColour(name), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(name.take(1).uppercase(), color = Color(0xFF10131C), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+        Text(name.take(1).uppercase(), color = dev.nitrate.showviews.PersonInk, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -623,7 +662,7 @@ fun WatchGroupsScreen(actions: AppActions) {
         }
         items(groups, key = { it.id }) { g ->
             val names = g.titleNames.text()
-            val spoken = stringResource(Res.string.watch_groups_card, names, g.label.text())
+            val spoken = if (g.name.isBlank()) stringResource(Res.string.watch_groups_card, names, g.label.text()) else stringResource(Res.string.watch_groups_card_named, g.name, names, g.label.text())
             Row(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClickLabel = spoken) { actions.nav.navigate(GroupRoute(g.id)) }
                     .semantics(mergeDescendants = true) { contentDescription = spoken }.padding(vertical = 4.dp),
@@ -633,7 +672,9 @@ fun WatchGroupsScreen(actions: AppActions) {
                     GroupCover(covers[g.titles.firstOrNull()?.id ?: g.seriesId]?.let { actions.server.imageUrl(it, ImageKind.PRIMARY, 240) }, g.titles.firstOrNull()?.name ?: g.seriesName)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(names, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (g.name.isNotBlank()) Text(g.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (g.name.isBlank()) Text(names, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    else Text(names, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Avatars(g.others.map { it.name }, size = 26.dp)
                     Text(groupLine(g), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }

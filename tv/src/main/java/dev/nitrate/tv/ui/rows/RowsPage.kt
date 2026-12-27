@@ -105,6 +105,13 @@ fun RowsPage(
     // switched off on this device the Watching together row isn't shown (its cards would open nothing that works).
     val togetherOn = dev.nitrate.tv.ui.partners.LocalTogetherCards.current != null
     val context = LocalContext.current
+    // Several watch groups: their names stand above the row, which has one group's cards at a time.
+    val groupTabs = dev.nitrate.tv.ui.partners.togetherTabs(rows)
+    val groupChoice = dev.nitrate.tv.ui.partners.LocalTogetherCards.current?.choice
+    val groupShown = dev.nitrate.core.partners.TogetherTabs.shown(groupTabs, groupChoice?.id)
+    fun named(key: String?) = groupShown != null && key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS
+    val groupNames = remember { androidx.compose.ui.focus.FocusRequester() }
+    var onGroupNames by remember { mutableStateOf(false) }
     @Suppress("NAME_SHADOWING") val rows = dev.nitrate.tv.ui.partners.spoilerSafeRows(if (togetherOn) rows else rows.filter { it.key !in dev.nitrate.core.partners.TogetherRow.ROW_KEYS })
         // Steady starts its rows as wide cards; a look picked for a row is kept.
         .let { shown -> LocalDisplayPrefs.current.let { p -> remember(shown, p.tvArrangement) { dev.nitrate.core.pages.Steady.rows(p, shown) } } }
@@ -197,6 +204,18 @@ fun RowsPage(
     LaunchedEffect(rows) {
         val before = shownRows
         shownRows = rows
+        // Along the groups' names: focus stays there, and the page (its picture and words) goes to the group's first card.
+        if (onGroupNames) {
+            val at = rows.indexOfFirst { named(it.key) }
+            val first = rows.getOrNull(at)?.items?.firstOrNull() ?: return@LaunchedEffect
+            if (rows[at].items.none { it.cardId == focused?.cardId }) {
+                focused = first
+                lastCard = at to first.cardId
+                rowLast[rows[at].key] = first.cardId
+                showcaseIndex[rows[at].key] = 0
+            }
+            return@LaunchedEffect
+        }
         val card = lastCard ?: return@LaunchedEffect
         val (index, id) = FocusKeep.replacement(before, rows, card.first, card.second) ?: return@LaunchedEffect
         // Give the lost focus a moment to land (or not) before deciding it was the page's.
@@ -223,6 +242,13 @@ fun RowsPage(
         repeat(40) {
             kotlinx.coroutines.delay(50)
             if (sectionHost?.armed == true) return@LaunchedEffect
+            // Its card isn't there any more (its group's, and the row has moved on to another): into its row instead.
+            val row = rows.getOrNull(cameBackTo.first)
+            if (named(row?.key) && row!!.items.none { it.cardId == cameBackTo.second }) {
+                runCatching { rowEntry[row.key]?.requestFocus() }
+                if (pageFocused) return@LaunchedEffect
+                return@repeat
+            }
             runCatching { returnRequester.requestFocus() }
             kotlinx.coroutines.delay(30)
             if (focused?.cardId == cameBackTo.second) return@LaunchedEffect
@@ -324,6 +350,14 @@ fun RowsPage(
                 if (e.nativeKeyEvent.repeatCount == 1 && focusedRowIndex > 0) toRow(0)
                 return@onPreviewKeyEvent true
             }
+            // The groups' names stand between their row's cards and the row above: ▲ from the cards goes to them
+            // (a column's cards are moved along first), and they take their own ▼.
+            val down = !oneAtATime || rowsAcross
+            if (named(rows[focusedRowIndex].key)) {
+                if (onGroupNames && e.key == Key.DirectionDown) return@onPreviewKeyEvent false
+                if (!onGroupNames && down && e.key == Key.DirectionUp && runCatching { groupNames.requestFocus() }.getOrDefault(false)) return@onPreviewKeyEvent true
+                if (onGroupNames && oneAtATime && !rowsAcross && e.key == Key.DirectionUp) return@onPreviewKeyEvent toRow(focusedRowIndex - 1)
+            }
             // One at a time with rows across the screen (rows down a side move along their column first).
             if (!oneAtATime || !rowsAcross) return@onPreviewKeyEvent false
             when (e.key) {
@@ -420,7 +454,7 @@ fun RowsPage(
                 val summaryRow = rows.getOrNull(focusedRowIndex) ?: rows.firstOrNull()
                 val summarySize = summaryRow?.let { (overrides[it.key] ?: it.defaultDisplay).normalized().captionSize } ?: LocalDisplayPrefs.current.tvCaptionSize
                 FocusedSummary(
-                    focused, summaryRow?.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, summarySize, focused?.let { dev.nitrate.tv.ui.components.captionLogo(repository, it, size = summarySize) },
+                    focused, summaryRow?.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, named(summaryRow?.key), summarySize, focused?.let { dev.nitrate.tv.ui.components.captionLogo(repository, it, size = summarySize) },
                     Modifier.padding(start = RowPadding, top = 20.dp, end = RowPadding, bottom = 14.dp).height(148.dp),
                 )
             }
@@ -546,16 +580,24 @@ fun RowsPage(
                         }
                         val prefs = LocalDisplayPrefs.current
                         val fx = dev.nitrate.tv.ui.effects.rememberCardFx(display, prefs.effects, prefs.easyMode)
-                        val rowActions = remember(actions, rowIndex, moreOnFocus) {
-                            RowActions(onFocus = { item -> lastCard = rowIndex to item.cardId; rowLast[row.key] = item.cardId; moreOnFocus(item); actions.onFocus(item) }, onOpen = actions.onOpen, onPlay = actions.onPlay, onEditRow = actions.onEditRow)
+                        val rowActions = remember(actions, rowIndex, moreOnFocus, groupShown?.id) {
+                            RowActions(onFocus = { item ->
+                                // The group whose card is in use stays the one shown.
+                                if (named(row.key)) groupShown?.let { g -> groupChoice?.choose(g.id) }
+                                lastCard = rowIndex to item.cardId; rowLast[row.key] = item.cardId; moreOnFocus(item); actions.onFocus(item) }, onOpen = actions.onOpen, onPlay = actions.onPlay, onEditRow = actions.onEditRow)
                         }
                         val actions = fx?.wrap(rowActions) ?: rowActions
+                        // With the groups' names above it, the row is entered at a card: the one left in it, else its first.
+                        val entryCard = if (!named(row.key)) null else
+                            if (display.cardsHidden) row.items.getOrNull((showcaseIndex[row.key] ?: 0).coerceIn(0, row.items.lastIndex.coerceAtLeast(0)))?.cardId
+                            else (rowLast[row.key]?.takeIf { id -> row.items.any { it.cardId == id } } ?: row.items.firstOrNull()?.cardId)
+                        val entryRequester = if (lastCard?.first == rowIndex) returnRequester else rowReturn
                         androidx.compose.runtime.CompositionLocalProvider(
                             dev.nitrate.tv.ui.effects.LocalCardFx provides fx,
                             dev.nitrate.tv.ui.components.LocalInProgressLabels provides dev.nitrate.core.rows.ContinueAndNext.marks(row, LocalDisplayPrefs.current),
                             // The card left in this row takes a requester: the page's own (for the menu) when it
                             // was the last card anywhere, else the row's (for coming back into the row).
-                            LocalReturnTarget provides (lastCard?.takeIf { it.first == rowIndex }?.let { ReturnTarget(it.second, returnRequester) }
+                            LocalReturnTarget provides (entryCard?.let { ReturnTarget(it, entryRequester) } ?: lastCard?.takeIf { it.first == rowIndex }?.let { ReturnTarget(it.second, returnRequester) }
                                 ?: rowLast[row.key]?.let { ReturnTarget(it, rowReturn) }),
                         ) {
                         // Left/Right stay in the row: past its end nothing happens (it used to jump to
@@ -571,7 +613,8 @@ fun RowsPage(
                                 enter = {
                                     val requester = if (lastCard?.first == rowIndex) returnRequester else rowReturn
                                     val left = rowLast[row.key]
-                                    if (left != null && row.items.any { it.cardId == left }) requester
+                                    if (entryCard != null) entryRequester
+                                    else if (left != null && row.items.any { it.cardId == left }) requester
                                     else androidx.compose.ui.focus.FocusRequester.Default
                                 }
                                 exit = { d ->
@@ -587,6 +630,25 @@ fun RowsPage(
                             }
                             .focusGroup()) {
                         val hidden = activeShowcase != null && activeShowcase != row.key
+                        val shownItem = (if (display.cardsHidden) row.items.getOrNull((showcaseIndex[row.key] ?: 0).coerceIn(0, row.items.lastIndex.coerceAtLeast(0))) else null)
+                            ?: focused?.takeIf { f -> row.items.any { it.cardId == f.cardId } } ?: row.items.firstOrNull()
+                        // The groups' names and who is in the one shown, above whichever cards the row's look draws.
+                        val names: (@Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit)? = groupShown?.takeIf { named(row.key) }?.let { g ->
+                            { m, edge ->
+                                dev.nitrate.tv.ui.partners.GroupNames(
+                                    groupTabs, g, shownItem, groupNames, edge = edge, modifier = m,
+                                    onChoose = { groupChoice?.choose(it.id) }, onFocused = { onGroupNames = it },
+                                    toCards = {
+                                        rowScope.launch {
+                                            repeat(20) {
+                                                if (runCatching { entryRequester.requestFocus() }.getOrDefault(false)) return@launch
+                                                kotlinx.coroutines.delay(16)
+                                            }
+                                        }
+                                    },
+                                )
+                            }
+                        }
                         if (display.cardsHidden) {
                             val active = activeShowcase == row.key
                             // One at a time every such row is always a screen of its own, never a banner: rows next to the
@@ -609,12 +671,13 @@ fun RowsPage(
                                 },
                                 expanded = expanded,
                                 onArtwork = { cardlessArt[row.key] = it },
+                                names = names,
                                 modifier = Modifier.alpha(if (hidden) 0f else 1f)
                                     // The screen's height (not the list's: one at a time it has a screen's room above its rows).
                                     .then(if (expanded || oneAtATime) Modifier.height(with(density) { viewport.toDp() }) else Modifier),
                             )
                         } else {
-                            val cards: @Composable () -> Unit = {
+                            val styled: @Composable () -> Unit = {
                                 when (display.style) {
                                     // The page's own summary names the focused title: no second caption.
                                     RowStyle.FILM_STRIP -> FilmStripRow(row, repository, actions, display.size, caption = false)
@@ -623,6 +686,14 @@ fun RowsPage(
                                     else -> CardRow(row, display, repository, actions)
                                 }
                             }
+                            // Another group's cards start from their first, whatever the last group's row had got to.
+                            val cards: @Composable () -> Unit = if (names == null) styled else ({
+                                Column {
+                                    if (LocalRowTitle.current) Text(rowTitle, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = RowPadding, bottom = 4.dp))
+                                    names(Modifier, RowPadding)
+                                    CompositionLocalProvider(LocalRowHeaded provides true) { androidx.compose.runtime.key(groupShown?.id) { styled() } }
+                                }
+                            })
                             if (oneAtATime) {
                                 // The screensaver's way: the title's caption (the row and place as its label) in
                                 // its corner, the row along the top or bottom or down a side; the row fills the
@@ -634,7 +705,6 @@ fun RowsPage(
                                 val capSize = display.captionSize ?: p.tvCaptionSize
                                 val clockRoom = dev.nitrate.tv.ui.components.LocalClockRoom.current
                                 val compact = capSize != dev.nitrate.core.pages.CaptionSize.NORMAL
-                                val shownItem = focused?.takeIf { f -> row.items.any { it.cardId == f.cardId } } ?: row.items.firstOrNull()
                                 val number = shownItem?.let { f -> row.items.indexOfFirst { it.cardId == f.cardId } + 1 } ?: 0
                                 val captionPad = Modifier.padding(start = if (capEnd) 0.dp else RowPadding, end = if (capEnd) RowPadding else 0.dp, top = if (capTop) 12.dp + (if (capEnd && clockRoom > 0.dp) 56.dp else 0.dp) else 0.dp, bottom = if (capTop) 0.dp else 10.dp)
                                 val caption: @Composable (Modifier) -> Unit = { m ->
@@ -642,7 +712,7 @@ fun RowsPage(
                                         shownItem, label = dev.nitrate.tv.ui.components.rowCaptionLabel(row.title.text(), number, row.items.size), end = capEnd,
                                         logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, shownItem, size = capSize),
                                         size = capSize, compact = compact, modifier = m.then(captionPad).width(dev.nitrate.tv.ui.components.captionWidth(compact)),
-                                        inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS,
+                                        inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, peopleNamed = names != null,
                                     )
                                 }
                                 val partial = p.tvRowExtent == dev.nitrate.core.pages.RowExtent.PARTIAL
@@ -653,7 +723,7 @@ fun RowsPage(
                                         if (shownItem != null) dev.nitrate.tv.ui.components.ArtCaption(
                                             shownItem, label = dev.nitrate.tv.ui.components.rowCaptionLabel(row.title.text(), number, row.items.size), end = steadyEnd,
                                             logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, shownItem, size = capSize), size = capSize, compact = compact, steady = true,
-                                            inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS,
+                                            inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, peopleNamed = names != null,
                                         )
                                     },
                                 ) { CompositionLocalProvider(LocalRowTitle provides false) { cards() } }
@@ -678,7 +748,15 @@ fun RowsPage(
                                         } else {
                                             val rowEnd = place == dev.nitrate.core.pages.RowPlace.RIGHT
                                             val sidePad = Modifier.padding(start = if (rowEnd) 0.dp else RowPadding - 16.dp, end = if (rowEnd) RowPadding - 16.dp else 0.dp)
-                                            val column: @Composable (Modifier) -> Unit = { m -> ColumnCards(row, display, repository, actions, m.width(ColumnWidth), onPastEnd = { by -> toRow(rowIndex + by) }) }
+                                            val column: @Composable (Modifier) -> Unit = { m ->
+                                                if (names == null) ColumnCards(row, display, repository, actions, m.width(ColumnWidth), onPastEnd = { by -> toRow(rowIndex + by) })
+                                                else Column(m.width(ColumnWidth)) {
+                                                    names(Modifier.padding(top = 16.dp), 8.dp)
+                                                    androidx.compose.runtime.key(groupShown?.id) {
+                                                        ColumnCards(row, display, repository, actions, Modifier.weight(1f), onPastEnd = { by -> if (by < 0) runCatching { groupNames.requestFocus() }.getOrDefault(false) else toRow(rowIndex + by) })
+                                                    }
+                                                }
+                                            }
                                             if (capEnd == rowEnd) {
                                                 // On the same side: the caption heads (or ends) the column, which takes the rest.
                                                 Column(Modifier.align(if (rowEnd) Alignment.TopEnd else Alignment.TopStart).fillMaxHeight(),
@@ -721,7 +799,7 @@ fun RowsPage(
 }
 
 @Composable
-private fun FocusedSummary(item: MediaItem?, inTogetherRow: Boolean, size: dev.nitrate.core.pages.CaptionSize, logoUrl: String?, modifier: Modifier) {
+private fun FocusedSummary(item: MediaItem?, inTogetherRow: Boolean, peopleNamed: Boolean, size: dev.nitrate.core.pages.CaptionSize, logoUrl: String?, modifier: Modifier) {
     val boxed = LocalDisplayPrefs.current.tvCaptionBox && item != null
     Column(modifier.fillMaxWidth(0.55f), verticalArrangement = Arrangement.Bottom) {
       Column(if (boxed) Modifier.background(dev.nitrate.tv.ui.components.CaptionBoxColor, androidx.tv.material3.MaterialTheme.shapes.large).padding(horizontal = 18.dp, vertical = 10.dp) else Modifier) {
@@ -737,7 +815,7 @@ private fun FocusedSummary(item: MediaItem?, inTogetherRow: Boolean, size: dev.n
         else Text(item.displayTitle, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         item.episodeLabel?.let { Text(it, style = MaterialTheme.typography.titleMedium, maxLines = 1) }
         ItemMetaLine(item)
-        dev.nitrate.tv.ui.components.groupStanding(item, inTogetherRow)?.let { st ->
+        dev.nitrate.tv.ui.components.groupStanding(item, inTogetherRow, people = !peopleNamed)?.let { st ->
             // The user's word in bold, then each partner's ("Behind · Kevin 2 ahead · Kim 1 behind").
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {

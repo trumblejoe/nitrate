@@ -226,6 +226,8 @@ fun spoilerSafe(item: MediaItem): MediaItem = spoilerSafe(listOf(item)).first()
 fun spoilerSafeRows(rows: List<dev.nitrate.core.rows.MediaRow>): List<dev.nitrate.core.rows.MediaRow> {
     // A group watching now comes first in Watching together.
     @Suppress("NAME_SHADOWING") val rows = rows.map { dev.nitrate.core.partners.TogetherRow.liveFirst(it, LocalPartnersInfo.current) }
+        // Several groups: the row has one group's cards at a time, its names above them.
+        .let { r -> val tabs = togetherTabs(r); val chosen = LocalTogetherCards.current?.choice?.id; r.map { dev.nitrate.core.partners.TogetherTabs.only(it, tabs, chosen) } }
     val all = spoilerSafe(rows.flatMap { it.items })
     return androidx.compose.runtime.remember(rows, all) {
         var at = 0
@@ -627,7 +629,15 @@ class TogetherCards(
     val hold: (MediaItem) -> Unit,
     /** Whether a card is about watching together (an invite, a shared title): only those answer here. */
     val shares: (MediaItem) -> Boolean = { true },
+    /** Which of its groups the row shows. */
+    val choice: dev.nitrate.showviews.GroupChoice,
 )
+
+/** The groups the Watching together row among [rows] is of, by name; empty with nothing to choose between ([dev.nitrate.core.partners.TogetherTabs]). */
+@Composable
+fun togetherTabs(rows: List<dev.nitrate.core.rows.MediaRow>): List<dev.nitrate.core.partners.TogetherTab> =
+    if (LocalTogetherCards.current == null) emptyList()
+    else dev.nitrate.showviews.rememberTogetherTabs(rows, LocalPartnersInfo.current, LocalGroupStandings.current)
 
 val LocalTogetherCards = staticCompositionLocalOf<TogetherCards?> { null }
 
@@ -640,7 +650,8 @@ fun TogetherHost(actions: AppActions, enabled: Boolean, content: @Composable () 
     var starting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val currentActions by androidx.compose.runtime.rememberUpdatedState(actions)
-    val cards = remember(enabled) {
+    val choice = dev.nitrate.showviews.rememberGroupChoice()
+    val cards = remember(enabled, choice) {
         if (!enabled) null else TogetherCards(
             select = { item ->
                 when {
@@ -661,6 +672,7 @@ fun TogetherHost(actions: AppActions, enabled: Boolean, content: @Composable () 
             },
             hold = { holding = it },
             shares = { item -> dev.nitrate.core.partners.TogetherRow.isShared(item, container.partners.value, container.groupStandings.value) },
+            choice = choice,
         )
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalTogetherCards provides cards) { content() }

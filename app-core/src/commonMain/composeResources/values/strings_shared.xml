@@ -108,6 +108,15 @@
     <string name="partners_says_ahead">%1$s %2$d ahead</string>
     <string name="partners_says_behind">%1$s %2$d behind</string>
     <string name="partners_says_level">%1$s level</string>
+    <!-- Beside a person's name: how far past or behind the user they are in the title. -->
+    <string name="partners_place_ahead">%1$d ahead</string>
+    <string name="partners_place_behind">%1$d behind</string>
+    <!-- Under a group's name in Home's row: the one thing to know about it now. -->
+    <string name="partners_tab_invited">Invited you</string>
+    <string name="partners_tab_invited_by">%1$s invited you</string>
+    <string name="partners_tab_left">%1$s left</string>
+    <string name="partners_tab_next">Up next</string>
+    <string name="partners_tab_waiting">Waiting</string>
     <string name="partners_says_more">and %1$d more</string>
     <string name="partners_long_ahead_on">%1$s is on %2$s, %3$s ahead of you</string>
     <string name="partners_long_ahead_not_started">%1$s has not started, %2$s ahead of you</string>
@@ -3599,7 +3608,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="approw_continue_listening_what">Audiobooks you are part way through</string>
     <string name="approw_continue_reading">Continue Reading</string>
     <string name="approw_continue_reading_what">Partly read comics and books, and the next issue of series you are reading</string>
-    <string name="approw_watching_together">Continue Watching and Next Up with your groups</string>
+    <string name="approw_watching_together">With your groups</string>
     <string name="approw_watching_together_what">Shows you watch with someone, and invites</string>
     <string name="approw_latest_in">Latest in %1$s</string>
     <string name="approw_in_library">%1$s · %2$s</string>
@@ -3623,7 +3632,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="row_continue_and_next">Continue Watching and Next Up</string>
     <string name="row_in_progress_label">In progress</string>
     <!-- Row titles: what is watched with groups (home/up_next_together) -->
-    <string name="row_watching_together">Continue Watching and Next Up with your groups</string>
+    <string name="row_watching_together">With your groups</string>
     <!-- Row titles: the job loading every library's latest row -->
     <string name="row_latest_job">Latest in each library</string>
     <string name="row_decade">%1$ds</string>
@@ -4863,6 +4872,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_partner_choose_three_titles_most">Choose three titles at most.</string>
     <string name="srv_partner_choose_what_mark">Choose what to mark.</string>
     <string name="srv_partner_choose_what_watched">Choose what you watched.</string>
+    <string name="srv_partner_name_too_long">Choose a name of 40 characters or fewer.</string>
     <string name="srv_partner_choose_who_watch_type_their">Choose who to watch with, or type their user name.</string>
     <string name="srv_partner_enter_first_name">Enter your first name.</string>
     <string name="srv_partner_group_must_keep_least_one">A group must keep at least one title; leave the group instead.</string>

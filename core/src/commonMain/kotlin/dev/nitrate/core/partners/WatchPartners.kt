@@ -112,6 +112,8 @@ data class WatchGroup(
     val groupTitles: List<GroupTitle> = emptyList(),
     /** On a whole group ([PartnersInfo.whole]) whose titles each have a session of their own: all of them, the soonest ([party]) first. */
     val titleParties: List<WatchParty> = emptyList(),
+    /** What its members call it ("Sunday Night Movies"; Companion feature `groupnames`: any of them may change it); empty: it goes by their names. */
+    val name: String = "",
 ) {
     /**
      * A whole group once for each of its sessions: itself, named by the title the next one plays; or, where
@@ -142,6 +144,9 @@ data class WatchGroup(
 
     /** "Sam", "Frank, Tommy and Jane"; "Sam (broadcast schedule)" where they watch the title at their own pace too. */
     val label: Words get() = WatchPartners.names(others.map { it.name }).let { if (besideOwnPace) words("partners_on_broadcast", it) else it }
+
+    /** What the group is called: its [name], else its people ([label]). */
+    val called: Words get() = if (name.isBlank()) label else WithChip.nameOf(this)
 
     /** How its title here is paced ("Every Thursday, 7pm", "Broadcast schedule"): the schedule's words without what goes only for the group's other titles. */
     val paceLine: Words get() {
@@ -544,6 +549,8 @@ data class IncomingRequest(
     val schedule: GroupSchedule? = null,
     /** What the group watches ([seriesId] is the first). */
     val titles: List<GroupTitle> = listOf(GroupTitle(seriesId, seriesName)),
+    /** What the group is called ([WatchGroup.name]); empty: nobody has named it. */
+    val groupName: String = "",
 ) {
     /** "Severance and The Bear". */
     val titleNames: Words get() = WatchPartners.names(titles.map { it.name })
@@ -730,6 +737,12 @@ object WatchPartners {
     /** The Companion feature. */
     const val FEATURE = "partners"
 
+    /** Groups can be named, by any member (`renameGroup`, [WatchGroup.name]). */
+    const val NAMES_FEATURE = "groupnames"
+
+    /** The longest name a group can have, as the server keeps it. */
+    const val NAME_LENGTH = 40
+
     /** Groups' own resume points (`setGroupResume`, `WatchGroup.resume`). */
     const val RESUME_FEATURE = "groupresume"
 
@@ -856,6 +869,27 @@ object WatchPartners {
             }
         }.joined(words("words_semicolon"))
         return Standing(listOf(myWord, partners).joined(), long, word = myWord, partners = partners)
+    }
+
+    /**
+     * How far each of group [groupId]'s [people] is through [item]'s title beside the user, by user id: "2 ahead",
+     * "Level" ("Watched", "Not yet" for a film on its own). Nobody whose place isn't known.
+     */
+    fun places(item: MediaItem, groupId: String, people: List<UserRef>, standings: Map<String, KeepUp>): Map<String, Words> {
+        val k = TogetherRow.titleOf(item, standings, groupId)?.let { standings[it] } ?: return emptyMap()
+        val at = k.orderIn(groupId).withIndex().associate { it.value to it.index + 1 }
+        fun reach(watched: Set<String>) = watched.maxOfOrNull { at[it] ?: 0 } ?: 0
+        val mine = reach(k.mineIn(groupId))
+        return people.mapNotNull { who ->
+            val p = k.progress.firstOrNull { it.groupId == groupId && it.userId == who.id } ?: return@mapNotNull null
+            val by = reach(p.watched) - mine
+            who.id to when {
+                k.single -> if (k.order.first() in p.watched) words("partners_standing_seen") else words("partners_standing_not_yet")
+                by > 0 -> words("partners_place_ahead", by)
+                by < 0 -> words("partners_place_behind", -by)
+                else -> words("partners_standing_level")
+            }
+        }.toMap()
     }
 
     /**
