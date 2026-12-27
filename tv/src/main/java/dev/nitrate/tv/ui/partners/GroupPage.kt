@@ -46,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -165,12 +166,12 @@ fun GroupScreen(
                                 Column(Modifier.width(96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Card(
                                         onClick = { if (of.id == group.id) onOpenTitle(t.id, of.id) else shownTitle = of.id },
-                                        modifier = Modifier.width(96.dp).height(144.dp).semantics { contentDescription = name },
+                                        modifier = Modifier.width(96.dp).height(144.dp).semantics { contentDescription = name; if (state.each.size > 1) selected = of.id == group.id },
                                         shape = CardDefaults.shape(MaterialTheme.shapes.medium),
                                         border = themedCardFrame(),
                                     ) { GroupCover(state.covers[t.id]?.let { container.server.imageUrl(it, ImageKind.PRIMARY, 360) }, t.name) }
                                     // One title both ways has the same poster twice: said under them (the poster itself is read out by it).
-                                    if (state.each.size > 1) TitleCaption(name)
+                                    if (state.each.size > 1) TitleCaption(name, shown = of.id == group.id)
                                 }
                             }
                         }
@@ -248,6 +249,7 @@ private fun Hero(
         group.pending?.let { p -> Text(stringResource(R.string.watch_partners_asks, p.fromName, p.proposed.label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         // Someone in the group can't open one of its titles here (library access, parental rating).
         (state.whole ?: group).titles.distinctBy { it.id }.mapNotNull { it.reachNote }.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
+        state.problem?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
         // Everything to do, together, wrapping where a long name needs the room.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val next = state.next
@@ -256,14 +258,15 @@ private fun Hero(
                 Button(onClick = { onPlay(next.copy(watchGroupId = group.id)) }, modifier = Modifier.focusRequester(first)) {
                     Text(stringResource(R.string.group_page_play, TogetherRow.shortLabel(next)))
                 }
-            } else if (!state.loading) {
+            } else if (!state.loading && state.problem == null) {
                 Text(stringResource(R.string.group_page_all_watched), modifier = Modifier.align(Alignment.CenterVertically), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (group.party != null) OutlinedButton(onClick = { container.parties.open(group) }) { Text(stringResource(R.string.watch_partners_group_watch_session)) }
-            if (titleId != null) OutlinedButton(onClick = { onOpenTitle(titleId, group.id) }, modifier = if (next == null) Modifier.focusRequester(first) else Modifier) {
+            val opens = titleId != null && state.problem == null
+            if (titleId != null && opens) OutlinedButton(onClick = { onOpenTitle(titleId, group.id) }, modifier = if (next == null) Modifier.focusRequester(first) else Modifier) {
                 Text(stringResource(R.string.group_page_open_title))
             }
-            OutlinedButton(onClick = onSchedule) { Text(stringResource(R.string.watch_partners_schedule)) }
+            OutlinedButton(onClick = onSchedule, modifier = if (next == null && !opens) Modifier.focusRequester(first) else Modifier) { Text(stringResource(R.string.watch_partners_schedule)) }
             OutlinedButton(onClick = onOptions) { Text(stringResource(R.string.group_page_options)) }
         }
     }
@@ -350,14 +353,18 @@ private fun ConversationPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.group_page_conversation), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.group_page_conversation), style = MaterialTheme.typography.titleMedium)
+                // Each of the group's titles has a conversation of its own: which one this is.
+                if (state.each.size > 1) state.group?.let { Text(stringResource(R.string.group_page_conversation_about, groupTitleName(it)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            }
             val new = shown?.newCount ?: 0
             if (new > 0) Text(
                 stringResource(R.string.group_page_new, new), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.background(MaterialTheme.colorScheme.primary, dev.nitrate.tv.ui.theme.pillShape()).padding(horizontal = 8.dp, vertical = 3.dp),
             )
         }
-        if (empty) Text(stringResource(R.string.group_page_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (empty) Text(stringResource(if (state.conversation == null) R.string.watch_partners_loading else R.string.group_page_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant)
         else {
             // The newest always whole: what there's no room for goes from the top.
             val lines = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -603,8 +610,9 @@ fun WatchGroupsScreen(container: AppContainer, onOpenGroup: (groupId: String) ->
 }
 
 @Composable
-private fun TitleCaption(name: String) = Text(
-    name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+private fun TitleCaption(name: String, shown: Boolean) = Text(
+    name, style = MaterialTheme.typography.bodySmall, color = if (shown) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+    fontWeight = if (shown) FontWeight.Bold else null, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
     modifier = Modifier.clearAndSetSemantics {},
 )
 

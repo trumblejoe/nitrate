@@ -27,6 +27,8 @@ class TitleFactsTest {
     }
 
     @Test fun aRowCanLeaveRatingsOutAndNoClockMeansNoEndTime() {
+        // A playlist the server gives no length: no "0m", and no time it would end.
+        assertEquals(emptyList<String>(), DisplayPrefs().facts(MediaItem("p", "List", ItemKind.PLAYLIST, runtimeMs = 0), endsAt = endsAt).map { it.english() })
         assertEquals(listOf("2023", "PG-13", "1h 56m", "Ends at +100m"), DisplayPrefs().facts(film, ratings = false, endsAt = endsAt).map { it.english() })
         assertEquals(listOf("2023", "PG-13", "1h 56m", "★ 7.8", "91% critics"), DisplayPrefs().facts(film).map { it.english() })
     }

@@ -253,6 +253,7 @@
     <string name="group_page_watch_group">Watch group · %1$s</string>
     <string name="group_page_open_title">Open the title</string>
     <string name="group_page_conversation">Conversation</string>
+    <string name="group_page_conversation_about">About %1$s</string>
     <string name="group_page_new">%1$d new</string>
     <string name="group_page_no_messages">No messages yet.</string>
     <string name="group_page_write">Write a message</string>

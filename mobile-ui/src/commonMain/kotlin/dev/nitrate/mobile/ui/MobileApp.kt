@@ -964,6 +964,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             MovieNightAskPrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)
             // Schedule changes someone in a group asked for (Yes/No), and how they went; waits while the player is open.
             ScheduleChangePrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)
+            // Someone's invite into a watch group, as it arrives or as the app opens; waits while the player is open.
+            PartnerInvitePrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)
             // "Also count it for Suzy, where it's next too?": once the player has closed.
             CountingPrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)
             // A TV's Checkup asking for a phone: Check with your phone, that TV chosen (not over the page itself or a player).

@@ -464,7 +464,7 @@ enum class AccentMode(val label: Words, val argb: Long?) {
 fun DisplayPrefs.facts(item: MediaItem, ratings: Boolean = true, endsAt: ((remainingMs: Long) -> String)? = null): List<Words> = buildList {
     yearOf(item)?.let { add(Words.plain(it)) }
     if (officialRating) item.officialRating?.let { add(Words.plain(it)) }
-    val length = item.runtimeMs?.takeIf { item.kind != ItemKind.SERIES }
+    val length = item.runtimeMs?.takeIf { it > 0 && item.kind != ItemKind.SERIES }
     if (runtime) length?.let { add(formatRuntime(it)) }
     if (endTime && endsAt != null) length?.let { add(words("dp_ends_at", endsAt((it - item.user.positionMs).coerceAtLeast(0)))) }
     if (ratings) ratingsOf(item).forEach { add(it) }

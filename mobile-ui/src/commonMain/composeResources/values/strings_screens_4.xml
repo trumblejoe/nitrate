@@ -773,6 +773,7 @@
     <string name="group_page_add_titles">Add titles</string>
     <string name="group_page_leave">Leave the group</string>
     <string name="group_page_conversation">Conversation</string>
+    <string name="group_page_conversation_about">About %1$s</string>
     <string name="group_page_new">%1$d new</string>
     <string name="group_page_no_messages">No messages yet.</string>
     <string name="group_page_open_conversation">Open the whole conversation</string>

@@ -1899,7 +1899,7 @@ class JellyfinClient(
         var directPlay = !forceTranscode && !repackage && settings.allowDirectPlay
         val directStream = !forceTranscode && settings.allowDirectStream
         val caps = deviceCaps ?: capabilities()
-        suspend fun ask(subtitle: Int?) = post<PlaybackInfoRequestDto>(
+        suspend fun ask(subtitle: Int?) = try { post<PlaybackInfoRequestDto>(
             "Items", itemId, "PlaybackInfo",
             body = PlaybackInfoRequestDto(
                 deviceProfile = JellyfinDeviceProfile.create(caps, settings, convert),
@@ -1915,7 +1915,10 @@ class JellyfinClient(
                 allowAudioStreamCopy = directStream,
                 autoOpenLiveStream = true,
             ),
-        ).decode<PlaybackInfoResponseDto>()
+        ).decode<PlaybackInfoResponseDto>() } catch (e: ClientRequestException) {
+            // Said in words by the player, not as the server's 404.
+            throw if (e.response.status == HttpStatusCode.NotFound) dev.nitrate.core.ItemUnavailable(itemId) else e
+        }
         var info = ask(subtitleIndex)
         info.errorCode?.let { error("The server cannot play this item: $it") }
         // A format to convert for this play (a decoder that failed, "Convert this time") is in the

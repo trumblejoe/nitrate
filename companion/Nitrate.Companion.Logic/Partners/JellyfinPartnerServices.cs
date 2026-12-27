@@ -45,15 +45,13 @@ public class JellyfinWatchState : IWatchState
     private readonly ILibraryManager _library;
     private readonly IUserManager _users;
     private readonly IUserDataManager _userData;
-    private readonly MediaBrowser.Controller.Playlists.IPlaylistManager? _playlists;
 
     /// <summary>Initializes a new instance of the <see cref="JellyfinWatchState"/> class.</summary>
-    public JellyfinWatchState(ILibraryManager library, IUserManager users, IUserDataManager userData, MediaBrowser.Controller.Playlists.IPlaylistManager? playlists = null)
+    public JellyfinWatchState(ILibraryManager library, IUserManager users, IUserDataManager userData)
     {
         _library = library;
         _users = users;
         _userData = userData;
-        _playlists = playlists;
     }
 
     /// <inheritdoc />
@@ -92,21 +90,32 @@ public class JellyfinWatchState : IWatchState
         return theirs >= parts ? null : theirs;
     }
 
-    /// <inheritdoc />
-    public void ShareWith(Guid titleId, Guid userId) =>
-        _playlists?.AddUserToShares(new MediaBrowser.Model.Playlists.PlaylistUserUpdateRequest { Id = titleId, UserId = userId, CanEdit = false })
-            .GetAwaiter().GetResult();
+    /// <summary>
+    /// Adds the share to the playlist itself: Jellyfin's own <c>IPlaylistManager.AddUserToShares</c>
+    /// looks the playlist up as the person being added, who can't see it yet, and fails for everyone
+    /// it's needed for (12.4).
+    /// </summary>
+    public void ShareWith(Guid titleId, Guid userId)
+    {
+        if (_library.GetItemById(titleId) is MediaBrowser.Controller.Playlists.Playlist p && !p.Shares.Any(s => s.UserId == userId))
+        {
+            SetShares(p, p.Shares.Append(new MediaBrowser.Model.Entities.PlaylistUserPermissions(userId, false)));
+        }
+    }
 
     /// <inheritdoc />
     public void Unshare(Guid titleId, Guid userId)
     {
-        if (_playlists is null || _library.GetItemById(titleId) is not MediaBrowser.Controller.Playlists.Playlist p
-            || p.Shares.FirstOrDefault(s => s.UserId == userId) is not { } share)
+        if (_library.GetItemById(titleId) is MediaBrowser.Controller.Playlists.Playlist p && p.Shares.Any(s => s.UserId == userId))
         {
-            return;
+            SetShares(p, p.Shares.Where(s => s.UserId != userId));
         }
+    }
 
-        _playlists.RemoveUserFromShares(titleId, userId, share).GetAwaiter().GetResult();
+    private static void SetShares(MediaBrowser.Controller.Playlists.Playlist playlist, IEnumerable<MediaBrowser.Model.Entities.PlaylistUserPermissions> shares)
+    {
+        playlist.Shares = shares.ToList();
+        playlist.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, CancellationToken.None).GetAwaiter().GetResult();
     }
 
     /// <inheritdoc />

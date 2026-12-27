@@ -402,14 +402,22 @@ object TogetherRow {
     /** A group's page: "New episode · Thursday 7:00 PM" for its next part ([item], as its card plays it); null with nothing scheduled. */
     fun releaseLine(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Words? = release(item, info, standings)?.label
 
-    /** A group's page: "Live now", else its next live session ("Watch live · Tonight 8:15 PM · S1:E4"); null with none, or tonight's over. */
+    /**
+     * A group's page: "Live now", else its next live session ("Watch live · Tonight 8:15 PM · S1:E4"); null with none, or tonight's over.
+     * A group has one session for all its titles: on the page of a title it doesn't play, the line names the one it does
+     * ("Watch live · Tonight 8:15 PM · S1:E4 · from The Bear").
+     */
     fun sessionLine(group: WatchGroup, info: PartnersInfo?, nowMs: Long): Words? {
         info?.live?.firstOrNull { it.live && it.channelId == null && GroupIds.same(it.runId, group.id) }?.let { s ->
-            return listOfNotNull(if (s.startsTogether) words("partners_live_starting") else words("partners_live_now"), s.partLabel?.takeIf { it.isNotBlank() }?.let(Words::plain)).joined()
+            return listOfNotNull(if (s.startsTogether) words("partners_live_starting") else words("partners_live_now"), s.partLabel?.takeIf { it.isNotBlank() }?.let(Words::plain), fromOther(group, info, s.runId)).joined()
         }
         val p = group.party ?: return null
-        return if (p.started && nowMs >= p.startsAtMs) null else p.line(nowMs)
+        return if (p.started && nowMs >= p.startsAtMs) null else listOfNotNull(p.line(nowMs), fromOther(group, info, p.runId).takeIf { p.partLabel != null && !p.skipped }).joined()
     }
+
+    /** "from The Bear" where a session of [group]'s people plays another of their titles ([runId]) than the one shown; else null. */
+    private fun fromOther(group: WatchGroup, info: PartnersInfo?, runId: String?): Words? =
+        runId?.takeIf { it != group.id }?.let { id -> info?.groups?.firstOrNull { it.id == id } }?.titles?.firstOrNull()?.let { words("partners_session_from", it.name) }
 
     /**
      * A group's card while its Group Watch Session is going on: "Live now" ("Starting" while it can still
@@ -471,8 +479,14 @@ object TogetherRow {
             words("partners_start_short"), words("partners_start_long"), word = words("partners_start_word"), partners = words("partners_start_partners"),
         )
         inviteFor(item, info)?.let { r ->
-            val long = r.schedule?.takeIf { it.active }?.let { words("partners_invited_long_schedule", r.fromName, it.label) } ?: words("partners_invited_long", r.fromName)
-            return Standing(words("partners_invited_short", r.fromName), long, word = words("partners_invited_word"), partners = words("partners_invited_by", r.fromName))
+            val asked = r.schedule?.takeIf { it.active }?.let { words("partners_invited_long_schedule", r.fromName, it.label) } ?: words("partners_invited_long", r.fromName)
+            // Several titles are one invite and one card: it says how many, and which.
+            val several = r.titles.size.takeIf { it > 1 }?.let { WatchPartners.count(it, "title") }
+            val long = if (several == null) asked else listOf(words("partners_invited_long_several", r.fromName, r.titleNames), r.schedule?.takeIf { it.active }?.let { words("partners_invited_schedule", it.label) }).filterNotNull().joined(words("words_space"))
+            return Standing(
+                listOfNotNull(words("partners_invited_short", r.fromName), several).joined(), long,
+                word = words("partners_invited_word"), partners = listOfNotNull(words("partners_invited_by", r.fromName), several).joined(),
+            )
         }
         val title = titleOf(item, standings) ?: return null
         val k = standings[title] ?: return null

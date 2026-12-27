@@ -91,6 +91,7 @@ import dev.nitrate.mobile.ui.res.group_page_all_watched
 import dev.nitrate.mobile.ui.res.group_page_at
 import dev.nitrate.mobile.ui.res.group_page_byline
 import dev.nitrate.mobile.ui.res.group_page_conversation
+import dev.nitrate.mobile.ui.res.group_page_conversation_about
 import dev.nitrate.mobile.ui.res.group_page_further_on_detail
 import dev.nitrate.mobile.ui.res.group_page_invite
 import dev.nitrate.mobile.ui.res.group_page_leave
@@ -178,6 +179,8 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
                         stringResource(Res.string.group_page_play, TogetherRow.shortLabel(next)), Icons.Filled.PlayArrow, primary = true,
                         onClick = { inGroup.play(next.copy(watchGroupId = group.id), false) }, modifier = Modifier.fillMaxWidth(),
                     )
+                } else if (state.problem != null) {
+                    Text(state.problem?.text().orEmpty(), color = MaterialTheme.colorScheme.error)
                 } else if (!state.loading) {
                     Text(stringResource(Res.string.group_page_all_watched), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -317,7 +320,11 @@ private fun ConversationCard(state: GroupPageState, modifier: Modifier, onOpen: 
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(Res.string.group_page_conversation), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(Res.string.group_page_conversation), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                // Each of the group's titles has a conversation of its own: which one this is.
+                if (state.each.size > 1) state.group?.let { Text(stringResource(Res.string.group_page_conversation_about, groupTitleName(it)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
             val new = shown?.newCount ?: 0
             if (new > 0) Text(
                 stringResource(Res.string.group_page_new, new), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
@@ -325,7 +332,7 @@ private fun ConversationCard(state: GroupPageState, modifier: Modifier, onOpen: 
             )
         }
         val latest = shown?.latest.orEmpty()
-        if (latest.isEmpty() && shown?.furtherOn == null) Text(stringResource(Res.string.group_page_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (latest.isEmpty() && shown?.furtherOn == null) Text(stringResource(if (state.conversation == null) Res.string.watch_partners_loading else Res.string.group_page_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant)
         latest.forEach { m ->
             Text(
                 (if (m.mine) stringResource(Res.string.group_page_you) else m.note.userName) + ": " + m.note.text,

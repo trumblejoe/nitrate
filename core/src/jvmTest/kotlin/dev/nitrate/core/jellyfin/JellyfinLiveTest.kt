@@ -1025,6 +1025,46 @@ class JellyfinLiveTest {
         assertTrue(unwatched <= total)
     }
 
+    /**
+     * A group on two playlists only their owner can see: the person who joins can read both at once.
+     * Jellyfin's own way of sharing one fails for exactly the people who need it, which no fake shows.
+     */
+    @Test
+    fun `private playlists of a group open for the person who joins`() = runBlocking<Unit> {
+        assumeTrue("Set JELLYFIN_URL to run", url != null)
+        assumeTrue("Needs the Companion", System.getenv("NITRATE_COMPANION") != null)
+        fun device(id: String) = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", id, id), MemorySessionStorage(), { caps() }, settings)
+        val user = System.getenv("JELLYFIN_USER") ?: "nitrate"
+        val admin = device("nitrate-live-joins")
+        admin.login(url!!, user, System.getenv("JELLYFIN_PASSWORD").orEmpty())
+        val owner = admin.createUser("nitrate-live-owner", "pw-123")
+        try {
+            val theirs = device("nitrate-live-owner")
+            theirs.login(url!!, "nitrate-live-owner", "pw-123")
+            val library = theirs.views().first { it.collection == dev.nitrate.core.model.CollectionKind.MOVIES }
+            val films = theirs.queryPage(dev.nitrate.core.pages.BrowseOptions().query(library.id, library.collection), 0, 2).first.map { it.id }
+            // Private ones, as other clients and plugins make them (Nitrate's own are open to everyone, Jellyfin's default).
+            val lists = listOf("Release order", "Chronological").map { name ->
+                val body = """{"Name":"$name","Ids":[${films.joinToString(",") { "\"$it\"" }}],"UserId":"${theirs.userId}","MediaType":"Video","IsPublic":false}"""
+                val id = Regex("\"Id\":\"([^\"]+)\"").find(http(theirs, "${url!!}/Playlists", body).decodeToString())!!.groupValues[1]
+                dev.nitrate.core.partners.GroupTitle(normalizeId(id), name)
+            }
+            // Jellyfin reads a new playlist's details in the background and writes it again as it finishes.
+            kotlinx.coroutines.delay(5_000)
+            // The owner's alone until someone joins.
+            lists.forEach { assertTrue(it.name, runCatching { admin.playlistItems(it.id) }.isFailure) }
+            theirs.askPartner(null, user, lists[0].id, lists[0].name, titles = lists)
+            admin.acceptPartner(admin.partners()!!.incoming.first { r -> r.titles.any { it.id == lists[0].id } }.id)
+            val groups = admin.partners()!!.groups.filter { g -> lists.any { g.holds(it.id) } }
+            assertEquals("the group, once for each title", 2, groups.size)
+            lists.forEach { assertEquals(it.name, films, admin.playlistItems(it.id).map { film -> film.id }) }
+            admin.leaveGroup(groups.first().wholeId)
+            admin.partners()
+        } finally {
+            admin.deleteUser(owner.id)
+        }
+    }
+
     @Test
     fun `makes and edits playlists and collections`() = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)

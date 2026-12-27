@@ -19,6 +19,7 @@ import dev.nitrate.android.storage.ProfileStore
 import dev.nitrate.core.model.SessionState
 import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
@@ -692,6 +693,14 @@ class AppContainer(
 
     /** Requests to answer, shown when the app opens until answered or put off ("Later" hides them until next time). */
     val partnerRequestsLater = MutableStateFlow(emptySet<String>())
+
+    /** The invite into a watch group to ask about now, as it arrives or as the app opens; null: none waiting, or put off. */
+    val partnerInvite: kotlinx.coroutines.flow.Flow<dev.nitrate.core.partners.IncomingRequest?> by lazy {
+        combine(partnersState, partnerRequestsLater) { info, later -> info?.incoming?.firstOrNull { it.id !in later } }.distinctUntilChanged()
+    }
+
+    /** "Not now", or answered: [partnerInvite] goes on to the next. */
+    fun partnerInviteSeen(id: String) { partnerRequestsLater.value += id }
 
     private val standingsState = MutableStateFlow<Map<String, dev.nitrate.core.partners.KeepUp>>(emptyMap())
 

@@ -194,6 +194,7 @@ public partial class PartnerHub
     /// Lets every member see the group's playlists: Jellyfin keeps a playlist to its owner, so one
     /// in a group is shared (to watch, not change) with each member who couldn't see it, and those
     /// shares (only those the Companion added) are taken back once no group of theirs holds it.
+    /// Looked over as the plugin starts and after each change to a group.
     /// Jellyfin is asked outside the lock.
     /// </summary>
     private void SharePlaylists()
@@ -214,7 +215,9 @@ public partial class PartnerHub
 
         var added = new List<string>();
         var taken = new List<string>();
-        foreach (var key in want.Except(had))
+        // Those noted as shared too: whether they really can see it is what counts, so a share that
+        // didn't last (or never took) is made again.
+        foreach (var key in want)
         {
             var (title, member) = Unpack(key);
             try

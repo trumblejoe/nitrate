@@ -6807,6 +6807,38 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.partners.GroupScreen(c, "g0", null, onPlay = {}) { _, _ -> }
     }
 
+    /** A playlist of the group's that the account can't read: it says so, and never offers to play the playlist itself. The group's other title still plays. */
+    @Test fun groupPagePlaylistRefused() {
+        val fake = FakeServer().apply { companionFeatures += listOf("notes", "threads", "groupconversation") }
+        val lists = dev.nitrate.testing.PlaylistsServer(fake).apply { starts = 14; groupOnBothWays() }
+        // Someone else's playlist, not shared with the user.
+        val server = object : dev.nitrate.core.MediaServer by lists {
+            override suspend fun titleItems(titleId: String) = if (titleId == "reel-films") throw dev.nitrate.core.ItemUnavailable(titleId) else lists.titleItems(titleId)
+        }
+        shoot("tv-group-page-refused", server = server, setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }, act = {
+            check(shows("Your account cannot open Night Reel Essentials")) { "it says why" }
+            check(!shows("Play ") && !shows("Everything here is watched") && !shows("Open the title")) { "nothing to play or open" }
+            check(focusedHasText("Schedule")) { "and focus has somewhere to be: ${focusedNodes()}" }
+            check(shows("About Night Reel Essentials")) { "whose conversation it is" }
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Night Reel Complete")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(1_200)
+            check(shows("Play S")) { "the other title plays its next part" }
+            check(!shows("cannot open") && shows("About Night Reel Complete")) { "with no problem, and its own conversation" }
+        }) { c -> dev.nitrate.tv.ui.partners.GroupScreen(c, "g1~reel-films", null, onPlay = {}) { _, _ -> } }
+    }
+
+    /** An invite waiting as the app opens is asked about once, Accept focused; never over a player. */
+    @Test fun partnerInvitePrompt() {
+        val inPlayer = androidx.compose.runtime.mutableStateOf(true)
+        lateinit var container: AppContainer
+        shoot("tv-partner-invite-prompt", setup = { c -> container = c; c.refreshCompanionForTests(); c.refreshPartners() }, act = {
+            check(!shows("Accept")) { "not over the player" }
+            inPlayer.value = false; settle(800)
+            check(focusedHasText("Accept")) { "asked, Accept focused: ${focusedNodes()}" }
+            container.partnerInviteSeen("rq1"); settle(600)
+            check(!shows("Accept")) { "put off: not asked again" }
+        }) { c -> dev.nitrate.tv.ui.partners.PartnerInvitePrompt(c, inPlayer.value) }
+    }
+
     /** Nothing written in the group yet: the conversation is only as tall as its words. */
     @Test fun groupPageNothingWritten() {
         val fake = FakeServer().apply { companionFeatures += listOf("notes", "threads", "groupconversation") }

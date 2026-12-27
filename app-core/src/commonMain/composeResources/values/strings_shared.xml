@@ -369,6 +369,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_start_partners">Pick what and who</string>
     <string name="partners_invited_long">%1$s asked you to watch this with them</string>
     <string name="partners_invited_long_schedule">%1$s asked you to watch this with them on a schedule: %2$s</string>
+    <string name="partners_invited_long_several">%1$s asked you to watch these with them: %2$s.</string>
+    <string name="partners_invited_schedule">On a schedule: %1$s.</string>
+    <string name="partners_session_from">from %1$s</string>
+    <string name="partners_title_unavailable">Your account cannot open %1$s on this server. Ask the server's admin to check that it is shared with you and in a library you have access to.</string>
+    <string name="partners_title_failed">%1$s could not be loaded. Nitrate keeps trying while this page is open.</string>
     <string name="partners_invited_short">Invited · by %1$s</string>
     <string name="partners_invited_word">Invited</string>
     <string name="partners_invited_by">by %1$s</string>

@@ -275,6 +275,27 @@ public class PartnerTests
     }
 
     [Fact]
+    public void AShareThatDidNotLastIsMadeAgainForEveryPlaylistOfTheGroup()
+    {
+        var hub = Hub();
+        var lists = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        foreach (var l in lists)
+        {
+            _watch.PlaylistOwners[l] = Joe;
+        }
+
+        hub.Request(Joe, Sam, null, lists[0], "Release order", titles: lists.Select(l => new GroupTitle { Id = l, Name = "List" }).ToArray());
+        hub.Accept(Sam, hub.Incoming(Sam).Single().Id);
+        hub.Groups(Sam);
+        Assert.All(lists, l => Assert.Contains((l, Sam), _watch.Shared));
+        // Noted as shared, but gone from the playlist: put right as the plugin next starts, and noted once.
+        _watch.Shared.Clear();
+        Hub().Groups(Sam);
+        Assert.All(lists, l => Assert.Contains((l, Sam), _watch.Shared));
+        Assert.Equal(2, _storage.State.PlaylistShares.Count);
+    }
+
+    [Fact]
     public void MembersLearnWhoCantOpenATitleOnThisServer()
     {
         var hub = Hub();

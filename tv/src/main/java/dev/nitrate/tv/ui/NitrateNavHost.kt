@@ -905,6 +905,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     if (companion?.features?.contains("partners") == true) {
         val inPlayer = nav.currentBackStackEntryAsState().value?.destination?.isPlayer() == true
         dev.nitrate.tv.ui.partners.ScheduleChangePrompt(container, inPlayer)
+        // Someone's invite into a watch group: a TV shows no notification, so it asks itself.
+        dev.nitrate.tv.ui.partners.PartnerInvitePrompt(container, inPlayer)
     }
     // "Also count it for Suzy, where it's next too?": once the player has closed (it never interrupts one).
     run {

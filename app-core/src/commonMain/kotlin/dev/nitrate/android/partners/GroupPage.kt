@@ -18,6 +18,7 @@ import dev.nitrate.core.partners.WatchGroup
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.WordsException
 import dev.nitrate.core.words.words
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -62,6 +63,8 @@ data class GroupPageState(
     /** The server keeps group conversations (Companion `groupconversation`). */
     val chatOn: Boolean = false,
     val loading: Boolean = true,
+    /** Why the title can't be opened or watched here (null: it can). */
+    val problem: Words? = null,
     /** The group's titles as their covers need them, by id ([groupCovers]). */
     val covers: Map<String, MediaItem> = emptyMap(),
 )
@@ -83,6 +86,8 @@ class GroupPage(private val container: AppContainer, private val groupId: String
     val state: StateFlow<GroupPageState> = _state
 
     private var titleId: String? = null
+    // Each title as it last showed: going back to one shows it at once while it's read again.
+    private val had = mutableMapOf<String, GroupPageState>()
     private var job: Job? = null
 
     /** Shows [title] (one of the group's titles, or the id of one of [GroupPageState.each]; null: the one the page was opened for, else its first) and keeps the conversation fresh until [stop]. */
@@ -92,7 +97,7 @@ class GroupPage(private val container: AppContainer, private val groupId: String
             load(title)
             while (isActive) {
                 delay(POLL_MS)
-                refreshConversation()
+                if (_state.value.problem != null) load(title) else refreshConversation()
             }
         }
     }
@@ -108,21 +113,35 @@ class GroupPage(private val container: AppContainer, private val groupId: String
         val group = each.firstOrNull { it.id == title } ?: each.filter { title == null || it.holds(title) }.ifEmpty { each }.let { of -> of.firstOrNull { it.id == groupId } ?: of.firstOrNull() }
         val id = group?.titles?.firstOrNull()?.id
         titleId = id
-        _state.value = GroupPageState(group = group, each = each, whole = container.partners.value?.wholeGroup(groupId), titleId = id, loading = group != null && id != null, covers = _state.value.covers)
+        val before = _state.value
+        before.group?.let { had[it.id] = before }
+        val known = group?.let { had[it.id] }
+        // Whether there's a conversation at all is the server's, the same for every title: its place stays while the title's own is read.
+        _state.value = (known ?: GroupPageState(titleId = id, title = id?.let(before.covers::get), loading = group != null && id != null, chatOn = before.chatOn))
+            .copy(group = group, each = each, whole = container.partners.value?.wholeGroup(groupId), covers = before.covers)
         if (group == null || id == null) return
         val server = container.server
-        val item = runCatching { server.getItem(id) }.getOrNull()
+        val asked = runCatching { server.getItem(id) }.onFailure { if (it is CancellationException) throw it }
+        val item = asked.getOrNull()
         val keepUp = container.groupStandings.value[id] ?: runCatching { server.groupStandings()[id] }.getOrNull()
-        val parts = runCatching {
+        val read = runCatching {
+            asked.getOrThrow()
             when {
                 item?.kind == ItemKind.SERIES -> server.allEpisodes(id)
-                item?.kind == ItemKind.PLAYLIST && group.titles.none { it.id == id && it.order != null } -> server.playlistItems(id)
+                item?.kind == ItemKind.PLAYLIST && group.titles.none { it.id == id && it.order != null } -> server.titleItems(id)
                 keepUp != null && keepUp.order.isNotEmpty() -> server.cardsFor(keepUp.orderIn(group.id))
-                else -> listOfNotNull(item)
+                else -> server.titleItems(id)
             }
-        }.getOrDefault(listOfNotNull(item))
+        }.onFailure { if (it is CancellationException) throw it }
+        // Never the title itself in place of parts that couldn't be read: a playlist can't be played as a film.
+        val parts = read.getOrDefault(emptyList())
         _state.value = _state.value.copy(
-            title = item, parts = parts, next = nextOf(group, parts, keepUp), seen = seenOf(group, parts, keepUp), places = placesOf(group, parts, keepUp), loading = false,
+            title = item ?: _state.value.title, parts = parts, next = nextOf(group, parts, keepUp), seen = seenOf(group, parts, keepUp),
+            places = if (read.isSuccess) placesOf(group, parts, keepUp) else emptyList(), loading = false,
+            problem = read.exceptionOrNull()?.let { e ->
+                val name = group.titles.first().name
+                if (e is dev.nitrate.core.ItemUnavailable) words("partners_title_unavailable", name) else words("partners_title_failed", name)
+            },
         )
         val ids = each.mapNotNull { it.titles.firstOrNull()?.id }
         if (ids.any { it !in _state.value.covers }) {
@@ -159,7 +178,9 @@ class GroupPage(private val container: AppContainer, private val groupId: String
         val group = s.group ?: return
         val id = titleId ?: return
         val conversation = runCatching { container.server.groupConversation(groupId, id) }.getOrNull()
-        _state.value = s.copy(conversation = conversation, shown = conversation?.let { shownOf(group, id, s, it) }, chatOn = conversation != null)
+        // Another title was chosen meanwhile: this answer isn't its.
+        if (_state.value.group?.id != group.id) return
+        _state.value = _state.value.copy(conversation = conversation, shown = conversation?.let { shownOf(group, id, s, it) }, chatOn = conversation != null)
     }
 
     private fun shownOf(group: WatchGroup, titleId: String, s: GroupPageState, conversation: GroupConversation): ShownConversation {

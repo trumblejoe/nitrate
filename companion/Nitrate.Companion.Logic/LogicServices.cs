@@ -81,7 +81,7 @@ public static class LogicServices
             new JellyfinChannelLibrary(sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>()),
             sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddSingleton<IWatchState>(sp => new JellyfinWatchState(
-            sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>(), sp.GetRequiredService<IUserDataManager>(), sp.GetService<MediaBrowser.Controller.Playlists.IPlaylistManager>()));
+            sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>(), sp.GetRequiredService<IUserDataManager>()));
         // Playlists' and shows' broadcast dates, worked out as asked for; who follows one is in their record or their group's schedule.
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Playlists.BroadcastSchedules(
             new JellyfinChannelLibrary(sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>()), sp.GetRequiredService<IWatchState>(), sp.GetRequiredService<TimeProvider>()));

@@ -611,6 +611,17 @@ fun InviteAnswerDialog(container: AppContainer, r: dev.nitrate.core.partners.Inc
     TakeFocus(focus)
 }
 
+/**
+ * An invite into a watch group as it arrives, or as the app opens with one waiting: once each time the app
+ * is started, until answered. Never over a player; its card on Home and Invites and privacy keep it too.
+ */
+@Composable
+fun PartnerInvitePrompt(container: AppContainer, inPlayer: Boolean) {
+    val invite by container.partnerInvite.collectAsState(null)
+    val r = invite ?: return
+    if (!inPlayer) androidx.compose.runtime.key(r.id) { InviteAnswerDialog(container, r) { container.partnerInviteSeen(r.id) } }
+}
+
 /** Holding OK on a "Watching together" card: [dev.nitrate.core.partners.TogetherRow.choices], then Customize this row. */
 @Composable
 fun TogetherChoicesDialog(

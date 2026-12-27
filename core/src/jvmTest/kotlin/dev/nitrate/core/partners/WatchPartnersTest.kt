@@ -190,6 +190,22 @@ class WatchPartnersTest {
         assertEquals(listOf("Accept", "Decline", "Open it"), TogetherRow.choices(card, info, emptyMap(), emptyList(), true, emptySet()).map { it.label })
         assertEquals(listOf(TogetherChoice.Start), TogetherRow.choices(TogetherRow.start, info, emptyMap(), emptyList(), true, emptySet()))
         assertNull(TogetherRow.inviteFor(MediaItem("e", "E", ItemKind.EPISODE, seriesId = "dune"), info))
+        // Several titles are one invite, so one card: it says how many there are, and which.
+        val several = info.copy(incoming = listOf(r.copy(titles = listOf(GroupTitle(card.id, "Dune"), GroupTitle("heat", "Heat")), schedule = null)))
+        val line = TogetherRow.line(card, several, emptyMap())!!
+        assertEquals("Invited · by Jessica · 2 titles", line.short.english())
+        assertEquals("Jessica asked you to watch these with them: Dune and Heat.", line.long.english())
+    }
+
+    /** A group has one session for all its titles: the page of a title it doesn't play says which it's from. */
+    @Test fun aSessionOnAnotherTitlesPageSaysWhichTitleItPlays() {
+        val matrix = WatchGroup("g~matrix", "matrix", "The Matrix Release", listOf(dev.nitrate.core.writing.UserRef("j", "Joey")), 0, titleList = listOf(GroupTitle("matrix", "The Matrix Release")))
+        val saga = WatchGroup("g~saga", "saga", "Star Wars Release", listOf(dev.nitrate.core.writing.UserRef("j", "Joey")), 0, titleList = listOf(GroupTitle("saga", "Star Wars Release")))
+        val party = WatchParty("g", 10_000_000, 10_000_000, partId = "m1", partLabel = "The Matrix", runId = "g~matrix")
+        val both = PartnersInfo(listOf(matrix.copy(party = party), saga.copy(party = party)), emptyList(), emptyList())
+        val own = TogetherRow.sessionLine(both.groups[0], both, 0)!!.english()
+        assertTrue(own, own.endsWith("· The Matrix"))
+        assertEquals("$own · from The Matrix Release", TogetherRow.sessionLine(both.groups[1], both, 0)!!.english())
     }
 
     // ---- Films, playlists and collections ----

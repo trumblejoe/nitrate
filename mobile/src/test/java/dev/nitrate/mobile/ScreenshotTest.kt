@@ -2187,6 +2187,32 @@ class ScreenshotTest {
         check(saysAny("Save")) { "renaming opens" }
     }
     /** One the plugin keeps isn't a viewer's to change; one of their own is. */
+    /** A playlist of the group's that the account can't read: it says so, and never offers to play the playlist itself. The group's other title still plays. */
+    @Test fun groupPagePlaylistRefused() {
+        val fake = dev.nitrate.testing.FakeServer().apply { companionFeatures += listOf("notes", "threads", "groupconversation") }
+        val lists = dev.nitrate.testing.PlaylistsServer(fake).apply { starts = 14; groupOnBothWays() }
+        // Someone else's playlist, not shared with the user.
+        val server = object : dev.nitrate.core.MediaServer by lists {
+            override suspend fun titleItems(titleId: String) = if (titleId == "reel-films") throw dev.nitrate.core.ItemUnavailable(titleId) else lists.titleItems(titleId)
+        }
+        shoot("phone-group-page-refused", server = server, setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }, act = {
+            check(saysAny("Your account cannot open Night Reel Essentials") && saysAny("About Night Reel Essentials")) { "it says why, and whose conversation it is" }
+            check(!saysAny("Play ") && !saysAny("Everything here is watched")) { "nothing to play" }
+            compose.onAllNodesWithText("Night Reel Complete").onFirst().performClick(); settle(1_200)
+            check(saysAny("Play S") && !saysAny("cannot open")) { "the other title plays its next part" }
+        }) { dev.nitrate.mobile.ui.GroupScreen(it, "g1~reel-films") }
+    }
+
+    /** An invite waiting as the app opens is asked about once. */
+    @Test fun partnerInvitePrompt() {
+        lateinit var container: AppContainer
+        shoot("phone-partner-invite-prompt", setup = { c -> container = c; c.refreshCompanionForTests(); c.refreshPartners() }, act = {
+            check(saysAny("Accept")) { "asked" }
+            container.partnerInviteSeen("rq1"); settle(600)
+            check(!saysAny("Accept")) { "put off: not asked again" }
+        }) { a -> androidx.compose.material3.Text("Home"); dev.nitrate.mobile.ui.PartnerInvitePrompt(a, inPlayer = false) }
+    }
+
     private fun playlistMoreAsViewer(name: String, page: String, edits: Boolean) = shoot("phone-playlist-more-$name", server = dev.nitrate.testing.PlaylistsServer().asViewer(), setup = { c -> c.refreshCompanionForTests() }, act = {
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performClick(); settle(600)
         check(!saysAny("Keep separate") && saysAny("Edit playlist") == edits) { "editing: $edits" }
