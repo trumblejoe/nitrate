@@ -2866,6 +2866,22 @@ class TvScreenshotTest {
         dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c))
     }
 
+    /** Writing's documents, with a script deleted not long ago to bring back. */
+    @Test fun writingDocuments() = shoot("tv-writing-documents", setup = { c ->
+        c.writing.account = c.server.currentAccountKey
+        c.writing.docs.value.forEach { c.writing.delete(it.id, backup = false) }
+        c.writing.deleted.value.forEach { c.writing.deleteForGood(it.id) }
+        c.writing.create("Title: Night Shift\n\nINT. DINER - NIGHT")
+        c.writing.delete(c.writing.create("Title: Harbour Lights\n\nEXT. PIER - DAWN"), backup = false)
+    }, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Documents")).onFirst()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(1_000)
+        check(shows("Recently deleted")) { "the deleted script is listed" }
+    }) { c ->
+        dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c))
+    }
+
     private fun storyContext() = dev.nitrate.android.writing.StoryContext(
         text = dev.nitrate.testing.SampleStory.text, scenes = dev.nitrate.testing.SampleStory.scenes, story = dev.nitrate.testing.SampleStory.story,
         selfId = "user-1", selfName = "joe", people = listOf(dev.nitrate.core.writing.UserRef("user-1", "joe"), dev.nitrate.core.writing.UserRef("user-2", "sam")),

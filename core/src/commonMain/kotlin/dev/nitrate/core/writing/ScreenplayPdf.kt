@@ -140,8 +140,8 @@ object ScreenplayPdf {
     private val DUAL_LEFT = Geometry(2.5 * INCH, 2.0 * INCH, 22, 1.5 * INCH, 28)
     private val DUAL_RIGHT = Geometry(5.6 * INCH, 5.1 * INCH, 22, 4.6 * INCH, 28)
 
-    private val INLINE_NOTE = Regex("""\[\[.*?]]""")
-    private val INLINE_BONEYARD = Regex("""/\*.*?\*/""")
+    private val INLINE_NOTE = Regex(""" ?\[\[.*?]]""")
+    private val INLINE_BONEYARD = Regex(""" ?/\*.*?\*/""")
 
     internal fun layout(fountain: String, options: Options = Options()): Layout {
         val text = Outline.stripMarkers(fountain).replace("\r\n", "\n").replace('\r', '\n').replace("\t", "    ")
@@ -155,7 +155,8 @@ object ScreenplayPdf {
         return Layout(titleLines.takeIf { it.isNotEmpty() }?.let { titlePage(it, perPage) }, paginate(blocks, perPage))
     }
 
-    private fun clean(line: String) = INLINE_BONEYARD.replace(INLINE_NOTE.replace(line, ""), "")
+    /** A line without the notes and omitted text written inside it, which are never printed or exported. */
+    internal fun clean(line: String) = INLINE_BONEYARD.replace(INLINE_NOTE.replace(line, ""), "")
 
     private fun blocks(lines: List<String>, elements: List<Element>, from: Int, options: Options): List<Block> {
         val out = mutableListOf<Block>()

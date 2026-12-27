@@ -106,7 +106,6 @@ private val ELEMENT_KEYS = mapOf(
     Key.Six to Element.TRANSITION,
 )
 
-private const val AUTOSAVE_MS = 800L
 private const val BACKUP_MS = 5_000L
 private const val RETRY_MS = 60_000L
 
@@ -138,6 +137,7 @@ fun WritingEditor(
     userId: String? = null,
 ) {
     val docs by store.docs.collectAsState()
+    val deletedDocs by store.deleted.collectAsState()
     var docId by remember { mutableStateOf<String?>(null) }
     var value by remember { mutableStateOf(TextFieldValue("")) }
     var loaded by remember { mutableStateOf(false) }
@@ -160,18 +160,37 @@ fun WritingEditor(
             store.restore().takeIf { it > 0 }?.let { status = context.getString(R.string.writing_editor_restored, it) }
         }
         val id = store.docs.value.firstOrNull()?.id ?: store.create()
+        val text = store.read(id)
         docId = id
-        savedText = store.read(id)
-        value = TextFieldValue(savedText)
+        savedText = text
+        value = TextFieldValue(text)
         loaded = true
         runCatching { editorFocus.requestFocus() }
     }
 
+    val timing = remember { dev.nitrate.core.writing.SaveTiming { System.currentTimeMillis() } }
+    val live = remember { mutableStateOf(false) }
+
+    /** Saves what's written now; false (and says so) when the TV couldn't. */
+    suspend fun saveNow(id: String): Boolean {
+        val text = value.text
+        timing.saving()
+        return runCatching { store.save(id, text, backup, live = live.value) }
+            .onSuccess { if (docId == id) savedText = text }
+            .onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                status = context.getString(R.string.writing_editor_save_failed)
+            }.isSuccess
+    }
+
     fun open(id: String) {
         scope.launch {
+            // What was just typed in the script being left is saved first.
+            docId?.takeIf { loaded && value.text != savedText }?.let { if (!saveNow(it)) return@launch }
+            val text = store.read(id)
             docId = id
-            savedText = store.read(id)
-            value = TextFieldValue(savedText)
+            savedText = text
+            value = TextFieldValue(text)
             mode = Mode.EDIT
             runCatching { editorFocus.requestFocus() }
         }
@@ -189,6 +208,7 @@ fun WritingEditor(
     LaunchedEffect(reader, value.text) { reader.setScript(value.text) }
     val readerState by reader.state.collectAsState()
     DisposableEffect(session) {
+        live.value = session != null
         session?.start()
         onDispose { session?.close() }
     }
@@ -197,7 +217,11 @@ fun WritingEditor(
     val sessionPending by (session?.pending ?: kotlinx.coroutines.flow.MutableStateFlow(false)).collectAsState()
     LaunchedEffect(session) {
         val s = session ?: return@LaunchedEffect
-        if (value.text != s.text.value) value = TextFieldValue(s.text.value, TextRange(s.text.value.length))
+        if (value.text != s.text.value) {
+            // Typed here since the last save (the server came back mid-line): the session takes it.
+            if (value.text != savedText) s.edit(value.text, value.selection.start)
+            else value = TextFieldValue(s.text.value, TextRange(s.text.value.length))
+        }
         s.remote.collect { change ->
             val t = s.text.value
             val sel = value.selection
@@ -317,16 +341,27 @@ fun WritingEditor(
     LaunchedEffect(value.text, docId) {
         val id = docId ?: return@LaunchedEffect
         if (!loaded || value.text == savedText) return@LaunchedEffect
-        delay(AUTOSAVE_MS)
+        delay(timing.changed())
         typedToday.takeIf { !it.isEmpty }?.let { w -> typedToday = dev.nitrate.core.writing.Written.NONE; store.addWritten(today(), w) }
-        store.save(id, value.text)
-        savedText = value.text
+        if (!saveNow(id)) return@LaunchedEffect
         status = context.getString(R.string.writing_editor_saved)
         if (backup) {
             delay(BACKUP_MS)
             status = if (store.backUp(id)) context.getString(R.string.writing_editor_saved_backed_up) else context.getString(R.string.writing_editor_saved_backup_waiting)
         }
     }
+
+    // Leaving the editor, or the app going to the background: what's written is saved without waiting.
+    val leaving by rememberUpdatedState {
+        docId?.let { id -> if (loaded && (value.text != savedText || store.pendingCount > 0)) store.saveLater(id, value.text, backup, live = live.value) }
+    }
+    DisposableEffect(Unit) { onDispose { leaving() } }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { leaving() }
+
+    // Two devices changed the same script: say that both versions are here.
+    val copiesKept by store.copiesKept.collectAsState()
+    val copiesBefore = remember { copiesKept }
+    LaunchedEffect(copiesKept) { if (copiesKept > copiesBefore) status = context.getString(R.string.writing_editor_copy_kept) }
 
     // Keep retrying queued backups while the editor is open, e.g. after working offline.
     LaunchedEffect(backup) {
@@ -497,7 +532,7 @@ fun WritingEditor(
                         if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) return@onPreviewKeyEvent false
                         ELEMENT_KEYS[event.key]?.let { convertCurrentLine(it); return@onPreviewKeyEvent true }
                         when (event.key) {
-                            Key.S -> { docId?.let { id -> scope.launch { store.save(id, value.text); status = context.getString(R.string.writing_editor_saved) } }; true }
+                            Key.S -> { docId?.let { id -> scope.launch { if (saveNow(id)) status = context.getString(R.string.writing_editor_saved) } }; true }
                             Key.N -> { scope.launch { open(store.create()) }; true }
                             Key.O -> { mode = Mode.DOCUMENTS; true }
                             Key.Slash -> { mode = Mode.HELP; true }
@@ -567,6 +602,9 @@ fun WritingEditor(
                         if (id == docId) open(store.docs.value.firstOrNull()?.id ?: store.create())
                     }
                 },
+                deleted = deletedDocs,
+                onRestore = { id -> scope.launch { store.undelete(id, backup)?.let(::open) } },
+                onDeleteForGood = { id -> scope.launch { store.deleteForGood(id) } },
                 onMove = { id, to ->
                     scope.launch {
                         runCatching { shared?.move(id, to) }
@@ -635,6 +673,10 @@ private fun Documents(
     onOpen: (String) -> Unit,
     onNew: () -> Unit,
     onDelete: (String) -> Unit,
+    /** Scripts deleted here not long ago, to bring back or remove for good. */
+    deleted: List<dev.nitrate.core.writing.DeletedScript> = emptyList(),
+    onRestore: (String) -> Unit = {},
+    onDeleteForGood: (String) -> Unit = {},
     /** Moves a script to another account's server, or (null) keeps it on this TV only. */
     onMove: (String, String?) -> Unit = { _, _ -> },
     moveTargets: suspend () -> List<dev.nitrate.android.writing.SharedWriting.SyncOption> = { emptyList() },
@@ -725,6 +767,25 @@ private fun Documents(
                         modifier = Modifier.padding(start = 24.dp),
                     )
                     ListItem(selected = false, onClick = { confirmDelete = null }, headlineContent = { Text(stringResource(R.string.writing_editor_cancel)) }, modifier = Modifier.padding(start = 24.dp))
+                }
+            }
+            if (deleted.isNotEmpty()) item(key = "deleted-heading") {
+                Column(Modifier.padding(start = 16.dp, top = 20.dp, bottom = 6.dp)) {
+                    Text(stringResource(R.string.writing_editor_deleted_heading), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.writing_editor_deleted_note, dev.nitrate.android.writing.WritingStore.DELETED_KEPT_DAYS), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            items(deleted, key = { "deleted-" + it.id }) { gone ->
+                var confirm by remember { mutableStateOf(false) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                        Text(gone.shownTitle.text(), style = MaterialTheme.typography.titleMedium)
+                        Text(format.format(Date(gone.deletedMs)), style = MaterialTheme.typography.bodySmall)
+                    }
+                    OutlinedButton(onClick = { onRestore(gone.id) }) { Text(stringResource(R.string.writing_editor_deleted_restore)) }
+                    OutlinedButton(onClick = { if (confirm) onDeleteForGood(gone.id) else confirm = true }) {
+                        Text(stringResource(if (confirm) R.string.writing_editor_deleted_confirm else R.string.writing_editor_deleted_remove))
+                    }
                 }
             }
         }

@@ -991,4 +991,11 @@
     <string name="player_screen_keeps_buffering">Playback keeps buffering</string>
     <string name="player_screen_test_play_left">Test play · %1$d s left</string>
     <string name="player_screen_test_play_starting">Test play · starting…</string>
+    <string name="writing_editor_save_failed">Could not save. Free up some space on this TV; your text is still open here.</string>
+    <string name="writing_editor_copy_kept">Another device changed this script too. Both versions are in Documents.</string>
+    <string name="writing_editor_deleted_heading">Recently deleted</string>
+    <string name="writing_editor_deleted_note">Kept on this TV for %1$d days.</string>
+    <string name="writing_editor_deleted_restore">Restore</string>
+    <string name="writing_editor_deleted_remove">Delete permanently</string>
+    <string name="writing_editor_deleted_confirm">Confirm deletion</string>
 </resources>

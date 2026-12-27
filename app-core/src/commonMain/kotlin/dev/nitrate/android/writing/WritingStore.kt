@@ -1,6 +1,7 @@
 package dev.nitrate.android.writing
 
 import dev.nitrate.core.MediaServer
+import dev.nitrate.core.writing.DeletedScript
 import dev.nitrate.core.writing.Scripts
 import dev.nitrate.core.writing.WritingDoc
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -16,6 +17,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import dev.nitrate.android.files.File
+import okio.ByteString.Companion.encodeUtf8
 
 @Serializable
 private data class BackupEntry(val text: String, val modifiedMs: Long, val story: Map<String, dev.nitrate.core.writing.story.StoryRecord>? = null)
@@ -38,7 +40,8 @@ data class SharedLink(
 /**
  * Screenplays saved as Fountain files in the app's private storage, one file per document.
  * When backup is on, each document is also kept in the user's Jellyfin display preferences
- * (a slot of its own), so a reset TV or another TV can restore it. Newest copy wins.
+ * (a slot of its own), so a reset TV or another TV can restore it. The newest copy is the one
+ * opened; when both were changed, the other is kept as a script of its own.
  */
 class WritingStore(filesDir: String, private val repository: MediaServer) {
     private val lock = SynchronizedObject()
@@ -61,10 +64,11 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
     }
 
     suspend fun saveStory(id: String, records: Map<String, dev.nitrate.core.writing.story.StoryRecord>) = withContext(Dispatchers.IO) {
-        val temp = File(storyDir, "$id.json.tmp")
-        temp.writeText(json.encodeToString(records))
-        temp.renameTo(storyFile(id))
+        storyFile(id).writeSafely(json.encodeToString(records))
     }
+
+    /** One change to a script's files at a time (saving, linking, restoring, deleting). */
+    private val saveLock = Mutex()
 
     /** Links to shared scripts, one file per linked script (never backed up: they're per account). */
     private val linkDir = File(dir, "shared").apply { mkdirs() }
@@ -79,6 +83,7 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
             field = value
             if (value != null) claimUnowned(value)
             _docs.value = scan()
+            _deleted.value = scanDeleted()
         }
 
     /** Who's writing here (user id, name), for the history kept on the device. */
@@ -90,9 +95,7 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
     private var owners: MutableMap<String, String> = runCatching { json.decodeFromString<Map<String, String>>(ownersFile.readText()) }.getOrDefault(emptyMap()).toMutableMap()
 
     private fun saveOwners() = synchronized(lock) {
-        val temp = File(dir, "owners.json.tmp")
-        temp.writeText(json.encodeToString(owners.toMap()))
-        temp.renameTo(ownersFile)
+        ownersFile.writeSafely(json.encodeToString(owners.toMap()))
     }
 
     fun ownerOf(id: String): String? = synchronized(lock) { owners[id] }
@@ -119,7 +122,7 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
     private data class SyncChoices(val accounts: Map<String, Boolean> = emptyMap(), val deviceOnly: Set<String> = emptySet())
 
     private fun syncChoices(): SyncChoices = runCatching { json.decodeFromString<SyncChoices>(syncFile.readText()) }.getOrDefault(SyncChoices())
-    private fun saveSyncChoices(c: SyncChoices) = synchronized(lock) { syncFile.writeText(json.encodeToString(c)) }
+    private fun saveSyncChoices(c: SyncChoices) = synchronized(lock) { syncFile.writeSafely(json.encodeToString(c)) }
 
     /** This device's choice for syncing [account]'s scripts (null: not chosen, so the default applies). */
     fun syncChoice(account: String): Boolean? = syncChoices().accounts[account]
@@ -155,7 +158,7 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
         val (userId, userName) = author()
         val now = dev.nitrate.android.nowMs()
         if (!startFile(id).exists()) {
-            startFile(id).writeText(json.encodeToString(dev.nitrate.core.writing.story.LocalHistoryStart(before ?: read(id), readStory(id), now, userId)))
+            startFile(id).writeSafely(json.encodeToString(dev.nitrate.core.writing.story.LocalHistoryStart(before ?: read(id), readStory(id), now, userId)))
         }
         val next = (logFile(id).takeIf { it.exists() }?.useLines { it.count() } ?: 0) + 1L
         val edit = when {
@@ -177,8 +180,8 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
         val drop = log.size - MAX_LOCAL_EDITS / 2
         if (drop <= 0) return
         val (text, story) = dev.nitrate.core.writing.story.History.replay(start, log.map { it.toScriptEdit() }, log[drop - 1].version)
-        startFile(id).writeText(json.encodeToString(start.copy(text = text, records = story.records, atMs = log[drop - 1].atMs)))
-        logFile(id).writeText(log.drop(drop).joinToString("") { json.encodeToString(it) + "\n" })
+        startFile(id).writeSafely(json.encodeToString(start.copy(text = text, records = story.records, atMs = log[drop - 1].atMs)))
+        logFile(id).writeSafely(log.drop(drop).joinToString("") { json.encodeToString(it) + "\n" })
     }
 
     // ---- Daily writing (goals): what each account typed on this device, day by day ----
@@ -214,9 +217,7 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
             val next = (days.filter { it.day != day } + today).sortedBy { it.day }.takeLast(MAX_WRITTEN_DAYS)
             val all = _written.value + (a to next)
             _written.value = all
-            val temp = File(dir, "written.json.tmp")
-            temp.writeText(json.encodeToString(WrittenDays(all)))
-            temp.renameTo(writtenFile)
+            writtenFile.writeSafely(json.encodeToString(WrittenDays(all)))
         }
     }
 
@@ -228,7 +229,43 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
 
     private fun pending(): Pending = runCatching { json.decodeFromString<Pending>(pendingFile.readText()) }.getOrDefault(Pending())
 
-    private fun setPending(p: Pending) = pendingFile.writeText(json.encodeToString(p))
+    private fun updatePending(change: (Pending) -> Pending) = synchronized(lock) { pendingFile.writeSafely(json.encodeToString(change(pending()))) }
+
+    // What each script's server copy last held as far as this device knows (a hash), to tell a
+    // copy that only fell behind from one another device changed meanwhile.
+    private val agreedFile = File(dir, "agreed.json")
+
+    private fun agreed(): Map<String, String> = synchronized(lock) { runCatching { json.decodeFromString<Map<String, String>>(agreedFile.readText()) }.getOrDefault(emptyMap()) }
+
+    private fun updateAgreed(changes: Map<String, String?>) {
+        if (changes.isEmpty()) return
+        synchronized(lock) {
+            val next = agreed().toMutableMap()
+            changes.forEach { (id, text) -> if (text == null) next.remove(id) else next[id] = hash(text) }
+            agreedFile.writeSafely(json.encodeToString(next.toMap()))
+        }
+    }
+
+    private fun hash(text: String) = text.encodeUtf8().sha256().hex()
+
+    // Second versions kept because two devices had changed the same script.
+    private val copiesFile = File(dir, "copies.json")
+
+    private fun copies(): Set<String> = runCatching { json.decodeFromString<Set<String>>(copiesFile.readText()) }.getOrDefault(emptySet())
+
+    private val _copiesKept = MutableStateFlow(0)
+
+    /** How many second versions were kept since the app started, for the editors to say so. */
+    val copiesKept: StateFlow<Int> = _copiesKept
+
+    /** Keeps another version of a script as a script of its own, marked as one. */
+    private fun keepCopy(text: String, story: Map<String, dev.nitrate.core.writing.story.StoryRecord>) {
+        val id = add(text)
+        if (story.isNotEmpty()) storyFile(id).writeSafely(json.encodeToString(story))
+        synchronized(lock) { copiesFile.writeSafely(json.encodeToString(copies() + id)) }
+        updatePending { it.copy(upload = it.upload + id) }
+        _copiesKept.value++
+    }
 
     /** Number of scripts waiting to be backed up. */
     val pendingCount: Int get() = pending().let { it.upload.size + it.delete.size }
@@ -241,11 +278,12 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
         val links = links()
         val current = account
         val owned = synchronized(lock) { owners.toMap() }
+        val copies = copies()
         return dir.listFiles { f -> f.extension == "fountain" }.orEmpty()
             .filter { f -> owned[f.nameWithoutExtension] == current }
             .map { f ->
                 val link = links[f.nameWithoutExtension]
-                WritingDoc(f.nameWithoutExtension, Scripts.titleOf(f.readText()).orEmpty(), f.lastModified(), link?.sharedId, link?.members.orEmpty(), link?.ownerName)
+                WritingDoc(f.nameWithoutExtension, Scripts.titleOf(f.readText()).orEmpty(), f.lastModified(), link?.sharedId, link?.members.orEmpty(), link?.ownerName, keptCopy = f.nameWithoutExtension in copies)
             }
             .sortedByDescending { it.modifiedMs }
     }
@@ -260,17 +298,34 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
 
     fun link(id: String): SharedLink? = runCatching { json.decodeFromString<SharedLink>(linkFile(id).readText()) }.getOrNull()?.takeIf { it.account == account }
 
-    /** Links a script here to a shared one (or updates what the session keeps), and saves its text. */
-    suspend fun saveLink(id: String, link: SharedLink) = withContext(Dispatchers.IO) {
-        val temp = File(linkDir, "$id.json.tmp")
-        temp.writeText(json.encodeToString(link))
-        temp.renameTo(linkFile(id))
-        if (file(id).let { !it.exists() || it.readText() != link.state.text }) file(id).writeText(link.state.text)
+    /**
+     * Links a script here to a shared one (or updates what the session keeps), and saves its text.
+     * With [keepText] what's written here now stays, as a change the session still has to send
+     * (the script was typed in while it was being put on the server).
+     */
+    suspend fun saveLink(id: String, link: SharedLink, keepText: Boolean = false) = locked {
+        // Deleted meanwhile: a save still on its way never brings it back.
+        val f = file(id)
+        if (!f.exists()) return@locked
+        val here = f.readText()
+        val next = if (keepText) link.copy(state = link.state.copy(text = here)) else link
+        linkFile(id).writeSafely(json.encodeToString(next))
+        if (here != next.state.text) f.writeSafely(next.state.text)
         _docs.value = scan()
     }
 
+    /** Changes a link as it is now (its names, or story changes made while the server is away). */
+    suspend fun updateLink(id: String, change: (SharedLink) -> SharedLink) = locked {
+        link(id)?.let { linkFile(id).writeSafely(json.encodeToString(change(it))) }
+        _docs.value = scan()
+    }
+
+    /** Runs a change to the scripts' files to its end, one at a time, even when the screen that asked for it has gone. */
+    private suspend fun <T> locked(block: suspend () -> T): T =
+        withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { saveLock.withLock { block() } }
+
     /** Makes a script here plain again (it stays, as this user's own copy, with its story data). */
-    suspend fun unlink(id: String) = withContext(Dispatchers.IO) {
+    suspend fun unlink(id: String) = locked {
         link(id)?.let { l ->
             var story = dev.nitrate.core.writing.story.Story(l.state.records)
             l.state.pendingRecords.forEach { p -> p.changes.forEach { story = story.apply(it, null, null, dev.nitrate.android.nowMs()) } }
@@ -283,74 +338,193 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
 
     suspend fun read(id: String): String = withContext(Dispatchers.IO) { file(id).takeIf { it.exists() }?.readText().orEmpty() }
 
-    suspend fun create(text: String = ""): String = withContext(Dispatchers.IO) {
+    suspend fun create(text: String = ""): String = locked { add(text).also { _docs.value = scan() } }
+
+    private fun add(text: String): String {
         val id = kotlin.uuid.Uuid.random().toString()
-        file(id).writeText(text)
+        file(id).writeSafely(text)
         account?.let { a -> synchronized(lock) { owners[id] = a; saveOwners() } }
-        _docs.value = scan()
-        id
+        return id
     }
 
-    suspend fun save(id: String, text: String) = withContext(Dispatchers.IO) {
-        val before = file(id).takeIf { it.exists() }?.readText()
-        file(id).writeText(text)
-        if (before != null && before != text) record(id, before, text, emptyList())
+    /**
+     * Saves a script's text, with [backup] queueing it for the server copy too. A synced script
+     * written in without its session (not [live]: the server is away) keeps the change in its
+     * link, so the session sends it once the server is back.
+     */
+    suspend fun save(id: String, text: String, backup: Boolean = false, live: Boolean = false) = locked {
+        // Deleted meanwhile: never brought back by a save still on its way.
+        val before = file(id).takeIf { it.exists() }?.readText() ?: return@locked
+        if (before != text) {
+            file(id).writeSafely(text)
+            if (!live) link(id)?.let { l -> linkFile(id).writeSafely(json.encodeToString(l.copy(state = l.state.copy(text = text)))) }
+            if (backup) updatePending { it.copy(upload = it.upload + id) }
+            record(id, before, text, emptyList())
+        }
         _docs.value = scan()
     }
 
+    /** [save] from somewhere that can't wait (an editor closing, the app going to the background), then what's queued is sent. */
+    fun saveLater(id: String, text: String, backup: Boolean, live: Boolean) {
+        io.launch {
+            runCatching { save(id, text, backup, live) }
+            if (backup) flushPending()
+        }
+    }
+
+    // ---- Recently deleted: kept on the device for a while, to bring back ----
+
+    @Serializable
+    private data class DeletedEntry(
+        val text: String,
+        val owner: String?,
+        val deletedMs: Long,
+        val story: Map<String, dev.nitrate.core.writing.story.StoryRecord> = emptyMap(),
+        val link: SharedLink? = null,
+    )
+
+    private val deletedDir = File(dir, "deleted").apply { mkdirs() }
+    private fun deletedFile(id: String) = File(deletedDir, "$id.json")
+    private fun deletedLog(id: String) = File(deletedDir, "$id.log")
+    private fun deletedStart(id: String) = File(deletedDir, "$id.start")
+    private fun deletedEntry(id: String): DeletedEntry? = runCatching { json.decodeFromString<DeletedEntry>(deletedFile(id).readText()) }.getOrNull()
+
+    private val _deleted = MutableStateFlow<List<DeletedScript>>(emptyList())
+
+    /** The signed-in account's scripts deleted here in the last [DELETED_KEPT_DAYS] days, newest first. */
+    val deleted: StateFlow<List<DeletedScript>> = _deleted
+
+    private fun scanDeleted(): List<DeletedScript> {
+        val oldest = dev.nitrate.android.nowMs() - DELETED_KEPT_DAYS * 86_400_000L
+        return deletedDir.listFiles { it.extension == "json" }.orEmpty().mapNotNull { f ->
+            val id = f.nameWithoutExtension
+            val e = deletedEntry(id) ?: return@mapNotNull null
+            if (e.deletedMs < oldest) { forget(id); null }
+            else DeletedScript(id, Scripts.titleOf(e.text).orEmpty(), e.deletedMs).takeIf { e.owner == account }
+        }.sortedByDescending { it.deletedMs }
+    }
+
+    private fun forget(id: String) {
+        deletedFile(id).delete(); deletedLog(id).delete(); deletedStart(id).delete()
+    }
+
+    /** Keeps a version of a script in Recently deleted (nothing for an empty one). */
+    private fun keepDeleted(id: String, entry: DeletedEntry) {
+        if (Scripts.titleOf(entry.text) != null) deletedFile(id).writeSafely(json.encodeToString(entry))
+    }
+
+    /** Deletes a script, kept in Recently deleted (with its story and history) for [DELETED_KEPT_DAYS] days. */
     suspend fun delete(id: String, backup: Boolean) {
-        withContext(Dispatchers.IO) {
-            file(id).delete(); linkFile(id).delete(); storyFile(id).delete(); logFile(id).delete(); startFile(id).delete()
+        locked {
+            val f = file(id)
+            if (f.exists()) {
+                val link = link(id)
+                keepDeleted(id, DeletedEntry(f.readText(), ownerOf(id), dev.nitrate.android.nowMs(), link?.state?.records ?: readStory(id), link))
+                if (deletedFile(id).exists()) { logFile(id).renameTo(deletedLog(id)); startFile(id).renameTo(deletedStart(id)) }
+            }
+            f.delete(); linkFile(id).delete(); storyFile(id).delete(); logFile(id).delete(); startFile(id).delete()
             synchronized(lock) { if (owners.remove(id) != null) saveOwners() }
+            updateAgreed(mapOf(id to null))
+            if (backup) updatePending { it.copy(upload = it.upload - id, delete = it.delete + id) }
+            _docs.value = scan()
+            _deleted.value = scanDeleted()
         }
-        _docs.value = scan()
-        if (backup) {
-            backupLock.withLock { withContext(Dispatchers.IO) { pending().let { setPending(it.copy(upload = it.upload - id, delete = it.delete + id)) } } }
-            flushPending()
+        if (backup) flushPending()
+    }
+
+    /** Brings a deleted script back with its story and history, as a script of its own; returns its id. */
+    suspend fun undelete(id: String, backup: Boolean): String? {
+        val back = locked {
+            val e = deletedEntry(id)?.takeIf { it.owner == account } ?: return@locked null
+            // A synced script may be back already, brought in from the server.
+            val again = e.link?.let { l -> links().entries.firstOrNull { it.value.sharedId == l.sharedId } }
+            val newId = again?.key?.takeIf { file(it).readText() == e.text } ?: add(e.text).also { added ->
+                if (e.link != null && again == null) linkFile(added).writeSafely(json.encodeToString(e.link.copy(state = e.link.state.copy(text = e.text))))
+                else if (e.story.isNotEmpty()) storyFile(added).writeSafely(json.encodeToString(e.story))
+                deletedLog(id).renameTo(logFile(added)); deletedStart(id).renameTo(startFile(added))
+                if (backup) updatePending { it.copy(upload = it.upload + added) }
+            }
+            forget(id)
+            _docs.value = scan()
+            _deleted.value = scanDeleted()
+            newId
         }
+        if (backup) flushPending()
+        return back
+    }
+
+    /** Removes a deleted script for good. */
+    suspend fun deleteForGood(id: String) = locked {
+        forget(id)
+        _deleted.value = scanDeleted()
     }
 
     /** Queues one document for the server copy and tries to send everything queued. */
     suspend fun backUp(id: String): Boolean {
-        backupLock.withLock { withContext(Dispatchers.IO) { pending().let { setPending(it.copy(upload = it.upload + id)) } } }
+        withContext(Dispatchers.IO) { updatePending { it.copy(upload = it.upload + id) } }
         return flushPending()
     }
 
     /**
      * Sends queued uploads and deletions in one update. Returns true when nothing is left
-     * waiting; on failure (e.g. offline) everything stays queued for the next attempt.
+     * waiting; on failure (e.g. offline) everything stays queued for the next attempt. A server
+     * copy another device changed meanwhile is kept as a script of its own before it's replaced.
      */
     suspend fun flushPending(): Boolean = backupLock.withLock {
         // Each account's backup holds only its own scripts; others' wait for their account.
         val mine = account
         val queued = withContext(Dispatchers.IO) { pending() }.let { p -> p.copy(upload = p.upload.filter { ownerOf(it) == mine || ownerOf(it) == null }.toSet()) }
         if (queued.upload.isEmpty() && queued.delete.isEmpty()) return@withLock pendingCount == 0
+        var sent = emptyMap<String, String>()
         val ok = runCatching {
             val current = repository.loadCustomPrefs(PREFS_ID, fresh = true)
-            val uploads = withContext(Dispatchers.IO) {
+            val entries = locked {
+                val known = agreed()
                 queued.upload.mapNotNull { id ->
                     file(id).takeIf { it.exists() }?.let { f ->
+                        val text = f.readText()
+                        val theirs = current[id]?.let { raw -> runCatching { json.decodeFromString<BackupEntry>(raw) }.getOrNull() }
+                        // A synced script's versions are merged by its session; others' are kept side by side.
+                        if (theirs != null && theirs.text != text && link(id) == null) {
+                            val changedElsewhere = known[id]?.let { it != hash(theirs.text) } ?: (theirs.modifiedMs > f.lastModified())
+                            if (changedElsewhere) {
+                                keepCopy(theirs.text, theirs.story.orEmpty())
+                                updateAgreed(mapOf(id to theirs.text)) // kept once, even if sending fails now
+                                _docs.value = scan()
+                            }
+                        }
                         // A shared script's story is backed up as it stands here, like its text.
                         val story = link(id)?.state?.records ?: readStory(id)
-                        id to json.encodeToString(BackupEntry(f.readText(), f.lastModified(), story.takeIf { it.isNotEmpty() }))
+                        id to BackupEntry(text, f.lastModified(), story.takeIf { it.isNotEmpty() })
                     }
                 }.toMap()
             }
-            repository.saveCustomPrefs(current - queued.delete + uploads, PREFS_ID)
+            repository.saveCustomPrefs(current - queued.delete + entries.mapValues { json.encodeToString(it.value) }, PREFS_ID)
+            sent = entries.mapValues { it.value.text }
         }.isSuccess
         if (ok) {
             // Only clear what was sent; edits made meanwhile stay queued.
-            withContext(Dispatchers.IO) { pending().let { setPending(Pending(it.upload - queued.upload, it.delete - queued.delete)) } }
+            locked {
+                updateAgreed(sent)
+                val done = queued.upload.filter { id -> !file(id).exists() || file(id).readText() == sent[id] }.toSet()
+                updatePending { Pending(it.upload - done, it.delete - queued.delete) }
+            }
         }
         ok && withContext(Dispatchers.IO) { pending().let { it.upload.isEmpty() && it.delete.isEmpty() } }
     }
 
-    /** Brings in server copies that are newer than, or missing from, this TV. Returns how many. */
+    /**
+     * Brings in server copies that are newer than, or missing from, this device. Returns how many.
+     * What was written here since the two last agreed is kept as a script of its own; when that
+     * isn't known, the version replaced goes to Recently deleted.
+     */
     suspend fun restore(): Int {
         val remote = runCatching { repository.loadCustomPrefs(PREFS_ID) }.getOrNull() ?: return 0
-        var restored = 0
-        val deletedHere = withContext(Dispatchers.IO) { pending().delete }
-        withContext(Dispatchers.IO) {
+        return locked {
+            var restored = 0
+            val deletedHere = pending().delete
+            val known = agreed()
+            val nowAgreed = mutableMapOf<String, String?>()
             for ((id, raw) in remote) {
                 if (id in deletedHere) continue
                 val entry = runCatching { json.decodeFromString<BackupEntry>(raw) }.getOrNull() ?: continue
@@ -358,17 +532,34 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
                 // Someone else's script on this device keeps its owner; a backup never takes it.
                 val owner = ownerOf(id)
                 if (owner != null && owner != account) continue
-                if (!local.exists() || local.lastModified() < entry.modifiedMs) {
+                val here = local.takeIf { it.exists() }?.readText()
+                // A synced script here is brought up to date by its session, never by a backup.
+                if (here != null && link(id) != null) continue
+                if (here == entry.text) {
+                    nowAgreed[id] = entry.text
+                    continue
+                }
+                if (here == null || local.lastModified() < entry.modifiedMs) {
+                    if (here != null) {
+                        val base = known[id]
+                        if (base == null) keepDeleted(kotlin.uuid.Uuid.random().toString(), DeletedEntry(here, account, dev.nitrate.android.nowMs(), readStory(id)))
+                        else if (base != hash(here)) keepCopy(here, readStory(id))
+                    }
                     account?.let { a -> synchronized(lock) { owners[id] = a; saveOwners() } }
-                    local.writeText(entry.text)
+                    local.writeSafely(entry.text)
                     local.setLastModified(entry.modifiedMs)
+                    // Its history here goes on from the version brought in.
+                    if (here != null) record(id, here, entry.text, emptyList())
                     entry.story?.let { if (link(id) == null) saveStory(id, it) }
+                    nowAgreed[id] = entry.text
                     restored++
                 }
             }
+            updateAgreed(nowAgreed)
+            _docs.value = scan()
+            _deleted.value = scanDeleted()
+            restored
         }
-        _docs.value = scan()
-        return restored
     }
 
     companion object {
@@ -377,6 +568,7 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
         const val MAX_LOCAL_EDITS = 20_000
         /** Days of writing kept for goals and streaks. */
         const val MAX_WRITTEN_DAYS = 366
-
+        /** How long a deleted script can be brought back. */
+        const val DELETED_KEPT_DAYS = 30
     }
 }

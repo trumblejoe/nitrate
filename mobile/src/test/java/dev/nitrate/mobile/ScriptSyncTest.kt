@@ -190,4 +190,95 @@ class ScriptSyncTest {
         assertEquals("On this device", store.docs.value.single().placeLabel.en())
         assertFalse(store.docs.value.single().isShared)
     }
+
+    /** Another device's store over the same server: its files are its own. */
+    private fun device(server: Server, name: String) =
+        WritingStore(File(context.filesDir, "writing/$name").apply { mkdirs() }.absolutePath, server).also { it.account = home }
+
+    @Test fun twoDevicesChangingOneScriptKeepBothVersions() = runBlocking {
+        val server = Server(home, emptyMap())
+        val a = device(server, "a")
+        val b = device(server, "b")
+        val id = a.create("Title: Pier\n\nGulls.")
+        assertTrue(a.backUp(id))
+        assertEquals(1, b.restore())
+        // Only one device changed it: the other just catches up, no copy.
+        b.save(id, "Title: Pier\n\nGulls. Rain.", backup = true)
+        assertTrue(b.flushPending())
+        File(context.filesDir, "writing/a/writing/$id.fountain").setLastModified(1_000)
+        assertEquals(1, a.restore())
+        assertEquals("Title: Pier\n\nGulls. Rain.", a.read(id))
+        assertEquals(1, a.docs.value.size)
+        // Both changed it: the last sent is the script, the other is kept beside it.
+        b.save(id, "Title: Pier\n\nFrom b.", backup = true)
+        assertTrue(b.flushPending())
+        a.save(id, "Title: Pier\n\nFrom a.", backup = true)
+        a.flushPending()
+        assertEquals("Title: Pier\n\nFrom a.", a.read(id))
+        val copy = a.docs.value.single { it.id != id }
+        assertTrue(copy.keptCopy)
+        assertEquals("Title: Pier\n\nFrom b.", a.read(copy.id))
+        assertEquals(1, a.copiesKept.value)
+    }
+
+    @Test fun aNewerServerCopyNeverDropsWhatWasWrittenHere() = runBlocking {
+        val server = Server(home, emptyMap())
+        val a = device(server, "a")
+        val b = device(server, "b")
+        val id = a.create("Gulls.")
+        a.backUp(id)
+        b.restore()
+        a.save(id, "Gulls. Written here, never queued.")
+        File(context.filesDir, "writing/a/writing/$id.fountain").setLastModified(1_000)
+        b.save(id, "Gulls. From b.", backup = true)
+        b.flushPending()
+        a.restore()
+        assertEquals("Gulls. From b.", a.read(id))
+        assertEquals("Gulls. Written here, never queued.", a.read(a.docs.value.single { it.keptCopy }.id))
+    }
+
+    @Test fun aDeletedScriptComesBackWithItsHistory() = runBlocking {
+        val (_, store, shared) = setUp(home, emptyMap())
+        val id = store.create("Title: Pier")
+        store.save(id, "Title: Pier\n\nGulls.")
+        store.delete(id, backup = false)
+        store.save(id, "Title: Pier\n\nA late save.")
+        assertTrue(store.docs.value.isEmpty())
+        store.account = away
+        assertTrue(store.deleted.value.isEmpty())
+        store.account = home
+        val back = store.undelete(store.deleted.value.single().id, backup = false)!!
+        assertEquals("Title: Pier\n\nGulls.", store.read(back))
+        assertEquals(1, shared.history(back).log().size)
+        assertTrue(store.deleted.value.isEmpty())
+        store.delete(back, backup = false)
+        store.deleteForGood(store.deleted.value.single().id)
+        assertTrue(store.deleted.value.isEmpty())
+    }
+
+    @Test fun aSyncedScriptKeepsWhatsWrittenWhileTheServerIsAway() = runBlocking {
+        val (_, store, shared) = setUp(home, mapOf("http://home" to Plugin()))
+        val id = store.create("Gulls.")
+        shared.autoSync()
+        val noServer = SharedWriting(store, Server(home, emptyMap()), MutableStateFlow(null)) { "joe" }
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Job())
+        assertNull(noServer.session(id, scope))
+        store.save(id, "Gulls. Written on a train.")
+        noServer.storyFor(id, null, scope).change(listOf(Story.setEntry("e1", Story.CHARACTERS, "SAM", "A cook")))
+        while (store.link(id)!!.state.pendingRecords.isEmpty()) kotlinx.coroutines.delay(10)
+        // The server is back: the session opens with it, still to be sent.
+        val session = shared.session(id, scope)!!
+        assertEquals("Gulls. Written on a train.", session.text.value)
+        assertTrue(session.pending.value)
+        assertEquals("A cook", session.story.value.records["e1"]?.get("notes"))
+        scope.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+    }
+
+    @Test fun aSaveReplacesTheWholeFileAndLeavesNothingBehind() = runBlocking {
+        val (_, store, _) = setUp(home, emptyMap())
+        val id = store.create("A long first version of the script.")
+        store.save(id, "Short.")
+        assertEquals("Short.", store.read(id))
+        assertTrue(File(context.filesDir, "writing").listFiles()!!.none { it.name.endsWith(".tmp") })
+    }
 }

@@ -13,6 +13,8 @@ data class WritingDoc(
     val sharedId: String? = null,
     val sharedWith: List<String> = emptyList(),
     val ownerName: String? = null,
+    /** A second version, kept because this device and another had both changed the script. */
+    val keptCopy: Boolean = false,
 ) {
     /** The title for screens: the script's own, else "Untitled". */
     val shownTitle: Words get() = Scripts.shown(title)
@@ -23,9 +25,38 @@ data class WritingDoc(
     /** Where it lives, for document lists: someone's, shared, synced, or only here. */
     val placeLabel: Words get() = when {
         ownerName != null -> words("writing_place_from", ownerName)
+        keptCopy -> words("writing_place_copy")
         isShared -> words("writing_place_shared", sharedWith.joinToString())
         sharedId != null -> words("writing_place_synced")
         else -> words("writing_place_device")
+    }
+}
+
+/** A script deleted on this device not long ago, which can still be brought back. */
+data class DeletedScript(val id: String, val title: String, val deletedMs: Long) {
+    val shownTitle: Words get() = Scripts.shown(title)
+}
+
+/**
+ * When an editor saves: a moment after typing stops, and every few seconds while it goes on
+ * without a pause, so a long burst is never at risk.
+ */
+class SaveTiming(private val now: () -> Long) {
+    private var since: Long? = null
+
+    /** The text changed: how long to wait before saving it (0: now). */
+    fun changed(): Long {
+        val t = now()
+        val first = since ?: t.also { since = it }
+        return (first + AT_LEAST_MS - t).coerceIn(0, QUIET_MS)
+    }
+
+    /** What's written is being saved. */
+    fun saving() { since = null }
+
+    companion object {
+        const val QUIET_MS = 800L
+        const val AT_LEAST_MS = 5_000L
     }
 }
 

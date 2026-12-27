@@ -216,6 +216,7 @@ fun WritingScreen(
     val store = actions.container.writing
     val settings by actions.container.plugins.host.store.settings(WritingPlugin.id, WritingSettings()).collectAsState(WritingSettings())
     val docs by store.docs.collectAsState()
+    val deleted by store.deleted.collectAsState()
     var docId by remember { mutableStateOf<String?>(null) }
     var value by remember { mutableStateOf(TextFieldValue("")) }
     var saved by remember { mutableStateOf("") }
@@ -241,7 +242,11 @@ fun WritingScreen(
     val sessionPending by (session?.pending ?: kotlinx.coroutines.flow.MutableStateFlow(false)).collectAsState()
     LaunchedEffect(session) {
         val s = session ?: return@LaunchedEffect
-        if (value.text != s.text.value) value = TextFieldValue(s.text.value, TextRange(s.text.value.length))
+        if (value.text != s.text.value) {
+            // Typed here since the last save (the server came back mid-line): the session takes it.
+            if (value.text != saved) s.edit(value.text, value.selection.start)
+            else value = TextFieldValue(s.text.value, TextRange(s.text.value.length))
+        }
         // Others' changes: the text moves under the cursor, which keeps its place in the words.
         s.remote.collect { change ->
             val t = s.text.value
@@ -393,10 +398,27 @@ fun WritingScreen(
         if (transfer?.state?.value?.running == true) transfer.stop(dev.nitrate.core.words.Words.plain(transferOffBackground))
     }
 
+    val timing = remember { dev.nitrate.core.writing.SaveTiming { dev.nitrate.android.nowMs() } }
+
+    /** Saves what's written now; false (and says so) when the device couldn't. */
+    suspend fun saveNow(id: String): Boolean {
+        val text = value.text
+        timing.saving()
+        return runCatching { store.save(id, text, settings.backupToServer, live = session != null) }
+            .onSuccess { if (docId == id) saved = text }
+            .onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                status = getString(Res.string.writing_screen_save_failed)
+            }.isSuccess
+    }
+
     fun open(id: String) = scope.launch {
+        // What was just typed in the script being left is saved first (unless it was just deleted or moved).
+        docId?.takeIf { value.text != saved }?.let { if (!saveNow(it)) return@launch }
+        val text = store.read(id)
         docId = id
-        saved = store.read(id)
-        value = TextFieldValue(saved)
+        saved = text
+        value = TextFieldValue(text)
         showDocs = false
     }
 
@@ -425,16 +447,27 @@ fun WritingScreen(
     LaunchedEffect(value.text, docId) {
         val id = docId ?: return@LaunchedEffect
         if (value.text == saved) return@LaunchedEffect
-        delay(800)
+        delay(timing.changed())
         typedToday.take().takeIf { !it.isEmpty }?.let { store.addWritten(today(), it) }
-        store.save(id, value.text)
-        saved = value.text
+        if (!saveNow(id)) return@LaunchedEffect
         status = getString(Res.string.writing_screen_saved)
         if (settings.backupToServer) {
             delay(5_000)
             status = if (store.backUp(id)) getString(Res.string.writing_screen_saved_backed_up) else getString(Res.string.writing_screen_saved_backup_waiting)
         }
     }
+
+    // Leaving the editor, or the app going to the background: what's written is saved without waiting.
+    val leaving by rememberUpdatedState {
+        docId?.let { id -> if (value.text != saved || store.pendingCount > 0) store.saveLater(id, value.text, settings.backupToServer, live = session != null) }
+    }
+    DisposableEffect(Unit) { onDispose { leaving() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { leaving() }
+
+    // Two devices changed the same script: say that both versions are here.
+    val copiesKept by store.copiesKept.collectAsState()
+    val copiesBefore = remember { copiesKept }
+    LaunchedEffect(copiesKept) { if (copiesKept > copiesBefore) status = getString(Res.string.writing_screen_copy_kept) }
 
     fun convert(element: Element) = applyTyped(dev.nitrate.core.writing.ScriptAssist.convert(value.text, value.selection.start, element))
 
@@ -546,6 +579,27 @@ fun WritingScreen(
                         },
                     )
                 }
+                if (deleted.isNotEmpty()) item(key = "deleted-heading") {
+                    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp)) {
+                        Text(stringResource(Res.string.writing_screen_deleted_heading), style = MaterialTheme.typography.labelLarge, color = accentColor())
+                        Text(stringResource(Res.string.writing_screen_deleted_note, dev.nitrate.android.writing.WritingStore.DELETED_KEPT_DAYS), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                }
+                items(deleted, key = { "deleted-" + it.id }) { gone ->
+                    var confirm by remember { mutableStateOf(false) }
+                    ListItem(
+                        headlineContent = { Text(gone.shownTitle.text()) },
+                        supportingContent = { Text(dev.nitrate.mobile.platform.formatDateTime(gone.deletedMs)) },
+                        trailingContent = {
+                            Row {
+                                TextButton(onClick = { scope.launch { store.undelete(gone.id, settings.backupToServer)?.let { open(it) } } }) { Text(stringResource(Res.string.writing_screen_deleted_restore)) }
+                                TextButton(onClick = { if (confirm) scope.launch { store.deleteForGood(gone.id) } else confirm = true }) {
+                                    Text(stringResource(if (confirm) Res.string.writing_screen_deleted_confirm else Res.string.writing_screen_deleted_remove), color = colors.error)
+                                }
+                            }
+                        },
+                    )
+                }
             }
         } else if (tab == StoryTab.SCENES) {
             ScenesPanel(storyCtx, Modifier.weight(1f))
@@ -639,7 +693,7 @@ fun WritingScreen(
                         if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) return@onPreviewKeyEvent false
                         ELEMENT_KEYS[event.key]?.let { convert(it); return@onPreviewKeyEvent true }
                         when (event.key) {
-                            Key.S -> { docId?.let { id -> scope.launch { store.save(id, value.text); saved = value.text; status = getString(Res.string.writing_screen_saved) } }; true }
+                            Key.S -> { docId?.let { id -> scope.launch { if (saveNow(id)) status = getString(Res.string.writing_screen_saved) } }; true }
                             Key.N -> { scope.launch { open(store.create()) }; true }
                             Key.O -> { showDocs = true; true }
                             Key.F -> { finding = false; true }

@@ -126,4 +126,25 @@ class FadeInTest {
         val text = "She rates it 5\\* out of 5 in file\\_name.\n"
         assertEquals(text, FadeIn.import(FadeIn.export(text)))
     }
+
+    @Test
+    fun `Fountain's own marks never reach Fade In as text`() {
+        val xml = FadeIn.toOsfXml("INT. HOUSE - DAY #12A#\n\nBOB\nHello.\n\nANN ^\nHi. [[softer?]]\n\nHe waits [[how long?]] here. /* cut */\n")
+        assertTrue(xml.contains("<text>INT. HOUSE - DAY</text>"))
+        assertTrue(xml.contains("""<style basestyle="Character"/><text>ANN</text>"""))
+        assertTrue(xml.contains("<text>Hi.</text>"))
+        assertTrue(xml.contains("<text>He waits here.</text>"))
+    }
+
+    @Test
+    fun `symbols that aren't emphasis stay as written`() {
+        val xml = FadeIn.toOsfXml("He computes 5 * 3 and stops. She writes snake_case here.\n")
+        assertTrue(xml.contains("<text>He computes 5 * 3 and stops. She writes snake_case here.</text>"))
+    }
+
+    @Test
+    fun `centered text, page breaks and the credit survive the round trip`() {
+        val text = "Title: Test\nCredit: Written by\nAuthor: Me\n\nShe leaves.\n\n===\n\n>THE END<\n"
+        assertEquals(text, FadeIn.import(FadeIn.export(text)))
+    }
 }

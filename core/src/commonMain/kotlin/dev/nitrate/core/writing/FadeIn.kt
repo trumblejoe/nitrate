@@ -10,6 +10,11 @@ import kotlin.uuid.Uuid
  * (the `osf` Rust crate and `rsdoiel/osf`): `<para>` elements with a base style
  * (`basestyle`, `baseStyleName` or `basestylename`) and `<text>` runs that may be bold,
  * italic or underlined; title page fields are `<titlepage>` paragraphs with a `bookmark`.
+ *
+ * What that structure has no known place for goes over as plain screenplay text, never as
+ * Fountain's marks: dual dialogue as two speeches in turn, and scene numbers left out. Final
+ * Draft's format, which Fade In imports, carries both. Centering and page breaks are written as
+ * the style attributes `align` and `pagebreakbefore`, not yet tried in Fade In itself.
  */
 object FadeIn {
     private const val STYLE_SCENE = "Scene Heading"
@@ -20,10 +25,12 @@ object FadeIn {
     private const val STYLE_TRANSITION = "Transition"
     private const val STYLE_SHOT = "Shot"
 
+    private const val CREDIT = ""
+
     /** Fountain title page keys to OSF title page bookmarks. Other keys have no Fade In field and are dropped. */
     private val TITLE_KEYS = mapOf(
         "title" to "Title",
-        "credit" to null, // "Written by" line: implied by Author in Fade In
+        "credit" to CREDIT, // no field of its own: a plain line of the title page
         "author" to "Author",
         "authors" to "Author",
         "draft date" to "Draft",
@@ -42,7 +49,9 @@ object FadeIn {
         val titlePage = parseTitlePage(lines, elements)
 
         val paras = StringBuilder()
+        var pageBreak = false
         for ((i, e) in elements.withIndex()) {
+            if (e == Element.PAGE_BREAK) pageBreak = true
             val style = when (e) {
                 Element.SCENE_HEADING -> STYLE_SCENE
                 Element.ACTION, Element.CENTERED -> STYLE_ACTION
@@ -50,18 +59,26 @@ object FadeIn {
                 Element.PARENTHETICAL -> STYLE_PARENTHETICAL
                 Element.DIALOGUE, Element.LYRIC -> STYLE_DIALOGUE
                 Element.TRANSITION -> STYLE_TRANSITION
-                // Notes, sections, synopses, boneyard and page breaks have no OSF paragraph.
+                // Notes, sections, synopses and boneyard have no OSF paragraph.
                 else -> null
             } ?: continue
-            paras.append("    <para><style basestyle=\"").append(style).append("\"/>")
-            appendRuns(paras, stripForcing(lines[i].trim(), e))
+            val text = plain(ScreenplayPdf.clean(lines[i]).trim(), e)
+            if (text.isEmpty()) continue
+            paras.append("    <para><style basestyle=\"").append(style).append('"')
+            if (e == Element.CENTERED) paras.append(" align=\"center\"")
+            if (pageBreak) paras.append(" pagebreakbefore=\"1\"")
+            pageBreak = false
+            paras.append("/>")
+            appendRuns(paras, text)
             paras.append("</para>\n")
         }
 
         val title = StringBuilder()
         for ((bookmark, value) in titlePage) {
             for (line in value.split('\n')) {
-                title.append("    <para bookmark=\"").append(bookmark).append("\"><style basestyle=\"Action\"/>")
+                title.append("    <para")
+                if (bookmark != CREDIT) title.append(" bookmark=\"").append(bookmark).append('"')
+                title.append("><style basestyle=\"Action\"/>")
                 appendRuns(title, line)
                 title.append("</para>\n")
             }
@@ -107,11 +124,11 @@ object FadeIn {
         return out
     }
 
-    /** Removes Fountain's force markers, which aren't part of the text. */
-    private fun stripForcing(line: String, e: Element): String = when (e) {
-        Element.SCENE_HEADING -> line.removePrefix(".")
+    /** Removes Fountain's own marks (forcing, scene numbers, dual dialogue), which aren't part of the text. */
+    private fun plain(line: String, e: Element): String = when (e) {
+        Element.SCENE_HEADING -> Fountain.SCENE_NUMBER.replace(line.removePrefix("."), "").trim()
         Element.ACTION -> line.removePrefix("!")
-        Element.CHARACTER -> line.removePrefix("@")
+        Element.CHARACTER -> line.removePrefix("@").removeSuffix("^").trim()
         Element.TRANSITION -> line.removePrefix(">")
         Element.CENTERED -> line.removePrefix(">").removeSuffix("<").trim()
         Element.LYRIC -> line.removePrefix("~")
@@ -120,35 +137,21 @@ object FadeIn {
 
     /** Writes `<text>` runs, turning Fountain's ***bold italic***, **bold**, *italic* and _underline_ into attributes. */
     private fun appendRuns(sb: StringBuilder, text: String) {
-        if (text.isEmpty()) { sb.append("<text></text>"); return }
-        var bold = false
-        var italic = false
-        var underline = false
-        val run = StringBuilder()
-        fun flush() {
-            if (run.isEmpty()) return
+        val chars = ScreenplayPdf.emphasis(text)
+        if (chars.isEmpty()) { sb.append("<text></text>"); return }
+        var start = 0
+        while (start < chars.size) {
+            val s = chars[start]
+            var end = start
+            while (end < chars.size && chars[end].bold == s.bold && chars[end].italic == s.italic && chars[end].underline == s.underline) end++
             sb.append("<text")
-            if (bold) sb.append(" bold=\"1\"")
-            if (italic) sb.append(" italic=\"1\"")
-            if (underline) sb.append(" underline=\"1\"")
-            sb.append('>').append(Xml.escape(run.toString())).append("</text>")
-            run.clear()
+            if (s.bold) sb.append(" bold=\"1\"")
+            if (s.italic) sb.append(" italic=\"1\"")
+            if (s.underline) sb.append(" underline=\"1\"")
+            sb.append('>').append(Xml.escape(chars.subList(start, end).joinToString("") { it.c.toString() })).append("</text>")
+            start = end
         }
-        var i = 0
-        while (i < text.length) {
-            when {
-                text[i] == '\\' && i + 1 < text.length -> { run.append(text[i + 1]); i += 2; continue }
-                text.startsWith("***", i) -> { flush(); bold = !bold; italic = !italic; i += 3; continue }
-                text.startsWith("**", i) -> { flush(); bold = !bold; i += 2; continue }
-                text[i] == '*' -> { flush(); italic = !italic; i += 1; continue }
-                text[i] == '_' -> { flush(); underline = !underline; i += 1; continue }
-            }
-            run.append(text[i])
-            i++
-        }
-        flush()
     }
-
 
     // ---- .fadein -> Fountain ----
 
@@ -164,7 +167,7 @@ object FadeIn {
             ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("fadein_no_screenplay"))
     }
 
-    private class Para(val style: String, val text: String, val bookmark: String?)
+    private class Para(val style: String, val text: String, val bookmark: String?, val centered: Boolean, val newPage: Boolean)
 
     fun fromOsfXml(xml: ByteArray): String {
         // DOCTYPEs and external entities are never resolved by this parser.
@@ -177,7 +180,7 @@ object FadeIn {
                 val styleEl = p.firstElement("style")
                 val style = styleEl?.let { st -> listOf("basestyle", "baseStyleName", "basestylename").map(st::attr).firstOrNull { it.isNotEmpty() } }.orEmpty()
                 val text = p.elements("text").joinToString("") { t -> t.toFountainRun() }
-                Para(style, text, p.attr("bookmark").ifEmpty { null })
+                Para(style, text, p.attr("bookmark").ifEmpty { null }, styleEl?.attr("align") == "center", styleEl?.attr("pagebreakbefore") == "1")
             }
         }
 
@@ -188,7 +191,9 @@ object FadeIn {
         for (p in paras("titlepage")) {
             val key = when (p.bookmark) {
                 "Title" -> "Title"; "Author" -> "Author"; "Draft" -> "Draft date"
-                "Contact" -> "Contact"; "Copyright" -> "Copyright"; else -> null
+                "Contact" -> "Contact"; "Copyright" -> "Copyright"
+                null -> "Credit".takeIf { FinalDraft.CREDIT.matches(p.text.trim()) }
+                else -> null
             } ?: continue
             if (p.text.isNotBlank()) titleFields.getOrPut(key) { mutableListOf() } += p.text.trim()
         }
@@ -210,8 +215,9 @@ object FadeIn {
             val inDialogue = p.style in setOf(STYLE_PARENTHETICAL, STYLE_DIALOGUE) &&
                 previous in setOf(STYLE_CHARACTER, STYLE_PARENTHETICAL, STYLE_DIALOGUE)
             // Dialogue blocks stay together; everything else is separated by a blank line.
-            if (previous != null && !inDialogue) out.append('\n')
-            out.append(toFountainLine(p.style, text)).append('\n')
+            if (p.newPage) out.append(if (previous != null) "\n===\n" else "===\n")
+            if ((previous != null || p.newPage) && !inDialogue) out.append('\n')
+            out.append(if (p.centered && p.style == STYLE_ACTION) ">$text<" else toFountainLine(p.style, text)).append('\n')
             previous = p.style
         }
         return out.toString().trimEnd() + "\n"

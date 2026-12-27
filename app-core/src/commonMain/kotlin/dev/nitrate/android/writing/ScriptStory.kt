@@ -46,3 +46,26 @@ class LocalStory(
         }
     }
 }
+
+/** A synced script's story while its server is away: changes wait in the link, for the session to send. */
+class WaitingStory(
+    private val store: WritingStore,
+    private val localId: String,
+    link: SharedLink,
+    private val scope: CoroutineScope,
+    private val selfId: String,
+    private val selfName: String,
+) : ScriptStory {
+    private val state = MutableStateFlow(
+        link.state.pendingRecords.flatMap { it.changes }.fold(Story(link.state.records)) { s, c -> s.apply(c, selfId, selfName, dev.nitrate.android.nowMs()) },
+    )
+    override val story: StateFlow<Story> = state
+
+    override fun change(changes: List<RecordChange>) {
+        if (changes.isEmpty()) return
+        val now = dev.nitrate.android.nowMs()
+        state.value = changes.fold(state.value) { s, c -> s.apply(c, selfId, selfName, now) }
+        val waiting = dev.nitrate.core.writing.PendingRecords(kotlin.uuid.Uuid.random().toString(), changes)
+        scope.launch { store.updateLink(localId) { l -> l.copy(state = l.state.copy(pendingRecords = l.state.pendingRecords + waiting)) } }
+    }
+}

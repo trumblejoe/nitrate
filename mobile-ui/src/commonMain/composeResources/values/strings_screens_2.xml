@@ -870,4 +870,11 @@
 
     <!-- DesktopSyncHost.kt (Windows): the phone's sync check -->
     <string name="desktop_sync_host_this_computer">This computer</string>
+    <string name="writing_screen_save_failed">Could not save. Free up some space on this device; your text is still open here.</string>
+    <string name="writing_screen_copy_kept">Another device changed this script too. Both versions are in Documents.</string>
+    <string name="writing_screen_deleted_heading">Recently deleted</string>
+    <string name="writing_screen_deleted_note">Kept on this device for %1$s days.</string>
+    <string name="writing_screen_deleted_restore">Restore</string>
+    <string name="writing_screen_deleted_remove">Delete permanently</string>
+    <string name="writing_screen_deleted_confirm">Confirm deletion</string>
 </resources>

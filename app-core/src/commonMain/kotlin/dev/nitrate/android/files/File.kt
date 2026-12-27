@@ -35,6 +35,24 @@ class File(val path: Path) {
         fs.write(path) { writeUtf8(text) }
     }
 
+    /**
+     * Replaces the file whole: written beside it and on the disk before it takes the file's
+     * place, so a crash or a full disk part-way leaves the old one as it was.
+     */
+    fun writeSafely(text: String) {
+        val temp = File("$path.tmp")
+        temp.delete()
+        fs.openReadWrite(temp.path).use { handle ->
+            handle.sink().buffer().use { it.writeUtf8(text) }
+            handle.flush()
+        }
+        if (!temp.renameTo(this)) {
+            // The system refused the swap (another program has the file open): write it in place.
+            writeText(text)
+            temp.delete()
+        }
+    }
+
     fun writeBytes(bytes: ByteArray) {
         fs.write(path) { write(bytes) }
     }

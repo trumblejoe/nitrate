@@ -72,7 +72,7 @@ class SharedWriting(
         val records = store.readStory(localId).values.filter { !it.deleted }.map { dev.nitrate.core.writing.story.RecordChange(it.id, it.type, it.fields) }
         val doc = server.createSharedScript(store.read(localId), members, records)
         store.setDeviceOnly(localId, false)
-        store.saveLink(localId, SharedLink(doc.info.id, account(), SharedScriptSession.fresh(doc), doc.info.members.map { it.name }))
+        store.saveLink(localId, SharedLink(doc.info.id, account(), SharedScriptSession.fresh(doc), doc.info.members.map { it.name }), keepText = true)
         return doc.info
     }
 
@@ -82,7 +82,7 @@ class SharedWriting(
         val members = (listOf(info.owner) + info.members).filter { it.id != server.userId }.map { it.name }
         val ownerName = info.owner.name.takeIf { info.owner.id != server.userId }
         val shownMembers = if (ownerName != null) members - ownerName else members
-        if (link.members != shownMembers || link.ownerName != ownerName) store.saveLink(localId, link.copy(members = shownMembers, ownerName = ownerName))
+        if (link.members != shownMembers || link.ownerName != ownerName) store.updateLink(localId) { it.copy(members = shownMembers, ownerName = ownerName) }
     }
 
     // ---- Syncing this profile's scripts with its server ----
@@ -199,9 +199,11 @@ class SharedWriting(
         )
     }
 
-    /** A script's story: the live session's when shared, else the one kept on the device. */
+    /** A script's story: the live session's when shared, the link's while the server is away, else the one kept on the device. */
     fun storyFor(localId: String, session: SharedScriptSession?, scope: CoroutineScope): ScriptStory =
-        session?.let(::SharedStory) ?: LocalStory(store, localId, scope, server.userId, selfName)
+        session?.let(::SharedStory)
+            ?: store.link(localId)?.let { WaitingStory(store, localId, it, io, server.userId.orEmpty(), selfName().orEmpty()) }
+            ?: LocalStory(store, localId, scope, server.userId, selfName)
 
     /** Who can be given scenes in a script: this user, and the others it's shared with. */
     suspend fun writers(localId: String, selfName: String?): List<UserRef> {
@@ -274,12 +276,19 @@ class SharedWriting(
         return dev.nitrate.core.writing.story.History.attribution(start, owner, log(localId))
     }
 
-    /** Keeps the latest state, written a moment after typing stops (each write replaces the one before). */
+    /** When each script's oldest unwritten state came, so typing without a pause is still written. */
+    private val waitingSince = mutableMapOf<String, Long>()
+
+    /** Keeps the latest state, written a moment after typing stops or every few seconds while it goes on. */
     private fun saveSoon(localId: String, link: SharedLink) {
         synchronized(pendingSavesLock) {
             pendingSaves[localId]?.cancel()
+            val now = dev.nitrate.android.nowMs()
+            val since = waitingSince.getOrPut(localId) { now }
+            val wait = (since + SAVE_AT_LEAST_MS - now).coerceIn(0, SAVE_DELAY_MS)
             pendingSaves[localId] = io.launch {
-                delay(SAVE_DELAY_MS)
+                delay(wait)
+                synchronized(pendingSavesLock) { waitingSince.remove(localId) }
                 store.saveLink(localId, link)
             }
         }
@@ -290,5 +299,6 @@ class SharedWriting(
     companion object {
         const val FEATURE = "scripts"
         const val SAVE_DELAY_MS = 400L
+        const val SAVE_AT_LEAST_MS = 5_000L
     }
 }

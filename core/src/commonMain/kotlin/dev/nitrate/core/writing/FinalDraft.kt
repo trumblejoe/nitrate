@@ -34,8 +34,10 @@ object FinalDraft {
             nodes += Node.One(p)
         }
         while (i < lines.size) {
-            val raw = lines[i]
+            val raw = ScreenplayPdf.clean(lines[i])
             val line = raw.trim()
+            // Only a note on this line of a speech or action: nothing to write.
+            if (line.isEmpty() && elements[i] != Element.BLANK) { i++; continue }
             when (elements[i]) {
                 Element.SCENE_HEADING -> {
                     var heading = line
@@ -65,7 +67,7 @@ object FinalDraft {
                             second[0].revised = i in changed
                             i++
                             while (i < lines.size && elements[i] in setOf(Element.PARENTHETICAL, Element.DIALOGUE)) {
-                                second += Para(if (elements[i] == Element.PARENTHETICAL) "Parenthetical" else "Dialogue", lines[i].trim(), revised = i in changed)
+                                second += Para(if (elements[i] == Element.PARENTHETICAL) "Parenthetical" else "Dialogue", ScreenplayPdf.clean(lines[i]).trim(), revised = i in changed)
                                 i++
                             }
                             nodes += Node.Dual(first + second)
@@ -222,7 +224,7 @@ object FinalDraft {
         }
     }
 
-    private val CREDIT = Regex("""^((written|screenplay|story|teleplay)( and \w+)?\s+)?by$""", RegexOption.IGNORE_CASE)
+    internal val CREDIT = Regex("""^((written|screenplay|story|teleplay)( and \w+)?\s+)?by$""", RegexOption.IGNORE_CASE)
 
     /** Final Draft's title page is free text: the first line is the title, a "Written by" line the credit, the line after it the author, the rest contact (left) or draft (right). */
     private fun titleFieldsFrom(paragraphs: List<XmlElement>): Map<String, List<String>> {

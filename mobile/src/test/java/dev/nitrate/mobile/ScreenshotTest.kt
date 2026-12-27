@@ -378,6 +378,18 @@ class ScreenshotTest {
         c.sharedWriting.open("shared-1")
     }) { actions -> WritingScreen(actions, onBack = {}) }
 
+    /** Writing's documents, with a script deleted not long ago to bring back. */
+    @Test fun writingDocuments() = shoot("phone-writing-documents", setup = { c ->
+        c.writing.account = c.server.currentAccountKey
+        c.writing.docs.value.forEach { c.writing.delete(it.id, backup = false) }
+        c.writing.deleted.value.forEach { c.writing.deleteForGood(it.id) }
+        c.writing.create("Title: Night Shift\n\nINT. DINER - NIGHT")
+        c.writing.delete(c.writing.create("Title: Harbour Lights\n\nEXT. PIER - DAWN"), backup = false)
+    }, act = {
+        compose.onNodeWithContentDescription("Documents").performClick()
+        settle(1_000)
+    }) { actions -> WritingScreen(actions, onBack = {}) }
+
     private fun storyContext() = dev.nitrate.android.writing.StoryContext(
         text = dev.nitrate.testing.SampleStory.text, scenes = dev.nitrate.testing.SampleStory.scenes, story = dev.nitrate.testing.SampleStory.story,
         selfId = "user-1", selfName = "joe", people = emptyList(), changeStory = {}, applyText = {}, openInScript = {}, history = null,

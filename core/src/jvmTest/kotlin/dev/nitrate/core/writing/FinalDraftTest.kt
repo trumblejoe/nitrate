@@ -128,4 +128,11 @@ class FinalDraftTest {
         assertTrue(xml.contains("<Paragraph Type=\"Action\"><Text>She sits.</Text>"))
         assertFalse(FinalDraft.export(fountain).decodeToString().contains("RevisionID"))
     }
+
+    @Test
+    fun `notes inside a line are left out`() {
+        val xml = FinalDraft.export("He waits [[how long?]] here.\n\nBOB\n[[softer]]\nHello.\n").decodeToString()
+        assertTrue(xml.contains("<Text>He waits here.</Text>"))
+        assertTrue(!xml.contains("softer") && xml.contains("<Text>Hello.</Text>"))
+    }
 }
