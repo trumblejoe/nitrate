@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Nitrate.Companion.Hosting;
 using Nitrate.Companion.Logic;
+using Nitrate.Companion.Partners;
 using Xunit;
 
 namespace Nitrate.Companion.Tests.Hosting;
@@ -39,6 +40,37 @@ public sealed class RealLogicTests : IDisposable
 
         // The shell serves updates itself; the logic never did.
         Assert.DoesNotContain(routes, r => r.Contains("Nitrate/Updates", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Every type an action takes from the address or the query can be read from one: a type of the logic's own that
+    /// the router couldn't read made every request about one title of a watch group a "validation error".
+    /// </summary>
+    [Fact]
+    public void EveryValueInAnAddressIsReadAsItsType()
+    {
+        var samples = new Dictionary<Type, string>
+        {
+            [typeof(Guid)] = "6f9619ff-8b86-d011-b42d-00cf4fc964ff", [typeof(int)] = "3", [typeof(long)] = "3", [typeof(double)] = "1.5", [typeof(bool)] = "true",
+            [typeof(DateTimeOffset)] = "2026-12-27T08:00:00Z", [typeof(DateTime)] = "2026-12-27T08:00:00Z",
+            [typeof(GroupRef)] = "6f9619ff-8b86-d011-b42d-00cf4fc964ff~7f9619ff-8b86-d011-b42d-00cf4fc964ff~broadcast",
+        };
+        var types = LogicServices.Controllers
+            .SelectMany(c => c.GetMethods(BindingFlags.Instance | BindingFlags.Public).Where(m => m.GetCustomAttributes<HttpMethodAttribute>().Any()))
+            .SelectMany(m => m.GetParameters()).Where(p => p.GetCustomAttributes().Any(a => a is FromQueryAttribute or FromRouteAttribute))
+            .Select(p => Nullable.GetUnderlyingType(p.ParameterType) ?? p.ParameterType).Where(t => t != typeof(string)).Distinct().ToList();
+        Assert.Contains(typeof(GroupRef), types);
+        foreach (var type in types)
+        {
+            var text = type.IsEnum ? Enum.GetNames(type)[0] : samples.GetValueOrDefault(type);
+            Assert.True(text is not null, $"add a sample for {type.Name}: nothing shows the router can read it");
+            Assert.IsType(type, ApiRouter.Read(type, text!));
+        }
+
+        var group = Guid.Parse("6f9619ff-8b86-d011-b42d-00cf4fc964ff");
+        Assert.Equal(new GroupRef(group, Guid.Parse("7f9619ff-8b86-d011-b42d-00cf4fc964ff"), true), ApiRouter.Read(typeof(GroupRef), samples[typeof(GroupRef)]));
+        Assert.Equal(new GroupRef(group), ApiRouter.Read(typeof(GroupRef), "6f9619ff8b86d011b42d00cf4fc964ff"));
+        Assert.Throws<FormatException>(() => ApiRouter.Read(typeof(GroupRef), "not a group"));
     }
 
     [Theory]

@@ -300,7 +300,7 @@ public sealed class ApiRouter
 
             try
             {
-                arguments[i] = TypeDescriptor.GetConverter(target).ConvertFromString(null, CultureInfo.InvariantCulture, text);
+                arguments[i] = Read(target, text);
             }
             catch (Exception e) when (e is FormatException or NotSupportedException or ArgumentException or OverflowException || e.InnerException is FormatException or OverflowException)
             {
@@ -560,8 +560,32 @@ public sealed class ApiRouter
     {
         var t = Nullable.GetUnderlyingType(type) ?? type;
         return t.IsPrimitive || t.IsEnum || t == typeof(string) || t == typeof(Guid) || t == typeof(decimal) || t == typeof(DateTime)
-            || t == typeof(DateTimeOffset) || t == typeof(TimeSpan) || TypeDescriptor.GetConverter(t).CanConvertFrom(typeof(string));
+            || t == typeof(DateTimeOffset) || t == typeof(TimeSpan) || Parser(t) is not null || TypeDescriptor.GetConverter(t).CanConvertFrom(typeof(string));
     }
+
+    /// <summary>
+    /// A value from an address or a query as <paramref name="type"/>; throws what says it isn't one. A type that reads
+    /// itself (<see cref="IParsable{TSelf}"/>, such as a group and its title) does, as in MVC, and is never shown to
+    /// <see cref="TypeDescriptor"/>, which keeps what it learns about a type (and with it the old logic) for good.
+    /// </summary>
+    /// <param name="type">The type, not nullable.</param>
+    /// <param name="text">The value as sent.</param>
+    public static object? Read(Type type, string text)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        if (Parser(type) is { } parse)
+        {
+            return parse.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [text, CultureInfo.InvariantCulture], null);
+        }
+
+        return TypeDescriptor.GetConverter(type).ConvertFromString(null, CultureInfo.InvariantCulture, text);
+    }
+
+    /// <summary>The logic's own type's way of reading itself (null: not one of the logic's, or it has none).</summary>
+    private static MethodInfo? Parser(Type type) =>
+        type.Assembly == typeof(ApiRouter).Assembly && type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IParsable<>))
+            ? type.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static, [typeof(string), typeof(IFormatProvider)])
+            : null;
 
     private static object? Default(Type type) => type.IsValueType && Nullable.GetUnderlyingType(type) is null ? Activator.CreateInstance(type) : null;
 
