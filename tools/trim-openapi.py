@@ -83,6 +83,7 @@ PATHS = [
     "/Library/Refresh",
     "/ScheduledTasks",
     "/ScheduledTasks/Running/{taskId}",
+    "/ScheduledTasks/{taskId}/Triggers",
     "/System/ActivityLog/Entries",
     "/Sessions",
     "/Sessions/{sessionId}/Message",

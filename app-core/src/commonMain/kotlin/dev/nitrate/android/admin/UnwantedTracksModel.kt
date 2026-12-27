@@ -1,14 +1,12 @@
 package dev.nitrate.android.admin
 
 import dev.nitrate.core.MediaServer
-import dev.nitrate.core.admin.DryRunReach
-import dev.nitrate.core.admin.FilePlan
 import dev.nitrate.core.admin.PlanState
 import dev.nitrate.core.admin.TrackDryRun
 import dev.nitrate.core.admin.TrackRemovals
 import dev.nitrate.core.admin.TrackRules
 import dev.nitrate.core.admin.TrackSpace
-import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.admin.TrackTasks
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -20,30 +18,30 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * The Unwanted tracks page, for both apps: the rules (saved as they are changed), and the dry run
- * with one state's files at a time. Made by the page and living as long as it does ([scope]); the
- * dry run itself goes on at the server when the page is left.
+ * The pages of the server's two tasks for unwanted tracks, for both apps: the rules and what the
+ * tasks may do (saved as they are changed), what the last check found, one state's files at a time,
+ * and what was removed. Made by the page and living as long as it does ([scope]). The tasks
+ * themselves are started and stopped as any other scheduled task.
  */
 class UnwantedTracksModel(private val server: MediaServer, private val scope: CoroutineScope) {
     data class State(
         /** Null until read. */
         val rules: TrackRules? = null,
+        val tasks: TrackTasks = TrackTasks(),
         val run: TrackDryRun? = null,
         /** Which files are listed. */
         val showing: PlanState = PlanState.CHANGE,
-        /** Null until read, or when this Companion can't remove tracks. */
+        /** Null until read. */
         val removals: TrackRemovals? = null,
         val busy: Boolean = false,
-        /** Titles found for the words typed, films and shows. */
-        val found: List<MediaItem> = emptyList(),
         val error: Throwable? = null,
     ) {
         val running: Boolean get() = run?.running == true
 
         val removing: Boolean get() = removals?.run?.running == true
 
-        /** What the dry run listed can be removed: it is finished, and the rules are still the ones it used. */
-        val removable: Boolean get() = removals != null && !removing && run != null && !running && !run.rulesChanged && run.counts.change > 0
+        /** What the last check listed can be removed: allowed, finished, and the choices are still the ones it used. */
+        val removable: Boolean get() = tasks.allowed && removals != null && !removing && run != null && !running && !run.rulesChanged && run.counts.change > 0
 
         /** Files of [showing] not listed yet. */
         val more: Boolean get() = run != null && !running && run.files.size < run.counts.of(showing)
@@ -51,82 +49,39 @@ class UnwantedTracksModel(private val server: MediaServer, private val scope: Co
 
     private val state = MutableStateFlow(State())
     val now: StateFlow<State> = state.asStateFlow()
-    private var watching: Job? = null
     private var saving: Job? = null
 
-    /** Reads the rules and the last dry run, and follows one still going. */
+    /** Reads the choices, the last check and what was removed, and follows an undo or removal still going. Called again whenever the task starts or ends. */
     fun open() = ask {
+        val tasks = server.trackTasks()
         val rules = server.trackRules()
-        state.update { it.copy(rules = rules) }
+        state.update { it.copy(rules = rules, tasks = tasks) }
         val run = server.trackDryRun(limit = 0)
-        val removals = runCatching { server.trackRemovals() }.getOrElse { if (it is CancellationException) throw it; null }
+        val removals = server.trackRemovals()
         state.update { it.copy(run = run, removals = removals) }
-        if (removals?.run?.running == true) follow()
-        if (run?.running == true) watch() else if (run != null) show(run.counts.listed.firstOrNull() ?: PlanState.CHANGE)
+        if (removals.run?.running == true) follow()
+        if (run != null && !run.running) show(run.counts.listed.firstOrNull() ?: PlanState.CHANGE)
     }
 
     /** Changes the rules: shown at once, saved in order. */
-    fun change(to: TrackRules) {
-        state.update { it.copy(rules = to, error = null) }
+    fun change(to: TrackRules) = save({ it.copy(rules = to) }, { it.rules == to }) { server.saveTrackRules(to) }
+
+    /** Changes what the tasks may do, in the same way. */
+    fun change(to: TrackTasks) = save({ it.copy(tasks = to) }, { it.tasks == to }) { server.saveTrackTasks(to) }
+
+    private fun save(shown: (State) -> State, latest: (State) -> Boolean, send: suspend () -> Unit) {
+        state.update { shown(it).copy(error = null) }
         val before = saving
         saving = scope.launch {
             before?.join()
             // Only the latest choice is sent when several were made while one was saving.
-            if (state.value.rules != to) return@launch
+            if (!latest(state.value)) return@launch
             attempt {
-                server.saveTrackRules(to)
+                send()
                 server.trackDryRun(limit = 0)?.let { r -> state.update { s -> s.copy(run = s.run?.copy(rulesChanged = r.rulesChanged)) } }
             }
         }
     }
-
-    private var finding: Job? = null
-
-    /** Looks for the films and shows called [words]; nothing for fewer than two letters. */
-    fun find(words: String) {
-        finding?.cancel()
-        val term = words.trim()
-        if (term.length < 2) return state.update { it.copy(found = emptyList()) }
-        finding = scope.launch {
-            delay(TYPING_MS)
-            attempt {
-                val r = server.search(term)
-                state.update { it.copy(found = (r.movies + r.shows).sortedByDescending { t -> t.name.startsWith(term, ignoreCase = true) }.take(FOUND)) }
-            }
-        }
-    }
-
-    /** Starts a dry run of one film or show. */
-    fun start(title: MediaItem) = begin(title.id, null)
-
-    /** Starts a dry run over [reach] of library [libraryId] with the rules as they are now. */
-    fun start(libraryId: String, reach: DryRunReach) = begin(libraryId, reach.newest)
-
-    private fun begin(id: String, newest: Int?) = ask {
-        saving?.join()
-        val run = server.startTrackDryRun(id, newest)
-        state.update { it.copy(run = run) }
-        watch()
-    }
-
-    fun stop() = ask { server.stopTrackDryRun() }
-
-    /**
-     * Removes what the dry run listed, from [plan]'s file or (null) from every file it said would
-     * change. The rules shown when it was confirmed are saved first: the server removes nothing by
-     * rules nobody saved, or by any but the ones the dry run used.
-     */
-    fun remove(plan: FilePlan?) = ask {
-        saving?.join()
-        val s = state.value
-        val run = s.run ?: return@ask
-        s.rules?.let { server.saveTrackRules(it) }
-        val removals = server.removeTracks(run.startedAt, plan?.itemId)
-        state.update { it.copy(removals = removals) }
-        follow()
-    }
-
-    fun stopRemoving() = ask { server.stopRemovingTracks() }
 
     /** Puts a changed file's tracks back. */
     fun undo(id: String) = ask {
@@ -195,23 +150,6 @@ class UnwantedTracksModel(private val server: MediaServer, private val scope: Co
         }
     }
 
-    private fun watch() {
-        watching?.cancel()
-        watching = scope.launch {
-            attempt {
-                while (true) {
-                    delay(POLL_MS)
-                    val run = server.trackDryRun(limit = 0) ?: break
-                    state.update { it.copy(run = run) }
-                    if (!run.running) {
-                        show(run.counts.listed.firstOrNull() ?: PlanState.CHANGE)
-                        break
-                    }
-                }
-            }
-        }
-    }
-
     private fun ask(what: suspend () -> Unit) {
         scope.launch {
             state.update { it.copy(busy = true, error = null) }
@@ -232,8 +170,6 @@ class UnwantedTracksModel(private val server: MediaServer, private val scope: Co
 
     private companion object {
         const val POLL_MS = 2_000L
-        const val TYPING_MS = 300L
-        const val FOUND = 6
         const val MISSES = 10
     }
 }

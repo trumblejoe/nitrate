@@ -591,7 +591,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             )
         }
         composable<ServerAdminRoute> {
-            ServerAdminScreen(container.server, metadataEditors = account?.isAdmin == true && companion?.features?.contains(dev.nitrate.core.admin.MetadataEditors.FEATURE) == true)
+            ServerAdminScreen(container.server, metadataEditors = account?.isAdmin == true && companion?.features?.contains(dev.nitrate.core.admin.MetadataEditors.FEATURE) == true, onOpenTask = { nav.navigate(ScheduledTaskRoute(it)) })
         }
         composable<HouseholdDevicesRoute> { dev.nitrate.tv.ui.settings.HouseholdDevicesScreen(container, onOpen = { nav.navigate(DetailsRoute(it)) }) }
         composable<GuideRoute> { dev.nitrate.tv.ui.settings.GuideScreen(admin = account?.isAdmin == true, onOpen = { nav.openSettingsPlace(it, container) }) }
@@ -631,7 +631,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         }
         composable<ServerStatsRoute> { dev.nitrate.tv.ui.settings.ServerStatsScreen(container, onOpen = { nav.navigate(DetailsRoute(it)) }, onFreeSpace = { nav.navigate(FreeSpaceRoute) }) }
         composable<FreeSpaceRoute> { dev.nitrate.tv.ui.settings.FreeSpaceScreen(container, onOpen = { nav.navigate(DetailsRoute(it)) }) }
-        composable<UnwantedTracksRoute> { dev.nitrate.tv.ui.settings.UnwantedTracksScreen(container, onOpen = { nav.navigate(DetailsRoute(it)) }) }
+        composable<ScheduledTasksRoute> { dev.nitrate.tv.ui.settings.ScheduledTasksScreen(container, onOpen = { nav.navigate(ScheduledTaskRoute(it)) }) }
+        composable<ScheduledTaskRoute> { e -> dev.nitrate.tv.ui.settings.ScheduledTaskScreen(container, e.toRoute<ScheduledTaskRoute>().id, onOpenTitle = { nav.navigate(DetailsRoute(it)) }) }
         composable<SkipMarksRoute> { dev.nitrate.tv.ui.settings.SkipMarksScreen(container, onOpen = { nav.navigate(SkipDetailRoute(it)) }) }
         composable<SkipDetailRoute> { e -> dev.nitrate.tv.ui.settings.SkipDetailScreen(container, e.toRoute<SkipDetailRoute>().itemId) }
         composable<PlaybackOverviewRoute> {

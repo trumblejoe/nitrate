@@ -44,7 +44,7 @@ public sealed class TrackRemoverTests : IDisposable
     private void Recorded(string state, long written = 0)
     {
         var now = _time.GetUtcNow();
-        var removal = new TrackRemoval("r1", Guid.NewGuid(), "Film", 2020, null, null, _film, "joe", now.ToUnixTimeMilliseconds(), [], 5, 3, written, (now + TrackRemover.Kept).ToUnixTimeMilliseconds(), state, 9, DateTime.UnixEpoch.AddDays(9_000).Ticks);
+        var removal = new TrackRemoval("r1", Guid.NewGuid(), "Film", 2020, null, null, _film, now.ToUnixTimeMilliseconds(), [], 5, 3, written, (now + TrackRemover.Kept).ToUnixTimeMilliseconds(), state, 9, DateTime.UnixEpoch.AddDays(9_000).Ticks);
         _db.PutPair("trackremovals", removal.Id, JsonSerializer.Serialize(removal));
     }
 
@@ -72,6 +72,71 @@ public sealed class TrackRemoverTests : IDisposable
     }
 
     private string Refused() => Assert.Throws<UnwantedException>(() => _remover.Undo("r1")).Said.Code;
+
+    private (UnwantedTracks Tracks, TrackRemover Remover) Set(TrackTasks tasks, TrackRules? rules = null, Guid[]? checkedLibraries = null)
+    {
+        var tracks = new UnwantedTracks(Nothing.Of<ILibraryManager>(), Nothing.Of<IMediaSourceManager>(), English.Of(), null!, null!, null!, null!, _db, _time, NullLogger<UnwantedTracks>.Instance);
+        tracks.Save(new TrackRules(["eng"], ["eng"]));
+        if (checkedLibraries != null)
+        {
+            var plan = new FilePlan(Guid.NewGuid(), "Film", 2020, null, null, "change", null, 5, [new TrackVerdict(new FileTrack(1, true, "fra"), true, "other_language")]);
+            _db.PutPair("unwantedtracks", "run", JsonSerializer.Serialize(new DryRun(false, false, checkedLibraries, 25, tracks.Rules, ["eng"], 1, 1, 1, new DryRunCounts(1), [plan])));
+            tracks = new UnwantedTracks(Nothing.Of<ILibraryManager>(), Nothing.Of<IMediaSourceManager>(), English.Of(), null!, null!, null!, null!, _db, _time, NullLogger<UnwantedTracks>.Instance);
+        }
+
+        tracks.Save(tasks);
+        if (rules != null)
+        {
+            tracks.Save(rules);
+        }
+
+        return (tracks, new TrackRemover(tracks, Nothing.Of<ILibraryManager>(), Nothing.Of<ILibraryMonitor>(), Nothing.Of<ISessionManager>(), Nothing.Of<IMediaEncoder>(), null!, _db, _time, NullLogger<TrackRemover>.Instance));
+    }
+
+    private static readonly Guid Films = Guid.NewGuid();
+
+    [Fact]
+    public async Task NothingIsRemovedUntilAnAdminAllowsIt()
+    {
+        Assert.False(UnwantedTracks.ReadTasks(null).Allowed);
+        Assert.False(UnwantedTracks.ReadTasks("{\"Allowed\":true}").Allowed);
+        Assert.False(UnwantedTracks.ReadTasks("damaged").Allowed);
+        var (_, remover) = Set(new TrackTasks(false, [Films], 25), checkedLibraries: [Films]);
+        using (remover)
+        {
+            Assert.Null(await remover.RemoveAsync(null, CancellationToken.None));
+            Assert.Null(remover.Run);
+        }
+    }
+
+    [Fact]
+    public async Task OnlyACheckWithTheChoicesAsTheyAreNowIsRemovedFrom()
+    {
+        async Task Refused(TrackRemover remover)
+        {
+            using (remover)
+            {
+                Assert.Equal("unwanted_dry_run_again", (await Assert.ThrowsAsync<UnwantedException>(() => remover.RemoveAsync(null, CancellationToken.None))).Said.Code);
+                Assert.Null(remover.Run);
+            }
+        }
+
+        await Refused(Set(new TrackTasks(true, [Films], 25)).Remover);
+        await Refused(Set(new TrackTasks(true, [Guid.NewGuid()], 25), checkedLibraries: [Films]).Remover);
+        await Refused(Set(new TrackTasks(true, [Films], 25), new TrackRules(["eng", "deu"], ["eng"]), [Films]).Remover);
+
+        // The same choices: it begins (and the self-test, with no such title here, stops it).
+        var (tracks, remover) = Set(new TrackTasks(true, [Films], 25), checkedLibraries: [Films]);
+        using (remover)
+        {
+            Assert.False(tracks.Outdated);
+            Assert.NotNull(await remover.RemoveAsync(null, CancellationToken.None));
+        }
+    }
+
+    [Fact]
+    public async Task NoLibraryIsCheckedUntilOneIsChosen() =>
+        Assert.Equal("unwanted_choose_library", (await Assert.ThrowsAsync<UnwantedException>(() => Set(TrackTasks.Unset).Tracks.CheckAsync(null, CancellationToken.None))).Said.Code);
 
     [Fact]
     public async Task UndoMakesTheOriginalAgain()
@@ -232,6 +297,15 @@ public sealed class TrackRemoverTests : IDisposable
         new(null!, Nothing.Of<ILibraryManager>(), Nothing.Of<ILibraryMonitor>(), Nothing.Of<ISessionManager>(), SmartCollectionTriggerTests.Fake.Of<IMediaEncoder>(f => f.Answers["EncoderPath"] = _ => ffmpeg), null!, _db, _time, NullLogger<TrackRemover>.Instance);
 
     /// <summary>A service that knows nothing and does nothing.</summary>
+    /// <summary>A server whose preferred language is English.</summary>
+    public class English : Nothing
+    {
+        public static MediaBrowser.Controller.Configuration.IServerConfigurationManager Of() => Create<MediaBrowser.Controller.Configuration.IServerConfigurationManager, English>();
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            targetMethod!.Name == "get_Configuration" ? new MediaBrowser.Model.Configuration.ServerConfiguration { PreferredMetadataLanguage = "en" } : base.Invoke(targetMethod, args);
+    }
+
     public class Nothing : DispatchProxy
     {
         public static T Of<T>()

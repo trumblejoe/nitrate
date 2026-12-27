@@ -2121,7 +2121,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_health">Tools › Library health</string>
     <string name="splace_server_stats">Tools › Server stats</string>
     <string name="splace_space">Tools › Free up space</string>
-    <string name="splace_unwanted_tracks">Tools › Unwanted tracks</string>
+    <string name="splace_scheduled_tasks">Tools › Scheduled tasks</string>
     <string name="splace_coming_up">You › Coming up</string>
     <string name="splace_images">Tools › Library images overview</string>
     <string name="splace_skip_marks">Tools › Skip marks</string>
@@ -2420,6 +2420,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_server_stats_find">analytics statistics usage hours watched busiest popular activity household totals library use unwatched never watched genres new additions stopped watching abandoned shows playback transcoding converted direct play load hardware reasons formats</string>
     <string name="ssearch_free_up_space">Free up space</string>
     <string name="ssearch_free_up_space_find">storage disk full delete remove unwatched never watched old large biggest size titles</string>
+    <string name="ssearch_scheduled_tasks">Scheduled tasks</string>
+    <string name="ssearch_scheduled_tasks_find">server task schedule nightly run time trigger automatic library scan intros credits trickplay maintenance</string>
     <string name="ssearch_unwanted_tracks">Unwanted tracks</string>
     <string name="ssearch_unwanted_tracks_find">remove audio subtitle languages strip clean dry run preview rules keep commentary sdh unmanic size</string>
     <string name="ssearch_coming_up">Coming up</string>
@@ -5006,17 +5008,17 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_trackfix_lines_cannot_left_out_picture">Lines cannot be left out of a picture track's forced subtitles.</string>
     <string name="srv_unwanted_no_such_title">This title is no longer in the library.</string>
     <string name="srv_unwanted_no_server_language">The server's preferred metadata language is not set. Set it in Jellyfin's Dashboard first.</string>
-    <string name="srv_unwanted_choose_library">Choose a library or a title to check first.</string>
-    <string name="srv_unwanted_already_running">A dry run is already in progress. Wait for it to finish, or stop it first.</string>
+    <string name="srv_unwanted_choose_library">No libraries have been chosen to check.</string>
+    <string name="srv_unwanted_already_running">A check is already in progress.</string>
     <string name="srv_unwanted_only_mkv">Tracks can only be removed from MKV files.</string>
     <string name="srv_unwanted_rules_missing">The tracks to keep have not been chosen, or could not be read. Choose them again first.</string>
-    <string name="srv_unwanted_dry_run_again">The tracks to keep have changed since this dry run. Do a dry run again first.</string>
-    <string name="srv_unwanted_nothing_to_remove">The dry run lists nothing to remove.</string>
+    <string name="srv_unwanted_dry_run_again">There is no finished check with the current choices. Run "Check for unwanted tracks" first.</string>
+    <string name="srv_unwanted_not_allowed">Nitrate is not allowed to modify media files.</string>
     <string name="srv_unwanted_already_removing">Tracks are already being removed. Wait for that to finish, or stop it first.</string>
     <string name="srv_unwanted_removed_gone">The removed tracks are no longer kept.</string>
     <string name="srv_unwanted_replaced_since">The file has been moved, replaced or changed since, so its tracks cannot be put back.</string>
     <string name="srv_unwanted_linked_now">The file is hard-linked, so it is most likely still seeding.</string>
-    <string name="srv_unwanted_changed_since">The file or what is known of it has changed since the dry run. Do a dry run again.</string>
+    <string name="srv_unwanted_changed_since">The file or what is known of it has changed since the check. Run the check again.</string>
     <string name="srv_unwanted_links_unknown">The server cannot tell whether this file is hard-linked.</string>
     <string name="srv_unwanted_playing">It is being played.</string>
     <string name="srv_unwanted_removed_there">Tracks removed from this file earlier are still kept. Delete them first.</string>
@@ -5270,6 +5272,22 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="month_10">October</string>
     <string name="month_11">November</string>
     <string name="month_12">December</string>
+    <!-- A scheduled task's times (core admin/TaskSchedule) -->
+    <string name="task_kind_daily">Every day</string>
+    <string name="task_kind_weekly">Every week</string>
+    <string name="task_kind_interval">At an interval</string>
+    <string name="task_kind_startup">When the server starts</string>
+    <string name="task_every_day_at">Every day at %1$s</string>
+    <string name="task_every_week_at">%1$s at %2$s</string>
+    <plurals name="task_every_hours">
+        <item quantity="one">Every hour</item>
+        <item quantity="other">Every %1$d hours</item>
+    </plurals>
+    <plurals name="task_every_minutes">
+        <item quantity="one">Every minute</item>
+        <item quantity="other">Every %1$d minutes</item>
+    </plurals>
+    <string name="task_no_schedule">No schedule</string>
     <!-- Unwanted tracks (core admin/UnwantedTracks) -->
     <string name="unwanted_reach_newest">Newest %1$d titles</string>
     <string name="unwanted_reach_all">Whole library</string>

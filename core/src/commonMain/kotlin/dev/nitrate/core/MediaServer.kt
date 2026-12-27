@@ -663,6 +663,8 @@ interface MediaServer {
     suspend fun uploadImage(itemId: String, type: ImageType, bytes: ByteArray, mimeType: String): Unit = unsupported()
     suspend fun scanAllLibraries(): Unit = unsupported()
     suspend fun tasks(): List<ServerTask> = unsupported()
+    /** Replaces the whole schedule of a task; empty: it only runs when started. */
+    suspend fun setTaskTriggers(taskId: String, triggers: List<dev.nitrate.core.admin.TaskTrigger>): Unit = unsupported()
     suspend fun startTask(taskId: String): Unit = unsupported()
     suspend fun stopTask(taskId: String): Unit = unsupported()
     suspend fun activity(limit: Int = 50): List<ActivityEntry> = unsupported()
@@ -758,7 +760,7 @@ interface MediaServer {
      */
     suspend fun deleteForSpace(itemId: String, age: dev.nitrate.core.admin.SpaceAge): Unit = unsupported()
 
-    /** Unwanted tracks (Companion feature `unwantedtracks`, admins): the rules for which tracks to keep. No media file is changed by any of these. */
+    /** Unwanted tracks (Companion feature `unwantedtracks`, admins): the rules for which tracks to keep. Tracks are removed only by the server's own scheduled task, never by a call here. */
     suspend fun trackRules(): dev.nitrate.core.admin.TrackRules = unsupported()
 
     suspend fun saveTrackRules(rules: dev.nitrate.core.admin.TrackRules): Unit = unsupported()
@@ -766,23 +768,16 @@ interface MediaServer {
     /** What the rules would do to each file of a film, an episode or a season; a [dev.nitrate.core.words.WordsException] says why it can't be told. */
     suspend fun previewUnwantedTracks(itemId: String): List<dev.nitrate.core.admin.FilePlan> = unsupported()
 
-    /** Starts a dry run on the server over a library's [newest] titles (null: all of it). */
-    suspend fun startTrackDryRun(libraryId: String, newest: Int?): dev.nitrate.core.admin.TrackDryRun = unsupported()
+    /** What the server's two tasks for unwanted tracks may do. */
+    suspend fun trackTasks(): dev.nitrate.core.admin.TrackTasks = unsupported()
 
-    /** The dry run going or the last one, with [limit] of its files in [state] (null: any) from [start]; null when there never was one. */
+    suspend fun saveTrackTasks(tasks: dev.nitrate.core.admin.TrackTasks): Unit = unsupported()
+
+    /** The check going or the last one, with [limit] of its files in [state] (null: any) from [start]; null when there never was one. */
     suspend fun trackDryRun(state: dev.nitrate.core.admin.PlanState? = null, start: Int = 0, limit: Int = dev.nitrate.core.admin.TrackDryRun.PAGE): dev.nitrate.core.admin.TrackDryRun? = unsupported()
-
-    /** Stops the dry run; what it found so far is kept. */
-    suspend fun stopTrackDryRun(): Unit = unsupported()
-
-    /** Removes the tracks that the dry run started at [startedAt] listed, from one title's file or (null) every file it said would change. */
-    suspend fun removeTracks(startedAt: Long, itemId: String?): dev.nitrate.core.admin.TrackRemovals = unsupported()
 
     /** Removing tracks, going or last done, and the files changed. */
     suspend fun trackRemovals(): dev.nitrate.core.admin.TrackRemovals = unsupported()
-
-    /** Stops removing tracks; the file being worked on stays as it was. */
-    suspend fun stopRemovingTracks(): Unit = unsupported()
 
     /** Saves how much room removing tracks may take. */
     suspend fun saveTrackSpace(space: dev.nitrate.core.admin.TrackSpace): dev.nitrate.core.admin.TrackRemovals = unsupported()

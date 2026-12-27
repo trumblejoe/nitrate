@@ -2062,6 +2062,7 @@ class JellyfinClient(
     override suspend fun uploadImage(itemId: String, type: ImageType, bytes: ByteArray, mimeType: String) = admin.uploadImage(itemId, type, bytes, mimeType)
     override suspend fun scanAllLibraries() = admin.scanAll()
     override suspend fun tasks(): List<ServerTask> = admin.tasks()
+    override suspend fun setTaskTriggers(taskId: String, triggers: List<dev.nitrate.core.admin.TaskTrigger>) = admin.setTaskTriggers(taskId, triggers)
     override suspend fun startTask(taskId: String) = admin.startTask(taskId)
     override suspend fun stopTask(taskId: String) = admin.stopTask(taskId)
     override suspend fun activity(limit: Int): List<ActivityEntry> = admin.activity(limit)
@@ -2423,14 +2424,13 @@ class JellyfinClient(
 
     override suspend fun previewUnwantedTracks(itemId: String) = companionApi.previewUnwantedTracks(itemId)
 
-    override suspend fun startTrackDryRun(libraryId: String, newest: Int?) = companionApi.startTrackDryRun(libraryId, newest)
+    override suspend fun trackTasks() = companionApi.trackTasks()
+
+    override suspend fun saveTrackTasks(tasks: dev.nitrate.core.admin.TrackTasks) = companionApi.saveTrackTasks(tasks)
 
     override suspend fun trackDryRun(state: dev.nitrate.core.admin.PlanState?, start: Int, limit: Int) = companionApi.trackDryRun(state, start, limit)
 
-    override suspend fun stopTrackDryRun() = companionApi.stopTrackDryRun()
-    override suspend fun removeTracks(startedAt: Long, itemId: String?) = companionApi.removeTracks(startedAt, itemId)
     override suspend fun trackRemovals() = companionApi.trackRemovals()
-    override suspend fun stopRemovingTracks() = companionApi.stopRemovingTracks()
     override suspend fun saveTrackSpace(space: dev.nitrate.core.admin.TrackSpace) = companionApi.saveTrackSpace(space)
     override suspend fun deleteRemovedTracks() = companionApi.deleteRemovedTracks()
     override suspend fun undoTrackRemoval(id: String) = companionApi.undoTrackRemoval(id)

@@ -7,13 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -33,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -57,15 +53,12 @@ import dev.nitrate.android.words.string
 import dev.nitrate.android.words.text
 import dev.nitrate.core.admin.DryRunReach
 import dev.nitrate.core.admin.FilePlan
-import dev.nitrate.core.admin.PlanState
-import dev.nitrate.core.admin.TrackDryRun
 import dev.nitrate.core.admin.TrackRules
 import dev.nitrate.core.admin.TrackSpace
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.words.Words
 import dev.nitrate.tv.R
-import dev.nitrate.tv.ui.components.TvTextField
 import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.tv.ui.theme.Button
@@ -77,121 +70,61 @@ import kotlinx.coroutines.launch
 private val TRACK_LIBRARIES = setOf(CollectionKind.MOVIES, CollectionKind.TV_SHOWS, CollectionKind.MIXED)
 
 /**
- * Settings → Tools → Unwanted tracks (admins, Companion feature `unwantedtracks`): one group for the
- * tracks to keep (the rules themselves), another for the dry run with only what it goes through (one
- * title, or part or all of a library) and what it found. What a dry run listed can then be removed, after
- * asking; the files changed are listed with Undo while the removed tracks are kept.
+ * The page of the server's task "Check for unwanted tracks", which changes no file: when it runs,
+ * the libraries it goes through, the tracks to keep, and what the last check found, each file opening its tracks.
  */
 @Composable
-fun UnwantedTracksScreen(container: AppContainer, onOpen: (String) -> Unit) {
+internal fun UnwantedCheckScreen(container: AppContainer, parts: TaskParts, onOpen: (String) -> Unit) {
     val scope = rememberCoroutineScope()
-    val companion by container.companion.collectAsState()
-    val available = companion?.features?.contains(TrackDryRun.FEATURE) == true
     val model = remember { UnwantedTracksModel(container.server, scope) }
     val state by model.now.collectAsState()
     val libraries by produceState(emptyList<MediaItem>()) {
         value = runCatching { container.server.views() }.getOrDefault(emptyList()).filter { it.collection in TRACK_LIBRARIES }
     }
-    var chosen by remember { mutableStateOf<String?>(null) }
-    val library = chosen ?: libraries.firstOrNull()?.id
-    var reach by remember { mutableStateOf(DryRunReach.FEW) }
-    var words by remember { mutableStateOf("") }
-    // One title found and chosen instead of a library.
-    var picked by remember { mutableStateOf<MediaItem?>(null) }
-    val go = remember { FocusRequester() }
-    // The best match, where Down from the search field lands.
-    val best = remember { FocusRequester() }
     var choosing by remember { mutableStateOf<Boolean?>(null) }
     var opened by remember { mutableStateOf<FilePlan?>(null) }
-    val first = remember { FocusRequester() }
-    // What is asked about before anything is removed: one file, or (null) all that would change.
-    var asking by remember { mutableStateOf(false) }
-    var only by remember { mutableStateOf<FilePlan?>(null) }
-    var history by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
-    val historyLine = remember { FocusRequester() }
-    val list = rememberLazyListState()
-    LaunchedEffect(available) { if (available) model.open() }
+    // Read again as the task starts and ends.
+    LaunchedEffect(parts.running, parts.task.lastRunEnded) { model.open() }
 
-    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val rules = state.rules?.takeIf { available }
-        item(key = "head") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.unwanted_title), style = MaterialTheme.typography.headlineMedium)
-                // Focus has somewhere to be while there is nothing to choose.
-                if (rules == null) Text(
-                    stringResource(if (available) R.string.working else R.string.companion_required), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.widthIn(max = 820.dp).focusRequester(first).focusable(),
-                )
+    TaskPage {
+        head(parts, run = parts.onRun, runFocus = parts.first)
+        schedule(parts)
+        val rules = state.rules
+        if (rules == null) {
+            item(key = "reading") { Text(state.error?.let { it.saidText() ?: stringResource(R.string.unwanted_failed) } ?: stringResource(R.string.working), color = if (state.error == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error) }
+            return@TaskPage
+        }
+        item(key = "libraries") {
+            Panel(stringResource(R.string.unwanted_libraries)) {
                 state.error?.let { Text(it.saidText() ?: stringResource(R.string.unwanted_failed), color = MaterialTheme.colorScheme.error) }
+                Chips { items(libraries, key = { it.id }) { l -> FilterChip(l.id in state.tasks.libraries, { model.change(state.tasks.toggle(l.id)) }) { Text(l.name) } } }
+                Chips { items(DryRunReach.entries) { r -> FilterChip(state.tasks.reach == r, { model.change(state.tasks.copy(newest = r.newest)) }) { Text(r.label.text()) } } }
             }
         }
-        if (rules == null) return@LazyColumn
         item(key = "rules") {
             Panel(stringResource(R.string.unwanted_keep)) {
-                LanguagesLine(stringResource(R.string.unwanted_audio), rules.said(audio = true).text(), Modifier.focusRequester(first)) { choosing = true }
+                LanguagesLine(stringResource(R.string.unwanted_audio), rules.said(audio = true).text()) { choosing = true }
                 LanguagesLine(stringResource(R.string.unwanted_subtitles), rules.said(audio = false).text()) { choosing = false }
                 ToggleRow(stringResource(R.string.unwanted_sdh), rules.keepSdh, null) { model.change(rules.copy(keepSdh = it)) }
                 ToggleRow(stringResource(R.string.unwanted_commentary), rules.keepCommentary, null) { model.change(rules.copy(keepCommentary = it)) }
             }
         }
-        item(key = "run") {
-            Panel(stringResource(R.string.unwanted_dry_run)) {
-                TvTextField(words, { words = it; model.find(it) }, placeholder = stringResource(R.string.unwanted_find), modifier = Modifier.widthIn(max = 520.dp))
-                if (state.found.isNotEmpty()) Chips(Modifier.focusRestorer(best)) {
-                    itemsIndexed(state.found, key = { _, t -> t.id }) { i, t ->
-                        // What was found goes away once one is chosen: focus moves on to the button.
-                        FilterChip(false, { picked = t; runCatching { go.requestFocus() }; words = ""; model.find("") }, modifier = if (i == 0) Modifier.focusRequester(best) else Modifier) { Text(t.named()) }
-                    }
-                }
-                Chips {
-                    picked?.let { t -> item(key = "picked") { FilterChip(true, {}) { Text(t.named()) } } }
-                    items(libraries, key = { it.id }) { l -> FilterChip(picked == null && library == l.id, { chosen = l.id; picked = null }) { Text(l.name) } }
-                }
-                if (picked == null) Chips { items(DryRunReach.entries) { r -> FilterChip(reach == r, { reach = r }) { Text(r.label.text()) } } }
-                val run = state.run
-                // One button for both, so focus stays on it as the run starts and ends.
-                Button(onClick = { if (state.running) model.stop() else if (!state.busy) picked?.let(model::start) ?: library?.let { model.start(it, reach) } }, modifier = Modifier.focusRequester(go)) {
-                    Text(stringResource(if (state.running) R.string.unwanted_stop else R.string.unwanted_dry_run))
-                }
-                if (run != null && state.running) Text(stringResource(R.string.unwanted_progress, run.done, run.total))
-            }
-        }
-        state.removals?.let { r ->
-            item(key = "removed") {
-                Panel(stringResource(R.string.unwanted_removal)) {
-                    val line = if (state.removing) stringResource(R.string.unwanted_removing, r.run?.done ?: 0, r.run?.total ?: 0)
-                        else stringResource(R.string.unwanted_state_count, stringResource(R.string.unwanted_changed), r.changed.size)
-                    if (r.run != null || r.changed.isNotEmpty()) ListItem(selected = false, onClick = { history = true }, modifier = Modifier.focusRequester(historyLine), headlineContent = { Text(line) })
-                    Text(stringResource(R.string.unwanted_day), style = MaterialTheme.typography.bodyMedium)
-                    Chips { items(TrackSpace.DAY) { s -> FilterChip(s == r.space.dayBytes, { model.change(r.space.copy(dayBytes = s)) }) { Text(TrackSpace.dayLabel(s).text()) } } }
-                    Text(stringResource(R.string.unwanted_free), style = MaterialTheme.typography.bodyMedium)
-                    Chips { items(TrackSpace.FREE) { s -> FilterChip(s == r.space.leaveFree, { model.change(r.space.copy(leaveFree = s)) }) { Text(TrackSpace.freeLabel(s).text()) } } }
-                }
-            }
-        }
-        val run = state.run?.takeIf { !it.running } ?: return@LazyColumn
+        val run = state.run?.takeIf { !it.running } ?: return@TaskPage
         item(key = "totals") {
             Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.unwanted_last_check), style = MaterialTheme.typography.titleLarge)
                 Text(run.counts.summary.text(), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.unwanted_looked_at, run.counts.files, run.counts.nothing), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (run.stopped) Text(stringResource(R.string.unwanted_stopped, run.done, run.total), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (run.rulesChanged) Text(stringResource(R.string.unwanted_rules_changed), color = MaterialTheme.colorScheme.primary)
-                if (state.removable) Button(onClick = { only = null; asking = true }) { Text(pluralStringResource(R.plurals.unwanted_remove_files, run.counts.change, run.counts.change)) }
                 if (run.counts.listed.isEmpty()) Text(stringResource(R.string.unwanted_no_files))
-                else LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(start = 8.dp, end = 20.dp), modifier = Modifier.offset(x = (-8).dp)) {
-                    items(run.counts.listed) { s -> FilterChip(state.showing == s, { model.show(s) }) { Text(stringResource(R.string.unwanted_state_count, s.label.text(), run.counts.of(s))) } }
-                }
+                else Chips { items(run.counts.listed) { s -> FilterChip(state.showing == s, { model.show(s) }) { Text(stringResource(R.string.unwanted_state_count, s.label.text(), run.counts.of(s))) } } }
             }
         }
         itemsIndexed(run.files) { _, f ->
             ListItem(selected = false, onClick = { opened = f }, headlineContent = { Text(f.title.text()) }, supportingContent = { Text(f.detail.text()) })
         }
         if (state.more) item(key = "more") { OutlinedButton(onClick = model::more) { Text(stringResource(R.string.unwanted_show_more)) } }
-    }
-    LaunchedEffect(available, state.rules == null) {
-        // The list places its first line a frame or more later: asked again until it takes.
-        repeat(20) { kotlinx.coroutines.android.awaitFrame(); if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect; kotlinx.coroutines.delay(50) }
     }
 
     val rules = state.rules
@@ -209,33 +142,70 @@ fun UnwantedTracksScreen(container: AppContainer, onOpen: (String) -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { opened = null }, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.close)) }
                 OutlinedButton(onClick = { opened = null; onOpen(f.itemId) }) { Text(stringResource(R.string.unwanted_open_title)) }
-                if (state.removable && f.planState == PlanState.CHANGE) OutlinedButton(onClick = { opened = null; only = f; asking = true }) { Text(stringResource(R.string.unwanted_remove_one)) }
                 CopyButton(listOf(f))
             }
             FileTracks(f)
         }
     }
-    if (asking && rules != null) {
-        val cancel = remember { FocusRequester() }
-        TvDialog({ asking = false }) {
-            TakeFocus(cancel)
-            Text(
-                only?.let { stringResource(R.string.unwanted_confirm_title, it.title.text()) } ?: (state.run?.counts?.change ?: 0).let { pluralStringResource(R.plurals.unwanted_confirm_files, it, it) },
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            @Composable fun kept(on: Boolean) = stringResource(if (on) R.string.unwanted_kept else R.string.unwanted_not_kept)
-            Text(stringResource(R.string.unwanted_keep), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
-            Fact(stringResource(R.string.unwanted_audio), rules.said(audio = true).text())
-            Fact(stringResource(R.string.unwanted_subtitles), rules.said(audio = false).text())
-            Fact(stringResource(R.string.unwanted_sdh), kept(rules.keepSdh))
-            Fact(stringResource(R.string.unwanted_commentary), kept(rules.keepCommentary))
-            Text(stringResource(R.string.unwanted_kept_days))
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { asking = false }, modifier = Modifier.focusRequester(cancel)) { Text(stringResource(R.string.unwanted_cancel)) }
-                Button(onClick = { asking = false; model.remove(only); history = true }) { Text(stringResource(R.string.unwanted_remove)) }
+}
+
+/**
+ * The page of the server's task "Remove unwanted tracks", the only thing that changes files: the
+ * switch that allows it (off until turned on, after asking), when it runs, how much room it may
+ * take, and the files changed, with Undo while the removed tracks are kept.
+ */
+@Composable
+internal fun UnwantedRemoveScreen(container: AppContainer, parts: TaskParts) {
+    val scope = rememberCoroutineScope()
+    val model = remember { UnwantedTracksModel(container.server, scope) }
+    val state by model.now.collectAsState()
+    var allowing by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
+    var history by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    val historyLine = remember { FocusRequester() }
+    val list = rememberLazyListState()
+    LaunchedEffect(parts.running, parts.task.lastRunEnded) { model.open() }
+
+    val rules = state.rules
+    LaunchedEffect(rules == null) { hold(parts.first) }
+    TaskPage(list) {
+        // Only what would really happen is asked about: with nothing to remove, the task just says so.
+        head(parts, run = if (state.tasks.allowed || parts.running) ({ if (!parts.running && state.removable) asking = true else parts.onRun() }) else null, runFocus = null)
+        item(key = "allow") {
+            Panel(stringResource(R.string.unwanted_modifies)) {
+                if (rules == null) Text(
+                    state.error?.let { it.saidText() ?: stringResource(R.string.unwanted_failed) } ?: stringResource(R.string.working),
+                    Modifier.focusRequester(parts.first).focusable(), color = if (state.error == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                ) else {
+                    ToggleRow(stringResource(R.string.unwanted_allow), state.tasks.allowed, null, Modifier.focusRequester(parts.first)) { if (it) allowing = true else model.change(state.tasks.copy(allowed = false)) }
+                    state.error?.let { Text(it.saidText() ?: stringResource(R.string.unwanted_failed), color = MaterialTheme.colorScheme.error) }
+                }
+            }
+        }
+        schedule(parts)
+        val r = state.removals ?: return@TaskPage
+        item(key = "removed") {
+            Panel(stringResource(R.string.unwanted_removal)) {
+                val line = if (state.removing) stringResource(R.string.unwanted_removing, r.run?.done ?: 0, r.run?.total ?: 0)
+                    else stringResource(R.string.unwanted_state_count, stringResource(R.string.unwanted_changed), r.changed.size)
+                ListItem(selected = false, onClick = { history = true }, modifier = Modifier.focusRequester(historyLine), headlineContent = { Text(line) })
+                Text(stringResource(R.string.unwanted_day), style = MaterialTheme.typography.bodyMedium)
+                Chips { items(TrackSpace.DAY) { s -> FilterChip(s == r.space.dayBytes, { model.change(r.space.copy(dayBytes = s)) }) { Text(TrackSpace.dayLabel(s).text()) } } }
+                Text(stringResource(R.string.unwanted_free), style = MaterialTheme.typography.bodyMedium)
+                Chips { items(TrackSpace.FREE) { s -> FilterChip(s == r.space.leaveFree, { model.change(r.space.copy(leaveFree = s)) }) { Text(TrackSpace.freeLabel(s).text()) } } }
             }
         }
     }
+
+    if (allowing && rules != null) AskRemoval(
+        stringResource(R.string.unwanted_allow_ask), stringResource(R.string.unwanted_allow_detail), rules, stringResource(R.string.unwanted_allow_yes),
+        onDismiss = { allowing = false }, onYes = { allowing = false; model.change(state.tasks.copy(allowed = true)) },
+    )
+    if (asking && rules != null) AskRemoval(
+        (state.run?.counts?.change ?: 0).let { pluralStringResource(R.plurals.unwanted_confirm_files, it, it) }, null, rules, stringResource(R.string.unwanted_remove),
+        onDismiss = { asking = false }, onYes = { asking = false; parts.onRun() },
+    )
     if (deleting) {
         val cancel = remember { FocusRequester() }
         TvDialog({ deleting = false; history = true }) {
@@ -264,7 +234,7 @@ fun UnwantedTracksScreen(container: AppContainer, onOpen: (String) -> Unit) {
             Text(stringResource(R.string.unwanted_removal), style = MaterialTheme.typography.headlineSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = leave, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.close)) }
-                if (state.removing) OutlinedButton(onClick = model::stopRemoving) { Text(stringResource(R.string.unwanted_stop)) }
+                if (state.removing) OutlinedButton(onClick = parts.onRun) { Text(stringResource(R.string.unwanted_stop)) }
                 else state.removals?.takeIf { it.keptBytes > 0 }?.let { k -> OutlinedButton(onClick = { history = false; deleting = true }) { Text(stringResource(R.string.unwanted_delete_kept, k.kept.text())) } }
             }
             Removals(state, model::undo)
@@ -272,7 +242,29 @@ fun UnwantedTracksScreen(container: AppContainer, onOpen: (String) -> Unit) {
     }
 }
 
-/** Where the removed tracks' line is on the page: after the heading, the rules and the dry run. */
+/** Asked before anything may be changed: [title], what that means, the tracks that stay, and Cancel first. */
+@Composable
+private fun AskRemoval(title: String, detail: String?, rules: TrackRules, yes: String, onDismiss: () -> Unit, onYes: () -> Unit) {
+    val cancel = remember { FocusRequester() }
+    TvDialog(onDismiss) {
+        TakeFocus(cancel)
+        Text(title, style = MaterialTheme.typography.headlineSmall)
+        detail?.let { Text(it) }
+        @Composable fun kept(on: Boolean) = stringResource(if (on) R.string.unwanted_kept else R.string.unwanted_not_kept)
+        Text(stringResource(R.string.unwanted_keep), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
+        Fact(stringResource(R.string.unwanted_audio), rules.said(audio = true).text())
+        Fact(stringResource(R.string.unwanted_subtitles), rules.said(audio = false).text())
+        Fact(stringResource(R.string.unwanted_sdh), kept(rules.keepSdh))
+        Fact(stringResource(R.string.unwanted_commentary), kept(rules.keepCommentary))
+        Text(stringResource(R.string.unwanted_kept_days))
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(cancel)) { Text(stringResource(R.string.unwanted_cancel)) }
+            Button(onClick = onYes) { Text(yes) }
+        }
+    }
+}
+
+/** Where the removed tracks' line is on the page: after the heading, the switch and the schedule. */
 private const val HISTORY_AT = 3
 
 @Composable
@@ -315,7 +307,7 @@ private fun Removals(state: UnwantedTracksModel.State, onUndo: (String) -> Unit)
 
 /** A group of settings under its heading, set apart from the others. */
 @Composable
-private fun Panel(title: String, content: @Composable () -> Unit) {
+internal fun Panel(title: String, content: @Composable () -> Unit) {
     Column(
         Modifier.padding(vertical = 6.dp).fillMaxWidth().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f), MaterialTheme.shapes.medium).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -325,13 +317,10 @@ private fun Panel(title: String, content: @Composable () -> Unit) {
     }
 }
 
-/** A line of chips, with room for a focused one to grow at either end. */
+/** A line of chips, with room for a focused one to grow at either end; [startAt]: the one it opens at. */
 @Composable
-private fun Chips(modifier: Modifier = Modifier, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) =
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(start = 8.dp, end = 20.dp), modifier = modifier.offset(x = (-8).dp), content = content)
-
-/** "Silver Screen (2019)". */
-private fun MediaItem.named() = productionYear?.let { "$name ($it)" } ?: name
+internal fun Chips(modifier: Modifier = Modifier, startAt: Int = 0, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) =
+    LazyRow(state = rememberLazyListState(startAt), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(start = 8.dp, end = 20.dp), modifier = modifier.offset(x = (-8).dp), content = content)
 
 @Composable
 private fun LanguagesLine(label: String, kept: String, modifier: Modifier = Modifier, onClick: () -> Unit) {

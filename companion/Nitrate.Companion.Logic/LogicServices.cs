@@ -262,6 +262,8 @@ public static class LogicServices
         serviceCollection.AddSingleton<Nitrate.Companion.Unwanted.OriginalLanguages>();
         serviceCollection.AddSingleton<Nitrate.Companion.Unwanted.UnwantedTracks>();
         serviceCollection.AddSingleton<Nitrate.Companion.Unwanted.TrackRemover>();
+        serviceCollection.AddSingleton<Nitrate.Companion.Unwanted.TrackCheckJob>();
+        serviceCollection.AddSingleton<Nitrate.Companion.Unwanted.TrackRemoveJob>();
         serviceCollection.AddSingleton<Microsoft.Extensions.Hosting.IHostedService>(sp => sp.GetRequiredService<Nitrate.Companion.Unwanted.TrackRemover>());
         // Smart subtitle styling's picture reading: signs' places and writing low in the picture.
         serviceCollection.AddSingleton<Nitrate.Companion.TrackFixes.PictureLines>();

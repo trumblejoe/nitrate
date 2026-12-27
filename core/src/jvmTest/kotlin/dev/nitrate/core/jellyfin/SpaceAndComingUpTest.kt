@@ -38,17 +38,18 @@ class SpaceAndComingUpTest {
                 HttpStatusCode.OK, json,
             )
             path.startsWith("/Nitrate/UnwantedTracks/Preview/") && refuse -> respond("""{"Code":"unwanted_choose_library","Args":[],"Message":"No","More":[]}""", HttpStatusCode.Conflict, json)
+            path == "/Nitrate/UnwantedTracks/Tasks" -> respond("""{"Allowed":false,"Libraries":["0f1e2d3c4b5a69788796a5b4c3d2e1f0"],"Newest":null}""", HttpStatusCode.OK, json)
             path == "/Nitrate/UnwantedTracks/Rules" -> respond("""{"Audio":["eng"],"Subtitles":[],"KeepCommentary":false,"KeepSdh":true,"Always":["eng"]}""", HttpStatusCode.OK, json)
             path.startsWith("/Nitrate/UnwantedTracks/Remove") && refuse -> respond("""{"Code":"unwanted_dry_run_again","Args":[],"Message":"No","More":[]}""", HttpStatusCode.Conflict, json)
             path.startsWith("/Nitrate/UnwantedTracks/Remove") && request.method != io.ktor.http.HttpMethod.Delete -> respond(
                 """{"Run":{"Running":true,"Stopped":false,"Total":4,"Done":1,"Percent":50,"Changed":0,"Test":"running",
                     "Left":[{"ItemId":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Dune","Year":2021,"Note":{"Code":"unwanted_playing","English":"x","Args":[],"More":[]}}]},
-                    "Space":{"DayBytes":0,"LeaveFree":100000000000},"KeptBytes":1600000000,"Changed":[{"Id":"r1","ItemId":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Old Show","Season":2,"Episode":5,"By":"joe","At":0,"FreedBytes":1500000000,"KeptUntil":604800000,"State":"kept",
+                    "Space":{"DayBytes":0,"LeaveFree":100000000000},"KeptBytes":1600000000,"Changed":[{"Id":"r1","ItemId":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Old Show","Season":2,"Episode":5,"At":0,"FreedBytes":1500000000,"KeptUntil":604800000,"State":"kept",
                       "Tracks":[{"Index":1,"Audio":true,"Language":"fra","Codec":"dts"},{"Index":4,"Audio":false,"Language":"deu","Codec":"S_HDMV/PGS"}]}]}""",
                 HttpStatusCode.OK, json,
             )
             path == "/Nitrate/UnwantedTracks/DryRun" -> respond(
-                """{"Running":false,"Stopped":false,"ParentId":null,"RulesChanged":true,"StartedAt":5,"Total":3,"Done":3,
+                """{"Running":false,"Stopped":false,"Libraries":["0f1e2d3c4b5a69788796a5b4c3d2e1f0"],"RulesChanged":true,"StartedAt":5,"Total":3,"Done":3,
                     "Counts":{"Change":1,"Nothing":1,"Linked":1,"Unsure":0,"Failed":0,"Tracks":3,"FreedBytes":1500000000,"UnknownSizes":1},
                     "Files":[{"ItemId":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Old Show","Year":null,"Season":2,"Episode":5,"State":"linked","Note":null,"Bytes":9,"FreedBytes":1500000000,"Removed":2,
                       "Tracks":[{"Track":{"Index":1,"Audio":true,"Language":"fra","Name":"VFF","Codec":"dts","Forced":false,"Sdh":false,"Commentary":false,"Described":false,"Original":false,"Bytes":1500000000},"Remove":true,"Why":"other_language"}]},
@@ -118,21 +119,24 @@ class SpaceAndComingUpTest {
         assertEquals("French · DTS · VFF", run.files[0].tracks[0].track.label.english())
         assertEquals("Remove · Not a language you keep · 1.5 GB", run.files[0].tracks[0].said.english())
         assertEquals("The title's original language is not known.", run.files[1].detail.english())
-        c.startTrackDryRun("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", 25)
-        assertEquals("""{"ParentId":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Newest":25}""", (asked.last().body as io.ktor.http.content.TextContent).text)
+        val tasks = c.trackTasks()
+        assertEquals(dev.nitrate.core.admin.TrackTasks(false, listOf("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"), null), tasks)
+        assertEquals(dev.nitrate.core.admin.DryRunReach.ALL, tasks.reach)
+        // How many titles is always sent: left out, the Companion would take it for all of them.
+        c.saveTrackTasks(tasks.copy(newest = 25))
+        assertEquals("""{"Allowed":false,"Libraries":["0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"],"Newest":25}""", (asked.last().body as io.ktor.http.content.TextContent).text)
         refuse = true
         try {
             c.previewUnwantedTracks("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0")
             fail("refused")
         } catch (e: dev.nitrate.core.words.WordsException) {
-            assertEquals("Choose a library or a title to check first.", e.words.english())
+            assertEquals("No libraries have been chosen to check.", e.words.english())
         }
     }
 
     @Test fun removedTracksAreReadInWords() = runBlocking {
         val c = client()
-        val r = c.removeTracks(5, "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0")
-        assertEquals("""{"StartedAt":5,"ItemId":"0f1e2d3c4b5a69788796a5b4c3d2e1f0"}""", (asked.last().body as io.ktor.http.content.TextContent).text)
+        val r = c.trackRemovals()
         assertEquals(0.375f, r.run!!.part)
         assertEquals("Dune (2021): It is being played.", r.run!!.left.single().let { it.title.english() + ": " + it.note!!.words().english() })
         assertEquals("Running the self-test…", r.run!!.tested!!.english())
@@ -149,14 +153,12 @@ class SpaceAndComingUpTest {
         assertEquals("No limit", dev.nitrate.core.admin.TrackSpace.dayLabel(r.space.dayBytes).english())
         c.saveTrackSpace(r.space.copy(dayBytes = 200_000_000_000))
         assertEquals("""{"DayBytes":200000000000,"LeaveFree":100000000000}""", (asked.last().body as io.ktor.http.content.TextContent).text)
-        c.stopRemovingTracks()
-        assertEquals(io.ktor.http.HttpMethod.Delete, asked.last().method)
         refuse = true
         try {
-            c.removeTracks(5, null)
+            c.undoTrackRemoval("r1")
             fail("refused")
         } catch (e: dev.nitrate.core.words.WordsException) {
-            assertEquals("The tracks to keep have changed since this dry run. Do a dry run again first.", e.words.english())
+            assertEquals("There is no finished check with the current choices. Run \"Check for unwanted tracks\" first.", e.words.english())
         }
     }
 

@@ -55,6 +55,8 @@ public sealed class CompanionLogic : ICompanionLogic
             [typeof(Lines.LineIndexer).FullName!] = Quiet(_services.GetRequiredService<Lines.SpokenLinesNight>()),
             [typeof(Timing.TimingScanner).FullName!] = Quiet(_services.GetRequiredService<Timing.TimingScanJob>()),
             [typeof(SmartCollections.SmartCollectionUpdater).FullName!] = _services.GetRequiredService<SmartCollections.SmartCollectionJob>(),
+            [Unwanted.TrackCheckJob.Adapter] = _services.GetRequiredService<Unwanted.TrackCheckJob>(),
+            [Unwanted.TrackRemoveJob.Adapter] = _services.GetRequiredService<Unwanted.TrackRemoveJob>(),
         };
         Segments = _services.GetRequiredService<Segments.CompanionSegmentProvider>();
         _handedRows = context.State.ContainsKey(HandOver.Because);

@@ -29,6 +29,7 @@
                     <button type="button" role="tab" class="nitrateTab" data-tab="together">Together</button>
                     <button type="button" role="tab" class="nitrateTab" data-tab="collections">Smart collections</button>
                     <button type="button" role="tab" class="nitrateTab" data-tab="people">People and sign-in</button>
+                    <button type="button" role="tab" class="nitrateTab" data-tab="tracks">Unwanted tracks</button>
                     <button type="button" role="tab" class="nitrateTab" data-tab="activity">Activity</button>
                 </div>
 
@@ -185,6 +186,57 @@
                 </div>
 
                 </div>
+                <div class="nitratePanel" data-panel="tracks">
+                <h3>Unwanted tracks</h3>
+                <div class="fieldDescription" style="padding:.8em 1em;border-radius:.3em;background:rgba(240,180,41,.18);margin-bottom:1em;">
+                    <strong>This feature modifies your media files.</strong> The scheduled task "Remove unwanted tracks" rewrites video files without the audio and subtitle tracks you do not keep.
+                    Removed tracks can be put back for 2 days, then they are deleted for good. "Check for unwanted tracks" only lists what would be removed.
+                </div>
+                <div id="TracksProblem" class="fieldDescription" style="color:#f0b429;"></div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label">
+                        <input id="TracksAllowed" type="checkbox" is="emby-checkbox" />
+                        <span>Allow Nitrate to modify media files</span>
+                    </label>
+                    <div class="fieldDescription checkboxFieldDescription">While this is off, "Remove unwanted tracks" does nothing. While it is on, each run changes the files that the last check listed, without asking again.</div>
+                </div>
+                <h3>Schedule</h3>
+                <div id="TracksTasks"></div>
+                <h3>Libraries to check</h3>
+                <div id="TracksLibraries"></div>
+                <div class="selectContainer" style="margin-top:1em;">
+                    <label class="selectLabel" for="TracksNewest">Titles in each library</label>
+                    <select id="TracksNewest" is="emby-select"><option value="25">Newest 25 titles</option><option value="100">Newest 100 titles</option><option value="">Whole library</option></select>
+                </div>
+                <h3>Tracks to keep</h3>
+                <div id="TracksAlways" class="fieldDescription" style="margin-bottom:1em;"></div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="TracksAudio">Other audio languages (three-letter codes, separated by commas)</label>
+                    <input id="TracksAudio" type="text" is="emby-input" autocomplete="off" />
+                </div>
+                <label class="emby-checkbox-label" style="display:block;"><input id="TracksAllAudio" type="checkbox" is="emby-checkbox" /><span>Keep audio in all languages</span></label>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="TracksSubtitles">Other subtitle languages (three-letter codes, separated by commas)</label>
+                    <input id="TracksSubtitles" type="text" is="emby-input" autocomplete="off" />
+                </div>
+                <label class="emby-checkbox-label" style="display:block;"><input id="TracksAllSubtitles" type="checkbox" is="emby-checkbox" /><span>Keep subtitles in all languages</span></label>
+                <label class="emby-checkbox-label" style="display:block;"><input id="TracksSdh" type="checkbox" is="emby-checkbox" /><span>Keep SDH subtitles</span></label>
+                <label class="emby-checkbox-label" style="display:block;"><input id="TracksCommentary" type="checkbox" is="emby-checkbox" /><span>Keep commentary</span></label>
+                <h3>Space</h3>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="TracksDay">Most to write in a day, in GB (0 for no limit)</label>
+                    <input id="TracksDay" type="number" is="emby-input" min="0" />
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="TracksFree">Free space to leave, in GB</label>
+                    <input id="TracksFree" type="number" is="emby-input" min="1" />
+                </div>
+                <h3>Last check</h3>
+                <div id="TracksFound" class="fieldDescription"></div>
+                <h3>Files changed</h3>
+                <div id="TracksChanged"></div>
+                </div>
+
                 <div class="nitratePanel" data-panel="activity">
                     <h3>Tasks</h3>
                     <div class="fieldDescription" style="margin-bottom:1em">The Companion's tasks, as Dashboard → Scheduled tasks lists them: whether each is running and how its last run ended.</div>
@@ -395,6 +447,133 @@
                 return values;
             }
             page.addEventListener('pageshow', loadLogicSettings);
+
+            // Unwanted tracks: the logic's own rules and what the two tasks may do, saved with the page's Save.
+            var tracks = null;
+            function el(id) { return page.querySelector('#' + id); }
+            function tracksCall(type, path, body) {
+                var ask = { type: type, url: ApiClient.getUrl('Nitrate/UnwantedTracks/' + path) };
+                ask.dataType = 'json';
+                if (body) { ask.contentType = 'application/json'; ask.data = JSON.stringify(body); }
+                return ApiClient.ajax(ask);
+            }
+            function taskRow(name, state, button) {
+                var row = document.createElement('div');
+                row.className = 'nitrateTask';
+                var left = document.createElement('div');
+                left.textContent = name;
+                var right = document.createElement('div');
+                right.className = 'fieldDescription';
+                right.textContent = state;
+                if (button) right.appendChild(button);
+                row.appendChild(left);
+                row.appendChild(right);
+                return row;
+            }
+            function trackTitle(f) { return f.Name + (f.Season != null || f.Episode != null ? ', season ' + (f.Season || 0) + ', episode ' + (f.Episode || 0) : f.Year ? ' (' + f.Year + ')' : ''); }
+            function showRemovals(r) {
+                var box = el('TracksChanged');
+                box.innerHTML = '';
+                if (r.Run && r.Run.Running) box.appendChild(taskRow('Working', r.Run.Done + ' of ' + r.Run.Total + ' files finished'));
+                (r.Changed || []).forEach(function (c) {
+                    var undo = null;
+                    if (c.State === 'kept') {
+                        undo = document.createElement('button');
+                        undo.type = 'button';
+                        undo.className = 'raised emby-button';
+                        undo.style.marginLeft = '1em';
+                        undo.textContent = 'Undo';
+                        undo.addEventListener('click', function () {
+                            undo.disabled = true;
+                            tracksCall('POST', 'Remove/' + c.Id + '/Undo').then(showRemovals, function () { Dashboard.alert({ message: 'The tracks could not be put back now. Try again when no other file is being changed.' }); });
+                        });
+                    }
+                    var state = c.State === 'undone' ? 'Tracks put back' : c.State === 'deleted' ? 'Can no longer be undone' : 'Can be undone until ' + new Date(c.KeptUntil).toLocaleString();
+                    box.appendChild(taskRow(trackTitle(c), state, undo));
+                });
+                if (!box.firstChild) box.appendChild(taskRow('No files have been changed.', ''));
+            }
+            function loadTracks() {
+                tracks = null;
+                Promise.all([tracksCall('GET', 'Tasks'), tracksCall('GET', 'Rules'), tracksCall('GET', 'Remove'), ApiClient.getScheduledTasks(), ApiClient.getJSON(ApiClient.getUrl('Library/VirtualFolders'))]).then(function (all) {
+                    var t = all[0], r = all[1], space = all[2].Space;
+                    el('TracksProblem').textContent = '';
+                    el('TracksAllowed').checked = t.Allowed;
+                    el('TracksNewest').value = t.Newest == null ? '' : String(t.Newest);
+                    var box = el('TracksLibraries');
+                    box.innerHTML = '';
+                    all[4].filter(function (f) { return f.CollectionType === 'movies' || f.CollectionType === 'tvshows' || !f.CollectionType; }).forEach(function (f) {
+                        var label = document.createElement('label');
+                        label.className = 'emby-checkbox-label';
+                        label.style.display = 'block';
+                        var input = document.createElement('input');
+                        input.type = 'checkbox';
+                        input.setAttribute('is', 'emby-checkbox');
+                        input.dataset.id = f.ItemId;
+                        input.checked = (t.Libraries || []).some(function (l) { return sameId(l, f.ItemId); });
+                        var span = document.createElement('span');
+                        span.textContent = f.Name;
+                        label.appendChild(input);
+                        label.appendChild(span);
+                        box.appendChild(label);
+                    });
+                    el('TracksAlways').textContent = (r.Always || []).length ? 'Always kept: the server\'s preferred metadata language (' + r.Always.join(', ') + ') and each title\'s original language.'
+                        : 'The server\'s preferred metadata language is not set, so nothing can be checked or removed.';
+                    el('TracksAudio').value = (r.Audio || []).join(', ');
+                    el('TracksSubtitles').value = (r.Subtitles || []).join(', ');
+                    el('TracksAllAudio').checked = r.AllAudio;
+                    el('TracksAllSubtitles').checked = r.AllSubtitles;
+                    el('TracksSdh').checked = r.KeepSdh;
+                    el('TracksCommentary').checked = r.KeepCommentary;
+                    el('TracksDay').value = Math.round(space.DayBytes / 1e9);
+                    el('TracksFree').value = Math.round(space.LeaveFree / 1e9);
+                    showRemovals(all[2]);
+                    var tasks = el('TracksTasks');
+                    tasks.innerHTML = '';
+                    all[3].filter(function (k) { return k.Key === 'NitrateCheckUnwantedTracks' || k.Key === 'NitrateRemoveUnwantedTracks'; }).forEach(function (k) {
+                        var n = (k.Triggers || []).length;
+                        var open = document.createElement('a');
+                        open.href = '#/dashboard/tasks';
+                        open.setAttribute('is', 'emby-linkbutton');
+                        open.className = 'button-link';
+                        open.style.marginLeft = '1em';
+                        open.textContent = 'Run or schedule';
+                        tasks.appendChild(taskRow(k.Name, n === 0 ? 'No schedule' : n === 1 ? 'Scheduled' : n + ' schedules', open));
+                    });
+                    if (!tasks.firstChild) tasks.appendChild(taskRow('Restart Jellyfin to add the two scheduled tasks.', ''));
+                    tracks = true;
+                    // No check yet answers with nothing at all.
+                    tracksCall('GET', 'DryRun?limit=0').then(function (d) {
+                        var c = d && d.Counts;
+                        el('TracksFound').textContent = !c ? 'Not checked yet.' : new Date(d.StartedAt).toLocaleString() + ': ' + c.Change + ' files would change, ' + c.Linked + ' wait on a hard link, ' + c.Unsure + ' left alone, ' + c.Failed + ' could not be read.'
+                            + (d.RulesChanged ? ' The choices have changed since: nothing is removed until the check has run again.' : '') + ' Each file\'s tracks are listed in the Nitrate apps, under Settings, Scheduled tasks.';
+                    }, function () { el('TracksFound').textContent = 'Not checked yet.'; });
+                }, function () { el('TracksProblem').textContent = 'These settings could not be read, so saving this page leaves them as they are.'; });
+            }
+            page.addEventListener('pageshow', loadTracks);
+            /** Never writes what was not read first. */
+            function saveTracks() {
+                if (!tracks) return Promise.resolve();
+                var codes = function (id) { return el(id).value.split(',').map(function (c) { return c.trim(); }).filter(Boolean); };
+                var gb = function (id) { return Math.max(0, parseInt(el(id).value, 10) || 0) * 1e9; };
+                var audio = codes('TracksAudio'), subtitles = codes('TracksSubtitles');
+                return tracksCall('PUT', 'Rules', {
+                    Audio: audio, Subtitles: subtitles, AllAudio: el('TracksAllAudio').checked, AllSubtitles: el('TracksAllSubtitles').checked,
+                    KeepSdh: el('TracksSdh').checked, KeepCommentary: el('TracksCommentary').checked
+                }).then(function (kept) {
+                    // A code the server doesn't know is left out: said, as tracks in that language would go.
+                    if (kept.Audio.length < audio.length || kept.Subtitles.length < subtitles.length) Dashboard.alert({ message: 'Some language codes were not recognized or were entered twice, and were left out. Check the tracks to keep.' });
+                    return tracksCall('PUT', 'Remove/Space', { DayBytes: gb('TracksDay'), LeaveFree: gb('TracksFree') });
+                }).then(function () {
+                    return tracksCall('PUT', 'Tasks', {
+                        Allowed: el('TracksAllowed').checked, Newest: parseInt(el('TracksNewest').value, 10) || null,
+                        Libraries: Array.prototype.filter.call(page.querySelectorAll('#TracksLibraries input'), function (i) { return i.checked; }).map(function (i) { return i.dataset.id; })
+                    });
+                }).then(loadTracks, function () { Dashboard.alert({ message: 'The settings for unwanted tracks were not saved.' }); });
+            }
+            el('TracksAllowed').addEventListener('change', function () {
+                if (this.checked && !window.confirm('Allow Nitrate to modify media files? Whenever "Remove unwanted tracks" runs, it permanently changes the video files that the last check listed, without asking again.')) this.checked = false;
+            });
 
             // Tabs: one part of the page at a time; Save stays below every tab but Activity.
             var activityTimer = null;
@@ -680,7 +859,7 @@
                     type: 'POST', url: ApiClient.getUrl('Nitrate/Settings'), contentType: 'application/json',
                     data: JSON.stringify({ Values: logicValues }),
                 }).then(function () {}, function () { Dashboard.alert({ message: "The chat, writing and metadata editor settings were not saved." }); });
-                saveLogic.then(function () {
+                saveLogic.then(saveTracks).then(function () {
                     return ApiClient.getPluginConfiguration(pluginId);
                 }).then(function (config) {
                     checks.forEach(function (k) { config[k] = page.querySelector('#' + k).checked; });

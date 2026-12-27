@@ -216,6 +216,9 @@ public sealed class LogicHostTests : IDisposable
         Assert.Equal("Nitrate.Companion.Lines.LineIndexer", typeof(Nitrate.Companion.Lines.LineIndexer).FullName);
         Assert.Equal("Nitrate.Companion.Timing.TimingScanner", typeof(Nitrate.Companion.Timing.TimingScanner).FullName);
         Assert.Equal("Nitrate.Companion.SmartCollections.SmartCollectionUpdater", typeof(Nitrate.Companion.SmartCollections.SmartCollectionUpdater).FullName);
+        // The logic knows these two by name only, so that it still loads in an older shell without them.
+        Assert.Equal(Nitrate.Companion.Unwanted.TrackCheckJob.Adapter, typeof(Nitrate.Companion.Unwanted.UnwantedTrackChecker).FullName);
+        Assert.Equal(Nitrate.Companion.Unwanted.TrackRemoveJob.Adapter, typeof(Nitrate.Companion.Unwanted.UnwantedTrackRemover).FullName);
     }
 
     [Fact]

@@ -138,7 +138,7 @@ public sealed class RealLogicTests : IDisposable
         {
             Assert.True(lease!.Logic.GetType().Assembly.IsCollectible);
             Assert.Equal(RouteMatchKind.Found, lease.Logic.Match("GET", "/Nitrate/Companion").Kind);
-            Assert.Equal(6, lease.Logic.Tasks.Count);
+            Assert.Equal(8, lease.Logic.Tasks.Count);
             Assert.NotNull(lease.Logic.Segments);
         }
 

@@ -3134,111 +3134,111 @@ class TvScreenshotTest {
         }) { c -> dev.nitrate.tv.ui.home.ComingUpScreen(c, onOpenShow = {}, onOpenGroup = { _, _ -> }, onOpenPlaylist = { id, at -> opened = "$id $at" }) }
     }
 
-    /** Unwanted tracks: a language chosen with the remote, a dry run whose button keeps focus, and one file's tracks. */
+    /** Scheduled tasks: the Companion's first, each with its schedule; one opens its page. */
+    @Test fun scheduledTasks() {
+        var opened: String? = null
+        shoot("tv-tasks", act = {
+            check(focusedHasText("Check for unwanted tracks") && focusedHasText("Every day at 2:40\u202FAM")) { "the first task; focused: ${focusedNodes()}" }
+            press("ok")
+            check(opened == "t4") { "opens its page: $opened" }
+        }) { c -> dev.nitrate.tv.ui.settings.ScheduledTasksScreen(c, onOpen = { opened = it }) }
+    }
+
+    /** Any task: run now, and a time added, changed and deleted with the remote; focus is never lost. */
+    @Test fun scheduledTask() {
+        lateinit var fake: dev.nitrate.testing.FakeServer
+        fun times() = fake.serverTasks.first { it.id == "t3" }.triggers
+        shoot("tv-task", setup = { c -> fake = c.server as dev.nitrate.testing.FakeServer }, act = {
+            check(focusedHasText("Run now")) { "focused: ${focusedNodes()}" }
+            press("ok"); settle(500)
+            check(fake.tasksStarted == listOf("t3") && focusedHasText("Run now")) { "started: ${fake.tasksStarted}; focused: ${focusedNodes()}" }
+            press("down", "ok"); settle(500)
+            check(focusedHasText("Every day")) { "the first kind; focused: ${focusedNodes()}" }
+            press("right", "ok", "down", "left", "left", "right", "ok"); settle(300)
+            check(shows("Mondays at 3:00\u202FAM")) { "says what it will be" }
+            press("down", "down", "down", "left", "left"); settle(300)
+            check(focusedHasText("Save")) { "focused: ${focusedNodes()}" }
+            press("ok"); settle(500)
+            check(times() == listOf(dev.nitrate.core.admin.TaskTrigger(dev.nitrate.core.admin.TriggerKind.WEEKLY, 180, 1))) { "added: ${times()}" }
+            check(shows("Mondays at 3:00\u202FAM") && focusedNodes().isNotEmpty()) { "focused: ${focusedNodes()}" }
+        }) { c -> dev.nitrate.tv.ui.settings.ScheduledTaskScreen(c, "t3", onOpenTitle = {}) }
+    }
+
+    /** The check's page: a library and a language chosen with the remote, then run; each file opens its tracks. */
     @Test fun unwantedTracks() {
         lateinit var fake: dev.nitrate.testing.FakeServer
-        shoot("tv-unwanted-tracks", setup = { c ->
-            fake = c.server as dev.nitrate.testing.FakeServer
-            fake.companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
-            c.refreshCompanionForTests()
-        }, act = {
-            check(focusedHasText("Audio languages")) { "the first rule takes focus; focused: ${focusedNodes()}" }
-            press("ok")
+        shoot("tv-unwanted-tracks", setup = { c -> fake = c.server as dev.nitrate.testing.FakeServer }, act = {
+            check(focusedHasText("Run now") && shows("It does not change any files.")) { "focused: ${focusedNodes()}" }
+            press("down", "down", "down", "ok"); settle(500)
+            check(fake.unwantedTasks.libraries.size == 1 && !fake.unwantedTasks.allowed) { "a library: ${fake.unwantedTasks}; focused: ${focusedNodes()}" }
+            press("down", "down")
+            check(focusedHasText("Audio languages")) { "focused: ${focusedNodes()}" }
+            press("ok"); settle(500)
             check(focusedHasText("All languages")) { "the first that can change has focus; focused: ${focusedNodes()}" }
-            check(shows("English") && shows("Original language")) { "always kept" }
             press("down", "ok", "up", "up", "ok")
             check(focusedHasText("Original language") && !fake.unwantedRules.allAudio) { "a fixed one can be read, not changed; focused: ${focusedNodes()}" }
-            press("up", "up", "ok")
-            check(!shows("Close")) { "closed; focused: ${focusedNodes()}" }
+            press("up", "up", "ok"); settle(500)
             check(fake.unwantedRules.audio == listOf("jpn")) { "saved: ${fake.unwantedRules}" }
-            press("down", "down", "down", "down", "down", "down", "down")
-            check(focusedHasText("Dry run")) { "the button; focused: ${focusedNodes()}" }
+            press("up", "up", "up", "up", "up")
+            check(focusedHasText("Run now")) { "focused: ${focusedNodes()}" }
+            press("ok"); settle(3_000)
+            check(fake.tasksStarted == listOf("t4") && focusedHasText("Run now")) { "started: ${fake.tasksStarted}; focused: ${focusedNodes()}" }
+            press("down", "down", "down", "down", "down", "down", "down", "down", "down", "down")
+            check(focusedHasText("Silver Screen (2019)")) { "the file found; focused: ${focusedNodes()}" }
+            press("ok"); settle(500)
+            check(shows("Not a language you keep")) { "each track says why" }
             press("ok")
-            settle(3_000)
-            check(focusedHasText("Dry run")) { "the button keeps focus; focused: ${focusedNodes()}" }
-            check(fake.unwantedRun?.newest == 25 && fake.unwantedRun?.parentId != null) { "one library's newest: ${fake.unwantedRun}" }
-            press("down", "down", "down", "down", "down", "ok")
-            check(shows("Remove · Not a language you keep · 480.0 MB") || shows("Not a language you keep")) { "each track says why; focused: ${focusedNodes()}" }
-            press("ok")
-        }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
+        }) { c -> dev.nitrate.tv.ui.settings.ScheduledTaskScreen(c, "t4", onOpenTitle = {}) }
     }
 
-    /** The languages: those always kept are on and can't be changed. */
-    @Test fun unwantedTracksLanguages() = shoot("tv-unwanted-languages", setup = { c ->
-        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
-        c.refreshCompanionForTests()
-    }, act = { press("ok") }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
-
-    /** One title found by name is the dry run's instead of a library; its tracks can be copied. */
-    @Test fun unwantedTracksOneTitle() {
+    /** The removal's page: it says it changes files, can't run until allowed, and allowing asks first with Cancel focused. */
+    @Test fun unwantedTracksRemoval() {
         lateinit var fake: dev.nitrate.testing.FakeServer
-        shoot("tv-unwanted-title", setup = { c ->
-            fake = c.server as dev.nitrate.testing.FakeServer
-            fake.companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
-            c.refreshCompanionForTests()
-        }, act = {
-            press("down", "down", "down", "down")
-            dev.nitrate.tv.ui.components.RemoteTyping.typed.tryEmit("Silver")
-            settle(1_000)
-            press("down")
-            check(focusedHasText("Silver Screen (2019)")) { "the film found; focused: ${focusedNodes()}" }
-            press("ok")
-            check(focusedHasText("Dry run")) { "on to the button; focused: ${focusedNodes()}" }
-            check(!shows("Whole library")) { "how much of a library is not asked" }
-            press("ok")
-            settle(3_000)
-            check(fake.unwantedRun?.newest == null && fake.unwantedRun?.parentId == "m2") { "the film: ${fake.unwantedRun}" }
-            press("down", "down", "down", "down", "down", "ok", "right", "right", "right", "ok")
-            check(focusedNodes().contains("Copied")) { "copied; focused: ${focusedNodes()}" }
-        }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
+        shoot("tv-unwanted-removal", setup = { c -> fake = c.server as dev.nitrate.testing.FakeServer }, act = {
+            check(focusedHasText("Allow Nitrate to modify media files") && !shows("Run now")) { "off, and can't run; focused: ${focusedNodes()}" }
+            check(shows("Permanently changes your video files") && shows("Modifies your media files")) { "says so" }
+            press("ok"); settle(500)
+            check(shows("Allow Nitrate to modify media files?") && focusedHasText("Cancel")) { "asks first; focused: ${focusedNodes()}" }
+            press("ok"); settle(500)
+            check(!fake.unwantedTasks.allowed) { "Cancel leaves it off" }
+        }) { c -> dev.nitrate.tv.ui.settings.ScheduledTaskScreen(c, "t5", onOpenTitle = {}) }
     }
 
-    /** What a dry run found is removed only after asking, with Cancel focused; then what changed, with Undo, and focus is never lost. */
+    @Test fun unwantedTracksAsk() = shoot("tv-unwanted-ask", act = { press("ok"); settle(500) }) { c -> dev.nitrate.tv.ui.settings.ScheduledTaskScreen(c, "t5", onOpenTitle = {}) }
+
+    /** Allowed: running it now asks, with Cancel focused; then what changed, with Undo, and focus is never lost. */
     @Test fun unwantedTracksRemoved() {
         lateinit var fake: dev.nitrate.testing.FakeServer
         shoot("tv-unwanted-removed", setup = { c ->
             fake = c.server as dev.nitrate.testing.FakeServer
-            fake.companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
-            c.refreshCompanionForTests()
+            fake.unwantedTasks = fake.unwantedTasks.copy(allowed = true, libraries = listOf("lib"))
+            fake.checkUnwanted()
         }, act = {
-            press("down", "down", "down", "down", "down", "down", "down", "ok")
-            settle(3_000)
-            press("down", "right", "ok")
-            check(fake.unwantedRemovals.space.dayBytes == 200_000_000_000) { "saved: ${fake.unwantedRemovals.space}" }
-            press("down", "down")
-            check(focusedHasText("Remove tracks from 1 file…")) { "the button; focused: ${focusedNodes()}" }
-            press("ok")
+            press("up"); settle(300)
+            check(focusedHasText("Run now")) { "focused: ${focusedNodes()}" }
+            press("ok"); settle(500)
             check(shows("Remove tracks from 1 file?") && focusedHasText("Cancel")) { "asks first; focused: ${focusedNodes()}" }
-            press("ok")
-            check(fake.tracksRemoved.isEmpty()) { "Cancel removes nothing" }
-            press("ok", "right", "ok")
-            check(shows("0 of 2 files finished") && focusedHasText("Close")) { "how far it is; focused: ${focusedNodes()}" }
-            check(fake.tracksRemoved == listOf(1L to null)) { "what the dry run listed: ${fake.tracksRemoved}" }
-            settle(3_000)
+            press("ok"); settle(500)
+            check(fake.tasksStarted.isEmpty() && focusedHasText("Run now")) { "Cancel removes nothing; focused: ${focusedNodes()}" }
+            press("ok"); settle(500)
+            press("right", "ok"); settle(3_000)
+            check(fake.tasksStarted == listOf("t5") && focusedHasText("Run now")) { "started: ${fake.tasksStarted}; focused: ${focusedNodes()}" }
+            press("down", "down", "down")
+            check(focusedHasText("Files changed: 1")) { "focused: ${focusedNodes()}" }
+            press("ok"); settle(500)
             check(shows("Self-test passed") && shows("Files left as they were") && shows("It is being played.")) { "why one was left" }
-            press("right", "ok")
+            press("right", "ok"); settle(500)
             check(shows("Delete the removed tracks?") && focusedHasText("Cancel")) { "asks first; focused: ${focusedNodes()}" }
-            press("ok")
+            press("ok"); settle(500)
             check(fake.unwantedRemovals.keptBytes > 0 && focusedHasText("Close")) { "Cancel deletes nothing; focused: ${focusedNodes()}" }
             press("down", "down")
             check(focusedHasText("Silver Screen (2019)") && shows("Undo")) { "the file changed; focused: ${focusedNodes()}" }
-            press("ok")
-            check(shows("Tracks put back") || fake.unwantedRemovals.changed.single().state == "undone") { "put back" }
-            press("up", "up", "ok")
+            press("ok"); settle(500)
+            check(fake.unwantedRemovals.changed.single().state == "undone") { "put back" }
+            press("up", "up", "ok"); settle(500)
             check(focusedHasText("Files changed: 1")) { "back on the line that opens it; focused: ${focusedNodes()}" }
-            press("ok")
-        }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
+        }) { c -> dev.nitrate.tv.ui.settings.ScheduledTaskScreen(c, "t5", onOpenTitle = {}) }
     }
-
-    /** What is asked before anything is removed. */
-    @Test fun unwantedTracksAsk() = shoot("tv-unwanted-ask", setup = { c ->
-        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.TrackDryRun.FEATURE
-        c.refreshCompanionForTests()
-    }, act = {
-        press("down", "down", "down", "down", "down", "down", "down", "ok")
-        settle(3_000)
-        press("down", "down", "down", "ok")
-    }) { c -> dev.nitrate.tv.ui.settings.UnwantedTracksScreen(c, onOpen = {}) }
 
     @Test fun unwantedTracksSeason() = shoot("tv-unwanted-season", act = { press("down", "ok") }) { c ->
         dev.nitrate.tv.ui.settings.UnwantedTracksPreview(c, dev.nitrate.core.model.MediaItem("season-1", "Season 2", dev.nitrate.core.model.ItemKind.SEASON)) {}

@@ -208,21 +208,45 @@ data class DryRunCounts(
     ).joined(words("words_space"))
 }
 
-/** How much of a library a dry run checks: its latest titles, or all of it. */
+/** What the server's two tasks for unwanted tracks may do. */
+@Serializable
+data class TrackTasks(
+    /** Media files may be changed; off until an admin turns it on. */
+    val allowed: Boolean = false,
+    /** The libraries checked. */
+    val libraries: List<String> = emptyList(),
+    /** Only this many of each one's titles, the latest added; null: all of them. */
+    val newest: Int? = null,
+) {
+    val reach: DryRunReach get() = DryRunReach.entries.firstOrNull { it.newest == newest } ?: DryRunReach.ALL
+
+    fun toggle(library: String) = copy(libraries = if (library in libraries) libraries - library else libraries + library)
+
+    companion object {
+        /** The category Jellyfin lists the Companion's tasks under. */
+        const val CATEGORY = "Nitrate Companion"
+
+        /** The task that lists what would be removed, and changes no file. */
+        const val CHECK = "NitrateCheckUnwantedTracks"
+
+        /** The task that changes files. */
+        const val REMOVE = "NitrateRemoveUnwantedTracks"
+    }
+}
+
+/** How much of each library a check goes through: its latest titles, or all of it. */
 enum class DryRunReach(val newest: Int?, val label: Words) {
     FEW(25, words("unwanted_reach_newest", 25)),
     MORE(100, words("unwanted_reach_newest", 100)),
     ALL(null, words("unwanted_reach_all")),
 }
 
-/** A dry run, going or finished, with the page of its [files] asked for. */
+/** A check (a dry run), going or finished, with the page of its [files] asked for. */
 @Serializable
 data class TrackDryRun(
     val running: Boolean = false,
     val stopped: Boolean = false,
-    /** The library checked, and how many of its latest titles (null: all). */
-    val parentId: String? = null,
-    val newest: Int? = null,
+    /** The tracks to keep or the libraries have changed since: nothing is removed from it. */
     val rulesChanged: Boolean = false,
     val startedAt: Long = 0,
     val total: Int = 0,
@@ -286,7 +310,6 @@ data class TrackRemoval(
     val year: Int? = null,
     val season: Int? = null,
     val episode: Int? = null,
-    val by: String = "",
     val at: Long = 0,
     val tracks: List<FileTrack> = emptyList(),
     val freedBytes: Long = 0,
