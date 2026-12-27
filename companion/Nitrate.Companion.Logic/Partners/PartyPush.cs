@@ -15,7 +15,7 @@ public record LiveApp(string SessionId, Guid UserId, string? Client);
 public record NightMessage(string Kind, Guid NightId, string Event);
 
 /// <summary>What one member's apps are sent about a group's party (the text of a "Nitrate.Party" message).</summary>
-public record PartyMessage(string Kind, Guid GroupId, string SeriesName, IReadOnlyList<string> Others, string? ByName, bool ByMe, int Minutes, PartyView? Party);
+public record PartyMessage(string Kind, GroupRef GroupId, string SeriesName, IReadOnlyList<string> Others, string? ByName, bool ByMe, int Minutes, PartyView? Party);
 
 /// <summary>
 /// What one member's apps are sent about a group's schedule change (also under the header
@@ -117,8 +117,8 @@ public class PartyPush : IHostedService, IDisposable
         (string Title, IReadOnlyList<string> Others)? group;
         try
         {
-            party = partners.Party(member, a.GroupId);
-            group = partners.Names(member, a.GroupId);
+            party = partners.Party(member, a.Session);
+            group = partners.Names(member, a.Session);
         }
         catch (PartnerException)
         {
@@ -130,7 +130,7 @@ public class PartyPush : IHostedService, IDisposable
             return null;
         }
 
-        return new PartyMessage(a.Kind, a.GroupId, g.Title, g.Others, a.By is { } by ? names(by) : null, a.By == member, a.Minutes, party);
+        return new PartyMessage(a.Kind, a.Session, g.Title, g.Others, a.By is { } by ? names(by) : null, a.By == member, a.Minutes, party);
     }
 
     /// <summary>The sessions a schedule announcement goes to: the group's members' Nitrate apps, but not the asker's for an ask.</summary>

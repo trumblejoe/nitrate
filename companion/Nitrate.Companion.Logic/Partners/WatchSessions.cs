@@ -41,6 +41,12 @@ public record SessionView(
 {
     /// <summary>Gets which of the group's titles it counts in (its group alone for a channel, which counts in none).</summary>
     public GroupRef RunId { get; init; }
+
+    /// <summary>Gets a value indicating whether it can go on with another of the group's titles as a part ends (its players then don't go on by themselves).</summary>
+    public bool Continues { get; init; }
+
+    /// <summary>Gets what it can go on with now that a part has ended for someone, while they choose.</summary>
+    public SessionChoosing? Choosing { get; init; }
 }
 
 /// <summary>A join's answer: the session, and where the caller's player starts.</summary>
@@ -76,10 +82,14 @@ public record SessionAnnouncement(Guid SessionId, Guid GroupId, string Event, Gu
 /// <param name="Program">Which of the channel's programs it's on.</param>
 /// <param name="GatherFrom">Since when it gathers (null: since it was started).</param>
 /// <param name="Run">Which of the group's titles it counts in (null: not said by older logic).</param>
+/// <param name="Played">What it played before going on with another part.</param>
+/// <param name="Options">What it can go on with, while those in it choose.</param>
+/// <param name="ChooseBy">Until when they can.</param>
 public record WatchSessionState(
     Guid Id, Guid GroupId, Guid ItemId, Guid StartedBy, DateTimeOffset Created, DateTimeOffset? StartAt, long StartMs,
     DateTimeOffset AnchorAt, long AnchorMs, bool Paused, DateTimeOffset? Ended, IReadOnlyList<SessionMemberState> Members,
-    TimeSpan? GatherFor = null, SessionChannel? Channel = null, int Program = 0, DateTimeOffset? GatherFrom = null, GroupRef? Run = null);
+    TimeSpan? GatherFor = null, SessionChannel? Channel = null, int Program = 0, DateTimeOffset? GatherFrom = null, GroupRef? Run = null,
+    IReadOnlyList<SessionPart>? Played = null, IReadOnlyList<SessionOption>? Options = null, DateTimeOffset? ChooseBy = null);
 
 /// <summary>One member as handed over.</summary>
 /// <param name="UserId">The member.</param>
@@ -89,7 +99,15 @@ public record WatchSessionState(
 /// <param name="ReportedAt">When they last reported.</param>
 /// <param name="Left">Whether they left.</param>
 /// <param name="Together">Whether they joined in time to start together.</param>
-public record SessionMemberState(Guid UserId, DateTimeOffset JoinedAt, long PositionMs, bool Paused, DateTimeOffset ReportedAt, bool Left, bool Together, int Program = 0);
+public record SessionMemberState(Guid UserId, DateTimeOffset JoinedAt, long PositionMs, bool Paused, DateTimeOffset ReportedAt, bool Left, bool Together, int Program = 0, int Finished = -1);
+
+/// <summary>A part a session played, and which of its group's titles it counts in.</summary>
+public record SessionPart(Guid ItemId, GroupRef Run);
+
+/// <summary>What a session's people can go on with once a part has ended.</summary>
+/// <param name="Until">When it's over unless one of them has chosen (the server's clock).</param>
+/// <param name="Options">The group's titles, each with its next part.</param>
+public record SessionChoosing(DateTimeOffset Until, IReadOnlyList<SessionOption> Options);
 
 /// <summary>A channel's program as a session plays it.</summary>
 /// <param name="ItemId">The episode or film.</param>
@@ -133,6 +151,9 @@ public interface ISessionChannels
 /// A session can also watch a channel live (<see cref="StartChannel"/>): it starts where the program
 /// on now has got to, and goes from one program to the next (<see cref="Next"/>), starting each
 /// together. Only members the channel is granted to see it, and it counts for no group's record.
+/// A group with one session for several titles can go on as a part ends: whoever has finished it is
+/// offered the group's titles (<see cref="SessionView.Choosing"/>), the first choice takes everyone in the
+/// session on (<see cref="Continue"/>), and with none made in time it's over for them.
 /// </summary>
 public class WatchSessions
 {
@@ -174,6 +195,12 @@ public class WatchSessions
 
     /// <summary>A channel's next program (to who's in; each goes on to it as their own player ends the last).</summary>
     public const string EventNext = "next";
+
+    /// <summary>A part has ended for someone: whoever has finished it can choose what the group goes on with (to who's in).</summary>
+    public const string EventChoosing = "choosing";
+
+    /// <summary>How long there is to choose what to go on with, from when the last one there finished.</summary>
+    public static readonly TimeSpan Choose = TimeSpan.FromSeconds(60);
 
     /// <summary>How long a channel's next program waits for those still finishing the last.</summary>
     public static readonly TimeSpan GatherNext = TimeSpan.FromSeconds(30);
@@ -242,7 +269,7 @@ public class WatchSessions
         Guid id;
         lock (_lock)
         {
-            if (LiveOf(groupId) is { } live)
+            if (LiveOf(groupId, group.Run) is { } live)
             {
                 id = live.Id;
             }
@@ -292,7 +319,7 @@ public class WatchSessions
         Guid id;
         lock (_lock)
         {
-            if (LiveOf(groupId) is { } live)
+            if (LiveOf(groupId, null) is { } live)
             {
                 id = live.Id;
             }
@@ -339,7 +366,101 @@ public class WatchSessions
     /// together once those still finishing have come too, or after <see cref="GatherNext"/>. Later
     /// ones join it where it is. With nothing left to play the caller is out of it (<see cref="SessionView.Joined"/>), and the last one out ends it.
     /// </summary>
+    /// <remarks>
+    /// Of a part of the group's own titles: with something to go on with (<see cref="PartnerHub.ContinueWith"/>)
+    /// the caller can choose it (<see cref="SessionView.Choosing"/>), or goes along when someone already has; else they're out of it.
+    /// </remarks>
     public SessionJoinView Next(Guid user, Guid sessionId, int program)
+    {
+        Guid group = default, part = default;
+        GroupRef run = default;
+        IReadOnlyList<Guid>? here = null;
+        lock (_lock)
+        {
+            var now = _time.GetUtcNow();
+            var s = Visible(user, sessionId, now);
+            if (s.Channel is null && s.Members.TryGetValue(user, out var m) && !m.Left)
+            {
+                m.ReportedAt = now;
+                if (s.Ended is not null || program < s.Program)
+                {
+                    return Arrive(s, m, now);
+                }
+
+                m.Finished = s.Program;
+                (group, run, part) = (s.GroupId, s.Run, s.ItemId);
+                here = Present(s, now).Select(x => x.UserId).OrderBy(id => id == user ? 0 : 1).ToList();
+            }
+        }
+
+        if (here is null)
+        {
+            return NextProgram(user, sessionId, program);
+        }
+
+        // Outside the lock: it reads the library.
+        var options = _partners.SharedSession(group) ? _partners.ContinueWith(group, run, part, here) : Array.Empty<SessionOption>();
+        lock (_lock)
+        {
+            var now = _time.GetUtcNow();
+            var s = Visible(user, sessionId, now);
+            var m = s.Members[user];
+            if (s.Ended is null && s.Program == program && !m.Left)
+            {
+                if (options.Count == 0)
+                {
+                    Out(s, new[] { m }, now);
+                }
+                else
+                {
+                    s.Options = options;
+                    s.ChooseBy = now + Choose;
+                    Tell(new SessionAnnouncement(s.Id, s.GroupId, EventChoosing, user, 0, false));
+                }
+
+                return new SessionJoinView(View(s, user, now), 0, false);
+            }
+
+            return Arrive(s, m, now);
+        }
+    }
+
+    /// <summary>
+    /// The caller chooses what the session goes on with, one of <see cref="SessionView.Choosing"/>'s
+    /// titles: everyone in it goes on to its next part, starting together as they come. The first
+    /// choice stands; whoever chose after it (still on <paramref name="program"/>) goes along.
+    /// </summary>
+    public SessionJoinView Continue(Guid user, Guid sessionId, int program, GroupRef run)
+    {
+        lock (_lock)
+        {
+            var now = _time.GetUtcNow();
+            var s = Visible(user, sessionId, now);
+            if (!s.Members.TryGetValue(user, out var m) || m.Left)
+            {
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_join_group_watch_session_first", "Join the Group Watch Session first."));
+            }
+
+            if (s.Ended is null && program >= s.Program)
+            {
+                var chosen = s.Options?.FirstOrDefault(o => o.RunId == run)
+                    ?? throw new PartnerException(PartnerError.Invalid, Said.It("partner_session_choice_gone", "That title can no longer be chosen."));
+                s.Played.Add(new SessionPart(s.ItemId, s.Run));
+                s.Run = chosen.RunId;
+                // Those who chose have been waiting on purpose: they're still there.
+                foreach (var x in s.Members.Values.Where(x => !x.Left && x.Finished == s.Program))
+                {
+                    x.ReportedAt = now;
+                }
+
+                GoOn(s, s.Program + 1, chosen.PartId, user, now);
+            }
+
+            return Arrive(s, m, now);
+        }
+    }
+
+    private SessionJoinView NextProgram(Guid user, Guid sessionId, int program)
     {
         lock (_lock)
         {
@@ -369,30 +490,61 @@ public class WatchSessions
                     return new SessionJoinView(View(s, user, now), 0, false);
                 }
 
-                s.Program = n;
-                s.ItemId = s.Channel.Programs[n].ItemId;
-                s.StartAt = null;
-                s.StartMs = 0;
-                s.AnchorAt = now;
-                s.AnchorMs = 0;
-                s.Paused = false;
-                s.GatherFrom = now;
-                s.GatherFor = GatherNext;
-                Tell(new SessionAnnouncement(s.Id, s.GroupId, EventNext, user, 0, false));
+                GoOn(s, n, s.Channel.Programs[n].ItemId, user, now);
             }
 
-            var together = s.StartAt is null || now < s.StartAt;
-            var position = together ? s.StartMs : Position(s, now);
-            m.Program = s.Program;
-            m.PositionMs = position;
-            m.Paused = false;
-            m.Together = together;
-            if (s.Ended is null && s.StartAt is null && Present(s, now).All(x => x.Program == s.Program))
+            return Arrive(s, m, now);
+        }
+    }
+
+    /// <summary>The session goes on to <paramref name="itemId"/>, gathering those still finishing the last.</summary>
+    private void GoOn(Session s, int program, Guid itemId, Guid by, DateTimeOffset now)
+    {
+        s.Program = program;
+        s.ItemId = itemId;
+        s.StartAt = null;
+        s.StartMs = 0;
+        s.AnchorAt = now;
+        s.AnchorMs = 0;
+        s.Paused = false;
+        s.GatherFrom = now;
+        s.GatherFor = GatherNext;
+        (s.Options, s.ChooseBy) = (null, null);
+        Tell(new SessionAnnouncement(s.Id, s.GroupId, EventNext, by, 0, false));
+    }
+
+    /// <summary>A member's player comes to what the session is on now; once everyone there has, it starts.</summary>
+    private SessionJoinView Arrive(Session s, Member m, DateTimeOffset now)
+    {
+        var together = s.StartAt is null || now < s.StartAt;
+        var position = together ? s.StartMs : Position(s, now);
+        m.Program = s.Program;
+        m.PositionMs = position;
+        m.Paused = false;
+        m.Together = together;
+        if (s.Ended is null && s.StartAt is null && Present(s, now).All(x => x.Program == s.Program))
+        {
+            SetStart(s, now, null);
+        }
+
+        return new SessionJoinView(View(s, m.UserId, now), position, together);
+    }
+
+    /// <summary>Nothing more for these members: they're out of it, and it ends with the last one.</summary>
+    private void Out(Session s, IReadOnlyCollection<Member> members, DateTimeOffset now)
+    {
+        foreach (var m in members)
+        {
+            m.Left = true;
+            if (s.Members.Values.Any(x => !x.Left))
             {
-                SetStart(s, now, null);
+                Tell(new SessionAnnouncement(s.Id, s.GroupId, EventLeft, m.UserId, m.PositionMs, false));
             }
+        }
 
-            return new SessionJoinView(View(s, user, now), position, together);
+        if (s.Members.Values.All(x => x.Left))
+        {
+            End(s, now, null);
         }
     }
 
@@ -561,19 +713,26 @@ public class WatchSessions
 
     /// <summary>
     /// Whoever was in a session on <paramref name="itemId"/> with <paramref name="user"/> (live,
-    /// or ended lately): the session and its group, for counting what they played to the end. Not a
+    /// or ended lately): the session and which of its group's titles it was in, for counting what they played to the end. Not a
     /// channel's: what happens to be on is no progress of the group's.
     /// </summary>
-    public (Guid Id, Guid GroupId)? SessionOn(Guid user, Guid itemId)
+    public (Guid Id, GroupRef Run)? SessionOn(Guid user, Guid itemId)
     {
         lock (_lock)
         {
             var now = _time.GetUtcNow();
             return _sessions.Values
-                .Where(s => s.Channel is null && s.ItemId == itemId && s.Members.ContainsKey(user) && (s.Ended is null || now - s.Ended < KeepEnded))
+                .Where(s => s.Channel is null && RunOf(s, itemId) is not null && s.Members.ContainsKey(user) && (s.Ended is null || now - s.Ended < KeepEnded))
                 .OrderBy(s => s.Ended is null ? 0 : 1).ThenByDescending(s => s.Created)
-                .Select(s => ((Guid, Guid)?)(s.Id, s.GroupId)).FirstOrDefault();
+                .Select(s => ((Guid, GroupRef)?)(s.Id, RunOf(s, itemId)!.Value)).FirstOrDefault();
         }
+    }
+
+    /// <summary>Which title a session plays (or played) <paramref name="itemId"/> in: what's on, once it's under way, before what it played earlier.</summary>
+    private static GroupRef? RunOf(Session s, Guid itemId)
+    {
+        var earlier = s.Played.LastOrDefault(p => p.ItemId == itemId)?.Run;
+        return s.ItemId == itemId && (s.StartAt is not null || earlier is null) ? s.Run : earlier;
     }
 
     /// <summary>Who is in a live session now (user ids), when <paramref name="caller"/> is; null when they aren't or there's no such session.</summary>
@@ -633,8 +792,8 @@ public class WatchSessions
         {
             return _sessions.Values.Select(s => new WatchSessionState(
                 s.Id, s.GroupId, s.ItemId, s.StartedBy, s.Created, s.StartAt, s.StartMs, s.AnchorAt, s.AnchorMs, s.Paused, s.Ended,
-                s.Members.Values.Select(m => new SessionMemberState(m.UserId, m.JoinedAt, m.PositionMs, m.Paused, m.ReportedAt, m.Left, m.Together, m.Program)).ToList(),
-                s.GatherFor, s.Channel, s.Program, s.GatherFrom, s.Run)).ToList();
+                s.Members.Values.Select(m => new SessionMemberState(m.UserId, m.JoinedAt, m.PositionMs, m.Paused, m.ReportedAt, m.Left, m.Together, m.Program, m.Finished)).ToList(),
+                s.GatherFor, s.Channel, s.Program, s.GatherFrom, s.Run, s.Played.ToList(), s.Options, s.ChooseBy)).ToList();
         }
     }
 
@@ -650,10 +809,12 @@ public class WatchSessions
                     Id = x.Id, GroupId = x.GroupId, Run = x.Run ?? x.GroupId, ItemId = x.ItemId, StartedBy = x.StartedBy, Created = x.Created, StartAt = x.StartAt,
                     StartMs = x.StartMs, AnchorAt = x.AnchorAt, AnchorMs = x.AnchorMs, Paused = x.Paused, Ended = x.Ended,
                     GatherFor = x.GatherFor ?? Gather, Channel = x.Channel, Program = x.Program, GatherFrom = x.GatherFrom ?? x.Created,
+                    Options = x.Options, ChooseBy = x.ChooseBy,
                 };
+                s.Played.AddRange(x.Played ?? Array.Empty<SessionPart>());
                 foreach (var m in x.Members)
                 {
-                    s.Members[m.UserId] = new Member { UserId = m.UserId, JoinedAt = m.JoinedAt, PositionMs = m.PositionMs, Paused = m.Paused, ReportedAt = m.ReportedAt, Left = m.Left, Together = m.Together, Program = m.Program };
+                    s.Members[m.UserId] = new Member { UserId = m.UserId, JoinedAt = m.JoinedAt, PositionMs = m.PositionMs, Paused = m.Paused, ReportedAt = m.ReportedAt, Left = m.Left, Together = m.Together, Program = m.Program, Finished = m.Finished };
                 }
 
                 _sessions[s.Id] = s;
@@ -693,7 +854,13 @@ public class WatchSessions
 
     private static PartnerException NoSuchChannel() => new(PartnerError.NotFound, Said.It("channel_no_such_channel", "No such channel."));
 
-    private Session? LiveOf(Guid groupId) => _sessions.Values.FirstOrDefault(s => s.GroupId == groupId && s.Ended is null);
+    /// <summary>The group's live session; where each of its titles has its own, that of <paramref name="run"/>'s title (null: a channel's).</summary>
+    private Session? LiveOf(Guid groupId, GroupRef? run)
+    {
+        var apart = _partners.SeparateSessions(groupId);
+        return _sessions.Values.FirstOrDefault(s => s.GroupId == groupId && s.Ended is null
+            && (!apart || (run is { } r ? s.Channel is null && s.Run.Title == r.Title : s.Channel is not null)));
+    }
 
     /// <summary>A session of one of the caller's groups (others: no such session, so nobody learns it exists).</summary>
     private Session Visible(Guid user, Guid sessionId, DateTimeOffset now)
@@ -734,6 +901,12 @@ public class WatchSessions
             {
                 End(s, now, null);
             }
+            else if (s.ChooseBy is { } by && now >= by)
+            {
+                // Nobody chose: over for those who have finished; whoever is still watching gets to choose in their turn.
+                (s.Options, s.ChooseBy) = (null, null);
+                Out(s, s.Members.Values.Where(m => !m.Left && m.Finished == s.Program).ToList(), now);
+            }
             else if (s.StartAt is null && now - s.GatherFrom >= s.GatherFor)
             {
                 SetStart(s, now, null);
@@ -764,11 +937,16 @@ public class WatchSessions
                 m.Paused, m.UserId == leader, m.Together))
             .ToList();
         var state = s.Ended is not null ? Ended : s.StartAt is null ? Waiting : now < s.StartAt ? Starting : Playing;
-        var title = s.Channel?.Name ?? _partners.Names(user, s.GroupId)?.Title ?? string.Empty;
+        var title = s.Channel?.Name ?? _partners.Names(user, s.Run)?.Title ?? string.Empty;
         var part = s.Channel is { } c ? c.Programs[s.Program].Title : _partners.PartLabel(s.ItemId);
         return new SessionView(
             s.Id, s.GroupId, s.ItemId, part, title, _partners.NameOf(s.StartedBy) ?? "Former account", s.StartedBy == user, state,
-            s.StartAt, s.StartMs, Position(s, now), s.Paused, s.GatherFrom + s.GatherFor, members, In(s, user), now, s.Channel?.Id, s.Program) { RunId = s.Run };
+            s.StartAt, s.StartMs, Position(s, now), s.Paused, s.GatherFrom + s.GatherFor, members, In(s, user), now, s.Channel?.Id, s.Program)
+        {
+            RunId = s.Run,
+            Continues = s.Channel is null && _partners.SharedSession(s.GroupId),
+            Choosing = s is { Options: { } options, ChooseBy: { } by } ? new SessionChoosing(by, options) : null,
+        };
     }
 
     private void Tell(SessionAnnouncement a)
@@ -790,7 +968,13 @@ public class WatchSessions
 
         public Guid GroupId { get; init; }
 
-        public GroupRef Run { get; init; }
+        public GroupRef Run { get; set; }
+
+        public List<SessionPart> Played { get; } = new();
+
+        public IReadOnlyList<SessionOption>? Options { get; set; }
+
+        public DateTimeOffset? ChooseBy { get; set; }
 
         public Guid ItemId { get; set; }
 
@@ -838,5 +1022,8 @@ public class WatchSessions
         public bool Together { get; set; }
 
         public int Program { get; set; }
+
+        /// <summary>Gets or sets the last part they watched to its end (-1: none).</summary>
+        public int Finished { get; set; } = -1;
     }
 }

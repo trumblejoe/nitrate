@@ -1,5 +1,10 @@
 package dev.nitrate.mobile.ui
 
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import dev.nitrate.android.words.string
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
@@ -83,6 +88,55 @@ fun SessionJoinDialog(prompt: SessionPrompt, problem: String? = null, onDismiss:
         },
         // Each choice its own button: side by side when they fit, else stacked (NitrateDialog).
         confirmButton = { prompt.choices.reversed().forEach { c -> TextButton(onClick = { onChoose(c) }) { Text(c.label.text()) } } },
+    )
+}
+
+/**
+ * A part the group watched live has ended here: what it goes on with, chosen by whoever is first for
+ * everyone in the session, over the ended player. With no choice in time (or put away), the player closes.
+ */
+@Composable
+fun ContinuePrompt(actions: AppActions) {
+    val sessions = actions.container.groupSessions
+    val choosing by sessions.choosing.collectAsState()
+    val scope = rememberCoroutineScope()
+    var problem by remember { mutableStateOf<String?>(null) }
+    val c = choosing ?: run { problem = null; return }
+    ContinueDialog(actions, c, problem, onEnd = { sessions.endForMe() }) { o -> scope.launch { problem = sessions.continueWith(o) } }
+}
+
+/** The group's titles by their covers, each with its next part, and how long there is to choose. */
+@Composable
+fun ContinueDialog(actions: AppActions, choosing: dev.nitrate.core.partners.SessionChoosing, problem: String? = null, onEnd: () -> Unit, onChoose: (dev.nitrate.core.partners.SessionOption) -> Unit) {
+    val container = actions.container
+    val ids = choosing.options.map { it.titleId }
+    val covers by androidx.compose.runtime.produceState(emptyMap<String, dev.nitrate.core.model.MediaItem>(), ids) { value = dev.nitrate.android.partners.groupCovers(container.server, ids) }
+    val left by androidx.compose.runtime.produceState(choosing.untilMs - container.groupSessions.serverNow(), choosing.untilMs) {
+        while (value > 0) { kotlinx.coroutines.delay(1_000); value = choosing.untilMs - container.groupSessions.serverNow() }
+    }
+    val groups = container.partners.collectAsState().value?.groups.orEmpty()
+    NitrateDialog(
+        onDismissRequest = onEnd,
+        title = { Text(dev.nitrate.core.words.words("partners_continue_title").text()) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(dev.nitrate.core.words.words("partners_continue_text", dev.nitrate.core.partners.SessionSync.clock(left)).text())
+                problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(choosing.options, key = { it.runId }) { o ->
+                        val name = groups.firstOrNull { it.id == o.runId }?.let { groupTitleName(it) } ?: o.title
+                        Column(Modifier.width(104.dp).clickable(role = androidx.compose.ui.semantics.Role.Button) { onChoose(o) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Box(Modifier.width(104.dp).height(156.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                                GroupCover(covers[o.titleId]?.let { container.server.imageUrl(it, dev.nitrate.core.model.ImageKind.PRIMARY, 320) }, "") // The name is under it.
+                            }
+                            Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            o.part?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onEnd) { Text(dev.nitrate.core.words.words("partners_continue_end").text()) } },
     )
 }
 

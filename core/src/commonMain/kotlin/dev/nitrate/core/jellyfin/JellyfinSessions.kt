@@ -27,14 +27,24 @@ import kotlin.time.Instant
     val startAt: String? = null, val startMs: Long = 0, val positionMs: Long = 0, val paused: Boolean = false,
     val gatherUntil: String? = null, val members: List<SessionMemberDto> = emptyList(), val joined: Boolean = false, val serverTime: String? = null,
     val channelId: String? = null, val program: Int = 0, val runId: String? = null,
+    val continues: Boolean = false, val choosing: SessionChoosingDto? = null,
 ) {
     fun toModel() = GroupWatchSession(
         normalizeId(id), normalizeId(groupId), normalizeId(itemId), partLabel, title, startedBy, startedByMe, state,
         startAt?.let(::sessionMs), startMs, positionMs, paused, gatherUntil?.let(::sessionMs) ?: 0L,
         members.map { SessionMember(normalizeId(it.id), it.name, it.me, it.positionMs, it.paused, it.leader, it.together) },
         joined, serverTime?.let(::sessionMs) ?: 0L, channelId?.let(::normalizeId), program, runId = runId ?: normalizeId(groupId),
+        continues = continues,
+        choosing = choosing?.let { c ->
+            dev.nitrate.core.partners.SessionChoosing(
+                sessionMs(c.until), c.options.map { dev.nitrate.core.partners.SessionOption(it.runId, normalizeId(it.titleId), it.title, normalizeId(it.partId), it.partLabel) },
+            )
+        },
     )
 }
+@Serializable internal data class SessionOptionDto(val runId: String, val titleId: String, val title: String = "", val partId: String, val partLabel: String? = null)
+@Serializable internal data class SessionChoosingDto(val until: String, val options: List<SessionOptionDto> = emptyList())
+@Serializable internal data class SessionContinuePostDto(val program: Int, val runId: String)
 @Serializable internal data class SessionJoinDto(val session: SessionDto, val startMs: Long = 0, val together: Boolean = true)
 @Serializable internal data class SessionPostDto(val groupId: String, val itemId: String, val startMs: Long = 0, val gatherMinutes: Int = 0)
 @Serializable internal data class SessionJoinPostDto(val fromStart: Boolean = false)
@@ -93,6 +103,9 @@ internal class JellyfinSessions(private val client: JellyfinClient) {
 
     suspend fun next(id: String, program: Int): SessionJoin =
         call { client.http.post(client.url("Nitrate", "Sessions", id, "Next")) { json(SessionNextPostDto(program)) } }.decode<SessionJoinDto>().toModel()
+
+    suspend fun continueWith(id: String, program: Int, runId: String): SessionJoin =
+        call { client.http.post(client.url("Nitrate", "Sessions", id, "Continue")) { json(SessionContinuePostDto(program, runId)) } }.decode<SessionJoinDto>().toModel()
 
     suspend fun get(id: String): GroupWatchSession = call { client.get("Nitrate", "Sessions", id) }.decode<SessionDto>().toModel()
 

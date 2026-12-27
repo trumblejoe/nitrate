@@ -62,6 +62,10 @@ data class GroupWatchSession(
     val finishing: Boolean = false,
     /** Which of the group's progress it counts for ([GroupIds]): [itemId]'s in the title it was started from. */
     val runId: String = groupId,
+    /** It can go on with another of the group's titles as a part ends (its players don't go on by themselves). */
+    val continues: Boolean = false,
+    /** What it can go on with, a part having ended for someone, while they choose. */
+    val choosing: SessionChoosing? = null,
 ) {
     val live: Boolean get() = state != ENDED
 
@@ -75,7 +79,7 @@ data class GroupWatchSession(
 
     /** What stays the same while it plays on: who is in it, what it plays and whether it has started, for the cards that say it's live. */
     val summary: GroupWatchSession get() = copy(
-        state = if (startsTogether) WAITING else state, startAtMs = null, positionMs = 0, paused = false, gatherUntilMs = 0, serverTimeMs = 0,
+        state = if (startsTogether) WAITING else state, startAtMs = null, positionMs = 0, paused = false, gatherUntilMs = 0, serverTimeMs = 0, choosing = null,
         members = members.map { it.copy(positionMs = 0, paused = false) }.sortedBy { it.id },
     )
 
@@ -101,6 +105,15 @@ data class GroupWatchSession(
         const val REMOTE_GATHER_MINUTES = 15
     }
 }
+
+/** One of the group's titles a session can go on with: its next part ([partLabel]: "S1:E4", or a film's name). */
+data class SessionOption(val runId: String, val titleId: String, val title: String, val partId: String, val partLabel: String?) {
+    /** The part under the title's name (null: a film on its own, already named). */
+    val part: Words? get() = partLabel?.takeIf { it.isNotBlank() && it != title }?.let(Words::plain)
+}
+
+/** What a session's people choose from once a part has ended, until [untilMs] (the server's clock); with no choice it's over for them. */
+data class SessionChoosing(val untilMs: Long, val options: List<SessionOption>)
 
 /** A join's answer: the session, where this player starts, and whether it starts together with the rest (at the countdown). */
 data class SessionJoin(val session: GroupWatchSession, val startMs: Long, val together: Boolean)
@@ -133,6 +146,9 @@ data class SessionNews(
 
         /** A channel's next program, for those who have finished the last. */
         const val NEXT = "next"
+
+        /** A part has ended for someone: what to go on with is being chosen ([GroupWatchSession.choosing]). */
+        const val CHOOSING = "choosing"
 
         fun decode(text: String): SessionNews? = dev.nitrate.core.jellyfin.decodeSessionNews(text)
     }
@@ -403,7 +419,7 @@ data class SessionPrompt(val sessionId: String, val title: Words, val text: Word
          */
         fun waiting(s: GroupWatchSession, group: WatchGroup?): Words? {
             if (s.state != GroupWatchSession.WAITING) return null
-            if (s.program > 0) return words("partners_session_waiting_finish")
+            if (s.program > 0) return if (s.channelId != null) words("partners_session_waiting_finish") else words("partners_session_waiting_finish_part")
             val inIt = s.members.map { it.id }.toSet()
             val missing = group?.others.orEmpty().filter { it.id !in inIt }.map { it.name }
             return if (missing.isEmpty()) words("partners_session_starting_together") else words("partners_session_waiting_join", WatchPartners.names(missing))

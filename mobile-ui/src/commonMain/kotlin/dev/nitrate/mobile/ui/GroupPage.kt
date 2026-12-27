@@ -55,6 +55,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -112,6 +113,8 @@ import dev.nitrate.mobile.ui.res.group_page_where
 import dev.nitrate.mobile.ui.res.group_page_you
 import dev.nitrate.mobile.ui.res.group_stats_open
 import dev.nitrate.mobile.ui.res.watch_partners_group_session
+import dev.nitrate.mobile.ui.res.group_page_live_session
+import dev.nitrate.mobile.ui.res.group_page_play_in_session
 import dev.nitrate.mobile.ui.res.watch_partners_leave
 import dev.nitrate.mobile.ui.res.watch_partners_leave_last
 import dev.nitrate.mobile.ui.res.watch_partners_leave_others
@@ -164,6 +167,8 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
     val companion by container.companion.collectAsState()
     val scope = rememberCoroutineScope()
     val inGroup = actions.fromGroup(group.id)
+    val partners by container.partners.collectAsState()
+    val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
         item("hero") { GroupHero(actions, group, state) }
@@ -178,6 +183,10 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
                     PillButton(
                         stringResource(Res.string.group_page_play, TogetherRow.shortLabel(next)), Icons.Filled.PlayArrow, primary = true,
                         onClick = { inGroup.play(next.copy(watchGroupId = group.id), false) }, modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (partners != null && page.canPlayInSession(state, dev.nitrate.android.nowMs())) PillButton(
+                        stringResource(Res.string.group_page_play_in_session), null, primary = false,
+                        onClick = { scope.launch { page.playInSession()?.let(platform.toast) } }, modifier = Modifier.fillMaxWidth(),
                     )
                 } else if (state.problem != null) {
                     Text(state.problem?.text().orEmpty(), color = MaterialTheme.colorScheme.error)
@@ -208,12 +217,18 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
                     items(state.each, key = { it.id }) { of ->
                         val t = of.titles.first()
                         val name = groupTitleName(of)
+                        val live = dev.nitrate.core.partners.SessionTitles.plays(of, partners, dev.nitrate.android.nowMs())
+                        val liveWord = stringResource(Res.string.group_page_live_session)
                         Column(Modifier.width(104.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(
                             Modifier.width(104.dp).height(156.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable(onClickLabel = name) { openInGroup(actions, of.id, t.id) }.semantics { contentDescription = name },
+                                .clickable(onClickLabel = name) { openInGroup(actions, of.id, t.id) }.semantics { contentDescription = name; if (live) stateDescription = liveWord },
                         ) {
                             GroupCover(state.covers[t.id]?.let { actions.server.imageUrl(it, ImageKind.PRIMARY, 320) }, t.name)
+                            if (live) Text(
+                                liveWord, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(MaterialTheme.colorScheme.primary).padding(horizontal = 4.dp, vertical = 3.dp).clearAndSetSemantics {},
+                            )
                         }
                         // One title both ways has the same poster twice: said under them (the poster itself is read out by it).
                         if (state.each.size > 1) Text(
@@ -641,12 +656,12 @@ fun WatchGroupsScreen(actions: AppActions) {
 
 /** One of a group's titles as its page lists them: its name, with "(broadcast schedule)" beside one at the group's own pace. */
 @Composable
-private fun groupTitleName(of: WatchGroup): String =
+internal fun groupTitleName(of: WatchGroup): String =
     of.titles.first().name.let { if (of.besideOwnPace) dev.nitrate.core.words.words("partners_on_broadcast", it).text() else it }
 
 /** A title's cover filling its card, whole whatever its shape; its name where there's no picture. */
 @Composable
-private fun GroupCover(url: String?, name: String) {
+internal fun GroupCover(url: String?, name: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         if (url != null) AsyncImage(url, null, contentScale = dev.nitrate.showviews.look.CoverScale, modifier = Modifier.fillMaxSize())
         else Text(name, Modifier.padding(6.dp), style = MaterialTheme.typography.labelSmall, maxLines = 4, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)

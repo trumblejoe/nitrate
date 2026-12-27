@@ -56,6 +56,9 @@ public record TitleView(Guid Id, string Name, Guid? LockedFromId = null, DateTim
     /// <summary>Gets the breaks passed for the whole group, each by the part it comes after.</summary>
     public IReadOnlyList<Guid> BreaksPassed { get; init; } = Array.Empty<Guid>();
 
+    /// <summary>Gets its own next (or current) Group Watch Session, where each of the group's titles has one.</summary>
+    public PartyView? Party { get; init; }
+
     /// <summary>Gets the other members who can't open all of it on this server (library access or parental rating); empty when everyone can.</summary>
     public IReadOnlyList<MemberReach> Reach { get; init; } = Array.Empty<MemberReach>();
 }
@@ -636,13 +639,13 @@ public partial class PartnerHub
     {
         SharePlaylists();
         SeedRecords();
-        List<(WatchGroup Group, List<GroupWatch> Record, PartyView? Party)> mine;
+        List<(WatchGroup Group, List<GroupWatch> Record, List<PartySeen> Parties)> mine;
         var said = new List<PartyAnnouncement>();
         lock (_lock)
         {
             PruneChanges();
             var now = _time.GetUtcNow();
-            mine = _state.Groups.Where(g => g.Members.Contains(user)).Select(g => (g, g.Watched.ToList(), PartyStub(g, user, now, said))).ToList();
+            mine = _state.Groups.Where(g => g.Members.Contains(user)).Select(g => (g, g.Watched.ToList(), Slots(g).Select(slot => PartyStub(g, user, now, said, slot)).OfType<PartySeen>().ToList())).ToList();
         }
 
         Tell(said);
@@ -653,13 +656,16 @@ public partial class PartnerHub
         return mine.Select(x =>
             {
                 var g = x.Group;
-                if (g.Schedule is not { Active: true } && x.Party is null)
+                if (g.Schedule is not { Active: true } && x.Parties.Count == 0)
                 {
                     return View(g, user, x.Record, null);
                 }
 
                 var orders = Orders(g, user);
-                return View(g, user, x.Record, orders) with { Party = x.Party is { } p ? WithPart(p, g, x.Record, orders) : null };
+                var parties = x.Parties.Select(p => WithPart(p, g, x.Record, orders)).OrderBy(p => p.StartsAt).ToList();
+                var view = View(g, user, x.Record, orders) with { Party = parties.FirstOrDefault() };
+                return g.Schedule?.Party is not { Separate: true } ? view
+                    : view with { Titles = view.Titles?.Select(t => t with { Party = parties.FirstOrDefault(p => p.GroupId.Title == t.Id) }).ToList() };
             })
             .OrderBy(g => g.SeriesName, StringComparer.OrdinalIgnoreCase).ToList();
     }
@@ -730,6 +736,7 @@ public partial class PartnerHub
                 g.Schedule?.Broadcasts.RemoveAll(b => b.TitleId == titleId);
             }
 
+            ShareOutSessions(g);
             FirstTitle(g);
             _storage.Save(_state);
             _sharesDue = true;
@@ -808,7 +815,8 @@ public partial class PartnerHub
             s.Since = _time.GetUtcNow();
             // A title removed while it waited takes its broadcast schedule with it.
             s.Broadcasts.RemoveAll(b => !g.HasTitle(b.TitleId));
-            g.Schedule = !s.Active && s.Party is null ? null : s;
+            g.Schedule = s;
+            ShareOutSessions(g);
             SettleOnlyTitle(g);
             FollowSchedule(g);
             _sharesDue = true;
@@ -827,6 +835,18 @@ public partial class PartnerHub
         }
 
         return outcome;
+    }
+
+    /// <summary>Under the lock: the group's session times as its titles now allow, and no schedule left that keeps nothing.</summary>
+    private static void ShareOutSessions(WatchGroup g)
+    {
+        if (g.Schedule is not { } s)
+        {
+            return;
+        }
+
+        s.Party = PartyRules.Valid(s.Party, g.Titles);
+        g.Schedule = !s.Active && s.Party is null ? null : s;
     }
 
     private void PruneChanges()
@@ -880,7 +900,7 @@ public partial class PartnerHub
         v.Minute = Math.Clamp(v.Minute, 0, 59);
         v.TimeZone = string.IsNullOrWhiteSpace(v.TimeZone) ? string.Empty : ScheduleRules.Zone(v).Id;
         v.SoftLock = false;
-        v.Party = PartyRules.Valid(v.Party);
+        v.Party = PartyRules.Valid(v.Party, titles);
         return v;
     }
 
@@ -1129,7 +1149,8 @@ public partial class PartnerHub
     /// is the next part for each of them by the group's record. Whoever wasn't there simply falls
     /// behind. Returns the groups it counted for.
     /// </summary>
-    public IReadOnlyList<Guid> RecordLive(Guid itemId, IReadOnlyCollection<Guid> present, string? sessionId = null)
+    /// <remarks><paramref name="run"/>: the title it was played in, where the session knows (it can go from one to another).</remarks>
+    public IReadOnlyList<Guid> RecordLive(Guid itemId, IReadOnlyCollection<Guid> present, string? sessionId = null, GroupRef? run = null)
     {
         SeedRecords();
         List<(GroupRef Run, List<GroupTitle> Titles, List<Guid> Here, List<GroupWatch>? Record, GroupSchedule? Schedule)> candidates;
@@ -1137,7 +1158,11 @@ public partial class PartnerHub
         {
             var key = sessionId is null ? null : SessionKey(sessionId);
             var known = new HashSet<GroupRef>();
-            if (key is not null)
+            if (run is { } played)
+            {
+                known.Add(played);
+            }
+            else if (key is not null)
             {
                 if (_sessions.TryGetValue(key, out var s))
                 {

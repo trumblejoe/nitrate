@@ -105,7 +105,7 @@ class NotificationChecks(
             fresh += "s:" + ask.changeId
             if ("s:" + ask.changeId !in notified) SchedulePrompt.of(ask)?.let { show.scheduleAsk(ask, it.title.string(), it.text.string()) }
         }
-        if (partyOn) partners?.whole.orEmpty().forEach { g ->
+        if (partyOn) partners?.sessions.orEmpty().forEach { g ->
             val ask = g.party?.ask?.takeIf { !it.voted && !it.mine } ?: return@forEach
             fresh += "p:" + ask.id
             if ("p:" + ask.id !in notified) show.partyAsk(g, ask, words("partners_party_with", PartyPrompt.names(g.others.map { it.name })).string(), words("partners_party_agree", ask.text).string())
@@ -135,8 +135,8 @@ class NotificationChecks(
         // Pushed back since this wake-up was set: wake again in time for the new start.
         if (party.going && party.reminderAtMs > nowMs + 2 * 60_000L) return party.reminderAtMs
         if (party.going && !party.started && nowMs < party.startsAtMs + 10 * 60_000L) {
-            val prompt = PartyPrompt.reminder(groupId, dev.nitrate.core.words.Words.plain(with), dev.nitrate.core.words.Words.plain(title), party)
-            show.party(groupId, title, prompt.text.string().lineSequence().first(), party)
+            val prompt = PartyPrompt.reminder(groupId, dev.nitrate.core.words.Words.plain(with), dev.nitrate.core.words.Words.plain(party.playsTitle ?: title), party)
+            show.party(groupId, party.playsTitle ?: title, prompt.text.string().lineSequence().first(), party)
         }
         return party.nextReminderAt(maxOf(nowMs, party.startsAtMs))
     }

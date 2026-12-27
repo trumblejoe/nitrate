@@ -833,7 +833,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onOpenPerson = if (route.clipEndMs < 0 && !route.test) { p -> nav.popBackStack(); nav.navigate(PersonRoute(p.id, p.name)) } else null,
                 testPlay = if (route.test) { result -> scope.launch { container.saveTestPlay(result) } } else null,
                 onEnded = onEnded@{
-                    // A channel watched live with a group: on to its next program with them.
+                    // Watched live with a group: on to the channel's next program, or whichever of its titles they choose (ContinuePrompt).
                     if (container.groupSessions.rollsOn(route.itemId)) {
                         scope.launch { if (!container.groupSessions.next() && nav.currentBackStackEntry == entry) nav.popBackStack() }
                         return@onEnded
@@ -898,6 +898,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     if (companion?.features?.contains(dev.nitrate.core.partners.GroupWatchSession.FEATURE) == true) {
         val inPlayer = nav.currentBackStackEntryAsState().value?.destination?.isPlayer() == true
         dev.nitrate.tv.ui.partners.SessionJoinPrompt(container, inPlayer, displayPrefs.easyMode)
+        dev.nitrate.tv.ui.partners.ContinuePrompt(container)
         // Asks to watch together: over the player too, taking focus; "Start it" hosts it here (in place of a player open).
         dev.nitrate.tv.ui.partners.WatchAskPrompt(container) { item -> rolling.play { gate.play(item) } }
     }
@@ -1014,9 +1015,21 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     // A Group Watch Session joined: its part plays (through the guards) from where this player starts, waiting for the countdown.
     LaunchedEffect(Unit) {
         container.groupSessions.openRequests.collect { open ->
-            val item = runCatching { container.server.getItem(open.itemId) }.getOrNull() ?: return@collect
+            val session = container.groupSessions.current.value
+            val item = runCatching { container.server.getItem(open.itemId) }.getOrNull()
+            if (item == null) {
+                // Nothing to play: out of the session, and the ended player it came from closes.
+                container.groupSessions.leave()
+                if (session?.channelId != null || session?.continues == true) rolling.play { null }
+                return@collect
+            }
+            // A channel's program counts for nobody's record: neither the group's nor the user's own.
+            if (session?.channelId != null) {
+                rolling.play { gate.play(item, startMs = open.startMs, origin = dev.nitrate.core.partners.PlayOrigin.ForMyself) }
+                return@collect
+            }
             // Joined from inside a player: it closes (its place kept) for the session's part.
-            val groupId = container.groupSessions.current.value?.runId
+            val groupId = session?.runId
             rolling.play { gate.play(item.copy(watchGroupId = groupId ?: item.watchGroupId), startMs = open.startMs, origin = groupId?.let { dev.nitrate.core.partners.PlayOrigin.GroupCard(it) }) }
         }
     }

@@ -18,9 +18,14 @@ public record SessionPost(GroupRef GroupId, Guid ItemId, long StartMs = 0, int G
 /// <param name="ChannelId">The channel.</param>
 public record SessionChannelPost(Guid GroupId, Guid ChannelId);
 
-/// <summary>The caller finished a program of the session's channel.</summary>
+/// <summary>The caller finished a program of the session's channel, or the part it plays.</summary>
 /// <param name="Program">Which one (<see cref="SessionView.Program"/>).</param>
 public record SessionNextPost(int Program);
+
+/// <summary>What the caller chose for the session to go on with.</summary>
+/// <param name="Program">The part they finished (<see cref="SessionView.Program"/>).</param>
+/// <param name="RunId">The title (<see cref="SessionOption.RunId"/>).</param>
+public record SessionContinuePost(int Program, GroupRef RunId);
 
 /// <summary>Join a session: at where the group is now, or (<paramref name="FromStart"/>) from the beginning, when it's already playing.</summary>
 /// <param name="FromStart">Start from the beginning.</param>
@@ -91,9 +96,13 @@ public class SessionsController : ControllerBase
     [HttpPost("Sessions/Channel")]
     public ActionResult<SessionJoinView> StartChannel([FromBody] SessionChannelPost body) => Run(me => _sessions.StartChannel(me, body.GroupId, body.ChannelId));
 
-    /// <summary>On to the channel's next program, the caller's player having finished one.</summary>
+    /// <summary>The caller's player finished what the session plays: on to the channel's next program, or to choosing what the group goes on with.</summary>
     [HttpPost("Sessions/{id}/Next")]
     public ActionResult<SessionJoinView> Next([FromRoute] Guid id, [FromBody] SessionNextPost body) => Run(me => _sessions.Next(me, id, body.Program));
+
+    /// <summary>The session goes on with one of the group's titles (the first choice stands).</summary>
+    [HttpPost("Sessions/{id}/Continue")]
+    public ActionResult<SessionJoinView> Continue([FromRoute] Guid id, [FromBody] SessionContinuePost body) => Run(me => _sessions.Continue(me, id, body.Program, body.RunId));
 
     /// <summary>One session, as the caller sees it.</summary>
     [HttpGet("Sessions/{id}")]

@@ -346,9 +346,9 @@ fun WatchWithDialog(actions: AppActions, series: MediaItem, groupId: String? = n
  * they mean.
  */
 @Composable
-fun SchedulePicker(schedule: dev.nitrate.core.partners.GroupSchedule, lockable: Boolean = true, titles: List<dev.nitrate.core.partners.GroupTitle> = emptyList(), started: Set<String> = emptySet(), onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
+fun SchedulePicker(schedule: dev.nitrate.core.partners.GroupSchedule, lockable: Boolean = true, titles: List<dev.nitrate.core.partners.GroupTitle> = emptyList(), started: Set<String> = emptySet(), shared: Boolean = true, onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
     PacePicker(schedule, titles, started, onChange)
-    PartyTimePicker(schedule, onChange)
+    PartyTimePicker(schedule, if (shared) titles else emptyList(), onChange)
     TogetherSwitch(schedule, onChange)
     if (lockable) PlayAheadPicker(schedule, onChange)
 }
@@ -503,7 +503,7 @@ fun ScheduleChangeDialog(actions: AppActions, group: dev.nitrate.core.partners.W
                         if (group.others.size == 1) stringResource(Res.string.watch_partners_now_one_agrees, now, group.label.text()) else stringResource(Res.string.watch_partners_now_most_agree, now)
                     }, style = MaterialTheme.typography.bodySmall,
                 )
-                SchedulePicker(schedule, lockable(actions), group.titles.distinctBy { it.id }, remember(group) { actions.container.startedInGroup(group) }) { schedule = it }
+                SchedulePicker(schedule, lockable(actions), group.allTitles.distinctBy { it.id }, remember(group) { actions.container.startedInGroup(group) }, actions.container.sessionTitles()) { schedule = it }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
@@ -1076,7 +1076,7 @@ fun GroupSetupPages(actions: AppActions, start: dev.nitrate.core.partners.GroupS
                     PacePicker(setup.schedule, setup.titles) { setup = setup.copy(schedule = it) }
                 }
                 dev.nitrate.core.partners.GroupSetup.Step.SESSION -> {
-                    PartyTimePicker(setup.schedule) { setup = setup.copy(schedule = it) }
+                    PartyTimePicker(setup.schedule, if (actions.container.sessionTitles()) setup.titles else emptyList()) { setup = setup.copy(schedule = it) }
                 }
                 dev.nitrate.core.partners.GroupSetup.Step.TOGETHER -> {
                     TogetherSwitch(setup.schedule) { setup = setup.copy(schedule = it) }

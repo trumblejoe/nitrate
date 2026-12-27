@@ -97,6 +97,10 @@ public class CompanionController : ControllerBase
         features.Add("sessions");
         // A group tuning in to an ordinary channel live (/Nitrate/Sessions/Channel), from program to program (/Sessions/{id}/Next).
         features.Add("channelsessions");
+        // Sessions in groups with several titles: one for all of them, in turn, or one each (PartyTime.Titles/Each); any member
+        // choosing the next one's title (PUT /Nitrate/Partners/Groups/{id}/Party/Title); going on with another title as a part
+        // ends (/Sessions/{id}/Next, /Sessions/{id}/Continue, SessionView.Continues/Choosing).
+        features.Add("sessiontitles");
         // Asks to watch together (/Nitrate/Sessions/Asks): the group asked to start a session, now or a postpone step later; the first to take it hosts.
         features.Add("asks");
         // Movie nights: the apps' Tonight, votes from phones, and guests by a code.

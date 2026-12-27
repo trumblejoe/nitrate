@@ -236,31 +236,35 @@ public class PartnersController : ControllerBase
 
     /// <summary>The group's next (or current) Group Watch Session; 204 when it has no time set.</summary>
     [HttpGet("Partners/Groups/{id}/Party")]
-    public ActionResult<PartyView?> Party([FromRoute] Guid id) => Party(me => _partners.Party(me, id));
+    public ActionResult<PartyView?> Party([FromRoute] GroupRef id) => Party(me => _partners.Party(me, id));
 
     /// <summary>Pushes tonight's watch party back: 15 minutes at once (once each per night), 30 or 60 if the group agrees.</summary>
     [HttpPost("Partners/Groups/{id}/Party/Later")]
-    public ActionResult<PartyView?> PartyLater([FromRoute] Guid id, [FromBody] PartyLaterPost body) => Party(me => _partners.PushBack(me, id, body.Minutes));
+    public ActionResult<PartyView?> PartyLater([FromRoute] GroupRef id, [FromBody] PartyLaterPost body) => Party(me => _partners.PushBack(me, id, body.Minutes));
 
     /// <summary>Asks the group to skip tonight's watch party.</summary>
     [HttpPost("Partners/Groups/{id}/Party/Skip")]
-    public ActionResult<PartyView?> PartySkip([FromRoute] Guid id) => Party(me => _partners.SkipTonight(me, id));
+    public ActionResult<PartyView?> PartySkip([FromRoute] GroupRef id) => Party(me => _partners.SkipTonight(me, id));
 
     /// <summary>The caller can't make tonight's watch party (or can after all).</summary>
     [HttpPost("Partners/Groups/{id}/Party/CantMake")]
-    public ActionResult<PartyView?> PartyCantMake([FromRoute] Guid id, [FromBody] PartyCantPost body) => Party(me => _partners.CantMake(me, id, body?.Cant ?? true));
+    public ActionResult<PartyView?> PartyCantMake([FromRoute] GroupRef id, [FromBody] PartyCantPost body) => Party(me => _partners.CantMake(me, id, body?.Cant ?? true));
 
     /// <summary>Says yes or no to tonight's waiting postponement or "Not tonight".</summary>
     [HttpPost("Partners/Groups/{id}/Party/Requests/{requestId}/Vote")]
-    public ActionResult<PartyView?> PartyVote([FromRoute] Guid id, [FromRoute] Guid requestId, [FromBody] VotePost body) => Party(me => _partners.PartyVote(me, id, requestId, body.Yes));
+    public ActionResult<PartyView?> PartyVote([FromRoute] GroupRef id, [FromRoute] Guid requestId, [FromBody] VotePost body) => Party(me => _partners.PartyVote(me, id, requestId, body.Yes));
 
     /// <summary>Joins tonight's watch party: the first to join starts it.</summary>
     [HttpPost("Partners/Groups/{id}/Party/Join")]
-    public ActionResult<PartyJoin> PartyJoin([FromRoute] Guid id) => Run(me => _partners.JoinParty(me, id));
+    public ActionResult<PartyJoin> PartyJoin([FromRoute] GroupRef id) => Run(me => _partners.JoinParty(me, id));
+
+    /// <summary>The group's next Group Watch Session plays the title the id names (any member may say; the last choice stands, for that session only).</summary>
+    [HttpPut("Partners/Groups/{id}/Party/Title")]
+    public ActionResult<PartyView?> PartyTitle([FromRoute] GroupRef id) => Party(me => _partners.ChooseTitle(me, id));
 
     /// <summary>The starter says which live session tonight's watch party is.</summary>
     [HttpPut("Partners/Groups/{id}/Party/Session")]
-    public ActionResult PartySession([FromRoute] Guid id, [FromBody] PartySessionPut body) => Done(me => _partners.PartySession(me, id, body.SessionId ?? string.Empty));
+    public ActionResult PartySession([FromRoute] GroupRef id, [FromBody] PartySessionPut body) => Done(me => _partners.PartySession(me, id, body.SessionId ?? string.Empty));
 
     private ActionResult<PartyView?> Party(Func<Guid, PartyView?> action)
     {

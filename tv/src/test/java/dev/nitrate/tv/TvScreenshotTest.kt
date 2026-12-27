@@ -6014,6 +6014,50 @@ class TvScreenshotTest {
     }
 
     /** "Will started a Group Watch Session": the join prompt off the player, Join focused (late: Join at …, Start from the beginning). */
+    /** A part watched live is over: the group's titles by their covers, the first focused, and how long there is to choose. */
+    @Test fun sessionContinue() = shoot("tv-session-continue", act = {
+        settle(600)
+        check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription("The Night Reel, S1:E3")).fetchSemanticsNodes().isNotEmpty()) { "focused: ${focusedNodes()}" }
+    }) { c ->
+        dev.nitrate.tv.ui.partners.ContinueDialog(c, dev.nitrate.core.partners.SessionChoosing(System.currentTimeMillis() + 45_000, (c.server as FakeServer).sampleOptions()), onEnd = {}, onChoose = {})
+    }
+
+    /** The page of a title the next live session doesn't play can have it play this one; the card of the one it plays says so. */
+    @Test fun groupPagePlayInSession() {
+        val server = dev.nitrate.testing.PlaylistsServer().apply {
+        starts = 14
+        groupOnBothWays()
+        val at = System.currentTimeMillis() + 3 * 3_600_000L
+        val party = dev.nitrate.core.partners.WatchParty("g1", at, at, partId = "reel4", partLabel = "Reel 4", runId = "g1~reel-all", playsTitle = "Night Reel Complete")
+        base.partnerInfo = base.partnerInfo.copy(groups = base.partnerInfo.groups.map { it.copy(party = party, schedule = it.schedule!!.copy(party = dev.nitrate.core.partners.PartyTime(listOf(4)))) })
+        base.companionFeatures += dev.nitrate.core.partners.SessionTitles.FEATURE
+    }
+        shoot("tv-group-page-session", settleMs = 1_500, server = server, setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }, act = {
+            check(compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Live session")).fetchSemanticsNodes().size == 1) { "one title marked" }
+            press("right"); settle(300)
+            check(focusedHasText("Play this in the live session")) { "beside Play; focused: ${focusedNodes()}" }
+            press("ok"); settle(800)
+            check(server.base.sessionTitlesChosen == listOf("g1~reel-films")) { server.base.sessionTitlesChosen.toString() }
+            check(!shows("Play this in the live session") && shows("The next live session now plays Night Reel Essentials.")) { "done, and said" }
+            check(focusedHasText("Play ")) { "focus is on Play; focused: ${focusedNodes()}" }
+        }) { c -> dev.nitrate.tv.ui.partners.GroupScreen(c, "g1~reel-films", null, onPlay = {}) { _, _ -> } }
+    }
+
+    /** With several titles, the sessions are shared out; choosing one each gives each its own days and time, and focus stays on the choice. */
+    @Test fun sessionForEachTitle() = shoot("tv-party-each", act = {
+        settle(400)
+        choose("Titles"); settle(600)
+        choose("A session for each title"); settle(600)
+        check(focusedHasText("Titles")) { "still on the choice; focused: ${focusedNodes()}" }
+        check(shows("The Night Reel") && shows("Thu") && shows("Fri")) { "each on a day of its own" }
+    }) { _ ->
+        val titles = listOf(dev.nitrate.core.partners.GroupTitle("s1", "The Night Reel"), dev.nitrate.core.partners.GroupTitle("m1", "Nitrate"))
+        var schedule by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(dev.nitrate.core.partners.GroupSchedule(party = dev.nitrate.core.partners.PartyTime(listOf(4)))) }
+        val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+        androidx.compose.foundation.layout.Column(Modifier.padding(48.dp)) { dev.nitrate.tv.ui.partners.PartyTimePicker(schedule, { schedule = it }, Modifier.focusRequester(first), titles) }
+        androidx.compose.runtime.LaunchedEffect(Unit) { first.requestFocus() }
+    }
+
     @Test fun sessionJoinPrompt() = shoot("tv-session-join", act = {
         settle(400)
         check(focusedHasText("Join at 2:00")) { "Join is focused; focused: ${focusedNodes()}" }

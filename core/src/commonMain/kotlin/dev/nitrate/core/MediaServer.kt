@@ -1160,6 +1160,13 @@ interface MediaServer {
     /** This player finished [program] of a channel's session: on to the next with the group (not joined any more: nothing follows). */
     suspend fun nextInWatchSession(sessionId: String, program: Int): dev.nitrate.core.partners.SessionJoin = unsupported()
 
+    /**
+     * This player finished part [program] of session [sessionId], and the user chose that it goes on with
+     * [runId] ([dev.nitrate.core.partners.GroupWatchSession.choosing]): the session on its next part (or
+     * on what someone else chose first), with where to start.
+     */
+    suspend fun continueWatchSession(sessionId: String, program: Int, runId: String): dev.nitrate.core.partners.SessionJoin = unsupported()
+
     /** Leaves a Group Watch Session (the last one out ends it). */
     suspend fun leaveWatchSession(sessionId: String): Unit = unsupported()
 
@@ -1174,6 +1181,9 @@ interface MediaServer {
 
     /** The group's next (or current) watch party (Companion feature `party`); null when it has no party time. One quick request. */
     suspend fun watchParty(groupId: String): dev.nitrate.core.partners.WatchParty? = null
+
+    /** The next session of the group plays the title [groupId] names ([dev.nitrate.core.partners.GroupIds]), for that session only; any member may choose. */
+    suspend fun partyTitle(groupId: String): dev.nitrate.core.partners.WatchParty? = unsupported()
 
     /** Pushes tonight's watch party back: 15 minutes at once (once per person per night), 30 or 60 asks the group. Returns the party now. */
     suspend fun partyLater(groupId: String, minutes: Int): dev.nitrate.core.partners.WatchParty? = unsupported()

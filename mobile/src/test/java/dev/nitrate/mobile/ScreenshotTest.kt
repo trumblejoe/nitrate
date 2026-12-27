@@ -2459,6 +2459,32 @@ class ScreenshotTest {
     }
 
     /** "Will started a Group Watch Session", joined late: Join at where the group is, or from the beginning. */
+    /** A part watched live is over: the group's titles by their covers, and how long there is to choose. */
+    @Test fun sessionContinue() = shoot("phone-session-continue") { actions ->
+        dev.nitrate.mobile.ui.ContinueDialog(actions, dev.nitrate.core.partners.SessionChoosing(System.currentTimeMillis() + 45_000, (actions.server as dev.nitrate.testing.FakeServer).sampleOptions()), onEnd = {}, onChoose = {})
+    }
+
+    /** The page of a title the next live session doesn't play can have it play this one. */
+    @Test fun groupPagePlayInSession() {
+        val server = dev.nitrate.testing.PlaylistsServer().apply {
+        starts = 14
+        groupOnBothWays()
+        val at = System.currentTimeMillis() + 3 * 3_600_000L
+        val party = dev.nitrate.core.partners.WatchParty("g1", at, at, partId = "reel4", partLabel = "Reel 4", runId = "g1~reel-all", playsTitle = "Night Reel Complete")
+        base.partnerInfo = base.partnerInfo.copy(groups = base.partnerInfo.groups.map { it.copy(party = party, schedule = it.schedule!!.copy(party = dev.nitrate.core.partners.PartyTime(listOf(4)))) })
+        base.companionFeatures += dev.nitrate.core.partners.SessionTitles.FEATURE
+    }
+        shoot("phone-group-page-session", server = server, setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }) { dev.nitrate.mobile.ui.GroupScreen(it, "g1~reel-films") }
+        check(saysAny("Play this in the live session")) { "it can be chosen" }
+    }
+
+    /** With several titles, the sessions are shared out: here each has its own days and time. */
+    @Test fun sessionForEachTitle() = shoot("phone-party-each") { _ ->
+        val titles = listOf(dev.nitrate.core.partners.GroupTitle("s1", "The Night Reel"), dev.nitrate.core.partners.GroupTitle("m1", "Nitrate"))
+        val party = dev.nitrate.core.partners.PartyTime(listOf(4)).sharing(dev.nitrate.core.partners.PartyTime.EACH, titles)
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { dev.nitrate.mobile.ui.PartyTimePicker(dev.nitrate.core.partners.GroupSchedule(party = party), titles) {} }
+    }
+
     @Test fun sessionJoinPrompt() = shoot("phone-session-join") { actions ->
         val s = (actions.server as dev.nitrate.testing.FakeServer).sampleSession(positionMs = 120_000)
         val prompt = dev.nitrate.core.partners.SessionPrompt.of(s, s.serverTimeMs)!!

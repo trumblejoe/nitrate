@@ -88,6 +88,9 @@ public class WatchGroup
     /// </summary>
     public List<GroupBreak> Passed { get; set; } = new();
 
+    /// <summary>Gets or sets the title its last session played, where its sessions take the titles in turn (<see cref="PartyTime.InTurn"/>).</summary>
+    public GroupTitle? LastTurn { get; set; }
+
     /// <summary>Whether <paramref name="titleId"/> is one of its titles.</summary>
     public bool HasTitle(Guid titleId) => Titles.Any(t => t.Id == titleId);
 

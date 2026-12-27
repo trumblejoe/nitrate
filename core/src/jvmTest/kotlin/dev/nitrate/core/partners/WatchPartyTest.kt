@@ -143,4 +143,78 @@ class WatchPartyTest {
         assertNull(p.copy(started = true).missed(p.startsAtMs + 60_000))
         assertNull(p.missed(p.startsAtMs + 24 * 3_600_000L))
     }
+
+    private val bear = GroupTitle("bear", "Bear")
+    private val dune = GroupTitle("dune", "Dune")
+
+    /** Several titles share one session, take turns, or have one each. */
+    @Test fun sessionsAreSharedOutAmongTitles() {
+        val one = PartyTime(listOf(4))
+        assertEquals("Thursdays at 8:00 PM, each title in turn", one.sharing(PartyTime.TURNS, listOf(bear, dune)).label.english())
+        val each = one.sharing(PartyTime.EACH, listOf(bear, dune))
+        // On days of their own to begin with.
+        assertEquals("Bear (Thursdays at 8:00 PM) and Dune (Fridays at 8:00 PM)", each.label.english())
+        assertEquals(listOf(5), each.of("dune")!!.days)
+        assertNull(each.of("other"))
+        val s = GroupSchedule(party = each)
+        assertEquals("Group Watch Sessions: Bear (Thursdays at 8:00 PM) and Dune (Fridays at 8:00 PM)", s.partyLabel!!.english())
+        // A title without days has none; with none left there is no session at all.
+        val without = each.with(bear, PartyTime(emptyList()))
+        assertEquals("Dune (Fridays at 8:00 PM)", without.label.english())
+        assertFalse(GroupSchedule(party = without.with(dune, PartyTime(emptyList()))).kept)
+        assertEquals(PartyTime(listOf(5)), without.sharing(PartyTime.ONE, listOf(bear, dune)))
+    }
+
+    @Test fun whichTitleTheNextSessionPlaysCanBeChosenFromAnothersPage() {
+        val schedule = GroupSchedule(party = PartyTime(listOf(4)))
+        val both = listOf(bear, dune)
+        val party = WatchParty("g", thursday8pm, thursday8pm, partId = "e4", partLabel = "S1:E4", runId = "g~bear", playsTitle = "Bear")
+        fun info(p: WatchParty = party, s: GroupSchedule = schedule, live: List<GroupWatchSession> = emptyList()) = PartnersInfo(
+            both.map { WatchGroup("g~${it.id}", it.id, it.name, listOf(UserRef("u2", "Tommy")), 0, s, party = p, titleList = listOf(it), groupTitles = both) }, emptyList(), emptyList(), live,
+        )
+        val now = thursday8pm - 3_600_000
+        fun can(i: PartnersInfo, title: Int = 1, next: Boolean = true) = SessionTitles.canChoose(i.groups[title], next, i, now)
+        assertTrue(can(info()))
+        assertFalse(can(info(), title = 0), "it plays this one already")
+        assertFalse(can(info(), next = false), "all watched")
+        assertFalse(can(info(party.copy(started = true))))
+        assertFalse(can(info(party.copy(skipped = true))))
+        assertFalse(can(info(s = GroupSchedule(party = PartyTime(listOf(4), titles = PartyTime.TURNS)))), "the schedule decides")
+        val live = GroupWatchSession("ws", "g", "d1", null, "Dune", "Tommy", false, GroupWatchSession.PLAYING, null, 0, 0, false, 0, emptyList(), false, 0, runId = "g~dune")
+        assertFalse(can(info(live = listOf(live))), "one is going on")
+        fun marked(i: PartnersInfo) = i.groups.filter { SessionTitles.plays(it, i, now) }.map { it.seriesName }
+        assertEquals(listOf("Bear"), marked(info()))
+        assertEquals(listOf("Dune"), marked(info(live = listOf(live))))
+
+        val said = PartyPrompt.of(PartyNews(PartyNews.REMINDER, "g", "Bear", listOf("Tommy"), null, false, 0, party.copy(runId = "g~dune", playsTitle = "Dune", partLabel = "Part One", chosenBy = "Tommy")))!!
+        assertTrue(said.text.english().contains("Part One · from Dune"), said.text.english())
+        assertTrue(said.text.english().contains("Tommy chose this title."))
+    }
+
+    /** Where each title has its own, reminders and Coming up have a session for each. */
+    @Test fun eachTitlesSessionIsItsOwn() {
+        val schedule = GroupSchedule(party = PartyTime(listOf(4)).sharing(PartyTime.EACH, listOf(bear, dune)))
+        val both = listOf(dune, bear)
+        val info = PartnersInfo(both.map {
+            val at = if (it == bear) thursday8pm else thursday8pm + PartyTime.DAY_MS
+            WatchGroup("g~${it.id}", it.id, it.name, listOf(UserRef("u2", "Tommy")), 0, schedule, party = WatchParty("g~${it.id}", at, at), titleList = listOf(it), groupTitles = both)
+        }, emptyList(), emptyList())
+        assertEquals("g~bear", info.whole.single().party!!.groupId)
+        assertEquals(listOf("g~bear" to "Bear", "g~dune" to "Dune"), info.sessions.map { it.id to it.seriesName })
+        val planned = dev.nitrate.core.comingup.ComingUp.days(emptyList(), info.whole, thursday8pm - 3_600_000, (thursday8pm - 3_600_000).floorDiv(PartyTime.DAY_MS), days = 9)
+            .flatMap { it.entries }.filterIsInstance<dev.nitrate.core.comingup.SessionPlanned>()
+        assertEquals(listOf("g~bear", "g~dune", "g~bear", "g~dune"), planned.map { it.groupId })
+        assertEquals("Bear", dev.nitrate.core.comingup.ComingUpPage(emptyList(), info.whole, both.associate { it.id to dev.nitrate.core.model.MediaItem(it.id, it.name, dev.nitrate.core.model.ItemKind.SERIES) }).pictureOf(planned[0])!!.name)
+    }
+
+    /** What the Companion says about sessions of several titles, read, and a schedule sent back the same. */
+    @Test fun theCompanionsWordsAreRead() {
+        val news = PartyNews.decode("""{"Kind":"reminder","GroupId":"g~dune","SeriesName":"Dune","Party":{"GroupId":"g~dune","At":"2026-11-19T20:00:00Z","StartsAt":"2026-11-19T20:00:00Z","RunId":"g~dune","PlaysTitle":"Dune","ChosenBy":"joe","ChosenByMe":true}}""")!!
+        assertEquals(listOf("g~dune", "Dune", "joe", true), news.party!!.let { listOf(it.groupId, it.playsTitle, it.chosenBy, it.chosenByMe) })
+        val s = SessionNews.decode("""{"Kind":"session","GroupId":"g","Event":"choosing","Session":{"Id":"ws","GroupId":"g","ItemId":"e1","RunId":"g~bear","Continues":true,"Choosing":{"Until":"1970-01-01T00:01:00Z","Options":[{"RunId":"g~dune","TitleId":"dune","Title":"Dune","PartId":"d1","PartLabel":"Part One"}]}}}""")!!.session
+        assertTrue(s.continues)
+        assertEquals(SessionChoosing(60_000, listOf(SessionOption("g~dune", "dune", "Dune", "d1", "Part One"))), s.choosing)
+        val ask = ScheduleNews.decode("""{"Kind":"schedule-ask","GroupId":"g","ChangeId":"c","FromName":"sam","Proposed":{"Cadence":"binge","Party":{"Days":[],"Titles":"each","Each":[{"TitleId":"dune","Name":"Dune","Days":[5],"Hour":21}]}}}""")!!
+        assertEquals("Group Watch Sessions: Dune (Fridays at 9:00 PM)", ask.proposed.partyLabel!!.english())
+    }
 }

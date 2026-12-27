@@ -7,10 +7,12 @@ import dev.nitrate.core.MediaServer
 import dev.nitrate.core.partners.GroupIds
 import dev.nitrate.core.partners.GroupWatchSession
 import dev.nitrate.core.partners.SessionChoice
+import dev.nitrate.core.partners.SessionChoosing
 import dev.nitrate.core.partners.SessionClock
 import dev.nitrate.core.partners.SessionJoin
 import dev.nitrate.core.partners.SessionNews
 import dev.nitrate.core.partners.SessionNotice
+import dev.nitrate.core.partners.SessionOption
 import dev.nitrate.core.partners.SessionPrompt
 import dev.nitrate.core.partners.SessionSync
 import kotlinx.coroutines.CompletableDeferred
@@ -97,6 +99,7 @@ class GroupSessions(
         noteLive(s)
         val mine = currentState.value
         if (mine != null && mine.id == s.id) {
+            if (chosen != null) scope.launch { sessionMoved(s, mine.program) }
             update(s)
             newsFlow.tryEmit(news)
             return
@@ -127,7 +130,8 @@ class GroupSessions(
 
     /** Offers joining the session [groupId] has going (its line in Coming up); false when there's none to join. */
     fun offerLive(groupId: String): Boolean {
-        val s = liveState.value.firstOrNull { it.live && !it.joined && GroupIds.same(it.groupId, groupId) } ?: return false
+        val on = liveState.value.filter { it.live && !it.joined && GroupIds.same(it.groupId, groupId) }
+        val s = on.firstOrNull { GroupIds.title(it.runId) == GroupIds.title(groupId) } ?: on.firstOrNull() ?: return false
         scope.launch { look(s.id)?.let(::offer) ?: refreshLive() }
         return true
     }
@@ -200,15 +204,75 @@ class GroupSessions(
         } finally { joining.unlock() }
     }
 
-    /** Whether [itemId], ending in this device's player, is a channel's program with the group: [next] says what follows. */
-    fun rollsOn(itemId: String): Boolean = currentState.value?.let { it.channelId != null && it.itemId == itemId } == true
+    /**
+     * Whether [itemId], ending in this device's player, is a channel's program with the group, or a part its
+     * session can go on from with another of the group's titles: [next] says what follows.
+     */
+    fun rollsOn(itemId: String): Boolean = currentState.value?.let { (it.channelId != null || it.continues) && it.itemId == itemId } == true
+
+    private val choosingState = MutableStateFlow<SessionChoosing?>(null)
+
+    /** The part has ended here: what the group can go on with, to choose from ([continueWith], [endForMe]). */
+    val choosing: StateFlow<SessionChoosing?> = choosingState
+
+    // The ended player waits here for the group's choice: where to go on, or null with none.
+    private var chosen: CompletableDeferred<SessionJoin?>? = null
+
+    /** The user chose what the group goes on with. Returns what went wrong, null when nothing did. */
+    suspend fun continueWith(option: SessionOption): String? {
+        val s = currentState.value ?: return null
+        val waiting = chosen ?: return null
+        return runCatching { timed { server.continueWatchSession(s.id, s.program, option.runId) } }.fold(
+            onSuccess = { waiting.complete(it); null },
+            onFailure = { if (it is kotlinx.coroutines.CancellationException) throw it; it.said() ?: words("partners_error_join").string() },
+        )
+    }
+
+    /** The user is done for now: their player closes, and the others may still go on. */
+    fun endForMe() { chosen?.complete(null) }
+
+    /** Waits for someone in the session to choose what follows [s]'s part, until the time to is up; null when nobody does. */
+    private suspend fun awaitChoice(s: GroupWatchSession, first: SessionChoosing): SessionJoin? {
+        val answer = CompletableDeferred<SessionJoin?>()
+        chosen = answer
+        choosingState.value = first
+        try {
+            while (true) {
+                val left = (choosingState.value ?: first).untilMs - serverNow()
+                withTimeoutOrNull(left.coerceIn(0, CHOICE_LOOK_MS)) { answer.await() }
+                if (answer.isCompleted) return answer.await()
+                // Someone else's choice normally comes at once with its news; looked up too, in case that is missed.
+                val at = look(s.id)
+                if (at != null) sessionMoved(at, s.program)
+                if (answer.isCompleted) return answer.await()
+                if (left <= 0 && at?.choosing == null) return null
+                if (left < -CHOICE_LOOK_MS) return null
+            }
+        } finally {
+            chosen = null
+            choosingState.value = null
+        }
+    }
+
+    /** While the ended player waits: the session as it is now, gone on, over, or with more time to choose. */
+    private suspend fun sessionMoved(s: GroupWatchSession, from: Int) {
+        val waiting = chosen ?: return
+        when {
+            !s.live || !s.joined -> waiting.complete(null)
+            s.program > from -> try {
+                waiting.complete(timed { server.nextInWatchSession(s.id, from) })
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+            s.choosing != null -> choosingState.value = s.choosing
+        }
+    }
 
     /** On the way from one of a channel's programs to the next: the ended player says nothing more. */
     internal var movingOn = false
         private set
 
     /**
-     * This device's player finished its program of the channel: opens the next one with the group.
+     * This device's player finished its program of the channel: opens the next one with the group. With
+     * another of the group's titles to go on with, it first waits for someone in the session to choose one ([choosing]).
      * False when nothing follows (the player closes, which leaves the session).
      */
     suspend fun next(): Boolean {
@@ -216,10 +280,12 @@ class GroupSessions(
         if (movingOn) return true
         movingOn = true
         return try {
-            val j = runCatching { timed { server.nextInWatchSession(s.id, s.program) } }.getOrNull()
-            if (j == null || !j.session.live || !j.session.joined || currentState.value?.id != s.id) return false
-            took(j)
-            opens.tryEmit(SessionOpen(j.session.itemId, j.startMs))
+            var j = runCatching { timed { server.nextInWatchSession(s.id, s.program) } }.getOrNull()
+            j?.session?.choosing?.takeIf { j?.session?.program == s.program && j?.session?.joined == true }?.let { j = awaitChoice(s, it) }
+            val on = j
+            if (on == null || !on.session.live || !on.session.joined || on.session.program == s.program || currentState.value?.id != s.id) return false
+            took(on)
+            opens.tryEmit(SessionOpen(on.session.itemId, on.startMs))
         } finally { movingOn = false }
     }
 
@@ -269,6 +335,7 @@ class GroupSessions(
         currentState.value = null
         startMs = null
         gatherJob?.cancel()
+        endForMe()
         scope.launch { runCatching { server.leaveWatchSession(s.id) }; if (liveState.value.isNotEmpty()) refreshLive() }
     }
 
@@ -342,6 +409,9 @@ class GroupSessions(
 
         /** How long a press on a live card waits to hear where the session is. */
         const val LOOK_MS = 4_000L
+
+        /** How often the session is looked at while its people choose what to go on with. */
+        const val CHOICE_LOOK_MS = 5_000L
     }
 }
 

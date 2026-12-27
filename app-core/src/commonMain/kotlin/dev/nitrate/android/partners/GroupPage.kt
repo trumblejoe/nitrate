@@ -94,6 +94,8 @@ class GroupPage(private val container: AppContainer, private val groupId: String
     fun follow(title: String? = null) {
         job?.cancel()
         job = scope.launch {
+            // What the group agrees and chooses meanwhile (its next session's title, a postponement) shows at once.
+            launch { container.partners.collect { info -> info?.let(::groupsNow) } }
             load(title)
             while (isActive) {
                 delay(POLL_MS)
@@ -106,6 +108,20 @@ class GroupPage(private val container: AppContainer, private val groupId: String
         job?.cancel()
         job = null
     }
+
+    private fun groupsNow(info: dev.nitrate.core.partners.PartnersInfo) {
+        val s = _state.value
+        val each = info.each(GroupIds.whole(groupId))
+        val group = each.firstOrNull { it.id == s.group?.id } ?: return
+        _state.value = s.copy(group = group, each = each, whole = info.wholeGroup(groupId))
+    }
+
+    /** Whether the group's next session can play the title shown instead of the one it would ([dev.nitrate.core.partners.SessionTitles]). */
+    fun canPlayInSession(s: GroupPageState, nowMs: Long): Boolean =
+        s.group != null && container.sessionTitles() && dev.nitrate.core.partners.SessionTitles.canChoose(s.group, s.next != null, container.partners.value, nowMs)
+
+    /** "Play this in the live session": chosen for the whole group at once; what to say of it. */
+    suspend fun playInSession(): String? = _state.value.group?.let { container.parties.playTitle(it) }
 
     private suspend fun load(title: String?) {
         val whole = GroupIds.whole(groupId)

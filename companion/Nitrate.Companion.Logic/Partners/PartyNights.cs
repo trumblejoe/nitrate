@@ -8,6 +8,24 @@ namespace Nitrate.Companion.Partners;
 /// </summary>
 public class PartyTime
 {
+    /// <summary>One session for all the group's titles: the one it watched most lately, unless a member chooses another for that session.</summary>
+    public const string OneSession = "one";
+
+    /// <summary>One session for all the group's titles, taking them in turn (<see cref="WatchGroup.LastTurn"/>).</summary>
+    public const string InTurn = "turns";
+
+    /// <summary>A session of its own for each title, at its own time (<see cref="Each"/>).</summary>
+    public const string EachTitle = "each";
+
+    /// <summary>Gets or sets how the sessions share out a group's titles: <see cref="OneSession"/>, <see cref="InTurn"/> or <see cref="EachTitle"/>.</summary>
+    public string Titles { get; set; } = OneSession;
+
+    /// <summary>Gets or sets each title's own time, for <see cref="EachTitle"/> (a title without one has no session).</summary>
+    public List<PartyTitleTime> Each { get; set; } = new();
+
+    /// <summary>Whether each title has a session of its own.</summary>
+    public bool Separate => Titles == EachTitle;
+
     /// <summary>Gets or sets the weekdays (0 = Sunday … 6 = Saturday).</summary>
     public List<int> Days { get; set; } = new();
 
@@ -17,9 +35,21 @@ public class PartyTime
     /// <summary>Gets or sets the minute.</summary>
     public int Minute { get; set; }
 
+    /// <summary>When the session of <paramref name="title"/> is (null: it has none); the group's own time unless each title has its own.</summary>
+    public PartyTime? For(Guid title) =>
+        !Separate ? this : Each.FirstOrDefault(e => e.TitleId == title) is { } e ? new PartyTime { Days = e.Days.ToList(), Hour = e.Hour, Minute = e.Minute } : null;
+
     /// <summary>A copy.</summary>
-    public PartyTime Copy() => new() { Days = Days.ToList(), Hour = Hour, Minute = Minute };
+    public PartyTime Copy() => new() { Days = Days.ToList(), Hour = Hour, Minute = Minute, Titles = Titles, Each = Each.Select(e => e with { Days = e.Days.ToList() }).ToList() };
 }
+
+/// <summary>When one of a group's titles has its own session.</summary>
+/// <param name="TitleId">The title.</param>
+/// <param name="Name">Its name, for whoever is asked to agree to it.</param>
+/// <param name="Days">The weekdays (0 = Sunday … 6 = Saturday).</param>
+/// <param name="Hour">The hour (0–23).</param>
+/// <param name="Minute">The minute.</param>
+public record PartyTitleTime(Guid TitleId, string Name, List<int> Days, int Hour = 20, int Minute = 0);
 
 /// <summary>
 /// One occurrence of a group's watch party that something happened to: pushed back, asked to be
@@ -30,6 +60,21 @@ public class PartyNight
 {
     /// <summary>Gets or sets the group.</summary>
     public Guid GroupId { get; set; }
+
+    /// <summary>Gets or sets the title whose own session it is (empty: the group's one session for all its titles).</summary>
+    public Guid TitleId { get; set; }
+
+    /// <summary>
+    /// Gets or sets the title it plays, once a member chose one (<see cref="ChosenBy"/>) or it
+    /// started (null: by the group's schedule and record). It holds for this session only.
+    /// </summary>
+    public Guid? PlaysId { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether <see cref="PlaysId"/> is played on its broadcast schedule.</summary>
+    public bool PlaysBroadcast { get; set; }
+
+    /// <summary>Gets or sets the member who chose <see cref="PlaysId"/>.</summary>
+    public Guid? ChosenBy { get; set; }
 
     /// <summary>Gets or sets when it was set for by the party time (before any postponing).</summary>
     public DateTimeOffset At { get; set; }
@@ -118,12 +163,21 @@ public record PartyRequestView(Guid Id, string FromName, string Kind, int Minute
 /// arithmetic between loads.
 /// </summary>
 public record PartyView(
-    Guid GroupId, DateTimeOffset At, DateTimeOffset StartsAt, Guid? PartId, string? PartLabel,
+    GroupRef GroupId, DateTimeOffset At, DateTimeOffset StartsAt, Guid? PartId, string? PartLabel,
     IReadOnlyList<PartyPushView> Pushes, bool CanPushBack, PartyRequestView? Request, IReadOnlyList<string> CantMake, bool ICantMake,
     bool Skipped, bool Started, string? StartedBy, string? SessionId, DateTimeOffset NextAt, int OffsetMinutes)
 {
     /// <summary>Gets which of the group's titles <see cref="PartId"/> is from (what it counts in).</summary>
     public GroupRef? RunId { get; init; }
+
+    /// <summary>Gets the name of the title <see cref="PartId"/> is from, where one session is for several titles.</summary>
+    public string? PlaysTitle { get; init; }
+
+    /// <summary>Gets who chose that title for this session (null: nobody did).</summary>
+    public string? ChosenBy { get; init; }
+
+    /// <summary>Gets a value indicating whether the caller chose it.</summary>
+    public bool ChosenByMe { get; init; }
 }
 
 /// <summary>What joining tonight's party means for the caller: start it (they're first), or join the one already started.</summary>
@@ -134,7 +188,12 @@ public record PartyJoin(bool Start, string? SessionId, Guid? PartId, GroupRef? R
 /// <param name="Kind">See <see cref="PartyRules"/>'s announcement kinds.</param>
 /// <param name="By">Who did it (null: the clock).</param>
 /// <param name="Minutes">For a postponement.</param>
-public record PartyAnnouncement(Guid GroupId, string Kind, Guid? By = null, int Minutes = 0);
+/// <param name="TitleId">The title whose own session it is (empty: the group's one session).</param>
+public record PartyAnnouncement(Guid GroupId, string Kind, Guid? By = null, int Minutes = 0, Guid TitleId = default)
+{
+    /// <summary>Gets which session it's about.</summary>
+    public GroupRef Session => new(GroupId, TitleId);
+}
 
 /// <summary>A watch party's arithmetic: when it falls, which one is tonight's, and the votes.</summary>
 public static class PartyRules
@@ -166,22 +225,42 @@ public static class PartyRules
     /// <summary>The longer postponements, which need the group's agreement (+15 applies at once).</summary>
     public static readonly int[] Asks = { 30, 60 };
 
-    /// <summary>A party time as sent, made sensible (null when it names no day).</summary>
-    public static PartyTime? Valid(PartyTime? p)
+    /// <summary>
+    /// A party time as sent, made sensible for a group with <paramref name="titles"/> (null when it
+    /// names no day). Sharing titles out needs more than one of them.
+    /// </summary>
+    public static PartyTime? Valid(PartyTime? p, IReadOnlyCollection<GroupTitle> titles)
     {
         if (p is null)
         {
             return null;
         }
 
-        var days = p.Days.Where(d => d is >= 0 and <= 6).Distinct().Order().ToList();
-        return days.Count == 0 ? null : new PartyTime { Days = days, Hour = Math.Clamp(p.Hour, 0, 23), Minute = Math.Clamp(p.Minute, 0, 59) };
+        var several = titles.Select(t => t.Id).Distinct().Count() > 1;
+        if (p.Separate)
+        {
+            var each = (p.Each ?? new()).Where(e => titles.Any(t => t.Id == e.TitleId)).DistinctBy(e => e.TitleId)
+                .Select(e => new PartyTitleTime(e.TitleId, titles.First(t => t.Id == e.TitleId).Name, Weekdays(e.Days), Math.Clamp(e.Hour, 0, 23), Math.Clamp(e.Minute, 0, 59)))
+                .Where(e => e.Days.Count > 0).ToList();
+            return each.Count == 0 ? null
+                : several ? new PartyTime { Titles = PartyTime.EachTitle, Each = each, Days = Weekdays(p.Days), Hour = Math.Clamp(p.Hour, 0, 23), Minute = Math.Clamp(p.Minute, 0, 59) }
+                : new PartyTime { Days = each[0].Days, Hour = each[0].Hour, Minute = each[0].Minute };
+        }
+
+        var days = Weekdays(p.Days);
+        return days.Count == 0 ? null : new PartyTime
+        {
+            Days = days, Hour = Math.Clamp(p.Hour, 0, 23), Minute = Math.Clamp(p.Minute, 0, 59),
+            Titles = several && p.Titles == PartyTime.InTurn ? PartyTime.InTurn : PartyTime.OneSession,
+        };
     }
 
-    /// <summary>The first time after [after] the party is set for (null without a party time).</summary>
-    public static DateTimeOffset? Next(GroupSchedule? s, DateTimeOffset after)
+    private static List<int> Weekdays(List<int>? days) => (days ?? new()).Where(d => d is >= 0 and <= 6).Distinct().Order().ToList();
+
+    /// <summary>The first time after [after] the party (<paramref name="title"/>'s own, where each has one) is set for (null without a party time).</summary>
+    public static DateTimeOffset? Next(GroupSchedule? s, DateTimeOffset after, Guid title = default)
     {
-        if (s?.Party is not { Days.Count: > 0 } p)
+        if (s?.Party?.For(title) is not { Days.Count: > 0 } p)
         {
             return null;
         }
@@ -217,18 +296,18 @@ public static class PartyRules
     /// Tonight's party: the first occurrence (set for [At], starting at [At] plus what [nights]
     /// say it was put back) that hasn't finished starting yet ([now] before its start plus <see cref="Grace"/>).
     /// </summary>
-    public static (DateTimeOffset At, PartyNight? Night)? Tonight(GroupSchedule? s, Guid groupId, IReadOnlyList<PartyNight> nights, DateTimeOffset now)
+    public static (DateTimeOffset At, PartyNight? Night)? Tonight(GroupSchedule? s, Guid groupId, IReadOnlyList<PartyNight> nights, DateTimeOffset now, Guid title = default)
     {
         // Far enough back for a party pushed back a long way.
         var probe = now - TimeSpan.FromDays(2);
         for (var i = 0; i < 40; i++)
         {
-            if (Next(s, probe) is not { } at)
+            if (Next(s, probe, title) is not { } at)
             {
                 return null;
             }
 
-            var night = nights.FirstOrDefault(n => n.GroupId == groupId && n.At == at);
+            var night = nights.FirstOrDefault(n => n.GroupId == groupId && n.TitleId == title && n.At == at);
             if (Start(at, night) + Grace > now)
             {
                 return (at, night);

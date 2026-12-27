@@ -108,7 +108,18 @@ data class WatchGroup(
     val breaksPassed: Set<String> = emptySet(),
     /** Every title of the whole group, where this is only one of them. */
     val groupTitles: List<GroupTitle> = emptyList(),
+    /** On a whole group ([PartnersInfo.whole]) whose titles each have a session of their own: all of them, the soonest ([party]) first. */
+    val titleParties: List<WatchParty> = emptyList(),
 ) {
+    /**
+     * A whole group once for each of its sessions: itself, named by the title the next one plays; or, where
+     * each title has its own, one for each, with that title and its id ([GroupIds]).
+     */
+    val sessions: List<WatchGroup> get() = if (titleParties.isEmpty()) listOf(copy(seriesName = party?.playsTitle ?: seriesName)) else titleParties.map { p ->
+        val title = titles.firstOrNull { it.id == GroupIds.title(p.groupId) } ?: titles.first()
+        copy(id = p.groupId, seriesId = title.id, seriesName = title.name, party = p, titleList = listOf(title), titleParties = emptyList())
+    }
+
     /** The whole group's id, which its people, chat, schedule and sessions go by ([id] may name one of its titles). */
     val wholeId: String get() = GroupIds.whole(id)
 
@@ -283,7 +294,7 @@ data class GroupSchedule(
         words("partners_schedule_broadcast").takeIf { paced && broadcasts.isNotEmpty() },
         words("partners_schedule_together").takeIf { together },
         words("partners_schedule_locked").takeIf { locked && active },
-        party?.let { words("partners_schedule_session", it.label) },
+        partyLabel,
     ).joined(words("words_comma"))
 
     /**
@@ -329,7 +340,7 @@ data class GroupSchedule(
             add(if (locked) words("partners_terms_ahead_no") else words("partners_terms_ahead_yes"))
         }
         if (together) add(if (locked) words("partners_terms_together_locked") else words("partners_terms_together_ask"))
-        party?.let { add(words("partners_terms_session", it.label)) }
+        party?.takeIf { it.set }?.let { add(if (it.separate) words("partners_schedule_sessions_each", it.label) else words("partners_terms_session", it.label)) }
     }
 
     /** The pace picked in a picker ([pickerCadence]: the older every 2/3 days read as every few days, keeping their count). */
@@ -375,14 +386,14 @@ data class GroupSchedule(
     }
 
     /** "Group Watch Session Thursdays 8pm" (null without a time). */
-    val partyLabel: Words? get() = party?.let { words("partners_schedule_session", it.label) }
+    val partyLabel: Words? get() = party?.takeIf { it.set }?.let { if (it.separate) words("partners_schedule_sessions_each", it.label) else words("partners_schedule_session", it.label) }
 
     /** Whether there's anything to keep: it holds something back, or the group has a party time. */
-    val kept get() = active || party != null
+    val kept get() = active || party?.set == true
 
     /** What accepting an invite agrees to, for the invite's text (empty when the schedule holds nothing back). */
     val terms: Words get() {
-        val meet = party?.let { words("partners_invite_terms_meet", it.label) }
+        val meet = party?.takeIf { it.set }?.let { if (it.separate) words("partners_invite_terms_meet_each", it.label) else words("partners_invite_terms_meet", it.label) }
         if (!active) return if (meet == null) Words.NONE else listOf(meet, words("partners_invite_terms_agrees")).joined(words("words_space"))
         return listOfNotNull(
             words("partners_invite_terms_pace", label).takeIf { limits },
@@ -587,9 +598,16 @@ data class PartnersInfo(
                 id = id, titleList = each.flatMap { it.titles }, groupTitles = emptyList(),
                 ownRecord = each.mapNotNull { it.ownRecord }.takeIf { it.isNotEmpty() }?.flatten()?.toSet(),
                 resume = emptyMap(), finished = emptyMap(), breaksPassed = emptySet(),
-            )
+            ).let { g ->
+                // Each title with a session of its own: they're all the group's, the soonest first.
+                if (g.schedule?.party?.separate != true) g
+                else each.mapNotNull { it.party }.distinctBy { it.groupId }.sortedBy { it.startsAtMs }.let { g.copy(party = it.firstOrNull(), titleParties = it) }
+            }
         }
     }
+
+    /** Each of the groups' sessions ([WatchGroup.sessions]). */
+    val sessions: List<WatchGroup> get() = whole.flatMap { it.sessions }
 
     /**
      * The Group Watch Session going on now that a card of group [groupId]'s tells of: the one for that

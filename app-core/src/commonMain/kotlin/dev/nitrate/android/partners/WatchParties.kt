@@ -64,6 +64,13 @@ class WatchParties(
         askingState.value = PartyNews(PartyNews.OPEN, group.id, group.seriesName, group.others.map { it.name }, null, false, 0, party)
     }
 
+    /** The group's next session plays [group]'s title; what to say of it (a refusal too). */
+    suspend fun playTitle(group: WatchGroup): String = runCatching {
+        val p = server.partyTitle(group.id)
+        updated(group.id, p)
+        words("partners_session_title_now", p?.playsTitle ?: group.seriesName).string()
+    }.getOrElse { it.said() ?: words("partners_error_party").string() }
+
     fun dismiss() { askingState.value = null }
 
     /** Forgets what was asked (switching or signing out: it belonged to that account). */
@@ -110,7 +117,7 @@ class WatchParties(
             val item = server.getItem(partId)
             val group = groups().firstOrNull { dev.nitrate.core.partners.GroupIds.same(it.id, news.groupId) }
             val people = group?.others ?: emptyList()
-            return PartyOutcome.Start(news.groupId, TogetherChoice.WatchNow(item, news.groupId, people.map { it.id }, PartyPrompt.names(people.map { it.name })))
+            return PartyOutcome.Start(news.groupId, TogetherChoice.WatchNow(item, j.runId ?: news.groupId, people.map { it.id }, PartyPrompt.names(people.map { it.name })))
         }
         val session = j.sessionId ?: return PartyOutcome.Done(
             words("partners_done_starting", news.party?.startedBy ?: words("partners_party_someone")).string(),

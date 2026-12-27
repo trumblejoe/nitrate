@@ -679,11 +679,45 @@ class FakeServer : MediaServer {
     }
     override suspend fun nextInWatchSession(sessionId: String, program: Int): dev.nitrate.core.partners.SessionJoin {
         val s = watchSessionState ?: error("No such Group Watch Session")
+        // One that can go on with another of the group's titles: to be chosen (nothing to choose: out of it).
+        if (s.channelId == null && program == s.program) {
+            val asked = s.copy(joined = continueWith.isNotEmpty(), choosing = dev.nitrate.core.partners.SessionChoosing(System.currentTimeMillis() + chooseForMs, continueWith).takeIf { continueWith.isNotEmpty() })
+            watchSessionState = asked
+            return dev.nitrate.core.partners.SessionJoin(asked, 0, false)
+        }
         if (program < s.program) return dev.nitrate.core.partners.SessionJoin(s.copy(joined = true), s.startMs, true)
         val item = nextPrograms.getOrNull(program) ?: return dev.nitrate.core.partners.SessionJoin(s.copy(joined = false), 0, false)
         val on = s.copy(itemId = item, program = program + 1, state = dev.nitrate.core.partners.GroupWatchSession.WAITING, startAtMs = null, startMs = 0, positionMs = 0)
         watchSessionState = on
         return dev.nitrate.core.partners.SessionJoin(on.copy(joined = true), 0, true)
+    }
+
+    /** What a session of a group with several titles can go on with, and for how long there is to choose. */
+    var continueWith: List<dev.nitrate.core.partners.SessionOption> = emptyList()
+    var chooseForMs = 60_000L
+    fun sampleOptions() = listOf(
+        dev.nitrate.core.partners.SessionOption("g1~s1", "s1", "The Night Reel", "s1e3", "S1:E3"),
+        dev.nitrate.core.partners.SessionOption("g1~m1", "m1", "Nitrate", "m1", "Nitrate"),
+    )
+    override suspend fun continueWatchSession(sessionId: String, program: Int, runId: String): dev.nitrate.core.partners.SessionJoin {
+        val s = watchSessionState ?: error("No such Group Watch Session")
+        if (program == s.program) {
+            val o = continueWith.first { it.runId == runId }
+            watchSessionState = s.copy(
+                itemId = o.partId, runId = o.runId, title = o.title, partLabel = o.partLabel, program = program + 1, choosing = null, joined = true,
+                state = dev.nitrate.core.partners.GroupWatchSession.WAITING, startAtMs = null, startMs = 0, positionMs = 0,
+            )
+        }
+        return dev.nitrate.core.partners.SessionJoin(watchSessionState!!, 0, true)
+    }
+
+    /** The titles chosen for a group's next session, by the group's id for each. */
+    val sessionTitlesChosen = mutableListOf<String>()
+    override suspend fun partyTitle(groupId: String): dev.nitrate.core.partners.WatchParty? {
+        sessionTitlesChosen += groupId
+        val info = partners()
+        val group = info.groups.first { it.id == groupId }
+        return group.party?.copy(runId = groupId, playsTitle = group.seriesName, partLabel = group.seriesName, chosenBy = "Me", chosenByMe = true)
     }
 
     /** Will's group on a channel, ten minutes into The Night Reel. */

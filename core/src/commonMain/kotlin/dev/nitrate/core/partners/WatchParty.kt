@@ -13,9 +13,47 @@ import dev.nitrate.core.words.words
  * schedule ([GroupSchedule.party]) and changed by a majority like the rest of it. It holds nothing
  * back: it's when the group meets to watch its next part together in one watch party.
  */
-data class PartyTime(val days: List<Int>, val hour: Int = 20, val minute: Int = 0) {
+data class PartyTime(
+    val days: List<Int>, val hour: Int = 20, val minute: Int = 0,
+    /** How the sessions share out a group's titles: [ONE], [TURNS] or [EACH]. */
+    val titles: String = ONE,
+    /** Each title's own time, for [EACH] (one without days has no session). */
+    val each: List<PartyTitle> = emptyList(),
+) {
+    /** Whether each title has a session of its own. */
+    val separate: Boolean get() = titles == EACH
+
+    /** Whether it names a time at all. */
+    val set: Boolean get() = if (separate) each.any { it.time.days.isNotEmpty() } else days.isNotEmpty()
+
+    /** When [titleId]'s session is: the group's time, unless each title has its own (null: it has none). */
+    fun of(titleId: String?): PartyTime? = if (!separate) this else each.firstOrNull { it.titleId == titleId }?.time
+
+    /**
+     * The same times with a group's [all] titles shared out another way. Going over to one session
+     * each, the titles start on days following one another, so that no two are at the same time.
+     */
+    fun sharing(way: String, all: List<GroupTitle>): PartyTime = when {
+        way == titles -> this
+        way == EACH -> copy(titles = EACH, each = all.distinctBy { it.id }.mapIndexed { i, t -> PartyTitle(t.id, t.name, PartyTime(days.map { (it + i) % 7 }.sorted(), hour, minute)) })
+        separate -> (each.firstOrNull { it.time.days.isNotEmpty() }?.time ?: PartyTime(days, hour, minute)).copy(titles = way)
+        else -> copy(titles = way)
+    }
+
+    /** With [title]'s own session at [time]. */
+    fun with(title: GroupTitle, time: PartyTime): PartyTime = copy(
+        each = PartyTitle(title.id, title.name, time).let { own -> if (each.any { it.titleId == title.id }) each.map { if (it.titleId == title.id) own else it } else each + own },
+    )
+
+    /** "Thursdays at 8:00 PM"; ", each title in turn" after it; "The Bear (Thursdays at 8:00 PM) and Severance (Fridays at 9:00 PM)" where each has its own. */
+    val label: Words get() = when {
+        separate -> WatchPartners.names(each.filter { it.time.days.isNotEmpty() }.map { words("partners_party_title_at", it.name, it.time.when_) })
+        titles == TURNS -> words("partners_party_in_turn", when_)
+        else -> when_
+    }
+
     /** "Thursdays 8pm", "Mondays and Thursdays 8:30pm", "Every day 8pm". */
-    val label: Words get() {
+    private val when_: Words get() {
         val d = days.distinct().sorted().filter { it in 0..6 }
         val when_ = when {
             d.size == 7 -> words("partners_party_every_day")
@@ -43,6 +81,22 @@ data class PartyTime(val days: List<Int>, val hour: Int = 20, val minute: Int = 
     }
 
     companion object {
+        /** One session for all the group's titles: the one watched most lately, unless a member chose another for that session. */
+        const val ONE = "one"
+
+        /** One session for all the titles, taking them in turn. */
+        const val TURNS = "turns"
+
+        /** A session of its own for each title. */
+        const val EACH = "each"
+
+        /** The ways to share out several titles, with what each means under it. */
+        val WAYS: List<Triple<String, Words, Words>> = listOf(
+            Triple(ONE, words("partners_party_way_one"), words("partners_party_way_one_note")),
+            Triple(TURNS, words("partners_party_way_turns"), words("partners_party_way_turns_note")),
+            Triple(EACH, words("partners_party_way_each"), words("partners_party_way_each_note")),
+        )
+
         /** "Sundays" … "Saturdays": a weekly day in a sentence. */
         val EVERY = listOf(
             words("partners_every_sunday"), words("partners_every_monday"), words("partners_every_tuesday"), words("partners_every_wednesday"),
@@ -55,6 +109,9 @@ data class PartyTime(val days: List<Int>, val hour: Int = 20, val minute: Int = 
         fun weekday(day: Long): Int = (day + 4).mod(7L).toInt()
     }
 }
+
+/** When one of a group's titles has its own session. */
+data class PartyTitle(val titleId: String, val name: String, val time: PartyTime)
 
 /** A postponement that took effect: "Suzy pushed it back 15 min". */
 data class PartyDelay(val name: String, val minutes: Int, val mine: Boolean)
@@ -99,6 +156,11 @@ data class WatchParty(
     val offsetMinutes: Int = 0,
     /** Which of the group's progress [partId] is next in ([GroupIds]); null: not known. */
     val runId: String? = null,
+    /** The name of the title [partId] is from, where the session is for several titles. */
+    val playsTitle: String? = null,
+    /** Who chose that title for this session (null: nobody did). */
+    val chosenBy: String? = null,
+    val chosenByMe: Boolean = false,
 ) {
     /** "8:00", "8:15" (the group's time, as set). */
     val clock: Words get() = clockAt(startsAtMs, offsetMinutes)
@@ -267,7 +329,8 @@ data class PartyPrompt(val groupId: String, val title: Words, val text: Words, v
 
         /** The reminder (also what opening tonight's party from a card or Settings shows). */
         fun reminder(groupId: String, with: Words, title: Words, p: WatchParty, easy: Boolean = false): PartyPrompt {
-            val text = listOfNotNull(words("partners_party_with", with), p.clock, p.partLabel?.let { Words.plain(it) }).joined()
+            val from = p.playsTitle?.takeIf { p.partLabel != null && it != p.partLabel }?.let { words("partners_session_from", it) }
+            val text = listOfNotNull(words("partners_party_with", with), p.clock, p.partLabel?.let { Words.plain(it) }, from).joined()
             val choices = buildList {
                 add(PartyChoice.Join)
                 if (!easy) {
@@ -283,6 +346,7 @@ data class PartyPrompt(val groupId: String, val title: Words, val text: Words, v
             }
             val note = listOfNotNull(
                 text,
+                if (p.chosenByMe) words("partners_party_you_chose") else p.chosenBy?.let { words("partners_party_they_chose", it) },
                 p.ask?.takeIf { !it.mine }?.let { words("partners_party_sentence", it.text) },
                 p.delays.lastOrNull()?.let { d -> if (d.mine) words("partners_party_you_postponed", d.minutes) else words("partners_party_they_postponed", d.name, d.minutes) },
             ).joined(words("words_newline"))

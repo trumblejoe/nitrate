@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
@@ -48,12 +54,36 @@ import dev.nitrate.tv.R
 
 /**
  * The schedule picker's watch party: none, or one or more days at a time ("Thursdays 8pm"). It
- * holds nothing back; changing it later passes by majority like the rest of the schedule.
+ * holds nothing back; changing it later passes by majority like the rest of the schedule. With several
+ * [titles], how the sessions share them out as well: one for all of them, in turn, or one each at its own time.
  */
 @Composable
-fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit, first: Modifier = Modifier) {
+fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit, first: Modifier = Modifier, titles: List<dev.nitrate.core.partners.GroupTitle> = emptyList()) {
     val party = schedule.party
     Text(GroupSchedule.SESSION_NOTE.text(), Modifier.widthIn(max = 620.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val all = titles.distinctBy { it.id }
+    // Above the days in every way, so it stays where it is (and keeps focus) as the way changes.
+    if (party != null && all.size > 1) SettingLines {
+        ChoiceLine(
+            stringResource(R.string.watch_party_titles), PartyTime.WAYS.map { (id, name, _) -> id to name.text() }, party.titles,
+            modifier = if (party.separate) first else Modifier, note = PartyTime.WAYS.firstOrNull { it.first == party.titles }?.third?.text(),
+        ) { onChange(schedule.copy(party = party.sharing(it, all))) }
+    }
+    if (party?.separate == true) {
+        all.forEach { t ->
+            val time = party.of(t.id) ?: PartyTime(emptyList(), party.hour, party.minute)
+            fun set(to: PartyTime) = onChange(schedule.copy(party = party.with(t, to)))
+            LinesHeading(t.name)
+            SettingLines {
+                DaysLine(time.days, none = { set(time.copy(days = emptyList())) }) { i -> set(time.copy(days = (if (i in time.days) time.days - i else time.days + i).sorted())) }
+                if (time.days.isNotEmpty()) ChoiceLine(
+                    stringResource(R.string.watch_partners_time), GroupSchedule.HOURS.map { it to GroupSchedule.clockOf(it, 0).text() }, time.hour.takeIf { time.minute == 0 },
+                    none = GroupSchedule.clockOf(time.hour, time.minute).text(),
+                ) { set(time.copy(hour = it, minute = 0)) }
+            }
+        }
+        return
+    }
     SettingLines {
         DaysLine(party?.days.orEmpty(), none = { onChange(schedule.copy(party = null)) }, first) { i ->
             val now = party?.days.orEmpty()
@@ -212,6 +242,56 @@ fun SessionJoinDialog(prompt: dev.nitrate.core.partners.SessionPrompt, problem: 
         }
     }
     TakeFocus(first, prompt.sessionId)
+}
+
+/**
+ * A part the group watched live has ended here: what it goes on with, chosen by whoever is first for
+ * everyone in the session, over the ended player. With no choice in time (or Back), the player closes.
+ */
+@Composable
+fun ContinuePrompt(container: AppContainer) {
+    val choosing by container.groupSessions.choosing.collectAsState()
+    val scope = rememberCoroutineScope()
+    var problem by remember { mutableStateOf<String?>(null) }
+    val c = choosing ?: run { problem = null; return }
+    ContinueDialog(container, c, problem, onEnd = { container.groupSessions.endForMe() }) { o -> scope.launch { problem = container.groupSessions.continueWith(o) } }
+}
+
+/** The group's titles by their covers, each with its next part (the first focused), and how long there is to choose. */
+@Composable
+fun ContinueDialog(container: AppContainer, choosing: dev.nitrate.core.partners.SessionChoosing, problem: String? = null, onEnd: () -> Unit, onChoose: (dev.nitrate.core.partners.SessionOption) -> Unit) {
+    val first = remember { FocusRequester() }
+    val ids = choosing.options.map { it.titleId }
+    val covers by androidx.compose.runtime.produceState(emptyMap<String, MediaItem>(), ids) { value = dev.nitrate.android.partners.groupCovers(container.server, ids) }
+    val left by androidx.compose.runtime.produceState(choosing.untilMs - container.groupSessions.serverNow(), choosing.untilMs) {
+        while (value > 0) { delay(1_000); value = choosing.untilMs - container.groupSessions.serverNow() }
+    }
+    val groups = container.partners.collectAsState().value?.groups.orEmpty()
+    TvDialog(onEnd, width = 860) {
+        Text(dev.nitrate.core.words.words("partners_continue_title").text(), style = MaterialTheme.typography.headlineSmall)
+        Text(dev.nitrate.core.words.words("partners_continue_text", dev.nitrate.core.partners.SessionSync.clock(left)).text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 14.dp)) {
+            itemsIndexed(choosing.options, key = { _, o -> o.runId }) { i, o ->
+                val name = groups.firstOrNull { it.id == o.runId }?.let { groupTitleName(it) } ?: o.title
+                val part = o.part?.text()
+                Column(Modifier.width(128.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    androidx.tv.material3.Card(
+                        onClick = { onChoose(o) },
+                        modifier = Modifier.width(128.dp).height(192.dp).semantics { contentDescription = listOfNotNull(name, part).joinToString(", ") }.then(if (i == 0) Modifier.focusRequester(first) else Modifier),
+                        shape = androidx.tv.material3.CardDefaults.shape(MaterialTheme.shapes.medium),
+                        border = themedCardFrame(),
+                    ) { GroupCover(covers[o.titleId]?.let { container.server.imageUrl(it, dev.nitrate.core.model.ImageKind.PRIMARY, 420) }, name) }
+                    Column(Modifier.clearAndSetSemantics {}) {
+                        Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        part?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                    }
+                }
+            }
+        }
+        OutlinedButton(onClick = onEnd) { Text(dev.nitrate.core.words.words("partners_continue_end").text()) }
+    }
+    TakeFocus(first)
 }
 
 /**

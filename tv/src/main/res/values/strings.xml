@@ -251,6 +251,9 @@
     <string name="group_page_play">Play %1$s</string>
     <string name="group_page_all_watched">Everything here is watched with the group.</string>
     <string name="group_page_watch_group">Watch group · %1$s</string>
+    <string name="group_page_play_in_session">Play this in the live session</string>
+    <string name="group_page_live_session">Live session</string>
+    <string name="watch_party_titles">Titles</string>
     <string name="group_page_open_title">Open the title</string>
     <string name="group_page_conversation">Conversation</string>
     <string name="group_page_conversation_about">About %1$s</string>

@@ -156,7 +156,7 @@ class IosNewEpisodeNotifier(private val server: MediaServer, private val store: 
 
     override suspend fun check() {
         // The groups as they stand set the watch party reminders again.
-        if (partyRemindersEnabled.first()) runCatching { scheduleParties(server.partners().whole, nowMs()) }
+        if (partyRemindersEnabled.first()) runCatching { scheduleParties(server.partners().sessions, nowMs()) }
         looking.withLock { checks.newEpisodes(enabled.first(), seasonsEnabled.first()) }
     }
 

@@ -169,7 +169,7 @@ object ComingUp {
         titles: Map<String, MediaItem> = emptyMap(),
     ): List<ComingUpDay> {
         val window = today until today + days
-        val entries = groups.flatMap { sessions(it, nowMs, window) + opens(it, nowMs, window, titles) }.sortedBy(::at) +
+        val entries = groups.flatMap { g -> g.sessions.flatMap { sessions(it, nowMs, window) } } + groups.flatMap { opens(it, nowMs, window, titles) }.sortedBy(::at) +
             schedules.flatMap { comingRound(it, window) } + airing(upcoming.filter { everyShow || it.followed }, window)
         return entries.groupBy { it.day }.entries.sortedBy { it.key }.map { (day, of) -> ComingUpDay(day, of.sortedBy { e -> e.time?.let { it.hour * 60 + it.minute } ?: Int.MAX_VALUE }) }
     }
@@ -182,7 +182,8 @@ object ComingUp {
     fun withLive(days: List<ComingUpDay>, live: List<GroupWatchSession>, groups: List<WatchGroup>, today: Long): List<ComingUpDay> {
         val on = live.filter { it.live }.mapNotNull { s ->
             val group = groups.firstOrNull { GroupIds.same(it.id, s.groupId) } ?: return@mapNotNull null
-            SessionPlanned(today, group.id, WithChip.nameOf(group), 0, Words.NONE, s.partLabel, going = true, live = true)
+            val own = if (group.schedule?.party?.separate == true) group.sessions.firstOrNull { GroupIds.title(it.id) == GroupIds.title(s.runId) } else null
+            SessionPlanned(today, (own ?: group).id, WithChip.nameOf(group), 0, Words.NONE, s.partLabel, going = true, live = true)
         }.distinctBy { it.groupId }
         if (on.isEmpty()) return days
         val planned = days.firstOrNull { it.day == today }?.entries.orEmpty()
@@ -192,7 +193,7 @@ object ComingUp {
 
     /** [groups] with only the titles in [shown] (what this device may show: its lock on grown-up titles), groups left with none dropped. */
     fun shownGroups(groups: List<WatchGroup>, shown: Set<String>): List<WatchGroup> =
-        groups.mapNotNull { g -> g.titles.filter { it.id in shown }.takeIf { it.isNotEmpty() }?.let { g.copy(titleList = it) } }
+        groups.mapNotNull { g -> g.titles.filter { it.id in shown }.takeIf { it.isNotEmpty() }?.let { kept -> g.copy(titleList = kept, titleParties = g.titleParties.filter { p -> kept.any { it.id == GroupIds.title(p.groupId) } }) } }
 
     /**
      * The row for the user's own pages (core `AppRows`), day by day: the next episodes still to come of the shows the user follows, one for each show
@@ -260,7 +261,7 @@ object ComingUp {
             // The ones after it: by the group's day and time, which part isn't known yet.
             var last = party.atMs
             while (true) {
-                val next = group.schedule?.party?.nextAfter(last, party.offsetMinutes) ?: break
+                val next = group.schedule?.party?.of(GroupIds.title(group.id))?.nextAfter(last, party.offsetMinutes) ?: break
                 if (AirDates.dayNumber(next, offsetMs) > window.last) break
                 if (next > nowMs) add(planned(next, null, true))
                 last = next
@@ -299,7 +300,7 @@ data class ComingUpPage(
         is EpisodesAiring -> entry.episodes.first()
         is TitlesComeRound -> entry.items.first()
         is PartOpens -> titles[entry.titleId]
-        is SessionPlanned -> groups.firstOrNull { it.id == entry.groupId }?.titles?.firstNotNullOfOrNull { titles[it.id] }
+        is SessionPlanned -> groups.firstOrNull { GroupIds.same(it.id, entry.groupId) }?.titles?.sortedBy { it.id != GroupIds.title(entry.groupId) }?.firstNotNullOfOrNull { titles[it.id] }
     }
 }
 

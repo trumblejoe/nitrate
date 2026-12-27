@@ -104,7 +104,7 @@ public class TogetherRecorder : IHostedService
             // A Group Watch Session: it counts for whoever played it to the end, in the session's group.
             if (e.Session is { } own && _watchSessions.SessionOn(own.UserId, e.Item.Id) is { } watching)
             {
-                _partners.RecordLive(e.Item.Id, new[] { own.UserId }, watching.Id.ToString());
+                _partners.RecordLive(e.Item.Id, new[] { own.UserId }, watching.Id.ToString(), watching.Run);
                 return;
             }
 

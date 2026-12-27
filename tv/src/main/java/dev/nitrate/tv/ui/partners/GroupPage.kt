@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -128,6 +129,7 @@ fun GroupScreen(
         return
     }
     val easy = LocalDisplayPrefs.current.easyMode
+    val partners by container.partners.collectAsState()
     var whole by remember { mutableStateOf(false) }
     var replying by remember { mutableStateOf<TimelineNote?>(null) }
     var choosing by remember { mutableStateOf<ConversationLine.Message?>(null) }
@@ -152,7 +154,7 @@ fun GroupScreen(
                 item("hero") {
                     // Back on its buttons, the page is at its top again, the title whole.
                     Box(Modifier.onFocusChanged { if (it.hasFocus) scope.launch { list.animateScrollToItem(0) } }) {
-                        Hero(container, group, state, first, onPlay, onOpenTitle, onSchedule = { scheduling = true }, onOptions = { options = true })
+                        Hero(container, page, group, state, first, onPlay, onOpenTitle, onSchedule = { scheduling = true }, onOptions = { options = true })
                     }
                 }
                 if (state.places.isNotEmpty()) item("where") { WhereEveryoneIs(state.places) }
@@ -163,13 +165,24 @@ fun GroupScreen(
                             items(state.each, key = { it.id }) { of ->
                                 val t = of.titles.first()
                                 val name = groupTitleName(of)
+                                val live = dev.nitrate.core.partners.SessionTitles.plays(of, partners, System.currentTimeMillis())
+                                val liveWord = stringResource(R.string.group_page_live_session)
                                 Column(Modifier.width(96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Card(
                                         onClick = { if (of.id == group.id) onOpenTitle(t.id, of.id) else shownTitle = of.id },
-                                        modifier = Modifier.width(96.dp).height(144.dp).semantics { contentDescription = name; if (state.each.size > 1) selected = of.id == group.id },
+                                        modifier = Modifier.width(96.dp).height(144.dp).semantics { contentDescription = name; if (live) stateDescription = liveWord; if (state.each.size > 1) selected = of.id == group.id },
                                         shape = CardDefaults.shape(MaterialTheme.shapes.medium),
                                         border = themedCardFrame(),
-                                    ) { GroupCover(state.covers[t.id]?.let { container.server.imageUrl(it, ImageKind.PRIMARY, 360) }, t.name) }
+                                    ) {
+                                        Box {
+                                            GroupCover(state.covers[t.id]?.let { container.server.imageUrl(it, ImageKind.PRIMARY, 360) }, t.name)
+                                            if (live) Text(
+                                                liveWord, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary, maxLines = 2,
+                                                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(MaterialTheme.colorScheme.primary).padding(horizontal = 4.dp, vertical = 3.dp).clearAndSetSemantics {},
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                            )
+                                        }
+                                    }
                                     // One title both ways has the same poster twice: said under them (the poster itself is read out by it).
                                     if (state.each.size > 1) TitleCaption(name, shown = of.id == group.id)
                                 }
@@ -227,6 +240,7 @@ fun GroupScreen(
 @Composable
 private fun Hero(
     container: AppContainer,
+    page: GroupPage,
     group: WatchGroup,
     state: GroupPageState,
     first: FocusRequester,
@@ -243,6 +257,8 @@ private fun Hero(
         Text(state.title?.name ?: group.titles.firstOrNull()?.name.orEmpty(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(groupLine(group, withNames = false), color = MaterialTheme.colorScheme.onSurfaceVariant)
         val info = container.partners.collectAsState().value
+        val scope = rememberCoroutineScope()
+        var said by remember(group.id) { mutableStateOf<String?>(null) }
         val standings = container.groupStandings.collectAsState().value
         TogetherRow.sessionLine(group, info, System.currentTimeMillis())?.let { Text(it.text(), color = MaterialTheme.colorScheme.primary) }
         state.next?.let { TogetherRow.releaseLine(it.copy(watchGroupId = group.id), info, standings) }?.let { Text(it.text(), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -258,6 +274,11 @@ private fun Hero(
                 Button(onClick = { onPlay(next.copy(watchGroupId = group.id)) }, modifier = Modifier.focusRequester(first)) {
                     Text(stringResource(R.string.group_page_play, TogetherRow.shortLabel(next)))
                 }
+                if (info != null && page.canPlayInSession(state, System.currentTimeMillis())) OutlinedButton(onClick = {
+                    // The button goes once it's done: focus goes to Play first.
+                    runCatching { first.requestFocus() }
+                    scope.launch { said = page.playInSession() }
+                }) { Text(stringResource(R.string.group_page_play_in_session)) }
             } else if (!state.loading && state.problem == null) {
                 Text(stringResource(R.string.group_page_all_watched), modifier = Modifier.align(Alignment.CenterVertically), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -269,6 +290,7 @@ private fun Hero(
             OutlinedButton(onClick = onSchedule, modifier = if (next == null && !opens) Modifier.focusRequester(first) else Modifier) { Text(stringResource(R.string.watch_partners_schedule)) }
             OutlinedButton(onClick = onOptions) { Text(stringResource(R.string.group_page_options)) }
         }
+        said?.let { Text(it, Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) }
     }
 }
 
@@ -317,7 +339,7 @@ private val WhatItMust = object : androidx.compose.foundation.gestures.BringInto
 
 /** A title's cover filling its card, whole whatever its shape; its name where there's no picture. */
 @Composable
-private fun GroupCover(url: String?, name: String) {
+internal fun GroupCover(url: String?, name: String) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         if (url != null) AsyncImage(url, null, contentScale = dev.nitrate.showviews.look.CoverScale, modifier = Modifier.fillMaxSize())
         else Text(name, Modifier.padding(8.dp), style = MaterialTheme.typography.labelMedium, maxLines = 4, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -618,5 +640,5 @@ private fun TitleCaption(name: String, shown: Boolean) = Text(
 
 /** One of a group's titles as its page lists them: its name, with "(broadcast schedule)" beside one at the group's own pace. */
 @Composable
-private fun groupTitleName(of: WatchGroup): String =
+internal fun groupTitleName(of: WatchGroup): String =
     of.titles.first().name.let { if (of.besideOwnPace) dev.nitrate.core.words.words("partners_on_broadcast", it).text() else it }

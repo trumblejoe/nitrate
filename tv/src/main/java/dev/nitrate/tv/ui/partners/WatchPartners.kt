@@ -246,11 +246,11 @@ fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String?
  * they mean.
  */
 @Composable
-fun SchedulePicker(schedule: dev.nitrate.core.partners.GroupSchedule, lockable: Boolean = true, titles: List<dev.nitrate.core.partners.GroupTitle> = emptyList(), started: Set<String> = emptySet(), onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
+fun SchedulePicker(schedule: dev.nitrate.core.partners.GroupSchedule, lockable: Boolean = true, titles: List<dev.nitrate.core.partners.GroupTitle> = emptyList(), started: Set<String> = emptySet(), shared: Boolean = true, onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
     LinesHeading(stringResource(R.string.watch_partners_release_schedule))
     PacePicker(schedule, onChange, titles = titles, started = started)
     LinesHeading(stringResource(R.string.watch_party_picker_title))
-    PartyTimePicker(schedule, onChange)
+    PartyTimePicker(schedule, onChange, titles = if (shared) titles else emptyList())
     TogetherSwitch(schedule, onChange)
     if (lockable) PlayAheadPicker(schedule, onChange)
     Text(schedule.note.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -440,7 +440,7 @@ fun ScheduleChangeDialog(container: AppContainer, group: dev.nitrate.core.partne
     TvDialog(onDismiss, width = 900) {
         Text(stringResource(R.string.watch_partners_change_schedule, dev.nitrate.core.partners.Viewing.name(group).text()), style = MaterialTheme.typography.headlineSmall)
         Text((group.schedule?.label?.text() ?: stringResource(R.string.watch_partners_binge)).let { now -> if (group.others.size == 1) stringResource(R.string.watch_partners_now_one_agrees, now, group.label.text()) else stringResource(R.string.watch_partners_now_most_agree, now) }, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SchedulePicker(schedule, lockable(container), group.titles.distinctBy { it.id }, remember(group) { container.startedInGroup(group) }) { schedule = it }
+        SchedulePicker(schedule, lockable(container), group.allTitles.distinctBy { it.id }, remember(group) { container.startedInGroup(group) }, container.sessionTitles()) { schedule = it }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = { scope.launch { error = container.proposeSchedule(group.id, schedule); if (error == null) { if (container.askedGroup(group.id)) asked = true else onDismiss() } } }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.watch_partners_ask_group)) }
@@ -1077,7 +1077,7 @@ fun GroupSetupDialog(container: AppContainer, start: dev.nitrate.core.partners.G
                     PacePicker(setup.schedule, { setup = setup.copy(schedule = it) }, Modifier.focusRequester(first), setup.titles)
                 }
                 dev.nitrate.core.partners.GroupSetup.Step.SESSION -> {
-                    PartyTimePicker(setup.schedule, { setup = setup.copy(schedule = it) }, Modifier.focusRequester(first))
+                    PartyTimePicker(setup.schedule, { setup = setup.copy(schedule = it) }, Modifier.focusRequester(first), if (container.sessionTitles()) setup.titles else emptyList())
                 }
                 dev.nitrate.core.partners.GroupSetup.Step.TOGETHER -> {
                     TogetherSwitch(setup.schedule, { setup = setup.copy(schedule = it) }, Modifier.focusRequester(first))

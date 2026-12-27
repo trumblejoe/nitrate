@@ -46,7 +46,9 @@ import kotlin.time.Instant
 @Serializable internal data class TitleDto(val id: String, val name: String = "", val lockedFromId: String? = null, val opensAt: String? = null, val opensDay: Int? = null, val togetherFromId: String? = null, val reach: List<ReachDto> = emptyList(), val opensOn: Long? = null, val order: List<String>? = null,
     /** What the group's progress in it is counted by, the year its broadcast schedule starts in, and the user's progress in it. */
     val runId: String? = null, val broadcastYear: Int? = null, val mine: List<String> = emptyList(), val resume: List<ResumeDto> = emptyList(),
-    val finished: List<FinishedDto> = emptyList(), val breaksPassed: List<String> = emptyList())
+    val finished: List<FinishedDto> = emptyList(), val breaksPassed: List<String> = emptyList(),
+    /** Its own next session, where each of the group's titles has one. */
+    val party: PartyDto? = null)
 
 @Serializable internal data class ReachDto(val name: String = "", val parts: Int = 0, val of: Int = 0)
 @Serializable internal data class TitleRefDto(val id: String, val name: String = "")
@@ -249,6 +251,7 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
                 resume = dto.resume.associate { normalizeId(it.itemId) to dev.nitrate.core.partners.GroupResume(it.positionMs, ms(it.at)) },
                 finished = dto.finished.associate { normalizeId(it.itemId) to dev.nitrate.core.partners.GroupFinish(it.at?.let(::ms), it.waiting) },
                 breaksPassed = dto.breaksPassed.map(::normalizeId).toSet(),
+                party = if (group.schedule?.party?.separate == true) dto.party?.toModel() else group.party,
                 titleList = listOf(title), groupTitles = if (all.size > 1) all else emptyList(),
             )
         }
@@ -267,39 +270,44 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
 
     private fun dev.nitrate.core.partners.GroupSchedule.toDto() =
         ScheduleDto(
-            cadence, day, hour, minute, softLock, together = together, party = party?.let { PartyTimeDto(it.days, it.hour, it.minute) }, locked = locked,
+            cadence, day, hour, minute, softLock, together = together, party = party?.toDto(), locked = locked,
             weekdays = weekdays, everyWeeks = everyWeeks, everyDays = everyDays, monthDay = monthDay, perRelease = perRelease,
             firstLocked = firstLocked, sequential = sequential, titleOrder = titleOrder, broadcasts = broadcasts.map { BroadcastStartDto(it.key, it.value, it.key in carry) },
         )
 
     // ---- Group Watch Sessions (Companion feature `party`; "party" in the API) ----
+    // By the whole of the group's id: it names the title, where each has a session of its own.
 
     /** The group's next (or current) watch party; null when it has none (or the server doesn't have them). */
     suspend fun party(groupId: String): dev.nitrate.core.partners.WatchParty? = try {
-        val r = client.get("Nitrate", "Partners", "Groups", whole(groupId), "Party")
+        val r = client.get("Nitrate", "Partners", "Groups", groupId, "Party")
         if (r.status == HttpStatusCode.NoContent) null else r.bodyAsText().takeIf { it.isNotBlank() && it != "null" }?.let { JellyfinJson.decodeFromString<PartyDto>(it).toModel() }
     } catch (e: ClientRequestException) {
         if (e.response.status == HttpStatusCode.NotFound) null else throw e
     }
 
     suspend fun partyLater(groupId: String, minutes: Int): dev.nitrate.core.partners.WatchParty? =
-        partyCall { client.http.post(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Party", "Later")) { json(PartyLaterDto(minutes)) } }
+        partyCall { client.http.post(client.url("Nitrate", "Partners", "Groups", groupId, "Party", "Later")) { json(PartyLaterDto(minutes)) } }
 
     suspend fun partySkip(groupId: String): dev.nitrate.core.partners.WatchParty? =
-        partyCall { client.http.post(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Party", "Skip")) { json(PartyEmptyDto()) } }
+        partyCall { client.http.post(client.url("Nitrate", "Partners", "Groups", groupId, "Party", "Skip")) { json(PartyEmptyDto()) } }
 
     suspend fun partyCantMake(groupId: String, cant: Boolean): dev.nitrate.core.partners.WatchParty? =
-        partyCall { client.http.post(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Party", "CantMake")) { json(PartyCantDto(cant)) } }
+        partyCall { client.http.post(client.url("Nitrate", "Partners", "Groups", groupId, "Party", "CantMake")) { json(PartyCantDto(cant)) } }
 
     suspend fun partyVote(groupId: String, requestId: String, yes: Boolean): dev.nitrate.core.partners.WatchParty? =
-        partyCall { client.http.post(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Party", "Requests", requestId, "Vote")) { json(VoteDto(yes)) } }
+        partyCall { client.http.post(client.url("Nitrate", "Partners", "Groups", groupId, "Party", "Requests", requestId, "Vote")) { json(VoteDto(yes)) } }
 
     suspend fun partyJoin(groupId: String): dev.nitrate.core.partners.PartyJoin =
-        call { client.http.post(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Party", "Join")) { json(PartyEmptyDto()) } }
+        call { client.http.post(client.url("Nitrate", "Partners", "Groups", groupId, "Party", "Join")) { json(PartyEmptyDto()) } }
             .decode<PartyJoinDto>().let { dev.nitrate.core.partners.PartyJoin(it.start, it.sessionId, it.partId?.let(::normalizeId), it.runId) }
 
+    /** The group's next session plays the title [groupId] names. */
+    suspend fun partyTitle(groupId: String): dev.nitrate.core.partners.WatchParty? =
+        partyCall { client.http.put(client.url("Nitrate", "Partners", "Groups", groupId, "Party", "Title")) { json(PartyEmptyDto()) } }
+
     suspend fun partySession(groupId: String, sessionId: String) {
-        call { client.http.put(client.url("Nitrate", "Partners", "Groups", whole(groupId), "Party", "Session")) { json(PartySessionDto(sessionId)) } }
+        call { client.http.put(client.url("Nitrate", "Partners", "Groups", groupId, "Party", "Session")) { json(PartySessionDto(sessionId)) } }
     }
 
     private suspend fun partyCall(response: suspend () -> HttpResponse): dev.nitrate.core.partners.WatchParty? =

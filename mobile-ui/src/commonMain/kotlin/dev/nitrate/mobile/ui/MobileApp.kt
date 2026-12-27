@@ -703,7 +703,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     onPlayNext = if (route.queue.isBlank() && route.clipEndMs < 0 && !route.test) { next -> rolling.play { guarded(next, false, null, container.upNextOrigin(next)) } } else null,
                     onExit = { nav.popBackStack() },
                     onEnded = onEnded@{
-                        // A channel watched live with a group: on to its next program with them.
+                        // Watched live with a group: on to the channel's next program, or whichever of its titles they choose (ContinuePrompt).
                         if (container.groupSessions.rollsOn(route.itemId)) {
                             appScope.launch { if (!container.groupSessions.next() && nav.currentBackStackEntry == entry) nav.popBackStack() }
                             return@onEnded
@@ -847,9 +847,9 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 val session = container.groupSessions.current.value
                 val item = runCatching { container.server.getItem(open.itemId) }.getOrNull()
                 if (item == null) {
-                    // Nothing to play: out of the session, and the ended player of a channel's last program closes.
+                    // Nothing to play: out of the session, and the ended player it came from closes.
                     container.groupSessions.leave()
-                    if (session?.channelId != null) rolling.play { null }
+                    if (session?.channelId != null || session?.continues == true) rolling.play { null }
                     return@collect
                 }
                 // A channel's program counts for nobody's record: neither the group's nor the user's own.
@@ -959,6 +959,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             WatchPartyPrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)
             // Group Watch Sessions someone in a group started ("Tommy started a Group Watch Session · Join"); waits while the player is open.
             SessionJoinPrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)
+            ContinuePrompt(actions)
             // Asks to watch together: someone's ask ("Start it" hosts it here), a later one's reminder, how one's own went.
             WatchAskPrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)
             MovieNightAskPrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)

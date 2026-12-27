@@ -781,6 +781,8 @@
     <string name="group_page_you">You</string>
     <string name="group_page_not_started">Not started</string>
     <string name="group_page_watched_up_to">Watched up to %1$s</string>
+    <string name="group_page_play_in_session">Play this in the live session</string>
+    <string name="group_page_live_session">Live session</string>
     <string name="group_page_titles">Titles</string>
     <string name="group_page_message">Message</string>
     <string name="group_page_send">Send</string>

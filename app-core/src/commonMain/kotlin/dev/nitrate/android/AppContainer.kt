@@ -733,7 +733,13 @@ class AppContainer(
             groups = { partnersState.value?.whole.orEmpty() },
             updated = { groupId, party ->
                 partnersState.value = partnersState.value?.let { info ->
-                    info.copy(groups = info.groups.map { if (dev.nitrate.core.partners.GroupIds.same(it.id, groupId)) it.copy(party = party) else it })
+                    val title = dev.nitrate.core.partners.GroupIds.title(groupId)
+                    info.copy(groups = info.groups.map {
+                        // Where each title has its own session, only that title's; else the one they share.
+                        val its = dev.nitrate.core.partners.GroupIds.same(it.id, groupId) &&
+                            (it.schedule?.party?.separate != true || title == null || dev.nitrate.core.partners.GroupIds.title(it.id) == title)
+                        if (its) it.copy(party = party) else it
+                    })
                 }
                 partiesChanged()
             },
@@ -800,17 +806,20 @@ class AppContainer(
     /** The groups' parties changed: a phone moves its own reminders (TVs show the prompts only while open). */
     private fun partiesChanged() {
         if (deviceKind == dev.nitrate.core.pages.DeviceKind.TV) return
-        val groups = partnersState.value?.whole ?: return
+        val groups = partnersState.value?.sessions ?: return
         saveScope.launch { runCatching { newEpisodes.scheduleParties(groups, nowMs()) } }
     }
 
     /** Opens [groupId]'s watch party (a tapped reminder): one quick look at it, then its prompt. */
     suspend fun openParty(groupId: String) {
         if (partnersState.value == null) refreshPartners()
-        val group = partnersState.value?.wholeGroup(groupId) ?: return
+        val group = partnersState.value?.let { info -> info.sessions.firstOrNull { it.id == groupId } ?: info.wholeGroup(groupId) } ?: return
         val party = runCatching { server.watchParty(groupId) }.getOrNull() ?: group.party ?: return
         parties.open(group.copy(party = party))
     }
+
+    /** Whether groups with several titles can share their sessions out, choose the next one's title, and go on with another ([dev.nitrate.core.partners.SessionTitles]). */
+    fun sessionTitles(): Boolean = companionOffers(dev.nitrate.core.partners.SessionTitles.FEATURE)
 
     /** Opens [groupId]'s waiting schedule change (a tapped notification): the groups looked at once, then its Yes/No. */
     suspend fun openScheduleAsk(groupId: String) {

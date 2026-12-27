@@ -404,11 +404,12 @@ object TogetherRow {
 
     /**
      * A group's page: "Live now", else its next live session ("Watch live · Tonight 8:15 PM · S1:E4"); null with none, or tonight's over.
-     * A group has one session for all its titles: on the page of a title it doesn't play, the line names the one it does
+     * Unless each title has a session of its own, a group has one for all its titles: on the page of a title it doesn't play, the line names the one it does
      * ("Watch live · Tonight 8:15 PM · S1:E4 · from The Bear").
      */
     fun sessionLine(group: WatchGroup, info: PartnersInfo?, nowMs: Long): Words? {
-        info?.live?.firstOrNull { it.live && it.channelId == null && GroupIds.same(it.runId, group.id) }?.let { s ->
+        val separate = group.schedule?.party?.separate == true
+        info?.live?.firstOrNull { it.live && it.channelId == null && GroupIds.same(it.runId, group.id) && (!separate || GroupIds.title(it.runId) == GroupIds.title(group.id)) }?.let { s ->
             return listOfNotNull(if (s.startsTogether) words("partners_live_starting") else words("partners_live_now"), s.partLabel?.takeIf { it.isNotBlank() }?.let(Words::plain), fromOther(group, info, s.runId)).joined()
         }
         val p = group.party ?: return null

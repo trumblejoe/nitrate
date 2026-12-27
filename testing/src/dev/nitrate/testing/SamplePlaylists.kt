@@ -8,7 +8,7 @@ import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 
 /** A server whose playlists are mostly versions of one another: a saga in three orders, a series in two, and three on their own. */
-class PlaylistsServer(private val base: FakeServer = FakeServer()) : MediaServer by base {
+class PlaylistsServer(val base: FakeServer = FakeServer()) : MediaServer by base {
     val library = MediaItem("lib-playlists", "Playlists", ItemKind.LIBRARY, collection = CollectionKind.PLAYLISTS)
     private val saga = (1..12).map { MediaItem("saga$it", "Booth $it", ItemKind.MOVIE, runtimeMs = 7_200_000, premiereDateMs = it * 86_400_000L) }
     private val series = (1..10).map { MediaItem("reel$it", "Night Reel $it", ItemKind.EPISODE, seriesId = "series-1", seriesName = "Night Reel", seasonNumber = 1, indexNumber = it, runtimeMs = 2_700_000, premiereDateMs = it * 86_400_000L) }

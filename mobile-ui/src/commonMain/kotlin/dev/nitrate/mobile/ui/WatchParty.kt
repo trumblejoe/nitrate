@@ -41,32 +41,45 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The schedule picker's watch party: none, or one or more days at a time ("Thursdays 8pm"). It
- * holds nothing back; changing it later passes by majority like the rest of the schedule.
+ * holds nothing back; changing it later passes by majority like the rest of the schedule. With several
+ * [titles], how the sessions share them out as well: one for all of them, in turn, or one each at its own time.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit) {
+fun PartyTimePicker(schedule: GroupSchedule, titles: List<dev.nitrate.core.partners.GroupTitle> = emptyList(), onChange: (GroupSchedule) -> Unit) {
     val party = schedule.party
     Text(stringResource(Res.string.watch_party_title), style = MaterialTheme.typography.labelLarge)
     Text(GroupSchedule.SESSION_NOTE.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val all = titles.distinctBy { it.id }
+    if (party != null && all.size > 1) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            PartyTime.WAYS.forEach { (id, name, _) -> FilterChip(party.titles == id, { onChange(schedule.copy(party = party.sharing(id, all))) }, label = { Text(name.text()) }) }
+        }
+        PartyTime.WAYS.firstOrNull { it.first == party.titles }?.let { Text(it.third.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+    if (party?.separate == true) all.forEach { t ->
+        val time = party.of(t.id) ?: PartyTime(emptyList(), party.hour, party.minute)
+        Text(t.name, style = MaterialTheme.typography.titleSmall)
+        DaysAndTime(time) { onChange(schedule.copy(party = party.with(t, it))) }
+    } else DaysAndTime(party ?: PartyTime(emptyList())) { onChange(schedule.copy(party = it.takeIf { p -> p.days.isNotEmpty() })) }
+    schedule.partyLabel?.let { Text(it.text(), style = MaterialTheme.typography.titleSmall) }
+}
+
+/** A session's days (none: no session) and, with any, its hour. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DaysAndTime(time: PartyTime, onChange: (PartyTime) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilterChip(party == null, { onChange(schedule.copy(party = null)) }, label = { Text(stringResource(Res.string.watch_party_none)) })
+        FilterChip(time.days.isEmpty(), { onChange(time.copy(days = emptyList())) }, label = { Text(stringResource(Res.string.watch_party_none)) })
         GroupSchedule.DAYS.forEachIndexed { i, d ->
-            val short = Words("", listOf(d.copy(short = true))).text()
-            val on = party?.days?.contains(i) == true
-            FilterChip(on, {
-                val days = (party?.days.orEmpty() - i).let { if (on) it else it + i }.sorted()
-                onChange(schedule.copy(party = if (days.isEmpty()) null else (party ?: PartyTime(emptyList())).copy(days = days)))
-            }, label = { Text(short) })
+            val on = i in time.days
+            FilterChip(on, { onChange(time.copy(days = (if (on) time.days - i else time.days + i).sorted())) }, label = { Text(Words("", listOf(d.copy(short = true))).text()) })
         }
     }
-    if (party != null) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            GroupSchedule.HOURS.forEach { h ->
-                FilterChip(party.hour == h && party.minute == 0, { onChange(schedule.copy(party = party.copy(hour = h, minute = 0))) }, label = { Text(GroupSchedule.clockOf(h, 0).text()) })
-            }
+    if (time.days.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        GroupSchedule.HOURS.forEach { h ->
+            FilterChip(time.hour == h && time.minute == 0, { onChange(time.copy(hour = h, minute = 0)) }, label = { Text(GroupSchedule.clockOf(h, 0).text()) })
         }
-        Text(party.label.text(), style = MaterialTheme.typography.titleSmall)
     }
 }
 
