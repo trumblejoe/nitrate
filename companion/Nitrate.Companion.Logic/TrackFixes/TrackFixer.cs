@@ -1259,7 +1259,7 @@ public class TrackFixer
                 {
                     if (_library.GetItemById(next) is { } item)
                     {
-                        await _subtitles.MeasureTracksAsync(item, CancellationToken.None).ConfigureAwait(false);
+                        await _subtitles.MeasureTracksAsync(item, CancellationToken.None, inUse: true).ConfigureAwait(false);
                     }
                 }
                 catch (Exception e) when (e is not OutOfMemoryException)
@@ -1351,6 +1351,13 @@ public class TrackFixer
         || listed.Version == facts.Version
         || (mayWakeDisk && (_subtitles.FactsVersion(item) is not { } now || now.Version == facts.Version));
 
+    /// <summary>
+    /// The streams of [itemId] whose subtitle file beside the video changed since [facts] were read
+    /// (<see cref="Nitrate.Companion.Lines.LineIndexJob.BesideChanged"/>): only for a title in use.
+    /// </summary>
+    public IReadOnlySet<int> BesideChanged(Guid itemId, Nitrate.Companion.Tracks.TrackFactsResult facts) =>
+        _library.GetItemById(itemId) is { } item ? _subtitles.BesideChanged(item, facts) : new HashSet<int>();
+
     /// <summary>How long a title's rescan is waited for before its subtitles are read again.</summary>
     public static readonly TimeSpan RereadWait = TimeSpan.FromMinutes(3);
 
@@ -1372,7 +1379,7 @@ public class TrackFixer
                     var there = _sources.GetMediaStreams(itemId).Any(s => s.IsExternal && string.Equals(s.Path, madeFile, StringComparison.Ordinal));
                     if (there == present && _library.GetItemById(itemId) is { } item)
                     {
-                        await _subtitles.MeasureTracksAsync(item, CancellationToken.None).ConfigureAwait(false);
+                        await _subtitles.MeasureTracksAsync(item, CancellationToken.None, inUse: true).ConfigureAwait(false);
                         return;
                     }
                 }
