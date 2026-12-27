@@ -160,7 +160,7 @@ class WatchPartnersTest {
         assertEquals(
             listOf(
                 "Mark S1:E3 watched · Group · Kim", "Start a Group Watch Session with Kim", "Watching in the same room", "Invite someone to watch with Kim",
-                "Change the schedule or Group Watch Session (Binge)", "Add a title to the group", "Open the show", "Watch something with someone", "Leave the group with Kim",
+                "Add a title to the group", "Open the show", "Watch something with someone", "Leave the group with Kim",
             ),
             labels?.english(),
         )
@@ -314,7 +314,8 @@ class WatchPartnersTest {
         // "Open the show" from a group's card carries the group into its details page.
         assertEquals("g1", TogetherRow.choices(eps[2].copy(watchGroupId = "g1"), info, standings, eps, true, emptySet()).filterIsInstance<TogetherChoice.OpenShow>().single().groupId)
         assertNull(c.filterIsInstance<TogetherChoice.OpenShow>().single().groupId)
-        assertTrue(c.any { it is TogetherChoice.ChangeSchedule && it.label.english() == "Change the schedule or Group Watch Session (Every Thursday, 7:00 PM)" })
+        // The schedule is changed on the group's own page only.
+        assertTrue(c.none { "schedule" in it.label.english().lowercase() })
     }
 
     @Test fun aChangeWaitingForYourVoteComesFirst() {
@@ -323,8 +324,6 @@ class WatchPartnersTest {
         val info = PartnersInfo(listOf(group), emptyList(), emptyList())
         val c = TogetherRow.choices(eps[2], info, mapOf("bear" to keep(setOf("e1-1", "e1-2"), sam)), eps, canWatchNow = true, ownSpoilers = emptySet())
         assertEquals(listOf("Agree to Sam's change: Binge", "Keep the schedule as it is"), c.take(2).map { it.label }?.english())
-        // While one is waiting, nobody asks for another.
-        assertTrue(c.none { it is TogetherChoice.ChangeSchedule })
     }
 
     @Test fun playingSomethingLockedIsStoppedOrAsked() = kotlinx.coroutines.runBlocking {

@@ -62,7 +62,16 @@ data class GroupPageState(
     /** The server keeps group conversations (Companion `groupconversation`). */
     val chatOn: Boolean = false,
     val loading: Boolean = true,
+    /** The group's titles as their covers need them, by id ([groupCovers]). */
+    val covers: Map<String, MediaItem> = emptyMap(),
 )
+
+/**
+ * Titles by id with what their covers need: a group knows only a title's id and name, and the server
+ * gives a picture's address only with the title's own image tag. One request; one the user can't open is left out.
+ */
+suspend fun groupCovers(server: dev.nitrate.core.MediaServer, ids: List<String>): Map<String, MediaItem> =
+    if (ids.isEmpty()) emptyMap() else runCatching { server.cardsFor(ids.distinct()) }.getOrDefault(emptyList()).associateBy { it.id }
 
 /**
  * A watch group's page (both apps): the group's title, its parts, everyone's place in it and the
@@ -99,7 +108,7 @@ class GroupPage(private val container: AppContainer, private val groupId: String
         val group = each.firstOrNull { it.id == title } ?: each.filter { title == null || it.holds(title) }.ifEmpty { each }.let { of -> of.firstOrNull { it.id == groupId } ?: of.firstOrNull() }
         val id = group?.titles?.firstOrNull()?.id
         titleId = id
-        _state.value = GroupPageState(group = group, each = each, whole = container.partners.value?.wholeGroup(groupId), titleId = id, loading = group != null && id != null)
+        _state.value = GroupPageState(group = group, each = each, whole = container.partners.value?.wholeGroup(groupId), titleId = id, loading = group != null && id != null, covers = _state.value.covers)
         if (group == null || id == null) return
         val server = container.server
         val item = runCatching { server.getItem(id) }.getOrNull()
@@ -115,6 +124,11 @@ class GroupPage(private val container: AppContainer, private val groupId: String
         _state.value = _state.value.copy(
             title = item, parts = parts, next = nextOf(group, parts, keepUp), seen = seenOf(group, parts, keepUp), places = placesOf(group, parts, keepUp), loading = false,
         )
+        val ids = each.mapNotNull { it.titles.firstOrNull()?.id }
+        if (ids.any { it !in _state.value.covers }) {
+            val covers = groupCovers(server, ids)
+            _state.value = _state.value.copy(covers = covers)
+        }
         refreshConversation()
     }
 

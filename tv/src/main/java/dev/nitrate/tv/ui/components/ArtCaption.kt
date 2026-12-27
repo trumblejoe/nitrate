@@ -71,7 +71,7 @@ fun ArtCaption(
     val pool = dev.nitrate.tv.ui.theme.scrim()
     Column(
         modifier.then(if (boxed) Modifier.background(CaptionBoxColor, MaterialTheme.shapes.large).padding(horizontal = 18.dp, vertical = 12.dp) else if (!steady) Modifier.wordsPool(pool) else Modifier)
-            .widthIn(max = if (steady) SteadyFrame.WordsWidth else LabelWidth),
+            .widthIn(max = LabelWidth),
         horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
     ) {
         if (steady) SteadyKicker(label)
@@ -95,6 +95,8 @@ fun ArtCaption(
         }
         item.episodeLabel?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         if (showDetails) { if (steady) ItemMetaLine(item, showRatings = showRatings, color = steadyQuiet) else ItemMetaLine(item, showRatings = showRatings, color = Color.White.copy(alpha = 0.88f)) }
+        // Everyone's progress comes last in the line: it wraps rather than being cut off, and in the Steady frame takes a line of the description's, so the title stays put.
+        var standingLines by androidx.compose.runtime.remember(item.cardId) { androidx.compose.runtime.mutableStateOf(1) }
         groupStanding(item, inTogetherRow)?.let { st ->
             // The user's word in bold, then each partner's ("Behind · Kevin 2 ahead · Kim 1 behind").
             Text(
@@ -102,12 +104,12 @@ fun ArtCaption(
                     append(androidx.compose.ui.text.AnnotatedString(st.word.text(), androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)))
                     st.partners.text().takeIf { it.isNotEmpty() }?.let { append("  ·  " + it) }
                 },
-                style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = textAlign, onTextLayout = { standingLines = it.lineCount },
                 color = if (st.bright) androidx.tv.material3.MaterialTheme.colorScheme.primary else Color(0xDDFFFFFF),
             )
         }
         if (!compact && !minimal && showOverview) dev.nitrate.tv.ui.partners.plotOf(item)?.let {
-            Text(it, style = if (steady) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            Text(it, style = if (steady) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium, maxLines = if (steady && standingLines > 1) 1 else 2, overflow = TextOverflow.Ellipsis,
                 color = Color.White.copy(alpha = 0.8f), textAlign = textAlign, modifier = Modifier.padding(top = 2.dp))
         }
       }

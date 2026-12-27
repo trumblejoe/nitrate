@@ -190,7 +190,8 @@ fun MediaCard(
                 AsyncImage(
                     imageUrl,
                     contentDescription = item.name,
-                    contentScale = ContentScale.Crop,
+                    // A playlist's picture is often square with its name on it: whole, not cut to the card.
+                    contentScale = if (item.kind == dev.nitrate.core.model.ItemKind.PLAYLIST) dev.nitrate.showviews.look.CoverScale else ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().then(if (spoilerStill(item)) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier),
                 )
             } else {

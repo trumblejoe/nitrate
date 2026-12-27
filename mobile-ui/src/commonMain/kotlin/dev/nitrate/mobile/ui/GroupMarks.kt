@@ -122,9 +122,9 @@ val LocalViewing = androidx.compose.runtime.staticCompositionLocalOf<Viewing?> {
 /**
  * The page's viewing pill, for a title in at least one of the user's groups: "✓ Individual ▾" or
  * the people mark and the group's name ("Will ▾"). A tap flips between Individual and the group when
- * there's one; with several it lists Individual and each group. Beside it, Schedule sets the pace of
- * what the pill shows: a group's (proposed to the group), or the user's own where the title has one to
- * follow ([onSetSchedule], a playlist's page). Easy mode leaves a group's to its page.
+ * there's one; with several it lists Individual and each group. Beside it on Individual, Schedule
+ * sets the user's own pace where the title has one to follow ([onSetSchedule], a playlist's page). A
+ * group's schedule is changed on its group page only.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -143,16 +143,15 @@ fun ViewingPill(
     val current = groups.withId(viewing?.groupId)
     val ways = dev.nitrate.core.partners.Viewing.choices(groups, scheduled = onSchedule != null)
     val now = dev.nitrate.core.partners.Viewing.current(ways, current, onSchedule == true)
-    val schedules = onSetSchedule != null || current != null && !LocalDisplayPrefs.current.easyMode
+    val schedules = onSetSchedule != null && current == null
     if (now == null && !schedules) return
-    var scheduling by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         if (now != null) ViewingWays(ways, now) { way ->
             if (way.group == null) onScheduled(way.broadcast)
             if (way.group?.id != current?.id) viewing?.switch?.invoke(way.group?.id)
         }
         if (schedules) androidx.compose.material3.AssistChip(
-            onClick = { if (current != null) scheduling = current else onSetSchedule?.invoke() },
+            onClick = { onSetSchedule?.invoke() },
             label = { Text(dev.nitrate.core.playlists.BroadcastWords.title.text()) },
             leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.DateRange, null, Modifier.size(18.dp)) },
         )
@@ -162,7 +161,6 @@ fun ViewingPill(
             label = { Text(stringResource(Res.string.viewing_group_page)) },
         )
     }
-    scheduling?.let { g -> ScheduleChangeDialog(actions, g) { scheduling = null } }
 }
 
 /** Individual, or [current] of [groups] ([onPick]: a group's id, null for Individual). */

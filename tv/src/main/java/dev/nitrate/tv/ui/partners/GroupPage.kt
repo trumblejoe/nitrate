@@ -53,6 +53,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.components.fadingEdges
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
@@ -133,6 +135,7 @@ fun GroupScreen(
     var inviting by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     var stats by remember { mutableStateOf(false) }
+    var options by remember { mutableStateOf(false) }
     val companion by container.companion.collectAsState()
     val first = remember { FocusRequester() }
     Box(Modifier.fillMaxSize()) {
@@ -140,51 +143,43 @@ fun GroupScreen(
             AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.background.copy(alpha = 0.85f), MaterialTheme.colorScheme.background.copy(alpha = 0.55f)))))
-        Row(Modifier.fillMaxSize().padding(horizontal = 58.dp, vertical = 32.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-            LazyColumn(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
-                item("hero") { Hero(container, group, state, first, onPlay, onOpenTitle) }
+        Row(Modifier.fillMaxSize().padding(start = 50.dp, end = 58.dp, top = 32.dp, bottom = 32.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            val list = androidx.compose.foundation.lazy.rememberLazyListState()
+            // Only as far as it must: Android TV's usual spec holds what's focused a third of the way down, which cut the title off.
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides WhatItMust) {
+            LazyColumn(Modifier.weight(1f).fillMaxHeight().fadingEdges(list, 24.dp), list, verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(8.dp)) {
+                item("hero") {
+                    // Back on its buttons, the page is at its top again, the title whole.
+                    Box(Modifier.onFocusChanged { if (it.hasFocus) scope.launch { list.animateScrollToItem(0) } }) {
+                        Hero(container, group, state, first, onPlay, onOpenTitle, onSchedule = { scheduling = true }, onOptions = { options = true })
+                    }
+                }
                 if (state.places.isNotEmpty()) item("where") { WhereEveryoneIs(state.places) }
                 item("titles") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(stringResource(R.string.group_page_titles), style = MaterialTheme.typography.titleMedium)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
                             items(state.each, key = { it.id }) { of ->
                                 val t = of.titles.first()
                                 val name = groupTitleName(of)
-                                Column(Modifier.width(120.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Card(
-                                    onClick = { if (of.id == group.id) onOpenTitle(t.id, of.id) else shownTitle = of.id },
-                                    modifier = Modifier.width(120.dp).height(180.dp).semantics { contentDescription = name },
-                                    shape = CardDefaults.shape(MaterialTheme.shapes.medium),
-                                    border = themedCardFrame(),
-                                ) {
-                                    container.server.imageUrl(MediaItem(t.id, t.name, ItemKind.SERIES), ImageKind.PRIMARY, 360)?.let {
-                                        AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                    }
-                                }
-                                // One title both ways has the same poster twice: said under them (the poster itself is read out by it).
-                                if (state.each.size > 1) TitleCaption(name)
+                                Column(Modifier.width(96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Card(
+                                        onClick = { if (of.id == group.id) onOpenTitle(t.id, of.id) else shownTitle = of.id },
+                                        modifier = Modifier.width(96.dp).height(144.dp).semantics { contentDescription = name },
+                                        shape = CardDefaults.shape(MaterialTheme.shapes.medium),
+                                        border = themedCardFrame(),
+                                    ) { GroupCover(state.covers[t.id]?.let { container.server.imageUrl(it, ImageKind.PRIMARY, 360) }, t.name) }
+                                    // One title both ways has the same poster twice: said under them (the poster itself is read out by it).
+                                    if (state.each.size > 1) TitleCaption(name)
                                 }
                             }
                         }
                     }
                 }
-                // The group's own buttons: here only (the list of groups and Invites and privacy don't repeat them).
-                item("group") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(stringResource(R.string.group_page_this_group), style = MaterialTheme.typography.titleMedium)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(onClick = { scheduling = true }) { Text(stringResource(R.string.watch_partners_schedule)) }
-                            OutlinedButton(onClick = { inviting = true }) { Text(stringResource(R.string.watch_partners_invite_someone)) }
-                            if (!easy && companion?.features?.contains(dev.nitrate.core.stats.GroupStats.FEATURE) == true) OutlinedButton(onClick = { stats = true }) { Text(stringResource(R.string.group_stats_open)) }
-                            OutlinedButton(onClick = { leaving = true }) { Text(stringResource(R.string.watch_partners_leave)) }
-                            if (onManage != null) OutlinedButton(onClick = onManage) { Text(stringResource(R.string.watch_groups_manage)) }
-                        }
-                    }
-                }
+            }
             }
             if (!easy && state.chatOn) ConversationPanel(
-                state, Modifier.width(400.dp).fillMaxHeight(), replying, problem,
+                state, Modifier.width(330.dp), replying, problem,
                 onStopReplying = { replying = null },
                 onSend = { text -> page.send(text, replying).also { if (it == null) replying = null } },
                 onSeen = { page.markRead() },
@@ -192,6 +187,23 @@ fun GroupScreen(
         }
     }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
+    // The group's own buttons: here only (the list of groups and Invites and privacy don't repeat them).
+    if (options) dev.nitrate.tv.ui.lists.TvDialog({ options = false }, width = 420) {
+        val top = remember { FocusRequester() }
+        Text(stringResource(R.string.group_page_options), style = MaterialTheme.typography.headlineSmall)
+        val choices = listOfNotNull(
+            stringResource(R.string.watch_partners_invite_someone) to { inviting = true },
+            if (!easy && companion?.features?.contains(dev.nitrate.core.stats.GroupStats.FEATURE) == true) stringResource(R.string.group_stats_open) to { stats = true } else null,
+            onManage?.let { manage -> stringResource(R.string.watch_groups_manage) to { manage() } },
+            stringResource(R.string.watch_partners_leave) to { leaving = true },
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            choices.forEachIndexed { i, (name, run) ->
+                OutlinedButton(onClick = { options = false; run() }, modifier = if (i == 0) Modifier.focusRequester(top) else Modifier) { Text(name) }
+            }
+        }
+        dev.nitrate.tv.ui.lists.TakeFocus(top)
+    }
     if (scheduling) ScheduleChangeDialog(container, group) { scheduling = false }
     if (stats) TvPanel({ stats = false }, width = 640) { GroupStatsPanel(container, group.id) }
     if (inviting) WatchWithDialog(container, MediaItem(group.seriesId, group.seriesName, ItemKind.SERIES), group.id) { inviting = false }
@@ -219,8 +231,10 @@ private fun Hero(
     first: FocusRequester,
     onPlay: (MediaItem) -> Unit,
     onOpenTitle: (String, String) -> Unit,
+    onSchedule: () -> Unit,
+    onOptions: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Avatars(group.others.map { it.name } + stringResource(R.string.group_page_you))
             Text(stringResource(R.string.group_page_watch_group, (state.whole ?: group).label.text()), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -234,7 +248,8 @@ private fun Hero(
         group.pending?.let { p -> Text(stringResource(R.string.watch_partners_asks, p.fromName, p.proposed.label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         // Someone in the group can't open one of its titles here (library access, parental rating).
         (state.whole ?: group).titles.distinctBy { it.id }.mapNotNull { it.reachNote }.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Everything to do, together, wrapping where a long name needs the room.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val next = state.next
             val titleId = state.titleId
             if (next != null) {
@@ -242,19 +257,21 @@ private fun Hero(
                     Text(stringResource(R.string.group_page_play, TogetherRow.shortLabel(next)))
                 }
             } else if (!state.loading) {
-                Text(stringResource(R.string.group_page_all_watched), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.group_page_all_watched), modifier = Modifier.align(Alignment.CenterVertically), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (group.party != null) OutlinedButton(onClick = { container.parties.open(group) }) { Text(stringResource(R.string.watch_partners_group_watch_session)) }
             if (titleId != null) OutlinedButton(onClick = { onOpenTitle(titleId, group.id) }, modifier = if (next == null) Modifier.focusRequester(first) else Modifier) {
                 Text(stringResource(R.string.group_page_open_title))
             }
+            OutlinedButton(onClick = onSchedule) { Text(stringResource(R.string.watch_partners_schedule)) }
+            OutlinedButton(onClick = onOptions) { Text(stringResource(R.string.group_page_options)) }
         }
     }
 }
 
 @Composable
 private fun Avatars(names: List<String>) {
-    Row { names.forEachIndexed { i, name -> Avatar(name, 34.dp, Modifier.offset(x = (-8 * i).dp)) } }
+    Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) { names.forEach { Avatar(it, 34.dp) } }
 }
 
 @Composable
@@ -272,17 +289,35 @@ private fun Avatar(name: String, size: Dp, modifier: Modifier = Modifier) {
 private fun WhereEveryoneIs(places: List<MemberPlace>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.group_page_where), style = MaterialTheme.typography.titleMedium)
-        places.forEach { p ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val name = if (p.userId == null) stringResource(R.string.group_page_you) else p.name
-                Avatar(name, 28.dp)
-                Text(name, modifier = Modifier.width(110.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    p.last?.let { stringResource(R.string.group_page_watched_up_to, TogetherRow.shortLabel(it)) } ?: stringResource(R.string.group_page_not_started),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-                )
+        // Side by side: a group of two takes one line, and the titles stay on the first screen.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            places.forEach { p ->
+                Row(Modifier.width(180.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val name = if (p.userId == null) stringResource(R.string.group_page_you) else p.name
+                    Avatar(name, 32.dp)
+                    Column {
+                        Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            p.last?.let { stringResource(R.string.group_page_watched_up_to, TogetherRow.shortLabel(it)) } ?: stringResource(R.string.group_page_not_started),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
+    }
+}
+
+/** Scrolls only as far as shows what's focused. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private val WhatItMust = object : androidx.compose.foundation.gestures.BringIntoViewSpec {}
+
+/** A title's cover filling its card, whole whatever its shape; its name where there's no picture. */
+@Composable
+private fun GroupCover(url: String?, name: String) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        if (url != null) AsyncImage(url, null, contentScale = dev.nitrate.showviews.look.CoverScale, modifier = Modifier.fillMaxSize())
+        else Text(name, Modifier.padding(8.dp), style = MaterialTheme.typography.labelMedium, maxLines = 4, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -299,6 +334,7 @@ private fun ConversationPanel(
     onOpen: () -> Unit,
 ) {
     val shown = state.shown
+    val empty = shown?.latest.isNullOrEmpty() && shown?.furtherOn == null
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<dev.nitrate.core.words.Words?>(null) }
@@ -309,7 +345,8 @@ private fun ConversationPanel(
         scope.launch { error = onSend(words); if (error != null) text = words }
     }
     Column(
-        modifier.glassPanel().padding(20.dp),
+        // Nothing written yet: only as tall as its words, not an empty column down the page.
+        modifier.then(if (empty) Modifier else Modifier.fillMaxHeight()).glassPanel().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -320,10 +357,13 @@ private fun ConversationPanel(
                 modifier = Modifier.background(MaterialTheme.colorScheme.primary, dev.nitrate.tv.ui.theme.pillShape()).padding(horizontal = 8.dp, vertical = 3.dp),
             )
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val latest = shown?.latest.orEmpty()
-            if (latest.isEmpty() && shown?.furtherOn == null) Text(stringResource(R.string.group_page_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            latest.forEach { MessageLine(it) }
+        if (empty) Text(stringResource(R.string.group_page_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else {
+            // The newest always whole: what there's no room for goes from the top.
+            val lines = androidx.compose.foundation.lazy.rememberLazyListState()
+            LazyColumn(Modifier.weight(1f).fadingEdges(lines, 24.dp, reversed = true), lines, reverseLayout = true, userScrollEnabled = false, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Top)) {
+                items(shown?.latest.orEmpty().asReversed()) { MessageLine(it) }
+            }
             shown?.furtherOn?.let { FurtherOn(it) }
         }
         (error ?: problem)?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
@@ -515,6 +555,8 @@ fun WatchGroupsScreen(container: AppContainer, onOpenGroup: (groupId: String) ->
     val info by container.partners.collectAsState()
     LaunchedEffect(Unit) { container.refreshPartners() }
     val groups = info?.whole.orEmpty()
+    val ids = groups.map { it.titles.firstOrNull()?.id ?: it.seriesId }
+    val covers by androidx.compose.runtime.produceState(emptyMap<String, MediaItem>(), ids) { value = dev.nitrate.android.partners.groupCovers(container.server, ids) }
     var starting by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     // The cards' row runs to the screen's edges (its padding inside it), so a focused card grows without being clipped.
@@ -524,7 +566,8 @@ fun WatchGroupsScreen(container: AppContainer, onOpenGroup: (groupId: String) ->
             if (info == null) stringResource(R.string.watch_partners_loading) else stringResource(R.string.watch_partners_none_yet),
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 58.dp),
         )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(28.dp), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 20.dp)) {
+        // The buttons below take their room first: long names never squash them.
+        LazyRow(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(28.dp), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 20.dp)) {
             items(groups, key = { it.id }) { g ->
                 val names = g.titleNames.text()
                 val people = g.label.text()
@@ -532,16 +575,15 @@ fun WatchGroupsScreen(container: AppContainer, onOpenGroup: (groupId: String) ->
                 Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Card(
                         onClick = { onOpenGroup(g.id) },
-                        modifier = Modifier.width(150.dp).height(225.dp).semantics { contentDescription = spoken }
+                        modifier = Modifier.width(120.dp).height(180.dp).semantics { contentDescription = spoken }
                             .then(if (g.id == groups.first().id) Modifier.focusRequester(first) else Modifier),
                         shape = CardDefaults.shape(MaterialTheme.shapes.medium),
                         border = themedCardFrame(),
                     ) {
-                        (g.titles.firstOrNull()?.let { MediaItem(it.id, it.name, ItemKind.SERIES) } ?: MediaItem(g.seriesId, g.seriesName, ItemKind.SERIES))
-                            .let { container.server.imageUrl(it, ImageKind.PRIMARY, 400) }
-                            ?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                        val id = g.titles.firstOrNull()?.id ?: g.seriesId
+                        GroupCover(covers[id]?.let { container.server.imageUrl(it, ImageKind.PRIMARY, 400) }, g.titles.firstOrNull()?.name ?: g.seriesName)
                     }
-                    Text(names, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+                    Text(names, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
                     Avatars(g.others.map { it.name })
                     Text(stringResource(R.string.watch_partners_with_label, people), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }

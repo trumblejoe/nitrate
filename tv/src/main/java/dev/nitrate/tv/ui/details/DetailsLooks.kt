@@ -581,9 +581,6 @@ private class LookParts(
     @Composable
     private fun Marks(resumeMs: Long, cell: Modifier? = null) {
         val marks = dev.nitrate.tv.ui.partners.LocalGroupMarks.current
-        val named = @Composable { icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit ->
-            if (cell != null) RoundAction(icon, label, active, modifier = cell, onClick = onClick) else PillAction(icon, label, active, onClick)
-        }
         if (resumeMs > 0 && target != null) RoundAction(Icons.Filled.Refresh, stringResource(R.string.details_header_from_start), modifier = cell) { onPlay(target, true) }
         // Individual: the check; Group: the people mark (never both).
         // Watched and Favourite by their marks alone (their names spoken): the page's words come first.
@@ -593,9 +590,10 @@ private class LookParts(
             active = item.user.played, modifier = cell, onClick = vm::togglePlayed,
         )
         dev.nitrate.tv.ui.partners.groupMarkFor(item)?.let { g ->
-            named(
+            // Its mark alone, as Watched's: the pill above says whose, and it's read out in full.
+            RoundAction(
                 dev.nitrate.tv.ui.partners.GroupIcon, dev.nitrate.core.partners.GroupMarks.label(g, item).text(),
-                dev.nitrate.core.partners.GroupMarks.watched(g, item),
+                active = dev.nitrate.core.partners.GroupMarks.watched(g, item), modifier = cell,
             ) { marks?.toggle(g, item) }
         }
         RoundAction(

@@ -293,7 +293,7 @@
     <string name="profile_corner_you">You</string>
     <string name="profile_corner_you_detail">Your year, watch diary, trips and watch groups</string>
     <string name="watch_groups_title">Watch groups</string>
-    <string name="group_page_this_group">This group</string>
+    <string name="group_page_options">Group options</string>
     <string name="watch_partners_no_invitations">No invitations are waiting.</string>
     <plurals name="watch_groups_invitations_waiting">
         <item quantity="one">%1$d invitation is waiting.</item>

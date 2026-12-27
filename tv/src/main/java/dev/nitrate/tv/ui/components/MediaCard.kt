@@ -80,6 +80,12 @@ fun MediaCard(
     var logoFailed by androidx.compose.runtime.remember(logoUrl) { androidx.compose.runtime.mutableStateOf(false) }
     val logoShown = logoUrl != null && !logoFailed
     val prefs = LocalDisplayPrefs.current
+    // The Watching together row's words on the card; the start card has its own below.
+    val stands = dev.nitrate.core.partners.TogetherRow.cardLine(item, LocalPartnersInfo.current, LocalGroupStandings.current, LocalInTogetherRow.current)
+    val start = dev.nitrate.core.partners.TogetherRow.isStart(item)
+    // The page captions the focused card in full: the card keeps to a word or two, so its picture shows.
+    val captioned = !dev.nitrate.tv.ui.rows.LocalRowTitle.current
+    val playlist = item.kind == dev.nitrate.core.model.ItemKind.PLAYLIST
     val progress = item.user.playedPercentage?.toFloat()?.div(100f)?.takeIf { prefs.progress != dev.nitrate.core.pages.ProgressStyle.NONE }
     val shownTitle = when (prefs.cardTitles) {
         CardTitles.NEVER -> null
@@ -109,7 +115,9 @@ fun MediaCard(
                     AsyncImage(
                         imageUrl,
                         contentDescription = item.spokenTitle,
-                        contentScale = ContentScale.Crop,
+                        // A playlist's picture is often square with its name on it: whole, and clear of the words at the start.
+                        contentScale = if (playlist) dev.nitrate.showviews.look.CoverScale else ContentScale.Crop,
+                        alignment = if (playlist && stands != null && aspectRatio > 1f) Alignment.CenterEnd else Alignment.Center,
                         modifier = Modifier.fillMaxSize().then(if (dev.nitrate.tv.ui.partners.spoilerStill(item)) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier),
                     )
                     // Logo cards: the title's logo low on the picture, over a soft shade.
@@ -121,6 +129,14 @@ fun MediaCard(
                             onError = { logoFailed = true }, onSuccess = { if (unreadableLogo(it)) logoFailed = true },
                             modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth(0.62f).fillMaxHeight(0.36f),
                         )
+                    }
+                } else if (start && (width == null || width >= 90.dp)) {
+                    Column(Modifier.align(Alignment.Center).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        androidx.tv.material3.Icon(dev.nitrate.tv.ui.partners.GroupIcon, null, Modifier.size(24.dp))
+                        Text(item.name.orEmpty(), style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        stands?.partners?.let {
+                            Text(it.text(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 } else if (width != null && width < 90.dp) {
                     // Too narrow for words (a word would break mid-way): the title's initials instead.
@@ -161,7 +177,7 @@ fun MediaCard(
                 }
                 // Watched with a group: the standing (the user's word, each partner's) only on the
                 // Watching together row's cards; anywhere else just the people mark, below.
-                dev.nitrate.core.partners.TogetherRow.cardLine(item, LocalPartnersInfo.current, LocalGroupStandings.current, LocalInTogetherRow.current)?.let { st ->
+                stands?.takeIf { !start }?.let { st ->
                     androidx.compose.foundation.layout.Column(
                         Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 10.dp, end = 6.dp)
                             .background(dev.nitrate.tv.ui.theme.scrim(0.80f), MaterialTheme.shapes.small).padding(horizontal = 6.dp, vertical = 2.dp),
@@ -174,7 +190,7 @@ fun MediaCard(
                         ) {
                             if (st.bright) androidx.tv.material3.Icon(dev.nitrate.tv.ui.partners.GroupIcon, null, tint = ink, modifier = Modifier.size(14.dp))
                             Text(
-                                (st.tag ?: st.word).text(),
+                                (if (captioned) st.brief else st.tag ?: st.word).text(),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                                 color = ink,
@@ -184,7 +200,7 @@ fun MediaCard(
                             )
                         }
                         // With a label of its own ("Watch live"), when it is comes first here.
-                        (if (st.tag != null) st.short else st.partners).text().takeIf { it.isNotEmpty() }?.let { partners -> Text(partners, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                        (if (captioned) null else if (st.tag == null) st.partners else st.short)?.text()?.takeIf { it.isNotEmpty() }?.let { partners -> Text(partners, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     }
                 }
                 // The marks, side by side at the top right so none sits on another: the user's own

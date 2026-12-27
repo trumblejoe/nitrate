@@ -210,9 +210,7 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
                             Modifier.width(104.dp).height(156.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable(onClickLabel = name) { openInGroup(actions, of.id, t.id) }.semantics { contentDescription = name },
                         ) {
-                            actions.server.imageUrl(dev.nitrate.core.model.MediaItem(t.id, t.name, dev.nitrate.core.model.ItemKind.SERIES), ImageKind.PRIMARY, 320)?.let {
-                                AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            }
+                            GroupCover(state.covers[t.id]?.let { actions.server.imageUrl(it, ImageKind.PRIMARY, 320) }, t.name)
                         }
                         // One title both ways has the same poster twice: said under them (the poster itself is read out by it).
                         if (state.each.size > 1) Text(
@@ -260,7 +258,12 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
 private fun GroupHero(actions: AppActions, group: WatchGroup, state: GroupPageState) {
     val title = state.title
     Box(Modifier.fillMaxWidth().height(300.dp)) {
-        title?.let { actions.server.imageUrl(it, ImageKind.BACKDROP, 1280) ?: actions.server.imageUrl(it, ImageKind.PRIMARY, 720) }?.let {
+        // A playlist's own picture often has its name on it, which would run into the words here: its next title's backdrop instead.
+        title?.let {
+            actions.server.imageUrl(it, ImageKind.BACKDROP, 1280)
+                ?: if (it.kind == dev.nitrate.core.model.ItemKind.PLAYLIST) (state.next ?: state.parts.firstOrNull())?.let { part -> actions.server.imageUrl(part, ImageKind.BACKDROP, 1280) }
+                else actions.server.imageUrl(it, ImageKind.PRIMARY, 720)
+        }?.let {
             AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(scrim(0.15f), scrim(0.6f), MaterialTheme.colorScheme.background))))
@@ -588,6 +591,8 @@ fun WatchGroupsScreen(actions: AppActions) {
     val info by actions.container.partners.collectAsState()
     LaunchedEffect(Unit) { actions.container.refreshPartners() }
     val groups = info?.whole.orEmpty()
+    val ids = groups.map { it.titles.firstOrNull()?.id ?: it.seriesId }
+    val covers by androidx.compose.runtime.produceState(emptyMap<String, dev.nitrate.core.model.MediaItem>(), ids) { value = dev.nitrate.android.partners.groupCovers(actions.server, ids) }
     var starting by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item("title") { Text(stringResource(Res.string.watch_groups_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
@@ -603,9 +608,7 @@ fun WatchGroupsScreen(actions: AppActions) {
                 horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.width(72.dp).height(108.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                    val first = g.titles.firstOrNull()?.let { dev.nitrate.core.model.MediaItem(it.id, it.name, dev.nitrate.core.model.ItemKind.SERIES) }
-                        ?: dev.nitrate.core.model.MediaItem(g.seriesId, g.seriesName, dev.nitrate.core.model.ItemKind.SERIES)
-                    actions.server.imageUrl(first, ImageKind.PRIMARY, 240)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                    GroupCover(covers[g.titles.firstOrNull()?.id ?: g.seriesId]?.let { actions.server.imageUrl(it, ImageKind.PRIMARY, 240) }, g.titles.firstOrNull()?.name ?: g.seriesName)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(names, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -633,3 +636,12 @@ fun WatchGroupsScreen(actions: AppActions) {
 @Composable
 private fun groupTitleName(of: WatchGroup): String =
     of.titles.first().name.let { if (of.besideOwnPace) dev.nitrate.core.words.words("partners_on_broadcast", it).text() else it }
+
+/** A title's cover filling its card, whole whatever its shape; its name where there's no picture. */
+@Composable
+private fun GroupCover(url: String?, name: String) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (url != null) AsyncImage(url, null, contentScale = dev.nitrate.showviews.look.CoverScale, modifier = Modifier.fillMaxSize())
+        else Text(name, Modifier.padding(6.dp), style = MaterialTheme.typography.labelSmall, maxLines = 4, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}

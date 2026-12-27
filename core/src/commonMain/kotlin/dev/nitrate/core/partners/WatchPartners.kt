@@ -678,6 +678,7 @@ data class KeepUp(
  * With something scheduled [word] says that instead: "Watch live · Thursday 8:15 PM" ([bright]: be
  * there at that time) or "New episode · Watch any time" (watch when you like), with the rest under
  * it in [partners]. [tag] is its first part on its own, for a small card, whose [short] line has the rest.
+ * [brief] is all a card says where the page captions it in full: "Watch live", "New episode" once it's out, the day until then.
  */
 data class Standing(
     val short: Words, val long: Words, val word: Words = short, val partners: Words = Words.NONE,
@@ -686,6 +687,7 @@ data class Standing(
     val tag: Words? = null,
     /** Its group is watching now. */
     val live: Boolean = false,
+    val brief: Words = tag ?: word,
 )
 
 /** Whether the user is private (never listed, not findable by name), and whether an admin made it so. */
