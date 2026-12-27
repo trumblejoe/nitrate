@@ -16,8 +16,7 @@ public record SubtitleFacts(int Index, int Lines, long SpokenMs, double Spread, 
 /// <param name="RuntimeMs">The running time they were measured against.</param>
 /// <param name="Subtitles">Each subtitle track read.</param>
 /// <param name="Checked">When.</param>
-/// <param name="Beside">Each subtitle file beside the video as it was when read (its date and size), by stream index: the library doesn't say when one is edited or replaced under the same name.</param>
-public record TrackFactsResult(string Version, long RuntimeMs, IReadOnlyList<SubtitleFacts> Subtitles, DateTimeOffset Checked, IReadOnlyDictionary<int, string>? Beside = null);
+public record TrackFactsResult(string Version, long RuntimeMs, IReadOnlyList<SubtitleFacts> Subtitles, DateTimeOffset Checked);
 
 /// <summary>Measures subtitle tracks: how many lines, how they spread, how long they're on screen.</summary>
 public static class TrackMeasure

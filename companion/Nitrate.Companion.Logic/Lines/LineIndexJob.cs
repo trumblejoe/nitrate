@@ -305,13 +305,11 @@ public class LineIndexJob : IScheduledTask
             return null;
         }
 
-        var version = IndexVersion(item, streams);
+        var version = string.Join(
+            ';',
+            new[] { item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture) }.Concat(streams.Select(s => $"{s.Index}:{s.Language}:{s.Path}")));
         return !_index.NeedsIndex(item.Id, version) || !_failures.MayRead(item.Id, version) ? null : (streams, version);
     }
-
-    private static string IndexVersion(BaseItem item, IReadOnlyList<MediaStream> streams) => string.Join(
-        ';',
-        new[] { item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture) }.Concat(streams.Select(s => $"{s.Index}:{s.Language}:{s.Path}")));
 
     /// <summary>Whether [item]'s tracks need measuring for their current version.</summary>
     private bool ToMeasure(BaseItem item) =>
@@ -440,43 +438,11 @@ public class LineIndexJob : IScheduledTask
         return (version, streams);
     }
 
-    /// <summary>
-    /// The streams of [item] whose subtitle file beside the video was edited or replaced since
-    /// [facts] were read. Looks at those files, so only for a title in use: it wakes their disk.
-    /// </summary>
-    public IReadOnlySet<int> BesideChanged(BaseItem item, Tracks.TrackFactsResult facts) =>
-        Stamps(_sources.GetMediaStreams(item.Id))
-            .Where(s => facts.Beside == null || !facts.Beside.TryGetValue(s.Key, out var read) || read != s.Value)
-            .Select(s => s.Key).ToHashSet();
-
-    /// <summary>The date and size of each subtitle file beside the video that is there, by stream index.</summary>
-    private static Dictionary<int, string> Stamps(IEnumerable<MediaStream> streams)
+    /// <summary>Measures every subtitle track of [item]'s file, unless unchanged since last time ([inside]: its own picture tracks' packets, when read already).</summary>
+    public async Task MeasureTracksAsync(BaseItem item, CancellationToken cancellationToken, IReadOnlyDictionary<int, List<SubtitlePacket>>? inside = null)
     {
-        var stamps = new Dictionary<int, string>();
-        foreach (var s in streams.Where(s => s.Type == MediaStreamType.Subtitle && s.IsExternal && !string.IsNullOrEmpty(s.Path)))
-        {
-            var file = new FileInfo(s.Path);
-            if (file.Exists)
-            {
-                stamps[s.Index] = string.Create(CultureInfo.InvariantCulture, $"{file.LastWriteTimeUtc.Ticks}:{file.Length}");
-            }
-        }
-
-        return stamps;
-    }
-
-    /// <summary>
-    /// Measures every subtitle track of [item]'s file, unless unchanged since last time ([inside]: its own
-    /// picture tracks' packets, when read already). With [inUse] (the title's disk is awake anyway) the
-    /// subtitle files beside the video are looked at too, and those edited or replaced are read again,
-    /// alone, with the title's spoken lines when they are taken from one of them.
-    /// </summary>
-    public async Task MeasureTracksAsync(BaseItem item, CancellationToken cancellationToken, IReadOnlyDictionary<int, List<SubtitlePacket>>? inside = null, bool inUse = false)
-    {
-        var kept = _facts?.Get(item.Id);
-        var edited = inUse && kept != null ? BesideChanged(item, kept) : new HashSet<int>();
         // Already read (or nothing to read it with): told without waking the disk.
-        if (_facts == null || (edited.Count == 0 && !ToMeasure(item, onDisk: false)))
+        if (_facts == null || !ToMeasure(item, onDisk: false))
         {
             return;
         }
@@ -488,27 +454,17 @@ public class LineIndexJob : IScheduledTask
 
         var (version, streams) = read;
         var runtimeMs = (item.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
-        // The same tracks as when last read: only the files beside the video that changed are due.
-        var sameTracks = kept?.Version == version;
-        if ((sameTracks && edited.Count == 0) || !_trackFailures.MayRead(item.Id, version))
+        if (!_facts.Needs(item.Id, version) || !_trackFailures.MayRead(item.Id, version))
         {
             return;
         }
 
         try
         {
-            // Taken before reading: a file written meanwhile is read again next time.
-            var stamps = Stamps(streams);
             var measured = new List<Tracks.SubtitleFacts>();
             // The video's own picture tracks, all listed in one read of the file when the first is met.
             foreach (var s in streams)
             {
-                if (sameTracks && !edited.Contains(s.Index))
-                {
-                    measured.AddRange(kept!.Subtitles.Where(f => f.Index == s.Index));
-                    continue;
-                }
-
                 if (PictureCodecs.Contains(s.Codec ?? string.Empty))
                 {
                     if (s.IsExternal && _encoder != null && !string.IsNullOrEmpty(s.Path) && File.Exists(s.Path))
@@ -548,13 +504,7 @@ public class LineIndexJob : IScheduledTask
                 measured.Add(Tracks.TrackMeasure.FromCues(s.Index, cues, runtimeMs));
             }
 
-            if (sameTracks && (Plugin.Instance?.Configuration.EnableLines ?? true)
-                && Pick(streams) is var spoken && spoken.Any(s => edited.Contains(s.Index)))
-            {
-                await ReadAsync(item, spoken, IndexVersion(item, spoken), cancellationToken).ConfigureAwait(false);
-            }
-
-            _facts.Put(item.Id, new Tracks.TrackFactsResult(version, runtimeMs, measured, DateTimeOffset.UtcNow, stamps));
+            _facts.Put(item.Id, new Tracks.TrackFactsResult(version, runtimeMs, measured, DateTimeOffset.UtcNow));
             _trackFailures.Succeeded(item.Id);
         }
         catch (Exception e) when (e is not OperationCanceledException && !cancellationToken.IsCancellationRequested)

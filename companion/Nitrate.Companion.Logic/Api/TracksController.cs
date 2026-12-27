@@ -90,13 +90,6 @@ public class TracksController : ControllerBase
         var kept = _facts.Get(itemId);
         if (kept is { } r && (_fixer == null || _fixer.FactsCurrent(itemId, r, mayWakeDisk: read)))
         {
-            // A subtitle file beside the video edited or replaced since: read again now, and left out until then.
-            if (read && _fixer?.BesideChanged(itemId, r) is { Count: > 0 } edited)
-            {
-                _fixer.ReadSoon(itemId);
-                r = r with { Subtitles = r.Subtitles.Where(f => !edited.Contains(f.Index)).ToList() };
-            }
-
             return Ok(Out(itemId, r) with { Made = made });
         }
 
