@@ -50,4 +50,31 @@ class CompanionCheckTest {
         ShadowLooper.idleMainLooper()
         assertTrue("asked again on coming back: ${features(c)}", "partners" in features(c))
     }.let { }
+
+    private fun invites(c: AppContainer) = c.partners.value?.incoming.orEmpty().map { it.id }
+
+    /** An app that knows its groups, with no invites yet; then [missed] while it couldn't hear of one. */
+    private fun anInviteFoundBy(missed: (AppContainer, FakeServer) -> Unit) = ActivityScenario.launch(ComponentActivity::class.java).onActivity { activity ->
+        val server = FakeServer()
+        val withInvite = server.partnerInfo
+        server.partnerInfo = withInvite.copy(incoming = emptyList())
+        val c = AppContainer(activity, "test", "0", serverOverride = server)
+        runBlocking { c.refreshCompanionForTests() }
+        c.remote.start()
+        server.serverEvents.tryEmit(dev.nitrate.core.events.ServerEvent.Connected)
+        ShadowLooper.idleMainLooper()
+        assertEquals(emptyList<String>(), invites(c))
+        server.partnerInfo = withInvite
+        missed(c, server)
+        ShadowLooper.idleMainLooper()
+        assertEquals(withInvite.incoming.map { it.id }, invites(c))
+        c.remote.stop()
+    }.let { }
+
+    @Test fun anInviteThatCameWhileAwayIsFoundOnComingBack() = anInviteFoundBy { c, _ -> c.onAppShown() }
+
+    @Test fun anInviteThatCameWhileDisconnectedIsFoundOnReconnecting() = anInviteFoundBy { _, server ->
+        server.serverEvents.tryEmit(dev.nitrate.core.events.ServerEvent.Disconnected)
+        server.serverEvents.tryEmit(dev.nitrate.core.events.ServerEvent.Connected)
+    }
 }

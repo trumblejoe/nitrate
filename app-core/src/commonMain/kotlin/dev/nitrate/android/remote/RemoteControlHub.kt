@@ -63,6 +63,9 @@ class RemoteControlHub(
                 when (e) {
                     ServerEvent.Connected -> {
                         _connected.value = true
+                        // Whatever was said while it was down never reached this app.
+                        if (connectedBefore) _reconnected.tryEmit(Unit)
+                        connectedBefore = true
                         launch { server.reportCapabilities() }
                     }
                     ServerEvent.Disconnected -> _connected.value = false
@@ -98,6 +101,24 @@ class RemoteControlHub(
             }
         }
     }
+
+    private var connectedBefore = false
+    private val _reconnected = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** The live connection is back after a break: news sent meanwhile is lost, so what waits for the user is looked at again. */
+    val reconnected: SharedFlow<Unit> = _reconnected
+
+    /** Connects afresh now (another address, or the wait between tries cut short); nothing when it isn't started. */
+    fun reconnect() {
+        if (job?.isActive != true) return
+        job?.cancel()
+        job = null
+        _connected.value = false
+        start()
+    }
+
+    /** The app is in view, or the network is back: a connection that's down is tried now, not after its wait (up to a minute). */
+    fun hurry() { if (!_connected.value) reconnect() }
 
     private val _inviteNews = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
 
@@ -262,5 +283,6 @@ class RemoteControlHub(
         job?.cancel()
         job = null
         _connected.value = false
+        connectedBefore = false
     }
 }

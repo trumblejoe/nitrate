@@ -120,6 +120,7 @@ fun main() {
             // Theme music never plays while the window is minimised.
             LaunchedEffect(state.isMinimized) {
                 DesktopApp.container.themeMusic.let { if (state.isMinimized) it.onAppHidden() else it.onAppShown() }
+                if (!state.isMinimized) DesktopApp.container.onAppShown()
             }
             DesktopContent(DesktopApp.container, DesktopApp.openItem, cacheDir = DesktopApp.platform.cacheDir, onMouseBack = { mouseBack(window) })
             LaunchedEffect(Unit) {

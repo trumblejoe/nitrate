@@ -573,18 +573,26 @@ class AppContainer(
     val appShown: StateFlow<Long> = appShownState
 
     /**
-     * The app came back into view: the Companion is asked again when it hasn't been for 10
-     * minutes (a plugin updated meanwhile may offer more), one light request.
+     * The app came back into view: a dropped live connection is tried at once and invites that came
+     * meanwhile are looked for; the Companion is asked again when it hasn't been for 10 minutes (a
+     * plugin updated meanwhile may offer more). Light requests, one each.
      */
     fun onAppShown() {
         appShownState.value = nowMs()
         networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Trusted devices")) { refreshReturns() }
         // A session that started or ended while the app was away.
         if (server.currentAccountKey != null && sessionsAvailable()) networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Watch partners")) { groupSessions.refreshLive() }
-        if (server.currentAccountKey == null || nowMs() - companionCheckedAt < 10 * 60_000L) return
+        if (server.currentAccountKey == null) return
+        remote.hurry()
+        val companionDue = nowMs() - companionCheckedAt >= 10 * 60_000L
+        networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Watch partners")) {
+            lookForInvites()
+            // After the look: it reads the groups too, and would hide from the look that an invite is new.
+            if (companionDue) refreshCompanion()
+        }
+        if (!companionDue) return
         // Its answer isn't needed: a sign-in gone while the app was away is noticed by it (confirmRefused).
         networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Signed in?")) { server.checkSession() }
-        networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Companion")) { refreshCompanion() }
     }
 
     /**
@@ -747,12 +755,28 @@ class AppContainer(
         // A new invite: the card shows on Home, and the device notifies at once (not at its next 15-minute look).
         networkScope.launch {
             remote.inviteNews.collect {
-                runCatching { refreshPartners() }
-                refreshReturns()
+                refreshPartners()
                 pagesChanged()
                 runCatching { newEpisodes.checkInvites() }
+                refreshReturns()
             }
         }
+        networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Watch partners")) { remote.reconnected.collect { lookForInvites() } }
+    }
+
+    /**
+     * Invites (and asks to watch together) that came while this app couldn't hear of them: it was
+     * away, or the live connection was down. One light request; pages reload only for a new invite.
+     */
+    private suspend fun lookForInvites() {
+        if (server.currentAccountKey == null || companionState.value?.features?.contains(dev.nitrate.core.partners.WatchPartners.FEATURE) != true) return
+        val before = partnersState.value?.incoming.orEmpty().map { it.id }.toSet()
+        refreshPartners()
+        if (partnersState.value?.incoming.orEmpty().any { it.id !in before }) {
+            pagesChanged()
+            runCatching { newEpisodes.checkInvites() }
+        }
+        if (asksAvailable()) groupAsks.refresh()
     }
 
     /** Which Group Watch Sessions are going on now: the groups' cards and Coming up say so at once. */
@@ -2519,9 +2543,8 @@ class AppContainer(
         val before = server.serverUrl
         val state = server.reconnect()
         if (state == SessionState.VALID && server.serverUrl != before) {
-            remote.stop()
-            remote.start()
-        }
+            remote.reconnect()
+        } else if (state == SessionState.VALID) remote.hurry()
         return state
     }
 
@@ -2530,8 +2553,7 @@ class AppContainer(
         val before = server.serverUrl
         val state = server.saveServerAddresses(serverUrl, local, vpn, remote)
         if (state == SessionState.VALID && server.serverUrl != before) {
-            this.remote.stop()
-            this.remote.start()
+            this.remote.reconnect()
         }
         return state
     }

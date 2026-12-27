@@ -133,7 +133,12 @@ class DesktopPlatform(
 
     // OkHttp allows 16 requests per server (pages ask for all their rows together).
     override fun serverEngine(): HttpClientEngine = OkHttp.create {
-        config { dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 16 }) }
+        config {
+            dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 16 })
+            // A live connection that died without a word (Wi-Fi to mobile data, the device asleep) is
+            // noticed and made again, rather than believed in while invites go unheard.
+            pingInterval(30, java.util.concurrent.TimeUnit.SECONDS)
+        }
     }
 
     override fun downloadEngine(): HttpClientEngine = OkHttp.create()
