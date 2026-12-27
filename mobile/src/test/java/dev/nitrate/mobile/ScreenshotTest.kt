@@ -3917,9 +3917,9 @@ class ScreenshotTest {
         compose.onNodeWithText("Suggestions").assertExists()
         compose.onNodeWithText("Warning: HEVC 10-bit HDR10 4K stuttered in 3 of 4 plays").assertExists()
         compose.onNodeWithText("Convert above 1080p").performClick()
-        compose.waitForIdle()
-        settle(300)
-        compose.onNodeWithText("Warning: HEVC 10-bit HDR10 4K stuttered in 3 of 4 plays").assertDoesNotExist()
+        settleUntil("the suggestion goes once its fix is saved") {
+            compose.onAllNodesWithText("Warning: HEVC 10-bit HDR10 4K stuttered in 3 of 4 plays").fetchSemanticsNodes().isEmpty()
+        }
     }) { SettingsPageScreen(it, SettingsPage.SOUND) }
 
     /** Receiver brand found from the HDMI name or chosen; the model typed in. */
