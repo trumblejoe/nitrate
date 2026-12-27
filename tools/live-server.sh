@@ -51,13 +51,21 @@ add Shows tvshows "$dir/media/shows"
 add Music music "$dir/media/music"
 echo "Libraries:"; curl -sf "$url/Library/VirtualFolders" -H "$auth" | python3 -c 'import json,sys; [print(" ", f["Name"], f.get("CollectionType"), f.get("Locations")) for f in json.load(sys.stdin)]'
 step -X POST "$url/Library/Refresh" -H "$auth"
-# Scanned: every film, episode and song the library has.
+# Scanned: every film, episode and song the library has. Now and then Jellyfin's first scan leaves one
+# out (seen once: a song and its album) and never looks again by itself, so once it's idle it's asked to.
+idle() { curl -sf "$url/ScheduledTasks" -H "$auth" | python3 -c 'import json,sys; sys.exit(not any(t["Key"]=="RefreshLibrary" and t["State"]=="Idle" for t in json.load(sys.stdin)))'; }
 all=$(find "$dir/media" -name '*.mkv' -o -name '*.mp3' | wc -l)
-for _ in $(seq 1 90); do
+for i in $(seq 1 90); do
   n=$(curl -sf "$url/Items?recursive=true&includeItemTypes=Episode,Movie,Audio&enableTotalRecordCount=true&limit=0" -H "$auth" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("TotalRecordCount",0))' || echo 0)
   [ "$n" -ge "$all" ] && { echo "Scanned: $n items"; exit 0; }
+  if [ $((i % 20)) = 0 ] && idle; then
+    echo "The scan ended with $n of $all items: scanning again"
+    step -X POST "$url/Library/Refresh" -H "$auth"
+  fi
   sleep 2
 done
 echo "Library scan didn't finish: $n of $all items"
 curl -s "$url/Items?recursive=true&fields=Path&enableTotalRecordCount=true" -H "$auth" | python3 -c 'import json,sys; d=json.load(sys.stdin); [print(" ", i.get("Type"), i.get("Name"), i.get("Path")) for i in d.get("Items",[])]'
+echo "Jellyfin's warnings and errors:"
+grep -hE -A6 '\[(WRN|ERR|FTL)\]' "$dir/log/console.log" | tail -80 || true
 exit 1
