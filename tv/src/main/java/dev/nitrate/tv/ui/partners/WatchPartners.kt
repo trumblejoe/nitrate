@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,7 +61,17 @@ import dev.nitrate.core.partners.WatchPartners
 import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
 import dev.nitrate.tv.ui.components.TvTextField
+import dev.nitrate.tv.ui.lists.ChoiceLine
+import dev.nitrate.tv.ui.lists.OptionLine
+import dev.nitrate.tv.ui.lists.PanelDone
+import dev.nitrate.tv.ui.lists.PlainLine
+import dev.nitrate.tv.ui.lists.QuietButton
+import dev.nitrate.tv.ui.lists.SettingLine
+import dev.nitrate.tv.ui.lists.SettingLineWidth
+import dev.nitrate.tv.ui.lists.SettingLines
+import dev.nitrate.tv.ui.lists.StepLine
 import dev.nitrate.tv.ui.lists.TvDialog
+import dev.nitrate.tv.ui.lists.lineEdge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -169,7 +177,6 @@ private fun lockedNow(item: MediaItem): Boolean =
     dev.nitrate.core.partners.PartLock.of(item, dev.nitrate.tv.ui.components.LocalPartnersInfo.current, dev.nitrate.tv.ui.components.LocalGroupStandings.current) != null
 
 /** Invites someone to watch a show together: into one of the user's groups for it, or a new group. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String? = null, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -204,15 +211,13 @@ fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String?
                 Button(onClick = onDismiss, modifier = Modifier.focusRequester(focus).onFocusChanged { resultFocused = it.isFocused }) { Text(stringResource(R.string.watch_partners_done)) }
             }
         } else {
-            if (groups.isNotEmpty()) {
-                Text(stringResource(R.string.watch_partners_invite_to), style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(target == null, { target = null }) { Text(stringResource(R.string.watch_partners_new_group)) }
-                    groups.forEach { g -> FilterChip(target == g.id, { target = g.id }) { Text(stringResource(R.string.watch_partners_with_label, g.label.text())) } }
+            SettingLines {
+                if (groups.isNotEmpty()) {
+                    val newGroup = stringResource(R.string.watch_partners_new_group)
+                    val places = listOf("" to newGroup) + groups.map { it.id to stringResource(R.string.watch_partners_with_label, it.label.text()) }
+                    ChoiceLine(stringResource(R.string.watch_partners_invite_to), places, target.orEmpty(), none = newGroup) { target = it.ifEmpty { null } }
                 }
-            }
-            if (everyone.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                everyone.forEach { u -> FilterChip(chosen == u.id, { chosen = if (chosen == u.id) null else u.id; typed = "" }) { Text(u.name) } }
+                if (everyone.isNotEmpty()) PeopleLine(everyone, listOfNotNull(chosen), several = false) { chosen = if (chosen == it) null else it; typed = "" }
             }
             TvTextField(typed, { typed = it; if (it.isNotBlank()) chosen = null }, stringResource(R.string.watch_partners_user_name), modifier = Modifier.width(620.dp))
             // A new group's schedule is the inviter's choice; accepting agrees to it.
@@ -220,7 +225,7 @@ fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String?
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = ::send, enabled = chosen != null || typed.isNotBlank()) { Text(stringResource(R.string.watch_partners_send)) }
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.watch_partners_cancel)) }
+                QuietButton(onDismiss, Modifier.focusRequester(focus)) { Text(stringResource(R.string.watch_partners_cancel)) }
             }
         }
     }
@@ -242,12 +247,19 @@ fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String?
  */
 @Composable
 fun SchedulePicker(schedule: dev.nitrate.core.partners.GroupSchedule, lockable: Boolean = true, titles: List<dev.nitrate.core.partners.GroupTitle> = emptyList(), started: Set<String> = emptySet(), onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
+    LinesHeading(stringResource(R.string.watch_partners_release_schedule))
     PacePicker(schedule, onChange, titles = titles, started = started)
+    LinesHeading(stringResource(R.string.watch_party_picker_title))
     PartyTimePicker(schedule, onChange)
     TogetherSwitch(schedule, onChange)
     if (lockable) PlayAheadPicker(schedule, onChange)
     Text(schedule.note.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
+
+/** A heading over a group of lines, set apart from the group before it and starting where the lines' words do. */
+@Composable
+internal fun LinesHeading(text: String) =
+    Text(text, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /** Whether the server keeps a schedule's "If someone plays ahead" (Companion feature `schedulelock`; older plugins drop it). */
 @Composable
@@ -255,28 +267,24 @@ fun lockable(container: AppContainer): Boolean =
     container.companion.collectAsState().value?.features?.contains(dev.nitrate.core.partners.GroupSchedule.LOCK_FEATURE) == true
 
 /**
- * "If someone plays ahead": Ask first (the default) or Don't allow, with what the choice means.
+ * "If someone plays ahead": Ask first (the default) or Don't allow, as one line; its choices say what each means.
  * Only while the schedule holds something back (paced, or Together on): binge with Together off has nothing to lock.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlayAheadPicker(schedule: dev.nitrate.core.partners.GroupSchedule, onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit, first: Modifier = Modifier) {
     if (!schedule.active) return
     val g = dev.nitrate.core.partners.GroupSchedule
-    Text(g.PLAY_AHEAD.text(), style = MaterialTheme.typography.titleSmall)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        g.LOCK_CHOICES.forEachIndexed { i, (locked, label) ->
-            FilterChip(schedule.locked == locked, { onChange(schedule.copy(locked = locked)) }, if (i == 0) first else Modifier) { Text(label.text()) }
-        }
-    }
-    Text(schedule.lockNote.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Both answers explained together, each by its name.
+    val note = listOf(false, true).map { schedule.copy(locked = it).lockNote.text() }.joinToString("\n\n")
+    ChoiceLine(g.PLAY_AHEAD.text(), g.LOCK_CHOICES.map { (locked, label) -> locked to label.text() }, schedule.locked, first, note = note) { onChange(schedule.copy(locked = it)) }
 }
 
 /**
  * The release schedule: Binge, Daily, Every few days (2–7), Weekly (any days, every week or every
- * other week) or Monthly (a day of the month); the time new parts open (an hour back or on, and the
+ * other week) or Monthly (a day of the month); the time new parts open (its hour, and the
  * minutes in 15-minute steps), how many each release opens, whether the first part waits for the
- * first release, and with several [titles] Separate or Sequential (in an order set here with ▲ ▼).
+ * first release, and with several [titles] Separate or Sequential (in an order set here with ▲ ▼),
+ * each a quiet line opening its choices beside it.
  * Then the titles followed on their broadcast schedule instead, each from its own year.
  */
 @Composable
@@ -292,7 +300,6 @@ fun PacePicker(
     dev.nitrate.tv.ui.playlist.BroadcastPicker(schedule, titles, started, onChange)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PaceChoices(
     schedule: dev.nitrate.core.partners.GroupSchedule,
@@ -301,86 +308,113 @@ private fun PaceChoices(
     titles: List<dev.nitrate.core.partners.GroupTitle>,
 ) {
     val g = dev.nitrate.core.partners.GroupSchedule
-    val row = Arrangement.spacedBy(8.dp)
-    Text(stringResource(R.string.watch_partners_release_schedule), style = MaterialTheme.typography.titleSmall)
-    FlowRow(horizontalArrangement = row, verticalArrangement = row) {
-        g.CADENCES.forEachIndexed { i, (id, name) -> FilterChip(g.pickerCadence(schedule.cadence) == id, { onChange(schedule.picked(id)) }, if (i == 0) first else Modifier) { Text(name.text()) } }
+    val cadence = g.pickerCadence(schedule.cadence)
+    SettingLines {
+        ChoiceLine(stringResource(R.string.watch_partners_how_often), g.CADENCES.map { (id, name) -> id to name.text() }, cadence, first, note = g.CADENCE_NOTE.text()) { onChange(schedule.picked(it)) }
+        if (!schedule.paced) return@SettingLines
+        when (cadence) {
+            g.EVERY_FEW_DAYS -> {
+                val every = when (schedule.cadence) { g.DAYS2 -> 2; g.DAYS3 -> 3; else -> schedule.everyDays }
+                ChoiceLine(stringResource(R.string.watch_partners_interval), (2..7).map { it to pluralStringResource(R.plurals.watch_partners_every_days, it, it) }, every) { onChange(schedule.copy(cadence = g.EVERY_FEW_DAYS, everyDays = it)) }
+            }
+            g.WEEKLY -> {
+                DaysLine(schedule.days, none = null) { onChange(schedule.toggleDay(it)) }
+                ChoiceLine(stringResource(R.string.watch_partners_repeats), listOf(1 to stringResource(R.string.watch_partners_every_week), 2 to stringResource(R.string.watch_partners_every_other_week)), schedule.everyWeeks) { onChange(schedule.copy(everyWeeks = it)) }
+            }
+            g.MONTHLY -> ChoiceLine(stringResource(R.string.watch_partners_month_day), (1..28).map { it to it.toString() }, schedule.monthDay) { onChange(schedule.copy(monthDay = it)) }
+        }
+        TimeLine(schedule, onChange)
+        ChoiceLine(stringResource(R.string.watch_partners_each_release), g.PER_RELEASE.map { (n, name) -> n to name.text() }, schedule.perRelease) { onChange(schedule.copy(perRelease = it)) }
+        ChoiceLine(stringResource(R.string.watch_partners_first_part), g.FIRST_CHOICES.map { (on, name) -> on to name.text() }, schedule.firstLocked) { onChange(schedule.copy(firstLocked = it)) }
+        if (titles.size > 1) {
+            ChoiceLine(stringResource(R.string.watch_partners_titles), g.ORDER_CHOICES.map { (on, name) -> on to name.text() }, schedule.sequential, note = g.ORDER_NOTE.text()) { onChange(schedule.copy(sequential = it)) }
+            if (schedule.sequential) OrderLine(schedule, titles, onChange)
+        }
     }
-    Text(schedule.paceNote.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (!schedule.paced) return
-    when (g.pickerCadence(schedule.cadence)) {
-        g.EVERY_FEW_DAYS -> {
-            val every = when (schedule.cadence) { g.DAYS2 -> 2; g.DAYS3 -> 3; else -> schedule.everyDays }
-            FlowRow(horizontalArrangement = row, verticalArrangement = row) {
-                (2..7).forEach { n -> FilterChip(every == n, { onChange(schedule.copy(cadence = g.EVERY_FEW_DAYS, everyDays = n)) }) { Text(pluralStringResource(R.plurals.watch_partners_every_days, n, n)) } }
+}
+
+/** Days of the week, any number of them, ticked in a panel that stays open; [none] (when no day is an answer too) clears them. */
+@Composable
+internal fun DaysLine(days: List<Int>, none: (() -> Unit)?, modifier: Modifier = Modifier, onToggle: (Int) -> Unit) {
+    val noneName = stringResource(R.string.watch_party_none)
+    val value = if (days.isEmpty()) noneName else dev.nitrate.core.words.listed(days.sorted().map { dev.nitrate.core.words.Weekday(it, short = true) }).text()
+    SettingLine(stringResource(R.string.watch_partners_days), value, modifier) { close ->
+        val first = remember { FocusRequester() }
+        val at = remember { days.minOrNull() ?: if (none != null) -1 else 0 }
+        if (none != null) OptionLine(noneName, days.isEmpty(), if (at == -1) Modifier.focusRequester(first) else Modifier) { none(); close() }
+        dev.nitrate.core.partners.GroupSchedule.DAYS.forEachIndexed { i, d ->
+            OptionLine(Words("", listOf(d)).text(), i in days, if (i == at) Modifier.focusRequester(first) else Modifier) { onToggle(i) }
+        }
+        PanelDone(onClose = close)
+        TakeFocus(first)
+    }
+}
+
+/** The time new parts open: the hour, then the minutes in quarters, each stepped with ◀ ▶. */
+@Composable
+private fun TimeLine(schedule: dev.nitrate.core.partners.GroupSchedule, onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
+    val minutes = dev.nitrate.core.partners.GroupSchedule.MINUTES
+    SettingLine(stringResource(R.string.watch_partners_time), schedule.clock.text()) { close ->
+        val first = remember { FocusRequester() }
+        StepLine(
+            stringResource(R.string.watch_partners_hour), schedule.clock.text(),
+            stringResource(R.string.watch_partners_hour_earlier, schedule.clock.text()), stringResource(R.string.watch_partners_hour_later, schedule.clock.text()), Modifier.focusRequester(first),
+        ) { onChange(schedule.hourStep(it)) }
+        StepLine(
+            stringResource(R.string.watch_partners_minutes), ":" + schedule.minute.toString().padStart(2, '0'),
+            stringResource(R.string.watch_partners_minutes_earlier), stringResource(R.string.watch_partners_minutes_later),
+        ) { onChange(schedule.copy(minute = minutes[(minutes.indexOf(schedule.minute).coerceAtLeast(0) + it).mod(minutes.size)])) }
+        PanelDone(onClose = close)
+        TakeFocus(first)
+    }
+}
+
+/** The order the titles go in, one after another: each moved up or down in its panel. */
+@Composable
+private fun OrderLine(schedule: dev.nitrate.core.partners.GroupSchedule, titles: List<dev.nitrate.core.partners.GroupTitle>, onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
+    val ordered = schedule.ordered(titles)
+    SettingLine(stringResource(R.string.watch_partners_order), ordered.joinToString(", ") { it.name }) { close ->
+        val done = remember { FocusRequester() }
+        ordered.forEachIndexed { i, t ->
+            Row(Modifier.padding(start = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${i + 1}. ${t.name}", Modifier.weight(1f), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                val moveUp = stringResource(R.string.watch_partners_move_up, t.name)
+                val moveDown = stringResource(R.string.watch_partners_move_down, t.name)
+                // Buttons that can't move it further still take focus (so ◀▶ along the line never jumps away), and do nothing.
+                QuietButton({ if (i > 0) onChange(schedule.moved(titles, t.id, -1)) }, Modifier.semantics { contentDescription = moveUp }) { Text("▲") }
+                QuietButton({ if (i < ordered.lastIndex) onChange(schedule.moved(titles, t.id, 1)) }, Modifier.semantics { contentDescription = moveDown }) { Text("▼") }
             }
         }
-        g.WEEKLY -> {
-            FlowRow(horizontalArrangement = row, verticalArrangement = row) {
-                g.DAYS.forEachIndexed { i, d -> FilterChip(i in schedule.days, { onChange(schedule.toggleDay(i)) }) { Text(Words("", listOf(d.copy(short = true))).text()) } }
-            }
-            FlowRow(horizontalArrangement = row, verticalArrangement = row) {
-                listOf(1 to stringResource(R.string.watch_partners_every_week), 2 to stringResource(R.string.watch_partners_every_other_week)).forEach { (n, name) -> FilterChip(schedule.everyWeeks == n, { onChange(schedule.copy(everyWeeks = n)) }) { Text(name) } }
-            }
-        }
-        g.MONTHLY -> Row(horizontalArrangement = row, verticalAlignment = Alignment.CenterVertically) {
-            val dayEarlier = stringResource(R.string.watch_partners_day_earlier)
-            val dayLater = stringResource(R.string.watch_partners_day_later)
-            OutlinedButton(onClick = { onChange(schedule.copy(monthDay = (schedule.monthDay - 2).mod(28) + 1)) }, modifier = Modifier.semantics { contentDescription = dayEarlier }) { Text("−") }
-            OutlinedButton(onClick = { onChange(schedule.copy(monthDay = schedule.monthDay % 28 + 1)) }, modifier = Modifier.semantics { contentDescription = dayLater }) { Text("+") }
-            Text(g.monthDayLine(schedule.monthDay).text(), style = MaterialTheme.typography.titleMedium)
-        }
+        PanelDone(Modifier.focusRequester(done), close)
+        TakeFocus(done)
     }
-    // The time: an hour back or on, then the minutes.
-    Row(horizontalArrangement = row, verticalAlignment = Alignment.CenterVertically) {
-        val hourEarlier = stringResource(R.string.watch_partners_hour_earlier, schedule.clock.text())
-        val hourLater = stringResource(R.string.watch_partners_hour_later, schedule.clock.text())
-        Text(stringResource(R.string.watch_partners_at))
-        OutlinedButton(onClick = { onChange(schedule.hourStep(-1)) }, modifier = Modifier.semantics { contentDescription = hourEarlier }) { Text("−") }
-        Text(schedule.clock.text(), style = MaterialTheme.typography.titleMedium)
-        OutlinedButton(onClick = { onChange(schedule.hourStep(1)) }, modifier = Modifier.semantics { contentDescription = hourLater }) { Text("+") }
-        g.MINUTES.forEach { m -> FilterChip(schedule.minute == m, { onChange(schedule.copy(minute = m)) }) { Text(":" + m.toString().padStart(2, '0')) } }
-    }
-    Text(stringResource(R.string.watch_partners_each_release), style = MaterialTheme.typography.titleSmall)
-    FlowRow(horizontalArrangement = row, verticalArrangement = row) {
-        g.PER_RELEASE.forEach { (n, name) -> FilterChip(schedule.perRelease == n, { onChange(schedule.copy(perRelease = n)) }) { Text(name.text()) } }
-    }
-    Text(stringResource(R.string.watch_partners_first_part), style = MaterialTheme.typography.titleSmall)
-    FlowRow(horizontalArrangement = row, verticalArrangement = row) {
-        g.FIRST_CHOICES.forEach { (on, name) -> FilterChip(schedule.firstLocked == on, { onChange(schedule.copy(firstLocked = on)) }) { Text(name.text()) } }
-    }
-    if (titles.size > 1) {
-        Text(stringResource(R.string.watch_partners_titles), style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = row, verticalArrangement = row) {
-            g.ORDER_CHOICES.forEach { (on, name) -> FilterChip(schedule.sequential == on, { onChange(schedule.copy(sequential = on)) }) { Text(name.text()) } }
+}
+
+/** People listed, ticked in a panel; with [several] it stays open for more, else the one chosen closes it. */
+@Composable
+private fun PeopleLine(people: List<dev.nitrate.core.writing.UserRef>, picked: List<String>, several: Boolean, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
+    val names = people.filter { it.id in picked }.map { it.name }
+    SettingLine(stringResource(R.string.watch_partners_people), if (names.isEmpty()) stringResource(R.string.watch_party_none) else WatchPartners.names(names).text(), modifier) { close ->
+        val first = remember { FocusRequester() }
+        val at = remember { people.indexOfFirst { it.id in picked }.coerceAtLeast(0) }
+        people.forEachIndexed { i, u ->
+            OptionLine(u.name, u.id in picked, if (i == at) Modifier.focusRequester(first) else Modifier) { onPick(u.id); if (!several) close() }
         }
-        if (schedule.sequential) {
-            val ordered = schedule.ordered(titles)
-            ordered.forEachIndexed { i, t ->
-                Row(horizontalArrangement = row, verticalAlignment = Alignment.CenterVertically) {
-                    Text("${i + 1}. ${t.name}", Modifier.width(420.dp))
-                    val moveUp = stringResource(R.string.watch_partners_move_up, t.name)
-                    val moveDown = stringResource(R.string.watch_partners_move_down, t.name)
-                    // Buttons that can't move it further still take focus (so ◀▶ along the line never jumps away), and do nothing.
-                    OutlinedButton(onClick = { if (i > 0) onChange(schedule.moved(titles, t.id, -1)) }, modifier = Modifier.semantics { contentDescription = moveUp }) { Text("▲") }
-                    OutlinedButton(onClick = { if (i < ordered.lastIndex) onChange(schedule.moved(titles, t.id, 1)) }, modifier = Modifier.semantics { contentDescription = moveDown }) { Text("▼") }
-                }
-            }
-        }
-        Text(g.ORDER_NOTE.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (several) PanelDone(onClose = close)
+        TakeFocus(first)
     }
 }
 
 /** The Keep pace switch: the whole line toggles it, and says what it does. */
 @Composable
 fun TogetherSwitch(schedule: dev.nitrate.core.partners.GroupSchedule, onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit, modifier: Modifier = Modifier) {
-    androidx.tv.material3.ListItem(
+    androidx.tv.material3.DenseListItem(
         selected = false,
         onClick = { onChange(schedule.copy(together = !schedule.together)) },
         headlineContent = { Text(if (schedule.together) stringResource(R.string.watch_partners_together_on) else stringResource(R.string.watch_partners_together_off)) },
-        supportingContent = { Text(schedule.togetherNote.text()) },
+        supportingContent = { Text(schedule.togetherNote.text(), style = MaterialTheme.typography.bodyMedium) },
         trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = schedule.together, onCheckedChange = null) },
-        modifier = modifier.width(760.dp),
+        modifier = modifier.lineEdge().width(SettingLineWidth),
     )
 }
 
@@ -410,7 +444,7 @@ fun ScheduleChangeDialog(container: AppContainer, group: dev.nitrate.core.partne
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = { scope.launch { error = container.proposeSchedule(group.id, schedule); if (error == null) { if (container.askedGroup(group.id)) asked = true else onDismiss() } } }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.watch_partners_ask_group)) }
-            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.watch_partners_cancel)) }
+            QuietButton(onDismiss) { Text(stringResource(R.string.watch_partners_cancel)) }
         }
     }
     TakeFocus(focus)
@@ -445,8 +479,6 @@ fun InviteDetails(summary: dev.nitrate.core.partners.InviteSummary, note: Words?
     }
 }
 
-/** Settings → Watch partners: privacy, requests, partners and their shows. */
-@OptIn(ExperimentalLayoutApi::class)
 /**
  * Invites and privacy (Settings → Your watching, and the Watch groups page): whether others can find
  * the user, invitations waiting for an answer, and the user's own invitations still waiting. Each
@@ -604,8 +636,8 @@ fun InviteAnswerDialog(container: AppContainer, r: dev.nitrate.core.partners.Inc
         // Accept first (focused), Not now, and Decline last in the error colour (it can't be undone).
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = { answer(dev.nitrate.core.partners.TogetherChoice.Accept(r)) }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.watch_partners_accept)) }
-            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.watch_partners_not_now)) }
-            OutlinedButton(onClick = { answer(dev.nitrate.core.partners.TogetherChoice.Decline(r)) }) { Text(stringResource(R.string.watch_partners_decline), color = MaterialTheme.colorScheme.error) }
+            QuietButton(onDismiss) { Text(stringResource(R.string.watch_partners_not_now)) }
+            QuietButton({ answer(dev.nitrate.core.partners.TogetherChoice.Decline(r)) }) { Text(stringResource(R.string.watch_partners_decline), color = MaterialTheme.colorScheme.error) }
         }
     }
     TakeFocus(focus)
@@ -739,7 +771,6 @@ fun groupLine(g: dev.nitrate.core.partners.WatchGroup, withNames: Boolean = true
  * picker. A poster toggles its title; what's picked shows above. Nothing loads until opened. Easy
  * mode: no order, letters or hints.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TitlePicker(container: AppContainer, isPicked: (String) -> Boolean, picked: List<String>, onToggle: (MediaItem) -> Unit, field: Modifier = Modifier) {
     val prefs = LocalDisplayPrefs.current
@@ -790,22 +821,21 @@ fun TitlePicker(container: AppContainer, isPicked: (String) -> Boolean, picked: 
         if (found.isEmpty()) Text(stringResource(R.string.watch_partners_nothing_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
         PosterPicks(container, spoilerSafe(found), 7, isPicked, onToggle)
     } else {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            places.forEach { p ->
-                FilterChip(place?.id == p.id, { if (place?.id != p.id) { place = p; letter = null } }) { Text(p.name.text()) }
-            }
-            OutlinedButton(onClick = { recentOpen = true }, modifier = Modifier.focusRequester(recentButton).onFocusChanged { recentButtonFocused = it.isFocused }) { Text(stringResource(R.string.watch_partners_recently_watched)) }
+        // What the posters show, on one line: the library, its order, and what was watched lately in a panel of its own.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (places.isNotEmpty()) ChoiceLine(
+                stringResource(R.string.watch_partners_library), places.map { it.id to it.name.text() }, place?.id, width = 300.dp, below = true, none = stringResource(R.string.watch_party_none),
+            ) { id -> if (place?.id != id) { place = places.first { it.id == id }; letter = null } }
+            if (place != null && !easy) ChoiceLine(
+                stringResource(R.string.watch_partners_order), dev.nitrate.core.partners.TitleBrowse.Order.entries.map { it to it.label.text() }, order, width = 250.dp, below = true,
+            ) { if (order != it) { order = it; letter = null } }
+            PlainLine(stringResource(R.string.watch_partners_recently_watched), null, { recentOpen = true }, Modifier.focusRequester(recentButton).onFocusChanged { recentButtonFocused = it.isFocused }, width = 230.dp)
         }
         val open = place
         if (open == null) {
             if (!easy) Text(stringResource(R.string.watch_partners_choose_library), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             if (!easy) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    dev.nitrate.core.partners.TitleBrowse.Order.entries.forEach { o ->
-                        FilterChip(order == o, { if (order != o) { order = o; letter = null } }) { Text(o.label.text()) }
-                    }
-                }
                 if (order == dev.nitrate.core.partners.TitleBrowse.Order.NAME) LetterJump(letter ?: "#") { letter = it }
             }
             PosterPicks(container, spoilerSafe(pages.items), 7, isPicked, onToggle, onLastRow = ::more)
@@ -983,7 +1013,6 @@ private fun RecentlyWatchedPanel(container: AppContainer, isPicked: (String) -> 
  * or off; then the invite is sent. A side panel: focus on each page's first choice, Back steps
  * back a page (from the first, closes). Easy mode: the same steps, without the explanations.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GroupSetupDialog(container: AppContainer, start: dev.nitrate.core.partners.GroupSetup = dev.nitrate.core.partners.GroupSetup(), onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -1041,9 +1070,7 @@ fun GroupSetupDialog(container: AppContainer, start: dev.nitrate.core.partners.G
                 dev.nitrate.core.partners.GroupSetup.Step.WHO -> {
                     // People known from other groups, then everyone listed (never private accounts).
                     val everyone = (info?.groups.orEmpty().flatMap { it.others } + people).distinctBy { it.id }
-                    if (everyone.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        everyone.forEachIndexed { i, u -> FilterChip(setup.picked(u.id), { setup = setup.pick(u.id) }, if (i == 0) Modifier.focusRequester(first) else Modifier) { Text(u.name) } }
-                    }
+                    if (everyone.isNotEmpty()) PeopleLine(everyone, setup.people, setup.several, Modifier.focusRequester(first)) { setup = setup.pick(it) }
                     TvTextField(setup.typed, { setup = setup.type(it) }, if (setup.several) stringResource(R.string.watch_partners_user_names) else stringResource(R.string.watch_partners_user_name), modifier = (if (everyone.isEmpty()) Modifier.focusRequester(first) else Modifier).width(620.dp))
                 }
                 dev.nitrate.core.partners.GroupSetup.Step.PACE -> {
@@ -1060,10 +1087,10 @@ fun GroupSetupDialog(container: AppContainer, start: dev.nitrate.core.partners.G
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Kept focusable while sending (a disabled button lets focus fall out of the dialog); a second press does nothing.
                 Button(onClick = { if (!sending) go() }, enabled = setup.canGoOn) { Text(if (setup.last) (if (sending) stringResource(R.string.watch_partners_sending) else stringResource(R.string.watch_partners_send_invitation)) else stringResource(R.string.watch_partners_next)) }
-                OutlinedButton(onClick = back) { Text(if (setup.back() == null) stringResource(R.string.watch_partners_cancel) else stringResource(R.string.watch_partners_back)) }
+                QuietButton({ back() }) { Text(if (setup.back() == null) stringResource(R.string.watch_partners_cancel) else stringResource(R.string.watch_partners_back)) }
             }
         }
     }
@@ -1095,7 +1122,7 @@ fun AddTitlesDialog(container: AppContainer, group: dev.nitrate.core.partners.Wa
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = { scope.launch { val e = container.addGroupTitles(group.id, picked); if (e != null) error = e else onDismiss() } }, enabled = picked.isNotEmpty()) { Text(stringResource(R.string.watch_partners_add)) }
-            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.watch_partners_cancel)) }
+            QuietButton(onDismiss) { Text(stringResource(R.string.watch_partners_cancel)) }
         }
     }
     TakeFocus(focus)

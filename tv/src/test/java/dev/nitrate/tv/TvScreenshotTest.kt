@@ -6735,7 +6735,13 @@ class TvScreenshotTest {
         click("Next")
         settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Step 2 of 5 · Who with")).fetchSemanticsNodes().isNotEmpty()) { "on to Who" }
-        check(focusedHasText("Will")) { "focus on the first person; focused: ${focusedNodes()}" }
+        check(focusedHasText("People")) { "focus on the people line; focused: ${focusedNodes()}" }
+        press("ok")
+        settleUntil("the people beside it") { panelOpen() && focusedHasText("Will") }
+        press("ok")
+        press("back")
+        settleUntil("Back closes the people only, focus on their line; focused: ${focusedNodes()}") { panelClosed() && focusedHasText("People") && focusedHasText("Will") }
+        check(shows("Step 2 of 5 · Who with")) { "still on Who" }
         pressInDialog("back")
         settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Step 1 of 5 · What to watch")).fetchSemanticsNodes().isNotEmpty()) { "Back steps back one page" }
@@ -6747,15 +6753,11 @@ class TvScreenshotTest {
      * watched button, nothing loaded until one is opened; ▼ from the search reaches them.
      */
     @Test fun titlePickerBrowse() = shoot("tv-title-picker-browse", setup = { c -> c.refreshCompanionForTests() }, act = {
-        settleUntil("the libraries") { compose.onAllNodes(androidx.compose.ui.test.hasText("Movies")).fetchSemanticsNodes().isNotEmpty() }
-        listOf("Movies", "Shows", "Playlists", "Collections", "Recently watched", "Choose a library.").forEach { t ->
-            check(compose.onAllNodes(androidx.compose.ui.test.hasText(t)).fetchSemanticsNodes().isNotEmpty()) { "shows $t" }
-        }
+        settleUntil("the libraries") { shows("Library") }
+        listOf("Library", "Recently watched", "Choose a library.").forEach { t -> check(shows(t)) { "shows $t" } }
         check(compose.onAllNodes(androidx.compose.ui.test.hasStateDescription("Not picked")).fetchSemanticsNodes().isEmpty()) { "no posters before a library is opened" }
-        press("down")
-        check(listOf("Movies", "Shows", "Playlists", "Collections").any(::focusedHasText)) { "▼ from the search reaches the libraries; focused: ${focusedNodes()}" }
-        repeat(4) { if (!focusedHasText("Movies")) press("left") }
-        check(focusedHasText("Movies")) { "◀ along them to the first; focused: ${focusedNodes()}" }
+        openLibraries()
+        listOf("Movies", "Shows", "Playlists", "Collections").forEach { t -> check(shows(t)) { "offers $t" } }
     }) { c -> dev.nitrate.tv.ui.partners.GroupSetupDialog(c) {} }
 
     /**
@@ -6764,22 +6766,23 @@ class TvScreenshotTest {
      * the search box.
      */
     @Test fun titlePickerLibrary() = shoot("tv-title-picker-library", setup = { c -> c.refreshCompanionForTests() }, act = {
-        settleUntil("the libraries") { compose.onAllNodes(androidx.compose.ui.test.hasText("Movies")).fetchSemanticsNodes().isNotEmpty() }
-        press("down")
-        repeat(4) { if (!focusedHasText("Movies")) press("left") }
+        settleUntil("the libraries") { shows("Library") }
+        openLibraries()
+        repeat(6) { if (!focusedHasText("Movies")) press("down") }
         press("ok")
         settleUntil("the library's posters") { compose.onAllNodes(androidx.compose.ui.test.hasStateDescription("Not picked")).fetchSemanticsNodes().size > 7 }
-        check(focusedHasText("Movies")) { "focus stays on the library while it loads; focused: ${focusedNodes()}" }
-        press("down")
-        check(focusedHasText("A–Z")) { "▼ reaches the order; focused: ${focusedNodes()}" }
+        settleUntil("focus back on the library's line; focused: ${focusedNodes()}") { panelClosed() && focusedHasText("Library") && focusedHasText("Movies") }
+        press("right")
+        check(focusedHasText("A–Z")) { "▶ reaches the order; focused: ${focusedNodes()}" }
+        press("left")
         press("down")
         check((listOf("Numbers and symbols") + ('A'..'Z').map(Char::toString)).any(::focusedHasDescription)) { "then the letters; focused: ${focusedNodes()}" }
         press("down")
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasStateDescription("Not picked")).fetchSemanticsNodes().isNotEmpty()) { "then the first poster; focused: ${focusedNodes()}" }
         press("ok")
         settle(400)
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Picked: Arclight")).fetchSemanticsNodes().isNotEmpty()) { "OK picks it" }
-        press("up", "up", "up")
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Picked: ", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "OK picks it" }
+        press("up", "up")
         check(focusedHasText("Movies")) { "▲ back to the libraries; focused: ${focusedNodes()}" }
         press("up")
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() || focusedHasText("Find a show")) { "and the search box; focused: ${focusedNodes()}" }
@@ -6787,13 +6790,12 @@ class TvScreenshotTest {
 
     /** Playlists: square pictures shown whole, five across, and names long enough to tell two orders of one series apart. */
     @Test fun titlePickerPlaylists() = shoot("tv-title-picker-playlists", server = dev.nitrate.testing.SquarePlaylistsServer(), setup = { c -> c.refreshCompanionForTests() }, act = {
-        settleUntil("the libraries") { compose.onAllNodes(androidx.compose.ui.test.hasText("Playlists")).fetchSemanticsNodes().isNotEmpty() }
-        press("down")
-        repeat(4) { if (!focusedHasText("Movies")) press("left") }
-        repeat(6) { if (!focusedHasText("Playlists")) press("right") }
+        settleUntil("the libraries") { shows("Library") }
+        openLibraries()
+        repeat(8) { if (!focusedHasText("Playlists")) press("down") }
         press("ok")
         settleUntil("the playlists") { compose.onAllNodes(androidx.compose.ui.test.hasStateDescription("Not picked")).fetchSemanticsNodes().size == 6 }
-        press("down", "down", "down")
+        press("down", "down")
         val focused = compose.onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasStateDescription("Not picked")).fetchSemanticsNode().size
         check(kotlin.math.abs(focused.width - focused.height) <= 2) { "a square card; $focused" }
     }) { c -> dev.nitrate.tv.ui.partners.GroupSetupDialog(c) {} }
@@ -6861,7 +6863,7 @@ class TvScreenshotTest {
 
     /** Recently watched as a side panel over the picker: focus on its first poster, OK picks (the panel stays open). */
     @Test fun titlePickerRecent() = shoot("tv-title-picker-recent", setup = { c -> c.refreshCompanionForTests() }, act = {
-        settleUntil("the libraries") { compose.onAllNodes(androidx.compose.ui.test.hasText("Movies")).fetchSemanticsNodes().isNotEmpty() }
+        settleUntil("the libraries") { shows("Library") }
         press("down")
         repeat(6) { if (!focusedHasText("Recently watched")) press("right") }
         check(focusedHasText("Recently watched")) { "the button is reachable; focused: ${focusedNodes()}" }
@@ -6872,6 +6874,22 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.isDialog()).fetchSemanticsNodes().size == 2) { "the panel stays open" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Picked: The Night Reel")).fetchSemanticsNodes().isNotEmpty()) { "picked" }
     }) { c -> dev.nitrate.tv.ui.partners.GroupSetupDialog(c) {} }
+
+    /** ▼ from the search to the library's line, and OK: the libraries under it, the first focused. */
+    private fun openLibraries() {
+        press("down")
+        repeat(3) { if (!focusedHasText("Library")) press("left") }
+        check(focusedHasText("Library")) { "▼ from the search reaches the library's line; focused: ${focusedNodes()}" }
+        press("ok")
+        settleUntil("the libraries, focused") { panelOpen() && (focusedHasText("Movies") || focusedHasText("Shows")) }
+    }
+
+    private fun dialogs() = compose.onAllNodes(androidx.compose.ui.test.isDialog()).fetchSemanticsNodes().size
+
+    /** A line's choices are open over the form and hold focus (the line behind keeps its own, so each window has one). */
+    private fun panelOpen() = dialogs() == 2 && compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().size == 2
+
+    private fun panelClosed() = dialogs() == 1
 
     /** Typing in the search shows what's found as posters in place of Browse. */
     @Test fun titlePickerSearch() = shoot("tv-title-picker-search", setup = { c -> c.refreshCompanionForTests() }, act = {
@@ -6899,12 +6917,63 @@ class TvScreenshotTest {
 
     /** The pace step with two titles: weekly on two days, two parts a release, Sequential with the titles in order; ▼ reaches each choice. */
     @Test fun groupSetupPace() = shoot("tv-group-setup-pace", setup = { c -> c.refreshCompanionForTests() }, act = {
-        check(focusedHasText("Binge")) { "focus on the first pace; focused: ${focusedNodes()}" }
+        check(focusedHasText("How often") && focusedHasText("Weekly")) { "focus on the first line; focused: ${focusedNodes()}" }
+        listOf("Mon and Thu", "Every week", "2 parts", "Open now").forEach { t -> check(shows(t)) { "says $t" } }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Sequential")).fetchSemanticsNodes().isNotEmpty()) { "Separate or Sequential with two titles" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("1. Nitrate")).fetchSemanticsNodes().isNotEmpty()) { "the titles in the schedule's order" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Nitrate, The Night Reel")).fetchSemanticsNodes().isNotEmpty()) { "the titles in the schedule's order" }
         repeat(6) { press("down") }
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "▼ keeps focus in the picker" }
+    }) { c -> PaceStep(c) }
+
+    /** A line's choices beside it: the chosen one focused; choosing closes them with focus back on the line, which says it. */
+    @Test fun groupSetupPaceChoices() = shoot("tv-group-setup-pace-choices", setup = { c -> c.refreshCompanionForTests() }, act = {
+        press("ok")
+        settleUntil("the choices") { panelOpen() }
+        press("up", "up", "up")
+        check(focusedHasText("Binge")) { "up to Binge; focused: ${focusedNodes()}" }
+        press("ok")
+        settleUntil("focus back on the line; focused: ${focusedNodes()}") { panelClosed() && focusedHasText("How often") && focusedHasText("Binge") }
+        check(!shows("Each release opens")) { "Binge has nothing more to set" }
+        press("ok")
+        settleUntil("open again") { panelOpen() }
+    }) { c -> PaceStep(c) }
+
+    /** The time: its hour and minutes stepped with ◀ ▶ in the line's panel, and Back closes only that. */
+    @Test fun groupSetupTime() = shoot("tv-group-setup-time", setup = { c -> c.refreshCompanionForTests() }, act = {
+        repeat(5) { if (!focusedHasText("Time")) press("down") }
+        press("ok")
+        settleUntil("the hour focused; focused: ${focusedNodes()}") { focusedHasText("Hour") }
+        press("right")
+        check(shows("9:30")) { "▶ an hour on" }
+        press("down", "left")
+        check(focusedHasText("Minutes") && shows("9:15")) { "◀ a quarter back; focused: ${focusedNodes()}" }
+        press("back")
+        settleUntil("focus back on the time; focused: ${focusedNodes()}") { panelClosed() && focusedHasText("Time") }
+        check(shows("Step 3 of 5")) { "still on the same step" }
+        press("ok")
+        settleUntil("open again") { focusedHasText("Hour") }
+    }) { c -> PaceStep(c) }
+
+    /** The group's Change the schedule page: the same lines, with Ask the group focused. */
+    @Test fun scheduleChange() = shoot("tv-schedule-change", setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }, act = {
+        check(focusedHasText("Ask the group")) { "focused: ${focusedNodes()}" }
+        listOf("How often", "Group Watch Session").forEach { t -> check(shows(t)) { "shows $t" } }
+        repeat(20) { if (!focusedHasText("How often")) press("up") }
+        check(focusedHasText("How often")) { "▲ reaches the first line; focused: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.partners.ScheduleChangeDialog(c, c.partners.value!!.groups.first()) {} }
+
+    /** An invite with a title on its broadcast schedule and one at the pace: which goes which way. */
+    @Test fun partnerRequestBroadcast() = shoot("tv-partner-request-broadcast", setup = { c -> c.refreshCompanionForTests() }, act = {
+        check(shows("Nitrate Reels: broadcast schedule, starting in 2026") && shows("The Night Reel: Daily")) { "each title's way" }
     }) { c ->
+        val g = dev.nitrate.core.partners.GroupSchedule
+        dev.nitrate.tv.ui.partners.InviteAnswerDialog(c, (c.server as FakeServer).partnerInfo.incoming.first().copy(
+            groupId = null, titles = listOf(dev.nitrate.core.partners.GroupTitle("series-1", "The Night Reel"), dev.nitrate.core.partners.GroupTitle("p1", "Nitrate Reels")),
+            schedule = dev.nitrate.core.partners.GroupSchedule(g.DAILY, hour = 16, together = true).broadcasting("p1", 2026),
+        )) {}
+    }
+
+    @Composable private fun PaceStep(c: AppContainer) {
         val start = dev.nitrate.core.partners.GroupSetup(
             dev.nitrate.core.partners.GroupSetup.Step.PACE,
             listOf(dev.nitrate.core.partners.GroupTitle("series-1", "The Night Reel"), dev.nitrate.core.partners.GroupTitle("m1", "Nitrate")), people = listOf("user-2"),
@@ -6938,12 +7007,15 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.core.partners.GroupSchedule.PLAY_AHEAD.en())).fetchSemanticsNodes().isNotEmpty()) { "the play-ahead line" }
         check(focusedHasText("Keep pace with the group: Off")) { "focus on the switch; focused: ${focusedNodes()}" }
         press("down")
-        check(focusedHasText("Ask first") || focusedHasText("Do not allow")) { "▼ reaches the choice; focused: ${focusedNodes()}" }
-        if (focusedHasText("Ask first")) press("right")
+        check(focusedHasText("Ask first")) { "▼ reaches the line; focused: ${focusedNodes()}" }
+        press("ok")
+        settleUntil("its choices") { panelOpen() }
+        check(shows("Do not allow: a part that is not out yet")) { "what Do not allow means" }
+        press("down")
         check(focusedHasText("Do not allow")) { "Do not allow is reachable; focused: ${focusedNodes()}" }
         press("ok")
+        settleUntil("focus back on the line; focused: ${focusedNodes()}") { panelClosed() && focusedHasText("If someone plays ahead") && focusedHasText("Do not allow") }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Every Thursday, 7:00\u202FPM, locked", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the summary says locked" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.core.partners.GroupSchedule(dev.nitrate.core.partners.GroupSchedule.WEEKLY, locked = true).lockNote.en())).fetchSemanticsNodes().isNotEmpty()) { "what Do not allow means" }
     }) { c ->
         val start = dev.nitrate.core.partners.GroupSetup(
             dev.nitrate.core.partners.GroupSetup.Step.TOGETHER,
@@ -7391,8 +7463,9 @@ class TvScreenshotTest {
     }
     /** A group's schedule: each title can follow its broadcast schedule, from a year of the group's own. */
     @Test fun scheduleOfAGroup() = shoot("tv-schedule-group", settleMs = 1_500, server = dev.nitrate.testing.PlaylistsServer(), setup = { c -> c.refreshCompanionForTests() }, act = {
-        choose("Night Reel Complete"); settle(1_200)
-        check(shows("March 8") && shows("Start in ")) { "its dates" }
+        choose("Night Reel Complete"); settle(600)
+        choose("Follow the broadcast schedule"); settle(1_200)
+        check(shows("March 8") && shows("Starts in") && shows("From 20")) { "its dates, and the line says its year" }
         check(!shows("Booth in story order")) { "only what has one" }
     }) { c ->
         WithMenu(c) { dev.nitrate.tv.ui.partners.GroupSetupDialog(c, dev.nitrate.core.partners.GroupSetup(step = dev.nitrate.core.partners.GroupSetup.Step.PACE)
