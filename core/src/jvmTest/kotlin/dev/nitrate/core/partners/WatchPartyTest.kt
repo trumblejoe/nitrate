@@ -26,11 +26,11 @@ class WatchPartyTest {
         assertEquals("Mondays and Thursdays at 8:30 PM", PartyTime(listOf(4, 1), 20, 30).label?.english())
         assertEquals("Every day at 7:00 PM", PartyTime((0..6).toList(), 19).label?.english())
         val s = GroupSchedule(GroupSchedule.WEEKLY, day = 4, hour = 19, party = PartyTime(listOf(5), 21))
-        assertEquals("Every Thursday, 7:00 PM, Group Watch Session Fridays at 9:00 PM", s.label?.english())
-        assertEquals("Group Watch Session Fridays at 9:00 PM", s.partyLabel?.english())
+        assertEquals("Every Thursday, 7:00 PM, Live Group Session Fridays at 9:00 PM", s.label?.english())
+        assertEquals("Live Group Session Fridays at 9:00 PM", s.partyLabel?.english())
         assertTrue(GroupSchedule(party = PartyTime(listOf(5))).kept)
         assertFalse(GroupSchedule(party = PartyTime(listOf(5))).active)
-        assertTrue(GroupSchedule(party = PartyTime(listOf(5))).terms.english().contains("Group Watch Session Fridays at 8:00 PM"))
+        assertTrue(GroupSchedule(party = PartyTime(listOf(5))).terms.english().contains("Live Group Session Fridays at 8:00 PM"))
         assertEquals("", GroupSchedule().terms?.english())
     }
 
@@ -62,7 +62,7 @@ class WatchPartyTest {
         assertFalse(party.joinable(ms("2026-11-19T18:00:00Z")))
         assertEquals("Watch live · Tonight 8:15 PM · S1:E4", party.copy(partLabel = "S1:E4").line(ms("2026-11-19T18:00:00Z"))?.english())
         assertEquals("Watch live · Thursday 8:15 PM", party.line(ms("2026-11-16T18:00:00Z"))?.english())
-        assertEquals("Tonight's Group Watch Session is off", party.copy(skipped = true).line(ms("2026-11-19T18:00:00Z"))?.english())
+        assertEquals("Tonight's Live Group Session is off", party.copy(skipped = true).line(ms("2026-11-19T18:00:00Z"))?.english())
     }
 
     @Test
@@ -114,7 +114,7 @@ class WatchPartyTest {
         assertEquals(listOf("Join", "+15 min", "Cannot make it", "Yes", "No"), withAsk.choices.map { it.label }?.english())
 
         val without = PartyPrompt.of(news(PartyNews.WITHOUT, p.copy(cantMake = listOf("Suzy"))))!!
-        assertEquals("Suzy cannot make it tonight. Start the Group Watch Session without them? Suzy will fall behind.", without.text?.english())
+        assertEquals("Suzy cannot make it tonight. Start the Live Group Session without them? Suzy will fall behind.", without.text?.english())
         assertEquals(listOf(PartyChoice.Join, PartyChoice.NotTonight), without.choices)
         assertNull(PartyPrompt.of(news(PartyNews.WITHOUT, p.copy(cantMake = listOf("Suzy"), iCantMake = true))))
         assertNull(PartyPrompt.of(news(PartyNews.CHANGED, p)))
@@ -157,7 +157,7 @@ class WatchPartyTest {
         assertEquals(listOf(5), each.of("dune")!!.days)
         assertNull(each.of("other"))
         val s = GroupSchedule(party = each)
-        assertEquals("Group Watch Sessions: Bear (Thursdays at 8:00 PM) and Dune (Fridays at 8:00 PM)", s.partyLabel!!.english())
+        assertEquals("Live Group Sessions: Bear (Thursdays at 8:00 PM) and Dune (Fridays at 8:00 PM)", s.partyLabel!!.english())
         // A title without days has none; with none left there is no session at all.
         val without = each.with(bear, PartyTime(emptyList()))
         assertEquals("Dune (Fridays at 8:00 PM)", without.label.english())
@@ -215,6 +215,6 @@ class WatchPartyTest {
         assertTrue(s.continues)
         assertEquals(SessionChoosing(60_000, listOf(SessionOption("g~dune", "dune", "Dune", "d1", "Part One"))), s.choosing)
         val ask = ScheduleNews.decode("""{"Kind":"schedule-ask","GroupId":"g","ChangeId":"c","FromName":"sam","Proposed":{"Cadence":"binge","Party":{"Days":[],"Titles":"each","Each":[{"TitleId":"dune","Name":"Dune","Days":[5],"Hour":21}]}}}""")!!
-        assertEquals("Group Watch Sessions: Dune (Fridays at 9:00 PM)", ask.proposed.partyLabel!!.english())
+        assertEquals("Live Group Sessions: Dune (Fridays at 9:00 PM)", ask.proposed.partyLabel!!.english())
     }
 }

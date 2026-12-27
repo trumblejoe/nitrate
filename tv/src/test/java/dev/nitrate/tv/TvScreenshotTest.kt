@@ -3114,7 +3114,7 @@ class TvScreenshotTest {
         c.refreshCompanionForTests()
     }) { c -> dev.nitrate.tv.ui.settings.ImagesOverviewScreen(c, onManage = {}) }
 
-    /** Will's group meets every evening: its next Group Watch Session is in two days. */
+    /** Will's group meets every evening: its next Live Group Session is in two days. */
     private fun comingUpGroup(c: AppContainer) {
         val fake = c.server as dev.nitrate.testing.FakeServer
         fake.partnerInfo = fake.partnerInfo.copy(groups = listOf(
@@ -4481,18 +4481,18 @@ class TvScreenshotTest {
         check(focusedHasText("Chat")) { "the Chat button comes next; focused: ${focusedNodes()}" }
     }
 
-    /** OK on it opens the group panel beside the video: who it counts for, Start a Group Watch Session (the chat is the Chat button's). */
+    /** OK on it opens the group panel beside the video: who it counts for, Start a Live Group Session (the chat is the Chat button's). */
     @Test fun playerGroupPanel() = withPlayer("tv-player-group-panel", chats = true) {
         reachGroupButton()
         press("ok")
         settle(600)
         settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "the top line says what the play is for" }
-        check(focusedHasText("Start a Group Watch Session")) { "focus on the first thing to do; focused: ${focusedNodes()}" }
+        check(focusedHasText("Start a Live Group Session")) { "focus on the first thing to do; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Change", substring = true)).fetchSemanticsNodes().isEmpty()) { "locked: nothing to change it here" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watching on your own")).fetchSemanticsNodes().isNotEmpty()) { "it says you watch on your own" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Chat · ", substring = true)).fetchSemanticsNodes().isEmpty()) { "the chat isn't in the group panel" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Start a Group Watch Session")).fetchSemanticsNodes().isNotEmpty()) { "Start a Group Watch Session is offered" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Start a Live Group Session")).fetchSemanticsNodes().isNotEmpty()) { "Start a Live Group Session is offered" }
     }
 
     /**
@@ -4642,7 +4642,7 @@ class TvScreenshotTest {
         audioDelayMs = audioDelay, defaultAudioDelayMs = 0, onAudioDelay = {}, onAudioDelayAsDefault = {},
         frameRate = dev.nitrate.core.playback.FrameRateMatch.ALWAYS, defaultFrameRate = dev.nitrate.core.playback.FrameRateMatch.SEAMLESS,
         refreshNote = dev.nitrate.tv.ui.player.refreshNote(23.976f, 59.94f),
-        pages = listOf("Speakers", "Second subtitles", "Find subtitles", "Start a Group Watch Session").map { it to { _: () -> Unit -> androidx.tv.material3.OutlinedButton(onClick = {}) { androidx.tv.material3.Text("$it page") } } },
+        pages = listOf("Speakers", "Second subtitles", "Find subtitles", "Start a Live Group Session").map { it to { _: () -> Unit -> androidx.tv.material3.OutlinedButton(onClick = {}) { androidx.tv.material3.Text("$it page") } } },
     )
 
     /** The More panel over the video, opened on [tab]. */
@@ -4686,7 +4686,7 @@ class TvScreenshotTest {
     /** Settings → More → a page: focus goes into the page, and Back (one press) returns to its chip. */
     @Test fun moreSettingsPageFocus() = moreSheet("tv-more-settings-page", "settings", "down") {
         // ▼ lands on whichever More chip sits under the focused one (it moves with the theme's type), then ◀ along the row.
-        val inMore = { listOf("Speakers", "Second subtitles", "Find subtitles", "Group Watch").any { focusedHasText(it) } }
+        val inMore = { listOf("Speakers", "Second subtitles", "Find subtitles", "Live Group").any { focusedHasText(it) } }
         repeat(12) { if (!inMore()) press("down") }
         repeat(4) { if (!focusedHasText("Speakers")) press("left") }
         check(focusedHasText("Speakers")) { "should reach the Speakers chip" }
@@ -6090,7 +6090,7 @@ class TvScreenshotTest {
         }
     }
 
-    /** "Will started a Group Watch Session": the join prompt off the player, Join focused (late: Join at …, Start from the beginning). */
+    /** "Will started a Live Group Session": the join prompt off the player, Join focused (late: Join at …, Start from the beginning). */
     /** A part watched live is over: the group's titles by their covers, the first focused, and how long there is to choose. */
     @Test fun sessionContinue() = shoot("tv-session-continue", act = {
         settle(600)
@@ -6435,7 +6435,7 @@ class TvScreenshotTest {
         check(shows("Live now")) { "its line says so; focused: ${focusedNodes()}" }
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
-    /** In the player too: someone starts a Group Watch Session and the question takes focus over the video (Join first), not just a note. */
+    /** In the player too: someone starts a Live Group Session and the question takes focus over the video (Join first), not just a note. */
     @Test fun sessionJoinPromptInPlayer() = shoot("tv-session-join-in-player", setup = { c -> c.refreshCompanionForTests() }, act = {
         settle(600)
         check(focusedHasText("Join")) { "Join is focused over the player; focused: ${focusedNodes()}" }
@@ -6468,7 +6468,7 @@ class TvScreenshotTest {
     }
 
     /**
-     * In a Group Watch Session, 2 minutes behind Will: the notice shows over the video without taking
+     * In a Live Group Session, 2 minutes behind Will: the notice shows over the video without taking
      * focus, and Catch up is a button in the controls, reached with the D-pad.
      */
     @Test fun playerSessionCatchUp() = shoot("tv-player-session-catch-up", setup = { c ->
@@ -7195,7 +7195,7 @@ class TvScreenshotTest {
     /** The group's Change the schedule page: the same lines, with Ask the group focused. */
     @Test fun scheduleChange() = shoot("tv-schedule-change", setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }, act = {
         check(focusedHasText("Ask the group")) { "focused: ${focusedNodes()}" }
-        listOf("How often", "Group Watch Session").forEach { t -> check(shows(t)) { "shows $t" } }
+        listOf("How often", "Live Group Session").forEach { t -> check(shows(t)) { "shows $t" } }
         repeat(20) { if (!focusedHasText("How often")) press("up") }
         check(focusedHasText("How often")) { "▲ reaches the first line; focused: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.partners.ScheduleChangeDialog(c, c.partners.value!!.groups.first()) {} }

@@ -46,7 +46,7 @@
     <string name="watch_partners_loading">Loading…</string>
     <string name="watch_partners_no_groups">No groups yet.</string>
     <string name="watch_partners_asks">%1$s asks: %2$s</string>
-    <string name="watch_partners_group_session">Group Watch Session</string>
+    <string name="watch_partners_group_session">Live Group Session</string>
     <string name="watch_partners_leave">Leave the group</string>
     <string name="watch_partners_waiting">Waiting for an answer</string>
     <string name="watch_partners_outgoing_line">%1$s with %2$s</string>
@@ -388,7 +388,7 @@
     <!-- GroupSheet.kt: the player's group panel and chat -->
     <string name="group_sheet_leave_session">Leave the session</string>
     <string name="group_sheet_end_session">End it for everyone</string>
-    <string name="group_sheet_start_session">Start a Group Watch Session</string>
+    <string name="group_sheet_start_session">Start a Live Group Session</string>
     <string name="group_sheet_with">With %1$s</string>
     <string name="group_sheet_same_room">We are in the same room</string>
     <string name="group_sheet_here">Here: %1$s</string>

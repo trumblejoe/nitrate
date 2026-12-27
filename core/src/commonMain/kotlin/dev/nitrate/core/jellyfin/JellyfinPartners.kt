@@ -284,7 +284,7 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
             firstLocked = firstLocked, sequential = sequential, titleOrder = titleOrder, broadcasts = broadcasts.map { BroadcastStartDto(it.key, it.value, it.key in carry) },
         )
 
-    // ---- Group Watch Sessions (Companion feature `party`; "party" in the API) ----
+    // ---- Live Group Sessions (Companion feature `party`; "party" in the API) ----
     // By the whole of the group's id: it names the title, where each has a session of its own.
 
     /** The group's next (or current) watch party; null when it has none (or the server doesn't have them). */

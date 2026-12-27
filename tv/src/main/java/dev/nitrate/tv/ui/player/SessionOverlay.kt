@@ -34,7 +34,7 @@ import dev.nitrate.core.partners.SessionNotice
 import dev.nitrate.tv.R
 
 /**
- * This player's part in the device's Group Watch Session, while it plays the session's part:
+ * This player's part in the device's Live Group Session, while it plays the session's part:
  * held at the start until the countdown ends, reporting where it is, the others' pauses and jumps
  * offered as notices (null outside a session, in "Watch from here" and test plays). Leaving the player
  * (or moving on to another item) leaves the session.
@@ -60,7 +60,7 @@ internal fun rememberSessionPlayback(container: AppContainer?, itemId: String?, 
 }
 
 /**
- * The countdown before a Group Watch Session starts ("Starting together in 3"), or while it gathers
+ * The countdown before a Live Group Session starts ("Starting together in 3"), or while it gathers
  * "Waiting for Suzy to join" (the starter's Start now is a button in the controls). Never focusable.
  */
 @Composable

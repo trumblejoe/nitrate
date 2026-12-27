@@ -101,7 +101,7 @@ fun rememberWatchCompany(
     return company
 }
 
-/** What the group chat follows for this chip: the group(s) it counts for, none for just the user; everything in a Group Watch Session. */
+/** What the group chat follows for this chip: the group(s) it counts for, none for just the user; everything in a Live Group Session. */
 fun chatFocus(chip: WithChip?): List<String>? = when {
     chip == null || chip.inSession -> null
     else -> chip.context.groups.map { it.id }
@@ -109,7 +109,7 @@ fun chatFocus(chip: WithChip?): List<String>? = when {
 
 /**
  * The player's one group button (in place of the old With… chip and chat button): the avatars of
- * who it's with and the group's name ("Will", "Group Watch Session · Tommy"; "Group chat" when only
+ * who it's with and the group's name ("Will", "Live Group Session · Tommy"; "Group chat" when only
  * a chat is here). Tapping it opens the group panel ([onOpen]); in easy mode it only says who it
  * counts for. Nothing without a group.
  */

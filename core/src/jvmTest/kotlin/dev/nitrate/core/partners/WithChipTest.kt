@@ -36,7 +36,7 @@ class WithChipTest {
     private fun info(vararg groups: WatchGroup) = PartnersInfo(groups.toList(), emptyList(), emptyList())
     private val film = MediaItem("f", "Alone", ItemKind.MOVIE)
 
-    /** A Group Watch Session on [itemId] with [names] (the user, "Me", among them). */
+    /** A Live Group Session on [itemId] with [names] (the user, "Me", among them). */
     private fun session(itemId: String, vararg names: String, mine: Boolean = false) = GroupWatchSession(
         "s1", "ts", itemId, "S1:E4", "The Bear", "Tommy", mine, GroupWatchSession.PLAYING, 0L, 0, 0, false, 0L,
         names.map { SessionMember(it.lowercase(), it, it == "Me", 0) }, true, 0L,
@@ -90,16 +90,16 @@ class WithChipTest {
         assertEquals("You and Tommy, in the room", WithChip.of(eps[3], info(tommySuzy), st, null, "Me", room = SameRoom("ts", listOf("t")))!!.who)
         // No group, chosen.
         assertEquals("Individual", WithChip.of(eps[3], info(tommySuzy), st, null, "Me", with = WatchingWith.JustMe)!!.label)
-        // A Group Watch Session: the user left out.
-        assertEquals("In a Group Watch Session with Tommy & Suzy", WithChip.of(eps[3], info(tommySuzy), st, session("e4", "Me", "Tommy", "Suzy"), "Me")!!.label)
-        assertEquals("In a Group Watch Session · waiting for others", WithChip.of(eps[3], info(tommySuzy), st, session("e4", "Me"), "Me")!!.label)
+        // A Live Group Session: the user left out.
+        assertEquals("In a Live Group Session with Tommy & Suzy", WithChip.of(eps[3], info(tommySuzy), st, session("e4", "Me", "Tommy", "Suzy"), "Me")!!.label)
+        assertEquals("In a Live Group Session · waiting for others", WithChip.of(eps[3], info(tommySuzy), st, session("e4", "Me"), "Me")!!.label)
         // A session on another part (this player isn't in it): counted as usual.
         assertEquals("Group · Tommy & Suzy", WithChip.of(eps[3], info(tommySuzy), st, session("e9", "Me", "Tommy"), "Me", origin = PlayOrigin.GroupCard("ts"))!!.label)
         // In the same room with some of the group.
         assertEquals("In the room with Tommy", WithChip.of(eps[3], info(tommySuzy), st, null, "Me", room = SameRoom("ts", listOf("t")))!!.label)
         // Unshared and no session: no chip; a session on an unshared title still shows one.
         assertNull(WithChip.of(film, info(tommySuzy), st, null, "Me"))
-        assertEquals("In a Group Watch Session with Kim", WithChip.of(film, info(tommySuzy), st, session("f", "Me", "Kim"), "Me")!!.label)
+        assertEquals("In a Live Group Session with Kim", WithChip.of(film, info(tommySuzy), st, session("f", "Me", "Kim"), "Me")!!.label)
         assertEquals("Tommy, Suzy, Kim & 2 more", WithChip.and(listOf("Tommy", "Suzy", "Kim", "Lee", "Sam")))
     }
 
@@ -257,7 +257,7 @@ class WithChipTest {
         company.countFor(WatchingWith.JustMe)
         company.left("e5", 60_000, 60_000, ended = true)
         assertEquals(1, marked.size)
-        // In a Group Watch Session the server counts it, not the app.
+        // In a Live Group Session the server counts it, not the app.
         val live = WatchCompany(
             backgroundScope, MutableStateFlow(info(tommySuzy, kim)), MutableStateFlow(st),
             MutableStateFlow(session("e4", "Me", "Tommy")), { "Me" },

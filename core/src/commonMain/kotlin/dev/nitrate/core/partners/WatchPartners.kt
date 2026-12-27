@@ -63,7 +63,7 @@ data class MemberReach(val name: String, val parts: Int, val of: Int) {
 
 /**
  * People and the titles they watch together ([titles]: e.g. Severance and The Bear with Tommy),
- * with one schedule and one Group Watch Session; [others] are the members besides the user. A
+ * with one schedule and one Live Group Session; [others] are the members besides the user. A
  * pair is a group of two; one title can be in several groups. [seriesId]/[seriesName] and the
  * lock fields are the first title's (all there was before groups had several).
  *
@@ -94,7 +94,7 @@ data class WatchGroup(
      * from a server without it: Jellyfin's watched state is the group's progress then.
      */
     val ownRecord: Set<String>? = null,
-    /** The group's next (or current) Group Watch Session, when it has a time ([GroupSchedule.party]; Companion feature `party`). */
+    /** The group's next (or current) Live Group Session, when it has a time ([GroupSchedule.party]; Companion feature `party`). */
     val party: WatchParty? = null,
     /** The group's titles as the server sent them (Companion feature `groupwatch`); empty from older servers: [titles] is then the one title. */
     val titleList: List<GroupTitle> = emptyList(),
@@ -230,7 +230,7 @@ data class GroupSchedule(
     val minute: Int = 0,
     val softLock: Boolean = false,
     val together: Boolean = false,
-    /** The group's recurring Group Watch Session (null: none). It holds nothing back. */
+    /** The group's recurring Live Group Session (null: none). It holds nothing back. */
     val party: PartyTime? = null,
     /** "If someone plays ahead": false "Ask first" (the default), true "Don't allow". Only matters while [active]. */
     val locked: Boolean = false,
@@ -297,7 +297,7 @@ data class GroupSchedule(
 
     /**
      * "Binge", "Every 2 days, 7pm", "Thursdays 7pm", with ", together" when Together is on,
-     * "Broadcast schedule" where only that holds titles back (else ", broadcast schedules" after the pace), ", locked" when playing ahead isn't allowed, and the Group Watch Session's time.
+     * "Broadcast schedule" where only that holds titles back (else ", broadcast schedules" after the pace), ", locked" when playing ahead isn't allowed, and the Live Group Session's time.
      */
     val label: Words get() = listOfNotNull(
         if (!paced && broadcasts.isNotEmpty()) words("partners_pace_label_broadcast") else paceLabel,
@@ -334,7 +334,7 @@ data class GroupSchedule(
 
     /**
      * What accepting an invite agrees to, one short point each (the invite's prompt lists them):
-     * the pace, playing ahead, Together, the Group Watch Session's time. Empty when nothing's kept.
+     * the pace, playing ahead, Together, the Live Group Session's time. Empty when nothing's kept.
      * Where some of [titles] follow their broadcast schedule, each way says which titles it's for;
      * a pace left with no title isn't said, unless the group is [running] already (a title can be
      * watched both ways there).
@@ -395,7 +395,7 @@ data class GroupSchedule(
         else -> words("partners_lock_on_paced")
     }
 
-    /** "Group Watch Session Thursdays 8pm" (null without a time). */
+    /** "Live Group Session Thursdays 8pm" (null without a time). */
     val partyLabel: Words? get() = party?.takeIf { it.set }?.let { if (it.separate) words("partners_schedule_sessions_each", it.label) else words("partners_schedule_session", it.label) }
 
     /** Whether there's anything to keep: it holds something back, or the group has a party time. */
@@ -469,7 +469,7 @@ data class GroupSchedule(
         /** The days of the week, Sunday first (0), for the weekly pickers. */
         val DAYS = (0..6).map { Weekday(it) }
 
-        /** What a Group Watch Session is, under its heading. */
+        /** What a Live Group Session is, under its heading. */
         val SESSION_NOTE = words("partners_session_note")
 
         /** The Together switch, as offered: off (the default) or on. */
@@ -599,7 +599,7 @@ data class PartnersInfo(
     val groups: List<WatchGroup>,
     val incoming: List<IncomingRequest>,
     val outgoing: List<OutgoingRequest>,
-    /** The groups' Group Watch Sessions going on now ([GroupWatchSession.summary]: who is in them, not where they are). */
+    /** The groups' Live Group Sessions going on now ([GroupWatchSession.summary]: who is in them, not where they are). */
     val live: List<GroupWatchSession> = emptyList(),
 ) {
     /** Each of the user's groups once, with all its titles: for what belongs to its people rather than to a title. */
@@ -622,7 +622,7 @@ data class PartnersInfo(
     val sessions: List<WatchGroup> get() = whole.flatMap { it.sessions }
 
     /**
-     * The Group Watch Session going on now that a card of group [groupId]'s tells of: the one for that
+     * The Live Group Session going on now that a card of group [groupId]'s tells of: the one for that
      * card's progress, or for the same people where the session names none of the user's groups exactly.
      * A channel watched together counts for no title, so no card tells of it.
      */
@@ -1082,7 +1082,7 @@ data class PartLock(val group: WatchGroup, val together: Boolean, val opens: Wor
 /**
  * The watch-partners plugin. Before a part of a shared title plays it asks first when it isn't
  * out yet by a group's schedule, or when a group with Together on hasn't watched it yet and it's
- * played from anywhere but that group's card ("Start a Group Watch Session", "Watch individually", "Not
+ * played from anywhere but that group's card ("Start a Live Group Session", "Watch individually", "Not
  * now"); a group whose schedule doesn't allow playing ahead ([GroupSchedule.locked]) refuses what
  * isn't out yet and, with Together on, plays what it hasn't watched only together. Home's "Watching together" row ([TogetherRow]) and the cards'
  * lines keep everyone in step. Its switch turns the whole feature on or off.
@@ -1101,7 +1101,7 @@ class WatchPartnersPlugin : PlaybackGuard {
     /** "Watching in the same room", per account and title, for this run of the app. */
     private val rooms = kotlinx.coroutines.flow.MutableStateFlow<Map<String, SameRoom>>(emptyMap())
 
-    /** Where the guard's answer says an item now plays from ("Watch individually", "Start a Group Watch Session"), per account and item, until it's asked for. */
+    /** Where the guard's answer says an item now plays from ("Watch individually", "Start a Live Group Session"), per account and item, until it's asked for. */
     private val answered = kotlinx.coroutines.flow.MutableStateFlow<Map<String, PlayOrigin>>(emptyMap())
 
     /** Who the user chose to watch [titleId] with (the player's chip), if they did. */
@@ -1126,7 +1126,7 @@ class WatchPartnersPlugin : PlaybackGuard {
 
     /**
      * Where playing [item] really starts from: what the user answered the guard's question with
-     * ("Watch individually": [PlayOrigin.ForMyself]; "Start a Group Watch Session", "Watching in the same room":
+     * ("Watch individually": [PlayOrigin.ForMyself]; "Start a Live Group Session", "Watching in the same room":
      * that group's card), else [given] (the card it was played from), else elsewhere. The answer is used once.
      */
     fun originOf(host: PluginHost, item: MediaItem, given: PlayOrigin? = null): PlayOrigin =
@@ -1173,12 +1173,12 @@ class WatchPartnersPlugin : PlaybackGuard {
 
     override suspend fun beforePlay(item: MediaItem, host: PluginHost): GuardDecision = beforePlay(item, host, null)
 
-    /** The watch groups (ids) this device started a live session for ("Start a Group Watch Session"), per account, with that session's id. */
+    /** The watch groups (ids) this device started a live session for ("Start a Live Group Session"), per account, with that session's id. */
     private val liveFor = kotlinx.coroutines.flow.MutableStateFlow<Map<String, String>>(emptyMap())
 
     /**
      * This device started live session [sessionId] (a SyncPlay group) for watch group [groupId]
-     * ("Start a Group Watch Session", a Group Watch Session): while it's in that session, playing what the
+     * ("Start a Live Group Session", a Live Group Session): while it's in that session, playing what the
      * group hasn't watched counts as watching together, even before anyone else has joined.
      */
     fun watchingNow(host: PluginHost, groupId: String, sessionId: String) {
@@ -1186,7 +1186,7 @@ class WatchPartnersPlugin : PlaybackGuard {
     }
 
     /**
-     * Why [item] can't be watched in a Group Watch Session of [groupId], or null when it can: the
+     * Why [item] can't be watched in a Live Group Session of [groupId], or null when it can: the
      * group doesn't allow playing ahead and its schedule hasn't let the part out yet, which no
      * session changes. Asked before a session starts, so nobody is left in one nobody can play.
      */
@@ -1215,13 +1215,13 @@ class WatchPartnersPlugin : PlaybackGuard {
      * Ask first (the schedule's default): from a group's card ([origin] [PlayOrigin.GroupCard]),
      * only that group's schedule asks, when the part isn't out yet ("Opens Thursday 7pm": Watch for
      * myself / Not now). From anywhere else: each group on the title asks when the part isn't out
-     * yet, and a group with Together on when it hasn't watched it ("Start a Group Watch Session", "We're in
+     * yet, and a group with Together on when it hasn't watched it ("Start a Live Group Session", "We're in
      * the same room", "Watch individually", "Not now"); not while the user is in a live session or
      * the same room with someone from that group. "Watch individually" asks nothing more.
      *
      * Don't allow ([WatchGroup.locked]), from anywhere: a part the group's schedule hasn't let out
      * is refused ("Opens Thursday 7pm", OK only), and with Together on a part the group hasn't
-     * watched plays only together ("Start a Group Watch Session", "Watching in the same room", "Not now")
+     * watched plays only together ("Start a Live Group Session", "Watching in the same room", "Not now")
      * unless someone from the group is in the session or the room already. Catching up to what the
      * group has watched, and rewatching (the user has seen it), stay free of the lock. With several
      * groups on the title the strictest decides, and its question names it.
@@ -1319,7 +1319,7 @@ class WatchPartnersPlugin : PlaybackGuard {
     }
 
     /**
-     * "Tommy & Suzy haven't watched this yet": Start a Group Watch Session (for the group),
+     * "Tommy & Suzy haven't watched this yet": Start a Live Group Session (for the group),
      * Watching in the same room (everyone in the group here; it counts for them too, changeable in
      * the player), Watch individually (no group; not when the group's schedule doesn't allow it,
      * [alone] false), Not now.
@@ -1353,7 +1353,7 @@ class WatchPartnersPlugin : PlaybackGuard {
         /** Putting the question away. */
         val NOT_NOW = words("partners_guard_not_now")
 
-        /** The guard's choice that starts a Group Watch Session for the group. */
+        /** The guard's choice that starts a Live Group Session for the group. */
         val START_SESSION = words("partners_guard_start_session")
 
         /** "Tommy & Suzy have not watched this yet", "Tommy has not watched this yet". */

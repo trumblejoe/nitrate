@@ -385,7 +385,7 @@ object Votes {
 
 /**
  * Where a watch group stands on one of its titles, for the room: the first part not everyone in the
- * group has watched (as a Group Watch Session picks it), never past what its schedule holds back.
+ * group has watched (as a Live Group Session picks it), never past what its schedule holds back.
  * A group's title is dealt only there, and only with another member of the group in the room.
  */
 object GroupPlace {

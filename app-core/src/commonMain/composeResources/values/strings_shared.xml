@@ -27,7 +27,7 @@
     <string name="partners_schedule_together">keep pace</string>
     <string name="partners_schedule_locked">locked</string>
     <string name="partners_schedule_broadcast">broadcast schedule</string>
-    <string name="partners_schedule_session">Group Watch Session %1$s</string>
+    <string name="partners_schedule_session">Live Group Session %1$s</string>
     <string name="partners_pace_label_daily">Daily, %1$s</string>
     <string name="partners_pace_label_every_days">Every %1$d days, %2$s</string>
     <string name="partners_pace_label_other_day">Every other %1$s, %2$s</string>
@@ -47,11 +47,11 @@
     <string name="partners_terms_ahead_yes">Playing ahead: yes · with a note saying when it opens</string>
     <string name="partners_terms_together_locked">Keep pace: spoilers hidden to the group's progress · new parts play only together</string>
     <string name="partners_terms_together_ask">Keep pace: spoilers hidden to the group's progress · new parts ask first</string>
-    <string name="partners_schedule_sessions_each">Group Watch Sessions: %1$s</string>
-    <string name="partners_terms_session">Group Watch Session: %1$s</string>
-    <string name="partners_lock_on_together">Do not allow: what the group has not watched yet plays only together (in a Group Watch Session, or in the same room).</string>
+    <string name="partners_schedule_sessions_each">Live Group Sessions: %1$s</string>
+    <string name="partners_terms_session">Live Group Session: %1$s</string>
+    <string name="partners_lock_on_together">Do not allow: what the group has not watched yet plays only together (in a Live Group Session, or in the same room).</string>
     <string name="partners_lock_on_paced">Do not allow: a part that is not out yet cannot be played until it opens.</string>
-    <string name="partners_invite_terms_meet">Group Watch Session %1$s: the group meets then to watch its next part together.</string>
+    <string name="partners_invite_terms_meet">Live Group Session %1$s: the group meets then to watch its next part together.</string>
     <string name="partners_invite_terms_agrees">Accepting agrees to it.</string>
     <string name="partners_invite_terms_pace">The group goes at its own pace: %1$s.</string>
     <string name="partners_invite_terms_ahead_no">Playing ahead is not allowed: each part opens on the schedule.</string>
@@ -77,7 +77,7 @@
     <string name="partners_together_about_locked">When on, spoilers past the group's progress are hidden, and what the group has not watched yet plays only when you watch it together.</string>
     <string name="partners_pace_note_binge">Everything is available now. Everyone watches when they like.</string>
     <string name="partners_pace_note_paced">New parts become available to the group on this schedule. Everyone watches them when they like from then on.</string>
-    <string name="partners_invite_terms_meet_each">Group Watch Sessions: %1$s. The group meets then to watch each title's next part together.</string>
+    <string name="partners_invite_terms_meet_each">Live Group Sessions: %1$s. The group meets then to watch each title's next part together.</string>
     <string name="partners_session_note">A regular time to watch live together. Everyone is reminded 15 minutes before.</string>
     <string name="partners_how_off">Keep pace off</string>
     <string name="partners_how_on">Keep pace</string>
@@ -137,11 +137,11 @@ Opens %3$s on the schedule (%4$s). Watching it now counts as Individual.</string
     <string name="partners_guard_refused">%1$s · group with %2$s
 The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the group can agree to change it.</string>
     <string name="partners_guard_same_room">Watching in the same room</string>
-    <string name="partners_guard_unwatched_alone">You watch %1$s together with %2$s. Start a Group Watch Session, watch here in the same room, or watch as Individual.</string>
-    <string name="partners_guard_unwatched_locked">You watch %1$s together with %2$s, and the group's schedule (%3$s) keeps what it has not watched yet for watching together. Start a Group Watch Session, or watch here in the same room.</string>
+    <string name="partners_guard_unwatched_alone">You watch %1$s together with %2$s. Start a Live Group Session, watch here in the same room, or watch as Individual.</string>
+    <string name="partners_guard_unwatched_locked">You watch %1$s together with %2$s, and the group's schedule (%3$s) keeps what it has not watched yet for watching together. Start a Live Group Session, or watch here in the same room.</string>
     <string name="partners_guard_ok">OK</string>
     <string name="partners_guard_not_now">Not now</string>
-    <string name="partners_guard_start_session">Start a Group Watch Session</string>
+    <string name="partners_guard_start_session">Start a Live Group Session</string>
     <plurals name="partners_parts">
         <item quantity="one">%1$d part</item>
         <item quantity="other">%1$d parts</item>
@@ -183,13 +183,13 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="other">Mark all %1$d as watched and play</item>
     </plurals>
     <!-- Watch groups: who a playback counts for (core partners/WithChip, Viewing) -->
-    <string name="partners_chip_session_waiting">In a Group Watch Session · waiting for others</string>
-    <string name="partners_chip_session_with">In a Group Watch Session with %1$s</string>
+    <string name="partners_chip_session_waiting">In a Live Group Session · waiting for others</string>
+    <string name="partners_chip_session_with">In a Live Group Session with %1$s</string>
     <string name="partners_chip_room_with">In the room with %1$s</string>
-    <string name="partners_chip_session">Group Watch Session</string>
-    <string name="partners_chip_session_named">Group Watch Session · %1$s</string>
+    <string name="partners_chip_session">Live Group Session</string>
+    <string name="partners_chip_session_named">Live Group Session · %1$s</string>
     <string name="partners_chip_in_room">%1$s · in the room</string>
-    <string name="partners_who_session">You and %1$s, in a Group Watch Session</string>
+    <string name="partners_who_session">You and %1$s, in a Live Group Session</string>
     <string name="partners_who_session_alone">Just you so far: the group was asked to join</string>
     <string name="partners_who_room">You and %1$s, in the room</string>
     <string name="partners_who_alone">Watching on your own</string>
@@ -208,7 +208,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_on_title">%1$s (%2$s)</string>
     <string name="partners_viewing_group_named">Group · %1$s</string>
     <string name="partners_viewing_explained">Group viewing is kept apart from Individual.</string>
-    <!-- Watch groups: Group Watch Sessions (core partners/WatchParty) -->
+    <!-- Watch groups: Live Group Sessions (core partners/WatchParty) -->
     <string name="partners_party_every_day">Every day</string>
     <string name="partners_party_days_at">%1$s at %2$s</string>
     <string name="partners_every_sunday">Sundays</string>
@@ -229,8 +229,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_party_you_chose">You chose this title.</string>
     <string name="partners_party_they_chose">%1$s chose this title.</string>
     <string name="partners_session_title_now">The next live session now plays %1$s.</string>
-    <string name="partners_party_tonight_off">Tonight's Group Watch Session is off</string>
-    <string name="partners_party_next_off">The next Group Watch Session is off</string>
+    <string name="partners_party_tonight_off">Tonight's Live Group Session is off</string>
+    <string name="partners_party_next_off">The next Live Group Session is off</string>
     <!-- Whether to be there at a time ("Watch live") or watch when you like ("New episode"): the same words on cards, group pages, Coming up and reminders -->
     <string name="partners_watch_live">Watch live</string>
     <string name="partners_watch_live_today">Today %1$s</string>
@@ -256,18 +256,18 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     </plurals>
     <string name="partners_live_you">You are in it</string>
     <string name="partners_session_on_my_own">Watch on my own</string>
-    <string name="partners_party_ask_skip">%1$s asks to skip tonight's Group Watch Session</string>
+    <string name="partners_party_ask_skip">%1$s asks to skip tonight's Live Group Session</string>
     <string name="partners_party_your_group">your group</string>
     <string name="partners_party_someone">Someone</string>
-    <string name="partners_party_off_this_time">The Group Watch Session with %1$s is off this time. %2$s continues as the group's schedule says.</string>
-    <string name="partners_party_moved">Group Watch Session moved</string>
+    <string name="partners_party_off_this_time">The Live Group Session with %1$s is off this time. %2$s continues as the group's schedule says.</string>
+    <string name="partners_party_moved">Live Group Session moved</string>
     <string name="partners_party_moved_by">%1$s postponed it by %2$d min (now %3$s).</string>
     <string name="partners_party_with">Watch live with %1$s</string>
     <string name="partners_party_agree">%1$s. Agree?</string>
-    <string name="partners_party_none_tonight">No Group Watch Session tonight</string>
-    <string name="partners_party_tonight_off_with">Tonight's Group Watch Session with %1$s is off. %2$s continues as the group's schedule says.</string>
-    <string name="partners_party_without_one">%1$s cannot make it tonight. Start the Group Watch Session without them? %1$s will fall behind.</string>
-    <string name="partners_party_without_all">%1$s cannot make it tonight. Start the Group Watch Session without them all? %1$s will fall behind.</string>
+    <string name="partners_party_none_tonight">No Live Group Session tonight</string>
+    <string name="partners_party_tonight_off_with">Tonight's Live Group Session with %1$s is off. %2$s continues as the group's schedule says.</string>
+    <string name="partners_party_without_one">%1$s cannot make it tonight. Start the Live Group Session without them? %1$s will fall behind.</string>
+    <string name="partners_party_without_all">%1$s cannot make it tonight. Start the Live Group Session without them all? %1$s will fall behind.</string>
     <string name="partners_party_sentence">%1$s.</string>
     <string name="partners_party_you_postponed">You postponed it by %1$d min.</string>
     <string name="partners_party_they_postponed">%1$s postponed it by %2$d min.</string>
@@ -286,7 +286,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_setup_what">What to watch</string>
     <string name="partners_setup_who">Who with</string>
     <string name="partners_setup_pace">Release schedule</string>
-    <string name="partners_setup_session">Group Watch Session</string>
+    <string name="partners_setup_session">Live Group Session</string>
     <string name="partners_setup_together">Keep pace</string>
     <string name="partners_setup_heading">Step %1$d of %2$d · %3$s</string>
     <string name="partners_setup_sent">Sent. If this person is on this server, they will see it the next time they open Nitrate.</string>
@@ -305,7 +305,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="browse_order_added">Recently added</string>
     <string name="browse_place_playlists">Playlists</string>
     <string name="browse_place_collections">Collections</string>
-    <!-- Watch groups: Group Watch Sessions and asks (core partners/GroupWatchSession) -->
+    <!-- Watch groups: Live Group Sessions and asks (core partners/GroupWatchSession) -->
     <string name="partners_notice_paused">%1$s paused</string>
     <string name="partners_notice_pause_too">Pause too</string>
     <string name="partners_notice_played">%1$s is playing again</string>
@@ -318,8 +318,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_notice_go_back">Go back to %1$s</string>
     <string name="partners_notice_joined">%1$s joined</string>
     <string name="partners_notice_left">%1$s left</string>
-    <string name="partners_notice_ended_by">%1$s ended the Group Watch Session. You continue on your own.</string>
-    <string name="partners_notice_ended">The Group Watch Session ended. You continue on your own.</string>
+    <string name="partners_notice_ended_by">%1$s ended the Live Group Session. You continue on your own.</string>
+    <string name="partners_notice_ended">The Live Group Session ended. You continue on your own.</string>
     <string name="partners_apart_seconds">%1$d s</string>
     <string name="partners_apart_minutes">%1$d min</string>
     <string name="partners_apart_both">%1$d min %2$d s</string>
@@ -329,8 +329,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_part_of">%1$s of %2$s</string>
     <string name="partners_on_channel">%1$s on %2$s</string>
     <string name="partners_something">something</string>
-    <string name="partners_session_you_started">You started a Group Watch Session · %1$s</string>
-    <string name="partners_session_started">%1$s started a Group Watch Session · %2$s</string>
+    <string name="partners_session_you_started">You started a Live Group Session · %1$s</string>
+    <string name="partners_session_started">%1$s started a Live Group Session · %2$s</string>
     <string name="partners_session_join_at">Join at %1$s</string>
     <string name="partners_session_they_are_at">%1$s. They are at %2$s.</string>
     <string name="partners_session_with">with %1$s</string>
@@ -357,7 +357,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_ask_start_at">Start it at %1$s</string>
     <string name="partners_ask_start">Start it</string>
     <string name="partners_ask_due_title">Time to watch together</string>
-    <string name="partners_ask_due">%1$s asked for %2$s. Start the Group Watch Session now?</string>
+    <string name="partners_ask_due">%1$s asked for %2$s. Start the Live Group Session now?</string>
     <string name="partners_ask_taken_later">%1$s is starting %2$s at the time you asked</string>
     <string name="partners_ask_taken_now">%1$s is starting %2$s: you will be asked to join</string>
     <string name="partners_ask_declined_all">Nobody can watch %1$s with you right now</string>
@@ -371,7 +371,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_choice_in_room">Watching in the same room</string>
     <string name="partners_choice_add_title">Add a title to the group</string>
     <string name="partners_choice_remove_title">Remove %1$s from the group</string>
-    <string name="partners_choice_watch_now">Start a Group Watch Session with %1$s</string>
+    <string name="partners_choice_watch_now">Start a Live Group Session with %1$s</string>
     <string name="partners_choice_ask">Ask %1$s to watch together</string>
     <string name="partners_choice_invite">Invite someone to watch with %1$s</string>
     <string name="partners_choice_own_spoilers">Hide spoilers by my progress only</string>
@@ -435,16 +435,16 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="notify_ask_text">%1$s Tap to answer.</string>
     <string name="partners_error_ask">Could not send the request to the group</string>
     <string name="partners_error_take">Could not accept the request</string>
-    <string name="partners_error_join">Could not join the Group Watch Session</string>
+    <string name="partners_error_join">Could not join the Live Group Session</string>
     <string name="partners_done_postponed_to">Postponed to %1$s. Everyone has been told.</string>
     <string name="partners_done_postponed">Postponed by 15 minutes. Everyone has been told.</string>
     <string name="partners_done_later_asked">Request sent to the group. It moves if most of the group agrees before it starts.</string>
-    <string name="partners_done_skipped">Tonight's Group Watch Session is off.</string>
+    <string name="partners_done_skipped">Tonight's Live Group Session is off.</string>
     <string name="partners_done_skip_asked">Request sent to the group. If most do not agree, the others go ahead without you.</string>
     <string name="partners_done_cant_make">The others will be asked whether to start without you. You will fall behind.</string>
     <string name="partners_error_party">That did not work</string>
     <string name="partners_error_all_seen">Everyone has watched all of %1$s.</string>
-    <string name="partners_done_starting">%1$s is starting the Group Watch Session. You will be asked to join in a moment.</string>
+    <string name="partners_done_starting">%1$s is starting the Live Group Session. You will be asked to join in a moment.</string>
     <!-- Downloads: a group download as the list names it (app-core AppContainer) -->
     <string name="downloads_keep_group_title">%1$s · %2$s</string>
     <!-- Playback fixer: findings and fixes (core playback/PlaybackDoctor) -->
@@ -2397,8 +2397,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_new_episodes_find">notify followed shows</string>
     <string name="ssearch_new_seasons">New seasons</string>
     <string name="ssearch_new_seasons_find">notify season premiere</string>
-    <string name="ssearch_group_watch_session_reminders">Group Watch Session reminders</string>
-    <string name="ssearch_group_watch_session_reminders_find">notify watch group party session together postpone tonight</string>
+    <string name="ssearch_group_watch_session_reminders">Live Group Session reminders</string>
+    <string name="ssearch_group_watch_session_reminders_find">notify live group watch party session together postpone tonight</string>
     <string name="ssearch_switch_user">Switch user</string>
     <string name="ssearch_switch_user_find">account profile pin who's watching users</string>
     <string name="ssearch_locked_titles">Locked titles</string>
@@ -2418,7 +2418,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_watch_diary">Watch diary</string>
     <string name="ssearch_watch_diary_find">letterboxd ratings notes log</string>
     <string name="ssearch_watch_groups">Watch groups</string>
-    <string name="ssearch_watch_groups_find">partners together schedule privacy private account watch party group watch session watch now together titles setup</string>
+    <string name="ssearch_watch_groups_find">partners together schedule privacy private account watch party live group session group watch session watch now together titles setup</string>
     <string name="ssearch_comic_catalogs">Comic catalogs</string>
     <string name="ssearch_comic_catalogs_find">opds komga kavita calibre clu books</string>
     <string name="ssearch_control_a_device">Remote</string>
@@ -3347,8 +3347,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="cs_lines_indexed">%1$d titles, %2$d lines indexed.</string>
     <string name="cs_off">%1$s. Off: turned off in the plugin's settings, or the plugin is older than this app.</string>
     <string name="cs_off_sso">%1$s. Off: turned off in the plugin's settings, or not set up.</string>
-    <string name="cs_chat">Group Watch Session chat</string>
-    <string name="cs_chat_what">Messages and reactions in a Group Watch Session</string>
+    <string name="cs_chat">Live Group Session chat</string>
+    <string name="cs_chat_what">Messages and reactions in a Live Group Session</string>
     <string name="cs_scripts">Shared screenplays</string>
     <string name="cs_scripts_what">Writing with others, and syncing your own scripts</string>
     <string name="cs_channels">Channels</string>
@@ -3681,7 +3681,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- Chat failures -->
     <string name="chat_forbidden">You are not watching together in this session.</string>
     <string name="chat_not_accepted">The server did not accept that message.</string>
-    <string name="chat_not_in_session">Not in a Group Watch Session.</string>
+    <string name="chat_not_in_session">Not in a Live Group Session.</string>
     <string name="chat_empty">The message is empty.</string>
     <string name="chat_nothing_playing">Nothing is playing.</string>
     <string name="chat_no_conversations">This server keeps no conversations.</string>
@@ -4449,7 +4449,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="companion_restarting">Restarting the server…</string>
     <string name="family_admin_only">Only an account that manages the server can change this.</string>
     <string name="family_save_failed">Could not save the change. Try again in a moment.</string>
-    <string name="session_start_failed">Could not start the Group Watch Session.</string>
+    <string name="session_start_failed">Could not start the Live Group Session.</string>
     <string name="invites_send_failed">Could not send the invites.</string>
     <string name="action_did_not_work">That did not work.</string>
     <string name="channel_nothing_to_watch">Nothing on %1$s you can watch right now.</string>
@@ -4701,9 +4701,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="play_no_way">The server offered no way to play this item.</string>
     <string name="account_settings_missing">The server did not return the account's settings.</string>
     <string name="fadein_no_screenplay">There is no screenplay inside this .fadein file.</string>
-    <string name="party_needs_newer_companion">Group Watch Sessions require a newer Nitrate Companion on the server.</string>
+    <string name="party_needs_newer_companion">Live Group Sessions require a newer Nitrate Companion on the server.</string>
     <string name="party_pick_group">Pick a watch group to watch with.</string>
-    <string name="party_other_title_running">Your group already has a Group Watch Session in progress for another title. Join it from the group's card, or end it first.</string>
+    <string name="party_other_title_running">Your group already has a Live Group Session in progress for another title. Join it from the group's card, or end it first.</string>
     <string name="trackfix_not_made_by_nitrate">This is not a track Nitrate made.</string>
     <string name="not_signed_in">You are not signed in.</string>
     <string name="stiming_no_file">there was no file to play</string>
@@ -4876,9 +4876,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_partner_choose_who_watch_type_their">Choose who to watch with, or type their user name.</string>
     <string name="srv_partner_enter_first_name">Enter your first name.</string>
     <string name="srv_partner_group_must_keep_least_one">A group must keep at least one title; leave the group instead.</string>
-    <string name="srv_partner_group_no_group_watch_session">This group has no Group Watch Session time.</string>
+    <string name="srv_partner_group_no_group_watch_session">This group has no Live Group Session time.</string>
     <string name="srv_partner_group_no_longer_exists">That group no longer exists.</string>
-    <string name="srv_partner_group_watch_session_ended">That Group Watch Session has ended.</string>
+    <string name="srv_partner_group_watch_session_ended">That Live Group Session has ended.</string>
     <string name="srv_partner_channel_nothing_on">Nothing on this channel is available to you right now.</string>
     <string name="srv_partner_channel_program_unavailable">The program on now is not available to you. Join again when the next one starts.</string>
     <string name="srv_partner_have_already_pushed_back_once">You have already pushed it back once tonight.</string>
@@ -4886,27 +4886,27 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_partner_host_cannot_leave_end_night">The host cannot leave; end the night instead.</string>
     <string name="srv_partner_host_not_letting_guests_join">The host is not letting guests join right now.</string>
     <string name="srv_partner_invite_lapsed">That invite has lapsed.</string>
-    <string name="srv_partner_join_group_watch_session_first">Join the Group Watch Session first.</string>
+    <string name="srv_partner_join_group_watch_session_first">Join the Live Group Session first.</string>
     <string name="srv_partner_movie_night_full">This movie night is full.</string>
     <string name="srv_partner_night_add_limit">You can add up to %1$s titles.</string>
     <string name="srv_partner_night_ended">This movie night has ended.</string>
     <string name="srv_partner_no_longer_group">You are no longer in that group.</string>
     <string name="srv_partner_no_such_ask">No such ask.</string>
     <string name="srv_partner_no_such_group">No such group.</string>
-    <string name="srv_partner_no_such_group_watch_session">No such Group Watch Session.</string>
+    <string name="srv_partner_no_such_group_watch_session">No such Live Group Session.</string>
     <string name="srv_partner_no_such_invite">No such invite.</string>
     <string name="srv_partner_nobody_else_group_ask">There is nobody else in the group to ask.</string>
     <string name="srv_partner_not_one_groups">This is not one of your groups.</string>
     <string name="srv_partner_not_one_groups_titles">That is not one of the group's titles.</string>
     <string name="srv_partner_not_one_tonights_three_choices">That is not one of tonight's three choices.</string>
-    <string name="srv_partner_not_yet_time_group_watch">It is not yet time for the Group Watch Session.</string>
+    <string name="srv_partner_not_yet_time_group_watch">It is not yet time for the Live Group Session.</string>
     <string name="srv_partner_only_group_titles_marked_together">Only what is in a group's titles can be marked together.</string>
     <string name="srv_partner_only_people_group_counted_as">Only people in the group can be counted as present.</string>
     <string name="srv_partner_only_person_who_asked_cancel">Only the person who asked can cancel it.</string>
     <string name="srv_partner_only_person_who_started_end">Only the person who started it can end it for everyone. Leave it instead.</string>
     <string name="srv_partner_only_what_groups_titles_marked">Only what is in the group's titles can be marked for it.</string>
     <string name="srv_partner_only_what_groups_titles_resumed">Only what is in the group's titles can be resumed for it.</string>
-    <string name="srv_partner_only_what_groups_titles_watched">Only what is in the group's titles can be watched in its Group Watch Session.</string>
+    <string name="srv_partner_only_what_groups_titles_watched">Only what is in the group's titles can be watched in its Live Group Session.</string>
     <string name="srv_partner_own_state_before_playback_required">Your own state from before the playback is required.</string>
     <string name="srv_partner_push_back_15_30_60">Push it back 15, 30 or 60 minutes.</string>
     <string name="srv_partner_request_been_settled_lapsed">That request has been settled or has lapsed.</string>
@@ -4916,16 +4916,16 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_partner_request_waiting">Another request is waiting: answer that one first.</string>
     <string name="srv_partner_request_waiting_from">%1$s's request is waiting: answer that one first.</string>
     <string name="srv_partner_session_choice_gone">That title can no longer be chosen.</string>
-    <string name="srv_partner_session_title_by_schedule">This group's schedule decides which title each Group Watch Session plays.</string>
+    <string name="srv_partner_session_title_by_schedule">This group's schedule decides which title each Live Group Session plays.</string>
     <string name="srv_partner_session_title_finished">The group has watched all of that title.</string>
     <string name="srv_partner_someone_else_group_must_start">Someone else in the group must start what you asked for.</string>
-    <string name="srv_partner_someone_else_started_tonights_group">Someone else started tonight's Group Watch Session.</string>
+    <string name="srv_partner_someone_else_started_tonights_group">Someone else started tonight's Live Group Session.</string>
     <string name="srv_partner_title_cannot_added_tonight">That title cannot be added tonight.</string>
     <string name="srv_partner_title_not_queue">That title is not in the queue.</string>
     <string name="srv_partner_title_not_server">That title is not on this server.</string>
-    <string name="srv_partner_tonights_group_watch_session_cannot">Tonight's Group Watch Session cannot be moved now.</string>
-    <string name="srv_partner_tonights_group_watch_session_off">Tonight's Group Watch Session is off.</string>
-    <string name="srv_partner_tonights_group_watch_session_started">Tonight's Group Watch Session has started.</string>
+    <string name="srv_partner_tonights_group_watch_session_cannot">Tonight's Live Group Session cannot be moved now.</string>
+    <string name="srv_partner_tonights_group_watch_session_off">Tonight's Live Group Session is off.</string>
+    <string name="srv_partner_tonights_group_watch_session_started">Tonight's Live Group Session has started.</string>
     <string name="srv_partner_too_many_requests_once_try">Too many requests at once. Try again in a minute.</string>
     <string name="srv_pick_beside">shown beside another line</string>
     <string name="srv_pick_from_forced">matches an existing forced track</string>

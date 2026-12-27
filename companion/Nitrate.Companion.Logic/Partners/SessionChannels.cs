@@ -2,7 +2,7 @@ using Nitrate.Companion.Channels;
 
 namespace Nitrate.Companion.Partners;
 
-/// <summary>The household's channels as Group Watch Sessions use them.</summary>
+/// <summary>The household's channels as Live Group Sessions use them.</summary>
 public class SessionChannels : ISessionChannels
 {
     /// <summary>How many programs a group tunes in to, as many as someone tuning in on their own gets.</summary>

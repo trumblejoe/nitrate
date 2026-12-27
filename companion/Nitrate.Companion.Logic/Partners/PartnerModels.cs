@@ -24,7 +24,7 @@ public class GroupTitle
 
 /// <summary>
 /// People and the titles they watch together (shows, films, playlists, collections; e.g. Severance
-/// and The Bear with Tommy), with one schedule and one Group Watch Session time. Groups stored
+/// and The Bear with Tommy), with one schedule and one Live Group Session time. Groups stored
 /// before titles were a list have only <see cref="SeriesId"/>/<see cref="SeriesName"/>, read as a
 /// one-title list (<see cref="PartnerHub"/> moves them in on load); both are still written, as
 /// the first title, so an older plugin reads the group as before.

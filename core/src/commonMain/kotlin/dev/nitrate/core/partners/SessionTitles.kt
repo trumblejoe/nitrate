@@ -1,7 +1,7 @@
 package dev.nitrate.core.partners
 
 /**
- * Which of a group's titles its next Group Watch Session plays, on the group's page (Companion
+ * Which of a group's titles its next Live Group Session plays, on the group's page (Companion
  * feature [FEATURE]). Only a group with one session for all its titles ([PartyTime.ONE]) has a
  * choice: any member makes it, for that session.
  */

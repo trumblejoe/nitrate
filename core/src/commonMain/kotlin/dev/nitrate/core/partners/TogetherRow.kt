@@ -73,12 +73,12 @@ sealed interface TogetherChoice {
     /** Remove title [titleId] from group [group] (any member may; a group keeps at least one; what was watched stays in the record). */
     data class RemoveTitle(val group: WatchGroup, val titleId: String, val name: String, override val label: Words = words("partners_choice_remove_title", name)) : TogetherChoice
 
-    /** "Start a Group Watch Session": one for the group on [episode] (its members told at once, "Join"), then it plays (counting for the group). */
+    /** "Start a Live Group Session": one for the group on [episode] (its members told at once, "Join"), then it plays (counting for the group). */
     data class WatchNow(val episode: MediaItem, val groupId: String, val userIds: List<String>, val names: Words) : TogetherChoice {
         override val label = words("partners_choice_watch_now", names)
     }
 
-    /** "Ask to watch together": ask the group to start a Group Watch Session of [episode] (someone else hosts it), now or later. */
+    /** "Ask to watch together": ask the group to start a Live Group Session of [episode] (someone else hosts it), now or later. */
     data class AskToWatch(val episode: MediaItem, val groupId: String, val names: Words) : TogetherChoice {
         override val label = words("partners_choice_ask", names)
 
@@ -111,7 +111,7 @@ sealed interface TogetherChoice {
     }
 
     /**
-     * The group's next Group Watch Session: "Tonight's Group Watch Session: 8:15 · S1:E4 · Postpone… · Not tonight".
+     * The group's next Live Group Session: "Tonight's Live Group Session: 8:15 · S1:E4 · Postpone… · Not tonight".
      * Opens the same prompt as its reminder (Join, +15/+30/+60 min, Not tonight, Can't make it),
      * so nothing depends on catching the reminder.
      */
@@ -235,7 +235,7 @@ object TogetherRow {
      * Watch Session first, then for its part (the item itself, else the user's next part with that
      * group): mark it watched or unwatched for this group (with "Mark everything up to here
      * watched" when earlier parts aren't in the record yet), catching up to whoever's ahead, Watch
-     * now together ([canWatchNow]: the server has Group Watch Sessions), Watching in the same room, invite
+     * now together ([canWatchNow]: the server has Live Group Sessions), Watching in the same room, invite
      * someone, add a title or remove this one (its schedule is changed on the group's page only),
      * spoilers by the user's own progress (shows in a Together group; [ownSpoilers]: the shows
      * that already do), open it, start something new, leave. A group's card
@@ -248,7 +248,7 @@ object TogetherRow {
         episodes: List<MediaItem>,
         canWatchNow: Boolean,
         ownSpoilers: Set<String>,
-        /** Now, for the Group Watch Session's "Tonight's Group Watch Session: 8:15". */
+        /** Now, for the Live Group Session's "Tonight's Live Group Session: 8:15". */
         nowMs: Long = 0L,
         /** The server takes asks to watch together (Companion feature `asks`). */
         canAsk: Boolean = false,
@@ -271,7 +271,7 @@ object TogetherRow {
         val isShow = keepUp?.noun != "title" && (item.kind == ItemKind.EPISODE || item.kind == ItemKind.SERIES)
         val out = mutableListOf<TogetherChoice>()
         val ordered = real(episodes)
-        // Changes to a group's schedule waiting for the user's vote come first, then each group's Group Watch Session.
+        // Changes to a group's schedule waiting for the user's vote come first, then each group's Live Group Session.
         people.forEach { g ->
             val p = g.pending ?: return@forEach
             if (!p.voted) {
@@ -341,7 +341,7 @@ object TogetherRow {
     /**
      * The line under a card: the start card's hint, an invite ("Sam invites you"), else where the
      * user stands in the shared show ([WatchPartners.standing]). A group's card begins with its next
-     * Group Watch Session, when that's within the week ([WatchParty.liveAt]), or the part its schedule
+     * Live Group Session, when that's within the week ([WatchParty.liveAt]), or the part its schedule
      * lets out ([release]). While a session is going on the card says that instead ([liveLine]).
      * [people] false: without where each of the group is, where the page says so beside their names ([TogetherTab.people]).
      */
@@ -423,7 +423,7 @@ object TogetherRow {
         runId?.takeIf { it != group.id }?.let { id -> info?.groups?.firstOrNull { it.id == id } }?.titles?.firstOrNull()?.let { words("partners_session_from", it.name) }
 
     /**
-     * A group's card while its Group Watch Session is going on: "Live now" ("Starting" while it can still
+     * A group's card while its Live Group Session is going on: "Live now" ("Starting" while it can still
      * be started together), who is in it and which part it plays.
      */
     private fun liveLine(s: GroupWatchSession, item: MediaItem, stands: Standing?): Standing {
@@ -443,14 +443,14 @@ object TogetherRow {
         )
     }
 
-    /** [row] with the cards whose Group Watch Session is going on in front (the row's other cards as they were). */
+    /** [row] with the cards whose Live Group Session is going on in front (the row's other cards as they were). */
     fun liveFirst(row: dev.nitrate.core.rows.MediaRow, info: PartnersInfo?): dev.nitrate.core.rows.MediaRow {
         if (row.key !in ROW_KEYS || info == null || info.live.isEmpty()) return row
         val (live, rest) = row.items.partition { info.liveOn(it.watchGroupId) != null }
         return if (live.isEmpty() || row.items.take(live.size) == live) row else row.copy(items = live + rest)
     }
 
-    /** The Group Watch Session [item]'s card (a group's) tells of: the group's next, on the card of the title it plays, where that's known. */
+    /** The Live Group Session [item]'s card (a group's) tells of: the group's next, on the card of the title it plays, where that's known. */
     internal fun sessionOn(item: MediaItem, info: PartnersInfo?): WatchParty? {
         val id = item.watchGroupId ?: return null
         val party = info?.group(id)?.party ?: return null

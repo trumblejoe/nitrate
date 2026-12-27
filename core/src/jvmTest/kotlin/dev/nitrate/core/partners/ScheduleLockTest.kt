@@ -119,10 +119,10 @@ class ScheduleLockTest {
         for (origin in origins) {
             val only = ask(plugin.beforePlay(eps[2], host, origin))
             assertEquals("Sam has not watched this yet", only.title.english())
-            assertEquals(listOf("Start a Group Watch Session", "Watching in the same room", "Not now"), only.choices.map { it.label }?.english())
+            assertEquals(listOf("Start a Live Group Session", "Watching in the same room", "Not now"), only.choices.map { it.label }?.english())
             assertEquals(GuardDecision.Allow, plugin.beforePlay(eps[1], host, origin))
         }
-        // Without Group Watch Sessions: the same room, or not now.
+        // Without Live Group Sessions: the same room, or not now.
         assertEquals(listOf("Watching in the same room", "Not now"), ask(plugin.beforePlay(eps[2], PluginHost(server(g), noStore))).choices.map { it.label })
         // In a live session with Sam: plays as today.
         session.names = listOf("me", "sam")

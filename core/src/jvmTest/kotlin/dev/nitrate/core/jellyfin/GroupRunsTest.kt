@@ -84,7 +84,7 @@ class GroupRunsTest {
         fun line(run: String) = TogetherRow.line(eps[0].copy(watchGroupId = run), info, standings)!!.partners.english()
         assertTrue(line("$g~$heroes").endsWith("Superheroes"), line("$g~$heroes"))
         assertTrue(line("$g~$marvel~broadcast").endsWith("Marvel (broadcast schedule)"), line("$g~$marvel~broadcast"))
-        // Its next Group Watch Session, on the card of the title it plays only.
+        // Its next Live Group Session, on the card of the title it plays only.
         val now = 1_800_000_000_000L // Friday 15 January 2027, 08:00 UTC.
         val party = dev.nitrate.core.partners.WatchParty(g, now + 12 * 3_600_000L, now + 12 * 3_600_000L, runId = "$g~$marvel")
         val meeting = info.copy(groups = info.groups.map { it.copy(party = party) })

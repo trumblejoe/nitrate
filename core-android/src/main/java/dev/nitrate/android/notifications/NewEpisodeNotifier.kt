@@ -112,7 +112,7 @@ class AndroidNewEpisodeNotifier(private val context: Context, private val server
     /**
      * A party reminder came due: one quick look at the party as it stands (postponed: wake again
      * 15 minutes before the new time; off, or the user can't make it: nothing), then the
-     * notification "Group Watch Session with Tommy & Suzy · 8:00 · S1:E4" and the next party's wake-up.
+     * notification "Live Group Session with Tommy & Suzy · 8:00 · S1:E4" and the next party's wake-up.
      */
     suspend fun remindParty(groupId: String, title: String, with: String) {
         if (!partyRemindersEnabled.first()) return

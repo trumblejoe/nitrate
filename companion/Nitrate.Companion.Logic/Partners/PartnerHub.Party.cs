@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Nitrate.Companion.Partners;
 
 /// <summary>
-/// Group Watch Sessions (stored and called "party" in code and JSON): a group's recurring time (<see cref="GroupSchedule.Party"/>) and what
+/// Live Group Sessions (stored and called "party" in code and JSON): a group's recurring time (<see cref="GroupSchedule.Party"/>) and what
 /// happens to each occurrence. +15 minutes applies at once (once per person per night); +30, +60
 /// and "Not tonight" are requests that pass on a majority of the group (the asker counts as yes,
 /// as with schedule changes) and lapse at the current start time; a failed "Not tonight" is its
@@ -74,7 +74,7 @@ public partial class PartnerHub
         {
             if (n.Skipped || n.StartedBy is not null || now >= PartyRules.Start(n.At, n))
             {
-                throw new PartnerException(PartnerError.Invalid, Said.It("partner_tonights_group_watch_session_cannot", "Tonight's Group Watch Session cannot be moved now."));
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_tonights_group_watch_session_cannot", "Tonight's Live Group Session cannot be moved now."));
             }
 
             if (minutes == 15)
@@ -113,7 +113,7 @@ public partial class PartnerHub
 
             if (n.StartedBy is not null)
             {
-                throw new PartnerException(PartnerError.Invalid, Said.It("partner_tonights_group_watch_session_started", "Tonight's Group Watch Session has started."));
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_tonights_group_watch_session_started", "Tonight's Live Group Session has started."));
             }
 
             Ask(g, n, user, PartyRequest.Skip, 0, now, said);
@@ -166,12 +166,12 @@ public partial class PartnerHub
         {
             if (n.Skipped)
             {
-                throw new PartnerException(PartnerError.Invalid, Said.It("partner_tonights_group_watch_session_off", "Tonight's Group Watch Session is off."));
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_tonights_group_watch_session_off", "Tonight's Live Group Session is off."));
             }
 
             if (now < PartyRules.Start(n.At, n) - EarlyJoin)
             {
-                throw new PartnerException(PartnerError.Invalid, Said.It("partner_not_yet_time_group_watch", "It is not yet time for the Group Watch Session."));
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_not_yet_time_group_watch", "It is not yet time for the Live Group Session."));
             }
 
             n.CantMake.Remove(user);
@@ -216,7 +216,7 @@ public partial class PartnerHub
             ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_not_one_groups_titles", "That is not one of the group's titles."));
         if (g.Schedule?.Party is { Titles: not PartyTime.OneSession })
         {
-            throw new PartnerException(PartnerError.Invalid, Said.It("partner_session_title_by_schedule", "This group's schedule decides which title each Group Watch Session plays."));
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_session_title_by_schedule", "This group's schedule decides which title each Live Group Session plays."));
         }
 
         // Outside the lock: it reads the library.
@@ -231,12 +231,12 @@ public partial class PartnerHub
         {
             if (n.Skipped)
             {
-                throw new PartnerException(PartnerError.Invalid, Said.It("partner_tonights_group_watch_session_off", "Tonight's Group Watch Session is off."));
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_tonights_group_watch_session_off", "Tonight's Live Group Session is off."));
             }
 
             if (n.StartedBy is not null)
             {
-                throw new PartnerException(PartnerError.Invalid, Said.It("partner_tonights_group_watch_session_started", "Tonight's Group Watch Session has started."));
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_tonights_group_watch_session_started", "Tonight's Live Group Session has started."));
             }
 
             (n.PlaysId, n.PlaysBroadcast, n.ChosenBy) = (title.Id, title.Broadcast, user);
@@ -252,7 +252,7 @@ public partial class PartnerHub
         {
             if (n.StartedBy != user)
             {
-                throw new PartnerException(PartnerError.Invalid, Said.It("partner_someone_else_started_tonights_group", "Someone else started tonight's Group Watch Session."));
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_someone_else_started_tonights_group", "Someone else started tonight's Live Group Session."));
             }
 
             n.SessionId = sessionId;
@@ -348,7 +348,7 @@ public partial class PartnerHub
                 ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
             var slot = SlotOf(g, groupId, now);
             var t = PartyRules.Tonight(g.Schedule, g.Id, _state.Parties, now, slot)
-                ?? throw new PartnerException(PartnerError.Invalid, Said.It("partner_group_no_group_watch_session", "This group has no Group Watch Session time."));
+                ?? throw new PartnerException(PartnerError.Invalid, Said.It("partner_group_no_group_watch_session", "This group has no Live Group Session time."));
             var n = t.Night ?? NewNight(g.Id, t.At, slot);
             SettleNight(g, n, now, said);
             change(g, n, now, said);
@@ -505,7 +505,7 @@ public partial class PartnerHub
     }
 
     /// <summary>
-    /// What plays at the Group Watch Session: the title a member chose for it or it started with;
+    /// What plays at the Live Group Session: the title a member chose for it or it started with;
     /// else, taking turns, the one after the last session's; else the title the group watched most
     /// lately. Only titles with a part left count (a title's own session has only that title). Of
     /// it, the first part not everyone has watched (so nobody misses one), "S1:E4" or by name.

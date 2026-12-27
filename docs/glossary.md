@@ -43,15 +43,15 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Watch group** | People plus the titles they keep pace on | Partners, Watch partners | `partners`, `WatchPartners` |
 | **Group** / **Individual** | Whom a play counts for: the group's record, or the user's own (core `Viewing`) | Just me, For myself, Alone | `PlayOrigin.GroupCard` / `ForMyself` |
 | **Group page** | One watch group's page: its titles, people and conversation | | `GroupRoute` |
-| **Watch live** | A planned Group Watch Session, wherever its time is given: be there then | Session tonight | `WatchParty.WATCH_LIVE` |
+| **Watch live** | A planned Live Group Session, wherever its time is given: be there then | Session tonight | `WatchParty.WATCH_LIVE` |
 | **New episode** (New release) | A part a watch group's schedule lets out: watch it any time from then | Next part opens | `TogetherRow.release` |
-| **Group Watch Session** | Watching at the same moment in different places, started at the group's session time or any time | Watch party, Party | `party` |
+| **Live Group Session** | Watching at the same moment in different places, started at the group's session time or any time | Group Watch Session, Watch party, Party | `party` |
 | **Watching in the same room** | Everyone in the group here, on one screen | | `partners_choice_in_room` |
 | **With your groups** | Home's row of what the user watches with a group, and nothing else, right below their own; the docs and code call it the Watching together row | Watching together, Continue Watching and Next Up with your groups (on screen) | `home/up_next_together` |
 | **Movie night** | Choosing tonight's film or show together: who's here, deal three picks, vote | Tonight (as the feature's name) | `nights` |
 | **Keep pace** | A watch group's switch: spoilers hidden by the group's progress, and what the group hasn't watched waits for it | Together (as the switch's name; on screen it's "Keep pace with the group", with what it does under it) | `together` (stored) |
 | **Browse more** | The rest of a movie night's deal | Discover | `discover`, `DiscoverModel` |
-| **Invite** | Asking someone into a watch group or a Group Watch Session | Request | `invites` |
+| **Invite** | Asking someone into a watch group or a Live Group Session | Request | `invites` |
 | **Request** | Asking the group to watch now, move or skip a session | Ask, Invite | `GroupAsks`, `ScheduleAsks` |
 | **Chat** | The messages written while watching, and the feature | | `chat`, `notes` |
 | **Conversation** | All of a group's chat about one title (the group page, "Replay an earlier conversation") | Thread (on screen) | `threads`, Companion `ChatThreads` |

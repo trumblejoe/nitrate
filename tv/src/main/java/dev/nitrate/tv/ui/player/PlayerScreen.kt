@@ -307,7 +307,7 @@ fun PlayerScreen(
     // The result of "Send log", shown like a notice for a while.
     // "Send a report…": this playback as it was when pressed, in the report panel.
     var reportOf by remember { mutableStateOf<dev.nitrate.android.PlayerReport?>(null) }
-    // Live chat is there while this TV is in a Group Watch Session and the server has the Companion plugin
+    // Live chat is there while this TV is in a Live Group Session and the server has the Companion plugin
     // (or, kept for older apps, a SyncPlay group).
     val syncGroup = syncPlay?.group?.collectAsState()?.value
     val groupSession = watchGroups?.groupSessions?.current?.collectAsState()?.value
@@ -333,19 +333,19 @@ fun PlayerScreen(
         groupChat.start(i.id, player.currentPosition, dev.nitrate.android.playback.ChatChoices.take(i.id)) { ids -> displayPrefs.groupChatOn(ids) }
     }
     DisposableEffect(groupChat) { onDispose { groupChat?.close() } }
-    // Who it's watched with: the group button, for titles shared with a watch group and Group Watch Sessions.
+    // Who it's watched with: the group button, for titles shared with a watch group and Live Group Sessions.
     val company = rememberWatchCompany(
         watchGroups, item, enabled = clipEndMs == null && testPlay == null, groupChat,
         positionMs = { player.currentPosition }, durationMs = { player.duration.coerceAtLeast(0L) },
         segments = { session.segments.value },
     )
     val withChip = company?.chip?.collectAsState()?.value
-    // The group button (counting for, Group Watch Session): only where a group is involved.
+    // The group button (counting for, Live Group Session): only where a group is involved.
     val groupLabel = groupButtonLabel(withChip).takeIf { !easy }
     // The Chat button (its strip across the bottom), with a dot when something popped up since it was last open.
     val chatNew = (groupChat?.unread?.collectAsState()?.value ?: 0) > 0
     val chatLabel = stringResource(R.string.player_screen_chat).takeIf { chatAvailable && !easy }
-    // A Group Watch Session on this part: the countdown, reports, and the others' pauses and jumps offered.
+    // A Live Group Session on this part: the countdown, reports, and the others' pauses and jumps offered.
     val sessionPlayback = rememberSessionPlayback(watchGroups, item?.id, player, enabled = clipEndMs == null && testPlay == null)
     val sessionNotice = sessionPlayback?.notice?.collectAsState()?.value
     val sessionCountdown = sessionPlayback?.countdown?.collectAsState()?.value
@@ -872,12 +872,12 @@ fun PlayerScreen(
                 },
                 // Easy mode: play/pause, the seek bar, audio and subtitles (and lyrics) only.
                 buttons = listOfNotNull(
-                    // The Group Watch Session: the starter's Start now while it gathers; the others' pause or jump offered ("Pause too", "Catch up").
+                    // The Live Group Session: the starter's Start now while it gathers; the others' pause or jump offered ("Pause too", "Catch up").
                     PlayerAction(stringResource(R.string.player_screen_start_now), key = "session-start") { sessionPlayback?.startNow(); controlFocus.last = null; refocus() }.takeIf { sessionWaiting && groupSession?.startedByMe == true },
                     sessionNotice?.action?.let { a -> PlayerAction(a.text(), key = SESSION_KEY) { sessionPlayback?.act(); controlFocus.last = null; refocus() } },
                     PlayerAction(stringResource(R.string.player_screen_audio), ready) { panel = Panel.AUDIO },
                     PlayerAction(stringResource(R.string.player_screen_subtitles), ready) { panel = Panel.SUBTITLES },
-                    // The group button (who it counts for, Group Watch Sessions); in easy mode only who it counts for, said beside the buttons.
+                    // The group button (who it counts for, Live Group Sessions); in easy mode only who it counts for, said beside the buttons.
                     // The viewing pill: the people mark and the group, or the check and Individual (one look on the page and here).
                     groupLabel?.let { PlayerAction(it.text(), key = WITH_KEY, icon = if (withChip?.isGroup == true) dev.nitrate.tv.ui.partners.GroupIcon else androidx.compose.material.icons.Icons.Filled.Check) { toggle(Panel.GROUP) } },
                     // The chat: a strip across the bottom, the video above.
@@ -974,7 +974,7 @@ fun PlayerScreen(
         }
 
 
-        // The Group Watch Session: the countdown in the middle, the others' news top right; neither ever takes focus.
+        // The Live Group Session: the countdown in the middle, the others' news top right; neither ever takes focus.
         SessionCountdown(
             sessionCountdown,
             if (sessionWaiting) groupSession?.let { s -> dev.nitrate.core.partners.SessionPrompt.waiting(s, watchGroups?.partners?.value?.wholeGroup(s.groupId)) }?.text() else null,
@@ -1001,7 +1001,7 @@ fun PlayerScreen(
             }
         }
         // Notices that never take focus, in one stack at the top right (below the second subtitles when
-        // they're showing): the Group Watch Session's news, which group this counts for, a new sound output.
+        // they're showing): the Live Group Session's news, which group this counts for, a new sound output.
         val stackTop by androidx.compose.animation.core.animateDpAsState(
             if (secondLineHeight > 0) 36.dp + with(density) { secondLineHeight.toDp() } + 16.dp else 32.dp, label = "notices",
         )

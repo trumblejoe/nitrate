@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Nitrate.Companion.Tests;
 
-/// <summary>Group Watch Sessions of a group with several titles: which one plays, and going on with another.</summary>
+/// <summary>Live Group Sessions of a group with several titles: which one plays, and going on with another.</summary>
 public class SessionTitleTests
 {
     private static readonly Guid Joe = Guid.NewGuid();

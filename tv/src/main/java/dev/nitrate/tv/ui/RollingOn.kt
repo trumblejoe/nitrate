@@ -31,7 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 class RollingOn(
     private val nav: NavController,
-    /** Back was pressed before the next player opened: a Group Watch Session it was opening for is left. */
+    /** Back was pressed before the next player opened: a Live Group Session it was opening for is left. */
     private val onGivenUp: () -> Unit = {},
 ) {
     private var work: Job? = null

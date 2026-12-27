@@ -9,7 +9,7 @@ namespace Nitrate.Companion.Partners;
 
 /// <summary>
 /// Keeps groups' own watched records from the server's playback reports of live (SyncPlay)
-/// sessions, in any app: Group Watch Sessions (<see cref="WatchSessions"/>: a part played to the
+/// sessions, in any app: Live Group Sessions (<see cref="WatchSessions"/>: a part played to the
 /// end counts for that member in the session's group) and, for older apps, SyncPlay groups. A part played to the end (Jellyfin's played threshold,
 /// <see cref="PlaybackStopEventArgs.PlayedToCompletion"/>) counts for each member there, in the
 /// groups the session was started for, else where everyone there is in the group and it's the
@@ -101,7 +101,7 @@ public class TogetherRecorder : IHostedService
                 return;
             }
 
-            // A Group Watch Session: it counts for whoever played it to the end, in the session's group.
+            // A Live Group Session: it counts for whoever played it to the end, in the session's group.
             if (e.Session is { } own && _watchSessions.SessionOn(own.UserId, e.Item.Id) is { } watching)
             {
                 _partners.RecordLive(e.Item.Id, new[] { own.UserId }, watching.Id.ToString(), watching.Run);

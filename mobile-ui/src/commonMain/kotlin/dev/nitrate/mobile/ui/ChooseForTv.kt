@@ -46,7 +46,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 object ChooseForTv {
     /**
-     * The TV being chosen for. With [groupId], what's chosen starts a Group Watch Session of that
+     * The TV being chosen for. With [groupId], what's chosen starts a Live Group Session of that
      * group ([groupLabel]: "Suzy & Kim") hosted on the TV, instead of just playing there.
      */
     data class Target(val sessionId: String, val deviceName: String, val groupId: String? = null, val groupLabel: String? = null)

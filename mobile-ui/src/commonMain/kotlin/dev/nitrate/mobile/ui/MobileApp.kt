@@ -431,7 +431,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     if (!container.mayPlay(item)) { container.playTurnedDown(item); return@launch }
                     // Choosing for a TV from its remote: it goes there (the guards asked here, as for Play on…).
                     ChooseForTv.target.value?.takeIf { item.kind != dev.nitrate.core.model.ItemKind.BOOK }?.let { t ->
-                        // A Group Watch Session to start: the TV hosts it (its own guards and the group's schedule checked there).
+                        // A Live Group Session to start: the TV hosts it (its own guards and the group's schedule checked there).
                         if (t.groupId != null) {
                             val asked = runCatching { container.remote.askToStartSession(t.sessionId, t.groupId, item.id) }.isSuccess
                             if (asked) {
@@ -841,7 +841,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 }
             }
         }
-        // A Group Watch Session joined: its part plays (through the guards) from where this player starts, waiting for the countdown.
+        // A Live Group Session joined: its part plays (through the guards) from where this player starts, waiting for the countdown.
         LaunchedEffect(Unit) {
             container.groupSessions.openRequests.collect { open ->
                 val session = container.groupSessions.current.value
@@ -912,7 +912,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 }
             }
         }
-        // A phone's remote: "Start a Group Watch Session" hosted here (an app it steers: the PC, as the TV does). It
+        // A phone's remote: "Start a Live Group Session" hosted here (an app it steers: the PC, as the TV does). It
         // gathers longer than the usual minute (the phone's Start now says when) and plays here, counting for the
         // group, through the guards, in place of a player already open.
         LaunchedEffect(Unit) {
@@ -957,7 +957,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             ReturnPrompt(actions, hidden = currentEntry?.destination?.isPlayer() == true)
             // Watch parties: what the Companion sends as it happens; waits while the player is open.
             WatchPartyPrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)
-            // Group Watch Sessions someone in a group started ("Tommy started a Group Watch Session · Join"); waits while the player is open.
+            // Live Group Sessions someone in a group started ("Tommy started a Live Group Session · Join"); waits while the player is open.
             SessionJoinPrompt(actions, inPlayer = currentEntry?.destination?.isPlayer() == true)
             ContinuePrompt(actions)
             // Asks to watch together: someone's ask ("Start it" hosts it here), a later one's reminder, how one's own went.

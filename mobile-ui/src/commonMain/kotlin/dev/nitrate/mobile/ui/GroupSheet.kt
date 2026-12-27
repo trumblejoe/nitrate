@@ -118,7 +118,7 @@ fun PlayerGroupSheet(
     GroupSheet(
         chip = chip,
         problem = problem,
-        // A Group Watch Session of the group it counts for, from where this player is now.
+        // A Live Group Session of the group it counts for, from where this player is now.
         onStartSession = if (container.sessionsAvailable() && chip.group != null) ({
             scope.launch { problem = item?.let { container.startWatchingNow(it, chip.group, positionMs()) } }
         }) else null,
@@ -134,7 +134,7 @@ private enum class GroupPage { MAIN, ROOM }
 /**
  * The group panel as a sheet (the player's group button opens it): the top line says what this play
  * is for ("Group · Tommy & Suzy", "Individual": chosen before playing, locked while it plays) or "In a
- * Group Watch Session with Tommy"; "Watching in the same room" (Group); then "Start a Group Watch Session" (in one: leave
+ * Live Group Session with Tommy"; "Watching in the same room" (Group); then "Start a Live Group Session" (in one: leave
  * it, or end it for everyone when the user started it). The chat is the Chat button's ([PlayerChatPane]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -142,7 +142,7 @@ private enum class GroupPage { MAIN, ROOM }
 fun GroupSheet(
     chip: WithChip,
     problem: String? = null,
-    /** Starts a Group Watch Session (null: the server has none, or no group to start it for). */
+    /** Starts a Live Group Session (null: the server has none, or no group to start it for). */
     onStartSession: (() -> Unit)? = {},
     onLeaveSession: () -> Unit = {},
     onEndSession: () -> Unit = {},
@@ -178,7 +178,7 @@ private fun GroupMain(
 ) {
     // What this play is for: chosen before it started (the page's pill, the card), so only said here.
     Text(chip.label.text(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    // In a session the title already says who's in it ("In a Group Watch Session with Will").
+    // In a session the title already says who's in it ("In a Live Group Session with Will").
     if (!chip.inSession || chip.session.isEmpty()) Text(chip.who.text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (chip.inSession) {
         Action(stringResource(Res.string.group_sheet_leave_session), null, onClick = onLeaveSession)

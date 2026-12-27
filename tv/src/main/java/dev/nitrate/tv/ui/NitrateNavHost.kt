@@ -901,7 +901,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         // Starting the party from inside a player: it closes (its place kept) for the party's part.
         dev.nitrate.tv.ui.partners.WatchPartyPrompt(container, inPlayer, displayPrefs.easyMode) { item -> rolling.play { gate.play(item) } }
     }
-    // Group Watch Sessions someone in a group started ("Tommy started a Group Watch Session · Join"); in the player only a quiet note.
+    // Live Group Sessions someone in a group started ("Tommy started a Live Group Session · Join"); in the player only a quiet note.
     if (companion?.features?.contains(dev.nitrate.core.partners.GroupWatchSession.FEATURE) == true) {
         val inPlayer = nav.currentBackStackEntryAsState().value?.destination?.isPlayer() == true
         dev.nitrate.tv.ui.partners.SessionJoinPrompt(container, inPlayer, displayPrefs.easyMode)
@@ -1019,7 +1019,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     }
     // On the way out to the home screen: what was marked, locked or set to hide spoilers in the meantime.
     LaunchedEffect(appVisible) { if (!appVisible) homeChannels.refreshSoon() }
-    // A Group Watch Session joined: its part plays (through the guards) from where this player starts, waiting for the countdown.
+    // A Live Group Session joined: its part plays (through the guards) from where this player starts, waiting for the countdown.
     LaunchedEffect(Unit) {
         container.groupSessions.openRequests.collect { open ->
             val session = container.groupSessions.current.value
@@ -1110,7 +1110,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             }
         }
     }
-    // A phone's remote: "Start a Group Watch Session" hosted here. It gathers longer than the usual minute
+    // A phone's remote: "Start a Live Group Session" hosted here. It gathers longer than the usual minute
     // (the phone's Start now says when) and plays here, counting for the group, through the guards.
     // The phone's audio sync check: play its clip here (in place of one already playing), or save
     // what it measured for this TV (per way the sound goes out) and say so. A phone watching the TV

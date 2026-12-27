@@ -386,7 +386,7 @@ fun DesktopPlayer(
     }
 
     // Group chat (Companion) and who this is watched with, as on the other players.
-    // Live chat in a Group Watch Session (or, kept for older apps, a SyncPlay group).
+    // Live chat in a Live Group Session (or, kept for older apps, a SyncPlay group).
     val syncGroup = container.syncPlay.group.collectAsState().value
     val groupSession = container.groupSessions.current.collectAsState().value
     val chatGroup = container.chat.groupId.collectAsState().value?.takeIf { !local && ((groupSession != null && it == groupSession.id) || (syncGroup != null && it == syncGroup.id)) }
@@ -398,7 +398,7 @@ fun DesktopPlayer(
         segments = { session.segments.value },
     )
     val withChip = company?.chip?.collectAsState()?.value
-    // A Group Watch Session on this part: the countdown, reports, and the others' pauses and jumps offered.
+    // A Live Group Session on this part: the countdown, reports, and the others' pauses and jumps offered.
     val sessionPlayback = rememberSessionPlayback(
         container, item?.id, enabled = !local && clipEndMs == null && !testPlay,
         position = { session.currentMs() }, paused = { session.isPaused },
@@ -830,7 +830,7 @@ private fun BoxScope.TopBar(
             color = Color.White, style = MaterialTheme.typography.titleMedium,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
         )
-        // The group button: who it counts for and Group Watch Sessions (easy mode: who it counts for, said); the chat its own button.
+        // The group button: who it counts for and Live Group Sessions (easy mode: who it counts for, said); the chat its own button.
         GroupButton(withChip, easy, onOpen = { onPanel(Panel.GROUP) }, modifier = Modifier.padding(horizontal = 4.dp))
         if (chat != null && !easy) ChatButton(chat, onOpen = { onPanel(Panel.CHAT) })
         if (lyricsShown != null) TextButton(onClick = onLyrics) { Text(if (lyricsShown) stringResource(Res.string.player_desktop_hide_lyrics) else stringResource(Res.string.player_desktop_lyrics), color = Color.White) }

@@ -251,7 +251,7 @@ fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String?
 
 /**
  * A group's schedule: the release schedule (Binge, every 2 days, every 3 days or weekly with its
- * day, and the time new parts open), the Group Watch Session (optional days and time), the
+ * day, and the time new parts open), the Live Group Session (optional days and time), the
  * Together switch and, where the server keeps it ([lockable]), "If someone plays ahead", with what
  * they mean.
  */
@@ -768,7 +768,7 @@ fun TogetherChoicesDialog(
 @Composable
 fun StartTogetherDialog(container: AppContainer, onDismiss: () -> Unit) = GroupSetupDialog(container, onDismiss = onDismiss)
 
-/** A group's line in lists: "With Tommy · Thursdays 7pm · Group Watch Session Fridays 9pm · Together on". */
+/** A group's line in lists: "With Tommy · Thursdays 7pm · Live Group Session Fridays 9pm · Together on". */
 @Composable
 fun groupLine(g: dev.nitrate.core.partners.WatchGroup, withNames: Boolean = true): String {
     val s = g.schedule ?: dev.nitrate.core.partners.GroupSchedule()
@@ -1021,7 +1021,7 @@ private fun RecentlyWatchedPanel(container: AppContainer, isPicked: (String) -> 
 
 /**
  * "Watch something with someone", step by step ([dev.nitrate.core.partners.GroupSetup]): what
- * (one or more titles), who, the release schedule, the Group Watch Session (optional), Together on
+ * (one or more titles), who, the release schedule, the Live Group Session (optional), Together on
  * or off; then the invite is sent. A side panel: focus on each page's first choice, Back steps
  * back a page (from the first, closes). Easy mode: the same steps, without the explanations.
  */

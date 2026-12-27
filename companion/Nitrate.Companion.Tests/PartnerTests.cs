@@ -819,7 +819,7 @@ public class PartnerTests
         Assert.Equal(new[] { early, later }.OrderBy(x => x), hub.RecordLive(Ep2, new[] { Joe, Sam }, "s").OrderBy(x => x));
         // One person alone in a session nobody named counts for nothing.
         Assert.Empty(hub.RecordLive(Ep3, new[] { Joe }, "s"));
-        // A Group Watch Session's own session counts for its group.
+        // A Live Group Session's own session counts for its group.
         hub.ProposeSchedule(Joe, early, new GroupSchedule { TimeZone = "UTC", Party = new PartyTime { Days = new() { 0, 1, 2, 3, 4, 5, 6 }, Hour = 21 } });
         hub.Vote(Sam, early, hub.Groups(Sam).Single(g => g.Id == early).Pending!.Id, yes: true);
         _time.SetUtcNow(DateTimeOffset.Parse("2026-11-15T20:55:00Z", System.Globalization.CultureInfo.InvariantCulture));

@@ -10,7 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The guided setup of a new watch group: what, who, the pace, the Group Watch Session, Together. */
+/** The guided setup of a new watch group: what, who, the pace, the Live Group Session, Together. */
 class GroupSetupTest {
     private val severance = MediaItem("sev", "Severance", ItemKind.SERIES)
     private val bear = MediaItem("bear", "The Bear", ItemKind.SERIES)

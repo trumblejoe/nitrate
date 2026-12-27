@@ -31,7 +31,7 @@ fun interface TrayMessages {
 
 /**
  * The PC's notifications, said in Windows' notification area while Nitrate runs: the phone's new
- * episodes and seasons, invites and group requests, and Group Watch Session reminders (the shared
+ * episodes and seasons, invites and group requests, and Live Group Session reminders (the shared
  * [NotificationChecks]). The PC has no background worker, so the looks run while the app is open:
  * new episodes every 3 hours and soon after the server adds things, invites and requests every 15
  * minutes (and at once when the Companion says so), each party's reminder 15 minutes before it.

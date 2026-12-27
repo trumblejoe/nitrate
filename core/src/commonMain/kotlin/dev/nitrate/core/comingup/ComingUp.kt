@@ -61,7 +61,7 @@ data class EpisodesAiring(
     val here: Boolean get() = episodes.none { it.isMissing }
 }
 
-/** A watch group's Group Watch Session, at the group's own time; [live]: it's going on now (planned or not, so without a time). */
+/** A watch group's Live Group Session, at the group's own time; [live]: it's going on now (planned or not, so without a time). */
 data class SessionPlanned(
     override val day: Long, val groupId: String, val group: Words, val startsAtMs: Long, val clock: Words, val part: String?, val going: Boolean, val live: Boolean = false,
 ) : ComingUpEntry {
@@ -109,7 +109,7 @@ data class ComingUpDay(val day: Long, val entries: List<ComingUpEntry>)
  * right past midnight until it's read again. [failed]: it could not be read.
  */
 data class ComingUpWeek(val days: List<ComingUpDay>, val failed: Boolean = false) {
-    /** How many things are on [today] (a Group Watch Session the user isn't going to doesn't count). */
+    /** How many things are on [today] (a Live Group Session the user isn't going to doesn't count). */
     fun countOn(today: Long): Int = days.firstOrNull { it.day == today }?.entries.orEmpty().count { it !is SessionPlanned || it.going }
 
     /** "2 today", or "Live now" while a watch group's session is going on, for the stop's own line; null with nothing on. */
@@ -175,7 +175,7 @@ object ComingUp {
     }
 
     /**
-     * [days] with the Group Watch Sessions going on now ([live], of [groups]) first [today], each in
+     * [days] with the Live Group Sessions going on now ([live], of [groups]) first [today], each in
      * place of the one its group had planned for today. Kept apart from [days]: they come and go while
      * the rest stays as read.
      */

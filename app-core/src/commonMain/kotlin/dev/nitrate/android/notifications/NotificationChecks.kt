@@ -128,7 +128,7 @@ class NotificationChecks(
     /**
      * A party reminder came due: one quick look at the party as it stands (postponed: wake again
      * 15 minutes before the new time; off, or the user can't make it: nothing), then the reminder
-     * "Group Watch Session with Tommy & Suzy · 8:00 · S1:E4". Gives when to wake next (null: no need).
+     * "Live Group Session with Tommy & Suzy · 8:00 · S1:E4". Gives when to wake next (null: no need).
      */
     suspend fun partyDue(groupId: String, title: String, with: String, nowMs: Long): Long? {
         val party = server.watchParty(groupId) ?: return null

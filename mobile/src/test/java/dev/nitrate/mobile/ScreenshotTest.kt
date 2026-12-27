@@ -278,7 +278,7 @@ class ScreenshotTest {
 
     /**
      * The group panel: what the play is for ("Group · Will", locked while it plays), "Watching on
-     * your own", "We are in the same room" and Start a Group Watch Session; no chat (that's the Chat button's).
+     * your own", "We are in the same room" and Start a Live Group Session; no chat (that's the Chat button's).
      */
     @Test fun groupPanel() = shoot("phone-group-panel", setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "sessions")
@@ -347,10 +347,10 @@ class ScreenshotTest {
         }
     }
 
-    /** In a Group Watch Session the user started: the panel's top line says so; leaving it, ending it for everyone. */
+    /** In a Live Group Session the user started: the panel's top line says so; leaving it, ending it for everyone. */
     @Test fun withSession() = shoot("phone-with-session") { actions ->
         val chip = withChip(actions, inSession = true)
-        check(chip.label.en() == "In a Group Watch Session with Will") { chip.label.en() }
+        check(chip.label.en() == "In a Live Group Session with Will") { chip.label.en() }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             dev.nitrate.mobile.ui.GroupSheet(chip, onDismiss = {})
         }
@@ -593,7 +593,7 @@ class ScreenshotTest {
         c.refreshCompanionForTests()
     }) { dev.nitrate.mobile.ui.ImagesOverviewScreen(it) }
 
-    /** Will's group meets every evening: its next Group Watch Session is in two days. */
+    /** Will's group meets every evening: its next Live Group Session is in two days. */
     private fun comingUpGroup(c: AppContainer) {
         val fake = c.server as dev.nitrate.testing.FakeServer
         fake.partnerInfo = fake.partnerInfo.copy(groups = listOf(
@@ -2481,7 +2481,7 @@ class ScreenshotTest {
         dev.nitrate.mobile.ui.PlayerMoreSheet(actions, session, sleepAt = null, sleepAtEnd = true, onSleep = { _, _ -> }, onPictureInPicture = {}, onPlayedElsewhere = {}, onDismiss = {})
     }
 
-    /** "Will started a Group Watch Session", joined late: Join at where the group is, or from the beginning. */
+    /** "Will started a Live Group Session", joined late: Join at where the group is, or from the beginning. */
     /** A part watched live is over: the group's titles by their covers, and how long there is to choose. */
     @Test fun sessionContinue() = shoot("phone-session-continue") { actions ->
         dev.nitrate.mobile.ui.ContinueDialog(actions, dev.nitrate.core.partners.SessionChoosing(System.currentTimeMillis() + 45_000, (actions.server as dev.nitrate.testing.FakeServer).sampleOptions()), onEnd = {}, onChoose = {})
@@ -3395,12 +3395,12 @@ class ScreenshotTest {
         dev.nitrate.mobile.ui.ChooseForTv.done()
     }
 
-    /** The remote's Group Watch Session card with none going: Start one hosted on the TV, who first (then what, by choosing). */
+    /** The remote's Live Group Session card with none going: Start one hosted on the TV, who first (then what, by choosing). */
     @Test fun remoteSessionStart() = shoot("phone-remote-session-start", setup = { c ->
         (c.server as FakeServer).companionFeatures += "sessions"
         c.refreshCompanionForTests()
     }, act = {
-        compose.onNodeWithText("Start a Group Watch Session").performClick()
+        compose.onNodeWithText("Start a Live Group Session").performClick()
         compose.waitForIdle()
     }) { a -> androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { dev.nitrate.mobile.ui.RemoteSessionCard(a, "s1", "Living room TV") } }
 

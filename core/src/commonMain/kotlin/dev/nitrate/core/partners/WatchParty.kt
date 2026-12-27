@@ -7,7 +7,7 @@ import dev.nitrate.core.words.plural
 import dev.nitrate.core.words.words
 
 /**
- * A watch group's recurring Group Watch Session (Companion feature `party`; called "party" in code
+ * A watch group's recurring Live Group Session (Companion feature `party`; called "party" in code
  * and stored data, which keep their names): one or more weekdays
  * ([days], 0 = Sunday) at [hour]:[minute] in the server's time zone, kept with the group's
  * schedule ([GroupSchedule.party]) and changed by a majority like the rest of it. It holds nothing
@@ -120,7 +120,7 @@ data class PartyDelay(val name: String, val minutes: Int, val mine: Boolean)
 data class PartyAsk(val id: String, val fromName: String, val kind: String, val minutes: Int, val yes: List<String>, val no: List<String>, val voted: Boolean, val mine: Boolean) {
     val skip get() = kind == SKIP
 
-    /** "Suzy asks to postpone by 30 minutes", "Suzy asks to skip tonight's Group Watch Session". */
+    /** "Suzy asks to postpone by 30 minutes", "Suzy asks to skip tonight's Live Group Session". */
     val text: Words get() = if (skip) words("partners_party_ask_skip", fromName) else plural("partners_party_ask_later", minutes, fromName, minutes)
 
     companion object {
@@ -211,7 +211,7 @@ data class WatchParty(
     /** Whether it's tonight's, near enough to join now (from an hour before until it's over). */
     fun joinable(nowMs: Long): Boolean = !skipped && nowMs >= startsAtMs - JOIN_EARLY_MS && nowMs < startsAtMs + GRACE_MS
 
-    /** "Watch live · Tonight 8:15 PM · S1:E4", "Live session was set for 8:15 PM · S1:E4", "Tonight's Group Watch Session is off". */
+    /** "Watch live · Tonight 8:15 PM · S1:E4", "Live session was set for 8:15 PM · S1:E4", "Tonight's Live Group Session is off". */
     fun line(nowMs: Long): Words {
         val tonight = startsAtMs - nowMs < 18 * 3_600_000L
         if (skipped) return if (tonight) words("partners_party_tonight_off") else words("partners_party_next_off")
@@ -220,7 +220,7 @@ data class WatchParty(
     }
 
     companion object {
-        /** What a planned Group Watch Session is called wherever it says when: be there at that time. */
+        /** What a planned Live Group Session is called wherever it says when: be there at that time. */
         val WATCH_LIVE = words("partners_watch_live")
 
         const val LEAD_MS = 15 * 60_000L

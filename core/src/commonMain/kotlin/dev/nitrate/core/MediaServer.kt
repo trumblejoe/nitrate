@@ -1072,18 +1072,18 @@ interface MediaServer {
     /** Passes the break after [afterId] in one of group [groupId]'s playlists for everyone in it, or brings it back (Companion feature `groupbreaks`). */
     suspend fun passGroupBreak(groupId: String, afterId: String, passed: Boolean): Unit = unsupported()
 
-    /** Tells the server live (SyncPlay) session [sessionId] was started for group [groupId] ("Start a Group Watch Session"), so what it plays counts for the group. */
+    /** Tells the server live (SyncPlay) session [sessionId] was started for group [groupId] ("Start a Live Group Session"), so what it plays counts for the group. */
     suspend fun sessionForGroup(groupId: String, sessionId: String): Unit = unsupported()
 
-    // ---- Group Watch Sessions (Companion feature `sessions`): every answer carries the server's clock ----
+    // ---- Live Group Sessions (Companion feature `sessions`): every answer carries the server's clock ----
 
-    /** The live Group Watch Sessions of the user's groups. */
+    /** The Live Group Sessions under way in the user's groups. */
     suspend fun watchSessions(): List<dev.nitrate.core.partners.GroupWatchSession> = emptyList()
 
     /** Asks to watch together the user should see: open ones in their groups, and their own lately (Companion feature `asks`). */
     suspend fun watchAsks(): List<dev.nitrate.core.partners.WatchAsk> = emptyList()
 
-    /** Asks [groupId] to start a Group Watch Session of [itemId], now (0) or 15, 30 or 60 minutes later. */
+    /** Asks [groupId] to start a Live Group Session of [itemId], now (0) or 15, 30 or 60 minutes later. */
     suspend fun askToWatch(groupId: String, itemId: String, laterMinutes: Int): dev.nitrate.core.partners.WatchAsk = unsupported()
 
     /** "Start it" ([take]: the user hosts it; the first one wins) or Not now. */
@@ -1138,17 +1138,17 @@ interface MediaServer {
     /** The guests' page for [code] on this server (what the TV's QR code holds), or null without a server. */
     fun nightGuestUrl(code: String): String? = null
 
-    /** Starts a Group Watch Session of [groupId] on [itemId] (or joins the group's live one); the group's open apps are told at once. */
+    /** Starts a Live Group Session of [groupId] on [itemId] (or joins the group's live one); the group's open apps are told at once. */
     suspend fun startWatchSession(groupId: String, itemId: String, startMs: Long = 0): dev.nitrate.core.partners.SessionJoin = unsupported()
 
     /** [startWatchSession], gathering for [gatherMinutes] before it starts by itself (started from a phone's remote). */
     suspend fun startWatchSession(groupId: String, itemId: String, startMs: Long, gatherMinutes: Int): dev.nitrate.core.partners.SessionJoin =
         startWatchSession(groupId, itemId, startMs)
 
-    /** One Group Watch Session as the user sees it. */
+    /** One Live Group Session as the user sees it. */
     suspend fun watchSession(sessionId: String): dev.nitrate.core.partners.GroupWatchSession = unsupported()
 
-    /** Joins a Group Watch Session (together while it gathers; later at where the group is, or from the beginning: [fromStart]). */
+    /** Joins a Live Group Session (together while it gathers; later at where the group is, or from the beginning: [fromStart]). */
     suspend fun joinWatchSession(sessionId: String, fromStart: Boolean = false): dev.nitrate.core.partners.SessionJoin = unsupported()
 
     /** The starter's "Start now": the countdown starts without waiting for the rest. */
@@ -1170,10 +1170,10 @@ interface MediaServer {
      */
     suspend fun continueWatchSession(sessionId: String, program: Int, runId: String): dev.nitrate.core.partners.SessionJoin = unsupported()
 
-    /** Leaves a Group Watch Session (the last one out ends it). */
+    /** Leaves a Live Group Session (the last one out ends it). */
     suspend fun leaveWatchSession(sessionId: String): Unit = unsupported()
 
-    /** The starter ends the Group Watch Session for everyone. */
+    /** The starter ends the Live Group Session for everyone. */
     suspend fun endWatchSession(sessionId: String): Unit = unsupported()
 
     /** Asks the group to change its schedule; it takes effect once more than half the group agrees (both, in a pair). */

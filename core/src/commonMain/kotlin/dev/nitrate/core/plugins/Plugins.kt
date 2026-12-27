@@ -26,17 +26,17 @@ class PluginHost(val server: MediaServer, val store: PluginStorage, val together
 
 /** This device's watch-together (SyncPlay) session, as plugins see it. */
 interface TogetherSession {
-    /** The names of the people in this device's Group Watch Session (the user among them); empty outside one. */
+    /** The names of the people in this device's Live Group Session (the user among them); empty outside one. */
     fun participants(): List<String>
 
-    /** The id of this device's Group Watch Session, null outside one. */
+    /** The id of this device's Live Group Session, null outside one. */
     fun sessionId(): String? = null
 
-    /** Whether "Start a Group Watch Session" can start one (the server has Group Watch Sessions). */
+    /** Whether "Start a Live Group Session" can start one (the server has Live Group Sessions). */
     fun available(): Boolean = true
 
     /**
-     * Starts watching [item] together: a Group Watch Session of group [groupId] on it (or the
+     * Starts watching [item] together: a Live Group Session of group [groupId] on it (or the
      * group's live one), the members ([userIds], [names]) told at once. The item is then played as usual.
      */
     suspend fun start(item: MediaItem, groupId: String, userIds: List<String>, names: dev.nitrate.core.words.Words)

@@ -159,7 +159,7 @@ class WatchPartnersTest {
         val labels = TogetherRow.choices(eps[2], info, mapOf("bear" to k), episodes, canWatchNow = true, ownSpoilers = emptySet()).map { it.label }
         assertEquals(
             listOf(
-                "Mark S1:E3 watched · Group · Kim", "Start a Group Watch Session with Kim", "Watching in the same room", "Invite someone to watch with Kim",
+                "Mark S1:E3 watched · Group · Kim", "Start a Live Group Session with Kim", "Watching in the same room", "Invite someone to watch with Kim",
                 "Add a title to the group", "Open the show", "Watch something with someone", "Leave the group with Kim",
             ),
             labels?.english(),
@@ -325,7 +325,7 @@ class WatchPartnersTest {
         // Nothing is locked: watching it together now is offered; the schedule can be changed.
         val c = TogetherRow.choices(eps[2], info, standings, eps, canWatchNow = true, ownSpoilers = emptySet())
         assertTrue(c.any { it is TogetherChoice.WatchNow })
-        // Without Group Watch Sessions on the server, no Start a Group Watch Session.
+        // Without Live Group Sessions on the server, no Start a Live Group Session.
         assertFalse(TogetherRow.choices(eps[2], info, standings, eps, canWatchNow = false, ownSpoilers = emptySet()).any { it is TogetherChoice.WatchNow })
         // "Open the show" from a group's card carries the group into its details page.
         assertEquals("g1", TogetherRow.choices(eps[2].copy(watchGroupId = "g1"), info, standings, eps, true, emptySet()).filterIsInstance<TogetherChoice.OpenShow>().single().groupId)
@@ -447,7 +447,7 @@ class WatchPartnersTest {
         // From the library, alone: asked first, never refused.
         val ask = plugin.beforePlay(eps[2], host(togetherGroup())) as dev.nitrate.core.plugins.GuardDecision.Ask
         assertEquals("Sam has not watched this yet", ask.title.english())
-        assertEquals(listOf("Start a Group Watch Session", "Watching in the same room", "Watch as Individual", "Not now"), ask.choices.map { it.label }?.english())
+        assertEquals(listOf("Start a Live Group Session", "Watching in the same room", "Watch as Individual", "Not now"), ask.choices.map { it.label }?.english())
         assertTrue(ask.message.english(), ask.message.english().contains("Sam"))
         // Watching now together starts the session with the group's members invited, then plays.
         (ask.choices.first().action as dev.nitrate.core.plugins.GuardAction.RunThenPlay).run()

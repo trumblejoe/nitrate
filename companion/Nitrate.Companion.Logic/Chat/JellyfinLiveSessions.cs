@@ -6,7 +6,7 @@ using Nitrate.Companion.Insights;
 namespace Nitrate.Companion.Chat;
 
 /// <summary>
-/// Live sessions are Group Watch Sessions (<see cref="Partners.WatchSessions"/>, by their own ids),
+/// Live sessions are Live Group Sessions (<see cref="Partners.WatchSessions"/>, by their own ids),
 /// else the server's SyncPlay groups (older apps), whose participants come as user names.
 /// </summary>
 public class JellyfinLiveSessions : ILiveSessions

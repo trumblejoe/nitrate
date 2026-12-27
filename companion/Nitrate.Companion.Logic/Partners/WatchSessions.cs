@@ -1,7 +1,7 @@
 namespace Nitrate.Companion.Partners;
 
 /// <summary>
-/// One member of a Group Watch Session as the members see it.
+/// One member of a Live Group Session as the members see it.
 /// </summary>
 /// <param name="Id">The member.</param>
 /// <param name="Name">Their name.</param>
@@ -13,7 +13,7 @@ namespace Nitrate.Companion.Partners;
 public record SessionMemberView(Guid Id, string Name, bool Me, long PositionMs, bool Paused, bool Leader, bool Together);
 
 /// <summary>
-/// A Group Watch Session as one member (or a member of its group who hasn't joined) sees it, with
+/// A Live Group Session as one member (or a member of its group who hasn't joined) sees it, with
 /// the server's clock (<paramref name="ServerTime"/>) so apps can correct for their own.
 /// </summary>
 /// <param name="Id">The session (also the id group chat and notes use for it).</param>
@@ -136,7 +136,7 @@ public interface ISessionChannels
 }
 
 /// <summary>
-/// Group Watch Sessions: a watch group watching one part (an episode or film) at the same moment,
+/// Live Group Sessions: a watch group watching one part (an episode or film) at the same moment,
 /// each on their own player. Someone starts one (at the group's session time, or any time with
 /// "Watch now together"); the group's open apps are told at once ("Tommy started the session ·
 /// Join"). Everyone who joins within the first minute (<see cref="Gather"/>) starts together: the
@@ -438,7 +438,7 @@ public class WatchSessions
             var s = Visible(user, sessionId, now);
             if (!s.Members.TryGetValue(user, out var m) || m.Left)
             {
-                throw new PartnerException(PartnerError.Invalid, Said.It("partner_join_group_watch_session_first", "Join the Group Watch Session first."));
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_join_group_watch_session_first", "Join the Live Group Session first."));
             }
 
             if (s.Ended is null && program >= s.Program)
@@ -468,7 +468,7 @@ public class WatchSessions
             var s = Visible(user, sessionId, now);
             if (s.Channel is null || !s.Members.TryGetValue(user, out var m) || m.Left)
             {
-                throw new PartnerException(PartnerError.Invalid, Said.It("partner_join_group_watch_session_first", "Join the Group Watch Session first."));
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_join_group_watch_session_first", "Join the Live Group Session first."));
             }
 
             m.ReportedAt = now;
@@ -561,7 +561,7 @@ public class WatchSessions
             var s = Visible(user, sessionId, now);
             if (s.Ended is not null)
             {
-                throw new PartnerException(PartnerError.Invalid, Said.It("partner_group_watch_session_ended", "That Group Watch Session has ended."));
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_group_watch_session_ended", "That Live Group Session has ended."));
             }
 
             if (s.Channel is not null && _channels?.CanSee(s.ItemId, user) != true)
@@ -599,7 +599,7 @@ public class WatchSessions
             {
                 if (!In(s, user))
                 {
-                    throw new PartnerException(PartnerError.Invalid, Said.It("partner_join_group_watch_session_first", "Join the Group Watch Session first."));
+                    throw new PartnerException(PartnerError.Invalid, Said.It("partner_join_group_watch_session_first", "Join the Live Group Session first."));
                 }
 
                 SetStart(s, now, user);
@@ -758,7 +758,7 @@ public class WatchSessions
         }
     }
 
-    /// <summary>Whether <paramref name="sessionId"/> is a Group Watch Session (live or ended lately).</summary>
+    /// <summary>Whether <paramref name="sessionId"/> is a Live Group Session (live or ended lately).</summary>
     public bool Knows(Guid sessionId)
     {
         lock (_lock)
@@ -868,7 +868,7 @@ public class WatchSessions
         Due(now);
         if (!_sessions.TryGetValue(sessionId, out var s) || !(Audience(s).Contains(user) || s.Members.ContainsKey(user)))
         {
-            throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group_watch_session", "No such Group Watch Session."));
+            throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group_watch_session", "No such Live Group Session."));
         }
 
         return s;

@@ -29,7 +29,7 @@ public record ScheduleMessage(
     Guid ChangeId, IReadOnlyList<string> Titles, string? FromName, bool FromMe, GroupSchedule Proposed, GroupSchedule? Current, string? Outcome);
 
 /// <summary>
-/// What one member's apps are sent about a Group Watch Session (<see cref="WatchSessions"/>), also
+/// What one member's apps are sent about a Live Group Session (<see cref="WatchSessions"/>), also
 /// under <see cref="PartyPush.Header"/> with the kind <see cref="PartyPush.SessionKind"/>: the first
 /// fields are a <see cref="PartyMessage"/>'s, so older apps read it as party news that changes
 /// nothing. <paramref name="Event"/> says what happened (started, countdown, joined, left, pause,
@@ -71,7 +71,7 @@ public class PartyPush : IHostedService, IDisposable
     /// </summary>
     public const string RequestKind = "request";
 
-    /// <summary>The kind of a Group Watch Session's news.</summary>
+    /// <summary>The kind of a Live Group Session's news.</summary>
     public const string SessionKind = "session";
 
     /// <summary>The kind of an ask to watch together's news.</summary>

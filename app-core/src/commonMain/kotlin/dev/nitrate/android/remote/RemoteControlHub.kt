@@ -77,7 +77,7 @@ class RemoteControlHub(
                         val text = e.arguments["Text"].orEmpty()
                         // A new invite into a watch group: the invites are read again (and notified).
                         if (dev.nitrate.core.jellyfin.isInviteNews(text)) { _inviteNews.tryEmit(Unit); return@collect }
-                        // Schedule changes, Group Watch Sessions and asks to watch together come the same way, told apart by their kind.
+                        // Schedule changes, Live Group Sessions and asks to watch together come the same way, told apart by their kind.
                         dev.nitrate.core.partners.AskNews.decode(text)?.let { _askNews.tryEmit(it) }
                             ?: dev.nitrate.core.nights.NightNews.decode(text)?.let { _nightNews.tryEmit(it) }
                             ?: dev.nitrate.core.partners.SessionNews.decode(text)?.let { _sessionNews.tryEmit(it) }
@@ -132,7 +132,7 @@ class RemoteControlHub(
 
     private val _sessionNews = MutableSharedFlow<dev.nitrate.core.partners.SessionNews>(extraBufferCapacity = 32)
 
-    /** What the Companion tells this app about Group Watch Sessions in the user's groups (started, countdown, pauses, jumps…), as it happens. */
+    /** What the Companion tells this app about Live Group Sessions in the user's groups (started, countdown, pauses, jumps…), as it happens. */
     val sessionNews: SharedFlow<dev.nitrate.core.partners.SessionNews> = _sessionNews
 
     private val _askNews = MutableSharedFlow<dev.nitrate.core.partners.AskNews>(extraBufferCapacity = 16)
@@ -234,10 +234,10 @@ class RemoteControlHub(
     fun withdrawSoon(promptId: String) { scope.launch { withdraw(promptId) } }
 
     private val _sessionStarts = MutableSharedFlow<dev.nitrate.core.remote.RemoteSessionStart>(extraBufferCapacity = 2)
-    /** TV: a phone's remote asks it to start a Group Watch Session, hosted here. */
+    /** TV: a phone's remote asks it to start a Live Group Session, hosted here. */
     val sessionStarts: SharedFlow<dev.nitrate.core.remote.RemoteSessionStart> = _sessionStarts
 
-    /** Phone: asks the TV whose session is [sessionId] to start a Group Watch Session of [groupId] on [itemId] there. */
+    /** Phone: asks the TV whose session is [sessionId] to start a Live Group Session of [groupId] on [itemId] there. */
     suspend fun askToStartSession(sessionId: String, groupId: String, itemId: String) =
         server.sendMessage(sessionId, dev.nitrate.core.remote.RemoteSessionStart.HEADER, dev.nitrate.core.remote.RemoteSessionStart.encode(dev.nitrate.core.remote.RemoteSessionStart(groupId, itemId)))
 
