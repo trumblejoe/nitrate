@@ -17,6 +17,9 @@ public class GroupTitle
     /// at the group's own pace and on its broadcast schedule, each with progress of its own.
     /// </summary>
     public bool Broadcast { get; set; }
+
+    /// <summary>Gets or sets the list it's the group's own copy of (<see cref="IGroupCopies"/>); null: the title itself.</summary>
+    public string? List { get; set; }
 }
 
 /// <summary>

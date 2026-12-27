@@ -215,8 +215,20 @@ object Viewing {
     fun groupsOn(item: dev.nitrate.core.model.MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): List<WatchGroup> {
         // One of their titles itself, also while nothing is known of its progress yet (just added).
         info?.on(item.id)?.takeIf { it.isNotEmpty() }?.let { return it }
+        // The user's own playlist, which the group has a copy of.
+        info?.groups?.filter { it.watches(item.id) }?.takeIf { it.isNotEmpty() }?.let { return it }
         val title = TogetherRow.titleOf(item, standings) ?: return emptyList()
         return info?.on(title).orEmpty()
+    }
+
+    /**
+     * The playlist whose page shows [playlistId] in [groupId]'s viewing (null: Individual): a group watches
+     * its own copy, the user their own, so the pill goes from one to the other. The same one where there's no other.
+     */
+    fun playlistFor(playlistId: String, groupId: String?, info: PartnersInfo?): String {
+        val titles = (if (groupId == null) info?.groups else listOfNotNull(info?.group(groupId))).orEmpty().flatMap { it.titles }
+        return if (groupId == null) titles.firstOrNull { it.id == playlistId }?.ownId ?: playlistId
+        else titles.firstOrNull { it.id == playlistId || it.ownId == playlistId }?.id ?: playlistId
     }
 
     /**

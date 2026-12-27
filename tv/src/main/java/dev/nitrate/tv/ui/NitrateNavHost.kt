@@ -754,7 +754,14 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             val id = route.playlistId
             // Group (entered from a watch group, or picked in the page's pill) or Individual: its parts' marks and plays follow it.
             var viewing by androidx.compose.runtime.saveable.rememberSaveable(id) { androidx.compose.runtime.mutableStateOf(route.group) }
-            dev.nitrate.tv.ui.partners.ProvideGroupMarks(container, viewing, onSwitch = { viewing = it }, onOpenGroup = { g, t -> nav.navigate(GroupRoute(g, t)) }) {
+            val switch = { to: String? ->
+                // A group watches its own copy of a playlist everyone has their own of: the page gives way to that one's.
+                val own = dev.nitrate.core.playlists.PlaylistRuns.playlist(id)
+                val page = dev.nitrate.core.partners.Viewing.playlistFor(own, to, container.partners.value)
+                if (page == own) viewing = to
+                else nav.navigate(PlaylistRoute(page, group = to)) { popUpTo<PlaylistRoute> { inclusive = true } }
+            }
+            dev.nitrate.tv.ui.partners.ProvideGroupMarks(container, viewing, onSwitch = switch, onOpenGroup = { g, t -> nav.navigate(GroupRoute(g, t)) }) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalOpenGroup provides viewing) {
                     playlistPage(id, null, route.at) {
                         val own = dev.nitrate.core.playlists.PlaylistRuns.playlist(id)

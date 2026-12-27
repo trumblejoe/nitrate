@@ -13,7 +13,7 @@ class PlaylistsServer(val base: FakeServer = FakeServer()) : MediaServer by base
     private val saga = (1..12).map { MediaItem("saga$it", "Booth $it", ItemKind.MOVIE, runtimeMs = 7_200_000, premiereDateMs = it * 86_400_000L) }
     private val series = (1..10).map { MediaItem("reel$it", "Night Reel $it", ItemKind.EPISODE, seriesId = "series-1", seriesName = "Night Reel", seasonNumber = 1, indexNumber = it, runtimeMs = 2_700_000, premiereDateMs = it * 86_400_000L) }
     private val films = listOf("m1", "m2", "m3", "m4").map { MediaItem(it, "Film $it", ItemKind.MOVIE, runtimeMs = 6_000_000) }
-    private val lists = listOf(
+    private var lists = listOf(
         Triple("booth-chrono", "Booth Saga: Chronological Order", saga.drop(6) + saga.take(6)),
         Triple("booth-release", "Booth Saga: Release Order", saga),
         Triple("booth-timeline", "Booth Saga: Sacred Timeline", saga.drop(4).reversed()),
@@ -84,6 +84,23 @@ class PlaylistsServer(val base: FakeServer = FakeServer()) : MediaServer by base
         )
     }
 
+    /** Will's group watches its own copy of the user's "Night Reel Complete" (which has only its last seven left), four in. */
+    fun groupOnItsCopy() {
+        val title = dev.nitrate.core.partners.GroupTitle("reel-group", "Night Reel Complete", ownId = "reel-all")
+        base.partnerInfo = dev.nitrate.core.partners.PartnersInfo(
+            groups = listOf(
+                dev.nitrate.core.partners.WatchGroup(
+                    "g1", title.id, title.name, listOf(dev.nitrate.core.writing.UserRef("will", "Will")), 0,
+                    ownRecord = (1..4).map { "reel$it" }.toSet(), titleList = listOf(title),
+                ),
+            ),
+            incoming = emptyList(), outgoing = emptyList(),
+        )
+        lists = lists.map { if (it.first == "reel-all") Triple(it.first, it.second, series.drop(3)) else it }
+        copies = listOf(Triple("reel-group", title.name, series))
+    }
+    private var copies = emptyList<Triple<String, String, List<MediaItem>>>()
+
     /** Marks made in groups, as asked. */
     val marked get() = base.groupMarks.toList()
 
@@ -110,8 +127,8 @@ class PlaylistsServer(val base: FakeServer = FakeServer()) : MediaServer by base
     }
 
     override suspend fun titleItems(titleId: String) = playlistItems(titleId)
-    override suspend fun playlistItems(playlistId: String) = lists.first { it.first == playlistId }.third
-    override suspend fun getItem(itemId: String) = if (itemId == library.id) library else lists.firstOrNull { it.first == itemId }?.let { MediaItem(it.first, it.second, ItemKind.PLAYLIST) } ?: base.getItem(itemId)
+    override suspend fun playlistItems(playlistId: String) = (lists + copies).first { it.first == playlistId }.third
+    override suspend fun getItem(itemId: String) = if (itemId == library.id) library else (lists + copies).firstOrNull { it.first == itemId }?.let { MediaItem(it.first, it.second, ItemKind.PLAYLIST) } ?: base.getItem(itemId)
     override fun imageUrl(item: MediaItem, kind: ImageKind, maxHeight: Int) = base.imageUrl(item.copy(id = art(item.id)), kind, maxHeight)
     override fun backdropUrl(item: MediaItem) = base.backdropUrl(item.copy(id = art(item.id)))
     override fun backdropUrl(item: MediaItem, maxWidth: Int) = backdropUrl(item)

@@ -194,6 +194,19 @@ public class ThreadBook
         }
     }
 
+    /// <summary>A group's title goes by another id now (its own copy of a playlist): its threads go with it.</summary>
+    public void Move(Guid groupId, Guid titleId, Guid to)
+    {
+        lock (_lock)
+        {
+            foreach (var t in Of(groupId, titleId))
+            {
+                Put(t with { TitleId = to });
+                _db.DeleteRecord(Kind, Owner(groupId, titleId), t.Id.ToString("N"));
+            }
+        }
+    }
+
     private ChatThread Put(ChatThread thread)
     {
         _db.PutRecord(Kind, OwnerOf(thread), thread.Id.ToString("N"), JsonSerializer.Serialize(thread), thread.Started);

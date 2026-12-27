@@ -398,7 +398,14 @@ fun PlaylistScreen(actions: AppActions, playlistId: String, group: String? = nul
     // Group (entered from a watch group, or picked in the page's pill) or Individual: its parts' marks and plays follow it.
     var viewing by androidx.compose.runtime.saveable.rememberSaveable(playlistId) { mutableStateOf(group) }
     val here = remember(actions, viewing) { actions.fromGroup(viewing) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalViewing provides Viewing(viewing) { viewing = it }) {
+    val switch = { to: String? ->
+        // A group watches its own copy of a playlist everyone has their own of: the page gives way to that one's.
+        val own = dev.nitrate.core.playlists.PlaylistRuns.playlist(playlistId)
+        val page = dev.nitrate.core.partners.Viewing.playlistFor(own, to, actions.container.partners.value)
+        if (page == own) viewing = to
+        else actions.nav.navigate(PlaylistRoute(page, group = to)) { popUpTo<PlaylistRoute> { inclusive = true } }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalViewing provides Viewing(viewing, switch)) {
         PlaylistPage(here, playlistId, at)
     }
 }

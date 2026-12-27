@@ -965,7 +965,7 @@ class JellyfinClient(
         @Suppress("NAME_SHADOWING")
         val query = listQuery(segments, query)
         return shared(kind ?: answerKind(segments), segments, query) {
-            get(*segments, query = query).decode<QueryResultDto<ItemDto>>().items.map { it.toMediaItem() }
+            get(*segments, query = query).decode<QueryResultDto<ItemDto>>().items.withoutCopies(query).map { it.toMediaItem() }
         }.shown()
     }
 
@@ -1004,7 +1004,19 @@ class JellyfinClient(
         withCustomRating(
             if (segments.joinToString("/") in COUNTING_LISTS && query.keys.none { it.equals("enableTotalRecordCount", true) })
                 query + ("enableTotalRecordCount" to false) else query,
-        )
+        ).let(::tellingCopies)
+
+    /** A list playlists can come in asks for their marks, so a watch group's own copies stay out of it ([withoutCopies]). */
+    private fun tellingCopies(query: Map<String, Any?>): Map<String, Any?> =
+        if ("ids" in query || "Playlist" !in query["includeItemTypes"]?.toString().orEmpty().split(',')) query
+        else query + ("fields" to listOfNotNull(query["fields"]?.toString()?.takeIf { it.isNotEmpty() }, "ProviderIds").joinToString(","))
+
+    /**
+     * Without the watch groups' own copies of playlists: the members have a playlist of their own beside
+     * it, and the group's is reached from the group. Asked for by id, it's what was asked for.
+     */
+    private fun List<ItemDto>.withoutCopies(query: Map<String, Any?>): List<ItemDto> =
+        if ("ids" in query) this else filterNot { it.providerIds?.get(GROUP_COPY) != null }
 
     /** What a list of titles is kept under: the account and the whole request. */
     private fun answerKey(segments: Array<out String>, query: Map<String, Any?>): String =
@@ -1507,7 +1519,7 @@ class JellyfinClient(
         val favourites = if (lists) async { runCatching { favouritePlaylists() }.getOrDefault(emptySet()) } else null
         val result = get(
             "Items",
-            query = mapOf(
+            query = tellingCopies(mapOf(
                 "parentId" to library.id,
                 "includeItemTypes" to types,
                 "recursive" to (types != null),
@@ -1519,10 +1531,10 @@ class JellyfinClient(
                 "fields" to listOfNotNull(ROW_FIELDS, "Tags".takeIf { includeTags }, "Etag".takeIf { lists }).joinToString(","),
                 // Only the first page counts every match; later pages know the total already.
                 "enableTotalRecordCount" to (startIndex == 0),
-            ),
+            )),
         ).decode<QueryResultDto<ItemDto>>()
         val loved = favourites?.await().orEmpty()
-        val items = result.items.map { it.toMediaItem() }.shown().map { if (it.id in loved) it.copy(user = it.user.copy(isFavorite = true)) else it }
+        val items = result.items.withoutCopies(emptyMap()).map { it.toMediaItem() }.shown().map { if (it.id in loved) it.copy(user = it.user.copy(isFavorite = true)) else it }
         items to pageTotal(startIndex, limit, result.items.size, result.totalRecordCount)
     }
 
@@ -2540,10 +2552,10 @@ class JellyfinClient(
 
     override suspend fun queryPage(query: ItemQuery, startIndex: Int, limit: Int): Pair<List<MediaItem>, Int> {
         if (query.filtersCodecs) return codecFilteredPage(query, startIndex, limit)
-        val params = itemQueryParams(query) + mapOf("startIndex" to startIndex, "limit" to limit, "enableTotalRecordCount" to (startIndex == 0), "userId" to userId)
+        val params = tellingCopies(itemQueryParams(query) + mapOf("startIndex" to startIndex, "limit" to limit, "enableTotalRecordCount" to (startIndex == 0), "userId" to userId))
         val result = get("Items", query = params).decode<QueryResultDto<ItemDto>>()
         // Locked titles left out here as in every other list (the total is still the server's).
-        return result.items.map { it.toMediaItem() }.shown() to pageTotal(startIndex, limit, result.items.size, result.totalRecordCount)
+        return result.items.withoutCopies(params).map { it.toMediaItem() }.shown() to pageTotal(startIndex, limit, result.items.size, result.totalRecordCount)
     }
 
     /**
@@ -3006,11 +3018,17 @@ class JellyfinClient(
                 images = ItemImages(primary = h.primaryImageTag, thumb = h.thumbImageTag, backdrops = listOfNotNull(h.backdropImageTag?.takeIf { h.backdropImageItemId == null })),
             )
         }
+        // Hints say nothing of a playlist's marks: the few there are, looked up.
+        val lists = hinted.filter { it.kind == ItemKind.PLAYLIST }.map { it.id }
+        val copies = if (lists.isEmpty()) emptySet() else runCatching {
+            get("Items", query = mapOf("ids" to dashless(lists), "fields" to "ProviderIds", "enableUserData" to false, "enableImages" to false, "enableTotalRecordCount" to false))
+                .decode<QueryResultDto<ItemDto>>().items.filter { it.providerIds?.get(GROUP_COPY) != null }.map { normalizeId(it.id) }.toSet()
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrDefault(emptySet())
         // Hints carry no age rating: with titles hidden here, only those the full lookup still shows.
-        val items = if (hidden == null || hinted.isEmpty()) hinted else {
+        val items = (if (hidden == null || hinted.isEmpty()) hinted else {
             val kept = cardsFor(hinted.map { it.id }).map { it.id }.toSet()
             hinted.filter { it.id in kept || it.kind == ItemKind.PLAYLIST }
-        }
+        }).filter { it.id !in copies }
         val people = hints.filter { it.type == "Person" }.mapNotNull { h -> (h.id ?: h.itemId)?.let { Person(normalizeId(it), h.name.orEmpty(), null, h.primaryImageTag) } }
         return SearchResults(
             movies = items.filter { it.kind == ItemKind.MOVIE },
@@ -3595,6 +3613,8 @@ internal fun itemQueryParams(q: ItemQuery): Map<String, Any?> {
 }
 
 /** What [JellyfinClient.itemById] asks for: what a details page shows (the single lookup gives everything). */
+/** The Companion's mark on a watch group's own copy of a playlist (`JellyfinGroupCopies.GroupKey`). */
+private const val GROUP_COPY = "NitrateGroup"
 private const val BY_ID_FIELDS = "Overview,Genres,Tags,ChildCount,PrimaryImageAspectRatio,People,Studios,ProviderIds"
 
 /** System/Endpoint: whether the request came from the server's own network. */

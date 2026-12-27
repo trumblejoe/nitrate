@@ -41,6 +41,8 @@ data class GroupTitle(
     val order: List<String>? = null,
     /** The year its broadcast schedule starts in, when the group follows it on that; null: at the group's own pace. */
     val broadcastYear: Int? = null,
+    /** The user's own playlist of the same list, where this is the group's own copy of it (each person has one). */
+    val ownId: String? = null,
 ) {
     /**
      * "Sam can't open The Bear on this server…" for each member short of it, or null: what the
@@ -162,6 +164,9 @@ data class WatchGroup(
 
     /** Whether [titleId] is one of the group's titles. */
     fun holds(titleId: String): Boolean = titles.any { it.id == titleId }
+
+    /** Whether the group watches [titleId], or its own copy of that playlist of the user's ([GroupTitle.ownId]). */
+    fun watches(titleId: String): Boolean = titles.any { it.id == titleId || it.ownId == titleId }
 
     /** Whether [itemId] isn't out yet by the schedule, given its title's parts in [order]. */
     fun locks(itemId: String, order: List<String>): Boolean = titles.any { from(it.lockedFromId, itemId, it.order ?: order) }

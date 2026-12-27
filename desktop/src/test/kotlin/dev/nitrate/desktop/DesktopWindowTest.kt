@@ -40,7 +40,7 @@ import kotlin.test.assertEquals
  */
 @OptIn(ExperimentalTestApi::class)
 class DesktopWindowTest {
-    private fun container(server: FakeServer = FakeServer()): AppContainer {
+    private fun container(server: dev.nitrate.core.MediaServer = FakeServer()): AppContainer {
         val home = kotlin.io.path.createTempDirectory("nitrate-desktop-test").toFile()
         val platform = DesktopPlatform(
             DesktopVersion("0.1.0", 1, UpdateChannel.NONE),
@@ -349,6 +349,35 @@ class DesktopWindowTest {
     }
 
     /** Home's large title with a mouse, which can't swipe: an arrow at each side while the pointer is over it, and a click on a dot. */
+    /** A playlist everyone has their own of, which a group has a copy of: the pill goes from one page to the other, and back past both. */
+    @Test
+    fun thePillGoesFromTheUsersPlaylistToTheGroupsCopy() = runDesktopComposeUiTest(1280, 800) {
+        val base = FakeServer()
+        val server = dev.nitrate.testing.PlaylistsServer(base).apply { groupOnItsCopy() }
+        val c = container(server)
+        setContent { DesktopContent(c, MutableStateFlow(null), c.platform.cacheDir) }
+        fun says(text: String) = onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(settingsTab).fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+        base.serverEvents.tryEmit(dev.nitrate.core.events.ServerEvent.General("DisplayContent", mapOf("ItemType" to "Playlist", "ItemId" to "reel-all")))
+        // Their own: the seven they have left, and the group a press away.
+        waitUntil(timeoutMillis = 10_000) { says("Individual") && says("7 items") }
+        // On the window's own thread, as a press is: leaving a page checks for it.
+        fun press(text: String) {
+            val button = onAllNodes(hasText(text) or hasContentDescription(text)).fetchSemanticsNodes().first().config[androidx.compose.ui.semantics.SemanticsActions.OnClick]
+            runOnUiThread { button.action!!() }
+        }
+        press("Individual  ▾")
+        waitUntil(timeoutMillis = 10_000) { says("4 of 10 watched") }
+        waitForIdle()
+        save("desktop-playlist-groups-copy")
+        assertTrue(!says("Individual"), "one page took the other's place")
+        press("Will  ▾")
+        waitUntil(timeoutMillis = 10_000) { says("Individual") && says("7 items") && !says("of 10") }
+        press("Back")
+        waitUntil(timeoutMillis = 10_000) { !says("7 items") && !says("of 10") }
+    }
+
     @Test
     fun theMouseTurnsTheLargeTitle() = runDesktopComposeUiTest(1280, 800) {
         val c = container()

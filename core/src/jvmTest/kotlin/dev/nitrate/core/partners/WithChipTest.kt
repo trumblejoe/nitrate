@@ -43,6 +43,25 @@ class WithChipTest {
     )
 
     /** Cards off the Watching together row: the people mark for a title watched with a group, never a standing or an invite. */
+    @Test fun aGroupsCopyOfAPlaylistAndTheUsersOwnAreOneTitle() {
+        val copy = GroupTitle("copy", "Release order", ownId = "own")
+        val g = WatchGroup("g1", "copy", "Release order", listOf(UserRef("will", "Will")), 0, titleList = listOf(copy))
+        val info = info(g)
+        val own = MediaItem("own", "Release order", ItemKind.PLAYLIST)
+        // The pill's choices and the card's people mark are there on the user's own; its plays aren't the group's.
+        assertEquals(listOf(g), Viewing.groupsOn(own, info, emptyMap()))
+        assertTrue(Viewing.withAGroup(own, info, emptyMap()))
+        assertTrue(info.on("own").isEmpty())
+        assertEquals("copy", Viewing.playlistFor("own", "g1", info))
+        assertEquals("own", Viewing.playlistFor("copy", null, info))
+        // Neither has another: the page stays.
+        assertEquals("copy", Viewing.playlistFor("copy", "g1", info))
+        assertEquals("own", Viewing.playlistFor("own", null, info))
+        val handmade = info(g.copy(titleList = listOf(GroupTitle("made", "Road trip"))))
+        assertEquals("made", Viewing.playlistFor("made", null, handmade))
+        assertEquals("made", Viewing.playlistFor("made", "g1", handmade))
+    }
+
     @Test fun cardsOffTheTogetherRowCarryOnlyThePeopleMark() {
         val st = standings(kim)
         val show = MediaItem("bear", "The Bear", ItemKind.SERIES)

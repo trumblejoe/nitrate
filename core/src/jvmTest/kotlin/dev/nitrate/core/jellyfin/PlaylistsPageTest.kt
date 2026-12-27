@@ -49,4 +49,30 @@ class PlaylistsPageTest {
         assertEquals(2, asked.size)
         assertTrue(asked.all { it["enableUserData"] == "false" })
     }
+
+    /** A watch group's own copy is in no list of playlists, and opens by its id. */
+    @Test fun aGroupsCopyIsReachedOnlyFromTheGroup() = runBlocking {
+        val copy = "d".repeat(32)
+        val fields = mutableListOf<String?>()
+        val engine = MockEngine { request ->
+            val q = request.url.parameters
+            val json = when {
+                request.url.encodedPath == "/Search/Hints" -> """{"SearchHints":[{"Id":"${"a".repeat(32)}","Name":"Halloween","Type":"Playlist"},{"Id":"$copy","Name":"Release order","Type":"Playlist"}],"TotalRecordCount":2}"""
+                q["ids"] == null && q["isFavorite"] == null -> { if (request.url.encodedPath == "/Items") fields += q["fields"]; """{"Items":[{"Id":"${"a".repeat(32)}","Name":"Halloween","Type":"Playlist"},{"Id":"$copy","Name":"Release order","Type":"Playlist","ProviderIds":{"NitrateGroup":"g"}}],"TotalRecordCount":2}""" }
+                else -> """{"Items":[{"Id":"$copy","Name":"Release order","Type":"Playlist","ProviderIds":{"NitrateGroup":"g"}}]}"""
+            }
+            respond(json, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        val client = JellyfinClient(
+            engine, ClientIdentity("Nitrate", "1.0", "dev1", "Test"),
+            MemorySessionStorage(listOf(StoredSession("http://jf.example:8096", "token", "user-1", "kim"))), { caps() }, settings,
+        ).also { it.restoreSession() }
+        val library = MediaItem("c".repeat(32), "Playlists", ItemKind.LIBRARY, collection = CollectionKind.PLAYLISTS)
+        assertEquals(listOf("Halloween"), client.libraryPage(library, LibrarySort.NAME, 0, 100, includeTags = false).first.map { it.name })
+        assertEquals(listOf("Halloween"), client.playlists().map { it.name })
+        assertEquals(listOf("Halloween"), client.findTitles("o", listOf(ItemKind.MOVIE, ItemKind.PLAYLIST), 10).map { it.name })
+        assertEquals(listOf("Halloween"), client.searchHints("o").playlists.map { it.name })
+        assertTrue("$fields", fields.all { "ProviderIds" in it.orEmpty().split(',') })
+        assertEquals("Release order", client.cardsFor(listOf(dev.nitrate.core.jellyfin.normalizeId(copy))).single().name)
+    }
 }

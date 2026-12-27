@@ -48,7 +48,9 @@ import kotlin.time.Instant
     val runId: String? = null, val broadcastYear: Int? = null, val mine: List<String> = emptyList(), val resume: List<ResumeDto> = emptyList(),
     val finished: List<FinishedDto> = emptyList(), val breaksPassed: List<String> = emptyList(),
     /** Its own next session, where each of the group's titles has one. */
-    val party: PartyDto? = null)
+    val party: PartyDto? = null,
+    /** The user's own playlist of the list this is the group's copy of. */
+    val ownId: String? = null)
 
 @Serializable internal data class ReachDto(val name: String = "", val parts: Int = 0, val of: Int = 0)
 @Serializable internal data class TitleRefDto(val id: String, val name: String = "")
@@ -259,7 +261,7 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
 
     private fun TitleDto.toModel() = dev.nitrate.core.partners.GroupTitle(
         normalizeId(id), name, lockedFromId?.let(::normalizeId), opensAt?.let(::ms), opensDay, togetherFromId?.let(::normalizeId),
-        reach.map { r -> dev.nitrate.core.partners.MemberReach(r.name, r.parts, r.of) }, opensOn, order?.map(::normalizeId), broadcastYear,
+        reach.map { r -> dev.nitrate.core.partners.MemberReach(r.name, r.parts, r.of) }, opensOn, order?.map(::normalizeId), broadcastYear, ownId?.let(::normalizeId),
     )
 
     private fun titles(dtos: List<TitleRefDto>?, seriesId: String, seriesName: String) =

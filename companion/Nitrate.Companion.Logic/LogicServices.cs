@@ -92,7 +92,11 @@ public static class LogicServices
             new JellyfinPartnerDirectory(sp.GetRequiredService<IUserManager>()),
             sp.GetRequiredService<IWatchState>(),
             sp.GetRequiredService<TimeProvider>(),
-            sp.GetRequiredService<Nitrate.Companion.Playlists.BroadcastSchedules>()));
+            sp.GetRequiredService<Nitrate.Companion.Playlists.BroadcastSchedules>(),
+            new JellyfinGroupCopies(sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<MediaBrowser.Controller.Playlists.IPlaylistManager>(),
+                sp.GetRequiredService<MediaBrowser.Controller.Providers.IProviderManager>(), sp.GetRequiredService<MediaBrowser.Model.IO.IFileSystem>()),
+            // The group's chat threads are kept by title too.
+            (group, from, to) => sp.GetRequiredService<Nitrate.Companion.Insights.ThreadBook>().Move(group, from, to)));
         // Group Watch Sessions: a group watching one part at the same moment, each on their own player.
         serviceCollection.AddSingleton(sp => new WatchSessions(
             sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<TimeProvider>(),
@@ -293,7 +297,8 @@ public static class LogicServices
         {
             typeof(IApplicationPaths), typeof(ILibraryManager), typeof(IUserManager), typeof(IUserDataManager),
             typeof(ISessionManager), typeof(IDeviceManager), typeof(MediaBrowser.Controller.SyncPlay.ISyncPlayManager),
-            typeof(MediaBrowser.Common.Plugins.IPluginManager),
+            typeof(MediaBrowser.Common.Plugins.IPluginManager), typeof(MediaBrowser.Controller.Playlists.IPlaylistManager),
+            typeof(MediaBrowser.Controller.Providers.IProviderManager), typeof(MediaBrowser.Model.IO.IFileSystem),
         };
         foreach (var type in built)
         {

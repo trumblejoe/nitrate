@@ -278,7 +278,7 @@ fun WatchWithDialog(actions: AppActions, series: MediaItem, groupId: String? = n
     val scope = rememberCoroutineScope()
     val info by actions.container.partners.collectAsState()
     val people by produceState(emptyList<dev.nitrate.core.writing.UserRef>()) { value = runCatching { actions.server.partnerPeople() }.getOrDefault(emptyList()) }
-    val groups = info?.whole.orEmpty().filter { it.holds(series.id) }
+    val groups = info?.whole.orEmpty().filter { it.watches(series.id) }
     var target by remember { mutableStateOf(groupId?.let(dev.nitrate.core.partners.GroupIds::whole)) }
     var chosen by remember { mutableStateOf<String?>(null) }
     var typed by remember { mutableStateOf("") }

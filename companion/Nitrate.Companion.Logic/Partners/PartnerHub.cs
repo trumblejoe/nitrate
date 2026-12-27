@@ -56,6 +56,9 @@ public record TitleView(Guid Id, string Name, Guid? LockedFromId = null, DateTim
     /// <summary>Gets the breaks passed for the whole group, each by the part it comes after.</summary>
     public IReadOnlyList<Guid> BreaksPassed { get; init; } = Array.Empty<Guid>();
 
+    /// <summary>Gets the caller's own playlist of the list this is the group's copy of (null: they have none, or it's no copy).</summary>
+    public Guid? OwnId { get; init; }
+
     /// <summary>Gets its own next (or current) Group Watch Session, where each of the group's titles has one.</summary>
     public PartyView? Party { get; init; }
 
@@ -140,13 +143,15 @@ public partial class PartnerHub
     private readonly Dictionary<string, (HashSet<GroupRef> Groups, DateTimeOffset At)> _sessions = new();
 
     /// <summary>Initializes a new instance of the <see cref="PartnerHub"/> class.</summary>
-    public PartnerHub(IPartnerStorage storage, IPartnerDirectory directory, IWatchState watch, TimeProvider time, Playlists.BroadcastSchedules? broadcasts = null)
+    public PartnerHub(IPartnerStorage storage, IPartnerDirectory directory, IWatchState watch, TimeProvider time, Playlists.BroadcastSchedules? broadcasts = null, IGroupCopies? copies = null, Action<Guid, Guid, Guid>? titleMoved = null)
     {
         _storage = storage;
         _directory = directory;
         _watch = watch;
         _time = time;
         _broadcasts = broadcasts;
+        _copies = copies;
+        _titleMoved = titleMoved;
         _state = storage.Load();
         if (MoveInTitles(_state))
         {
@@ -188,16 +193,11 @@ public partial class PartnerHub
     }
 
     /// <summary>
-    /// Groups stored before every group kept its own record: a together-only one keeps the record
-    /// it has; any other is seeded once from each member's own (Jellyfin) watched parts of its
-    /// titles (the furthest timed by when it was played, so the schedule carries on as it was).
-    /// A title the library doesn't hold (yet) leaves the group for a later try.
-    /// </summary>
-    /// <summary>
     /// Lets every member see the group's playlists: Jellyfin keeps a playlist to its owner, so one
     /// in a group is shared (to watch, not change) with each member who couldn't see it, and those
     /// shares (only those the Companion added) are taken back once no group of theirs holds it.
-    /// Looked over as the plugin starts and after each change to a group.
+    /// A playlist a plugin keeps for each person is copied for the group first (<see cref="CopyPlaylists"/>).
+    /// Looked over as the plugin starts, as a group is made, changed or left, and hourly.
     /// Jellyfin is asked outside the lock.
     /// </summary>
     private void SharePlaylists()
@@ -206,12 +206,19 @@ public partial class PartnerHub
         List<string> had;
         lock (_lock)
         {
-            if (!_sharesDue)
+            var now = _time.GetUtcNow();
+            if (!_sharesDue && now - _lookedOver < LookOverEvery)
             {
                 return;
             }
 
             _sharesDue = false;
+            _lookedOver = now;
+        }
+
+        CopyPlaylists();
+        lock (_lock)
+        {
             want = _state.Groups.SelectMany(g => g.Titles.SelectMany(t => g.Members.Select(m => Share(t.Id, m)))).ToHashSet();
             had = _state.PlaylistShares.ToList();
         }
@@ -269,6 +276,12 @@ public partial class PartnerHub
 
     private static (Guid Title, Guid Member) Unpack(string key) => (Guid.Parse(key[..32]), Guid.Parse(key[33..]));
 
+    /// <summary>
+    /// Groups stored before every group kept its own record: a together-only one keeps the record
+    /// it has; any other is seeded once from each member's own (Jellyfin) watched parts of its
+    /// titles (the furthest timed by when it was played, so the schedule carries on as it was).
+    /// A title the library doesn't hold (yet) leaves the group for a later try.
+    /// </summary>
     private void SeedRecords()
     {
         List<(Guid Id, List<Guid> Members, List<Guid> Titles)> todo;
@@ -555,6 +568,22 @@ public partial class PartnerHub
     /// <summary>Says yes: joins the group (or makes a new one with the inviter, its record empty).</summary>
     public GroupView Accept(Guid user, Guid requestId)
     {
+        var joined = Join(user, requestId);
+        // Its playlists are the members' to open, and its own copies made, before anyone comes to the page.
+        SharePlaylists();
+        lock (_lock)
+        {
+            if (_state.Groups.FirstOrDefault(g => g.Id == joined && g.Members.Contains(user)) is { } group)
+            {
+                return View(group, user, group.Watched.ToList(), null);
+            }
+        }
+
+        throw new PartnerException(PartnerError.NotFound, Said.It("partner_group_no_longer_exists", "That group no longer exists."));
+    }
+
+    private Guid Join(Guid user, Guid requestId)
+    {
         lock (_lock)
         {
             Prune();
@@ -600,7 +629,7 @@ public partial class PartnerHub
 
             _storage.Save(_state);
             _sharesDue = true;
-            return View(group, user, group.Watched.ToList(), null);
+            return group.Id;
         }
     }
 
@@ -653,7 +682,7 @@ public partial class PartnerHub
 
         // Where everyone is, for groups that pace their titles, have Together on or meet for a Group
         // Watch Session (outside the lock: it reads the library, once per title).
-        return mine.Select(x =>
+        return WithOwn(user, mine.Select(x =>
             {
                 var g = x.Group;
                 if (g.Schedule is not { Active: true } && x.Parties.Count == 0)
@@ -667,7 +696,7 @@ public partial class PartnerHub
                 return g.Schedule?.Party is not { Separate: true } ? view
                     : view with { Titles = view.Titles?.Select(t => t with { Party = parties.FirstOrDefault(p => p.GroupId.Title == t.Id) }).ToList() };
             })
-            .OrderBy(g => g.SeriesName, StringComparer.OrdinalIgnoreCase).ToList();
+            .OrderBy(g => g.SeriesName, StringComparer.OrdinalIgnoreCase).ToList());
     }
 
     /// <summary>Each of the group's titles in watching order (as <paramref name="user"/> sees the library).</summary>
@@ -685,6 +714,7 @@ public partial class PartnerHub
     /// </summary>
     public void AddTitle(Guid user, Guid groupId, Guid titleId, string name)
     {
+        var list = _copies?.ListOf(titleId);
         lock (_lock)
         {
             var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
@@ -694,7 +724,7 @@ public partial class PartnerHub
                 throw new PartnerException(PartnerError.Invalid, Said.It("partner_choose_something_add", "Choose something to add."));
             }
 
-            if (g.Titles.Any(t => t.Id == titleId && !t.Broadcast))
+            if (g.Titles.Any(t => Same(t, titleId, list) && !t.Broadcast))
             {
                 return;
             }
@@ -705,6 +735,8 @@ public partial class PartnerHub
             _storage.Save(_state);
             _sharesDue = true;
         }
+
+        SharePlaylists();
     }
 
     /// <summary>
@@ -741,6 +773,8 @@ public partial class PartnerHub
             _storage.Save(_state);
             _sharesDue = true;
         }
+
+        SharePlaylists();
     }
 
     /// <summary>
@@ -925,6 +959,8 @@ public partial class PartnerHub
             _storage.Save(_state);
             _sharesDue = true;
         }
+
+        SharePlaylists();
     }
 
     /// <summary>Where the other members of each of the caller's groups holding a title are in it, by each group's record.</summary>
