@@ -7,10 +7,18 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import dev.nitrate.android.notifications.NewEpisodeNotifier
+import dev.nitrate.android.notifications.NotificationChecks
+import dev.nitrate.android.notifications.NotificationMemory
+import dev.nitrate.android.notifications.NotificationShow
+import dev.nitrate.android.notifications.SocialKind
+import dev.nitrate.android.nowMs
 import dev.nitrate.core.MediaServer
-import dev.nitrate.core.notifications.NewEpisodes
-import dev.nitrate.core.notifications.NewSeasons
+import dev.nitrate.core.partners.PartyAsk
+import dev.nitrate.core.partners.ScheduleNews
+import dev.nitrate.core.partners.WatchGroup
+import dev.nitrate.core.partners.WatchParty
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,20 +27,27 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import platform.UserNotifications.UNMutableNotificationContent
 import platform.UserNotifications.UNNotificationRequest
 import platform.UserNotifications.UNUserNotificationCenter
 
 /**
- * New episodes and new seasons on iOS, decided exactly as on Android (core NewEpisodes and
- * NewSeasons; the first check only notes where things stand). Checks happen when iOS gives the
- * app background time (BGAppRefreshTask, scheduled by the Swift app) and soon after the server
- * says things were added; a notification's tap opens its item ([IosApp.openItem]).
+ * New episodes, new seasons, invites and watch group requests on iOS, decided exactly as on
+ * Android and Windows ([NotificationChecks]; the first check for episodes only notes where things
+ * stand). Checks happen when iOS gives the app background time (BGAppRefreshTask, scheduled by the
+ * Swift app), soon after the server says things were added, and for invites at once when the
+ * Companion says so while the app is open; a notification's tap opens what it's about ([IosApp.openItem]).
  */
 class IosNewEpisodeNotifier(private val server: MediaServer, private val store: DataStore<Preferences>) : NewEpisodeNotifier {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val enabledKey = booleanPreferencesKey("new_episodes")
     private val seasonsKey = booleanPreferencesKey("new_seasons")
+    private val invitesKey = booleanPreferencesKey("watch_invites")
+    private val requestsKey = booleanPreferencesKey("partner_requests")
+    private val lookedKey = longPreferencesKey("episodes_looked")
+    private fun notifiedKey(account: String) = stringSetPreferencesKey("notified:$account")
     private fun seenKey(account: String) = longPreferencesKey("seen:$account")
 
     override val enabled: Flow<Boolean> = store.data.map { it[enabledKey] ?: false }
@@ -113,27 +128,59 @@ class IosNewEpisodeNotifier(private val server: MediaServer, private val store: 
         }
     }
 
+    // One look at a time (the Companion's push, coming back into view, the background refresh), so nothing is said twice.
+    private val looking = Mutex()
+
+    private val checks = NotificationChecks(
+        server,
+        memory = object : NotificationMemory {
+            override suspend fun seen(account: String) = store.data.first()[seenKey(account)]
+            override suspend fun setSeen(account: String, addedMs: Long) { store.edit { it[seenKey(account)] = addedMs } }
+            override suspend fun notified(account: String) = store.data.first()[notifiedKey(account)].orEmpty()
+            override suspend fun setNotified(account: String, keys: Set<String>) { store.edit { it[notifiedKey(account)] = keys } }
+        },
+        show = object : NotificationShow {
+            // One per show: a later check replaces it.
+            override fun newEpisodes(seriesId: String, title: String, text: String, openItemId: String, seasons: Boolean) = post("show-$seriesId", title, text, openItemId)
+            override fun social(key: String, title: String, text: String, kind: SocialKind, openInvites: Boolean) =
+                post("social-$key", title, text, if (openInvites) dev.nitrate.mobile.ui.OPEN_INVITES else null)
+            override fun scheduleAsk(ask: ScheduleNews, title: String, text: String) =
+                post("social-s:${ask.changeId}", title, text, dev.nitrate.mobile.ui.SCHEDULE_PREFIX + ask.groupId)
+            override fun partyAsk(group: WatchGroup, ask: PartyAsk, title: String, text: String) =
+                post("social-p:${ask.id}", title, text, dev.nitrate.mobile.ui.PARTY_PREFIX + group.id)
+            // Never asked for here: reminders are set ahead on a calendar trigger ([scheduleParties]).
+            override fun party(groupId: String, title: String, text: String, party: WatchParty) = Unit
+        },
+        clock = { dev.nitrate.mobile.platform.formatTime(it) },
+    )
+
     override suspend fun check() {
-        // The background refresh also sets the watch party reminders again from the groups as they stand.
-        if (partyRemindersEnabled.first()) runCatching { scheduleParties(server.partners().whole, kotlin.time.Clock.System.now().toEpochMilliseconds()) }
-        val episodesOn = enabled.first()
-        val seasonsOn = seasonsEnabled.first()
-        if (!episodesOn && !seasonsOn) return
-        val account = server.currentAccountKey ?: return
-        val recent = server.recentEpisodes(RECENT)
-        val seen = store.data.first()[seenKey(account)]
-        val newest = NewEpisodes.newestAdded(recent, seen ?: 0)
-        if (seen != null) {
-            val followed = server.followedSeries()
-            val seasons = if (seasonsOn) NewSeasons.alerts(recent, followed + server.watchedSeries(), seen) else emptyList()
-            seasons.forEach { post(it.seriesId, it.title.string(), it.text.string(), it.openItemId) }
-            val announced = seasons.map { it.seriesId }.toSet()
-            if (episodesOn) {
-                NewEpisodes.alerts(recent, followed, seen).filter { it.seriesId !in announced }
-                    .forEach { post(it.seriesId, it.title.string(), it.text.string(), it.openItemId) }
-            }
-        }
-        store.edit { it[seenKey(account)] = newest }
+        // The groups as they stand set the watch party reminders again.
+        if (partyRemindersEnabled.first()) runCatching { scheduleParties(server.partners().whole, nowMs()) }
+        looking.withLock { checks.newEpisodes(enabled.first(), seasonsEnabled.first()) }
+    }
+
+    /** Watch-together invites and watch group requests: on until switched off (they're for you). */
+    override val invitesEnabled: Flow<Boolean> = store.data.map { it[invitesKey] ?: true }
+    override val partnerRequestsEnabled: Flow<Boolean> = store.data.map { it[requestsKey] ?: true }
+
+    override suspend fun setInvitesEnabled(on: Boolean) { store.edit { it[invitesKey] = on } }
+    override suspend fun setPartnerRequestsEnabled(on: Boolean) { store.edit { it[requestsKey] = on } }
+
+    /** Says each invite and request once. Until iOS lets Nitrate notify, nothing is looked for, so none counts as said when it wasn't. */
+    override suspend fun checkInvites() {
+        if (!dev.nitrate.mobile.platform.notificationsAllowed()) return
+        looking.withLock { checks.invites(invitesEnabled.first(), partnerRequestsEnabled.first(), partyRemindersEnabled.first()) }
+    }
+
+    /** iOS gave background time: invites every time, new episodes (a heavier look) every 3 hours at most. */
+    suspend fun backgroundLook() {
+        runCatching { checkInvites() }
+        val now = nowMs()
+        val last = store.data.first()[lookedKey] ?: 0
+        if (now - last in 0 until EPISODES_EVERY_MS) return
+        check()
+        store.edit { it[lookedKey] = now }
     }
 
     override fun tripNews(tripId: String, title: String, text: String) {
@@ -144,24 +191,24 @@ class IosNewEpisodeNotifier(private val server: MediaServer, private val store: 
         UNUserNotificationCenter.currentNotificationCenter().addNotificationRequest(UNNotificationRequest.requestWithIdentifier("trip-$tripId", content, null), null)
     }
 
-    private fun post(seriesId: String, title: String, text: String, openItemId: String) {
+    /** [open]: what a tap opens ([IosApp.openItem]'s words), null for the app as it is. */
+    private fun post(id: String, title: String, text: String, open: String?) {
         val content = UNMutableNotificationContent().apply {
             setTitle(title)
             setBody(text)
-            setUserInfo(mapOf<Any?, Any?>(ITEM to openItemId))
+            setSound(platform.UserNotifications.UNNotificationSound.defaultSound)
+            if (open != null) setUserInfo(mapOf<Any?, Any?>(ITEM to open))
         }
-        // One per show: a later check replaces it.
-        val request = UNNotificationRequest.requestWithIdentifier("show-$seriesId", content, null)
-        UNUserNotificationCenter.currentNotificationCenter().addNotificationRequest(request, null)
+        UNUserNotificationCenter.currentNotificationCenter().addNotificationRequest(UNNotificationRequest.requestWithIdentifier(id, content, null), null)
     }
 
     companion object {
-        /** The item a notification opens, in its user info. */
+        /** What a notification opens (an item, the invites, a group's schedule change or session), in its user info. */
         const val ITEM = "nitrateItem"
 
         /** The group whose watch party a reminder is for, in its user info. */
         const val PARTY = "nitrateParty"
         private const val PARTY_PREFIX = "party-"
-        private const val RECENT = 150
+        private const val EPISODES_EVERY_MS = 3 * 60 * 60_000L
     }
 }

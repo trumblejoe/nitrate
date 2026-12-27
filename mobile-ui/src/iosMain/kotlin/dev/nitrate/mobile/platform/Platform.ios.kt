@@ -103,21 +103,39 @@ actual fun rememberPlatformActions(): PlatformActions = remember {
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = Unit
 
-/** Asks iOS for permission to show alerts (it asks the person once; later answers come straight back). */
-// iOS asks when a switch is turned on; whether it was refused isn't read here (the switch shows the setting).
-@Composable
-actual fun rememberNotificationsAllowed(): () -> Boolean = remember { { true } }
-
-@Composable
-actual fun rememberOpenNotificationSettings(): () -> Unit = remember {
-    {
-        platform.Foundation.NSURL.URLWithString(platform.UIKit.UIApplicationOpenSettingsURLString)?.let {
-            platform.UIKit.UIApplication.sharedApplication.openURL(it, emptyMap<Any?, Any>(), null)
-        }
-        Unit
+private suspend fun notificationStatus(): platform.UserNotifications.UNAuthorizationStatus = kotlinx.coroutines.suspendCancellableCoroutine { done ->
+    platform.UserNotifications.UNUserNotificationCenter.currentNotificationCenter().getNotificationSettingsWithCompletionHandler { s ->
+        done.resumeWith(Result.success(s?.authorizationStatus ?: platform.UserNotifications.UNAuthorizationStatusNotDetermined))
     }
 }
 
+/** Whether iOS shows Nitrate's notifications now (allowed by the person; not asked yet is no). */
+suspend fun notificationsAllowed(): Boolean = notificationStatus().let {
+    it != platform.UserNotifications.UNAuthorizationStatusNotDetermined && it != platform.UserNotifications.UNAuthorizationStatusDenied
+}
+
+@Composable
+actual fun rememberNotificationsAllowed(): suspend () -> Boolean = remember { { notificationsAllowed() } }
+
+/** iOS's settings for Nitrate; never asked yet, iOS's own question instead (its settings have no notifications line until then). */
+@Composable
+actual fun rememberOpenNotificationSettings(): () -> Unit {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val ask = rememberNotificationPermission { }
+    return remember {
+        {
+            scope.launch {
+                if (notificationStatus() == platform.UserNotifications.UNAuthorizationStatusNotDetermined) ask { }
+                else NSURL.URLWithString(platform.UIKit.UIApplicationOpenSettingsURLString)?.let {
+                    UIApplication.sharedApplication.openURL(it, emptyMap<Any?, Any>(), null)
+                }
+            }
+            Unit
+        }
+    }
+}
+
+/** Asks iOS for permission to show alerts (it asks the person once; later answers come straight back). */
 @Composable
 actual fun rememberNotificationPermission(onGranted: () -> Unit): (proceed: () -> Unit) -> Unit {
     val granted = androidx.compose.runtime.rememberUpdatedState(onGranted)

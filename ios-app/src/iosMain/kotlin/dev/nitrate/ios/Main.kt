@@ -30,10 +30,10 @@ fun openItem(itemId: String) {
     IosApp.openItem.value = itemId
 }
 
-/** iOS gave the app background time (BGAppRefreshTask): look for new episodes, then [done]. */
+/** iOS gave the app background time (BGAppRefreshTask): look for invites and new episodes, then [done]. */
 fun checkNewEpisodes(done: () -> Unit) {
     kotlinx.coroutines.MainScope().launch {
-        runCatching { if (IosApp.container.server.restoreSession() == dev.nitrate.core.model.SessionState.VALID) IosApp.container.newEpisodes.check() }
+        runCatching { if (IosApp.container.server.restoreSession() == dev.nitrate.core.model.SessionState.VALID) (IosApp.container.newEpisodes as IosNewEpisodeNotifier).backgroundLook() }
         done()
     }
 }
