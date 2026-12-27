@@ -59,6 +59,9 @@ class CompanionCheckTest {
         val withInvite = server.partnerInfo
         server.partnerInfo = withInvite.copy(incoming = emptyList())
         val c = AppContainer(activity, "test", "0", serverOverride = server)
+        // Nothing notified here: a notification half said as the test ends keeps the shared words and
+        // settings files busy, and the next test class in this run waits for them for ever.
+        runBlocking { notifying(c, false) }
         runBlocking { c.refreshCompanionForTests() }
         c.remote.start()
         server.serverEvents.tryEmit(dev.nitrate.core.events.ServerEvent.Connected)
@@ -69,7 +72,12 @@ class CompanionCheckTest {
         ShadowLooper.idleMainLooper()
         assertEquals(withInvite.incoming.map { it.id }, invites(c))
         c.remote.stop()
+        runBlocking { notifying(c, true) }
     }.let { }
+
+    private suspend fun notifying(c: AppContainer, on: Boolean) = with(c.newEpisodes) {
+        setInvitesEnabled(on); setPartnerRequestsEnabled(on); setPartyRemindersEnabled(on)
+    }
 
     @Test fun anInviteThatCameWhileAwayIsFoundOnComingBack() = anInviteFoundBy { c, _ -> c.onAppShown() }
 
