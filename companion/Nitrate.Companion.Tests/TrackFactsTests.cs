@@ -153,60 +153,46 @@ public class TrackFactsTests
     }
 
     [Fact]
-    public async Task ASubtitleFileEditedUnderItsOldNameIsReadAgainWhenTheTitleIsInUse()
+    public async Task SubtitleFilesOnceReadAsEmptyAreReadAgainOnce()
     {
         var folder = Directory.CreateTempSubdirectory().FullName;
-        var video = Path.Combine(folder, "Film.mkv");
-        var full = Path.Combine(folder, "Film.en.srt");
-        var forced = Path.Combine(folder, "Film.en.forced.srt");
-        File.WriteAllText(video, "video");
-        File.WriteAllText(full, Srt(320, 0, Runtime - 3000));
-        File.WriteAllText(forced, string.Empty);
-        var film = new MediaBrowser.Controller.Entities.Movies.Movie { Id = Guid.NewGuid(), Path = video, RunTimeTicks = Runtime * TimeSpan.TicksPerMillisecond };
-        var streams = new List<MediaBrowser.Model.Entities.MediaStream>
+        var film = new MediaBrowser.Controller.Entities.Movies.Movie { Id = Guid.NewGuid(), Path = Path.Combine(folder, "Film.mkv"), RunTimeTicks = Runtime * TimeSpan.TicksPerMillisecond };
+        MediaBrowser.Model.Entities.MediaStream Beside(int index, string name, string text)
         {
-            new() { Type = MediaBrowser.Model.Entities.MediaStreamType.Subtitle, Index = 2, Codec = "subrip", Language = "eng", IsExternal = true, Path = full },
-            new() { Type = MediaBrowser.Model.Entities.MediaStreamType.Subtitle, Index = 3, Codec = "subrip", Language = "eng", IsExternal = true, IsForced = true, Path = forced },
-        };
+            var path = Path.Combine(folder, name);
+            File.WriteAllText(path, text);
+            return new() { Type = MediaBrowser.Model.Entities.MediaStreamType.Subtitle, Index = index, Codec = "subrip", Language = "eng", IsExternal = true, IsForced = index == 3, Path = path };
+        }
+
+        File.WriteAllText(film.Path, "video");
+        var streams = new List<MediaBrowser.Model.Entities.MediaStream> { Beside(2, "Film.en.srt", Srt(320, 0, Runtime - 3000)), Beside(3, "Film.en.forced.srt", Srt(12, 60_000, 90_000)) };
         var asked = new List<int>();
-        var library = SmartCollectionTriggerTests.Fake.Of<MediaBrowser.Controller.Library.ILibraryManager>(f => f.Answers["GetItemById"] = _ => film);
+        var library = SmartCollectionTriggerTests.Fake.Of<MediaBrowser.Controller.Library.ILibraryManager>(f => f.Answers["GetItemList"] = _ => new List<MediaBrowser.Controller.Entities.BaseItem> { film });
         var sources = SmartCollectionTriggerTests.Fake.Of<MediaBrowser.Controller.Library.IMediaSourceManager>(f => f.Answers["GetMediaStreams"] = _ => streams);
         var text = SmartCollectionTriggerTests.Fake.Of<MediaBrowser.Controller.MediaEncoding.ISubtitleEncoder>(f => f.Answers["GetSubtitles"] = args =>
         {
-            var index = (int)args![2]!;
-            asked.Add(index);
-            return Task.FromResult<Stream>(new MemoryStream(File.ReadAllBytes(streams.Single(s => s.Index == index).Path)));
+            asked.Add((int)args![2]!);
+            return Task.FromResult<Stream>(new MemoryStream(File.ReadAllBytes(streams.Single(s => s.Index == asked[^1]).Path)));
         });
         using var db = new Nitrate.Companion.Storage.CompanionDb(":memory:");
         using var index = new LineIndex(":memory:");
         var store = new TrackFactsStore(db);
         var job = new LineIndexJob(index, library, sources, text, Microsoft.Extensions.Logging.Abstractions.NullLogger<LineIndexJob>.Instance, db, facts: store);
-        int Lines(int stream) => store.Get(film.Id)!.Subtitles.Single(f => f.Index == stream).Lines;
+        var version = job.FactsVersion(film)!.Value.Version;
+        void KeptAsEmpty() => store.Put(film.Id, new TrackFactsResult(version, Runtime, new[] { new SubtitleFacts(2, 320, 640_000, 1), new SubtitleFacts(3, 0, 0, 0) }, DateTimeOffset.UtcNow));
 
-        await job.MeasureTracksAsync(film, default);
-        Assert.Equal((320, 0), (Lines(2), Lines(3)));
-        Assert.Empty(job.BesideChanged(film, store.Get(film.Id)!));
-
-        // The forced file gets its two lines. The nightly read doesn't look; a title in use does, at that file alone.
-        File.WriteAllText(forced, Srt(2, 60_000, 70_000));
+        // Its spoken lines are read first, so only the catch-up has anything left to ask for.
+        await job.IndexAsync(film, default);
         asked.Clear();
-        await job.MeasureTracksAsync(film, default);
-        Assert.Empty(asked);
-        Assert.Equal(new[] { 3 }, job.BesideChanged(film, store.Get(film.Id)!));
-        await job.MeasureTracksAsync(film, default, inUse: true);
+        KeptAsEmpty();
+        await job.ExecuteAsync(new Progress<double>(), default);
         Assert.Equal(new[] { 3 }, asked);
-        Assert.Equal((320, 2), (Lines(2), Lines(3)));
+        Assert.Equal(new[] { 320, 12 }, store.Get(film.Id)!.Subtitles.Select(f => f.Lines));
 
-        // Unchanged since: nothing more to read, also once kept and loaded again.
-        await job.MeasureTracksAsync(film, default, inUse: true);
+        // Once only: a later night opens nothing.
+        KeptAsEmpty();
+        await job.ExecuteAsync(new Progress<double>(), default);
         Assert.Equal(new[] { 3 }, asked);
-        Assert.Empty(job.BesideChanged(film, new TrackFactsStore(db).Get(film.Id)!));
-
-        // The track spoken lines come from: they are read again with it.
-        File.WriteAllText(full, Srt(300, 0, Runtime - 3000, text: _ => "A golden crown."));
-        await job.MeasureTracksAsync(film, default, inUse: true);
-        Assert.Equal(300, Lines(2));
-        Assert.Equal(new[] { 3, 2, 2 }, asked);
         Directory.Delete(folder, true);
     }
 }
