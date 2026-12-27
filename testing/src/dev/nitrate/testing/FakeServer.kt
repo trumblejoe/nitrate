@@ -646,6 +646,9 @@ class FakeServer : MediaServer {
         outgoing = listOf(dev.nitrate.core.partners.OutgoingRequest("rq2", "kim", "series-1", "The Night Reel", null, 0)),
     )
     override suspend fun partners() = partnerInfo
+    override suspend fun removeGroupTitle(groupId: String, titleId: String) {
+        partnerInfo = partnerInfo.copy(groups = partnerInfo.groups.filterNot { it.id == groupId })
+    }
     override suspend fun renameGroup(groupId: String, name: String) {
         partnerInfo = partnerInfo.copy(groups = partnerInfo.groups.map { if (it.id.substringBefore('~') == groupId.substringBefore('~')) it.copy(name = name) else it })
     }

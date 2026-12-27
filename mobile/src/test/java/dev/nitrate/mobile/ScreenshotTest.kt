@@ -1227,9 +1227,19 @@ class ScreenshotTest {
     @Test fun togetherChoices() = shoot("phone-together-choices", setup = { c -> c.refreshCompanionForTests() }) { actions ->
         val info = (actions.server as dev.nitrate.testing.FakeServer).partnerInfo
         val card = dev.nitrate.core.model.MediaItem("s1e2", "Episode 2", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 2, watchGroupId = "g1")
-        val choices = dev.nitrate.core.partners.TogetherRow.choices(card, info, emptyMap(), emptyList(), canWatchNow = true, ownSpoilers = emptySet())
+        val choices = dev.nitrate.core.partners.TogetherRow.choices(card, info, emptyMap(), emptyList(), canWatchNow = true, ownSpoilers = emptySet(), canAsk = true, groupPages = true)
         check(choices.any { it is dev.nitrate.core.partners.TogetherChoice.InTheRoom }) { choices.map { it.label }.toString() }
-        dev.nitrate.mobile.ui.TogetherChoicesList(card, info, emptyMap(), choices) {}
+        dev.nitrate.mobile.ui.TogetherChoicesList("The Night Reel", dev.nitrate.core.partners.TogetherRow.panelLines(card, info, emptyMap()), choices) {}
+    }
+
+    /** "Watch live together…": start it, or ask someone in the group to; and "Spoilers", saying what each does and how far it goes. */
+    @Test fun togetherChoicePages() = shoot("phone-together-choice-pages") { _ ->
+        val episode = dev.nitrate.core.model.MediaItem("s1e2", "Episode 2", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 2)
+        val will = dev.nitrate.core.words.Words.plain("Will")
+        androidx.compose.foundation.layout.Column {
+            dev.nitrate.mobile.ui.WatchLiveList(dev.nitrate.core.partners.TogetherChoice.WatchLive(dev.nitrate.core.partners.TogetherChoice.WatchNow(episode, "g1", listOf("u"), will), dev.nitrate.core.partners.TogetherChoice.AskToWatch(episode, "g1", will)), onBack = {}) {}
+            dev.nitrate.mobile.ui.SpoilersByList(dev.nitrate.core.partners.TogetherChoice.SpoilersBy("series-1", "The Night Reel", own = false), onBack = {}) {}
+        }
     }
 
     /** After a playback from a group's card that's next in another group too: "Just this group / All groups where it is next". */
@@ -2556,11 +2566,15 @@ class ScreenshotTest {
     /** Several groups: their names above the row, who is in the one shown, and its cards alone; a tap on a name shows that group's. */
     @Test fun togetherGroups() {
         val groups = dev.nitrate.testing.SampleGroups(invited = true)
+        val held = mutableListOf<String>()
+        val opened = mutableListOf<String?>()
         shoot("phone-together-groups") { a ->
             androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.mobile.ui.LocalPartnersInfo provides groups.info, dev.nitrate.mobile.ui.LocalGroupStandings provides groups.standings) {
                 dev.nitrate.mobile.ui.TogetherHost(a, true) {
                     androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp)) {
-                        dev.nitrate.mobile.ui.CinematicRow(groups.row(), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, showTitles = true), a)
+                        val cards = dev.nitrate.mobile.ui.LocalTogetherCards.current!!
+                        val watched = androidx.compose.runtime.remember(cards) { dev.nitrate.mobile.ui.TogetherCards(cards.select, cards.hold, cards.shares, cards.choice, { opened += it.opens }, { held += it.id }) }
+                        androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.mobile.ui.LocalTogetherCards provides watched) { dev.nitrate.mobile.ui.CinematicRow(groups.row(), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, showTitles = true), a) }
                     }
                 }
             }
@@ -2571,6 +2585,11 @@ class ScreenshotTest {
         compose.onAllNodesWithText("Second Feature", substring = true).onFirst().assertExists()
         compose.onAllNodesWithText("Paper Moons", substring = true).assertCountEquals(0)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/phone-together-groups-chosen.png")
+        // Held: the whole group's own choices.
+        compose.onNodeWithText("Sunday Night Movies").performTouchInput { longClick() }; settle(800)
+        check(held == listOf("movies")) { "held: $held" }
+        compose.onNodeWithText("Sunday Night Movies").performClick(); settle(400)
+        check(opened == listOf("movies~series-1")) { "a tap on the one shown opens its page: $opened" }
     }
 
     /** One title at a time over its picture: the names and people at the top of it. */

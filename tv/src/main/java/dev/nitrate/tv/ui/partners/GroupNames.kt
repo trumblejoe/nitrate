@@ -57,8 +57,9 @@ import dev.nitrate.tv.ui.components.LocalGroupStandings
 
 /**
  * The Watching together row's groups by name, each with its one status, and who is in the one shown.
- * Moving along the names shows that group's cards below as it goes ([onChoose]); ▼ (or OK) goes to them
- * ([toCards]), past the people, who are only there to read.
+ * Moving along the names shows that group's cards below as it goes ([onChoose]); ▼ goes to them ([toCards]),
+ * past the people, who are only there to read. OK opens the group's page, holding it offers the group's own
+ * choices ([LocalTogetherCards]).
  */
 @Composable
 internal fun GroupNames(
@@ -75,6 +76,7 @@ internal fun GroupNames(
     /** Room at each end of the line, which runs to the screen's edge. */
     edge: Dp,
 ) {
+    val cards = LocalTogetherCards.current
     Column(modifier.fillMaxWidth()) {
         val state = rememberLazyListState()
         KeepInView(state, tabs, shown)
@@ -89,7 +91,8 @@ internal fun GroupNames(
             itemsIndexed(tabs, key = { _, t -> t.id }) { _, tab ->
                 val chosen = tab.id == shown.id
                 Surface(
-                    onClick = toCards,
+                    onClick = { cards?.openGroup?.invoke(tab) ?: toCards() },
+                    onLongClick = cards?.holdGroup?.let { hold -> { hold(tab) } },
                     shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.small),
                     colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White, focusedContainerColor = LookColours.ButtonGlass, focusedContentColor = Color.White),
                     border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = MaterialTheme.shapes.small)),

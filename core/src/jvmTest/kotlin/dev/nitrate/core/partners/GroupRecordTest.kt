@@ -81,7 +81,7 @@ class GroupRecordTest {
         assertEquals("Level · Tommy level", TogetherRow.line(cards.cards[0].item, info, standings)!!.short?.english())
         assertEquals("Watch any time · Suzy level", TogetherRow.line(cards.cards[1].item, info, standings)!!.short)
         val choices = TogetherRow.choices(cards.cards[1].item, info, standings, eps, canWatchNow = true, ownSpoilers = emptySet())
-        assertTrue(choices.filterIsInstance<TogetherChoice.Leave>().all { it.group.id == "suzy" })
+        assertTrue(choices.filterIsInstance<TogetherChoice.Mark>().let { m -> m.isNotEmpty() && m.all { it.groupId == "suzy" } })
         assertEquals(listOf("Start a Live Group Session with Suzy"), choices.filterIsInstance<TogetherChoice.WatchNow>().map { it.label })
         // Continue Watching is the user's own again: only this row's cards answer for watching together.
         assertEquals(setOf(TogetherRow.KEY), TogetherRow.ROW_KEYS)

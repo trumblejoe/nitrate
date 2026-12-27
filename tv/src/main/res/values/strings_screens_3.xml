@@ -965,7 +965,13 @@
     <string name="watch_partners_add_to_group">Add to %1$s with %2$s</string>
     <string name="watch_partners_add">Add</string>
     <string name="watch_partners_counted">%1$s counted for your group with %2$s.</string>
-    <string name="watch_partners_ask_to_watch">Ask %1$s to watch together</string>
+    <string name="watch_partners_live_title">Watch live together</string>
+    <string name="watch_partners_live_start">Start now</string>
+    <string name="watch_partners_live_ask_about">Now, or in 15, 30 or 60 minutes.</string>
+    <string name="watch_partners_spoilers_title">Spoilers</string>
+    <string name="group_page_add_title">Add a title</string>
+    <string name="group_page_remove">Remove</string>
+    <string name="watch_partners_ask_to_watch">Ask %1$s to start it</string>
     <string name="watch_partners_when">When?</string>
 
     <!-- The player screen -->

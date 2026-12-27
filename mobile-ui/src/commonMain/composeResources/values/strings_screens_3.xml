@@ -60,7 +60,12 @@
     <string name="watch_partners_decline">Decline</string>
     <string name="watch_partners_not_now">Not now</string>
     <string name="watch_partners_asked_toast">Asked %1$s</string>
-    <string name="watch_partners_ask_title">Ask %1$s to watch together</string>
+    <string name="watch_partners_live_title">Watch live together</string>
+    <string name="watch_partners_live_start">Start now</string>
+    <string name="watch_partners_live_ask_about">Now, or in 15, 30 or 60 minutes.</string>
+    <string name="watch_partners_spoilers_title">Spoilers</string>
+    <string name="group_page_remove">Remove</string>
+    <string name="watch_partners_ask_title">Ask %1$s to start it</string>
     <string name="watch_partners_ask_when">When?</string>
     <string name="watch_partners_back">Back</string>
     <string name="watch_partners_together_on">Keep pace on</string>

@@ -23,6 +23,8 @@ data class TogetherTab(
     val people: List<UserRef>,
     /** Its cards (`MediaItem.cardId`), the most pressing first. */
     val cards: List<String>,
+    /** The group as its most pressing card has it (its progress in that card's title): what its page opens on; null: an invite. */
+    val opens: String? = null,
 )
 
 /**
@@ -54,7 +56,7 @@ object TogetherTabs {
             val group = info.wholeGroup(id) ?: return@mapNotNull null
             val said = items.map { it to says(it, info, standings, nowMs) }.sortedWith(compareBy({ it.second.need }, { it.second.atMs }))
             val first = said.first().second
-            Triple(group, first, TogetherTab(group.id, group.called, first.status, first.bright, group.others, said.map { it.first.cardId }))
+            Triple(group, first, TogetherTab(group.id, group.called, first.status, first.bright, group.others, said.map { it.first.cardId }, opens = said.first().first.watchGroupId))
         }.sortedWith(compareBy({ it.second.need }, { it.second.atMs }))
         if (invites.size + groups.size < 2) return emptyList()
         // Two groups of the same people, neither named: each with its first title, or nothing would tell them apart.

@@ -51,6 +51,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Movie night** | Choosing tonight's film or show together: who's here, deal three picks, vote | Tonight (as the feature's name) | `nights` |
 | **Keep pace** | A watch group's switch: spoilers hidden by the group's progress, and what the group hasn't watched waits for it | Together (as the switch's name; on screen it's "Keep pace with the group", with what it does under it) | `together` (stored) |
 | **Browse more** | The rest of a movie night's deal | Discover | `discover`, `DiscoverModel` |
+| **Spoilers: Group's progress / My progress** | Whose progress hides a show's spoilers, for this user on all their devices | Hide spoilers by my progress only | `ownSpoilerShows` |
 | **Invite** | Asking someone into a watch group or a Live Group Session | Request | `invites` |
 | **Request** | Asking the group to watch now, move or skip a session | Ask, Invite | `GroupAsks`, `ScheduleAsks` |
 | **Chat** | The messages written while watching, and the feature | | `chat`, `notes` |

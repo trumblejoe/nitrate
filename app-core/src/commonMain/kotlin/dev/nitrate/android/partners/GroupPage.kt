@@ -112,7 +112,8 @@ class GroupPage(private val container: AppContainer, private val groupId: String
     private fun groupsNow(info: dev.nitrate.core.partners.PartnersInfo) {
         val s = _state.value
         val each = info.each(GroupIds.whole(groupId))
-        val group = each.firstOrNull { it.id == s.group?.id } ?: return
+        // A title added or removed changes the ids: the same title, under the one it has now.
+        val group = each.firstOrNull { it.id == s.group?.id } ?: each.firstOrNull { of -> s.titleId?.let(of::holds) == true } ?: return
         _state.value = s.copy(group = group, each = each, whole = info.wholeGroup(groupId))
     }
 
@@ -122,6 +123,9 @@ class GroupPage(private val container: AppContainer, private val groupId: String
 
     /** "Play this in the live session": chosen for the whole group at once; what to say of it. */
     suspend fun playInSession(): String? = _state.value.group?.let { container.parties.playTitle(it) }
+
+    /** What the page follows once title [removed] (its group's id) has left: another of the group's, by the ids they have now. */
+    fun afterRemoving(removed: String): String? = container.partners.value?.each(GroupIds.whole(groupId))?.firstOrNull { it.id != removed }?.id
 
     private suspend fun load(title: String?) {
         val whole = GroupIds.whole(groupId)

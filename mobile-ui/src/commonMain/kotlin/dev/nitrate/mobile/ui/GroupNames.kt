@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +29,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,10 +42,11 @@ import dev.nitrate.showviews.personColour
 
 /**
  * The Watching together row's groups by name, each with its one status, and who is in the one shown: a
- * tap shows that group's cards under them. Its people are only there to read (each card says where they are).
+ * tap shows that group's cards under them, a tap on the one shown opens its page, and a long press (a
+ * right-click) offers the group's own choices. Its people are only there to read (each card says where they are).
  */
 @Composable
-internal fun GroupNames(tabs: List<TogetherTab>, shown: TogetherTab, onChoose: (TogetherTab) -> Unit, modifier: Modifier = Modifier) {
+internal fun GroupNames(tabs: List<TogetherTab>, shown: TogetherTab, onChoose: (TogetherTab) -> Unit, onOpen: (TogetherTab) -> Unit, onHold: (TogetherTab) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val state = rememberLazyListState()
         val at = tabs.indexOfFirst { it.id == shown.id }
@@ -58,7 +60,7 @@ internal fun GroupNames(tabs: List<TogetherTab>, shown: TogetherTab, onChoose: (
             items(tabs, key = { it.id }) { tab ->
                 val chosen = tab.id == shown.id
                 Column(
-                    Modifier.clip(MaterialTheme.shapes.small).selectable(chosen, role = Role.Tab) { onChoose(tab) }
+                    Modifier.clip(MaterialTheme.shapes.small).pressable({ if (chosen) onOpen(tab) else onChoose(tab) }, Role.Tab, onLongClick = { onHold(tab) }).semantics { selected = chosen }
                         .heightIn(min = 48.dp).width(IntrinsicSize.Max).widthIn(max = 220.dp).padding(horizontal = NamePad, vertical = 5.dp),
                 ) {
                     Text(tab.name.text(), fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, color = onPage().copy(alpha = if (chosen) 1f else 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)

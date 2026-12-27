@@ -129,7 +129,7 @@ class WatchPartyTest {
         val show = MediaItem("show", "Bear", ItemKind.SERIES)
         val choices = TogetherRow.choices(show, info, emptyMap(), emptyList(), canWatchNow = false, ownSpoilers = emptySet(), nowMs = ms("2026-11-19T18:00:00Z"))
         val c = choices.filterIsInstance<TogetherChoice.Party>().single()
-        assertEquals("Watch live · Tonight 8:15 PM · S1:E4 · Postpone… · Not tonight", c.label?.english())
+        assertEquals("Watch live · Tonight 8:15 PM · S1:E4…", c.label?.english())
     }
 
     /** Its time gone by and nobody started it: the card says when it was for, not "tonight"; started and over, nothing. */
