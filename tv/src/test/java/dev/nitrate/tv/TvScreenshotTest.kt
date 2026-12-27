@@ -3129,6 +3129,8 @@ class TvScreenshotTest {
             check(shows("Night Reel S1:E")) { "what comes round next month" }
             press("down"); settle(300)
             press("ok"); settle(800)
+            // Late in a month the show airing in a few days is in the next one too, before the playlist's first line.
+            repeat(3) { if (!focusedHasText("Night Reel Complete")) { press("down"); settle(300) } }
             press("ok"); settle(300)
             check(opened?.startsWith("reel-all~broadcast reel") == true) { "a day's line opens the playlist there: $opened; focused: ${focusedNodes()}" }
         }) { c -> dev.nitrate.tv.ui.home.ComingUpScreen(c, onOpenShow = {}, onOpenGroup = { _, _ -> }, onOpenPlaylist = { id, at -> opened = "$id $at" }) }

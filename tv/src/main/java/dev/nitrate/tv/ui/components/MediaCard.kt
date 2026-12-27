@@ -84,7 +84,8 @@ fun MediaCard(
     val stands = dev.nitrate.core.partners.TogetherRow.cardLine(item, LocalPartnersInfo.current, LocalGroupStandings.current, LocalInTogetherRow.current)
     val start = dev.nitrate.core.partners.TogetherRow.isStart(item)
     // The page captions the focused card in full: the card keeps to a word or two, so its picture shows.
-    val captioned = !dev.nitrate.tv.ui.rows.LocalRowTitle.current
+    // A playlist's card keeps both: which playlist, and what's due.
+    val captioned = !dev.nitrate.tv.ui.rows.LocalRowTitle.current && !dev.nitrate.core.partners.TogetherRow.ofPlaylist(item)
     val playlist = item.kind == dev.nitrate.core.model.ItemKind.PLAYLIST
     val progress = item.user.playedPercentage?.toFloat()?.div(100f)?.takeIf { prefs.progress != dev.nitrate.core.pages.ProgressStyle.NONE }
     val shownTitle = when (prefs.cardTitles) {
