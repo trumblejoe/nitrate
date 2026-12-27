@@ -203,84 +203,8 @@ public class LineIndexJob : IScheduledTask
             }
         }
 
-        if (only == null)
-        {
-            await CatchUpAsync(items, cancellationToken).ConfigureAwait(false);
-        }
-
         run.Finish();
         progress.Report(100);
-    }
-
-    /// <summary>The record that <see cref="CatchUpAsync"/> has been done on this server.</summary>
-    public const string CatchUpKind = "trackfactscatchup";
-
-    /// <summary>A track read with fewer lines than this is read again by the catch-up (what the apps call empty).</summary>
-    public const int NearlyNoLines = 3;
-
-    /// <summary>
-    /// Once per server: subtitle files beside a video that were read as holding (nearly) nothing are read
-    /// again, in case they were filled in since under the same name, which the library doesn't tell. Goes
-    /// by the kept readings, so only those few files are opened and no other disk is woken.
-    /// </summary>
-    private async Task CatchUpAsync(IReadOnlyList<BaseItem> items, CancellationToken cancellationToken)
-    {
-        if (_facts == null || _db.Record(CatchUpKind, "server", "done") != null)
-        {
-            return;
-        }
-
-        var changed = 0;
-        foreach (var item in items)
-        {
-            // Readings of another version are read again anyway.
-            if (_facts.Get(item.Id) is not { } kept || !kept.Subtitles.Any(f => f.Lines < NearlyNoLines)
-                || FactsVersion(item, onDisk: false) is not { } listed || listed.Version != kept.Version)
-            {
-                continue;
-            }
-
-            var again = new List<Tracks.SubtitleFacts>();
-            foreach (var f in kept.Subtitles)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var stream = f.Lines < NearlyNoLines ? listed.Streams.FirstOrDefault(s => s.Index == f.Index && s.IsExternal) : null;
-                try
-                {
-                    again.Add(stream != null && File.Exists(stream.Path) && await MeasureBesideAsync(item, stream, kept.RuntimeMs, cancellationToken).ConfigureAwait(false) is { } now ? now : f);
-                }
-                catch (Exception e) when (e is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
-                {
-                    _log.LogWarning("Track kinds: couldn't read {Name}'s {Path} again: {Message}", item.Name, stream?.Path, e.Message);
-                    again.Add(f);
-                }
-            }
-
-            if (!again.SequenceEqual(kept.Subtitles))
-            {
-                _facts.Put(item.Id, kept with { Subtitles = again, Checked = DateTimeOffset.UtcNow });
-                changed++;
-            }
-        }
-
-        _db.PutRecord(CatchUpKind, "server", "done", "true", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        _log.LogInformation("Track kinds: subtitle files once read as empty were read again; {Count} titles had changed", changed);
-    }
-
-    /// <summary>Measures one subtitle file beside the video; null when it can't be measured.</summary>
-    private async Task<Tracks.SubtitleFacts?> MeasureBesideAsync(BaseItem item, MediaStream s, long runtimeMs, CancellationToken cancellationToken)
-    {
-        if (PictureCodecs.Contains(s.Codec ?? string.Empty))
-        {
-            // A picture subtitle file (.sup, .idx/.sub): small, its only stream read.
-            return _encoder != null && !string.IsNullOrEmpty(s.Path) && File.Exists(s.Path)
-                ? Tracks.TrackMeasure.FromPackets(s.Index, PacketsOf(await PacketsAsync(s.Path, cancellationToken).ConfigureAwait(false), 0), runtimeMs)
-                : null;
-        }
-
-        return s.IsTextSubtitleStream
-            ? Tracks.TrackMeasure.FromCues(s.Index, await ServerSrtAsync(item, s, cancellationToken, keepAll: true).ConfigureAwait(false), runtimeMs)
-            : null;
     }
 
     /// <summary>A title reading for longer than this (or longer still for a large file) is named as slow in the log.</summary>
@@ -541,19 +465,15 @@ public class LineIndexJob : IScheduledTask
             // The video's own picture tracks, all listed in one read of the file when the first is met.
             foreach (var s in streams)
             {
-                if (s.IsExternal)
-                {
-                    if (await MeasureBesideAsync(item, s, runtimeMs, cancellationToken).ConfigureAwait(false) is { } beside)
-                    {
-                        measured.Add(beside);
-                    }
-
-                    continue;
-                }
-
                 if (PictureCodecs.Contains(s.Codec ?? string.Empty))
                 {
-                    if (_encoder != null && !string.IsNullOrEmpty(item.Path))
+                    if (s.IsExternal && _encoder != null && !string.IsNullOrEmpty(s.Path) && File.Exists(s.Path))
+                    {
+                        // A picture subtitle file beside the video (.sup, .idx/.sub): small, its only stream read.
+                        var beside = await PacketsAsync(s.Path, cancellationToken).ConfigureAwait(false);
+                        measured.Add(Tracks.TrackMeasure.FromPackets(s.Index, PacketsOf(beside, 0), runtimeMs));
+                    }
+                    else if (!s.IsExternal && _encoder != null && !string.IsNullOrEmpty(item.Path))
                     {
                         inside ??= await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => PacketsAsync(item.Path, cancellationToken), cancellationToken).ConfigureAwait(false);
                         measured.Add(Tracks.TrackMeasure.FromPackets(s.Index, PacketsOf(inside, s.Index), runtimeMs));
@@ -568,9 +488,13 @@ public class LineIndexJob : IScheduledTask
                 }
 
                 IReadOnlyList<LineCue> cues;
-                if (Cached(item, s) is { } cached)
+                if (!s.IsExternal && Cached(item, s) is { } cached)
                 {
                     cues = SubtitleText.ParseAny(await File.ReadAllTextAsync(cached, cancellationToken).ConfigureAwait(false), Path.GetExtension(cached), keepAll: true);
+                }
+                else if (s.IsExternal)
+                {
+                    cues = await ServerSrtAsync(item, s, cancellationToken, keepAll: true).ConfigureAwait(false);
                 }
                 else
                 {
