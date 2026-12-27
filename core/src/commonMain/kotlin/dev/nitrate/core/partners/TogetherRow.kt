@@ -124,7 +124,7 @@ sealed interface TogetherChoice {
 }
 
 /**
- * Home's row of what's watched with groups, "Continue Watching and Next Up with your groups", right
+ * Home's row of what's watched with groups, "With your groups", right
  * below the user's own: invites waiting first, then one card per group and title (the user's next
  * part of it by that group's record, else the title while waiting on the others): part way first
  * ([begunFirst]), then by whose turn it is (the user's, catching up, waiting on the others), then a
@@ -155,7 +155,7 @@ object TogetherRow {
     fun turn(k: KeepUp): Turn = turnIn(k, null)
 
     /** [turn] among the partners of [groupIds] only (null: every group). */
-    private fun turnIn(k: KeepUp, groupIds: Set<String>?): Turn {
+    internal fun turnIn(k: KeepUp, groupIds: Set<String>?): Turn {
         val inShow = k.order.toSet()
         val members = k.progress.filter { groupIds == null || it.groupId in groupIds }.distinctBy { it.userId }
         if (members.any { p -> p.watched.any { it in inShow && it !in k.mineIn(p.groupId) } }) return Turn.CATCH_UP
@@ -335,20 +335,22 @@ object TogetherRow {
      * card, an invite, the start card). Elsewhere (library pages, other rows) a title watched with a
      * group carries just the people mark ([Viewing.withAGroup]), never "Level" or "Behind".
      */
-    fun cardLine(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>, inTogetherRow: Boolean): Standing? =
-        if (item.watchGroupId != null || ofPlaylist(item) || inTogetherRow && (isStart(item) || inviteFor(item, info) != null)) line(item, info, standings) else null
+    fun cardLine(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>, inTogetherRow: Boolean, people: Boolean = true): Standing? =
+        if (item.watchGroupId != null || ofPlaylist(item) || inTogetherRow && (isStart(item) || inviteFor(item, info) != null)) line(item, info, standings, people = people) else null
 
     /**
      * The line under a card: the start card's hint, an invite ("Sam invites you"), else where the
      * user stands in the shared show ([WatchPartners.standing]). A group's card begins with its next
      * Group Watch Session, when that's within the week ([WatchParty.liveAt]), or the part its schedule
      * lets out ([release]). While a session is going on the card says that instead ([liveLine]).
+     * [people] false: without where each of the group is, where the page says so beside their names ([TogetherTab.people]).
      */
     fun line(
         item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>,
         nowMs: Long = kotlin.time.Clock.System.now().toEpochMilliseconds(),
+        people: Boolean = true,
     ): Standing? {
-        val stands = standingOf(item, info, standings)
+        val stands = standingOf(item, info, standings).let { if (people || item.watchGroupId == null || ofPlaylist(item)) it else it?.copy(partners = Words.NONE) }
         info?.liveOn(item.watchGroupId)?.let { return liveLine(it, item, stands) }
         val st = stands ?: return null
         val party = sessionOn(item, info)
@@ -370,7 +372,7 @@ object TogetherRow {
     }
 
     /** A part a group's schedule lets out: what it's called ([name]), when to watch it ([at]) and, not out yet, "Episode out Thursday 7:00 PM" ([out]; [waiting]). */
-    private data class Release(val name: Words, val at: Words, val out: Words?, val waiting: Boolean = false) {
+    internal data class Release(val name: Words, val at: Words, val out: Words?, val waiting: Boolean = false) {
         val label: Words get() = listOf(name, at).joined()
     }
 
@@ -379,7 +381,7 @@ object TogetherRow {
      * "New episode · Watch any time" ("Watch together" where the group plays it only together) until the
      * user has watched it with the group. Only the newest part is new: further back it's catching up.
      */
-    private fun release(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Release? {
+    internal fun release(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Release? {
         val episode = item.isEpisode
         val name = if (episode) words("partners_new_episode") else words("partners_new_release")
         PartLock.of(item, info, standings)?.takeIf { !it.together }?.let { l ->
@@ -449,7 +451,7 @@ object TogetherRow {
     }
 
     /** The Group Watch Session [item]'s card (a group's) tells of: the group's next, on the card of the title it plays, where that's known. */
-    private fun sessionOn(item: MediaItem, info: PartnersInfo?): WatchParty? {
+    internal fun sessionOn(item: MediaItem, info: PartnersInfo?): WatchParty? {
         val id = item.watchGroupId ?: return null
         val party = info?.group(id)?.party ?: return null
         return party.takeIf { p -> p.runId == null || p.runId == id || info.group(p.runId) == null }

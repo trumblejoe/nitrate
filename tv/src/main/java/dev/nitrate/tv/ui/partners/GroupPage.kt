@@ -136,6 +136,7 @@ fun GroupScreen(
     var problem by remember { mutableStateOf<dev.nitrate.core.words.Words?>(null) }
     var scheduling by remember { mutableStateOf(false) }
     var inviting by remember { mutableStateOf(false) }
+    var naming by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     var stats by remember { mutableStateOf(false) }
     var options by remember { mutableStateOf(false) }
@@ -208,6 +209,8 @@ fun GroupScreen(
         val choices = listOfNotNull(
             stringResource(R.string.watch_partners_invite_someone) to { inviting = true },
             if (!easy && companion?.features?.contains(dev.nitrate.core.stats.GroupStats.FEATURE) == true) stringResource(R.string.group_stats_open) to { stats = true } else null,
+            if (companion?.features?.contains(dev.nitrate.core.partners.WatchPartners.NAMES_FEATURE) == true)
+                stringResource(if (group.name.isBlank()) R.string.group_name_add else R.string.group_name_change) to { naming = true } else null,
             onManage?.let { manage -> stringResource(R.string.watch_groups_manage) to { manage() } },
             stringResource(R.string.watch_partners_leave) to { leaving = true },
         )
@@ -218,6 +221,7 @@ fun GroupScreen(
         }
         dev.nitrate.tv.ui.lists.TakeFocus(top)
     }
+    if (naming) GroupNameDialog(container, state.whole ?: group) { naming = false }
     if (scheduling) ScheduleChangeDialog(container, group) { scheduling = false }
     if (stats) TvPanel({ stats = false }, width = 640) { GroupStatsPanel(container, group.id) }
     if (inviting) WatchWithDialog(container, MediaItem(group.seriesId, group.seriesName, ItemKind.SERIES), group.id) { inviting = false }
@@ -237,6 +241,30 @@ fun GroupScreen(
     }
 }
 
+/** What the group is called, for everyone in it: any member changes it, with no vote; emptied, it goes by its people again. */
+@Composable
+internal fun GroupNameDialog(container: AppContainer, group: WatchGroup, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf(group.name) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val field = remember { FocusRequester() }
+    fun save() { scope.launch { error = container.renameGroup(group.id, name); if (error == null) onDismiss() } }
+    TvDialog(onDismiss) {
+        Text(stringResource(if (group.name.isBlank()) R.string.group_name_add else R.string.group_name_change), style = MaterialTheme.typography.headlineSmall)
+        TvTextField(
+            name, { name = it.take(dev.nitrate.core.partners.WatchPartners.NAME_LENGTH) }, stringResource(R.string.group_name_field), Modifier.fillMaxWidth().focusRequester(field),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words), keyboardActions = KeyboardActions(onDone = { save() }),
+        )
+        Text(stringResource(R.string.group_name_about), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = { save() }) { Text(stringResource(R.string.group_name_save)) }
+            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.group_name_cancel)) }
+        }
+        TakeFocus(field)
+    }
+}
+
 @Composable
 private fun Hero(
     container: AppContainer,
@@ -252,7 +280,8 @@ private fun Hero(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Avatars(group.others.map { it.name } + stringResource(R.string.group_page_you))
-            Text(stringResource(R.string.group_page_watch_group, (state.whole ?: group).label.text()), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val whole = state.whole ?: group
+            Text(if (whole.name.isBlank()) stringResource(R.string.group_page_watch_group, whole.label.text()) else stringResource(R.string.group_page_named, whole.name, whole.label.text()), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(state.title?.name ?: group.titles.firstOrNull()?.name.orEmpty(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(groupLine(group, withNames = false), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -301,12 +330,11 @@ private fun Avatars(names: List<String>) {
 
 @Composable
 private fun Avatar(name: String, size: Dp, modifier: Modifier = Modifier) {
-    val colours = listOf(Color(0xFFE0A25B), Color(0xFF6FC3B2), Color(0xFF7C9CFF), Color(0xFFC98BE0), Color(0xFFE07A7A), Color(0xFF9AD07A))
     Box(
-        modifier.size(size).border(2.dp, MaterialTheme.colorScheme.background, CircleShape).background(colours[(name.hashCode() and 0x7fffffff) % colours.size], CircleShape),
+        modifier.size(size).border(2.dp, MaterialTheme.colorScheme.background, CircleShape).background(dev.nitrate.showviews.personColour(name), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(name.take(1).uppercase(), color = Color(0xFF10131C), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+        Text(name.take(1).uppercase(), color = dev.nitrate.showviews.PersonInk, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -600,7 +628,7 @@ fun WatchGroupsScreen(container: AppContainer, onOpenGroup: (groupId: String) ->
             items(groups, key = { it.id }) { g ->
                 val names = g.titleNames.text()
                 val people = g.label.text()
-                val spoken = stringResource(R.string.watch_groups_card, names, people)
+                val spoken = if (g.name.isBlank()) stringResource(R.string.watch_groups_card, names, people) else stringResource(R.string.watch_groups_card_named, g.name, names, people)
                 Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Card(
                         onClick = { onOpenGroup(g.id) },
@@ -612,7 +640,8 @@ fun WatchGroupsScreen(container: AppContainer, onOpenGroup: (groupId: String) ->
                         val id = g.titles.firstOrNull()?.id ?: g.seriesId
                         GroupCover(covers[id]?.let { container.server.imageUrl(it, ImageKind.PRIMARY, 400) }, g.titles.firstOrNull()?.name ?: g.seriesName)
                     }
-                    Text(names, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+                    if (g.name.isNotBlank()) Text(g.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+                    Text(names, style = if (g.name.isBlank()) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = if (g.name.isBlank()) 10.dp else 0.dp))
                     Avatars(g.others.map { it.name })
                     Text(stringResource(R.string.watch_partners_with_label, people), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }

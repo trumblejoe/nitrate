@@ -50,6 +50,9 @@ internal fun dev.nitrate.core.rows.RowSize.tvBannerDp() = kotlin.math.round(bann
 /** Whether rows show their own title above their cards (off where a caption beside them names the row). */
 val LocalRowTitle = androidx.compose.runtime.staticCompositionLocalOf { true }
 
+/** Whether the page has put the row's title above it already (with the watch groups' names under it). */
+val LocalRowHeaded = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 /** A classic horizontal row of poster or wide cards. */
 @Composable
 fun CardRow(
@@ -69,7 +72,7 @@ fun CardRow(
     PrefetchAlongRow(state, row.items, ahead = 2) { listOf(repository.backdropUrl(it)) }
     androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.components.LocalInTogetherRow provides (row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS)) {
     Column {
-        if (LocalRowTitle.current) Text(row.title.text(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = RowPadding, bottom = 12.dp))
+        if (LocalRowTitle.current && !LocalRowHeaded.current) Text(row.title.text(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = RowPadding, bottom = 12.dp))
         // Wrap round: past the last card ▶ goes back to the first, and ◀ from the first to the last.
         val count = row.items.size
         val requesters = remember(count) { List(count) { androidx.compose.ui.focus.FocusRequester() } }

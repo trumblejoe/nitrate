@@ -924,6 +924,13 @@ class AppContainer(
         return result.exceptionOrNull()?.let { it.said() ?: words("action_did_not_work").string() }
     }
 
+    /** Names [groupId] for everyone in it (any member may; empty takes its name away). Returns an error, if any. */
+    suspend fun renameGroup(groupId: String, name: String): String? {
+        val r = runCatching { server.renameGroup(groupId, name.trim()) }
+        refreshPartners()
+        return r.exceptionOrNull()?.let { it.said() ?: words("action_did_not_work").string() }
+    }
+
     /** Adds [titles] to [groupId] (any member may). Returns an error, if any. */
     suspend fun addGroupTitles(groupId: String, titles: List<dev.nitrate.core.model.MediaItem>): String? {
         val r = runCatching { titles.forEach { server.addGroupTitle(groupId, it.id, it.name) } }

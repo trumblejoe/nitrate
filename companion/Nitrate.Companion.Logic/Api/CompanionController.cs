@@ -86,6 +86,8 @@ public class CompanionController : ControllerBase
         // Groups with several titles, a watched record kept by every group, marks per group
         // (POST /Nitrate/Partners/Groups/{id}/Mark, /Nitrate/Partners/Mark), the Together switch, sessions said to be for a group.
         features.Add("groupwatch");
+        // A group's own name, changed by any member (PUT /Nitrate/Partners/Groups/{id}/Name, GroupView.Name, IncomingView.GroupName).
+        features.Add("groupnames");
         features.Add("invitebatch");
         // Broadcast schedules: a playlist's or show's dates (GET /Nitrate/Playlists/{id}/Broadcast), followed by a person
         // (PlaylistRecord.StartYear) or by a watch group (GroupSchedule.Broadcasts), beside their own pace:

@@ -62,6 +62,8 @@ fun ArtCaption(
     steady: Boolean = false,
     /** No card is shown beside this caption: it says "In progress" itself, where the row does ([LocalInProgressLabels]). */
     labelStarted: Boolean = false,
+    /** The group's people are named above the cards with where each one is: the caption leaves that out. */
+    peopleNamed: Boolean = false,
 ) {
     val prefs = LocalDisplayPrefs.current
     val align = if (centred) Alignment.CenterHorizontally else if (end) Alignment.End else Alignment.Start
@@ -97,7 +99,7 @@ fun ArtCaption(
         if (showDetails) { if (steady) ItemMetaLine(item, showRatings = showRatings, color = steadyQuiet) else ItemMetaLine(item, showRatings = showRatings, color = Color.White.copy(alpha = 0.88f)) }
         // Everyone's progress comes last in the line: it wraps rather than being cut off, and in the Steady frame takes a line of the description's, so the title stays put.
         var standingLines by androidx.compose.runtime.remember(item.cardId) { androidx.compose.runtime.mutableStateOf(1) }
-        groupStanding(item, inTogetherRow)?.let { st ->
+        groupStanding(item, inTogetherRow, people = !peopleNamed)?.let { st ->
             // The user's word in bold, then each partner's ("Behind · Kevin 2 ahead · Kim 1 behind"): on one line, else
             // the word (or the day) on a line and everyone under it, else, too many for that, running on.
             val word = st.word.text()

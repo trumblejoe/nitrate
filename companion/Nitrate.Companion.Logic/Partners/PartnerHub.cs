@@ -81,7 +81,11 @@ public record GroupView(
     Guid Id, Guid SeriesId, string SeriesName, IReadOnlyList<MemberView> Others, DateTimeOffset Since,
     GroupSchedule? Schedule = null, ScheduleChangeView? Pending = null, Guid? LockedFromId = null, DateTimeOffset? OpensAt = null, int? OpensDay = null,
     Guid? TogetherFromId = null, bool Record = false, PartyView? Party = null,
-    IReadOnlyList<TitleView>? Titles = null);
+    IReadOnlyList<TitleView>? Titles = null)
+{
+    /// <summary>Gets what its members call it (empty: it goes by their names).</summary>
+    public string Name { get; init; } = string.Empty;
+}
 
 /// <summary>
 /// A part the caller finished in a group: <paramref name="At"/> when the last of the group did
@@ -97,7 +101,11 @@ public record ResumeView(Guid ItemId, long PositionMs, DateTimeOffset At);
 /// caller's name and progress by accepting (the inviter and the group's other members);
 /// <paramref name="Titles"/> what the group watches (<paramref name="SeriesId"/> is the first).
 /// </summary>
-public record IncomingView(Guid Id, Guid FromId, string FromName, Guid SeriesId, string SeriesName, Guid? GroupId, IReadOnlyList<string> WillSee, DateTimeOffset At, GroupSchedule? Schedule = null, IReadOnlyList<GroupTitle>? Titles = null);
+public record IncomingView(Guid Id, Guid FromId, string FromName, Guid SeriesId, string SeriesName, Guid? GroupId, IReadOnlyList<string> WillSee, DateTimeOffset At, GroupSchedule? Schedule = null, IReadOnlyList<GroupTitle>? Titles = null)
+{
+    /// <summary>Gets what the group's members call it (empty: it has no name, or isn't made yet).</summary>
+    public string GroupName { get; init; } = string.Empty;
+}
 
 /// <summary>An invite the caller sent: always shown as waiting until it's accepted or lapses.</summary>
 public record OutgoingView(Guid Id, string To, Guid SeriesId, string SeriesName, Guid? GroupId, DateTimeOffset At, IReadOnlyList<GroupTitle>? Titles = null);
@@ -549,7 +557,7 @@ public partial class PartnerHub
                     var titles = Names(group?.Titles ?? r.Titles);
                     return new IncomingView(
                         r.Id, r.From, _directory.NameOf(r.From) ?? "Someone", titles.FirstOrDefault()?.Id ?? r.SeriesId, titles.FirstOrDefault()?.Name ?? r.SeriesName,
-                        group?.Id, willSee, r.At, group?.Schedule ?? r.Schedule, titles);
+                        group?.Id, willSee, r.At, group?.Schedule ?? r.Schedule, titles) { GroupName = group?.Name ?? string.Empty };
                 })
                 .OrderBy(r => r.At).ToList();
         }
@@ -706,6 +714,33 @@ public partial class PartnerHub
     /// <summary>A title's parts in the order a group with this schedule watches them: as they come round when it's on its broadcast schedule, else its own.</summary>
     private IReadOnlyList<Guid> OrderIn(GroupSchedule? schedule, GroupTitle title, Guid user) =>
         title.Broadcast && schedule?.StartYear(title.Id) is { } year && _broadcasts is not null ? _broadcasts.Order(title.Id, year, user) : _watch.Order(title.Id, user);
+
+    /// <summary>The longest name a group can have.</summary>
+    public const int NameLength = 40;
+
+    /// <summary>Names the caller's group for everyone in it (any member may, with no vote); empty takes its name away.</summary>
+    public void Rename(Guid user, Guid groupId, string name)
+    {
+        // One line, whatever was typed or pasted.
+        var said = string.Join(' ', new string((name ?? string.Empty).Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        if (said.Length > NameLength)
+        {
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_name_too_long", "Choose a name of 40 characters or fewer."));
+        }
+
+        lock (_lock)
+        {
+            var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
+                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
+            if (g.Name == said)
+            {
+                return;
+            }
+
+            g.Name = said;
+            _storage.Save(_state);
+        }
+    }
 
     /// <summary>
     /// Adds a title to the caller's group (any member may; it's a group change everyone sees).
@@ -1452,7 +1487,7 @@ public partial class PartnerHub
             g.Id, first?.Id ?? g.SeriesId, first?.Name ?? g.SeriesName,
             g.Members.Where(m => m != user).Select(m => new MemberView(m, Name(m))).ToList(),
             g.Since, g.Schedule, pending, first?.LockedFromId, first?.OpensAt, first?.OpensDay, first?.TogetherFromId,
-            true, null, titles);
+            true, null, titles) { Name = g.Name };
     }
 
     /// <summary>

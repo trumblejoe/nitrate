@@ -76,6 +76,9 @@ fun FullArtPage(
     // Every row style shows titles spoiler-safe (named "Episode 5", blurred, no description). With Watch groups
     // switched off on this device the Watching together row isn't shown (its cards would open nothing that works).
     val togetherOn = dev.nitrate.tv.ui.partners.LocalTogetherCards.current != null
+    // Several watch groups: their names stand on the picture, and the row steps through one group's titles at a time.
+    val groupTabs = dev.nitrate.tv.ui.partners.togetherTabs(rows)
+    val groupChoice = dev.nitrate.tv.ui.partners.LocalTogetherCards.current?.choice
     @Suppress("NAME_SHADOWING") val rows = dev.nitrate.tv.ui.partners.spoilerSafeRows(if (togetherOn) rows else rows.filter { it.key !in dev.nitrate.core.partners.TogetherRow.ROW_KEYS })
     val pageFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val shown = rows.filter { it.items.isNotEmpty() }
@@ -101,6 +104,14 @@ fun FullArtPage(
     val context = androidx.compose.ui.platform.LocalContext.current
 
     val row = shown[rowIndex]
+    val groupShown = if (row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS) dev.nitrate.core.partners.TogetherTabs.shown(groupTabs, groupChoice?.id) else null
+    // ▲ from the row's titles goes to the names: ◀ ▶ change the group there, ▼ or OK goes back to the titles.
+    var onNames by remember(row.key) { mutableStateOf(false) }
+    fun stepGroup(by: Int) {
+        val to = groupTabs.getOrNull(groupTabs.indexOfFirst { it.id == groupShown?.id } + by) ?: return
+        groupChoice?.choose(to.id)
+        itemIndex[row.key] = 0
+    }
     val current = (itemIndex[row.key] ?: 0).coerceIn(0, row.items.lastIndex)
     val item = row.items[current]
     // The menu's Customize stop opens on this row.
@@ -140,6 +151,15 @@ fun FullArtPage(
                 // The page's own keys only while it has focus itself, not while the section switcher drawn on it does.
                 if (!selfFocused) return@onPreviewKeyEvent false
                 val down = event.type == KeyEventType.KeyDown
+                // A title in use keeps its group the one shown.
+                if (down && groupShown != null) groupChoice?.choose(groupShown.id)
+                if (onNames && groupShown != null) when (event.key) {
+                    Key.DirectionLeft -> { if (down) { if (groupTabs.first().id == groupShown.id) reachMenu(event.key) else stepGroup(-1) }; return@onPreviewKeyEvent true }
+                    Key.DirectionRight -> { if (down) { if (groupTabs.last().id == groupShown.id) reachMenu(event.key) else stepGroup(1) }; return@onPreviewKeyEvent true }
+                    Key.DirectionDown -> { if (down) onNames = false; return@onPreviewKeyEvent true }
+                    // As its press comes up, so its release doesn't open the title it goes to.
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { if (!down) onNames = false; return@onPreviewKeyEvent true }
+                }
                 when (event.key) {
                     // Past the first/last item: on to the menu if it's that way, else round to the other
                     // end (the row's "Infinite scroll"). Past the first/last row: the menu or stay.
@@ -162,7 +182,8 @@ fun FullArtPage(
                             return@onPreviewKeyEvent true
                         }
                         if (down) when {
-                            along && current > 0 -> itemIndex[row.key] = current - 1
+                            !onNames && along && current > 0 -> itemIndex[row.key] = current - 1
+                            !onNames && groupShown != null -> onNames = true
                             rowIndex > 0 -> { val previous = shown[rowIndex - 1]; if (along) itemIndex[previous.key] = previous.items.lastIndex.coerceAtLeast(0); rowKey = previous.key }
                             else -> reachMenu(event.key)
                         }
@@ -205,6 +226,10 @@ fun FullArtPage(
             cutout = repository.clearArtUrl(item), cutoutOwner = item.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART }?.let { dev.nitrate.core.themes.themeOwnerId(it) }, cutoutAtStart = capEnd)
         // From below (or above) and from the caption's own side, so light pictures keep it readable.
         dev.nitrate.tv.ui.components.ArtCaptionShade(top = capTop, side = if (corner.centred) null else capEnd)
+        if (groupShown != null) {
+            if (!capTop) dev.nitrate.tv.ui.components.ArtCaptionShade(top = true)
+            dev.nitrate.tv.ui.partners.GroupNamesOnArt(groupTabs, groupShown, item, lit = onNames && selfFocused, modifier = Modifier.padding(start = 48.dp + insets.start, end = 58.dp + insets.end, top = 72.dp + insets.top))
+        }
         AnimatedContent(item, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "details", contentKey = { it.cardId },
             modifier = Modifier.fillMaxSize()) { it ->
             Box(Modifier.fillMaxSize()) {
@@ -213,10 +238,10 @@ fun FullArtPage(
                     it, label = dev.nitrate.tv.ui.components.rowCaptionLabel(row.title.text(), current + 1, row.items.size), end = end,
                     logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, it, showcase.showLogo, captionSize), size = captionSize,
                     showDetails = showcase.showDetails, showRatings = showcase.showRatings, showOverview = showcase.showOverview,
-                    inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true,
+                    inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true, peopleNamed = groupShown != null,
                     modifier = Modifier.align(when { corner.centred -> Alignment.BottomCenter; capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
                         .cardFx(it.cardId, spark = false)
-                        .then(pad).padding(top = if (capTop) 84.dp + insets.top else 0.dp, bottom = if (capTop) 0.dp else 56.dp + insets.bottom),
+                        .then(pad).padding(top = if (capTop) 84.dp + insets.top + (if (groupShown != null) dev.nitrate.tv.ui.partners.GroupNamesHeight else 0.dp) else 0.dp, bottom = if (capTop) 0.dp else 56.dp + insets.bottom),
                 )
             }
         }

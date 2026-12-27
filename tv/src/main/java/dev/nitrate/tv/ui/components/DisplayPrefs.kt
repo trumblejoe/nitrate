@@ -40,10 +40,10 @@ fun InProgressLabel(item: dev.nitrate.core.model.MediaItem, modifier: androidx.c
 
 val LocalPartnersInfo = compositionLocalOf<dev.nitrate.core.partners.PartnersInfo?> { null }
 
-/** Where the user stands with the group (or an invite), only for a card of the Watching together row ([dev.nitrate.core.partners.TogetherRow.cardLine]); elsewhere nothing. */
+/** Where the user stands with the group (or an invite), only for a card of the Watching together row ([dev.nitrate.core.partners.TogetherRow.cardLine]); elsewhere nothing. [people] false: without where each of the group is, said beside their names. */
 @Composable
-fun groupStanding(item: dev.nitrate.core.model.MediaItem, inTogetherRow: Boolean = LocalInTogetherRow.current): dev.nitrate.core.partners.Standing? =
-    dev.nitrate.core.partners.TogetherRow.cardLine(item, LocalPartnersInfo.current, LocalGroupStandings.current, inTogetherRow)
+fun groupStanding(item: dev.nitrate.core.model.MediaItem, inTogetherRow: Boolean = LocalInTogetherRow.current, people: Boolean = true): dev.nitrate.core.partners.Standing? =
+    dev.nitrate.core.partners.TogetherRow.cardLine(item, LocalPartnersInfo.current, LocalGroupStandings.current, inTogetherRow, people)
 
 @Composable
 fun ProvideDisplayPrefs(container: AppContainer, userId: String?, content: @Composable () -> Unit) {

@@ -1049,6 +1049,9 @@ interface MediaServer {
     /** Adds a title to one of the user's groups (Companion feature `groupwatch`; any member may). */
     suspend fun addGroupTitle(groupId: String, titleId: String, name: String): Unit = unsupported()
 
+    /** Names one of the user's groups for everyone in it (Companion feature `groupnames`; any member may); empty takes its name away. */
+    suspend fun renameGroup(groupId: String, name: String): Unit = unsupported()
+
     /** Removes a title from one of the user's groups (any member may; a group keeps at least one). */
     suspend fun removeGroupTitle(groupId: String, titleId: String): Unit = unsupported()
 

@@ -297,6 +297,15 @@
     <string name="profile_corner_you">You</string>
     <string name="profile_corner_you_detail">Your year, watch diary, trips and watch groups</string>
     <string name="watch_groups_title">Watch groups</string>
+    <!-- A watch group's own name: any member changes it for everyone, without a vote -->
+    <string name="group_name_add">Name this group</string>
+    <string name="group_name_change">Rename this group</string>
+    <string name="group_name_field">Group name</string>
+    <string name="group_name_about">Everyone in the group sees it. Leave it empty to use its members\' names.</string>
+    <string name="group_name_save">Save</string>
+    <string name="group_name_cancel">Cancel</string>
+    <string name="group_page_named">%1$s · %2$s</string>
+    <string name="watch_groups_card_named">%1$s: %2$s, with %3$s</string>
     <string name="group_page_options">Group options</string>
     <string name="watch_partners_no_invitations">No invitations are waiting.</string>
     <plurals name="watch_groups_invitations_waiting">

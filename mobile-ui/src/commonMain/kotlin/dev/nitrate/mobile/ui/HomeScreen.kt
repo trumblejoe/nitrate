@@ -408,13 +408,19 @@ val LocalCardLine = androidx.compose.runtime.staticCompositionLocalOf<(MediaItem
 @Composable
 fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onDisplay: ((RowDisplay) -> Unit)? = null) {
     // Every row style shows titles spoiler-safe (named "Episode 5", blurred, no description).
+    // Several watch groups: their names stand above the row, which has one group's cards at a time.
+    val groupTabs = togetherTabs(listOf(row))
+    val groupChoice = LocalTogetherCards.current?.choice
+    val groupShown = dev.nitrate.core.partners.TogetherTabs.shown(groupTabs, groupChoice?.id)
+    val groupNames: (@Composable () -> Unit)? = groupShown?.let { g -> { GroupNames(groupTabs, g, onChoose = { groupChoice?.choose(it.id) }) } }
     @Suppress("NAME_SHADOWING") val row = spoilerSafeRows(listOf(row)).first()
     // What's watched together sits in Continue Watching: invites answer a tap themselves, a long press
     // on a shared title offers its choices, and those cards say whose turn it is. Others are as anywhere.
     val cards = if (row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS) LocalTogetherCards.current else null
     // Watch groups switched off on this device: its row isn't shown (its cards would open nothing that works).
     if (row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS && cards == null) return
-    val actions = if (cards != null) rowActions.withCards(cards) else rowActions
+    // A card used keeps its group the one shown.
+    val actions = if (cards != null) rowActions.withCards(if (groupShown == null) cards else TogetherCards({ cards.choice.choose(groupShown.id); cards.select(it) }, cards.hold, cards.shares, cards.choice)) else rowActions
     val partnersInfo by rowActions.container.partners.collectAsState()
     val standings by rowActions.container.groupStandings.collectAsState()
     // A group's card in another row (half-watched with the group, Watching together hidden) says so too.
@@ -422,7 +428,8 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     // Retired styles show as what replaced them (Showcase as Artwork, Full Showcase with the cards hidden).
     val display = shownAs.normalized()
     // Poster and Artwork rows: the next cards' pictures load before they scroll in (the other styles do their own).
-    val cardState = rememberLazyListState()
+    // Another group's cards start from their first.
+    val cardState = androidx.compose.runtime.key(groupShown?.id) { rememberLazyListState() }
     if (display.style == RowStyle.POSTER || display.style == RowStyle.WIDE) {
         val cardPrefs = LocalDisplayPrefs.current
         PrefetchAlongRow(cardState, row.items) { listOf(actions.server.rowCardImage(cardPrefs.cardPicture(it), display)) }
@@ -433,7 +440,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     androidx.compose.runtime.CompositionLocalProvider(LocalCardLine provides ::line, LocalInProgressLabels provides dev.nitrate.core.rows.ContinueAndNext.marks(row, LocalDisplayPrefs.current)) {
         // Cards hidden: the whole screen, with its own header over the artwork.
         if (display.cardsHidden) {
-            Box(keys) { FullShowcaseRow(row, display, actions) }
+            Box(keys) { androidx.compose.runtime.key(groupShown?.id) { FullShowcaseRow(row, display, actions, groupNames) } }
             return@CompositionLocalProvider
         }
         Column(keys) {
@@ -456,7 +463,8 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                     }
                 }
             }
-            when (display.style) {
+            groupNames?.invoke()
+            androidx.compose.runtime.key(groupShown?.id) { when (display.style) {
                 RowStyle.FILM_STRIP -> FilmStripRow(row, actions)
                 RowStyle.LIGHTNING -> LightningRow(row, actions)
                 RowStyle.CRESSIDA -> CressidaRow(row, actions, display)
@@ -496,7 +504,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                         )
                     }
                 }
-            }
+            } }
         }
     }
 }
@@ -550,7 +558,7 @@ private fun CalendarLink(actions: AppActions) {
 }
 
 @Composable
-private fun FullShowcaseRow(row: MediaRow, display: RowDisplay, actions: AppActions) {
+private fun FullShowcaseRow(row: MediaRow, display: RowDisplay, actions: AppActions, names: (@Composable () -> Unit)? = null) {
     if (row.items.isEmpty()) return
     val server = actions.server
     val window = dev.nitrate.mobile.platform.windowSizeDp()
@@ -566,13 +574,14 @@ private fun FullShowcaseRow(row: MediaRow, display: RowDisplay, actions: AppActi
         androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), key = { "$it:${row.items[it].id}" }) { page ->
             FullShowcasePage(row.items[page], "${row.key}-${row.items[page].id}", display, actions, portrait)
         }
-        Row(
-            Modifier.align(Alignment.TopStart).fillMaxWidth().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars).padding(horizontal = ScreenPadding, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Column(Modifier.align(Alignment.TopStart).fillMaxWidth().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(row.title.text(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
             if (row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS) WatchGroupsLink(actions)
             if (row.comingUp) CalendarLink(actions)
+        }
+        // The groups' names on the picture, over a shade of their own.
+        names?.let { Box(Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, scrim(0.4f), scrim(0.4f), Color.Transparent)))) { it() } }
         }
         Text(
             "${pager.currentPage + 1} / ${row.items.size}",
