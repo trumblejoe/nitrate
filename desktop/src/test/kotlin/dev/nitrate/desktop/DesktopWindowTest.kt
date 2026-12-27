@@ -47,6 +47,8 @@ class DesktopWindowTest {
             DesktopFolders(File(home, "data"), File(home, "cache"), File(home, "downloads")),
         )
         return AppContainer(platform, "test", "0", serverOverride = server, downloadStoreOverride = MemoryDownloadStore())
+            // The sample server's waiting invite would open its question over every page.
+            .apply { partnerInviteSeen("rq1") }
     }
 
     private fun SemanticsNodeInteractionsProvider.save(name: String) {

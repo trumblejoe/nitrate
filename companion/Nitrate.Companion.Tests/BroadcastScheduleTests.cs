@@ -163,7 +163,8 @@ public class BroadcastScheduleTests
         Assert.Null(Title(group, Story).LockedFromId);
         Assert.NotNull(Title(group, Playlist).LockedFromId);
         _hub.RemoveTitle(Joe, group, Playlist);
-        Assert.Empty(_hub.Groups(Joe).Single().Schedule!.Broadcasts);
+        // Nothing left for it to keep: no schedule at all.
+        Assert.Null(_hub.Groups(Joe).Single().Schedule);
     }
 
     [Fact]

@@ -25,8 +25,9 @@ import org.junit.Test
 
 /** One live session for several titles: as a part ends, someone in it chooses what the group goes on with. */
 class ContinueSessionTest {
+    // No server time in the answers (0): one fixed time read later as "now" would hold the choice up by however slow the machine is.
     private val fake = FakeServer().apply {
-        watchSessionState = sampleSession(joined = true).copy(runId = "g1~s1", continues = true)
+        watchSessionState = sampleSession(joined = true).copy(runId = "g1~s1", continues = true, serverTimeMs = 0)
         continueWith = sampleOptions()
     }
     private val left = mutableListOf<String>()
@@ -83,7 +84,7 @@ class ContinueSessionTest {
         assertNull(sessions.choosing.value)
 
         fake.chooseForMs = 60_000
-        fake.watchSessionState = fake.sampleSession(joined = true).copy(runId = "g1~s1", continues = true)
+        fake.watchSessionState = fake.sampleSession(joined = true).copy(runId = "g1~s1", continues = true, serverTimeMs = 0)
         val (player, second) = ended()
         sessions.endForMe()
         assertFalse(second.await())
