@@ -1,5 +1,6 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.DayDate
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.joined
 import dev.nitrate.core.words.plural
@@ -382,7 +383,9 @@ object TogetherRow {
         val episode = item.isEpisode
         val name = if (episode) words("partners_new_episode") else words("partners_new_release")
         PartLock.of(item, info, standings)?.takeIf { !it.together }?.let { l ->
-            val at = l.opens ?: return Release(name, words("partners_new_later"), null, waiting = true)
+            // A date in its short form ("Tue, Nov 9, 2027"): these lines are narrow.
+            val at = l.opens?.let { o -> o.copy(args = o.args.map { if (it is DayDate) it.copy(short = true) else it }) }
+                ?: return Release(name, words("partners_new_later"), null, waiting = true)
             return Release(name, at, if (episode) words("partners_episode_out", at) else words("partners_release_out", at), waiting = true)
         }
         val g = info?.group(item.watchGroupId ?: return null) ?: return null

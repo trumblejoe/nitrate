@@ -98,13 +98,22 @@ fun ArtCaption(
         // Everyone's progress comes last in the line: it wraps rather than being cut off, and in the Steady frame takes a line of the description's, so the title stays put.
         var standingLines by androidx.compose.runtime.remember(item.cardId) { androidx.compose.runtime.mutableStateOf(1) }
         groupStanding(item, inTogetherRow)?.let { st ->
-            // The user's word in bold, then each partner's ("Behind · Kevin 2 ahead · Kim 1 behind").
+            // The user's word in bold, then each partner's ("Behind · Kevin 2 ahead · Kim 1 behind"): on one line, else
+            // the word (or the day) on a line and everyone under it, else, too many for that, running on.
+            val word = st.word.text()
+            val partners = st.partners.text()
+            var broken by androidx.compose.runtime.remember(word, partners) { androidx.compose.runtime.mutableStateOf<Boolean?>(null) }
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
-                    append(androidx.compose.ui.text.AnnotatedString(st.word.text(), androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)))
-                    st.partners.text().takeIf { it.isNotEmpty() }?.let { append("  ·  " + it) }
+                    append(androidx.compose.ui.text.AnnotatedString(word, androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)))
+                    if (partners.isNotEmpty()) append((if (broken == true) "\n" else "  ·  ") + partners)
                 },
-                style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = textAlign, onTextLayout = { standingLines = it.lineCount },
+                style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = textAlign,
+                onTextLayout = {
+                    standingLines = it.lineCount
+                    if (broken == null && it.lineCount > 1 && partners.isNotEmpty()) broken = true
+                    else if (broken == true && it.hasVisualOverflow) broken = false
+                },
                 color = if (st.bright) androidx.tv.material3.MaterialTheme.colorScheme.primary else Color(0xDDFFFFFF),
             )
         }

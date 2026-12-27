@@ -6115,6 +6115,41 @@ class TvScreenshotTest {
         }
     }
 
+    /** A part out on a date next year, in each caption width: the date never breaks; who's where goes under it whole. */
+    @Test fun togetherCaptionDate() {
+        val day = System.currentTimeMillis() / 86_400_000L + 317
+        val group = dev.nitrate.core.partners.WatchGroup("g1", "series-1", "The Night Reel", listOf(dev.nitrate.core.writing.UserRef("u-1", "joey")), 0,
+            dev.nitrate.core.partners.GroupSchedule(broadcasts = mapOf("series-1" to 2027)),
+            titleList = listOf(dev.nitrate.core.partners.GroupTitle("series-1", "The Night Reel", lockedFromId = "s1e1", opensOn = day, broadcastYear = 2027)))
+        val eps = (1..3).map { dev.nitrate.core.model.MediaItem("s1e$it", "Episode $it", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = it) }
+        val keep = dev.nitrate.core.partners.KeepUp.of("series-1", eps, listOf(dev.nitrate.core.partners.PartnerProgress("g1", "u-1", "joey", emptySet(), null, null))).copy(own = mapOf("g1" to emptySet()))
+        shoot("tv-together-caption-date", act = {
+            val lines = compose.onAllNodesWithText("New episode", substring = true).fetchSemanticsNodes()
+            check(lines.size == 3) { "three captions: ${lines.size}" }
+            lines.forEach { n ->
+                val laid = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(laid)
+                val t = laid.single()
+                val said = (0 until t.lineCount).map { t.layoutInput.text.text.substring(t.getLineStart(it), t.getLineEnd(it, true)) }
+                check(!t.hasVisualOverflow && "joey level" in said.last() && Regex("20\\d\\d").containsMatchIn(said.first())) { "the date whole, then who: $said" }
+            }
+        }) { _ ->
+            androidx.compose.runtime.CompositionLocalProvider(
+                dev.nitrate.tv.ui.components.LocalPartnersInfo provides dev.nitrate.core.partners.PartnersInfo(listOf(group), emptyList(), emptyList()),
+                dev.nitrate.tv.ui.components.LocalGroupStandings provides mapOf("series-1" to keep),
+            ) {
+                Box(Modifier.fillMaxSize().padding(48.dp)) {
+                    val item = eps[0].copy(watchGroupId = "g1")
+                    @Composable fun Caption(at: androidx.compose.ui.Alignment, end: Boolean, size: dev.nitrate.core.pages.CaptionSize, steady: Boolean = false) =
+                        dev.nitrate.tv.ui.components.ArtCaption(item, "Continue Watching and Next Up with your groups", end, null, Modifier.align(at), size = size, inTogetherRow = true, steady = steady)
+                    Caption(androidx.compose.ui.Alignment.BottomEnd, true, dev.nitrate.core.pages.CaptionSize.MINIMAL)
+                    Caption(androidx.compose.ui.Alignment.BottomStart, false, dev.nitrate.core.pages.CaptionSize.NORMAL)
+                    Caption(androidx.compose.ui.Alignment.TopStart, false, dev.nitrate.core.pages.CaptionSize.NORMAL, steady = true)
+                }
+            }
+        }
+    }
+
     /** Will's group is watching now: its card comes first in Watching together, says so, and OK asks before anything plays. */
     @Test fun togetherRowLive() {
         fun ep(n: Int, group: String?) = dev.nitrate.core.model.MediaItem("s1e$n", "Episode $n", dev.nitrate.core.model.ItemKind.EPISODE,
