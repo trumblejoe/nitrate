@@ -1060,8 +1060,11 @@ internal fun AudioFormat(id: String, caps: dev.nitrate.core.playback.DeviceCapab
 internal fun NotifyToggle(label: String, detail: String?, on: Boolean, set: suspend (Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     val allowedNow = dev.nitrate.mobile.platform.rememberNotificationsAllowed()
-    var allowed by remember { mutableStateOf(allowedNow()) }
-    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { allowed = allowedNow(); onPauseOrDispose { } }
+    var allowed by remember { mutableStateOf(true) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        val looking = scope.launch { allowed = allowedNow() }
+        onPauseOrDispose { looking.cancel() }
+    }
     val openSettings = dev.nitrate.mobile.platform.rememberOpenNotificationSettings()
     val askPermission = dev.nitrate.mobile.platform.rememberNotificationPermission { allowed = true; scope.launch { set(true) } }
     val blocked = on && !allowed

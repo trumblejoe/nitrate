@@ -780,11 +780,12 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
         }
         val shortcutsShowing by PageKeys.listShowing.collectAsState()
         if (shortcutsShowing) KeyboardShortcutsDialog(onDismiss = { PageKeys.listShowing.value = false })
-        // In a watch group, or invited into one: ask once whether Nitrate may notify (Android 13+ notifies
+        // In a watch group, or invited into one: ask once whether Nitrate may notify (Android 13+ and iOS notify
         // nothing until allowed, and the switches for these are on from the start).
         val partnersNow by container.partners.collectAsState()
         val notifyAllowed = dev.nitrate.mobile.platform.rememberNotificationsAllowed()
-        val askNotify = dev.nitrate.mobile.platform.rememberNotificationPermission { }
+        // Allowed: the invite that brought the question is said now.
+        val askNotify = dev.nitrate.mobile.platform.rememberNotificationPermission { scope.launch { runCatching { container.newEpisodes.checkInvites() } } }
         LaunchedEffect(partnersNow != null && (partnersNow!!.groups.isNotEmpty() || partnersNow!!.incoming.isNotEmpty())) {
             val p = partnersNow ?: return@LaunchedEffect
             if (p.groups.isEmpty() && p.incoming.isEmpty()) return@LaunchedEffect

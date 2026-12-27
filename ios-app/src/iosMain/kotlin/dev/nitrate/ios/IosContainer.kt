@@ -120,6 +120,11 @@ object IosApp {
 
     val container: AppContainer by lazy {
         val version = platform.Foundation.NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "0"
-        AppContainer(IosPlatform(version), clientName = dev.nitrate.core.remote.RemotePrompt.PHONE_CLIENT, version = version)
+        AppContainer(IosPlatform(version), clientName = dev.nitrate.core.remote.RemotePrompt.PHONE_CLIENT, version = version).also { c ->
+            // iOS suspends the app (and its live connection) in the background: what came meanwhile is looked for on return.
+            platform.Foundation.NSNotificationCenter.defaultCenter.addObserverForName(
+                platform.UIKit.UIApplicationWillEnterForegroundNotification, null, platform.Foundation.NSOperationQueue.mainQueue,
+            ) { _ -> c.onAppShown() }
+        }
     }
 }

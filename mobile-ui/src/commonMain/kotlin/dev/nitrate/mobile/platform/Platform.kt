@@ -71,9 +71,9 @@ expect fun PlatformBackHandler(enabled: Boolean = true, onBack: () -> Unit)
 @Composable
 expect fun rememberNotificationPermission(onGranted: () -> Unit): (proceed: () -> Unit) -> Unit
 
-/** Asks whether the system lets the app notify now (Android 13+'s permission; elsewhere always yes). */
+/** Asks whether the system lets the app notify now (Android 13+'s permission, iOS's; the desktop always does). */
 @Composable
-expect fun rememberNotificationsAllowed(): () -> Boolean
+expect fun rememberNotificationsAllowed(): suspend () -> Boolean
 
 /** Opens the system's notification settings for the app (where a refused permission is turned back on). */
 @Composable

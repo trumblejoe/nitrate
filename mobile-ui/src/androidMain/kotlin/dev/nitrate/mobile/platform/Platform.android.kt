@@ -103,7 +103,7 @@ actual fun rememberNotificationPermission(onGranted: () -> Unit): (proceed: () -
 }
 
 @Composable
-actual fun rememberNotificationsAllowed(): () -> Boolean {
+actual fun rememberNotificationsAllowed(): suspend () -> Boolean {
     val context = LocalContext.current
     return remember(context) {
         {

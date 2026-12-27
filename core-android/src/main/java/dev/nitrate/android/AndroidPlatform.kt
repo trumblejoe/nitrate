@@ -89,7 +89,12 @@ class AndroidPlatform(context: Context, clientName: String, version: String) : A
 
     // Pages ask for all their rows at once; OkHttp would otherwise send 5 at a time per server.
     override fun serverEngine() = OkHttp.create {
-        config { dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 16 }) }
+        config {
+            dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 16 })
+            // A live connection that died without a word (Wi-Fi to mobile data, the device asleep) is
+            // noticed and made again, rather than believed in while invites go unheard.
+            pingInterval(30, java.util.concurrent.TimeUnit.SECONDS)
+        }
     }
 
     override fun downloadEngine() = OkHttp.create()

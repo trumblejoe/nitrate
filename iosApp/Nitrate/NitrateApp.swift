@@ -34,8 +34,8 @@ struct ComposeView: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
 }
 
-/// New-episode checks in the background (when iOS allows, every few hours at most) and taps on
-/// their notifications, which open the item.
+/// Checks for invites and new episodes in the background (when iOS allows, every 15 minutes at
+/// most; new episodes every 3 hours) and taps on their notifications, which open what they're about.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     static let refreshTask = "dev.nitrate.ios.new-episodes"
 
@@ -53,7 +53,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     static func scheduleRefresh() {
         let request = BGAppRefreshTaskRequest(identifier: refreshTask)
-        request.earliestBeginDate = Date(timeIntervalSinceNow: 3 * 60 * 60)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
         try? BGTaskScheduler.shared.submit(request)
     }
 

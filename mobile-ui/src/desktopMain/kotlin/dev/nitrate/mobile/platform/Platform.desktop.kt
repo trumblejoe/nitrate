@@ -112,7 +112,7 @@ actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
 actual fun rememberNotificationPermission(onGranted: () -> Unit): (proceed: () -> Unit) -> Unit = remember { { proceed -> proceed() } }
 
 @Composable
-actual fun rememberNotificationsAllowed(): () -> Boolean = remember { { true } }
+actual fun rememberNotificationsAllowed(): suspend () -> Boolean = remember { { true } }
 
 @Composable
 actual fun rememberOpenNotificationSettings(): () -> Unit = remember { {} }
