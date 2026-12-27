@@ -95,6 +95,9 @@ import dev.nitrate.core.plugins.update
 import dev.nitrate.android.writing.RevisionPrint
 import dev.nitrate.android.writing.SessionReadingLink
 import dev.nitrate.android.writing.TableReader
+import dev.nitrate.android.writing.compareWithFile
+import dev.nitrate.android.writing.noteExported
+import dev.nitrate.android.writing.updateFromFile
 import dev.nitrate.mobile.ui.res.writing_screen_reading_offer
 import dev.nitrate.mobile.ui.res.writing_screen_tab_table_read
 import dev.nitrate.android.writing.ScriptExports
@@ -422,8 +425,18 @@ fun WritingScreen(
         showDocs = false
     }
 
+    // Update from file: the file picked is compared with this script instead of becoming a new one.
+    var picking by remember { mutableStateOf(false) }
+    var update by remember(docId) { mutableStateOf<ScriptUpdate?>(null) }
+    val latestStory by rememberUpdatedState(storyCtx)
     val pickers = rememberFilePickers(
-        onOpened = { bytes -> scope.launch { runCatching { open(store.create(Scripts.importText(bytes))) }.onFailure { status = getString(Res.string.writing_screen_import_failed, it.said().toString()) } } },
+        onOpened = { bytes -> if (picking) scope.launch {
+            runCatching {
+                val file = Scripts.importText(bytes)
+                val merge = latestStory.compareWithFile(file)
+                update = ScriptUpdate(file, merge)
+            }.onFailure { status = getString(Res.string.writing_screen_import_failed, it.said().toString()) }
+        } else scope.launch { runCatching { open(store.create(Scripts.importText(bytes))) }.onFailure { status = getString(Res.string.writing_screen_import_failed, it.said().toString()) } } },
         onResult = { status = it },
     )
 
@@ -464,6 +477,11 @@ fun WritingScreen(
     DisposableEffect(Unit) { onDispose { leaving() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { leaving() }
 
+    // Downloaded on a computer from the transfer page: another app has this version now.
+    LaunchedEffect(Unit) {
+        store.downloads.collect { (id, text) -> if (id == docId) latestStory.noteExported(text) else store.noteExported(id, text) }
+    }
+
     // Two devices changed the same script: say that both versions are here.
     val copiesKept by store.copiesKept.collectAsState()
     val copiesBefore = remember { copiesKept }
@@ -478,6 +496,13 @@ fun WritingScreen(
 
     if (sharing) docId?.let { id -> ShareScriptDialog(shared, id, onMessage = { status = it }) { sharing = false } }
     if (commenting) LineCommentDialog(storyCtx, value.selection.start) { commenting = false }
+    update?.let { u ->
+        ScriptUpdateDialog(u, onUpdate = { draftName, done, choose ->
+            storyCtx.updateFromFile(u.merge, u.file, draftName, choose)
+            update = null
+            status = done
+        }) { update = null }
+    }
     if (jumping) JumpDialog(storyCtx, onGo = { at -> jumping = false; tab = StoryTab.SCRIPT; showDocs = false; value = value.copy(selection = TextRange(at)); runCatching { editorFocus.requestFocus() } }) { jumping = false }
     if (bookmarking) BookmarkDialog(storyCtx, value.selection.start) { bookmarking = false }
     noting?.let { line -> TableNoteDialog(storyCtx, line) { noting = null } }
@@ -515,6 +540,7 @@ fun WritingScreen(
                 fun export(format: ExportFormat, print: RevisionPrint = RevisionPrint.MARKED) {
                     menu = false
                     val text = value.text
+                    if (format != ExportFormat.PDF) storyCtx.noteExported(text)
                     scope.launch { pickers.save(Scripts.fileName(text, format), format.mime, ScriptExports.bytes(format, text, settings, story, print)) }
                 }
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf)) }, onClick = { export(ExportFormat.PDF) })
@@ -523,18 +549,13 @@ fun WritingScreen(
                     DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf_clean)) }, onClick = { export(ExportFormat.PDF, RevisionPrint.CLEAN) })
                 }
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fdx)) }, onClick = { export(ExportFormat.FINAL_DRAFT) })
-                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fadein)) }, onClick = {
-                    menu = false
-                    pickers.save(Scripts.fileName(value.text, ExportFormat.FADE_IN), ExportFormat.FADE_IN.mime, ExportFormat.FADE_IN.bytes(value.text))
-                })
-                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fountain)) }, onClick = {
-                    menu = false
-                    pickers.save(Scripts.fileName(value.text, ExportFormat.FOUNTAIN), ExportFormat.FOUNTAIN.mime, ExportFormat.FOUNTAIN.bytes(value.text))
-                })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fadein)) }, onClick = { export(ExportFormat.FADE_IN) })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fountain)) }, onClick = { export(ExportFormat.FOUNTAIN) })
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_find)) }, onClick = { menu = false; tab = StoryTab.SCRIPT; showDocs = false; finding = true })
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_jump)) }, onClick = { menu = false; jumping = true })
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_focus_view)) }, onClick = { menu = false; tab = StoryTab.SCRIPT; showDocs = false; focusView = true })
-                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_import)) }, onClick = { menu = false; pickers.open() })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_import)) }, onClick = { menu = false; picking = false; pickers.open() })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_update_menu)) }, onClick = { menu = false; picking = true; pickers.open() })
                 if (transfer != null) DropdownMenuItem(
                     text = { Text(if (transferState.running) stringResource(Res.string.writing_screen_transfer_on) else stringResource(Res.string.writing_screen_transfer)) },
                     onClick = { menu = false; showTransfer = true },

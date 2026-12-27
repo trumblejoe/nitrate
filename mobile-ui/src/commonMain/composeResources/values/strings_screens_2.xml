@@ -877,4 +877,31 @@
     <string name="writing_screen_deleted_restore">Restore</string>
     <string name="writing_screen_deleted_remove">Delete permanently</string>
     <string name="writing_screen_deleted_confirm">Confirm deletion</string>
+    <string name="writing_update_menu">Update from file</string>
+    <string name="writing_update_title">Update from file</string>
+    <string name="writing_update_note">The script as it is now is saved in Drafts first. Your notes, comments and cards stay.</string>
+    <string name="writing_update_no_base">Nitrate has no earlier version to compare with, so passages missing from the file are kept.</string>
+    <string name="writing_update_same">Nothing to update: the file says the same as this script.</string>
+    <string name="writing_update_unrelated">This file looks like a different script.</string>
+    <string name="writing_update_title_page">The title page in the file is different. This script keeps its own.</string>
+    <string name="writing_update_mine">In Nitrate</string>
+    <string name="writing_update_file">In the file</string>
+    <string name="writing_update_not_here">Not in this script</string>
+    <string name="writing_update_removed">Not in the file</string>
+    <string name="writing_update_keep_mine">Keep Nitrate's</string>
+    <string name="writing_update_use_file">Use the file's</string>
+    <string name="writing_update_keep_both">Keep both</string>
+    <string name="writing_update_all_mine">Keep Nitrate's for all</string>
+    <string name="writing_update_all_file">Use the file's for all</string>
+    <string name="writing_update_confirm">Update</string>
+    <string name="writing_update_done">Updated from the file. The earlier version is in Drafts.</string>
+    <string name="writing_update_draft_name">Before updating from a file</string>
+    <plurals name="writing_update_both">
+        <item quantity="one">%1$d passage changed in both: choose</item>
+        <item quantity="other">%1$d passages changed in both: choose for each</item>
+    </plurals>
+    <plurals name="writing_update_clean">
+        <item quantity="one">%1$d passage changed in the file</item>
+        <item quantity="other">%1$d passages changed in the file</item>
+    </plurals>
 </resources>

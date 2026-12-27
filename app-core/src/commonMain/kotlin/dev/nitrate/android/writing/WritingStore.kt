@@ -320,6 +320,32 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
         _docs.value = scan()
     }
 
+    private val _downloads = kotlinx.coroutines.flow.MutableSharedFlow<Pair<String, String>>(extraBufferCapacity = 16)
+
+    /** Scripts (id, text) downloaded from the transfer page for another app, for the open editor to keep as exported. */
+    val downloads: kotlinx.coroutines.flow.SharedFlow<Pair<String, String>> = _downloads
+
+    internal fun downloaded(id: String, text: String) { _downloads.tryEmit(id to text) }
+
+    /** Keeps [text] as the version of a script that isn't open another app was given. */
+    suspend fun noteExported(id: String, text: String) = locked {
+        val link = link(id)
+        if (!file(id).exists()) return@locked
+        val now = dev.nitrate.android.nowMs()
+        val (userId, userName) = author()
+        fun story(records: Map<String, dev.nitrate.core.writing.story.StoryRecord>) = dev.nitrate.core.writing.story.Story(records)
+        if (link != null) {
+            val seen = link.state.pendingRecords.flatMap { it.changes }.fold(story(link.state.records)) { s, c -> s.apply(c, userId, userName, now) }
+            val changes = dev.nitrate.core.writing.Exchanges.add(seen, text, kotlin.uuid.Uuid.random().toString()).ifEmpty { return@locked }
+            val waiting = dev.nitrate.core.writing.PendingRecords(kotlin.uuid.Uuid.random().toString(), changes)
+            linkFile(id).writeSafely(json.encodeToString(link.copy(state = link.state.copy(pendingRecords = link.state.pendingRecords + waiting))))
+        } else {
+            val seen = story(readStory(id))
+            val changes = dev.nitrate.core.writing.Exchanges.add(seen, text, kotlin.uuid.Uuid.random().toString()).ifEmpty { return@locked }
+            saveStory(id, changes.fold(seen) { s, c -> s.apply(c, userId, userName, now) }.records)
+        }
+    }
+
     /** Runs a change to the scripts' files to its end, one at a time, even when the screen that asked for it has gone. */
     private suspend fun <T> locked(block: suspend () -> T): T =
         withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { saveLock.withLock { block() } }

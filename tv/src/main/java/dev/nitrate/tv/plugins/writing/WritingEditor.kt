@@ -7,6 +7,9 @@ import androidx.compose.ui.res.stringResource
 import dev.nitrate.android.writing.asTransferDocs
 import dev.nitrate.android.writing.RevisionPrint
 import dev.nitrate.android.writing.ScriptExports
+import dev.nitrate.android.writing.compareWithFile
+import dev.nitrate.android.writing.noteExported
+import dev.nitrate.android.writing.updateFromFile
 import dev.nitrate.core.writing.story.revision
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
@@ -95,7 +98,7 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-private enum class Mode { EDIT, DOCUMENTS, HELP, SHARE, SCENES, LISTS, MAP, DRAFTS, REPORTS, ACTIVITY, TABLE_READ, JUMP, BOOKMARK, MOMENT }
+private enum class Mode { EDIT, DOCUMENTS, HELP, SHARE, SCENES, LISTS, MAP, DRAFTS, REPORTS, ACTIVITY, TABLE_READ, JUMP, BOOKMARK, MOMENT, UPDATE }
 
 private val ELEMENT_KEYS = mapOf(
     Key.One to Element.SCENE_HEADING,
@@ -393,10 +396,27 @@ fun WritingEditor(
             }
         }
     }
+    // Update from file: the file picked, or another script here, is compared with this one.
+    var update by remember(docId) { mutableStateOf<ScriptUpdateTv?>(null) }
+    val latestStory by rememberUpdatedState(storyCtx)
+    fun compare(read: suspend () -> String?) {
+        scope.launch {
+            val file = runCatching { read() }.getOrNull()
+            if (file == null) status = context.getString(R.string.writing_editor_could_not_read) else update = ScriptUpdateTv(file, latestStory.compareWithFile(file))
+        }
+    }
+    val updateFrom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) compare { context.contentResolver.openInputStream(uri)?.use { Scripts.importText(it.readBytes()) } }
+    }
+    // Downloaded on a computer from the transfer page: another app has this version now.
+    LaunchedEffect(Unit) {
+        store.downloads.collect { (id, text) -> if (id == docId) latestStory.noteExported(text) else store.noteExported(id, text) }
+    }
     /** Exports [draft] (as it is, no revision marks) or else the script, its revision marked as [print] says. */
     fun exportNow(format: ExportFormat, draft: String? = null, print: RevisionPrint = RevisionPrint.MARKED) {
         val text = draft ?: value.text
         val name = Scripts.fileName(text, format)
+        if (draft == null && format != ExportFormat.PDF) latestStory.noteExported(text)
         scope.launch {
             val bytes = ScriptExports.bytes(format, text, settings, if (draft != null) null else story, if (draft != null) RevisionPrint.CLEAN else print)
             exporting = bytes
@@ -616,6 +636,7 @@ fun WritingEditor(
                 onExport = { format, print -> exportNow(format, print = print) },
                 revising = story.revision() != null,
                 onImport = ::importNow,
+                onUpdate = { update = null; mode = Mode.UPDATE },
                 transfer = transferState,
                 onTransfer = { on -> if (on) transfer.start(lanAddress(context)) else transfer.stop() },
                 modifier = Modifier.weight(1f),
@@ -624,6 +645,25 @@ fun WritingEditor(
                         scope.launch { runCatching { open(shared.open(s.id)) }.onFailure { status = context.getString(R.string.writing_editor_could_not_open, it.said().toString()) } }
                     }
                 }) else null,
+            )
+            Mode.UPDATE -> UpdateTv(
+                update, others = docs.filter { it.id != docId },
+                onChooseFile = {
+                    try {
+                        updateFrom.launch(arrayOf("text/*", "application/octet-stream", "application/zip", "application/xml"))
+                    } catch (_: ActivityNotFoundException) {
+                        status = context.getString(R.string.writing_editor_no_file_picker)
+                    }
+                },
+                onChooseScript = { id -> compare { store.read(id) } },
+                onUpdate = { u, choose ->
+                    storyCtx.updateFromFile(u.merge, u.file, context.getString(R.string.writing_update_tv_draft_name), choose)
+                    status = context.getString(if (u.merge.changes.isEmpty()) R.string.writing_update_tv_same else R.string.writing_update_tv_done)
+                    mode = Mode.EDIT
+                    runCatching { editorFocus.requestFocus() }
+                },
+                onCancel = { mode = Mode.DOCUMENTS },
+                modifier = Modifier.weight(1f),
             )
             Mode.HELP -> Help(playback != null, typingHelp, Modifier.weight(1f))
             Mode.TABLE_READ -> TableReadTv(
@@ -684,6 +724,7 @@ private fun Documents(
     /** A revision is being marked: offer its revised pages, and a PDF without the marks. */
     revising: Boolean = false,
     onImport: () -> Unit,
+    onUpdate: () -> Unit,
     transfer: TransferServer.State,
     onTransfer: (Boolean) -> Unit,
     modifier: Modifier,
@@ -705,6 +746,7 @@ private fun Documents(
             OutlinedButton(onClick = { onExport(ExportFormat.FADE_IN, RevisionPrint.MARKED) }) { Text(stringResource(R.string.writing_editor_export_fadein)) }
             OutlinedButton(onClick = { onExport(ExportFormat.FOUNTAIN, RevisionPrint.MARKED) }) { Text(stringResource(R.string.writing_editor_export_fountain)) }
             OutlinedButton(onClick = onImport) { Text(stringResource(R.string.writing_editor_import)) }
+            OutlinedButton(onClick = onUpdate) { Text(stringResource(R.string.writing_update_tv_menu)) }
         }
         ListItem(
             selected = false,

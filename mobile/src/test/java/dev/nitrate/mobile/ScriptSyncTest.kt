@@ -1,5 +1,11 @@
 package dev.nitrate.mobile
 
+import dev.nitrate.android.writing.StoryContext
+import dev.nitrate.android.writing.asTransferDocs
+import dev.nitrate.android.writing.compareWithFile
+import dev.nitrate.android.writing.storyOf
+import dev.nitrate.android.writing.updateFromFile
+import dev.nitrate.core.writing.story.drafts
 import android.app.Application
 import dev.nitrate.testing.en
 import android.content.Context
@@ -280,5 +286,26 @@ class ScriptSyncTest {
         store.save(id, "Short.")
         assertEquals("Short.", store.read(id))
         assertTrue(File(context.filesDir, "writing").listFiles()!!.none { it.name.endsWith(".tmp") })
+    }
+
+    @Test fun aScriptGoesToAnotherAppAndBackWithBothSidesChanges() = runBlocking {
+        val (_, store, _) = setUp(home, emptyMap())
+        val id = store.create("INT. DINER - NIGHT [[scene:aaaa]]\n\nSam waits.\n\nJo laughs.\n\nRain.\n")
+        // Downloaded for the other app while another script was open.
+        val given = store.asTransferDocs().export(id, store.read(id), dev.nitrate.core.writing.ExportFormat.FADE_IN)
+        store.noteExported(id, store.read(id))
+        store.save(id, store.read(id).replace("Sam waits.", "Sam waits, coat on."))
+        val file = dev.nitrate.core.writing.Scripts.importText(given).replace("Rain.", "Rain. Thunder.")
+        val story = store.storyOf(id)
+        val changes = mutableListOf<dev.nitrate.core.writing.story.RecordChange>()
+        var text = store.read(id)
+        val ctx = StoryContext(text, emptyList(), story, "u", "joe", emptyList(), { changes += it }, { text = it.apply(text) }, {}, null)
+        val merge = ctx.compareWithFile(file)
+        assertTrue(merge.baseKnown)
+        ctx.updateFromFile(merge, file, "Before") { dev.nitrate.core.writing.FileUpdate.Side.FILE }
+        assertEquals("INT. DINER - NIGHT [[scene:aaaa]]\n\nSam waits, coat on.\n\nJo laughs.\n\nRain. Thunder.\n", text)
+        val after = changes.fold(story) { s, c -> s.apply(c, "u", "joe", 1) }
+        assertEquals(store.read(id), after.drafts().single().text)
+        assertEquals(2, dev.nitrate.core.writing.Exchanges.texts(after).size)
     }
 }

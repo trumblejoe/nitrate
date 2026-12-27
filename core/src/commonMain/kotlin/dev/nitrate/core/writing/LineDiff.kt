@@ -23,6 +23,48 @@ object LineDiff {
         return out
     }
 
+    /** For each of [a]'s lines the line of [b] it's matched with, or -1; matches never cross. Matched as [changed] does, spaces included. */
+    fun align(a: List<String>, b: List<String>): IntArray {
+        val out = IntArray(a.size) { -1 }
+        align(a, 0, a.size, b, 0, b.size, out)
+        return out
+    }
+
+    private fun align(a: List<String>, aLo0: Int, aHi0: Int, b: List<String>, bLo0: Int, bHi0: Int, out: IntArray) {
+        var aLo = aLo0; var aHi = aHi0; var bLo = bLo0; var bHi = bHi0
+        while (aLo < aHi && bLo < bHi && a[aLo] == b[bLo]) out[aLo++] = bLo++
+        while (aLo < aHi && bLo < bHi && a[aHi - 1] == b[bHi - 1]) out[--aHi] = --bHi
+        if (aLo == aHi || bLo == bHi) return
+        val inA = (aLo until aHi).groupBy { a[it] }
+        val inB = (bLo until bHi).groupBy { b[it] }
+        val anchors = increasing((aLo until aHi).mapNotNull { i ->
+            val j = inB[a[i]]?.singleOrNull() ?: return@mapNotNull null
+            if (inA.getValue(a[i]).size == 1) intArrayOf(i, j) else null
+        })
+        if (anchors.isNotEmpty()) {
+            var pa = aLo; var pb = bLo
+            for ((i, j) in anchors) {
+                align(a, pa, i, b, pb, j, out)
+                out[i] = j
+                pa = i + 1; pb = j + 1
+            }
+            align(a, pa, aHi, b, pb, bHi, out)
+            return
+        }
+        val n = aHi - aLo; val m = bHi - bLo
+        if (n.toLong() * m > EXACT_LIMIT) return
+        val len = Array(n + 1) { IntArray(m + 1) }
+        for (i in n - 1 downTo 0) for (j in m - 1 downTo 0) {
+            len[i][j] = if (a[aLo + i] == b[bLo + j]) len[i + 1][j + 1] + 1 else maxOf(len[i + 1][j], len[i][j + 1])
+        }
+        var i = 0; var j = 0
+        while (i < n && j < m) when {
+            a[aLo + i] == b[bLo + j] -> out[aLo + i++] = bLo + j++
+            len[i + 1][j] >= len[i][j + 1] -> i++
+            else -> j++
+        }
+    }
+
     fun changed(before: String, now: String): Set<Int> = changed(before.split('\n'), now.split('\n'))
 
     private fun match(a: List<String>, aLo0: Int, aHi0: Int, b: List<String>, bLo0: Int, bHi0: Int, out: MutableSet<Int>) {

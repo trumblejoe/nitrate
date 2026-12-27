@@ -125,7 +125,7 @@ object FadeIn {
     }
 
     /** Removes Fountain's own marks (forcing, scene numbers, dual dialogue), which aren't part of the text. */
-    private fun plain(line: String, e: Element): String = when (e) {
+    internal fun plain(line: String, e: Element): String = when (e) {
         Element.SCENE_HEADING -> Fountain.SCENE_NUMBER.replace(line.removePrefix("."), "").trim()
         Element.ACTION -> line.removePrefix("!")
         Element.CHARACTER -> line.removePrefix("@").removeSuffix("^").trim()

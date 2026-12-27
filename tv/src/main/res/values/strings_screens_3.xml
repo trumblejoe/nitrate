@@ -998,4 +998,34 @@
     <string name="writing_editor_deleted_restore">Restore</string>
     <string name="writing_editor_deleted_remove">Delete permanently</string>
     <string name="writing_editor_deleted_confirm">Confirm deletion</string>
+    <string name="writing_update_tv_menu">Update from file</string>
+    <string name="writing_update_tv_title">Update from file</string>
+    <string name="writing_update_tv_note">The script as it is now is saved in Drafts first. Your notes, comments and cards stay.</string>
+    <string name="writing_update_tv_no_base">Nitrate has no earlier version to compare with, so passages missing from the file are kept.</string>
+    <string name="writing_update_tv_same">Nothing to update: the file says the same as this script.</string>
+    <string name="writing_update_tv_unrelated">This file looks like a different script.</string>
+    <string name="writing_update_tv_title_page">The title page in the file is different. This script keeps its own.</string>
+    <string name="writing_update_tv_mine">In Nitrate</string>
+    <string name="writing_update_tv_file">In the file</string>
+    <string name="writing_update_tv_not_here">Not in this script</string>
+    <string name="writing_update_tv_removed">Not in the file</string>
+    <string name="writing_update_tv_keep_mine">Keep Nitrate\'s</string>
+    <string name="writing_update_tv_use_file">Use the file\'s</string>
+    <string name="writing_update_tv_keep_both">Keep both</string>
+    <string name="writing_update_tv_all_mine">Keep Nitrate\'s for all</string>
+    <string name="writing_update_tv_all_file">Use the file\'s for all</string>
+    <string name="writing_update_tv_confirm">Update</string>
+    <string name="writing_update_tv_done">Updated from the file. The earlier version is in Drafts.</string>
+    <string name="writing_update_tv_draft_name">Before updating from a file</string>
+    <string name="writing_update_tv_choose_file">Choose a file</string>
+    <string name="writing_update_tv_from_documents">Or update from another script in Documents. A file sent with Transfer to and from a computer appears there.</string>
+    <string name="writing_update_tv_cancel">Cancel</string>
+    <plurals name="writing_update_tv_both">
+        <item quantity="one">%1$d passage changed in both: choose</item>
+        <item quantity="other">%1$d passages changed in both: choose for each</item>
+    </plurals>
+    <plurals name="writing_update_tv_clean">
+        <item quantity="one">%1$d passage changed in the file</item>
+        <item quantity="other">%1$d passages changed in the file</item>
+    </plurals>
 </resources>

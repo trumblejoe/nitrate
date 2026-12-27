@@ -42,3 +42,27 @@ fun StoryContext.renameCharacter(from: String, to: String): dev.nitrate.core.wri
     if (r.story.isNotEmpty()) changeStory(r.story)
     return r
 }
+
+/** What updating this script from [file] (another app's file as Fountain) would change (core `FileUpdate`). */
+suspend fun StoryContext.compareWithFile(file: String): dev.nitrate.core.writing.FileUpdate.Merge =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        dev.nitrate.core.writing.FileUpdate.compare(text, file, dev.nitrate.core.writing.Exchanges.bases(story))
+    }
+
+/**
+ * Brings the file's changes in as [choose] says: the script as it was is saved as a draft called
+ * [draftName] first, and the file's version kept to count the next changes from. What others
+ * wrote in a shared script while the writer was choosing stays.
+ */
+fun StoryContext.updateFromFile(merge: dev.nitrate.core.writing.FileUpdate.Merge, file: String, draftName: String, choose: (dev.nitrate.core.writing.FileUpdate.Change) -> dev.nitrate.core.writing.FileUpdate.Side) {
+    val op = merge.apply(choose)
+    val now = if (text == merge.text) op else TextOperation.transform(op, TextOperation.diff(merge.text, text)).first
+    val draft = if (now.isNoop) emptyList() else listOf(dev.nitrate.core.writing.story.Drafts.save(kotlin.uuid.Uuid.random().toString(), draftName, text))
+    changeStory(draft + dev.nitrate.core.writing.Exchanges.add(story, file, kotlin.uuid.Uuid.random().toString()))
+    if (!now.isNoop) applyText(now)
+}
+
+/** Keeps [text] as the version another app was given, to tell later what changed there and here. */
+fun StoryContext.noteExported(text: String) {
+    dev.nitrate.core.writing.Exchanges.add(story, text, kotlin.uuid.Uuid.random().toString()).takeIf { it.isNotEmpty() }?.let(changeStory)
+}

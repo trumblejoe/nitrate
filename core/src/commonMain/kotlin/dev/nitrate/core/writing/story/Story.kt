@@ -44,6 +44,8 @@ object RecordTypes {
     const val BOOKMARK = "bookmark"
     /** A moment of a library title saved to the script (story/Marks). */
     const val REFERENCE = "reference"
+    /** The script as it last went to or came from another app ([dev.nitrate.core.writing.Exchanges]). */
+    const val EXCHANGE = "exchange"
 }
 
 enum class ListKind { CHARACTERS, LOCATIONS, CUSTOM }

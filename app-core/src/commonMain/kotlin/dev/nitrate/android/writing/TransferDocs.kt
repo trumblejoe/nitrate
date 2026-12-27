@@ -18,7 +18,7 @@ fun WritingStore.asTransferDocs(settings: suspend () -> WritingSettings = { Writ
     override suspend fun create(text: String): String = this@asTransferDocs.create(text)
 
     override suspend fun export(id: String, text: String, format: ExportFormat): ByteArray =
-        ScriptExports.bytes(format, text, settings(), storyOf(id))
+        ScriptExports.bytes(format, text, settings(), storyOf(id)).also { if (format != ExportFormat.PDF) downloaded(id, text) }
 }
 
 /** A script's story as last kept on this device: a shared script's from its link, else its own. */

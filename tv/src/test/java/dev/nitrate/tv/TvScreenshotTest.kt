@@ -2866,6 +2866,17 @@ class TvScreenshotTest {
         dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c))
     }
 
+    /** Update from file: a passage changed in both to choose, and one the file added. */
+    @Test fun writingUpdate() = shoot("tv-writing-update") {
+        val base = "INT. DINER - NIGHT\n\nSam waits.\n\nSAM\nIt's late.\n\nJo laughs.\n\nEXT. PIER - DAWN\n\nGulls.\n"
+        val here = base.replace("It's late.", "It's nearly dawn.")
+        val file = base.replace("It's late.", "You're late.").replace("Gulls.", "Rain on the boards.\n\nGulls.")
+        val merge = dev.nitrate.core.writing.FileUpdate.compare(here, file, listOf(base))
+        Box(Modifier.padding(40.dp)) {
+            dev.nitrate.tv.plugins.writing.UpdateTv(dev.nitrate.tv.plugins.writing.ScriptUpdateTv(file, merge), emptyList(), {}, {}, { _, _ -> }, {})
+        }
+    }
+
     /** Writing's documents, with a script deleted not long ago to bring back. */
     @Test fun writingDocuments() = shoot("tv-writing-documents", setup = { c ->
         c.writing.account = c.server.currentAccountKey

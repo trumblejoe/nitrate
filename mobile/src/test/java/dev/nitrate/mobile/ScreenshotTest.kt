@@ -378,6 +378,15 @@ class ScreenshotTest {
         c.sharedWriting.open("shared-1")
     }) { actions -> WritingScreen(actions, onBack = {}) }
 
+    /** Update from file: a passage changed in both to choose, and one the file added. */
+    @Test fun writingUpdate() = shoot("phone-writing-update", wholeScreen = true) {
+        val base = "INT. DINER - NIGHT\n\nSam waits.\n\nSAM\nIt's late.\n\nJo laughs.\n\nEXT. PIER - DAWN\n\nGulls.\n"
+        val here = base.replace("It's late.", "It's nearly dawn.")
+        val file = base.replace("It's late.", "You're late.").replace("Gulls.", "Rain on the boards.\n\nGulls.")
+        val merge = dev.nitrate.core.writing.FileUpdate.compare(here, file, listOf(base))
+        dev.nitrate.mobile.ui.ScriptUpdateDialog(dev.nitrate.mobile.ui.ScriptUpdate(file, merge), onUpdate = { _, _, _ -> }) {}
+    }
+
     /** Writing's documents, with a script deleted not long ago to bring back. */
     @Test fun writingDocuments() = shoot("phone-writing-documents", setup = { c ->
         c.writing.account = c.server.currentAccountKey
