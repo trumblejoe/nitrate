@@ -102,3 +102,4 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Fade In export: carry Fountain scene numbers (`#12A#`) as Fade In's own scene numbers rather than heading text.
 - Story history: the server could work out "who wrote this" itself, so a long shared script's attribution needn't fetch the whole history the first time.
 - PGS from the Companion as it is read, on real devices: a large film never played before (subtitles from the first line, after jumps, and through a reverse proxy), whether the menus are still slow while it converts. DVD and DVB subtitles still wait for the Companion's copy the first time (short, as those files are small); they could be sent the same way.
+- Playlists made in Nitrate private to whoever made them (decided by the owner; Jellyfin's default shows them to everyone on the server), as a feature of its own: sharing one on purpose, and keeping it on the Companion or backed up so it can't be lost.
