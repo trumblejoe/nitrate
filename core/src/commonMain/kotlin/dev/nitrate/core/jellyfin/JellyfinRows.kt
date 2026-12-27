@@ -536,11 +536,13 @@ internal suspend fun JellyfinClient.togetherCards(): dev.nitrate.core.partners.T
             }.getOrNull()
         }
     }
-    val cards = dev.nitrate.core.partners.TogetherRow.cards(invites.map { it.await() }, shows.mapNotNull { it.await() })
+    val shared = shows.mapNotNull { it.await() }
+    val cards = dev.nitrate.core.partners.TogetherRow.cards(invites.map { it.await() }, shared)
     // Each card's progress is the group's own (where the user left it with that group), never their solo resume point.
     if (dev.nitrate.core.partners.WatchPartners.RESUME_FEATURE !in features) return@coroutineScope cards
     val byId = info.groups.associateBy { it.id }
-    dev.nitrate.core.partners.TogetherRow.begunFirst(cards.copy(cards = cards.cards.map { c -> c.copy(item = dev.nitrate.core.partners.WatchPartners.withGroupResume(c.item, byId[c.groupId])) }))
+    val resumed = cards.copy(cards = cards.cards.map { c -> c.copy(item = dev.nitrate.core.partners.WatchPartners.withGroupResume(c.item, byId[c.groupId])) })
+    dev.nitrate.core.partners.TogetherTabs.inOrder(resumed, info, shared.associate { it.keepUp.seriesId to it.keepUp })
 }
 
 /** The Companion says when everyone in a group finished a part, and which breaks it passed. */

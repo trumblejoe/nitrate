@@ -38,6 +38,15 @@ object TogetherTabs {
 
     private class Says(val need: Need, val status: Words, val bright: Boolean = false, val atMs: Long = 0)
 
+    private val pressing = compareBy<Says>({ it.need }, { it.atMs })
+
+    /**
+     * [cards] with the most pressing first, whichever group each is of: live now, today's session, part
+     * way, next, behind, what comes later (the soonest first), waiting on the others. Their progress is the group's by now.
+     */
+    fun inOrder(cards: TogetherCards, info: PartnersInfo, standings: Map<String, KeepUp>, nowMs: Long = Clock.System.now().toEpochMilliseconds()): TogetherCards =
+        cards.copy(cards = cards.cards.map { it to says(it.item, info, standings, nowMs) }.sortedWith(compareBy(pressing) { it.second }).map { it.first })
+
     /** The groups [row]'s cards are of, the most pressing first; empty where there's nothing to choose between. */
     fun of(row: MediaRow, info: PartnersInfo?, standings: Map<String, KeepUp>, nowMs: Long = Clock.System.now().toEpochMilliseconds()): List<TogetherTab> {
         if (row.key !in TogetherRow.ROW_KEYS || info == null) return emptyList()
@@ -52,10 +61,10 @@ object TogetherTabs {
             }
         val groups = row.items.filter { it.watchGroupId != null }.groupBy { GroupIds.whole(it.watchGroupId!!) }.mapNotNull { (id, items) ->
             val group = info.wholeGroup(id) ?: return@mapNotNull null
-            val said = items.map { it to says(it, info, standings, nowMs) }.sortedWith(compareBy({ it.second.need }, { it.second.atMs }))
+            val said = items.map { it to says(it, info, standings, nowMs) }.sortedWith(compareBy(pressing) { it.second })
             val first = said.first().second
             Triple(group, first, TogetherTab(group.id, group.called, first.status, first.bright, group.others, said.map { it.first.cardId }))
-        }.sortedWith(compareBy({ it.second.need }, { it.second.atMs }))
+        }.sortedWith(compareBy(pressing) { it.second })
         if (invites.size + groups.size < 2) return emptyList()
         // Two groups of the same people, neither named: each with its first title, or nothing would tell them apart.
         return invites + groups.map { (group, _, tab) ->
@@ -87,7 +96,7 @@ object TogetherTabs {
         }
         if (at != null) return Says(Need.LATER, at, bright = true, atMs = session.startsAtMs)
         val out = TogetherRow.release(item, info, standings)
-        if (out?.waiting == true) return Says(Need.LATER, out.at, atMs = Long.MAX_VALUE)
+        if (out?.waiting == true) return Says(Need.LATER, out.at, atMs = out.atMs ?: Long.MAX_VALUE)
         val title = TogetherRow.titleOf(item, standings)
         val k = standings[title] ?: return Says(Need.NEXT, out?.name ?: words("partners_tab_next"))
         // The title itself in place of a part: nothing of it is left for the user, or it's on a break.

@@ -126,9 +126,8 @@ sealed interface TogetherChoice {
 /**
  * Home's row of what's watched with groups, "With your groups", right
  * below the user's own: invites waiting first, then one card per group and title (the user's next
- * part of it by that group's record, else the title while waiting on the others): part way first
- * ([begunFirst]), then by whose turn it is (the user's, catching up, waiting on the others), then a
- * card to start watching with someone.
+ * part of it by that group's record, else the title while waiting on the others), the most pressing
+ * first ([TogetherTabs.inOrder]), then a card to start watching with someone.
  */
 object TogetherRow {
     /** The row's key, kept from when it was "Up next together": display settings are saved against it. */
@@ -191,10 +190,6 @@ object TogetherRow {
     /** The row's cards: [invites] (each the invited title) first, then each group's cards by whose turn it is. */
     fun cards(invites: List<MediaItem>, shows: List<SharedShow>): TogetherCards =
         TogetherCards(invites.distinctBy { it.id }, shows.flatMap { cardsOf(it) }.sortedBy { it.turn.ordinal })
-
-    /** [cards] with what's part way with a group first, as in the user's own row; what waits on the others stays last. Their progress is the group's by now. */
-    fun begunFirst(cards: TogetherCards): TogetherCards =
-        cards.copy(cards = cards.cards.sortedBy { c -> if (c.turn == Turn.WAITING) 2 else if (dev.nitrate.core.rows.ContinueAndNext.started(c.item)) 0 else 1 })
 
     /** The row's items ([cards]), then [start] (alone when there's neither an invite nor a shared title). */
     fun items(invites: List<MediaItem>, shows: List<SharedShow>): List<MediaItem> = cards(invites, shows).items
@@ -371,8 +366,8 @@ object TogetherRow {
         return st.copy(short = listOfNotNull(missed, st.short, which).joined(), partners = listOfNotNull(missed, partners, which).joined())
     }
 
-    /** A part a group's schedule lets out: what it's called ([name]), when to watch it ([at]) and, not out yet, "Episode out Thursday 7:00 PM" ([out]; [waiting]). */
-    internal data class Release(val name: Words, val at: Words, val out: Words?, val waiting: Boolean = false) {
+    /** A part a group's schedule lets out: what it's called ([name]), when to watch it ([at]) and, not out yet, "Episode out Thursday 7:00 PM" ([out]; [waiting], until [atMs] where that's known). */
+    internal data class Release(val name: Words, val at: Words, val out: Words?, val waiting: Boolean = false, val atMs: Long? = null) {
         val label: Words get() = listOf(name, at).joined()
     }
 
@@ -387,8 +382,8 @@ object TogetherRow {
         PartLock.of(item, info, standings)?.takeIf { !it.together }?.let { l ->
             // A date in its short form ("Tue, Nov 9, 2027"): these lines are narrow.
             val at = l.opens?.let { o -> o.copy(args = o.args.map { if (it is DayDate) it.copy(short = true) else it }) }
-                ?: return Release(name, words("partners_new_later"), null, waiting = true)
-            return Release(name, at, if (episode) words("partners_episode_out", at) else words("partners_release_out", at), waiting = true)
+                ?: return Release(name, words("partners_new_later"), null, waiting = true, atMs = l.opensAtMs)
+            return Release(name, at, if (episode) words("partners_episode_out", at) else words("partners_release_out", at), waiting = true, atMs = l.opensAtMs)
         }
         val g = info?.group(item.watchGroupId ?: return null) ?: return null
         val schedule = g.schedule?.takeIf { it.limits } ?: return null
