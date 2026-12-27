@@ -231,9 +231,12 @@ fun FullArtPage(
             cutout = repository.clearArtUrl(item), cutoutOwner = item.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART }?.let { dev.nitrate.core.themes.themeOwnerId(it) }, cutoutAtStart = capEnd)
         // From below (or above) and from the caption's own side, so light pictures keep it readable.
         dev.nitrate.tv.ui.components.ArtCaptionShade(top = capTop, side = if (corner.centred) null else capEnd)
+        // The groups' names near the top, or under the page's label where the page draws one (not when the menu bar has it).
+        val labelled = header != null && LocalSectionHost.current?.namedByBar != true
+        val namesTop = if (labelled) dev.nitrate.tv.ui.partners.GroupNamesUnderLabel else dev.nitrate.tv.ui.partners.GroupNamesTop
         if (groupShown != null) {
             if (!capTop) dev.nitrate.tv.ui.components.ArtCaptionShade(top = true)
-            dev.nitrate.tv.ui.partners.GroupNamesOnArt(groupTabs, groupShown, item, lit = onNames && selfFocused, modifier = Modifier.padding(start = 48.dp + insets.start, end = 58.dp + insets.end, top = 72.dp + insets.top))
+            dev.nitrate.tv.ui.partners.GroupNamesOnArt(groupTabs, groupShown, item, lit = onNames && selfFocused, modifier = Modifier.padding(start = 48.dp + insets.start, end = maxOf(58.dp, dev.nitrate.tv.ui.components.LocalClockRoom.current) + insets.end, top = namesTop + insets.top))
         }
         AnimatedContent(item, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "details", contentKey = { it.cardId },
             modifier = Modifier.fillMaxSize()) { it ->
@@ -246,7 +249,7 @@ fun FullArtPage(
                     inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true, peopleNamed = groupShown != null,
                     modifier = Modifier.align(when { corner.centred -> Alignment.BottomCenter; capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
                         .cardFx(it.cardId, spark = false)
-                        .then(pad).padding(top = if (capTop) 84.dp + insets.top + (if (groupShown != null) dev.nitrate.tv.ui.partners.GroupNamesHeight else 0.dp) else 0.dp, bottom = if (capTop) 0.dp else 56.dp + insets.bottom),
+                        .then(pad).padding(top = if (capTop) insets.top + (if (groupShown != null) namesTop + dev.nitrate.tv.ui.partners.GroupNamesHeight + 12.dp else 84.dp) else 0.dp, bottom = if (capTop) 0.dp else 56.dp + insets.bottom),
                 )
             }
         }

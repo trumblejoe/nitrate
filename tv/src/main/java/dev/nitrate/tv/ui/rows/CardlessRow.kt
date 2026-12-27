@@ -214,14 +214,14 @@ private fun Expanded(row: MediaRow, item: MediaItem, index: Int, repository: Med
         val (capTop, end) = corner.resolve(index)
         dev.nitrate.tv.ui.components.ArtCaptionShade()
         if (capTop || names != null) dev.nitrate.tv.ui.components.ArtCaptionShade(top = true)
-        names?.invoke(Modifier.align(Alignment.TopStart).padding(top = 66.dp), RowPadding)
+        names?.invoke(Modifier.align(Alignment.TopStart).padding(top = dev.nitrate.tv.ui.partners.GroupNamesTop, end = dev.nitrate.tv.ui.components.LocalClockRoom.current), RowPadding)
         dev.nitrate.tv.ui.components.ArtCaption(
             item, label = dev.nitrate.tv.ui.components.rowCaptionLabel(row.title.text(), index + 1, row.items.size), end = end,
             logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, item, size = captionSize).takeIf { options.showLogo }, size = captionSize,
             showDetails = options.showDetails, showRatings = options.showRatings, showOverview = options.showOverview,
             inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true, peopleNamed = names != null,
             modifier = Modifier.align(when { corner.centred -> Alignment.BottomCenter; capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
-                .padding(start = RowPadding, end = RowPadding, top = if (capTop) 72.dp + (if (names != null) dev.nitrate.tv.ui.partners.GroupNamesHeight else 0.dp) else 0.dp, bottom = if (capTop) 0.dp else 56.dp).cardFx(item.cardId, spark = false),
+                .padding(start = RowPadding, end = RowPadding, top = if (capTop) (if (names != null) dev.nitrate.tv.ui.partners.GroupNamesTop + dev.nitrate.tv.ui.partners.GroupNamesHeight + 6.dp else 72.dp) else 0.dp, bottom = if (capTop) 0.dp else 56.dp).cardFx(item.cardId, spark = false),
         )
     }
 }

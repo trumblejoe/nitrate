@@ -79,6 +79,40 @@ class TogetherTabsTest {
         assertEquals(listOf("partners_on_title(Will,Alpha)", "partners_on_title(Will,Charlie)"), tabs.map { it.name.said() })
     }
 
+    /** What isn't out yet goes by its date, whoever's turn it is: next week's before one months away on its broadcast schedule. */
+    @Test fun whatComesSoonerIsFirst() {
+        val day = 24 * hour
+        fun run(show: String, held: Int, inDays: Int, year: Int? = null): WatchGroup {
+            val title = GroupTitle(show, show, "$show-$held", now + inDays * day, opensDay = 4.takeIf { year == null }, opensOn = (now / day + inDays).takeIf { year != null }, broadcastYear = year)
+            return group("g~$show", show, "Will").copy(schedule = GroupSchedule(cadence = GroupSchedule.WEEKLY, broadcasts = year?.let { mapOf(show to it) }.orEmpty()), titleList = listOf(title), groupTitles = listOf(GroupTitle("Films", "Films"), GroupTitle("Show", "Show")))
+        }
+        val films = run("Films", held = 2, inDays = 7)
+        val show = run("Show", held = 1, inDays = 300, year = 2027)
+        val other = group("h", "Charlie", "Will")
+        // The user has seen the first film and Will hasn't: Will's turn there, nobody's in the show.
+        val standings = mapOf(stand(films, 1, 0), stand(show, 0, 0), stand(other, 0, 1))
+        val (film, episode) = next(films, 1) to next(show, 0)
+
+        // The group alone in the row.
+        val alone = PartnersInfo(listOf(films, show), emptyList(), emptyList())
+        val cards = TogetherCards(cards = listOf(TogetherCard(episode, show.id, "Show", Turn.YOURS), TogetherCard(film, films.id, "Films", Turn.WAITING)))
+        assertEquals(listOf("Films-2", "Show-1"), TogetherTabs.inOrder(cards, alone, standings, now).cards.map { it.item.id })
+
+        // And beside another.
+        val tabs = TogetherTabs.of(row(episode, film, next(other, 0)), PartnersInfo(listOf(films, show, other), emptyList(), emptyList()), standings, now)
+        assertEquals(listOf(film.cardId, episode.cardId), tabs.first { it.id == "g" }.cards)
+    }
+
+    @Test fun partWayComesFirstAndWaitingOnTheOthersLast() {
+        val (begun, yours, waiting) = Triple(group("a", "Alpha", "Will"), group("b", "Bravo", "Kim"), group("c", "Charlie", "Suzy"))
+        val info = PartnersInfo(listOf(begun, yours, waiting), emptyList(), emptyList())
+        val cards = TogetherCards(cards = listOf(
+            TogetherCard(next(waiting, 2), "c", "Charlie", Turn.WAITING), TogetherCard(next(yours, 1), "b", "Bravo", Turn.YOURS), TogetherCard(next(begun, 1, 60_000L), "a", "Alpha", Turn.CATCH_UP),
+        ))
+        val ordered = TogetherTabs.inOrder(cards, info, mapOf(stand(begun, 1, 2), stand(yours, 1, 1), stand(waiting, 2, 1)), now)
+        assertEquals(listOf("Alpha-2", "Bravo-2", "Charlie-3"), ordered.cards.map { it.item.id })
+    }
+
     @Test fun oneGroupAloneLeavesTheRowAsItIs() {
         val g = group("a", "Alpha", "Will")
         val row = row(next(g, 1))

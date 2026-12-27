@@ -186,6 +186,10 @@ data class WatchGroup(
     fun opensLabelFor(itemId: String, order: List<String>): Words? =
         titles.firstOrNull { from(it.lockedFromId, itemId, it.order ?: order) }?.let(::opens)
 
+    /** The moment [opensLabelFor] words, for putting one before another. */
+    fun opensAtFor(itemId: String, order: List<String>): Long? =
+        titles.firstOrNull { from(it.lockedFromId, itemId, it.order ?: order) }?.opensAtMs
+
     /** When the first held-back part opens: "Thursday 7pm". */
     val opensLabel: Words? get() = titles.firstOrNull { it.lockedFromId != null }.let { if (it != null) opens(it) else opens(opensDay) }
 
@@ -1046,7 +1050,7 @@ data class PlayContext(val titleId: String?, val groups: List<WatchGroup>, val r
  * Why playing a part of a shared title asks first: it isn't out yet by [group]'s schedule, or
  * ([together]) [group] has Together on and hasn't watched it yet. Nothing is ever refused.
  */
-data class PartLock(val group: WatchGroup, val together: Boolean, val opens: Words? = null) {
+data class PartLock(val group: WatchGroup, val together: Boolean, val opens: Words? = null, val opensAtMs: Long? = null) {
     /** What asking first is headed with: "Opens Thursday 7pm", "Opens later", "Watch together". */
     val word: Words get() = if (together) WATCH_TOGETHER else opens?.let { words("partners_opens", it) } ?: words("partners_opens_later")
 
@@ -1059,7 +1063,7 @@ data class PartLock(val group: WatchGroup, val together: Boolean, val opens: Wor
          * not out yet, as from a group's own card).
          */
         fun of(itemId: String, order: List<String>, groups: List<WatchGroup>, together: Boolean = true): PartLock? {
-            groups.firstOrNull { it.schedule?.limits == true && it.locks(itemId, order) }?.let { return PartLock(it, together = false, opens = it.opensLabelFor(itemId, order)) }
+            groups.firstOrNull { it.schedule?.limits == true && it.locks(itemId, order) }?.let { return PartLock(it, together = false, opens = it.opensLabelFor(itemId, order), opensAtMs = it.opensAtFor(itemId, order)) }
             if (together) groups.firstOrNull { it.needsTogether(itemId, order) }?.let { return PartLock(it, together = true) }
             return null
         }

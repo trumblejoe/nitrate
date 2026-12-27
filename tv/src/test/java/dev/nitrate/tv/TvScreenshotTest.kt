@@ -6487,6 +6487,16 @@ class TvScreenshotTest {
         check(played == null) { "nothing played on the way: $played" }
     }
 
+    /** The names under the page's own label, and the caption under them where it's at the top. */
+    @Test fun togetherGroupsFullArtLabelled() = shoot("tv-together-groups-full-art-labelled", { c ->
+        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvArrangement = dev.nitrate.core.pages.PageArrangement.FULL_ART, tvCaptionCorner = dev.nitrate.core.pages.CaptionCorner.TOP_LEFT, tvClock = true))
+    }, act = { waitFor { shows("Sunday Night Movies") } }) { c ->
+        GroupsRow(c, dev.nitrate.testing.SampleGroups()) { row ->
+            dev.nitrate.tv.ui.home.FullArtPage(listOf(row, otherRow("Below")), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, onEditPage = {},
+                header = { dev.nitrate.tv.ui.home.SectionLabel("Home", "Films", androidx.compose.ui.Modifier.padding(start = 58.dp, end = 58.dp, top = 24.dp, bottom = 8.dp)) })
+        }
+    }
+
     /** Naming a group: everyone sees it, and an older Companion isn't asked. */
     @Test fun groupNameDialog() = shoot("tv-group-name", setup = { c -> c.refreshPartners() }, act = { settle(400) }) { c ->
         dev.nitrate.tv.ui.partners.GroupNameDialog(c, c.partners.collectAsState().value!!.groups.first().copy(name = "Sunday Night Movies")) {}
