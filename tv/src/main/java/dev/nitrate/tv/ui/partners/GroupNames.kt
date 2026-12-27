@@ -182,3 +182,7 @@ private val NameGap = 6.dp
 
 /** The room the names and the people take over full-screen artwork, for a caption that goes under them. */
 internal val GroupNamesHeight = 92.dp
+
+/** How far down full-screen artwork the names begin: near its top edge, else close under the page's own label where one is drawn. */
+internal val GroupNamesTop = 20.dp
+internal val GroupNamesUnderLabel = 56.dp
