@@ -50,6 +50,8 @@ import dev.nitrate.core.playback.subtitleChoices
 import kotlinx.coroutines.launch
 import platform.AVKit.AVPlayerViewController
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.player_overlays_watch_credits
+import dev.nitrate.mobile.ui.res.player_overlays_skip_to_it
 import dev.nitrate.mobile.ui.res.player_ios_apple_player
 import dev.nitrate.mobile.ui.res.player_ios_audio
 import dev.nitrate.mobile.ui.res.player_ios_audio_sync
@@ -252,12 +254,14 @@ actual fun PlayerScreen(
     var reportOf by remember { mutableStateOf<dev.nitrate.android.PlayerReport?>(null) }
     PlatformBackHandler(enabled = writing && !chatPane) { writing = false }
 
+    // Writing has the screen and the picture plays on small (unless another split is chosen in it).
+    val small = writing && canWrite && !easy && !chatPane && (playerPrefs?.writingSplit ?: dev.nitrate.core.playback.WritingSplit.AUTO) == dev.nitrate.core.playback.WritingSplit.AUTO
     PlayerLayout(
         writing = chatPane || (writing && canWrite && !easy),
         split = if (chatPane) dev.nitrate.core.playback.WritingSplit.AUTO else playerPrefs?.writingSplit ?: dev.nitrate.core.playback.WritingSplit.AUTO,
         videoAspect = null,
         modifier = Modifier,
-        pane = {
+        pane = { picture ->
             if (chatPane && groupChat != null) PlayerChatPane(
                 actions, withChip, item, groupChat,
                 chatTitle = groupSession?.title ?: syncGroup?.name ?: groupChat.groups.collectAsState().value.firstOrNull()?.title,
@@ -270,24 +274,27 @@ actual fun PlayerScreen(
                         actions.scope.launch { container.playbackSettings.update { it.copy(writingSplit = choice) } }
                     }
                 },
+                picture = picture,
             )
         },
+        small = small,
     ) {
         val engine by session.engine.collectAsState()
         val mpv = session.mpv
         if (engine == IosEngine.MPV && mpv != null) {
             androidx.compose.ui.viewinterop.UIKitView(factory = { mpv.view() }, modifier = Modifier.fillMaxSize())
-            MpvControls(session, positionMs, durationMs)
+            if (!small) MpvControls(session, positionMs, durationMs)
         } else {
             UIKitViewController(
                 factory = { AVPlayerViewController().apply { player = session.player; showsPlaybackControls = true } },
                 modifier = Modifier.fillMaxSize(),
+                update = { it.showsPlaybackControls = !small },
             )
         }
-        lyrics?.takeIf { showLyrics }?.let { LyricsView(it, positionMs, onSeek = { ms -> pressed(); session.seekTo(ms) }) }
+        lyrics?.takeIf { showLyrics && !small }?.let { LyricsView(it, positionMs, onSeek = { ms -> pressed(); session.seekTo(ms) }) }
 
         // Back, the title, and the track menus (Apple's own controls stay below).
-        Row(
+        if (!small) Row(
             Modifier.align(Alignment.TopStart).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -326,20 +333,20 @@ actual fun PlayerScreen(
         val skipNow = PlaybackMoments.skippable(segments, positionMs).takeIf { !showUpNext && clipEndMs == null }
         val lowerOffer by session.travel.offer.collectAsState()
         val lowerWhy by session.travel.why.collectAsState()
-        LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session.travel::dismiss, headline = lowerWhy?.short?.text() ?: stringResource(Res.string.player_ios_keeps_buffering))
-        session.notice.collectAsState().value?.let {
+        if (!small) LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session.travel::dismiss, headline = lowerWhy?.short?.text() ?: stringResource(Res.string.player_ios_keeps_buffering))
+        session.notice.collectAsState().value?.takeIf { !small }?.let {
             Text(
                 it, style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 72.dp, start = 24.dp, end = 24.dp)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium).padding(16.dp),
             )
         }
-        if (clipEndMs == null) SkipButton(skipNow) {
+        if (clipEndMs == null && !small) SkipButton(skipNow) {
             item?.let { i -> container.skipWatch.skipped(i.id, it, dev.nitrate.android.nowMs()) }
             session.seekTo(it.endMs)
         }
         LaunchedEffect(positionMs / 1000) { item?.let { i -> container.skipWatch.position(i.id, positionMs, dev.nitrate.android.nowMs()) } }
-        if (showUpNext && next != null) {
+        if (showUpNext && next != null && !small) {
             val remaining = ((durationMs - positionMs) / 1000).toInt()
             UpNextCard(next, actions.server, seconds = remaining.coerceIn(5, 15).takeIf { !film }, onPlay = { pressed(); playNext(next) }, onHide = { pressed(); upNextHidden = true }, onCountdownEnd = { rollOn(next) }, playlist = upNextFrom)
         }
@@ -354,7 +361,7 @@ actual fun PlayerScreen(
             if (a is CreditSkipper.Action.Skip) session.seekTo(a.toMs)
             creditAction = a
         }
-        CreditSceneBanner(creditAction.takeIf { !showUpNext }, onAct = { a ->
+        if (!small) CreditSceneBanner(creditAction.takeIf { !showUpNext }, onAct = { a ->
             when (a) {
                 is CreditSkipper.Action.Skip -> session.seekTo(a.backMs)
                 is CreditSkipper.Action.Offer -> session.seekTo(a.toMs)
@@ -368,7 +375,7 @@ actual fun PlayerScreen(
         }
 
         // Dual subtitles: the second one's current line at the top.
-        session.secondSubtitle.collectAsState().value?.let { second ->
+        session.secondSubtitle.collectAsState().value?.takeIf { !small }?.let { second ->
             dev.nitrate.core.playback.SecondSubtitles.at(second.cues, positionMs)?.let { line ->
                 Text(
                     line, color = Color.White,
@@ -379,7 +386,34 @@ actual fun PlayerScreen(
                 )
             }
         }
-        if (groupChat != null && chatAvailable && !chatOpen) NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
+        if (small) {
+            val label = when (creditAction) {
+                is dev.nitrate.core.playback.CreditSkipper.Action.Skip -> stringResource(Res.string.player_overlays_watch_credits)
+                is dev.nitrate.core.playback.CreditSkipper.Action.Offer -> stringResource(Res.string.player_overlays_skip_to_it)
+                else -> null
+            }
+            SmallPictureOverlay(
+                session.controls,
+                next = next.takeIf { showUpNext }, nextSeconds = ((durationMs - positionMs) / 1000).toInt().coerceIn(5, 15).takeIf { !film },
+                onPlayNext = { next?.let { playNext(it) } }, onHideNext = { upNextHidden = true }, onCountdownEnd = { next?.let { rollOn(it) } },
+                skip = skipNow, onSkip = {
+                    item?.let { i -> container.skipWatch.skipped(i.id, it, dev.nitrate.android.nowMs()) }
+                    session.seekTo(it.endMs)
+                },
+                offer = label?.let { l -> l to {
+                    when (val a = creditAction) {
+                        is dev.nitrate.core.playback.CreditSkipper.Action.Skip -> session.seekTo(a.backMs)
+                        is dev.nitrate.core.playback.CreditSkipper.Action.Offer -> session.seekTo(a.toMs)
+                        else -> Unit
+                    }
+                    creditAction = null
+                } },
+                error = null,
+            )
+            // The offer goes by itself, as the full-size banner does.
+            LaunchedEffect(creditAction) { if (creditAction != null) { kotlinx.coroutines.delay(10_000); creditAction = null } }
+        }
+        if (groupChat != null && chatAvailable && !chatOpen && !small) NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
         SessionOverlay(sessionPlayback, container, Modifier.matchParentSize().windowInsetsPadding(WindowInsets.safeDrawing))
 
         stillAsk?.let { next ->

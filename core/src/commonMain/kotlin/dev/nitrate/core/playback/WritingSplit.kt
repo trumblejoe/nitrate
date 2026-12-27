@@ -7,7 +7,11 @@ import kotlinx.serialization.Serializable
 /** How the player shares the screen with the writing pane. Chosen in the player; per device. */
 @Serializable
 enum class WritingSplit(val label: Words) {
-    /** Whichever leaves the picture bigger, from the window's shape and the video's. */
+    /**
+     * Writing: the script has the screen and the picture plays small in the corner ([SmallPicture]).
+     * The chat (which has no choice of its own): whichever leaves the picture bigger, from the
+     * window's shape and the video's.
+     */
     AUTO(words("split_auto")),
     /** Video on the left, writing on the right. */
     SIDE_BY_SIDE(words("split_side_by_side")),
@@ -46,6 +50,22 @@ enum class WritingSplit(val label: Words) {
             if (boxW <= 0f || boxH <= 0f) return 0f
             val w = minOf(boxW, boxH * aspect)
             return w * (w / aspect)
+        }
+    }
+}
+
+/**
+ * The player's picture while writing has the screen, in dp. [beside]: at the top of a column on the
+ * right with the title, Save this moment and the scenes under it; else at the start of a strip along
+ * the top, beside the title.
+ */
+data class SmallPicture(val beside: Boolean, val width: Float, val height: Float) {
+    companion object {
+        /** For a [width] x [height] window: a column when it's wide, a strip when it's upright or narrow. */
+        fun of(width: Float, height: Float): SmallPicture {
+            val beside = width > height && width >= 600f
+            val w = if (beside) (width * 0.28f).coerceIn(240f, 360f) else (width * 0.36f).coerceIn(128f, 240f)
+            return SmallPicture(beside, w, w * 9f / 16f)
         }
     }
 }

@@ -56,6 +56,7 @@ fun FocusEditor(
     progress: Float,
     onLeave: () -> Unit,
     modifier: Modifier = Modifier,
+    onLayout: (TextLayoutResult) -> Unit = {},
 ) {
     val scroll = rememberScrollState()
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -77,7 +78,7 @@ fun FocusEditor(
                 visualTransformation = transformation,
                 textStyle = textStyle,
                 cursorBrush = SolidColor(cursor),
-                onTextLayout = { layout = it },
+                onTextLayout = { layout = it; onLayout(it) },
                 modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = half).then(keys),
             )
         }

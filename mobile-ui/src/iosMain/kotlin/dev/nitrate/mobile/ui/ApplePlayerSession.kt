@@ -584,6 +584,9 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         override val isPlaying get() = !paused()
         override fun togglePlay() = this@ApplePlayerSession.togglePlay()
         override fun seekBy(deltaMs: Long) = this@ApplePlayerSession.seekBy(deltaMs)
+        override val item get() = _item.value
+        override val positionMs get() = currentMs()
+        override fun seekTo(ms: Long) = this@ApplePlayerSession.seekTo(ms)
     }
 
     /**

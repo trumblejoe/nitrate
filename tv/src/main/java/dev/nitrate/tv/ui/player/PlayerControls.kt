@@ -383,7 +383,7 @@ private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit, modifier: Mod
 
 /** Two bars, in the button's content colour (the core icon set has no pause). */
 @Composable
-private fun PauseSymbol() {
+internal fun PauseSymbol() {
     val color = androidx.tv.material3.LocalContentColor.current
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(2) { Box(Modifier.width(7.dp).height(22.dp).background(color, RoundedCornerShape(2.dp))) }

@@ -1,6 +1,8 @@
 package dev.nitrate.mobile.ui
 
 import dev.nitrate.mobile.ui.res.problem_reports_open
+import dev.nitrate.mobile.ui.res.player_overlays_watch_credits
+import dev.nitrate.mobile.ui.res.player_overlays_skip_to_it
 
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
@@ -418,8 +420,10 @@ actual fun PlayerScreen(
         value = playingItem?.takeIf { it.mediaKind == dev.nitrate.core.model.MediaKind.AUDIO }?.let { runCatching { actions.server.lyrics(it.id) }.getOrNull() }
     }
     var showLyrics by rememberSaveable { mutableStateOf(false) }
+    // Writing has the screen and the picture plays on small (unless another split is chosen in it).
+    val small = writing && canWrite && !chatPane && !inPip && playbackSettings.writingSplit == dev.nitrate.core.playback.WritingSplit.AUTO
     PlayerLayout(
-        writing = chatPane || writing && canWrite,
+        writing = !inPip && (chatPane || writing && canWrite),
         split = if (chatPane) dev.nitrate.core.playback.WritingSplit.AUTO else playbackSettings.writingSplit,
         videoAspect = aspect?.toFloat(),
         modifier = Modifier.focusRequester(keys).focusable()
@@ -440,7 +444,7 @@ actual fun PlayerScreen(
                 false
             }
         },
-        pane = {
+        pane = { picture ->
             if (chatPane && groupChat != null) PlayerChatPane(
                 actions, withChip, item, groupChat,
                 chatTitle = groupSession?.title ?: syncGroup?.name ?: groupChat.groups.collectAsState().value.firstOrNull()?.title,
@@ -453,30 +457,32 @@ actual fun PlayerScreen(
                         logScope.launch { actions.container.playbackSettings.update { it.copy(writingSplit = choice) } }
                     }
                 },
+                picture = picture,
             )
         },
+        small = small,
     ) {
         val subtitleLookNow by session.subtitleLook.collectAsState()
         VideoSurface(
             session.player,
             onControlsVisible = { controlsVisible = it },
             modifier = Modifier.fillMaxSize(),
-            gestures = gestures.takeIf { !inPip },
+            gestures = gestures.takeIf { !inPip && !small },
             fill = fill,
             subtitleStyle = playbackSettings.subtitleStyle.forLook(subtitleLookNow),
             styledSubtitle = plan?.styledSubtitle == true,
             assTrack = session.assTrack.collectAsState().value,
             pictureTrack = session.pictureTrack.collectAsState().value,
             subtitleOffsetMs = session.subtitleOffsetMs.collectAsState().value,
-            hideControls = inPip,
+            hideControls = inPip || small,
             simple = easy,
             coverUrl = playingItem?.takeIf { it.mediaKind == dev.nitrate.core.model.MediaKind.AUDIO }?.let { actions.server.imageUrl(it, dev.nitrate.core.model.ImageKind.PRIMARY, 720) },
         )
-        lyrics?.takeIf { showLyrics && !inPip }?.let { LyricsView(it, progress.positionMs, onSeek = { ms -> session.seekTo(ms) }) }
-        GestureFeedbackView(feedback, onMiddle = { isBrightness -> setLevel(isBrightness, 0.5f) })
+        lyrics?.takeIf { showLyrics && !inPip && !small }?.let { LyricsView(it, progress.positionMs, onSeek = { ms -> session.seekTo(ms) }) }
+        if (!small) GestureFeedbackView(feedback, onMiddle = { isBrightness -> setLevel(isBrightness, 0.5f) })
 
         // Top bar that shows and hides with the player's own controls.
-        AnimatedVisibility(controlsVisible && !inPip, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopStart)) {
+        AnimatedVisibility(controlsVisible && !inPip && !small, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopStart)) {
             Row(
                 Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent))).padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -507,22 +513,22 @@ actual fun PlayerScreen(
             else PlaybackMoments.upNextAtMs(progress.durationMs, segments))
             .let { at -> creditScenes?.upNextAt(at, progress.durationMs) ?: at }
         val showUpNext = next != null && onPlayNext != null && !upNextHidden && !sleepAtEnd && upNextAt != null && progress.positionMs >= upNextAt && scrub == null
-        if (!inPip) SecondSubtitleLine(session, playbackSettings.subtitleStyle.scale, Modifier.align(Alignment.TopCenter).padding(top = if (controlsVisible) 76.dp else 20.dp, start = 24.dp, end = 24.dp))
+        if (!inPip && !small) SecondSubtitleLine(session, playbackSettings.subtitleStyle.scale, Modifier.align(Alignment.TopCenter).padding(top = if (controlsVisible) 76.dp else 20.dp, start = 24.dp, end = 24.dp))
         val lowerOffer by session.lowerQualityOffer.collectAsState()
         val lowerWhy by session.lowerQualityWhy.collectAsState()
         val skipNow = PlaybackMoments.skippable(segments, progress.positionMs).takeIf { !showUpNext && scrub == null }
-        if (!inPip) LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session::dismissLowerQuality, headline = lowerWhy?.short?.text() ?: stringResource(Res.string.player_screen_keeps_buffering))
+        if (!inPip && !small) LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session::dismissLowerQuality, headline = lowerWhy?.short?.text() ?: stringResource(Res.string.player_screen_keeps_buffering))
         val skipOffer by session.skipOffer.collectAsState()
-        if (!inPip) RepackagePrompt(skipOffer && lowerOffer == null && skipNow == null && !showUpNext, onRepackage = session::repackageForSkipping, onDismiss = session::dismissSkipOffer)
+        if (!inPip && !small) RepackagePrompt(skipOffer && lowerOffer == null && skipNow == null && !showUpNext, onRepackage = session::repackageForSkipping, onDismiss = session::dismissSkipOffer)
         val stutterOffer by session.stutterOffer.collectAsState()
-        if (!inPip) StutterPrompt(stutterOffer?.takeIf { lowerOffer == null && !skipOffer && skipNow == null && !showUpNext }, onFix = session::takeStutterFix, onDismiss = session::dismissStutter)
-        SkipButton(skipNow) {
+        if (!inPip && !small) StutterPrompt(stutterOffer?.takeIf { lowerOffer == null && !skipOffer && skipNow == null && !showUpNext }, onFix = session::takeStutterFix, onDismiss = session::dismissStutter)
+        if (!small) SkipButton(skipNow) {
             item?.let { i -> actions.container.skipWatch.skipped(i.id, it, dev.nitrate.android.nowMs()) }
             session.seekTo(it.endMs)
         }
         // Going straight back into what was just skipped tells the Companion it was found wrong.
         LaunchedEffect(progress.positionMs / 1000) { item?.let { i -> actions.container.skipWatch.position(i.id, progress.positionMs, dev.nitrate.android.nowMs()) } }
-        if (showUpNext && next != null) {
+        if (showUpNext && next != null && !small) {
             val remaining = ((progress.durationMs - progress.positionMs) / 1000).toInt()
             UpNextCard(next, actions.server, seconds = remaining.coerceIn(5, 15).takeIf { !film }, onPlay = { playNext(next) }, onHide = { upNextHidden = true }, onCountdownEnd = { rollOn(next) }, playlist = upNextFrom)
         }
@@ -536,13 +542,40 @@ actual fun PlayerScreen(
             if (a is dev.nitrate.core.playback.CreditSkipper.Action.Skip) session.seekTo(a.toMs)
             creditAction = a
         }
-        CreditSceneBanner(creditAction.takeIf { scrub == null && !showUpNext }, onAct = { a ->
+        if (!small) CreditSceneBanner(creditAction.takeIf { scrub == null && !showUpNext }, onAct = { a ->
             when (a) {
                 is dev.nitrate.core.playback.CreditSkipper.Action.Skip -> session.seekTo(a.backMs)
                 is dev.nitrate.core.playback.CreditSkipper.Action.Offer -> session.seekTo(a.toMs)
                 else -> Unit
             }
         }) { creditAction = null }
+        if (small) {
+            val label = when (creditAction) {
+                is dev.nitrate.core.playback.CreditSkipper.Action.Skip -> stringResource(Res.string.player_overlays_watch_credits)
+                is dev.nitrate.core.playback.CreditSkipper.Action.Offer -> stringResource(Res.string.player_overlays_skip_to_it)
+                else -> null
+            }
+            SmallPictureOverlay(
+                session.controls,
+                next = next.takeIf { showUpNext }, nextSeconds = ((progress.durationMs - progress.positionMs) / 1000).toInt().coerceIn(5, 15).takeIf { !film },
+                onPlayNext = { next?.let { playNext(it) } }, onHideNext = { upNextHidden = true }, onCountdownEnd = { next?.let { rollOn(it) } },
+                skip = skipNow, onSkip = {
+                    item?.let { i -> actions.container.skipWatch.skipped(i.id, it, dev.nitrate.android.nowMs()) }
+                    session.seekTo(it.endMs)
+                },
+                offer = label?.let { l -> l to {
+                    when (val a = creditAction) {
+                        is dev.nitrate.core.playback.CreditSkipper.Action.Skip -> session.seekTo(a.backMs)
+                        is dev.nitrate.core.playback.CreditSkipper.Action.Offer -> session.seekTo(a.toMs)
+                        else -> Unit
+                    }
+                    creditAction = null
+                } },
+                error = error?.text(),
+            )
+            // The offer goes by itself, as the full-size banner does.
+            LaunchedEffect(creditAction) { if (creditAction != null) { kotlinx.coroutines.delay(10_000); creditAction = null } }
+        }
         scrub?.let { s -> item?.let { TrickplayPreview(actions.server, it.id, trickplay, s.positionMs, s.x, s.barTop) } }
 
         // A stereo film or episode is playing on a new output with more than two speakers: a quiet
@@ -559,7 +592,7 @@ actual fun PlayerScreen(
                 actions.container.playbackSettings.update { it.copy(speakerAskLater = dev.nitrate.core.playback.Speakers.askLater(it.speakerAskLater, o, System.currentTimeMillis())) }
             }
         }
-        speakerBanner?.let { o -> SpeakersBanner(o, onSetUp = { speakerAsk = o }, onDone = { speakerBanner = null }) }
+        speakerBanner?.takeIf { !small }?.let { o -> SpeakersBanner(o, onSetUp = { speakerAsk = o }, onDone = { speakerBanner = null }) }
         speakerAsk?.let { o ->
             SpeakersQuestion(o, onAnswer = { l ->
                 speakerAsk = null
@@ -592,7 +625,7 @@ actual fun PlayerScreen(
             )
         }
 
-        notice?.let {
+        notice?.takeIf { !small }?.let {
             Text(
                 it.text(),
                 style = MaterialTheme.typography.bodyMedium,
@@ -600,14 +633,14 @@ actual fun PlayerScreen(
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium).padding(16.dp),
             )
         }
-        error?.let { Text(it.text(), color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(24.dp)) }
+        error?.takeIf { !small }?.let { Text(it.text(), color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(24.dp)) }
         if (testPlay != null) Text(
             testLeft?.let { stringResource(Res.string.player_screen_test_play_left, (it + 999) / 1000) } ?: stringResource(Res.string.player_screen_test_play_starting),
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 16.dp)
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), MaterialTheme.shapes.medium).padding(horizontal = 12.dp, vertical = 8.dp),
         )
-        if (groupChat != null && chatAvailable && !chatOpen) NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
+        if (groupChat != null && chatAvailable && !chatOpen && !small) NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
         if (!inPip) SessionOverlay(sessionPlayback, actions.container, Modifier.matchParentSize())
     }
     if (withOpen && !easy && withChip != null) {

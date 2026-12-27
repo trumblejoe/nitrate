@@ -2051,7 +2051,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="audiosync_later">+%1$s s (audio later)</string>
     <string name="audiosync_earlier">−%1$s s (audio earlier)</string>
     <!-- Writing beside the player -->
-    <string name="split_auto">Auto</string>
+    <string name="split_auto">Small picture</string>
     <string name="split_side_by_side">Side by side</string>
     <string name="split_stacked">Video on top</string>
     <!-- Chapters -->

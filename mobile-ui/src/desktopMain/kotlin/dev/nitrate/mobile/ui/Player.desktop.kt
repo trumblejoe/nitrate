@@ -1,6 +1,8 @@
 package dev.nitrate.mobile.ui
 
 import dev.nitrate.mobile.ui.res.problem_reports_open
+import dev.nitrate.mobile.ui.res.player_overlays_watch_credits
+import dev.nitrate.mobile.ui.res.player_overlays_skip_to_it
 
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
@@ -436,15 +438,17 @@ fun DesktopPlayer(
     // The chat beside the picture (or under it in a tall window), in place of the writing pane.
     val chatPane = panel == Panel.CHAT && !easy && groupChat != null && chatAvailable
     LaunchedEffect(item?.id, chatAvailable) { if (chatAvailable && ChatKeptOpen.take()) panel = Panel.CHAT }
+    // Writing has the window and the picture plays on small (unless another split is chosen in it).
+    val small = writing && canWrite && !chatPane && !pip && (playerPrefs?.writingSplit ?: dev.nitrate.core.playback.WritingSplit.AUTO) == dev.nitrate.core.playback.WritingSplit.AUTO
     PlayerLayout(
-        writing = chatPane || writing && canWrite,
+        writing = !pip && (chatPane || writing && canWrite),
         split = if (chatPane) dev.nitrate.core.playback.WritingSplit.AUTO else playerPrefs?.writingSplit ?: dev.nitrate.core.playback.WritingSplit.AUTO,
         videoAspect = videoAspect,
         // Ctrl+E from the pane (it's in the main window; the controls' window has its own keys).
         modifier = Modifier.onPreviewKeyEvent { e ->
             if (toggleWriting != null && e.type == KeyEventType.KeyDown && e.isCtrlPressed && e.key == Key.E) { toggleWriting(); true } else false
         },
-        pane = {
+        pane = { picture ->
             if (chatPane && groupChat != null) PlayerChatPane(
                 actions, withChip, item, groupChat,
                 chatTitle = groupSession?.title ?: syncGroup?.name ?: groupChat.groups.collectAsState().value.firstOrNull()?.title,
@@ -457,15 +461,17 @@ fun DesktopPlayer(
                         actions.scope.launch { container.playbackSettings.update { it.copy(writingSplit = choice) } }
                     }
                 },
+                picture = picture,
             )
         },
+        small = small,
     ) {
         Box(Modifier.fillMaxSize().onGloballyPositioned { c ->
             val b = c.boundsInWindow()
             videoArea = java.awt.Rectangle((b.left / density).toInt(), (b.top / density).toInt(), (b.width / density).toInt(), (b.height / density).toInt())
         })
         session.player.Video(Modifier.fillMaxSize())
-        OverlayHost(native = session.player.nativeWindow, area = videoArea, takeFocus = { !writing && panel != Panel.CHAT }) {
+        OverlayHost(native = session.player.nativeWindow, area = videoArea.takeUnless { small && stillAsk != null }, takeFocus = { !writing && panel != Panel.CHAT }) {
             Box(
                 Modifier.fillMaxSize()
                     // Almost clear rather than clear: a window drawn fully transparent lets clicks through to mpv's.
@@ -479,7 +485,7 @@ fun DesktopPlayer(
                     .pointerHoverIcon(if (controls) PointerIcon.Default else HiddenCursor)
                     .pointerInput(session) {
                         detectTapGestures(
-                            onTap = { if (controls) { session.togglePlay(); pressed() } else touch() },
+                            onTap = { if (small) Unit else if (controls) { session.togglePlay(); pressed() } else touch() },
                             onDoubleTap = { if (DesktopWindow.pip.value) DesktopWindow.pip.value = false else DesktopWindow.toggleFullscreen(); touch() },
                         )
                     }
@@ -496,7 +502,7 @@ fun DesktopPlayer(
                 val showUpNext = next != null && onPlayNext != null && !upNextHidden && !sleepAtEnd && upNextAt != null && positionMs >= upNextAt
 
                 val secondInScript by session.secondInScript.collectAsState()
-                session.secondSubtitle.collectAsState().value?.takeIf { it.index != secondInScript }?.let { second ->
+                session.secondSubtitle.collectAsState().value?.takeIf { it.index != secondInScript && !small }?.let { second ->
                     dev.nitrate.core.playback.SecondSubtitles.at(second.cues, positionMs)?.let { line ->
                         Text(
                             line, color = Color.White,
@@ -508,7 +514,7 @@ fun DesktopPlayer(
                     }
                 }
 
-                lyrics?.takeIf { showLyrics && !pip }?.let { LyricsView(it, positionMs, onSeek = { ms -> session.seekTo(ms); pressed() }) }
+                lyrics?.takeIf { showLyrics && !pip && !small }?.let { LyricsView(it, positionMs, onSeek = { ms -> session.seekTo(ms); pressed() }) }
 
                 // Picture in picture: only play/pause and the way back, over the video.
                 if (pip) AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
@@ -521,7 +527,7 @@ fun DesktopPlayer(
                         }
                     }
                 }
-                if (!pip) AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+                if (!pip && !small) AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize()) {
                         TopBar(
                             item = item, plan = plan != null && clipEndMs == null, easy = easy,
@@ -541,22 +547,22 @@ fun DesktopPlayer(
                 val skipNow = PlaybackMoments.skippable(segments, positionMs).takeIf { !showUpNext && clipEndMs == null && !testPlay }
                 val lowerOffer by session.travel.offer.collectAsState()
                 val lowerWhy by session.travel.why.collectAsState()
-                LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session.travel::dismiss, headline = lowerWhy?.short?.text() ?: stringResource(Res.string.player_overlays_buffering))
+                if (!small) LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session.travel::dismiss, headline = lowerWhy?.short?.text() ?: stringResource(Res.string.player_overlays_buffering))
                 val skipOffer by session.skipOffer.collectAsState()
-                RepackagePrompt(skipOffer && lowerOffer == null && skipNow == null && !showUpNext, onRepackage = session::repackageForSkipping, onDismiss = session::dismissSkipOffer)
-                session.notice.collectAsState().value?.let {
+                if (!small) RepackagePrompt(skipOffer && lowerOffer == null && skipNow == null && !showUpNext, onRepackage = session::repackageForSkipping, onDismiss = session::dismissSkipOffer)
+                session.notice.collectAsState().value?.takeIf { !small }?.let {
                     Text(
                         it, style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.align(Alignment.TopEnd).padding(top = 72.dp, end = 24.dp).widthIn(max = 420.dp)
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium).padding(16.dp),
                     )
                 }
-                if (clipEndMs == null) SkipButton(skipNow) {
+                if (clipEndMs == null && !small) SkipButton(skipNow) {
                     item?.let { i -> container.skipWatch.skipped(i.id, it, dev.nitrate.android.nowMs()) }
                     session.seekTo(it.endMs)
                 }
                 if (!testPlay) LaunchedEffect(positionMs / 1000) { item?.let { i -> container.skipWatch.position(i.id, positionMs, dev.nitrate.android.nowMs()) } }
-                if (showUpNext && next != null) {
+                if (showUpNext && next != null && !small) {
                     val remaining = ((durationMs - positionMs) / 1000).toInt()
                     UpNextCard(next, actions.server, seconds = remaining.coerceIn(5, 15).takeIf { !film }, onPlay = { pressed(); playNext(next) }, onHide = { pressed(); upNextHidden = true }, onCountdownEnd = { rollOn(next) }, playlist = upNextFrom)
                 }
@@ -570,7 +576,7 @@ fun DesktopPlayer(
                     if (a is CreditSkipper.Action.Skip) session.seekTo(a.toMs)
                     creditAction = a
                 }
-                CreditSceneBanner(creditAction.takeIf { !showUpNext }, onAct = { a ->
+                if (!small) CreditSceneBanner(creditAction.takeIf { !showUpNext }, onAct = { a ->
                     when (a) {
                         is CreditSkipper.Action.Skip -> session.seekTo(a.backMs)
                         is CreditSkipper.Action.Offer -> session.seekTo(a.toMs)
@@ -578,7 +584,36 @@ fun DesktopPlayer(
                     }
                 }) { creditAction = null }
 
-                if (groupChat != null && chatAvailable && panel != Panel.CHAT) NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
+                if (small) {
+                    val label = when (creditAction) {
+                        is dev.nitrate.core.playback.CreditSkipper.Action.Skip -> stringResource(Res.string.player_overlays_watch_credits)
+                        is dev.nitrate.core.playback.CreditSkipper.Action.Offer -> stringResource(Res.string.player_overlays_skip_to_it)
+                        else -> null
+                    }
+                    SmallPictureOverlay(
+                        session.controls,
+                        next = next.takeIf { showUpNext }, nextSeconds = ((durationMs - positionMs) / 1000).toInt().coerceIn(5, 15).takeIf { !film },
+                        onPlayNext = { next?.let { playNext(it) } }, onHideNext = { upNextHidden = true }, onCountdownEnd = { next?.let { rollOn(it) } },
+                        skip = skipNow, onSkip = {
+                            item?.let { i -> container.skipWatch.skipped(i.id, it, dev.nitrate.android.nowMs()) }
+                            session.seekTo(it.endMs)
+                        },
+                        offer = label?.let { l -> l to {
+                            when (val a = creditAction) {
+                                is dev.nitrate.core.playback.CreditSkipper.Action.Skip -> session.seekTo(a.backMs)
+                                is dev.nitrate.core.playback.CreditSkipper.Action.Offer -> session.seekTo(a.toMs)
+                                else -> Unit
+                            }
+                            creditAction = null
+                        } },
+                        error = error,
+                        // The click was on the controls' own window: the keys go back to the script.
+                        onTapped = { DesktopWindow.frame?.requestFocus() },
+                    )
+                    // The offer goes by itself, as the full-size banner does.
+                    LaunchedEffect(creditAction) { if (creditAction != null) { kotlinx.coroutines.delay(10_000); creditAction = null } }
+                }
+                if (groupChat != null && chatAvailable && panel != Panel.CHAT && !small) NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
                 SessionOverlay(sessionPlayback, container, Modifier.matchParentSize())
 
                 if (testPlay) Text(
@@ -591,6 +626,7 @@ fun DesktopPlayer(
 
                 val loadingLabel = stringResource(Res.string.player_desktop_loading)
                 when {
+                    small && error != null -> Unit
                     error != null -> Column(
                         Modifier.align(Alignment.Center).background(Color(0xCC000000), RoundedCornerShape(12.dp)).padding(24.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),

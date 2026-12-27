@@ -1,5 +1,7 @@
 package dev.nitrate.tv
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
 import dev.nitrate.android.words.string
@@ -2837,29 +2839,75 @@ class TvScreenshotTest {
         override val positionMs = 61_000L
     }
 
-    /** The script beside the video, as the player opens it (Ctrl+E, or Write in More). */
-    @Test fun writingBesideVideo() = shoot("tv-writing-beside-video", settleMs = 2_000) { c ->
-        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxSize().background(androidx.compose.ui.graphics.Color.Black))
-            dev.nitrate.tv.plugins.writing.WritingUi.Panel(
-                dev.nitrate.tv.plugins.core.PluginContext(c), playingControls,
-                Modifier.fillMaxWidth(0.42f).fillMaxHeight(),
-            )
-        }
-    }
+    private val harbour = "Title: Low Water\n\nEXT. HARBOUR WALL - DAY\n\nNothing moves.\n\nINT. NET LOFT - NIGHT\n\nRain on the tin roof. MARA works a knot loose with her teeth.\n\nOWEN\nYou said you were done with boats.\n\nMARA\n(not looking up)\nI said I was done with yours, and I meant every word of it.\n\nEXT. PIER - DAWN\n\nThe boat is gone.\n\nOwen picks up the oar and"
 
-    /** Write in the player's controls opens the script beside the video (a Fire TV crashed doing this). */
-    @Test fun playerOpensWriting() = shoot("tv-player-writing", act = {
+    /** Write in the player's controls: the script has focus and most of the screen, the picture plays on small at the top right. */
+    private fun writingInPlayer(name: String, act: () -> Unit = {}) = shoot(name, setup = { c ->
+        c.writing.account = c.server.currentAccountKey
+        c.writing.docs.value.forEach { c.writing.delete(it.id, backup = false) }
+        c.writing.create(harbour)
+    }, act = {
         settle(1_000)
         compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Write")).onFirst()
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(2_000)
-        check(shows("Documents")) { "the writing panel is open" }
+        check(shows("Save this moment")) { "writing is open, with the picture's column beside it" }
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsFocused()
+        act()
     }) { c ->
         dev.nitrate.tv.ui.player.PlayerScreen(
             c.server, c.playbackSettings, "s1e2", fromStart = true, onExit = {},
             panels = listOf(dev.nitrate.tv.plugins.writing.WritingUi), pluginContext = dev.nitrate.tv.plugins.core.PluginContext(c),
         )
+    }
+
+    @Test fun playerOpensWriting() = writingInPlayer("tv-player-writing")
+
+    /** Tools opens beside its button, with everything the row of buttons used to hold. */
+    @Test fun writingTools() = writingInPlayer("tv-writing-tools") {
+        compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(1_000)
+        for (t in listOf("Find", "Jump to", "Bookmark", "Table read", "Focus view", "Keys", "Lists", "Map", "Reports", "Documents", "Drafts")) check(shows(t)) { "Tools offers $t" }
+    }
+
+    /** The remote gets to the small picture (landing on pause) and back out of it, from beside it and from below. */
+    @Test fun writingToPicture() = writingInPlayer("tv-writing-picture") {
+        fun press(k: androidx.compose.ui.input.key.Key) { compose.onNode(androidx.compose.ui.test.isFocused()).performKeyInput { pressKey(k) }; settle(400) }
+        fun onPicture() = compose.onNode(androidx.compose.ui.test.isFocused() and (androidx.compose.ui.test.hasContentDescription("Pause") or androidx.compose.ui.test.hasContentDescription("Play"))).assertExists()
+        compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        settle(400)
+        press(androidx.compose.ui.input.key.Key.DirectionRight)
+        onPicture()
+        press(androidx.compose.ui.input.key.Key.DirectionDown)
+        compose.onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasText("Save this moment")).assertExists()
+        press(androidx.compose.ui.input.key.Key.DirectionUp)
+        onPicture()
+    }
+
+    /** Back steps from a tool to the script, then closes writing with focus back on the player's controls. */
+    @Test fun writingBack() = writingInPlayer("tv-writing-back") {
+        fun back() { compose.onNode(androidx.compose.ui.test.isFocused()).performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Back) }; settle(800) }
+        compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(1_000)
+        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Drafts")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(1_000)
+        compose.onNodeWithText("Back to script").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        settle(300)
+        back()
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsFocused()
+        back()
+        check(!shows("Save this moment")) { "writing is closed" }
+        compose.onNode(androidx.compose.ui.test.isFocused()).assertExists()
+    }
+
+    /** The next episode counting down over the small picture while writing: Play now and Hide fit on it. */
+    @Test fun writingUpNext() = shoot("tv-writing-up-next") {
+        Box(Modifier.padding(40.dp)) {
+            dev.nitrate.tv.ui.player.SmallUpNext(
+                MediaItem("s1e3", "Slack water", ItemKind.EPISODE, seriesName = "Salt Harbour", seasonNumber = 2, indexNumber = 5), 12, {}, {}, {}, null,
+                Modifier.size(dev.nitrate.tv.plugins.core.PanelPicture.WIDTH, dev.nitrate.tv.plugins.core.PanelPicture.HEIGHT).background(androidx.compose.ui.graphics.Color(0xFF1B2433)),
+            )
+        }
     }
 
     @Test fun writingPage() = shoot("tv-writing-page", settleMs = 2_000) { c ->
@@ -2885,6 +2933,8 @@ class TvScreenshotTest {
         c.writing.create("Title: Night Shift\n\nINT. DINER - NIGHT")
         c.writing.delete(c.writing.create("Title: Harbour Lights\n\nEXT. PIER - DAWN"), backup = false)
     }, act = {
+        compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(1_000)
         compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Documents")).onFirst()
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(1_000)

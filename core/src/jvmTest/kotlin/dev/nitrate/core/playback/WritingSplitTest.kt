@@ -29,4 +29,16 @@ class WritingSplitTest {
     fun landscapePhoneGoesSideBySide() {
         assertTrue(WritingSplit.AUTO.sideBySide(860f, 400f, 16f / 9f))
     }
+
+    @Test
+    fun `the small picture is a column's when wide and a strip's when upright, never most of the screen`() {
+        for ((w, h) in listOf(1280f to 800f, 891f to 411f, 1920f to 1080f, 700f to 500f)) SmallPicture.of(w, h).let {
+            assertTrue(it.beside)
+            assertTrue(it.width <= w * 0.36f, "$w: ${it.width}")
+        }
+        for ((w, h) in listOf(411f to 891f, 800f to 1280f, 360f to 300f)) SmallPicture.of(w, h).let {
+            assertFalse(it.beside)
+            assertTrue(it.width < w / 2)
+        }
+    }
 }

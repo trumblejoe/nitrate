@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.player
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.focusGroup
 import dev.nitrate.tv.ui.isFirst
 import dev.nitrate.tv.ui.record
 import dev.nitrate.android.words.said
@@ -88,6 +90,7 @@ import androidx.tv.material3.Text
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.PlaybackPlan
 import dev.nitrate.core.plugins.PlaybackControls
+import dev.nitrate.tv.plugins.core.PanelPicture
 import dev.nitrate.tv.plugins.core.PlayerPanel
 import dev.nitrate.tv.plugins.core.PluginContext
 import kotlinx.coroutines.delay
@@ -390,6 +393,8 @@ fun PlayerScreen(
     var openPanel by remember { mutableStateOf<PlayerPanel?>(null) }
     var creditAction by remember(item?.id) { mutableStateOf<dev.nitrate.core.playback.CreditSkipper.Action?>(null) }
     var panelFocused by remember { mutableStateOf(false) }
+    val panelFocus = remember { FocusRequester() }
+    val pictureFocus = remember { dev.nitrate.tv.plugins.core.PanelPictureFocus() }
     // The More panel's tab, kept between openings.
     var moreTab by remember { mutableStateOf<String?>(null) }
     var person by remember { mutableStateOf<dev.nitrate.core.model.Person?>(null) }
@@ -431,6 +436,8 @@ fun PlayerScreen(
      * button when they're showing, else to the player itself, never nowhere (keys would do nothing).
      */
     fun refocus() {
+        // Writing beside the picture: back to it.
+        if (openPanel != null) { if (!runCatching { pictureFocus.main.requestFocus() }.getOrDefault(false)) runCatching { panelFocus.requestFocus() }; return }
         if (controlsVisible && panel == Panel.NONE) controlFocus.restore() else runCatching { rootFocus.requestFocus() }
     }
 
@@ -463,7 +470,7 @@ fun PlayerScreen(
     // (a key read by the screen rebuilt it all), and run once the controls are built again.
     Reading({ controlsVisible }) { visible ->
         LaunchedEffect(visible) {
-            if (visible && (rootFocused || !playerHasFocus) && creditAction == null && lowerOffer == null && !skipOffer && stutterOffer == null) controlFocus.playPause()
+            if (visible && openPanel == null && (rootFocused || !playerHasFocus) && creditAction == null && lowerOffer == null && !skipOffer && stutterOffer == null) controlFocus.playPause()
         }
     }
     // A pop-up closed: the controls stay up a while longer (presses in it weren't counted) and focus
@@ -484,8 +491,21 @@ fun PlayerScreen(
             openPanel = null
             touch()
         } else {
+            // The panel has the screen and focus: nothing of the player's stays open over it.
+            panel = Panel.NONE
+            person = null
+            controlsVisible = false
             openPanel = target
         }
+    }
+    // The panel closed (Back, its key): focus goes back to the controls, on the button it was opened from.
+    var hadPanel by remember { mutableStateOf(false) }
+    LaunchedEffect(openPanel) {
+        if (openPanel != null) { hadPanel = true; return@LaunchedEffect }
+        if (!hadPanel) return@LaunchedEffect
+        hadPanel = false
+        delay(50)
+        refocus()
     }
 
     // Extras (the title's, else its show's) and what it sits among: the season's episodes, or the
@@ -596,7 +616,7 @@ fun PlayerScreen(
     // The controls as drawn (More, Info and Chat take their place). A function, called only where it's
     // used (the controls, the action corner, the subtitle view, the drawing tally): read in the screen
     // itself, the controls coming and going rebuilt the whole player, about 0.4 s a time on a Fire TV.
-    fun controlsShown() = controlsVisible && panel != Panel.MORE && panel != Panel.INFO && panel != Panel.CHAT
+    fun controlsShown() = controlsVisible && openPanel == null && panel != Panel.MORE && panel != Panel.INFO && panel != Panel.CHAT
 
     // How smoothly the screen draws, by what's open, for the playback report ("Screen drawing"),
     // read as each frame is counted, so measuring never redraws anything.
@@ -653,6 +673,7 @@ fun PlayerScreen(
     }
     fun subtitleLift() = with(density) {
         when {
+            openPanel != null -> 0.dp
             controlsShown() -> CONTROLS_HEIGHT + 8.dp
             actionShowing && actionSize.height > 0 -> 48.dp + actionSize.height.toDp() + 12.dp
             else -> 0.dp
@@ -718,7 +739,7 @@ fun PlayerScreen(
                 if (event.key == Key.Back || event.key == Key.Escape) return@onPreviewKeyEvent false
                 // The remote's menu key (≡) shows the controls, and hides them again; with More or
                 // Info open it closes that, back to the controls.
-                if (event.key == Key.Menu) {
+                if (event.key == Key.Menu && openPanel == null) {
                     if (event.type == KeyEventType.KeyUp) when {
                         panel == Panel.MORE || panel == Panel.INFO || panel == Panel.CHAT -> panel = Panel.NONE
                         controlsVisible -> { controlsVisible = false; runCatching { rootFocus.requestFocus() } }
@@ -754,8 +775,19 @@ fun PlayerScreen(
             .onFocusChanged { rootFocused = it.isFocused; playerHasFocus = it.hasFocus }
             .onGloballyPositioned { playerBox = it.boundsInRoot() }
             .focusRequester(rootFocus)
-            .focusable(),
+            .focusable(enabled = openPanel == null),
     ) {
+        // Writing has the screen and the picture plays on in its corner. Drawn before the picture, which goes over it.
+        val shownPanel = openPanel
+        // Left and down out of the picture (its controls and prompts): to what the panel has there, else the panel.
+        val offPicture = Modifier.leavingPicture(pictureFocus, panelFocus)
+        if (shownPanel != null && pluginContext != null) androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.plugins.core.LocalPanelPicture provides pictureFocus) {
+            shownPanel.Panel(
+                pluginContext,
+                playbackControls,
+                Modifier.fillMaxSize().onFocusChanged { panelFocused = it.hasFocus }.focusRequester(panelFocus).focusGroup(),
+            )
+        }
         // With the chat open, the picture is smaller at the left, the column beside it.
         val chatBeside = panel == Panel.CHAT && groupChat != null && chatLabel != null && !inPip
         val chatPictureWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - CHAT_PICTURE_START - CHAT_COLUMN_WIDTH - 32.dp
@@ -791,12 +823,25 @@ fun PlayerScreen(
                 }
                 it.showCover(item?.takeIf { i -> i.mediaKind == dev.nitrate.core.model.MediaKind.AUDIO }?.let { i -> repository.imageUrl(i, dev.nitrate.core.model.ImageKind.PRIMARY, 720) })
             },
-            modifier = if (chatBeside) Modifier.padding(start = CHAT_PICTURE_START, top = CHAT_PICTURE_TOP).width(chatPictureWidth).aspectRatio(16f / 9f) else Modifier.fillMaxSize(),
+            modifier = if (shownPanel != null && !inPip) Modifier.align(Alignment.TopEnd).padding(top = PanelPicture.TOP, end = PanelPicture.END).size(PanelPicture.WIDTH, PanelPicture.HEIGHT)
+            else if (chatBeside) Modifier.padding(start = CHAT_PICTURE_START, top = CHAT_PICTURE_TOP).width(chatPictureWidth).aspectRatio(16f / 9f) else Modifier.fillMaxSize(),
         )
         // In the small window: just the picture, no controls or pop-ups.
         if (inPip) return@Box
 
-        lyrics?.takeIf { showLyrics }?.let { l -> val at = Modifier.align(Alignment.CenterEnd); Reading({ position }) { LyricsView(l, it, at) } }
+        if (shownPanel != null) PanelPictureControls(
+            playing = { playing },
+            onPlayPause = { if (player.isPlaying) player.pause() else player.play() },
+            onSeek = { playbackControls.seekBy(it) },
+            focus = pictureFocus.picture,
+            leaving = Modifier.leavingPicture(
+                pictureFocus, panelFocus,
+                prompt = showUpNext || showSkip || creditAction.let { it != null && it !is dev.nitrate.core.playback.CreditSkipper.Action.HeadsUp },
+            ),
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = PanelPicture.TOP, end = PanelPicture.END).size(PanelPicture.WIDTH, PanelPicture.HEIGHT),
+        )
+
+        lyrics?.takeIf { showLyrics && shownPanel == null }?.let { l -> val at = Modifier.align(Alignment.CenterEnd); Reading({ position }) { LyricsView(l, it, at) } }
 
         // The TV changing its refresh rate: a quiet screen rather than a frozen frame before the black.
         if (matchingRate) MatchingRefreshRate(item?.displayTitle)
@@ -902,7 +947,13 @@ fun PlayerScreen(
         if (showUpNext && nextUp != null) {
             // Read once (the card counts down by itself), not from the clock state, so the screen isn't rebuilt by it.
             val remaining = remember(nextUp.id) { ((player.duration - player.currentPosition) / 1000).toInt() }
-            ActionCorner({ actionBottom() }, onSize = { actionSize = it }) {
+            // Over the small picture (writing) it's small too, and never takes focus from the script.
+            if (shownPanel != null) SmallUpNext(
+                nextUp, seconds = remaining.coerceIn(5, 15).takeIf { !film },
+                onPlay = { rollOnTo(nextUp) }, onCountdownEnd = { rollOn(nextUp) }, onHide = { upNextHidden = true; refocus() }, playlist = upNextFrom,
+                modifier = offPicture.align(Alignment.TopEnd).padding(top = PanelPicture.TOP, end = PanelPicture.END).size(PanelPicture.WIDTH, PanelPicture.HEIGHT),
+            )
+            else ActionCorner({ actionBottom() }, onSize = { actionSize = it }) {
                 UpNextCard(
                     nextUp, repository, seconds = remaining.coerceIn(5, 15).takeIf { !film },
                     onPlay = { rollOnTo(nextUp) },
@@ -933,7 +984,7 @@ fun PlayerScreen(
         // The second subtitles keep the top centre to themselves (measured, so the notices sit below them).
         var secondLineHeight by remember { mutableIntStateOf(0) }
         Box(Modifier.align(Alignment.TopCenter).padding(top = 36.dp, start = 96.dp, end = 96.dp).onSizeChanged { secondLineHeight = it.height }) {
-            SecondSubtitleLine(session, settingsNow.subtitleStyle.scale)
+            if (shownPanel == null) SecondSubtitleLine(session, settingsNow.subtitleStyle.scale)
         }
 
         // A stereo film or episode is playing on a new output with more than two speakers: a quiet
@@ -996,7 +1047,7 @@ fun PlayerScreen(
 
         if (showSkip && skipSegment != null) {
             val seg = skipSegment
-            ActionCorner({ actionBottom() }, onSize = { actionSize = it }) { Reading({ rootFocused }) { rootHasIt -> SkipSegmentButton(
+            PromptCorner(small = offPicture.takeIf { shownPanel != null }, { actionBottom() }, onSize = { actionSize = it }) { Reading({ rootFocused }) { rootHasIt -> SkipSegmentButton(
                 seg,
                 // Only when nothing else is in use: never from the controls someone is moving through.
                 takeFocus = rootHasIt,
@@ -1013,19 +1064,19 @@ fun PlayerScreen(
         // Gone while it had focus (faded or its part ended): focus goes back where it belongs.
         LaunchedEffect(showSkip) { if (!showSkip && skipFocused) { skipFocused = false; refocus() } }
 
-        if (showRepackage) {
+        if (showRepackage && shownPanel == null) {
             ActionCorner({ actionBottom() }, onSize = { actionSize = it }) {
                 RepackageBanner(takeFocus = true, onRepackage = { session.repackageForSkipping(); refocus() })
             }
         }
 
-        if (showStutter) stutterOffer?.let { offer ->
+        if (showStutter && shownPanel == null) stutterOffer?.let { offer ->
             ActionCorner({ actionBottom() }, onSize = { actionSize = it }) {
                 StutterBanner(offer, takeFocus = true, onFix = { session.takeStutterFix(it); refocus() })
             }
         }
 
-        if (showLower) lowerOffer?.let { to ->
+        if (showLower && shownPanel == null) lowerOffer?.let { to ->
             ActionCorner({ actionBottom() }, onSize = { actionSize = it }) {
                 LowerQualityBanner(to, takeFocus = true, onLower = { session.lowerQuality(to); refocus() }, headline = lowerWhy?.headline?.text() ?: stringResource(R.string.player_screen_keeps_buffering))
             }
@@ -1050,10 +1101,10 @@ fun PlayerScreen(
                 creditAction = null
                 refocus()
             }
-            ActionCorner({ actionBottom() }, onSize = { actionSize = it }) { CreditSceneBanner(
-                a,
+            PromptCorner(small = offPicture.takeIf { shownPanel != null }, { actionBottom() }, onSize = { actionSize = it }) { CreditSceneBanner(
+                a, small = shownPanel != null,
                 // Never takes focus from More, Info or a dialog; Back closes those first anyway.
-                takeFocus = panel == Panel.NONE && person == null,
+                takeFocus = panel == Panel.NONE && person == null && shownPanel == null,
                 onAct = { act ->
                     when (act) {
                         is dev.nitrate.core.playback.CreditSkipper.Action.Skip -> player.seekTo(act.backMs)
@@ -1118,7 +1169,12 @@ fun PlayerScreen(
             )
         }
         error?.let {
-            Text(it.text(), color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center))
+            // While writing it's said on the small picture, never over the script.
+            if (shownPanel != null) Text(
+                it.text(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = PanelPicture.TOP, end = PanelPicture.END).width(PanelPicture.WIDTH).padding(8.dp),
+            )
+            else Text(it.text(), color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center))
         }
         if (testPlay != null) Text(
             testLeft?.let { stringResource(R.string.player_screen_test_play_left, (it + 999) / 1000) } ?: stringResource(R.string.player_screen_test_play_starting),
@@ -1127,14 +1183,6 @@ fun PlayerScreen(
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), MaterialTheme.shapes.medium).padding(horizontal = 16.dp, vertical = 10.dp),
         )
     }
-        val shownPanel = openPanel
-        if (shownPanel != null && pluginContext != null) {
-            shownPanel.Panel(
-                pluginContext,
-                playbackControls,
-                Modifier.fillMaxWidth(0.42f).fillMaxHeight().onFocusChanged { panelFocused = it.hasFocus },
-            )
-        }
     }
 
     val p = plan
@@ -1182,6 +1230,16 @@ private fun androidx.compose.foundation.layout.BoxScope.ActionCorner(bottom: () 
         enter = androidx.compose.animation.slideInHorizontally { it / 2 } + fadeIn(),
         modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = y).onSizeChanged(onSize),
     ) { content() }
+}
+
+/** The action corner, or with [small] (the picture small while writing) the bottom of the small picture. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.PromptCorner(small: Modifier?, bottom: () -> androidx.compose.ui.unit.Dp, onSize: (androidx.compose.ui.unit.IntSize) -> Unit, content: @Composable () -> Unit) {
+    if (small != null) Box(
+        small.align(Alignment.TopEnd).padding(top = PanelPicture.TOP, end = PanelPicture.END).size(PanelPicture.WIDTH, PanelPicture.HEIGHT).padding(bottom = 6.dp),
+        contentAlignment = Alignment.BottomCenter,
+    ) { content() }
+    else ActionCorner(bottom, onSize, content)
 }
 
 /** [read] read in a scope of its own, so a value that changes often (the clock) redraws only [content]. */

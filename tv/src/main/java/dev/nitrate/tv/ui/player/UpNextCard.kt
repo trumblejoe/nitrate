@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import dev.nitrate.android.words.text
 import dev.nitrate.core.playlists.upNextHeading
 import androidx.compose.foundation.background
@@ -83,6 +84,30 @@ fun UpNextCard(
         }
         Button(onClick = onPlay, modifier = play.modifier) { Text(stringResource(R.string.up_next_card_play_now)) }
         OutlinedButton(onClick = onHide, modifier = hide.modifier) { Text(stringResource(R.string.up_next_card_hide)) }
+    }
+}
+
+/** Up Next over the small picture (writing beside it): the heading with its countdown above, Play now and Hide below, waiting for the remote to come to them. */
+@Composable
+internal fun SmallUpNext(next: MediaItem, seconds: Int?, onPlay: () -> Unit, onCountdownEnd: () -> Unit, onHide: () -> Unit, playlist: String?, modifier: Modifier = Modifier) {
+    var left by remember(next.id) { mutableIntStateOf(seconds ?: 0) }
+    LaunchedEffect(next.id) {
+        if (seconds == null) return@LaunchedEffect
+        while (left > 0) {
+            delay(1_000)
+            left--
+        }
+        onCountdownEnd()
+    }
+    Box(modifier) {
+        Text(
+            upNextHeading(seconds?.let { left }, playlist, next).text(), style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().background(Color.Black.copy(alpha = 0.7f)).padding(horizontal = 10.dp, vertical = 6.dp),
+        )
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onPlay) { Text(stringResource(R.string.up_next_card_play_now)) }
+            OutlinedButton(onClick = onHide, modifier = Modifier.background(Color.Black.copy(alpha = 0.7f), dev.nitrate.tv.ui.theme.pillShape())) { Text(stringResource(R.string.up_next_card_hide)) }
+        }
     }
 }
 

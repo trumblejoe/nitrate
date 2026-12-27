@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.fillMaxHeight
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.material3.Switch
@@ -88,6 +90,7 @@ import dev.nitrate.core.plugins.settings
 import dev.nitrate.core.writing.Element
 import dev.nitrate.core.writing.ExportFormat
 import dev.nitrate.core.writing.Fountain
+import dev.nitrate.core.writing.ScriptPage
 import dev.nitrate.core.writing.Scripts
 import dev.nitrate.core.writing.WritingPlugin
 import dev.nitrate.core.writing.WritingSettings
@@ -215,6 +218,8 @@ fun WritingScreen(
     playback: PlaybackControls? = null,
     /** Extra header buttons, e.g. the player's split choice when shown as a [pane]. */
     headerActions: @Composable () -> Unit = {},
+    /** The player's small picture over this screen, whose place is left clear; null when it isn't there. */
+    picture: dev.nitrate.core.playback.SmallPicture? = null,
 ) {
     val store = actions.container.writing
     val settings by actions.container.plugins.host.store.settings(WritingPlugin.id, WritingSettings()).collectAsState(WritingSettings())
@@ -415,15 +420,17 @@ fun WritingScreen(
             }.isSuccess
     }
 
-    fun open(id: String) = scope.launch {
+    suspend fun openNow(id: String) {
         // What was just typed in the script being left is saved first (unless it was just deleted or moved).
-        docId?.takeIf { value.text != saved }?.let { if (!saveNow(it)) return@launch }
+        docId?.takeIf { value.text != saved }?.let { if (!saveNow(it)) return }
         val text = store.read(id)
         docId = id
         saved = text
-        value = TextFieldValue(text)
+        // Beside a video, on where the script ends: writing carries on at once.
+        value = TextFieldValue(text, if (playback != null) TextRange(text.length) else TextRange.Zero)
         showDocs = false
     }
+    fun open(id: String) = scope.launch { openNow(id) }
 
     // Update from file: the file picked is compared with this script instead of becoming a new one.
     var picking by remember { mutableStateOf(false) }
@@ -445,7 +452,9 @@ fun WritingScreen(
             store.flushPending()
             store.restore().takeIf { it > 0 }?.let { status = getString(Res.string.writing_screen_restored, it) }
         }
-        open(store.docs.value.firstOrNull()?.id ?: store.create())
+        openNow(store.docs.value.firstOrNull()?.id ?: store.create())
+        // Opened beside a video to write: the script has focus.
+        if (playback != null) { androidx.compose.runtime.withFrameNanos { }; runCatching { editorFocus.requestFocus() } }
     }
     // Today's writing, counted on every device the writer uses (each device's days synced), and the goal, synced too.
     val writingSync = actions.container.writingSync
@@ -490,8 +499,14 @@ fun WritingScreen(
     fun convert(element: Element) = applyTyped(dev.nitrate.core.writing.ScriptAssist.convert(value.text, value.selection.start, element))
 
     val colors = MaterialTheme.colorScheme
-    val highlight = remember(colors, others, writers, misspelled) {
-        FountainHighlight(colors.primary, colors.secondary, colors.onSurfaceVariant, others.map { it.cursor }, colors.primary.copy(alpha = 0.55f), writers, misspelled, colors.error)
+    val textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp, lineHeight = 22.sp, color = colors.onSurface)
+    // How many characters fit across the script, for laying it out as a page.
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val characterWidth = remember(measurer, textStyle) { measurer.measure("0".repeat(20), textStyle).size.width / 20f }
+    var columns by remember { mutableStateOf(0) }
+    fun measured(l: androidx.compose.ui.text.TextLayoutResult) { columns = (l.layoutInput.constraints.maxWidth / characterWidth).toInt() }
+    val highlight = remember(colors, others, writers, misspelled, columns) {
+        FountainHighlight(colors.primary, colors.secondary, colors.onSurfaceVariant, others.map { it.cursor }, colors.primary.copy(alpha = 0.55f), writers, misspelled, colors.error, columns)
     }
 
     if (sharing) docId?.let { id -> ShareScriptDialog(shared, id, onMessage = { status = it }) { sharing = false } }
@@ -510,9 +525,15 @@ fun WritingScreen(
     if (showTransfer) {
         TransferDialog(transferState, onToggle = { on -> if (on) transfer?.start() else transfer?.stop() }, onDismiss = { showTransfer = false })
     }
-    Column(modifier.fillMaxSize().imePadding()) {
+    fun saveMoment(playing: dev.nitrate.core.model.MediaItem) { savingMoment = Triple(playing.id, playing.spokenTitle, playback?.positionMs ?: 0L) }
+    // A phone sideways with its keyboard up: the few lines left are the script's.
+    var cramped by remember { mutableStateOf(false) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    Row(modifier.fillMaxSize().imePadding().onSizeChanged { cramped = it.height > 0 && with(density) { it.height.toDp() } < CRAMPED }) {
+    Column(Modifier.weight(1f).fillMaxHeight()) {
+        picture?.takeIf { !it.beside }?.let { PictureStrip(it, playback, ::saveMoment) }
         if (!pane) Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-        if (!focusView) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (pane) 4.dp else 0.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        if (!focusView && !cramped) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (pane) 4.dp else 0.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             if (onBack != null) IconButton(onClick = onBack) { Icon(if (pane) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack, if (pane) stringResource(Res.string.writing_screen_close_writing) else stringResource(Res.string.writing_screen_back)) }
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
                 Text(Scripts.shownTitle(value.text).text(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -563,7 +584,7 @@ fun WritingScreen(
             }
         }
 
-        if (!showDocs && !focusView) {
+        if (!showDocs && !focusView && !cramped) {
             val storyTabs = StoryTab.entries.filter { it != StoryTab.ACTIVITY || history != null }
             TaskTabs(storyTabs.map { stringResource(it.label) }, storyTabs.indexOf(tab).coerceAtLeast(0), onSelect = { tab = storyTabs[it] }, edge = 8.dp)
         }
@@ -645,21 +666,26 @@ fun WritingScreen(
         } else if (tab == StoryTab.ACTIVITY) {
             ActivityPanel(storyCtx, Modifier.weight(1f))
         } else {
-            if (!focusView) LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(ELEMENTS) { (label, element) -> AssistChip(onClick = { convert(element) }, label = { Text(stringResource(label)) }) }
-                // A comment on the line being written (kept on its scene, quoting the line).
-                item { AssistChip(onClick = { commenting = true }, enabled = scenes.any { it.start <= value.selection.start && it.id != null }, label = { Text(stringResource(Res.string.writing_screen_comment)) }) }
-                item { AssistChip(onClick = { bookmarking = true }, enabled = scenes.any { it.start <= value.selection.start && it.id != null }, label = { Text(stringResource(Res.string.writing_screen_bookmark)) }) }
-                // Beside a video: save the moment playing as a reference for the script.
-                playback?.item?.let { playing ->
-                    item {
-                        AssistChip(onClick = { savingMoment = Triple(playing.id, playing.spokenTitle, playback.positionMs) }, label = { Text(stringResource(Res.string.writing_screen_save_moment)) })
+            val chips: @Composable () -> Unit = {
+                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(ELEMENTS) { (label, element) -> AssistChip(onClick = { convert(element) }, label = { Text(stringResource(label)) }) }
+                    // A comment on the line being written (kept on its scene, quoting the line).
+                    item { AssistChip(onClick = { commenting = true }, enabled = scenes.any { it.start <= value.selection.start && it.id != null }, label = { Text(stringResource(Res.string.writing_screen_comment)) }) }
+                    item { AssistChip(onClick = { bookmarking = true }, enabled = scenes.any { it.start <= value.selection.start && it.id != null }, label = { Text(stringResource(Res.string.writing_screen_bookmark)) }) }
+                    // Beside a video: save the moment playing as a reference for the script.
+                    playback?.item?.takeIf { picture == null }?.let { playing ->
+                        item {
+                            AssistChip(onClick = { saveMoment(playing) }, label = { Text(stringResource(Res.string.writing_screen_save_moment)) })
+                        }
                     }
+                    if (history != null) item { FilterChip(whoWrote, { whoWrote = !whoWrote }, label = { Text(stringResource(Res.string.writing_screen_who_wrote)) }) }
+                    // Someone leading a table read of this script: one tap to see it and join.
+                    readerState.offers.firstOrNull()?.let { o -> item { AssistChip(onClick = { tab = StoryTab.TABLE_READ }, label = { Text(stringResource(Res.string.writing_screen_reading_offer, o.name)) }) } }
                 }
-                if (history != null) item { FilterChip(whoWrote, { whoWrote = !whoWrote }, label = { Text(stringResource(Res.string.writing_screen_who_wrote)) }) }
-                // Someone leading a table read of this script: one tap to see it and join.
-                readerState.offers.firstOrNull()?.let { o -> item { AssistChip(onClick = { tab = StoryTab.TABLE_READ }, label = { Text(stringResource(Res.string.writing_screen_reading_offer, o.name)) }) } }
             }
+            // Upright beside a video they sit under the script, just above the keyboard.
+            val chipsBelow = picture != null && !picture.beside
+            if (!focusView && !chipsBelow) chips()
             if (whoWrote && !focusView) {
                 val names = people.associate { it.id to it.name }
                 Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -727,17 +753,19 @@ fun WritingScreen(
                             else -> false
                         }
                     }
-            val textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp, lineHeight = 22.sp, color = colors.onSurface)
             if (focusView) {
                 FocusEditor(
                     value, onValueChange = { change(it, typed = true) }, highlight, textStyle, colors.primary, editorKeys,
                     goal = goal.goal, progress = if (goal.goal > 0) (todayWritten.amount(goal.unit) / goal.goal).toFloat() else 0f,
                     onLeave = { focusView = false; runCatching { editorFocus.requestFocus() } },
                     modifier = Modifier.weight(1f),
+                    onLayout = ::measured,
                 )
             } else BasicTextField(
                 value = value,
                 onValueChange = { change(it, typed = true) },
+                readOnly = docId == null,
+                onTextLayout = ::measured,
                 visualTransformation = highlight,
                 textStyle = textStyle,
                 cursorBrush = SolidColor(colors.primary),
@@ -772,9 +800,17 @@ fun WritingScreen(
                     }
                 }
             }
+            if (!focusView && chipsBelow) chips()
         }
     }
+    picture?.takeIf { it.beside }?.let { spot ->
+        PictureColumn(spot, playback, scenes, value.selection.start, ::saveMoment) { scene -> showDocs = false; showScene(scene); runCatching { editorFocus.requestFocus() } }
+    }
+    }
 }
+
+/** Shorter than this, the header and tabs make way for the script. */
+private val CRAMPED = 300.dp
 
 /**
  * A script's actions in the documents list: move it to another account's server (it's then that
@@ -920,7 +956,7 @@ fun TransferDialog(state: dev.nitrate.mobile.platform.TransferState, onToggle: (
     )
 }
 
-/** Colours Fountain elements in place; the text is unchanged, so offsets map 1:1. */
+/** Colours Fountain elements and lays them out as a script page; only how it's shown, the text itself is unchanged. */
 private class FountainHighlight(
     private val heading: Color,
     private val character: Color,
@@ -933,20 +969,24 @@ private class FountainHighlight(
     /** Misspelt words (ranges of the text with its markers), underlined. */
     private val misspelled: List<IntRange> = emptyList(),
     private val misspeltColor: Color = muted,
+    /** How many characters fit across, for laying the script out as a page (core `ScriptPage`); 0 before it's measured. */
+    private val columns: Int = 0,
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         // Scene ids are hidden: the editor shows the script without them.
         val hidden = dev.nitrate.core.writing.story.Outline.Hidden(text.text)
         val shown = hidden.shown
         val elements = Fountain.classify(shown)
+        val page = ScriptPage(shown, elements, columns)
         val styled = buildAnnotatedString {
-            append(shown)
+            append(page.shown)
+            fun style(s: SpanStyle, from: Int, to: Int) = addStyle(s, page.toShown(from), page.endShown(to))
             writers?.takeIf { it.length == text.text.length }?.let { w ->
                 var at = 0
                 for (r in w.runs()) {
                     val a = hidden.toShown(at)
                     val b = hidden.toShown(at + r.length)
-                    if (a < b) addStyle(SpanStyle(background = Color(dev.nitrate.core.writing.story.StoryColors.writer(r.userId)).copy(alpha = 0.22f)), a, b)
+                    if (a < b) style(SpanStyle(background = Color(dev.nitrate.core.writing.story.StoryColors.writer(r.userId)).copy(alpha = 0.22f)), a, b)
                     at += r.length
                 }
             }
@@ -961,10 +1001,10 @@ private class FountainHighlight(
                     Element.SECTION, Element.TITLE_PAGE -> SpanStyle(color = muted, fontWeight = FontWeight.Bold)
                     else -> null
                 }
-                if (style != null && line.isNotEmpty()) addStyle(style, offset, offset + line.length)
+                if (style != null && line.isNotEmpty()) style(style, offset, offset + line.length)
                 if (elements.getOrNull(i) != Element.NOTE && elements.getOrNull(i) != Element.BONEYARD) {
                     for (e in Fountain.emphasis(line)) {
-                        addStyle(
+                        style(
                             SpanStyle(
                                 fontWeight = if (e.bold) FontWeight.Bold else null,
                                 fontStyle = if (e.italic) FontStyle.Italic else null,
@@ -980,18 +1020,18 @@ private class FountainHighlight(
                 if (r.last >= text.text.length) continue
                 val a = hidden.toShown(r.first)
                 val b = hidden.toShown(r.last + 1)
-                if (a < b) addStyle(SpanStyle(textDecoration = TextDecoration.Underline, background = misspeltColor.copy(alpha = 0.16f)), a, b)
+                if (a < b) style(SpanStyle(textDecoration = TextDecoration.Underline, background = misspeltColor.copy(alpha = 0.16f)), a, b)
             }
             // Others' cursors: the character they're at is marked (the one before, at the end of a line).
             for (original in cursors) {
                 val c = hidden.toShown(original)
                 val at = if (c < shown.length && shown[c] != '\n') c else c - 1
-                if (at in shown.indices) addStyle(SpanStyle(background = cursorColor), at, at + 1)
+                if (at in shown.indices) style(SpanStyle(background = cursorColor), at, at + 1)
             }
         }
         return TransformedText(styled, object : OffsetMapping {
-            override fun originalToTransformed(offset: Int) = hidden.toShown(offset)
-            override fun transformedToOriginal(offset: Int) = hidden.toOriginal(offset)
+            override fun originalToTransformed(offset: Int) = page.toShown(hidden.toShown(offset))
+            override fun transformedToOriginal(offset: Int) = hidden.toOriginal(page.toScript(offset))
         })
     }
 }

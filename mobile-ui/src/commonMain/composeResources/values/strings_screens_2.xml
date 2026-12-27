@@ -904,4 +904,11 @@
         <item quantity="one">%1$d passage changed in the file</item>
         <item quantity="other">%1$d passages changed in the file</item>
     </plurals>
+    <string name="writing_picture_play">Play</string>
+    <string name="writing_picture_pause">Pause</string>
+    <string name="writing_picture_next">Play next</string>
+    <string name="writing_picture_next_in">Next in %1$d s</string>
+    <string name="writing_picture_keep">Keep watching this</string>
+    <string name="writing_picture_time">%1$s of %2$s</string>
+    <string name="writing_picture_scene">%1$d · %2$s</string>
 </resources>

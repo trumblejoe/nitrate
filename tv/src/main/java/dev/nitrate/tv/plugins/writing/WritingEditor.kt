@@ -1,5 +1,12 @@
 package dev.nitrate.tv.plugins.writing
 
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.border
+import dev.nitrate.tv.plugins.core.PanelPicture
 import dev.nitrate.android.words.string
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
@@ -21,7 +28,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -51,6 +57,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -87,6 +94,7 @@ import dev.nitrate.core.plugins.PlaybackControls
 import dev.nitrate.core.writing.Element
 import dev.nitrate.core.writing.ExportFormat
 import dev.nitrate.core.writing.Fountain
+import dev.nitrate.core.writing.ScriptPage
 import dev.nitrate.core.writing.Scripts
 import dev.nitrate.core.writing.TransferServer
 import dev.nitrate.android.writing.lanAddress
@@ -158,6 +166,8 @@ fun WritingEditor(
     // Open the most recent document, after sending anything written offline and pulling in
     // anything newer from the server.
     LaunchedEffect(Unit) {
+        // Focus is the script's from the start, however long the server takes (nothing can be typed until it's open).
+        runCatching { editorFocus.requestFocus() }
         if (backup) {
             store.flushPending()
             store.restore().takeIf { it > 0 }?.let { status = context.getString(R.string.writing_editor_restored, it) }
@@ -166,7 +176,8 @@ fun WritingEditor(
         val text = store.read(id)
         docId = id
         savedText = text
-        value = TextFieldValue(text)
+        // Beside a video, on where the script ends: writing carries on at once.
+        value = TextFieldValue(text, if (playback != null) TextRange(text.length) else TextRange.Zero)
         loaded = true
         runCatching { editorFocus.requestFocus() }
     }
@@ -186,6 +197,11 @@ fun WritingEditor(
             }.isSuccess
     }
 
+    /** Focus to the script, once it's on screen (it may be coming back in place of a tool's page). */
+    fun focusScript() {
+        scope.launch { repeat(10) { androidx.compose.runtime.withFrameNanos { }; if (runCatching { editorFocus.requestFocus() }.getOrDefault(false)) return@launch } }
+    }
+
     fun open(id: String) {
         scope.launch {
             // What was just typed in the script being left is saved first.
@@ -195,7 +211,7 @@ fun WritingEditor(
             savedText = text
             value = TextFieldValue(text)
             mode = Mode.EDIT
-            runCatching { editorFocus.requestFocus() }
+            focusScript()
         }
     }
 
@@ -294,7 +310,7 @@ fun WritingEditor(
     val storyCtx = dev.nitrate.android.writing.StoryContext(
         text = value.text, scenes = scenes, story = story, selfId = shared?.userId, selfName = selfName ?: stringResource(R.string.writing_editor_me), people = people,
         changeStory = { scriptStory?.change(it) }, applyText = ::applyOp,
-        openInScript = { scene -> mode = Mode.EDIT; value = value.copy(selection = TextRange(scene.start)); runCatching { editorFocus.requestFocus() } },
+        openInScript = { scene -> mode = Mode.EDIT; value = value.copy(selection = TextRange(scene.start)); focusScript() },
         history = history,
         playReference = if (playback != null || (playFrom != null && findItem != null)) { r: dev.nitrate.core.writing.story.Reference ->
             // Beside the same title: go to the moment; else play it from there.
@@ -451,12 +467,64 @@ fun WritingEditor(
     val transferState by transfer.state.collectAsState()
 
     val colors = MaterialTheme.colorScheme
-    val highlight = remember(colors, others, writers, misspelled) {
-        FountainHighlight(colors.primary, colors.secondary, colors.onSurfaceVariant, others.map { it.cursor }, colors.primary.copy(alpha = 0.55f), writers, misspelled, colors.error)
+    val textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 17.sp, lineHeight = 24.sp, color = colors.onSurface)
+    // How many characters fit across the script, for laying it out as a page.
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val characterWidth = remember(measurer, textStyle) { measurer.measure("0".repeat(20), textStyle).size.width / 20f }
+    var columns by remember { mutableStateOf(0) }
+    fun measured(l: androidx.compose.ui.text.TextLayoutResult) { columns = (l.layoutInput.constraints.maxWidth / characterWidth).toInt() }
+    val highlight = remember(colors, others, writers, misspelled, columns) {
+        FountainHighlight(colors.primary, colors.secondary, colors.onSurfaceVariant, others.map { it.cursor }, colors.primary.copy(alpha = 0.55f), writers, misspelled, colors.error, columns)
     }
 
-    Column(modifier.background(colors.surface).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (!focusView) Column(Modifier.fillMaxWidth()) {
+    // Tools: everything there is to do with the script, behind one button.
+    var tools by remember { mutableStateOf(false) }
+    val toolsPlace = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
+    fun toScript() { mode = Mode.EDIT; focusScript() }
+    if (tools) toolsPlace[0]?.let { at ->
+        val groups = listOf(
+            stringResource(R.string.writing_editor_tools_script) to listOfNotNull(
+                ScriptTool(stringResource(R.string.writing_editor_find)) { finding = true; mode = Mode.EDIT },
+                ScriptTool(stringResource(R.string.writing_editor_jump)) { mode = Mode.JUMP },
+                ScriptTool(stringResource(R.string.writing_editor_bookmark)) { mode = Mode.BOOKMARK },
+                ScriptTool(stringResource(R.string.writing_editor_table_read)) { mode = Mode.TABLE_READ },
+                ScriptTool(stringResource(R.string.writing_editor_focus_view)) { finding = false; focusView = true; toScript() },
+                ScriptTool(stringResource(R.string.writing_editor_who_wrote), on = whoWrote) { whoWrote = !whoWrote }.takeIf { history != null },
+                ScriptTool(stringResource(R.string.writing_editor_keys)) { mode = Mode.HELP },
+            ),
+            stringResource(R.string.writing_editor_tools_story) to listOf(
+                ScriptTool(stringResource(R.string.writing_editor_scenes)) { mode = Mode.SCENES },
+                ScriptTool(stringResource(R.string.writing_editor_lists)) { mode = Mode.LISTS },
+                ScriptTool(stringResource(R.string.writing_editor_map)) { mode = Mode.MAP },
+                ScriptTool(stringResource(R.string.writing_editor_reports)) { mode = Mode.REPORTS },
+            ),
+            stringResource(R.string.writing_editor_tools_document) to listOfNotNull(
+                ScriptTool(stringResource(R.string.writing_editor_documents)) { mode = Mode.DOCUMENTS },
+                ScriptTool(stringResource(R.string.writing_editor_drafts)) { mode = Mode.DRAFTS },
+                ScriptTool(stringResource(R.string.writing_editor_activity)) { mode = Mode.ACTIVITY }.takeIf { history != null },
+                ScriptTool(stringResource(if (linkedId != null) R.string.writing_editor_sharing else R.string.writing_editor_share)) { mode = Mode.SHARE }.takeIf { sharedOn },
+            ),
+        )
+        // Run once the panel's window has gone, so what it opens can take focus.
+        ToolsPanel(at, groups, onDismiss = { tools = false }) { tool -> tools = false; scope.launch { delay(60); tool.run() } }
+    }
+
+    val beside = playback != null
+    val smallPicture = dev.nitrate.tv.plugins.core.LocalPanelPicture.current
+    Row(
+        modifier.background(colors.surface)
+            // Beside the video, Back steps back to the script before it closes writing.
+            .onKeyEvent { event ->
+                if (!beside || (event.key != Key.Back && event.key != Key.Escape) || (mode == Mode.EDIT && !focusView && !finding)) return@onKeyEvent false
+                if (event.type == KeyEventType.KeyUp) { focusView = false; finding = false; toScript() }
+                true
+            }
+            .padding(start = if (beside) 32.dp else 20.dp, top = if (beside) PanelPicture.TOP else 20.dp, end = if (beside) PanelPicture.END else 20.dp, bottom = if (beside) 24.dp else 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!focusView) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f)) {
                 Text(Scripts.shownTitle(value.text).text(), style = MaterialTheme.typography.titleLarge, maxLines = 1)
                 val sharedNote = when {
                     session == null -> ""
@@ -470,41 +538,16 @@ fun WritingEditor(
                     stringResource(R.string.writing_editor_counts, Fountain.wordCount(value.text), Fountain.estimatePages(value.text), goalNote + sharedNote, if (status.isNotEmpty()) stringResource(R.string.writing_editor_note_status, status) else ""),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.onSurfaceVariant,
-                )
-        }
-        // The editor's buttons, scrolled sideways as focus moves along them.
-        if (!focusView) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = { mode = if (mode == Mode.DOCUMENTS) Mode.EDIT else Mode.DOCUMENTS }) { Text(stringResource(R.string.writing_editor_documents)) }
-            // The script's story: one press each, and again (or Back) for the script.
-            listOf(
-                Mode.SCENES to stringResource(R.string.writing_editor_scenes), Mode.LISTS to stringResource(R.string.writing_editor_lists), Mode.MAP to stringResource(R.string.writing_editor_map),
-                Mode.DRAFTS to stringResource(R.string.writing_editor_drafts), Mode.REPORTS to stringResource(R.string.writing_editor_reports),
-            ).forEach { (m, label) ->
-                OutlinedButton(onClick = { mode = if (mode == m) Mode.EDIT else m }) { Text(if (mode == m) stringResource(R.string.writing_editor_script) else label) }
-            }
-            if (history != null) {
-                OutlinedButton(onClick = { mode = if (mode == Mode.ACTIVITY) Mode.EDIT else Mode.ACTIVITY }) { Text(if (mode == Mode.ACTIVITY) stringResource(R.string.writing_editor_script) else stringResource(R.string.writing_editor_activity)) }
-                OutlinedButton(onClick = { whoWrote = !whoWrote }) { Text(if (whoWrote) stringResource(R.string.writing_editor_who_wrote_on) else stringResource(R.string.writing_editor_who_wrote)) }
-            }
-            if (sharedOn) OutlinedButton(onClick = { mode = if (mode == Mode.SHARE) Mode.EDIT else Mode.SHARE }) { Text(if (linkedId != null) stringResource(R.string.writing_editor_sharing) else stringResource(R.string.writing_editor_share)) }
-            OutlinedButton(onClick = { mode = Mode.EDIT; finding = !finding }) { Text(stringResource(R.string.writing_editor_find)) }
-            OutlinedButton(onClick = { mode = if (mode == Mode.JUMP) Mode.EDIT else Mode.JUMP }) { Text(stringResource(R.string.writing_editor_jump)) }
-            OutlinedButton(onClick = { mode = if (mode == Mode.BOOKMARK) Mode.EDIT else Mode.BOOKMARK }) { Text(stringResource(R.string.writing_editor_bookmark)) }
-            OutlinedButton(onClick = { mode = Mode.EDIT; finding = false; focusView = true; runCatching { editorFocus.requestFocus() } }) { Text(stringResource(R.string.writing_editor_focus_view)) }
-            // Beside a video: save the moment playing as a reference for the script.
-            playback?.item?.let { playing ->
-                OutlinedButton(onClick = { moment = Triple(playing.id, playing.spokenTitle, playback.positionMs); mode = Mode.MOMENT }) { Text(stringResource(R.string.writing_editor_save_moment)) }
-            }
-            OutlinedButton(onClick = { mode = if (mode == Mode.TABLE_READ) Mode.EDIT else Mode.TABLE_READ }) {
-                Text(
-                    when {
-                        mode == Mode.TABLE_READ -> stringResource(R.string.writing_editor_script)
-                        readerState.offers.isNotEmpty() -> stringResource(R.string.writing_editor_table_read_offer, readerState.offers.first().name)
-                        else -> stringResource(R.string.writing_editor_table_read)
-                    },
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
-            OutlinedButton(onClick = { mode = if (mode == Mode.HELP) Mode.EDIT else Mode.HELP }) { Text(stringResource(R.string.writing_editor_keys)) }
+            // Someone leading a table read of this script: one press to see it and join.
+            readerState.offers.firstOrNull()?.takeIf { mode != Mode.TABLE_READ }?.let { o ->
+                OutlinedButton(onClick = { mode = Mode.TABLE_READ }) { Text(stringResource(R.string.writing_editor_table_read_offer, o.name), maxLines = 1) }
+            }
+            if (mode != Mode.EDIT) OutlinedButton(onClick = ::toScript) { Text(stringResource(R.string.writing_editor_to_script)) }
+            OutlinedButton(onClick = { tools = true }, modifier = (smallPicture?.let { p -> Modifier.focusRequester(p.beside).focusProperties { right = p.picture } } ?: Modifier).onGloballyPositioned { toolsPlace[0] = it.boundsInRoot() }) { Text(stringResource(R.string.writing_editor_tools)) }
         }
 
         when (mode) {
@@ -519,7 +562,8 @@ fun WritingEditor(
                   onReplace = { t, caret -> change(TextFieldValue(t, TextRange(caret))) },
                   onClose = { finding = false; runCatching { editorFocus.requestFocus() } },
               )
-              val editorKeys = Modifier
+              var scriptFocused by remember { mutableStateOf(false) }
+              val editorKeys = (smallPicture?.let { Modifier.focusRequester(it.main) } ?: Modifier)
                     .focusRequester(editorFocus)
                     .onPreviewKeyEvent { event ->
                         // While finding: F3 (Shift+F3 back) goes on, Enter on a found match goes to the next.
@@ -565,23 +609,27 @@ fun WritingEditor(
                             else -> false
                         }
                     }
-              val textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 17.sp, lineHeight = 24.sp, color = colors.onSurface)
               if (focusView) FocusEditorTv(
                   value, { change(it, typed = true) }, highlight, textStyle, colors.primary, editorKeys,
                   progress = if (goal > 0) (todayWritten.amount(goalUnit) / goal).toFloat() else null,
                   onLeave = { focusView = false; runCatching { editorFocus.requestFocus() } },
                   modifier = Modifier.weight(1f),
+                  onLayout = ::measured,
               ) else BasicTextField(
                 value = value,
                 onValueChange = { change(it, typed = true) },
+                readOnly = !loaded,
+                onTextLayout = ::measured,
                 visualTransformation = highlight,
                 textStyle = textStyle,
                 cursorBrush = SolidColor(colors.primary),
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .onFocusChanged { scriptFocused = it.hasFocus }
                     .background(colors.background.copy(alpha = 0.6f), MaterialTheme.shapes.medium)
-                    .padding(16.dp)
+                    .border(2.dp, if (scriptFocused) colors.primary else Color.Transparent, MaterialTheme.shapes.medium)
+                    .padding(horizontal = 24.dp, vertical = 18.dp)
                     .then(editorKeys),
               )
               // A misspelt word at the cursor: its corrections, or adding it to the writer's words.
@@ -702,6 +750,12 @@ fun WritingEditor(
                 modifier = Modifier.weight(1f),
             )
         }
+    }
+        if (beside && playback != null) BesidePicture(
+            playback, scenes, cursor = value.selection.start,
+            onSaveMoment = { playing -> moment = Triple(playing.id, playing.spokenTitle, playback.positionMs); focusView = false; mode = Mode.MOMENT },
+            onScene = { storyCtx.openInScript(it) },
+        )
     }
 }
 
@@ -882,7 +936,7 @@ private fun Help(withVideo: Boolean, typingHelp: Boolean, modifier: Modifier) {
     }
 }
 
-/** Colours Fountain elements in place; the text itself is unchanged, so offsets map 1:1. */
+/** Colours Fountain elements and lays them out as a script page; only how it's shown, the text itself is unchanged. */
 private class FountainHighlight(
     private val heading: Color,
     private val character: Color,
@@ -895,20 +949,24 @@ private class FountainHighlight(
     /** Misspelt words (ranges of the text with its markers), underlined. */
     private val misspelled: List<IntRange> = emptyList(),
     private val misspeltColor: Color = muted,
+    /** How many characters fit across, for laying the script out as a page (core `ScriptPage`); 0 before it's measured. */
+    private val columns: Int = 0,
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         // Scene ids are hidden: the editor shows the script without them.
         val hidden = dev.nitrate.core.writing.story.Outline.Hidden(text.text)
         val shown = hidden.shown
         val elements = Fountain.classify(shown)
+        val page = ScriptPage(shown, elements, columns)
         val styled = buildAnnotatedString {
-            append(shown)
+            append(page.shown)
+            fun style(s: SpanStyle, from: Int, to: Int) = addStyle(s, page.toShown(from), page.endShown(to))
             writers?.takeIf { it.length == text.text.length }?.let { w ->
                 var at = 0
                 for (r in w.runs()) {
                     val a = hidden.toShown(at)
                     val b = hidden.toShown(at + r.length)
-                    if (a < b) addStyle(SpanStyle(background = Color(dev.nitrate.core.writing.story.StoryColors.writer(r.userId)).copy(alpha = 0.25f)), a, b)
+                    if (a < b) style(SpanStyle(background = Color(dev.nitrate.core.writing.story.StoryColors.writer(r.userId)).copy(alpha = 0.25f)), a, b)
                     at += r.length
                 }
             }
@@ -923,10 +981,10 @@ private class FountainHighlight(
                     Element.SECTION, Element.TITLE_PAGE -> SpanStyle(color = muted, fontWeight = FontWeight.Bold)
                     else -> null
                 }
-                if (style != null && line.isNotEmpty()) addStyle(style, offset, offset + line.length)
+                if (style != null && line.isNotEmpty()) style(style, offset, offset + line.length)
                 if (elements.getOrNull(i) != Element.NOTE && elements.getOrNull(i) != Element.BONEYARD) {
                     for (e in Fountain.emphasis(line)) {
-                        addStyle(
+                        style(
                             SpanStyle(
                                 fontWeight = if (e.bold) FontWeight.Bold else null,
                                 fontStyle = if (e.italic) FontStyle.Italic else null,
@@ -942,18 +1000,18 @@ private class FountainHighlight(
                 if (r.last >= text.text.length) continue
                 val a = hidden.toShown(r.first)
                 val b = hidden.toShown(r.last + 1)
-                if (a < b) addStyle(SpanStyle(textDecoration = TextDecoration.Underline, background = misspeltColor.copy(alpha = 0.16f)), a, b)
+                if (a < b) style(SpanStyle(textDecoration = TextDecoration.Underline, background = misspeltColor.copy(alpha = 0.16f)), a, b)
             }
             // Others' cursors: the character they're at is marked (the one before, at the end of a line).
             for (original in cursors) {
                 val c = hidden.toShown(original)
                 val at = if (c < shown.length && shown[c] != '\n') c else c - 1
-                if (at in shown.indices) addStyle(SpanStyle(background = cursorColor), at, at + 1)
+                if (at in shown.indices) style(SpanStyle(background = cursorColor), at, at + 1)
             }
         }
         return TransformedText(styled, object : OffsetMapping {
-            override fun originalToTransformed(offset: Int) = hidden.toShown(offset)
-            override fun transformedToOriginal(offset: Int) = hidden.toOriginal(offset)
+            override fun originalToTransformed(offset: Int) = page.toShown(hidden.toShown(offset))
+            override fun transformedToOriginal(offset: Int) = hidden.toOriginal(page.toScript(offset))
         })
     }
 }
@@ -993,6 +1051,7 @@ private fun FocusEditorTv(
     progress: Float?,
     onLeave: () -> Unit,
     modifier: Modifier = Modifier,
+    onLayout: (androidx.compose.ui.text.TextLayoutResult) -> Unit = {},
 ) {
     val scroll = rememberScrollState()
     var layout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
@@ -1012,7 +1071,7 @@ private fun FocusEditorTv(
                 visualTransformation = transformation,
                 textStyle = textStyle,
                 cursorBrush = SolidColor(cursor),
-                onTextLayout = { layout = it },
+                onTextLayout = { layout = it; onLayout(it) },
                 modifier = Modifier.widthIn(max = 900.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = half).then(keys),
             )
         }

@@ -591,6 +591,7 @@ class DesktopPlayerSession(
         override fun seekBy(deltaMs: Long) = this@DesktopPlayerSession.seekBy(deltaMs)
         override val item get() = _item.value
         override val positionMs get() = _positionMs.value
+        override fun seekTo(ms: Long) = this@DesktopPlayerSession.seekTo(ms)
     }
 
     /** This playback as a report (Info's Send log and Copy, and the kept log): what was played and how, with mpv's readings. */

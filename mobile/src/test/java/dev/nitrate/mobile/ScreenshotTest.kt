@@ -1,5 +1,6 @@
 package dev.nitrate.mobile
 
+import androidx.compose.ui.test.assertIsFocused
 import dev.nitrate.core.words.Words
 
 import dev.nitrate.android.words.text
@@ -73,6 +74,7 @@ import dev.nitrate.mobile.ui.SettingsScreen
 import dev.nitrate.mobile.ui.SettingsPageScreen
 import dev.nitrate.mobile.ui.SettingsPage
 import dev.nitrate.mobile.ui.PlayerLayout
+import dev.nitrate.mobile.ui.SmallPictureOverlay
 import dev.nitrate.mobile.ui.WritingScreen
 import dev.nitrate.mobile.ui.TransferDialog
 import dev.nitrate.mobile.ui.GestureFeedback
@@ -236,7 +238,7 @@ class ScreenshotTest {
     /** The player's split with [pane] beside the picture (sideways) or under it (upright); the picture is a dark stand-in. */
     @Composable
     private fun PlayerSplit(pane: @Composable () -> Unit) {
-        dev.nitrate.mobile.ui.PlayerLayout(true, dev.nitrate.core.playback.WritingSplit.AUTO, 16f / 9f, Modifier, pane) {
+        dev.nitrate.mobile.ui.PlayerLayout(true, dev.nitrate.core.playback.WritingSplit.AUTO, 16f / 9f, Modifier, { pane() }) {
             Box(Modifier.fillMaxSize().background(Color(0xFF1B2433)))
         }
     }
@@ -4129,23 +4131,53 @@ class ScreenshotTest {
         compose.onAllNodesWithText("Undo").assertCountEquals(2)
     }) { ServerAdminScreen(it) }
 
-    /** Writing beside the video: side by side when wide, stacked when upright. */
+    private val lowWater = "Title: Low Water\n\nEXT. HARBOUR WALL - DAY\n\nNothing moves.\n\nINT. NET LOFT - NIGHT\n\nRain on the tin roof. MARA works a knot loose with her teeth.\n\nOWEN\nYou said you were done with boats.\n\nMARA\n(not looking up)\nI said I was done with yours, and I meant every word of it.\n\nOwen picks up the oar and"
+
+    private fun writingBeside(name: String, split: dev.nitrate.core.playback.WritingSplit = dev.nitrate.core.playback.WritingSplit.AUTO, aspect: Float = 16f / 9f, next: Boolean = false) = shoot(name, wholeScreen = true, setup = { c ->
+        c.writing.account = c.server.currentAccountKey
+        c.writing.docs.value.forEach { c.writing.delete(it.id, backup = false) }
+        c.writing.create(lowWater)
+    }, act = {
+        settle(1_500)
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsFocused()
+    }) { WritingBesideStill(it, split, aspect, next) }
+
+    /** Writing with a video playing: the script has focus and the screen, the picture small in the corner (sideways) or in a strip (upright). */
     @Test
     @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")
-    fun writingBesideVideo() = shoot("phone-player-writing-wide") { WritingBesideStill(it) }
+    fun writingBesideVideo() = writingBeside("phone-player-writing-wide")
 
     @Test
-    fun writingBesideVideoUpright() = shoot("phone-player-writing-upright") { WritingBesideStill(it) }
+    fun writingBesideVideoUpright() = writingBeside("phone-player-writing-upright")
+
+    /** The next episode counting down over the small picture, with the way to stop it. */
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-night-mdpi")
+    fun writingBesideVideoTablet() = writingBeside("tablet-player-writing", next = true)
 
     /** A tablet with the split set to video on top, for a wide film. */
     @Test
     @Config(qualifiers = "w1280dp-h800dp-land-night-mdpi")
-    fun writingStackedTablet() = shoot("tablet-player-writing-stacked") { WritingBesideStill(it, dev.nitrate.core.playback.WritingSplit.STACKED, 2.39f) }
+    fun writingStackedTablet() = writingBeside("tablet-player-writing-stacked", dev.nitrate.core.playback.WritingSplit.STACKED, 2.39f)
 
     @Composable
-    private fun WritingBesideStill(actions: AppActions, split: dev.nitrate.core.playback.WritingSplit = dev.nitrate.core.playback.WritingSplit.AUTO, aspect: Float? = 16f / 9f) {
-        PlayerLayout(writing = true, split = split, videoAspect = aspect, modifier = Modifier, pane = { WritingScreen(actions, onBack = {}, pane = true) }) {
+    private fun WritingBesideStill(actions: AppActions, split: dev.nitrate.core.playback.WritingSplit, aspect: Float, next: Boolean) {
+        val playing = MediaItem("s1e2", "Night boats", ItemKind.EPISODE, seriesName = "Salt Harbour", seasonNumber = 2, indexNumber = 4, runtimeMs = 2_950_000)
+        val controls = androidx.compose.runtime.remember {
+            object : dev.nitrate.core.plugins.PlaybackControls {
+                override val isPlaying = true
+                override fun togglePlay() = Unit
+                override fun seekBy(deltaMs: Long) = Unit
+                override val item = playing
+                override val positionMs = 1_122_000L
+            }
+        }
+        val small = split == dev.nitrate.core.playback.WritingSplit.AUTO
+        PlayerLayout(writing = true, split = split, videoAspect = aspect, modifier = Modifier, small = small, pane = { WritingScreen(actions, onBack = {}, pane = true, playback = controls, picture = it) }) {
             AsyncImage(actions.server.backdropUrl(MediaItem("m3", "", ItemKind.MOVIE)), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (small) {
+                SmallPictureOverlay(controls, next = playing.copy(id = "s1e3").takeIf { next }, nextSeconds = 12, onPlayNext = {}, onHideNext = {}, onCountdownEnd = {}, skip = null, onSkip = {})
+            }
         }
     }
 

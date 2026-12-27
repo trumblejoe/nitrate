@@ -33,7 +33,7 @@ import dev.nitrate.tv.R
  * OK acts; it goes away by itself after a while (or with Back).
  */
 @Composable
-fun CreditSceneBanner(action: CreditSkipper.Action, onAct: (CreditSkipper.Action) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, takeFocus: Boolean = true) {
+fun CreditSceneBanner(action: CreditSkipper.Action, onAct: (CreditSkipper.Action) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, takeFocus: Boolean = true, /** Over the small picture: only its button. */ small: Boolean = false) {
     val button = when (action) {
         is CreditSkipper.Action.Skip -> stringResource(R.string.credit_scene_banner_watch_credits)
         is CreditSkipper.Action.Offer -> stringResource(R.string.credit_scene_banner_skip_to_it)
@@ -43,6 +43,10 @@ fun CreditSceneBanner(action: CreditSkipper.Action, onAct: (CreditSkipper.Action
     LaunchedEffect(action) {
         delay(if (button == null) 6_000 else 10_000)
         onDone()
+    }
+    if (small) {
+        if (button != null) Button(onClick = { onAct(action); onDone() }) { Text(button) }
+        return
     }
     Row(
         modifier.clip(androidx.tv.material3.MaterialTheme.shapes.large).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f)).padding(start = 24.dp, end = if (button != null) 10.dp else 24.dp, top = 10.dp, bottom = 10.dp),

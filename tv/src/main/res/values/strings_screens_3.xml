@@ -668,9 +668,7 @@
     <string name="writing_editor_scenes">Scenes</string>
     <string name="writing_editor_lists">Lists</string>
     <string name="writing_editor_map">Map</string>
-    <string name="writing_editor_script">Script</string>
     <string name="writing_editor_activity">Activity</string>
-    <string name="writing_editor_who_wrote_on">Who wrote: on</string>
     <string name="writing_editor_who_wrote">Who wrote</string>
     <string name="writing_editor_sharing">Sharing</string>
     <string name="writing_editor_share">Share</string>
@@ -1028,4 +1026,14 @@
         <item quantity="one">%1$d passage changed in the file</item>
         <item quantity="other">%1$d passages changed in the file</item>
     </plurals>
+    <string name="writing_editor_tools">Tools</string>
+    <string name="writing_editor_tools_script">Script</string>
+    <string name="writing_editor_tools_story">Story</string>
+    <string name="writing_editor_tools_document">Document</string>
+    <string name="writing_editor_to_script">Back to script</string>
+    <string name="writing_editor_scene_line">%1$d · %2$s</string>
+    <string name="player_panel_back">Back %1$d seconds</string>
+    <string name="player_panel_forward">Forward %1$d seconds</string>
+    <string name="player_panel_back_short">−%1$d</string>
+    <string name="player_panel_forward_short">+%1$d</string>
 </resources>
