@@ -8,7 +8,7 @@ import dev.nitrate.core.words.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** A Group Watch Session as the phone's remote shows it while the TV hosts it. */
+/** A Live Group Session as the phone's remote shows it while the TV hosts it. */
 class SessionStatusTest {
     private val group = WatchGroup("g1", "show", "The Bear", listOf(UserRef("u2", "Suzy"), UserRef("u3", "Kim")), 0)
 

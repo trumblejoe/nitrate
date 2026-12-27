@@ -150,7 +150,7 @@
     <string name="settings_pages_notify_invites_detail">From older Nitrate versions</string>
     <string name="settings_pages_notify_group_requests">Watch group requests</string>
     <string name="settings_pages_notify_group_requests_detail">Invites and schedule changes</string>
-    <string name="settings_pages_notify_session_reminders">Group Watch Session reminders</string>
+    <string name="settings_pages_notify_session_reminders">Live Group Session reminders</string>
     <string name="settings_pages_notify_session_reminders_detail">15 minutes before</string>
     <string name="settings_pages_remote_searching">Searching for devices…</string>
     <string name="settings_pages_remote_none">No devices to control</string>
@@ -558,15 +558,15 @@
     <string name="household_devices_group_converted">Converted here (%1$d)</string>
     <string name="household_devices_forget">Forget this device</string>
 
-    <!-- Group Watch Session prompts (WatchTogether.kt) -->
-    <string name="watch_together_session">Group Watch Session</string>
+    <!-- Live Group Session prompts (WatchTogether.kt) -->
+    <string name="watch_together_session">Live Group Session</string>
     <string name="watch_together_starting_in">Starting together in</string>
     <string name="watch_together_start_now">Start now</string>
     <string name="watch_together_ok">OK</string>
     <string name="watch_together_not_now">Not now</string>
     <string name="watch_together_invite_title">Watch with them?</string>
     <string name="watch_together_join">Join</string>
-    <string name="watch_together_start_failed">Could not start the Group Watch Session</string>
+    <string name="watch_together_start_failed">Could not start the Live Group Session</string>
     <string name="watch_together_start_it_now">Start it now</string>
 
     <!-- Page sections (Sections.kt) -->
@@ -703,7 +703,7 @@
     <string name="media_info_reading">Reading…</string>
 
     <!-- Watch group schedules (WatchParty.kt) -->
-    <string name="watch_party_title">Group Watch Session</string>
+    <string name="watch_party_title">Live Group Session</string>
     <string name="watch_party_none">None</string>
     <string name="watch_party_decides">Most of the group decides · expires after 7 days</string>
     <string name="watch_party_yes">Yes</string>

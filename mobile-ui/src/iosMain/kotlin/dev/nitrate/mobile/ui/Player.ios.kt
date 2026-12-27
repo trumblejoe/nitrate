@@ -213,15 +213,15 @@ actual fun PlayerScreen(
         }
     }
 
-    // Live chat, while this device is in a Group Watch Session (or, kept for older apps, a SyncPlay group) with chat (Companion plugin).
+    // Live chat, while this device is in a Live Group Session (or, kept for older apps, a SyncPlay group) with chat (Companion plugin).
     val syncGroup = container.syncPlay.group.collectAsState().value
     val groupSession = container.groupSessions.current.collectAsState().value
     val chatGroup = container.chat.groupId.collectAsState().value?.takeIf { !local && ((groupSession != null && it == groupSession.id) || (syncGroup != null && it == syncGroup.id)) }
-    // Group chat: the watch group's notes along this title pop up as they're reached (live in a Group Watch Session too).
+    // Group chat: the watch group's notes along this title pop up as they're reached (live in a Live Group Session too).
     val groupChat = rememberGroupChat(actions, item?.id, enabled = !local && clipEndMs == null) { session.currentMs() }
     val chatAvailable = groupChatAvailable(groupChat, chatGroup != null)
     val playerPrefs by container.playbackSettings.settings.collectAsState(null)
-    // Who this is watched with: the group button, for titles shared with a watch group and Group Watch Sessions.
+    // Who this is watched with: the group button, for titles shared with a watch group and Live Group Sessions.
     val company = rememberWatchCompany(
         actions, item, enabled = !local && clipEndMs == null && testPlay == null, groupChat,
         positionMs = { session.currentMs() }, durationMs = { session.durationMs.value },
@@ -234,7 +234,7 @@ actual fun PlayerScreen(
     LaunchedEffect(item?.id, chatAvailable) { if (chatAvailable && ChatKeptOpen.take()) chatOpen = true }
     // The chat beside the picture (sideways) or under it (upright).
     val chatPane = chatOpen && !easy && groupChat != null && chatAvailable
-    // A Group Watch Session on this part: the countdown, reports, and the others' pauses and jumps offered.
+    // A Live Group Session on this part: the countdown, reports, and the others' pauses and jumps offered.
     val sessionPlayback = rememberSessionPlayback(
         container, item?.id, enabled = !local && clipEndMs == null && testPlay == null,
         position = { session.currentMs() }, paused = { session.isPaused },
@@ -304,7 +304,7 @@ actual fun PlayerScreen(
                 color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
-            // The one group button: who it counts for, the chat and Group Watch Sessions (easy mode: who it counts for, said).
+            // The one group button: who it counts for, the chat and Live Group Sessions (easy mode: who it counts for, said).
             GroupButton(withChip, easy, onOpen = { pressed(); withOpen = true }, modifier = Modifier.padding(horizontal = 4.dp))
             if (groupChat != null && chatAvailable && !easy) ChatButton(groupChat, onOpen = { pressed(); chatOpen = true })
             if (canWrite && !easy && !writing && !chatPane) IconButton(onClick = { pressed(); writing = true }) {

@@ -47,11 +47,11 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-/** How often the remote looks at the Group Watch Session again. */
+/** How often the remote looks at the Live Group Session again. */
 private const val SESSION_LOOK_MS = 3_000L
 
 /**
- * The remote's Group Watch Session card, for a TV running Nitrate (with the Companion's sessions and
+ * The remote's Live Group Session card, for a TV running Nitrate (with the Companion's sessions and
  * a watch group): start one hosted on the TV before anything plays (who, then what, chosen on
  * this phone), and while it gathers or plays, who's in and who it waits for, Start now and End
  * for everyone (its starter: this account, whichever device).

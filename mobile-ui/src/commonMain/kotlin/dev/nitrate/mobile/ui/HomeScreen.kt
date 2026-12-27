@@ -410,9 +410,10 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     // Every row style shows titles spoiler-safe (named "Episode 5", blurred, no description).
     // Several watch groups: their names stand above the row, which has one group's cards at a time.
     val groupTabs = togetherTabs(listOf(row))
-    val groupChoice = LocalTogetherCards.current?.choice
+    val groupCards = LocalTogetherCards.current
+    val groupChoice = groupCards?.choice
     val groupShown = dev.nitrate.core.partners.TogetherTabs.shown(groupTabs, groupChoice?.id)
-    val groupNames: (@Composable () -> Unit)? = groupShown?.let { g -> { GroupNames(groupTabs, g, onChoose = { groupChoice?.choose(it.id) }) } }
+    val groupNames: (@Composable () -> Unit)? = groupShown?.takeIf { groupCards != null }?.let { g -> { GroupNames(groupTabs, g, onChoose = { groupChoice?.choose(it.id) }, onOpen = { groupCards?.openGroup?.invoke(it) }, onHold = { groupCards?.holdGroup?.invoke(it) }) } }
     @Suppress("NAME_SHADOWING") val row = spoilerSafeRows(listOf(row)).first()
     // What's watched together sits in Continue Watching: invites answer a tap themselves, a long press
     // on a shared title offers its choices, and those cards say whose turn it is. Others are as anywhere.
@@ -420,7 +421,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     // Watch groups switched off on this device: its row isn't shown (its cards would open nothing that works).
     if (row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS && cards == null) return
     // A card used keeps its group the one shown.
-    val actions = if (cards != null) rowActions.withCards(if (groupShown == null) cards else TogetherCards({ cards.choice.choose(groupShown.id); cards.select(it) }, cards.hold, cards.shares, cards.choice)) else rowActions
+    val actions = if (cards != null) rowActions.withCards(if (groupShown == null) cards else cards.selecting { cards.choice.choose(groupShown.id); cards.select(it) }) else rowActions
     val partnersInfo by rowActions.container.partners.collectAsState()
     val standings by rowActions.container.groupStandings.collectAsState()
     // A group's card in another row (half-watched with the group, Watching together hidden) says so too.

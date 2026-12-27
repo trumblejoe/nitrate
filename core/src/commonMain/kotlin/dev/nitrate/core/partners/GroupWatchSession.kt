@@ -6,7 +6,7 @@ import dev.nitrate.core.words.words
 import kotlin.math.abs
 
 /**
- * One person in a Group Watch Session, as the server last heard ([positionMs] already moved on to
+ * One person in a Live Group Session, as the server last heard ([positionMs] already moved on to
  * [GroupWatchSession.serverTimeMs] while playing).
  */
 data class SessionMember(
@@ -22,7 +22,7 @@ data class SessionMember(
 )
 
 /**
- * A Group Watch Session (Companion feature `sessions`): a watch group watching one part ([itemId])
+ * A Live Group Session (Companion feature `sessions`): a watch group watching one part ([itemId])
  * at the same moment, each on their own player. Times are the server's clock ([serverTimeMs] is
  * its clock as it answered; [SessionClock] turns them into this device's).
  */
@@ -119,7 +119,7 @@ data class SessionChoosing(val untilMs: Long, val options: List<SessionOption>)
 data class SessionJoin(val session: GroupWatchSession, val startMs: Long, val together: Boolean)
 
 /**
- * What the Companion told this app about a Group Watch Session (a "Nitrate.Party" message of kind
+ * What the Companion told this app about a Live Group Session (a "Nitrate.Party" message of kind
  * `session`): [event] ([STARTED], [COUNTDOWN], [JOINED], [LEFT], [PAUSE], [PLAY], [SEEK], [ENDED]),
  * by whom ([byName], [byMe]), where ([positionMs]) and the session as the user sees it.
  */
@@ -181,7 +181,7 @@ class SessionClock(offsetMs: Long = 0) {
 }
 
 /**
- * Something about the others in a Group Watch Session the player shows over the video, with the
+ * Something about the others in a Live Group Session the player shows over the video, with the
  * one thing it offers ([action], null: only words). Never acted on by itself: pausing or jumping
  * because someone else did is the user's choice.
  */
@@ -232,14 +232,14 @@ sealed interface SessionNotice {
         override val showMs: Long get() = 5_000
     }
 
-    /** "Tommy ended the Group Watch Session": the player carries on alone. */
+    /** "Tommy ended the Live Group Session": the player carries on alone. */
     data class Ended(val by: String?) : SessionNotice {
         override val text get() = by?.let { words("partners_notice_ended_by", it) } ?: words("partners_notice_ended")
         override val action: Words? get() = null
     }
 }
 
-/** The pure rules of keeping a Group Watch Session's players together. */
+/** The pure rules of keeping a Live Group Session's players together. */
 object SessionSync {
     /** Each player reports where it is this often (and at once on a pause, a play after one, or a jump). */
     const val REPORT_MS = 10_000L
@@ -380,7 +380,7 @@ object SessionWords {
 }
 
 /**
- * "Tommy started a Group Watch Session · S1:E4 of The Bear": the join prompt (both apps; outside the
+ * "Tommy started a Live Group Session · S1:E4 of The Bear": the join prompt (both apps; outside the
  * player a dialog/sheet, in another player a note that never takes focus). Late: "Join at 12:30"
  * and "Start from the beginning".
  */
@@ -428,7 +428,7 @@ data class SessionPrompt(val sessionId: String, val title: Words, val text: Word
 }
 
 /**
- * A Group Watch Session as the phone's remote shows it (the TV hosting it): what it plays and
+ * A Live Group Session as the phone's remote shows it (the TV hosting it): what it plays and
  * where it stands, "Waiting for Suzy · Kim is in · starts by itself in 12 min", and what its
  * starter may do from there.
  */
@@ -466,7 +466,7 @@ object SessionStatus {
 
 /**
  * "Ask to watch together" (Companion feature [FEATURE]): a member asks their group to start a
- * Group Watch Session of one part, now or a postpone step later; the first to take it hosts it
+ * Live Group Session of one part, now or a postpone step later; the first to take it hosts it
  * (their app starts the session and plays it), and the asker joins as usual.
  */
 data class WatchAsk(

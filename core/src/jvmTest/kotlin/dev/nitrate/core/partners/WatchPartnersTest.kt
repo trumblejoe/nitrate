@@ -151,15 +151,39 @@ class WatchPartnersTest {
         val labels = TogetherRow.choices(eps[2], info, mapOf("bear" to k), episodes, canWatchNow = true, ownSpoilers = emptySet()).map { it.label }
         assertEquals(
             listOf(
-                "Mark S1:E3 watched · Group · Kim", "Start a Group Watch Session with Kim", "Watching in the same room", "Invite someone to watch with Kim",
-                "Add a title to the group", "Open the show", "Watch something with someone", "Leave the group with Kim",
+                "Start a Live Group Session with Kim", "Watching in the same room", "Mark watched for the group", "Open the show",
             ),
             labels?.english(),
         )
+        // The server takes asks: starting and asking are one choice, in a panel under its headings; the whole group's choices are its page's.
+        val named = PartnersInfo(listOf(group.copy(name = "Bows & Blasters", schedule = GroupSchedule(together = true))), emptyList(), emptyList())
+        val all = TogetherRow.choices(eps[2].copy(watchGroupId = "g2"), named, mapOf("bear" to k), episodes, canWatchNow = true, ownSpoilers = emptySet(), canAsk = true, groupPages = true)
+        assertEquals(
+            listOf(
+                "Watch S1:E3" to listOf("Watch live together…", "Watching in the same room"),
+                "This episode" to listOf("Mark watched for the group"),
+                "More" to listOf("Open the group page", "Open the show", "Spoilers: Group's progress"),
+            ),
+            TogetherRow.sections(all).map { s -> s.heading?.english() to s.choices.map { it.label.english() } },
+        )
+        val live = all.filterIsInstance<TogetherChoice.WatchLive>().single()
+        assertEquals(listOf("Asks Kim to join you.", "Ask Kim to start it"), listOf(live.startAbout.english(), live.askLabel.english()))
+        val by = all.filterIsInstance<TogetherChoice.SpoilersBy>().single()
+        assertEquals(listOf(false, true), by.options.map { it.on })
+        assertFalse(by.own)
+        assertEquals("Bows & Blasters", TogetherRow.panelLines(eps[2].copy(watchGroupId = "g2"), named, mapOf("bear" to k)).first().english().substringBefore(" · "))
+        // A group's name held: the whole group's own; Easy mode changes neither its titles nor who is in it.
+        assertEquals(
+            listOf("Open the group page", "Schedule", "Add a title to the group", "Invite someone to watch with Kim", "Leave the group with Kim"),
+            TogetherRow.groupChoices(named.groups[0], 0).map { it.label.english() },
+        )
+        assertEquals(listOf("Open the group page", "Schedule", "Invite someone to watch with Kim"), TogetherRow.groupChoices(named.groups[0], 0, easy = true).map { it.label.english() })
+        assertEquals(1, TogetherRow.sections(TogetherRow.groupChoices(named.groups[0], 0)).size)
         // Sam ahead by one: catch up first; without invites on the server, no "now".
         val samGroup = group.copy(id = "g1", others = listOf(dev.nitrate.core.writing.UserRef("sam", "Sam")), schedule = GroupSchedule(together = true))
         val c = TogetherRow.choices(eps[1], PartnersInfo(listOf(samGroup), emptyList(), emptyList()), mapOf("bear" to keep(setOf("e1-1"), sam)), eps, canWatchNow = false, ownSpoilers = setOf("bear"))
-        assertEquals("Mark S1:E2 watched · Group · Sam", c.first().label)
+        assertEquals("Mark watched for the group", c.filterIsInstance<TogetherChoice.Mark>().first().label.english())
+        assertTrue(c.first() is TogetherChoice.CatchUp)
         assertEquals(TogetherChoice.CatchUp("Sam", listOf("e1-2")), c.filterIsInstance<TogetherChoice.CatchUp>().first())
         assertEquals("Catch up to Sam (1 episode)", c.filterIsInstance<TogetherChoice.CatchUp>().first().label)
         // Further on (the details page's "Watch group…"): everything up to there, for catching up; a watched one can be unmarked.
@@ -167,10 +191,11 @@ class WatchPartnersTest {
         val upTo = ahead.filterIsInstance<TogetherChoice.Mark>().first { it.itemIds.size > 1 }
         assertEquals("Mark everything up to here watched (3 episodes)", upTo.label)
         val back = TogetherRow.choices(eps[0], PartnersInfo(listOf(samGroup), emptyList(), emptyList()), mapOf("bear" to keep(setOf("e1-1"), sam)), eps, canWatchNow = false, ownSpoilers = emptySet())
-        assertEquals("Mark S1:E1 unwatched · Group · Sam", back.first().label.english())
-        assertEquals(TogetherChoice.Mark("g1", listOf("e1-1"), watched = false, back.first().label), back.first())
+        val unmark = back.filterIsInstance<TogetherChoice.Mark>().single()
+        assertEquals("Mark unwatched for the group", unmark.label.english())
+        assertEquals(TogetherChoice.Mark("g1", listOf("e1-1"), watched = false, unmark.label), unmark)
         assertTrue(c.none { it is TogetherChoice.WatchNow })
-        assertTrue(c.any { it is TogetherChoice.OwnSpoilers && !it.on })
+        assertTrue(c.any { it is TogetherChoice.SpoilersBy && it.own })
     }
 
     @Test fun inviteCardsAnswerAndSayWhoAsked() {
@@ -239,7 +264,7 @@ class WatchPartnersTest {
         val group = WatchGroup("g", "list", "Marathon", listOf(dev.nitrate.core.writing.UserRef("kim", "Kim")), 0)
         val c = TogetherRow.choices(card, PartnersInfo(listOf(group), emptyList(), emptyList()), standings, items, canWatchNow = false, ownSpoilers = emptySet())
         assertEquals("Catch up to Kim (2 titles)", c.filterIsInstance<TogetherChoice.CatchUp>().first().label)
-        assertTrue(c.none { it is TogetherChoice.OwnSpoilers })
+        assertTrue(c.none { it is TogetherChoice.SpoilersBy })
         assertTrue(c.any { it.label.english() == "Open it" })
     }
 
@@ -314,10 +339,12 @@ class WatchPartnersTest {
         assertEquals("Sam level", line.partners)
         assertEquals("New episode · Thursday 7:00 PM", TogetherRow.line(eps[2], info, standings)!!.word)
         assertEquals("Opens Thursday 7:00 PM", PartLock.of(eps[2], info, standings)!!.word)
+        // The panel: who is where, then when it opens; the schedule itself is on the group's page.
+        assertEquals(listOf("Sam is level with you", "S1:E3 opens Thursday 7:00 PM"), TogetherRow.panelLines(eps[2].copy(watchGroupId = "g1"), info, standings).map { it.english() })
         // Nothing is locked: watching it together now is offered; the schedule can be changed.
         val c = TogetherRow.choices(eps[2], info, standings, eps, canWatchNow = true, ownSpoilers = emptySet())
         assertTrue(c.any { it is TogetherChoice.WatchNow })
-        // Without Group Watch Sessions on the server, no Start a Group Watch Session.
+        // Without Live Group Sessions on the server, no Start a Live Group Session.
         assertFalse(TogetherRow.choices(eps[2], info, standings, eps, canWatchNow = false, ownSpoilers = emptySet()).any { it is TogetherChoice.WatchNow })
         // "Open the show" from a group's card carries the group into its details page.
         assertEquals("g1", TogetherRow.choices(eps[2].copy(watchGroupId = "g1"), info, standings, eps, true, emptySet()).filterIsInstance<TogetherChoice.OpenShow>().single().groupId)
@@ -439,7 +466,7 @@ class WatchPartnersTest {
         // From the library, alone: asked first, never refused.
         val ask = plugin.beforePlay(eps[2], host(togetherGroup())) as dev.nitrate.core.plugins.GuardDecision.Ask
         assertEquals("Sam has not watched this yet", ask.title.english())
-        assertEquals(listOf("Start a Group Watch Session", "Watching in the same room", "Watch as Individual", "Not now"), ask.choices.map { it.label }?.english())
+        assertEquals(listOf("Start a Live Group Session", "Watching in the same room", "Watch as Individual", "Not now"), ask.choices.map { it.label }?.english())
         assertTrue(ask.message.english(), ask.message.english().contains("Sam"))
         // Watching now together starts the session with the group's members invited, then plays.
         (ask.choices.first().action as dev.nitrate.core.plugins.GuardAction.RunThenPlay).run()

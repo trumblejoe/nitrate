@@ -46,7 +46,7 @@
     <string name="watch_partners_loading">Loading…</string>
     <string name="watch_partners_no_groups">No groups yet.</string>
     <string name="watch_partners_asks">%1$s asks: %2$s</string>
-    <string name="watch_partners_group_session">Group Watch Session</string>
+    <string name="watch_partners_group_session">Live Group Session</string>
     <string name="watch_partners_leave">Leave the group</string>
     <string name="watch_partners_waiting">Waiting for an answer</string>
     <string name="watch_partners_outgoing_line">%1$s with %2$s</string>
@@ -60,7 +60,12 @@
     <string name="watch_partners_decline">Decline</string>
     <string name="watch_partners_not_now">Not now</string>
     <string name="watch_partners_asked_toast">Asked %1$s</string>
-    <string name="watch_partners_ask_title">Ask %1$s to watch together</string>
+    <string name="watch_partners_live_title">Watch live together</string>
+    <string name="watch_partners_live_start">Start now</string>
+    <string name="watch_partners_live_ask_about">Now, or in 15, 30 or 60 minutes.</string>
+    <string name="watch_partners_spoilers_title">Spoilers</string>
+    <string name="group_page_remove">Remove</string>
+    <string name="watch_partners_ask_title">Ask %1$s to start it</string>
     <string name="watch_partners_ask_when">When?</string>
     <string name="watch_partners_back">Back</string>
     <string name="watch_partners_together_on">Keep pace on</string>
@@ -388,7 +393,7 @@
     <!-- GroupSheet.kt: the player's group panel and chat -->
     <string name="group_sheet_leave_session">Leave the session</string>
     <string name="group_sheet_end_session">End it for everyone</string>
-    <string name="group_sheet_start_session">Start a Group Watch Session</string>
+    <string name="group_sheet_start_session">Start a Live Group Session</string>
     <string name="group_sheet_with">With %1$s</string>
     <string name="group_sheet_same_room">We are in the same room</string>
     <string name="group_sheet_here">Here: %1$s</string>

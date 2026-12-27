@@ -624,12 +624,12 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         )
     }
 
-    /** Pauses (the sleep timer, "Pause too" in a Group Watch Session). */
+    /** Pauses (the sleep timer, "Pause too" in a Live Group Session). */
     fun pause() {
         if (usingMpv) mpv?.pause() else player.pause()
     }
 
-    /** Plays (a Group Watch Session's start, "Play too"). */
+    /** Plays (a Live Group Session's start, "Play too"). */
     fun play() {
         if (usingMpv) mpv?.play() else player.play()
     }

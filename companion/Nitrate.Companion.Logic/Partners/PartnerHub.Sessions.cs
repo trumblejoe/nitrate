@@ -8,17 +8,17 @@ namespace Nitrate.Companion.Partners;
 /// <param name="PartLabel">"S1:E4", or a film's name.</param>
 public record SessionOption(GroupRef RunId, Guid TitleId, string Title, Guid PartId, string? PartLabel);
 
-/// <summary>What Group Watch Sessions (<see cref="WatchSessions"/>) ask of the watch groups.</summary>
+/// <summary>What Live Group Sessions (<see cref="WatchSessions"/>) ask of the watch groups.</summary>
 public partial class PartnerHub
 {
     /// <summary>
-    /// A member's group for a Group Watch Session on <paramref name="itemId"/>: the group's id, its
+    /// A member's group for a Live Group Session on <paramref name="itemId"/>: the group's id, its
     /// members, title names and which of its titles it counts in (<see cref="RunsFor"/>). Throws when the caller isn't in it, or the item isn't part of one of its titles.
     /// </summary>
     public (Guid Id, IReadOnlyList<Guid> Members, string Title, GroupRef Run) SessionGroup(Guid user, GroupRef groupId, Guid itemId)
     {
         // Outside the lock: it reads the library.
-        var title = RunsFor(user, groupId, new[] { itemId }, Said.It("partner_only_what_groups_titles_watched", "Only what is in the group's titles can be watched in its Group Watch Session."))[0].Title;
+        var title = RunsFor(user, groupId, new[] { itemId }, Said.It("partner_only_what_groups_titles_watched", "Only what is in the group's titles can be watched in its Live Group Session."))[0].Title;
         lock (_lock)
         {
             var g = Mine(user, groupId);

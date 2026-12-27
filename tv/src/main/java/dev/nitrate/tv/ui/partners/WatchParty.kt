@@ -206,7 +206,7 @@ fun ScheduleAskDialog(prompt: dev.nitrate.core.partners.SchedulePrompt, error: S
 
 
 /**
- * "Tommy started a Group Watch Session · S1:E4 of The Bear": someone in a group started a Group Watch Session.
+ * "Tommy started a Live Group Session · S1:E4 of The Bear": someone in a group started a Live Group Session.
  * Off the player a dialog with Join focused (late: "Join at 12:30", "Start from the beginning");
  * Join opens the player, which waits for the countdown. In a player too, taking focus while it plays
  * on; Join there closes it (its place kept) for the session's part.

@@ -50,7 +50,7 @@ public record WatchAskState(
 
 /// <summary>
 /// "Ask to watch together": a member who'd rather someone else ran it asks their group to start a
-/// Group Watch Session of one part, now or a postpone step later (15, 30 or 60 minutes). Everyone
+/// Live Group Session of one part, now or a postpone step later (15, 30 or 60 minutes). Everyone
 /// else in the group is asked; the first to say "Start it" hosts it (their app starts the session,
 /// at once or when it's time, and the asker joins as usual), and the others' questions go away. Not
 /// now from someone is told to the asker; once everyone has said it, the ask is over. An ask nobody
@@ -114,7 +114,7 @@ public class WatchAsks
     public event Action<AskAnnouncement>? Announced;
 
     /// <summary>
-    /// Asks the caller's group to start a Group Watch Session of <paramref name="itemId"/>, now
+    /// Asks the caller's group to start a Live Group Session of <paramref name="itemId"/>, now
     /// (<paramref name="laterMinutes"/> 0) or one of <see cref="LaterSteps"/> later.
     /// </summary>
     public AskView Create(Guid user, GroupRef run, Guid itemId, int laterMinutes)

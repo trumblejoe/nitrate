@@ -70,7 +70,7 @@ data class RemotePrompt(
 }
 
 /**
- * A phone's remote asking the user's TV to start a Group Watch Session of [groupId] on [itemId],
+ * A phone's remote asking the user's TV to start a Live Group Session of [groupId] on [itemId],
  * hosted there (it plays there, gathering for [dev.nitrate.core.partners.GroupWatchSession.REMOTE_GATHER_MINUTES]).
  * Sent like [RemotePrompt]s, between the user's own sessions.
  */

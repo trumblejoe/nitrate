@@ -60,7 +60,7 @@ private fun time(ms: Long) = DateFormat.getTimeInstance(DateFormat.SHORT).format
  * what's on) tunes in: what's on plays from its beginning, then the rest of the lineup in order.
  * A later program can be watched from there on. With a watch group chosen in the page's pill
  * (Individual / Will), tuning in joins the channel live with them: where it has got to, in a
- * Group Watch Session that goes from program to program. Admins hold OK on a channel to edit it.
+ * Live Group Session that goes from program to program. Admins hold OK on a channel to edit it.
  */
 @Composable
 fun ChannelsScreen(

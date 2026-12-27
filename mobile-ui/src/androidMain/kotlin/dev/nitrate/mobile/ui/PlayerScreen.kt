@@ -215,7 +215,7 @@ actual fun PlayerScreen(
         testPlay(result)
         if (result.error != null) onExit()
     }
-    // Live chat, while this device is in a Group Watch Session (or, kept for older apps, a SyncPlay group) with the Companion plugin on the server.
+    // Live chat, while this device is in a Live Group Session (or, kept for older apps, a SyncPlay group) with the Companion plugin on the server.
     val syncGroup = actions.container.syncPlay.group.collectAsState().value
     val groupSession = actions.container.groupSessions.current.collectAsState().value
     val chatGroup = actions.container.chat.groupId.collectAsState().value?.takeIf { !local && ((groupSession != null && it == groupSession.id) || (syncGroup != null && it == syncGroup.id)) }
@@ -291,10 +291,10 @@ actual fun PlayerScreen(
 
     val item by session.item.collectAsState()
     val plan by session.plan.collectAsState()
-    // Group chat: the watch group's notes along this title pop up as they're reached (live in a Group Watch Session too).
+    // Group chat: the watch group's notes along this title pop up as they're reached (live in a Live Group Session too).
     val groupChat = rememberGroupChat(actions, item?.id, enabled = !local && clipEndMs == null && testPlay == null) { session.player.currentPosition }
     val chatAvailable = groupChatAvailable(groupChat, chatGroup != null)
-    // Who this is watched with: the group button, for titles shared with a watch group and Group Watch Sessions.
+    // Who this is watched with: the group button, for titles shared with a watch group and Live Group Sessions.
     val company = rememberWatchCompany(
         actions, item, enabled = !local && clipEndMs == null && testPlay == null, groupChat,
         positionMs = { session.player.currentPosition }, durationMs = { session.player.duration.coerceAtLeast(0) },
@@ -303,7 +303,7 @@ actual fun PlayerScreen(
     val withChip = company?.chip?.collectAsState()?.value
     var withOpen by remember { mutableStateOf(false) }
     LaunchedEffect(item?.id, chatAvailable) { if (chatAvailable && ChatKeptOpen.take()) chatOpen = true }
-    // A Group Watch Session on this part: the countdown, reports, and the others' pauses and jumps offered.
+    // A Live Group Session on this part: the countdown, reports, and the others' pauses and jumps offered.
     val sessionPlayback = rememberSessionPlayback(
         actions.container, item?.id, enabled = !local && clipEndMs == null && testPlay == null,
         position = { session.player.currentPosition }, paused = { !session.player.playWhenReady },
@@ -493,7 +493,7 @@ actual fun PlayerScreen(
                     val sub = listOfNotNull(item?.episodeLabel, stringResource(Res.string.player_screen_downloaded).takeIf { local }, plan?.method?.takeIf { it != PlayMethod.DIRECT_PLAY }?.let { if (it == PlayMethod.TRANSCODE) stringResource(Res.string.player_screen_transcoding) else stringResource(Res.string.player_screen_direct_stream) })
                     if (sub.isNotEmpty()) Text(sub.joinToString(" · "), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 }
-                // The group button: who it counts for and Group Watch Sessions (easy mode: who it counts for, said).
+                // The group button: who it counts for and Live Group Sessions (easy mode: who it counts for, said).
                 GroupButton(withChip, easy, onOpen = { withOpen = true }, modifier = Modifier.padding(horizontal = 4.dp))
                 // The chat has its own button, opening on the conversation.
                 if (groupChat != null && chatAvailable && !easy) ChatButton(groupChat, onOpen = { writing = false; chatOpen = true })

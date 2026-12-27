@@ -6,7 +6,7 @@ using Nitrate.Companion.Partners;
 
 namespace Nitrate.Companion.Api;
 
-/// <summary>Start a Group Watch Session of a group on one part of its titles.</summary>
+/// <summary>Start a Live Group Session of a group on one part of its titles.</summary>
 /// <param name="GroupId">The watch group.</param>
 /// <param name="ItemId">The episode or film.</param>
 /// <param name="StartMs">Where it starts (0: the beginning).</param>
@@ -44,7 +44,7 @@ public record SessionReportPost(long PositionMs, bool Paused = false, string? Ev
 /// <param name="LaterMinutes">0 for now, else 15, 30 or 60.</param>
 public record AskPost(GroupRef GroupId, Guid ItemId, int LaterMinutes = 0);
 
-/// <summary>Group Watch Sessions (see <see cref="WatchSessions"/>) and asks to start one (<see cref="WatchAsks"/>). Every answer carries the server's clock.</summary>
+/// <summary>Live Group Sessions (see <see cref="WatchSessions"/>) and asks to start one (<see cref="WatchAsks"/>). Every answer carries the server's clock.</summary>
 [ApiController]
 [Authorize]
 [Route("Nitrate")]

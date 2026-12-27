@@ -56,7 +56,7 @@ import dev.nitrate.mobile.ui.res.watch_together_starting_in
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * "Tommy started a Group Watch Session · S1:E4 of The Bear": someone in a group started a Group Watch
+ * "Tommy started a Live Group Session · S1:E4 of The Bear": someone in a group started a Live Group
  * Session. Join (late: "Join at 12:30", "Start from the beginning") opens the player, which waits
  * for the countdown; Not now. Over the player too ([inPlayer]): it plays on meanwhile, and Join
  * closes it (its place kept) for the session's part.
@@ -141,7 +141,7 @@ fun ContinueDialog(actions: AppActions, choosing: dev.nitrate.core.partners.Sess
 }
 
 /**
- * This player's part in the device's Group Watch Session, while it plays the session's part:
+ * This player's part in the device's Live Group Session, while it plays the session's part:
  * held at the start until the countdown ends, reporting where it is, the others' pauses and jumps
  * offered as notices. Null outside a session. Leaving the player (or moving on) leaves the session.
  */
@@ -232,8 +232,8 @@ fun SessionNoticeCard(notice: SessionNotice?, onAct: () -> Unit, onDismiss: () -
 
 /**
  * A watch-together invite from an older Nitrate app (checked every two minutes while the app is open, and as it comes back into view),
- * kept for compatibility: Join puts this device in that session (a Group Watch Session's, else the
- * older app's SyncPlay group), Not now turns it down. Nitrate's own Group Watch Session sends no
+ * kept for compatibility: Join puts this device in that session (a Live Group Session's, else the
+ * older app's SyncPlay group), Not now turns it down. Nitrate's own Live Group Session sends no
  * invites: the group's apps are told at once ([SessionJoinPrompt]).
  */
 @Composable

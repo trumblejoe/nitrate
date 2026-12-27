@@ -646,6 +646,9 @@ class FakeServer : MediaServer {
         outgoing = listOf(dev.nitrate.core.partners.OutgoingRequest("rq2", "kim", "series-1", "The Night Reel", null, 0)),
     )
     override suspend fun partners() = partnerInfo
+    override suspend fun removeGroupTitle(groupId: String, titleId: String) {
+        partnerInfo = partnerInfo.copy(groups = partnerInfo.groups.filterNot { it.id == groupId })
+    }
     override suspend fun renameGroup(groupId: String, name: String) {
         partnerInfo = partnerInfo.copy(groups = partnerInfo.groups.map { if (it.id.substringBefore('~') == groupId.substringBefore('~')) it.copy(name = name) else it })
     }
@@ -663,18 +666,18 @@ class FakeServer : MediaServer {
         schedule: dev.nitrate.core.partners.GroupSchedule?, titles: List<dev.nitrate.core.partners.GroupTitle>?, batch: String?,
     ) = dev.nitrate.core.partners.OutgoingRequest("rq-${asked.size + 10}", toName ?: toUserId.orEmpty(), seriesId, seriesName, groupId, 0).also { asked += it }
 
-    /** The Group Watch Session the session calls answer with (null: none going). */
+    /** The Live Group Session the session calls answer with (null: none going). */
     var watchSessionState: dev.nitrate.core.partners.GroupWatchSession? = null
     override suspend fun watchSessions() = listOfNotNull(watchSessionState)
     override suspend fun startWatchSession(groupId: String, itemId: String, startMs: Long) =
         dev.nitrate.core.partners.SessionJoin(watchSessionState ?: sampleSession(groupId = groupId, itemId = itemId, startMs = startMs).also { watchSessionState = it }, startMs, true)
-    override suspend fun watchSession(sessionId: String) = watchSessionState ?: error("No such Group Watch Session")
+    override suspend fun watchSession(sessionId: String) = watchSessionState ?: error("No such Live Group Session")
     override suspend fun joinWatchSession(sessionId: String, fromStart: Boolean): dev.nitrate.core.partners.SessionJoin {
-        val s = watchSessionState ?: error("No such Group Watch Session")
+        val s = watchSessionState ?: error("No such Live Group Session")
         return dev.nitrate.core.partners.SessionJoin(s.copy(joined = true), if (s.startsTogether) s.startMs else if (fromStart) 0 else s.positionMs, s.startsTogether)
     }
-    override suspend fun startWatchSessionNow(sessionId: String) = watchSessionState ?: error("No such Group Watch Session")
-    override suspend fun reportWatchSession(sessionId: String, positionMs: Long, paused: Boolean, event: String?, program: Int) = watchSessionState ?: error("No such Group Watch Session")
+    override suspend fun startWatchSessionNow(sessionId: String) = watchSessionState ?: error("No such Live Group Session")
+    override suspend fun reportWatchSession(sessionId: String, positionMs: Long, paused: Boolean, event: String?, program: Int) = watchSessionState ?: error("No such Live Group Session")
     /** The programs a channel's session goes through, after the first. */
     var nextPrograms: List<String> = emptyList()
     override suspend fun startChannelSession(groupId: String, channelId: String): dev.nitrate.core.partners.SessionJoin {
@@ -682,7 +685,7 @@ class FakeServer : MediaServer {
         return dev.nitrate.core.partners.SessionJoin(s.copy(joined = true), s.positionMs, false)
     }
     override suspend fun nextInWatchSession(sessionId: String, program: Int): dev.nitrate.core.partners.SessionJoin {
-        val s = watchSessionState ?: error("No such Group Watch Session")
+        val s = watchSessionState ?: error("No such Live Group Session")
         // One that can go on with another of the group's titles: to be chosen (nothing to choose: out of it).
         if (s.channelId == null && program == s.program) {
             val asked = s.copy(joined = continueWith.isNotEmpty(), choosing = dev.nitrate.core.partners.SessionChoosing(System.currentTimeMillis() + chooseForMs, continueWith).takeIf { continueWith.isNotEmpty() })
@@ -704,7 +707,7 @@ class FakeServer : MediaServer {
         dev.nitrate.core.partners.SessionOption("g1~m1", "m1", "Nitrate", "m1", "Nitrate"),
     )
     override suspend fun continueWatchSession(sessionId: String, program: Int, runId: String): dev.nitrate.core.partners.SessionJoin {
-        val s = watchSessionState ?: error("No such Group Watch Session")
+        val s = watchSessionState ?: error("No such Live Group Session")
         if (program == s.program) {
             val o = continueWith.first { it.runId == runId }
             watchSessionState = s.copy(
@@ -732,7 +735,7 @@ class FakeServer : MediaServer {
     override suspend fun endWatchSession(sessionId: String) { watchSessionState = null }
 
     /**
-     * A sample Group Watch Session of Will's group on S1:E2 of The Night Reel, started by Will:
+     * A sample Live Group Session of Will's group on S1:E2 of The Night Reel, started by Will:
      * [state] playing (Will at [positionMs], the server's clock now) or gathering.
      */
     fun sampleSession(

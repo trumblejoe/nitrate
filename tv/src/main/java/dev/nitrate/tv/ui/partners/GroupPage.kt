@@ -136,6 +136,8 @@ fun GroupScreen(
     var problem by remember { mutableStateOf<dev.nitrate.core.words.Words?>(null) }
     var scheduling by remember { mutableStateOf(false) }
     var inviting by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<dev.nitrate.core.partners.TogetherChoice.RemoveTitle?>(null) }
     var naming by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     var stats by remember { mutableStateOf(false) }
@@ -208,6 +210,11 @@ fun GroupScreen(
         Text(stringResource(R.string.group_page_options), style = MaterialTheme.typography.headlineSmall)
         val choices = listOfNotNull(
             stringResource(R.string.watch_partners_invite_someone) to { inviting = true },
+            if (!easy) stringResource(R.string.group_page_add_title) to { adding = true } else null,
+            // The title shown, while the group has another to keep.
+            group.titles.firstOrNull()?.takeIf { !easy && state.each.size > 1 }?.let { t ->
+                dev.nitrate.core.partners.TogetherChoice.RemoveTitle(group, t.id, groupTitleName(group)).let { c -> c.label.text() to { removing = c } }
+            },
             if (!easy && companion?.features?.contains(dev.nitrate.core.stats.GroupStats.FEATURE) == true) stringResource(R.string.group_stats_open) to { stats = true } else null,
             if (companion?.features?.contains(dev.nitrate.core.partners.WatchPartners.NAMES_FEATURE) == true)
                 stringResource(if (group.name.isBlank()) R.string.group_name_add else R.string.group_name_change) to { naming = true } else null,
@@ -220,6 +227,15 @@ fun GroupScreen(
             }
         }
         dev.nitrate.tv.ui.lists.TakeFocus(top)
+    }
+    if (adding) AddTitlesDialog(container, state.whole ?: group) { adding = false }
+    removing?.let { c ->
+        RemoveTitleDialog(container, c, onDismiss = { removing = null }) {
+            removing = null
+            shownTitle = page.afterRemoving(c.group.id)
+            // Its buttons are another title's now: Play first again.
+            scope.launch { delay(80); runCatching { first.requestFocus() } }
+        }
     }
     if (naming) GroupNameDialog(container, state.whole ?: group) { naming = false }
     if (scheduling) ScheduleChangeDialog(container, group) { scheduling = false }

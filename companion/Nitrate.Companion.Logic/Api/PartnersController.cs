@@ -241,7 +241,7 @@ public class PartnersController : ControllerBase
     public ActionResult<WatchedWithOut> WatchedWith([FromRoute] GroupRef id, [FromBody] WatchedWithPost body) =>
         Run(me => new WatchedWithOut(_partners.WatchedWith(me, id, body.ItemIds ?? Array.Empty<Guid>(), body.Present ?? Array.Empty<Guid>())));
 
-    /// <summary>The group's next (or current) Group Watch Session; 204 when it has no time set.</summary>
+    /// <summary>The group's next (or current) Live Group Session; 204 when it has no time set.</summary>
     [HttpGet("Partners/Groups/{id}/Party")]
     public ActionResult<PartyView?> Party([FromRoute] GroupRef id) => Party(me => _partners.Party(me, id));
 
@@ -265,7 +265,7 @@ public class PartnersController : ControllerBase
     [HttpPost("Partners/Groups/{id}/Party/Join")]
     public ActionResult<PartyJoin> PartyJoin([FromRoute] GroupRef id) => Run(me => _partners.JoinParty(me, id));
 
-    /// <summary>The group's next Group Watch Session plays the title the id names (any member may say; the last choice stands, for that session only).</summary>
+    /// <summary>The group's next Live Group Session plays the title the id names (any member may say; the last choice stands, for that session only).</summary>
     [HttpPut("Partners/Groups/{id}/Party/Title")]
     public ActionResult<PartyView?> PartyTitle([FromRoute] GroupRef id) => Party(me => _partners.ChooseTitle(me, id));
 

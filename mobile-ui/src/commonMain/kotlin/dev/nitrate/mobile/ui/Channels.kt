@@ -124,7 +124,7 @@ private val ALIGN_CHOICES = listOf(0 to Res.string.channels_align_back_to_back, 
  * The household's channels on the phone: each channel with what's on and what's next. Tune in
  * plays what's on from its beginning, then the channel in order; a later program can be watched
  * from there on. With a watch group chosen in the page's pill (Individual / Will), Tune in joins
- * the channel live with them, where it has got to, in a Group Watch Session. Admins can make and change channels.
+ * the channel live with them, where it has got to, in a Live Group Session. Admins can make and change channels.
  */
 @Composable
 fun ChannelsScreen(actions: AppActions) {

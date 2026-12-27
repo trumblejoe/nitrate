@@ -6,6 +6,8 @@ import dev.nitrate.android.words.text
 import dev.nitrate.android.words.string
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -100,6 +102,10 @@ import dev.nitrate.mobile.ui.res.watch_partners_no_invitations
 import dev.nitrate.mobile.ui.res.watch_partners_invite_into
 import dev.nitrate.mobile.ui.res.watch_partners_invite_schedule
 import dev.nitrate.mobile.ui.res.watch_partners_leave
+import dev.nitrate.mobile.ui.res.watch_partners_live_ask_about
+import dev.nitrate.mobile.ui.res.watch_partners_live_start
+import dev.nitrate.mobile.ui.res.watch_partners_live_title
+import dev.nitrate.mobile.ui.res.watch_partners_spoilers_title
 import dev.nitrate.mobile.ui.res.watch_partners_leave_last
 import dev.nitrate.mobile.ui.res.watch_partners_leave_others
 import dev.nitrate.mobile.ui.res.watch_partners_leave_title
@@ -343,7 +349,7 @@ fun WatchWithDialog(actions: AppActions, series: MediaItem, groupId: String? = n
 
 /**
  * A group's schedule: the release schedule (Binge, every 2 days, every 3 days or weekly with its
- * day, and the time new parts open), the Group Watch Session (optional days and time), the
+ * day, and the time new parts open), the Live Group Session (optional days and time), the
  * Together switch and, where the server keeps it ([lockable]), "If someone plays ahead", with what
  * they mean.
  */
@@ -631,7 +637,14 @@ class TogetherCards(
     val shares: (MediaItem) -> Boolean = { true },
     /** Which of its groups the row shows. */
     val choice: dev.nitrate.showviews.GroupChoice,
-)
+    /** A tap on the name of the group shown: its page (an invite's: the answer). */
+    val openGroup: (dev.nitrate.core.partners.TogetherTab) -> Unit = {},
+    /** A long press on a group's name: the whole group's own choices ([GroupMenuSheet]). */
+    val holdGroup: (dev.nitrate.core.partners.TogetherTab) -> Unit = {},
+) {
+    /** The same, with [select] in place of its own. */
+    fun selecting(select: (MediaItem) -> Boolean) = TogetherCards(select, hold, shares, choice, openGroup, holdGroup)
+}
 
 /** The groups the Watching together row among [rows] is of, by name; empty with nothing to choose between ([dev.nitrate.core.partners.TogetherTabs]). */
 @Composable
@@ -647,10 +660,18 @@ fun TogetherHost(actions: AppActions, enabled: Boolean, content: @Composable () 
     val container = actions.container
     var answering by remember { mutableStateOf<dev.nitrate.core.partners.IncomingRequest?>(null) }
     var holding by remember { mutableStateOf<MediaItem?>(null) }
+    var holdingGroup by remember { mutableStateOf<String?>(null) }
     var starting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val currentActions by androidx.compose.runtime.rememberUpdatedState(actions)
     val choice = dev.nitrate.showviews.rememberGroupChoice()
+    val info by container.partners.collectAsState()
+    // An invite's name stands for the invite: tapped or held, its answer.
+    fun invited(tab: dev.nitrate.core.partners.TogetherTab): Boolean {
+        if (tab.opens != null) return false
+        answering = container.partners.value?.incoming?.firstOrNull { dev.nitrate.core.partners.TogetherTabs.INVITE + it.id == tab.id }
+        return true
+    }
     val cards = remember(enabled, choice) {
         if (!enabled) null else TogetherCards(
             select = { item ->
@@ -673,11 +694,17 @@ fun TogetherHost(actions: AppActions, enabled: Boolean, content: @Composable () 
             hold = { holding = it },
             shares = { item -> dev.nitrate.core.partners.TogetherRow.isShared(item, container.partners.value, container.groupStandings.value) },
             choice = choice,
+            openGroup = { tab -> if (!invited(tab)) currentActions.nav.navigate(GroupRoute(tab.opens ?: tab.id)) },
+            holdGroup = { tab -> if (!invited(tab)) holdingGroup = tab.id },
         )
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalTogetherCards provides cards) { content() }
     answering?.let { r -> InviteAnswerDialog(actions, r) { answering = null } }
     holding?.let { item -> TogetherChoicesSheet(actions, item, onStart = { starting = true }, groupPages = true) { holding = null } }
+    holdingGroup?.let { id ->
+        val group = info?.wholeGroup(id)
+        if (group == null) holdingGroup = null else GroupMenuSheet(actions, group) { holdingGroup = null }
+    }
     if (starting) StartTogetherDialog(actions) { starting = false }
 }
 
@@ -733,6 +760,26 @@ fun TogetherChoicesSheet(actions: AppActions, item: MediaItem, onStart: () -> Un
         else runCatching { container.server.titleItems(series) }.getOrDefault(emptyList())
     }
     val choices = dev.nitrate.core.partners.TogetherRow.choices(item, info, standings, episodes, container.sessionsAvailable(), prefs.ownSpoilerShows, dev.nitrate.android.nowMs(), canAsk = container.asksAvailable(), groupPages = groupPages)
+    ChoicesSheet(actions, item.seriesName ?: item.name, dev.nitrate.core.partners.TogetherRow.panelLines(item, info, standings), choices, onStart, onDismiss)
+}
+
+/** A long press on a group's name in Home's row: the whole group's own choices ([dev.nitrate.core.partners.TogetherRow.groupChoices]). */
+@Composable
+fun GroupMenuSheet(actions: AppActions, group: dev.nitrate.core.partners.WatchGroup, onDismiss: () -> Unit) {
+    val about = listOfNotNull(group.label.takeIf { group.name.isNotBlank() }, Words.plain(groupLine(group, withNames = false)))
+    ChoicesSheet(actions, group.called.text(), about, dev.nitrate.core.partners.TogetherRow.groupChoices(group, dev.nitrate.android.nowMs(), LocalDisplayPrefs.current.easyMode), onDismiss = onDismiss)
+}
+
+/** Watch groups' [choices] in a sheet, with what each of them opens. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun ChoicesSheet(actions: AppActions, title: String, about: List<Words>, choices: List<dev.nitrate.core.partners.TogetherChoice>, onStart: () -> Unit = {}, onDismiss: () -> Unit) {
+    val container = actions.container
+    val scope = rememberCoroutineScope()
+    val info by container.partners.collectAsState()
+    var live by remember { mutableStateOf<dev.nitrate.core.partners.TogetherChoice.WatchLive?>(null) }
+    var spoilers by remember { mutableStateOf(false) }
+    var scheduling by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
     var leaving by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
     var inviting by remember { mutableStateOf<String?>(null) }
     var askingWhen by remember { mutableStateOf<dev.nitrate.core.partners.TogetherChoice.AskToWatch?>(null) }
@@ -740,7 +787,13 @@ fun TogetherChoicesSheet(actions: AppActions, item: MediaItem, onStart: () -> Un
     var adding by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     fun run(c: dev.nitrate.core.partners.TogetherChoice) {
+        error = null
         when (c) {
+            is dev.nitrate.core.partners.TogetherChoice.WatchLive -> live = c
+            is dev.nitrate.core.partners.TogetherChoice.SpoilersBy -> spoilers = true
+            is dev.nitrate.core.partners.TogetherChoice.Schedule -> scheduling = c.group
+            // Back to the choices, which say what it is now.
+            is dev.nitrate.core.partners.TogetherChoice.OwnSpoilers -> scope.launch { val e = container.runTogether(c); if (e != null) error = e else spoilers = false }
             is dev.nitrate.core.partners.TogetherChoice.AddTitle -> adding = c.group
             // Everyone in the group here, then it plays from the group's card (it counts for them too).
             is dev.nitrate.core.partners.TogetherChoice.InTheRoom -> scope.launch {
@@ -764,14 +817,19 @@ fun TogetherChoicesSheet(actions: AppActions, item: MediaItem, onStart: () -> Un
         }
     }
     adding?.let { g -> AddTitlesDialog(actions, g) { adding = null; onDismiss() }; return }
+    scheduling?.let { g -> ScheduleChangeDialog(actions, g) { scheduling = null; onDismiss() }; return }
     NitrateSheet(onDismissRequest = onDismiss) {
         val ask = askingWhen
+        val by = choices.filterIsInstance<dev.nitrate.core.partners.TogetherChoice.SpoilersBy>().firstOrNull()?.takeIf { spoilers }
+        val start = live
         if (ask != null) AskWhenList(ask, error, onBack = { askingWhen = null }) { minutes ->
             scope.launch {
                 val e = container.groupAsks.ask(ask.groupId, ask.episode.id, minutes)
                 if (e != null) error = e else { onDismiss(); platform.toast(getString(Res.string.watch_partners_asked_toast, ask.names.string())) }
             }
-        } else TogetherChoicesList(item, info, standings, choices, error, ::run)
+        } else if (start != null) WatchLiveList(start, error, onBack = { live = null; error = null }, onChoose = ::run)
+        else if (by != null) SpoilersByList(by, error, onBack = { spoilers = false; error = null }, onChoose = ::run)
+        else TogetherChoicesList(title, about, choices, error, ::run)
     }
     leaving?.let { g ->
         NitrateDialog(
@@ -783,8 +841,8 @@ fun TogetherChoicesSheet(actions: AppActions, item: MediaItem, onStart: () -> Un
         )
     }
     inviting?.let { groupId ->
-        val name = info?.group(groupId)?.seriesName ?: item.seriesName ?: item.name
-        WatchWithDialog(actions, MediaItem(info?.group(groupId)?.seriesId ?: series ?: item.id, name, dev.nitrate.core.model.ItemKind.SERIES), groupId) { inviting = null; onDismiss() }
+        val g = info?.group(groupId)
+        WatchWithDialog(actions, MediaItem(g?.seriesId ?: groupId, g?.seriesName ?: title, dev.nitrate.core.model.ItemKind.SERIES), groupId) { inviting = null; onDismiss() }
     }
 }
 
@@ -803,27 +861,61 @@ fun AskWhenList(ask: dev.nitrate.core.partners.TogetherChoice.AskToWatch, error:
     }
 }
 
-/** [TogetherChoicesSheet]'s contents: the title, each group's line, where the user stands, the choices (also shot on their own). */
+/** "Watch live together…": start it, or ask someone in the group to. */
 @Composable
-fun TogetherChoicesList(
-    item: MediaItem,
-    info: dev.nitrate.core.partners.PartnersInfo?,
-    standings: Map<String, dev.nitrate.core.partners.KeepUp>,
-    choices: List<dev.nitrate.core.partners.TogetherChoice>,
-    error: String? = null,
-    onChoose: (dev.nitrate.core.partners.TogetherChoice) -> Unit,
-) {
-    val series = dev.nitrate.core.partners.TogetherRow.titleOf(item, standings)
-    Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(item.seriesName ?: item.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        info?.groups?.filter { it.holds(series ?: "") && (item.watchGroupId == null || it.id == item.watchGroupId) }?.distinctBy { it.wholeId }?.forEach { g ->
-            Text(stringResource(Res.string.watch_partners_with, g.label.text()) + " · " + groupLine(g, withNames = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        dev.nitrate.core.partners.TogetherRow.line(item, info, standings)?.let { Text(it.long.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+fun WatchLiveList(c: dev.nitrate.core.partners.TogetherChoice.WatchLive, error: String? = null, onBack: () -> Unit, onChoose: (dev.nitrate.core.partners.TogetherChoice) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(Res.string.watch_partners_live_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(c.ask.what.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        choices.forEach { c ->
-            TextButton(onClick = { onChoose(c) }) {
-                Text(c.label.text(), color = if (c is dev.nitrate.core.partners.TogetherChoice.Leave) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+        ChoiceWithAbout(stringResource(Res.string.watch_partners_live_start), c.startAbout.text()) { onChoose(c.now) }
+        ChoiceWithAbout(c.askLabel.text(), stringResource(Res.string.watch_partners_live_ask_about)) { onChoose(c.ask) }
+        TextButton(onClick = onBack) { Text(stringResource(Res.string.watch_partners_back)) }
+    }
+}
+
+/** "Spoilers": whose progress hides this show's, what each does and how far it goes. */
+@Composable
+fun SpoilersByList(c: dev.nitrate.core.partners.TogetherChoice.SpoilersBy, error: String? = null, onBack: () -> Unit, onChoose: (dev.nitrate.core.partners.TogetherChoice) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(Res.string.watch_partners_spoilers_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(c.reach.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        c.options.forEach { o -> ChoiceWithAbout(o.label.text(), o.about.text(), chosen = o.on == c.own) { onChoose(o) } }
+        TextButton(onClick = onBack) { Text(stringResource(Res.string.watch_partners_back)) }
+    }
+}
+
+/** A line to tap with what it does under it; [chosen] (null: not one of several to pick from): the one in use, marked. */
+@Composable
+private fun ChoiceWithAbout(label: String, about: String, chosen: Boolean? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+            .then(if (chosen != null) Modifier.selectable(chosen, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick) else Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(about, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (chosen == true) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** A panel's contents: its title, where everyone stands, and the choices under their headings (also shot on their own). */
+@Composable
+fun TogetherChoicesList(title: String, about: List<Words>, choices: List<dev.nitrate.core.partners.TogetherChoice>, error: String? = null, onChoose: (dev.nitrate.core.partners.TogetherChoice) -> Unit) {
+    Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        about.forEach { Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        dev.nitrate.core.partners.TogetherRow.sections(choices).forEach { section ->
+            section.heading?.let { Text(it.text(), Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold) }
+            section.choices.forEach { c ->
+                TextButton(onClick = { onChoose(c) }) {
+                    Text(c.label.text(), color = if (c is dev.nitrate.core.partners.TogetherChoice.Leave) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                }
             }
         }
     }
@@ -833,7 +925,7 @@ fun TogetherChoicesList(
 @Composable
 fun StartTogetherDialog(actions: AppActions, onDismiss: () -> Unit) = GroupSetupSheet(actions, onDismiss = onDismiss)
 
-/** A group's line in lists: "With Tommy · Thursdays 7pm · Group Watch Session Fridays 9pm · Together on". */
+/** A group's line in lists: "With Tommy · Thursdays 7pm · Live Group Session Fridays 9pm · Together on". */
 @Composable
 fun groupLine(g: dev.nitrate.core.partners.WatchGroup, withNames: Boolean = true): String {
     val s = g.schedule ?: dev.nitrate.core.partners.GroupSchedule()
@@ -1019,7 +1111,7 @@ fun RecentlyWatchedPicks(actions: AppActions, isPicked: (String) -> Boolean, onT
 
 /**
  * "Watch something with someone", step by step ([dev.nitrate.core.partners.GroupSetup]), as a
- * full-screen sheet: what (one or more titles), who, the release schedule, the Group Watch Session
+ * full-screen sheet: what (one or more titles), who, the release schedule, the Live Group Session
  * (optional), Together on or off; then the invite is sent. Back steps back a page (from the first,
  * closes). Easy mode: the same steps, without the explanations.
  */

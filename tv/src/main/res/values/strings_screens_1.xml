@@ -204,7 +204,7 @@
     <string name="update_dialog_scroll_hint">Press ▲ to scroll through the changes yourself</string>
 
     <!-- WatchParty -->
-    <string name="watch_party_picker_title">Group Watch Session</string>
+    <string name="watch_party_picker_title">Live Group Session</string>
     <string name="watch_party_none">None</string>
     <string name="watch_party_ok">OK</string>
     <string name="watch_party_majority_decides">The majority of the group decides · expires after 7 days</string>
@@ -213,7 +213,7 @@
     <string name="watch_party_later">Later</string>
     <string name="watch_party_watch_together">Watch together</string>
     <string name="watch_party_start_now">Start it now</string>
-    <string name="watch_party_start_failed">Could not start the Group Watch Session</string>
+    <string name="watch_party_start_failed">Could not start the Live Group Session</string>
     <string name="watch_party_not_now">Not now</string>
 
     <!-- PlaybackFixDialog -->
@@ -272,7 +272,7 @@
     <string name="group_panel_back">Back</string>
     <string name="group_panel_leave_session">Leave the session</string>
     <string name="group_panel_end_for_everyone">End it for everyone</string>
-    <string name="group_panel_start_session">Start a Group Watch Session</string>
+    <string name="group_panel_start_session">Start a Live Group Session</string>
     <string name="group_panel_start_session_with">With %1$s</string>
     <string name="group_panel_choose_who">Choose who is here</string>
     <string name="group_panel_here_change">Here: %1$s · change</string>

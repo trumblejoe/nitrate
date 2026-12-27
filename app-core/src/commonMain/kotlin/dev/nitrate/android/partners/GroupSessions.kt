@@ -26,15 +26,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Play [itemId] from [startMs] for a Group Watch Session this device joined (the app opens its player). */
+/** Play [itemId] from [startMs] for a Live Group Session this device joined (the app opens its player). */
 data class SessionOpen(val itemId: String, val startMs: Long)
 
 /**
- * The apps' side of Group Watch Sessions (Companion feature `sessions`): this device's session
+ * The apps' side of Live Group Sessions (Companion feature `sessions`): this device's session
  * ([current]), the join prompt for one someone started ([asking], from the Companion's news on
  * the server's own connection; nothing polled), and what the players hear about the others
  * ([news]). Every call's answer carries the server's clock, which [clock] keeps the offset of.
- * Starting one ("Start a Group Watch Session") or joining one asks the app to open its player
+ * Starting one ("Start a Live Group Session") or joining one asks the app to open its player
  * ([openRequests]); the player then keeps pace through [SessionPlayback].
  */
 class GroupSessions(
@@ -46,7 +46,7 @@ class GroupSessions(
 
     private val currentState = MutableStateFlow<GroupWatchSession?>(null)
 
-    /** The Group Watch Session this device is in (null: none). */
+    /** The Live Group Session this device is in (null: none). */
     val current: StateFlow<GroupWatchSession?> = currentState
 
     private val askingState = MutableStateFlow<GroupWatchSession?>(null)
@@ -77,7 +77,7 @@ class GroupSessions(
 
     private val opens = MutableSharedFlow<SessionOpen>(extraBufferCapacity = 4)
 
-    /** The player to open for a session joined from the prompt (or a Group Watch Session's Join). */
+    /** The player to open for a session joined from the prompt (or a Live Group Session's Join). */
     val openRequests: SharedFlow<SessionOpen> = opens
 
     /** Where this device's player starts in [current] (null: not said; the session's start). */
@@ -175,7 +175,7 @@ class GroupSessions(
         }
     }
 
-    /** "Start a Group Watch Session": starts a Group Watch Session of [groupId] on [itemId] (or joins the group's live one). */
+    /** "Start a Live Group Session": starts a Live Group Session of [groupId] on [itemId] (or joins the group's live one). */
     suspend fun start(groupId: String, itemId: String, startMs: Long = 0, gatherMinutes: Int = 0): SessionJoin {
         val j = timed { if (gatherMinutes > 0) server.startWatchSession(groupId, itemId, startMs, gatherMinutes) else server.startWatchSession(groupId, itemId, startMs) }
         took(j)
@@ -310,7 +310,7 @@ class GroupSessions(
         }.exceptionOrNull()?.let { it.said() ?: words("partners_error_join").string() }
     }
 
-    /** Joins [sessionId] (a Group Watch Session's Join for one already going) and opens its player. */
+    /** Joins [sessionId] (a Live Group Session's Join for one already going) and opens its player. */
     suspend fun join(sessionId: String): String? = runCatching {
         val s = timed { server.watchSession(sessionId) }
         choose(s, SessionChoice.Join())?.let { error(it) }
@@ -416,7 +416,7 @@ class GroupSessions(
 }
 
 /**
- * One player's part in this device's Group Watch Session, for [itemId]: holds the player at the
+ * One player's part in this device's Live Group Session, for [itemId]: holds the player at the
  * start until the countdown ends, then starts it at the agreed moment ([countdown]); reports where
  * it is every [SessionSync.REPORT_MS] and at once when the user pauses, plays or jumps (found by
  * watching [position]/[paused], so the players need no hooks of their own); shows what the others

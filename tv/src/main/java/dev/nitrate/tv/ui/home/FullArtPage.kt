@@ -157,8 +157,13 @@ fun FullArtPage(
                     Key.DirectionLeft -> { if (down) { if (groupTabs.first().id == groupShown.id) reachMenu(event.key) else stepGroup(-1) }; return@onPreviewKeyEvent true }
                     Key.DirectionRight -> { if (down) { if (groupTabs.last().id == groupShown.id) reachMenu(event.key) else stepGroup(1) }; return@onPreviewKeyEvent true }
                     Key.DirectionDown -> { if (down) onNames = false; return@onPreviewKeyEvent true }
-                    // As its press comes up, so its release doesn't open the title it goes to.
-                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { if (!down) onNames = false; return@onPreviewKeyEvent true }
+                    // OK opens the group's page as its press comes up; held, the group's own choices.
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                        if (down && event.nativeKeyEvent.repeatCount == 0) longPressHandled = false
+                        else if (down && !longPressHandled) { longPressHandled = true; together?.holdGroup?.invoke(groupShown) }
+                        else if (!down) { if (!longPressHandled) { together?.openGroup?.invoke(groupShown) ?: run { onNames = false } }; longPressHandled = false }
+                        return@onPreviewKeyEvent true
+                    }
                 }
                 when (event.key) {
                     // Past the first/last item: on to the menu if it's that way, else round to the other

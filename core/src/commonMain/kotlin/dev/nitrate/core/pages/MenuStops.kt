@@ -12,7 +12,7 @@ object MenuStops {
 
     /**
      * The old "Watch now together" stop (SyncPlay groups), no longer shown: the id stays readable
-     * so a saved arrangement holding it simply skips it. Watching now together is a Group Watch
+     * so a saved arrangement holding it simply skips it. Watching now together is a Live Group
      * Session, started from a group's card or the player.
      */
     const val TOGETHER = "together"

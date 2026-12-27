@@ -97,7 +97,7 @@ public static class LogicServices
                 sp.GetRequiredService<MediaBrowser.Controller.Providers.IProviderManager>(), sp.GetRequiredService<MediaBrowser.Model.IO.IFileSystem>()),
             // The group's chat threads are kept by title too.
             (group, from, to) => sp.GetRequiredService<Nitrate.Companion.Insights.ThreadBook>().Move(group, from, to)));
-        // Group Watch Sessions: a group watching one part at the same moment, each on their own player.
+        // Live Group Sessions: a group watching one part at the same moment, each on their own player.
         serviceCollection.AddSingleton(sp => new WatchSessions(
             sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<TimeProvider>(),
             new SessionChannels(sp.GetRequiredService<ChannelHub>(), id => sp.GetRequiredService<IUserManager>().GetUserById(id)?.HasPermission(PermissionKind.IsAdministrator) == true)));

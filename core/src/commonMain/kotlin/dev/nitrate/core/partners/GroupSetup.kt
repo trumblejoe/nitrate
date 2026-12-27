@@ -11,7 +11,7 @@ import dev.nitrate.core.model.MediaItem
  * or more titles), 2) Who (one or more people listed, and/or exact user names separated by commas:
  * nothing tells whether they exist; all invited together into one group, Companion feature
  * `invitebatch`, else one person as before),
- * 3) Release schedule (the pace), 4) Group Watch Session (optional days and time), 5) Together on
+ * 3) Release schedule (the pace), 4) Live Group Session (optional days and time), 5) Together on
  * or off. Then the invite is sent ([send]); accepting agrees to the schedule. Back steps back one
  * page ([back]; null on the first: the setup closes).
  */

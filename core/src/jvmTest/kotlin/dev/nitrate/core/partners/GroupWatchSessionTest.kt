@@ -121,15 +121,15 @@ class GroupWatchSessionTest {
         assertEquals("Sam joined", SessionSync.noticeOf(news(SessionNews.JOINED))!!.text?.english())
         assertNull(SessionSync.noticeOf(news(SessionNews.PAUSE, byMe = true)))
         assertNull(SessionSync.noticeOf(news(SessionNews.COUNTDOWN)))
-        assertEquals("Sam ended the Group Watch Session. You continue on your own.", SessionSync.noticeOf(news(SessionNews.ENDED))!!.text?.english())
+        assertEquals("Sam ended the Live Group Session. You continue on your own.", SessionSync.noticeOf(news(SessionNews.ENDED))!!.text?.english())
     }
 
     @Test
     fun theJoinPromptSaysWhoStartedItAndOffersTheBeginningToLateJoiners() {
         val gathering = session(state = GroupWatchSession.WAITING, startAt = null, joined = false, members = listOf(SessionMember("tommy", "Tommy", false, 0, leader = true)))
         val p = assertNotNull(SessionPrompt.of(gathering, t0))
-        assertEquals("Group Watch Session", p.title?.english())
-        assertEquals("Tommy started a Group Watch Session · S1:E4 of The Bear", p.text?.english())
+        assertEquals("Live Group Session", p.title?.english())
+        assertEquals("Tommy started a Live Group Session · S1:E4 of The Bear", p.text?.english())
         assertEquals(listOf("Join", "Not now"), p.choices.map { it.label }?.english())
 
         val late = session(position = 750_000, serverTime = t0 + 750_000, joined = false)

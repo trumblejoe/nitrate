@@ -119,7 +119,7 @@ public class GroupSchedule
     public bool Active => Limits || Together;
 
     /// <summary>
-    /// Gets or sets the group's Group Watch Session time (stored as its party time): one or more
+    /// Gets or sets the group's Live Group Session time (stored as its party time): one or more
     /// weekdays at a time of day, in this schedule's time zone (null: none; groups stored before it
     /// have none). It holds nothing back: it's when the group meets to watch its next part
     /// together (see <see cref="PartyRules"/>).

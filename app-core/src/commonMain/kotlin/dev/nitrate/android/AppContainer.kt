@@ -403,7 +403,7 @@ class AppContainer(
 
     /**
      * SyncPlay, kept only for compatibility: the server's own live groups (other clients, older
-     * Nitrate apps); Nitrate's own is a Group Watch Session ([groupSessions]).
+     * Nitrate apps); Nitrate's own is a Live Group Session ([groupSessions]).
      */
     val syncPlay by lazy {
         dev.nitrate.core.syncplay.SyncPlayController(server, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate))
@@ -414,10 +414,10 @@ class AppContainer(
     /** The Nitrate Companion server plugin, when the server has it (null until known or without it). */
     val companion: StateFlow<dev.nitrate.core.companion.CompanionInfo?> = companionState
 
-    /** Group Watch Sessions (Companion feature `sessions`): this device's, the join prompt, the players' notices. */
+    /** Live Group Sessions (Companion feature `sessions`): this device's, the join prompt, the players' notices. */
     val groupSessions by lazy { dev.nitrate.android.partners.GroupSessions(server, networkScope, ::nowMs) }
 
-    /** Asks to watch together: the group asked to start a Group Watch Session, someone else hosting it. */
+    /** Asks to watch together: the group asked to start a Live Group Session, someone else hosting it. */
     val groupAsks by lazy { dev.nitrate.android.partners.GroupAsks(server, networkScope) }
 
     /** This device's movie night ("Tonight"): who's here, time and mood, three picks and the votes. */
@@ -445,8 +445,8 @@ class AppContainer(
     fun asksAvailable(): Boolean = companion.value?.features?.contains(dev.nitrate.core.partners.WatchAsk.FEATURE) == true
 
     /**
-     * Starts the Group Watch Session [ask] asked for, hosted here (the user took it): its part and
-     * group, as "Start a Group Watch Session" does. The part to play, or an error.
+     * Starts the Live Group Session [ask] asked for, hosted here (the user took it): its part and
+     * group, as "Start a Live Group Session" does. The part to play, or an error.
      */
     suspend fun startAsked(ask: dev.nitrate.core.partners.WatchAsk): Pair<dev.nitrate.core.model.MediaItem?, String?> {
         val item = runCatching { server.getItem(ask.itemId) }.getOrNull() ?: return null to words("ask_title_not_on_server").string()
@@ -455,10 +455,10 @@ class AppContainer(
         return (if (error == null) item.copy(watchGroupId = ask.runId) else null) to error
     }
 
-    /** Whether the server has Group Watch Sessions ("Start a Group Watch Session"; older plugins: hidden). */
+    /** Whether the server has Live Group Sessions ("Start a Live Group Session"; older plugins: hidden). */
     fun sessionsAvailable(): Boolean = companion.value?.features?.contains(dev.nitrate.core.partners.GroupWatchSession.FEATURE) == true
 
-    /** Live chat (needs the Companion plugin): follows this device's Group Watch Session. */
+    /** Live chat (needs the Companion plugin): follows this device's Live Group Session. */
     val chat by lazy {
         dev.nitrate.core.companion.GroupChat(server, networkScope) { server.userId }.also { chat ->
             networkScope.launch {
@@ -470,7 +470,7 @@ class AppContainer(
     }
 
     /**
-     * Group chat for one playback (Companion `notes`, or live in this device's Group Watch Session): the
+     * Group chat for one playback (Companion `notes`, or live in this device's Live Group Session): the
      * title's notes pinned along it, popping up as they're reached. The player calls `start` and
      * `at`, and `close` when it goes. When the title turns out to be shared with a watch group (its
      * notes, loaded anyway, list the groups), the groups are reloaded once for this playback, so new
@@ -794,7 +794,7 @@ class AppContainer(
         if (asksAvailable()) groupAsks.refresh()
     }
 
-    /** Which Group Watch Sessions are going on now: the groups' cards and Coming up say so at once. */
+    /** Which Live Group Sessions are going on now: the groups' cards and Coming up say so at once. */
     private suspend fun sessionsLive(live: List<dev.nitrate.core.partners.GroupWatchSession>) {
         val before = partnersState.value?.live.orEmpty()
         partnersState.value = partnersState.value?.copy(live = live)
@@ -852,7 +852,7 @@ class AppContainer(
     }
 
     /**
-     * Joins an older watch-together invite: a Group Watch Session's when it is one (its player
+     * Joins an older watch-together invite: a Live Group Session's when it is one (its player
      * opens), else (sent by an older app) the SyncPlay group, kept for them; clears the invite.
      */
     suspend fun joinInvite(invite: dev.nitrate.core.partners.WatchInvite) {
@@ -1073,8 +1073,8 @@ class AppContainer(
     }.getOrElse { pages.copy(total = pages.next) }
 
     /**
-     * "Start a Group Watch Session": a Group Watch Session of the group on the part (or the group's live
-     * one), the members told at once ("Tommy started a Group Watch Session · Join"; the server pushes it), and
+     * "Start a Live Group Session": a Live Group Session of the group on the part (or the group's live
+     * one), the members told at once ("Tommy started a Live Group Session · Join"; the server pushes it), and
      * what it plays to the end counts for the group. The app then plays the part, which waits for
      * the countdown (everyone joining within the first minute starts together).
      */
@@ -1095,7 +1095,7 @@ class AppContainer(
     }
 
     /**
-     * A play the guards turned down (or that couldn't start): a Group Watch Session on it this device
+     * A play the guards turned down (or that couldn't start): a Live Group Session on it this device
      * is in, started or joined to play it, is left, since nothing here will play it; staying in it
      * left everyone waiting on a part nobody could open.
      */
@@ -1225,7 +1225,7 @@ class AppContainer(
     /** Forgets [lastCrash] (after it's been copied or put away). */
     fun clearLastCrash() { runCatching { dev.nitrate.android.files.File("${platform.filesDir}/last-crash.txt").delete() } }
 
-    /** This device's Group Watch Session as the playback guards see it (a group that watches together only asks for it). */
+    /** This device's Live Group Session as the playback guards see it (a group that watches together only asks for it). */
     private val togetherSession = object : dev.nitrate.core.plugins.TogetherSession {
         override fun participants(): List<String> = groupSessions.current.value?.members.orEmpty().map { it.name }
         override fun sessionId(): String? = groupSessions.current.value?.id
@@ -1304,7 +1304,7 @@ class AppContainer(
 
     /**
      * Who one playback is watched with, for the player's "With…" chip ([dev.nitrate.core.partners.WatchCompany]):
-     * from the groups, standings and this device's Group Watch Session already loaded, nothing polled. What's
+     * from the groups, standings and this device's Live Group Session already loaded, nothing polled. What's
      * played to the end in the same room is counted for those there (`watchedWithGroup`), and the
      * standings reload after.
      */
@@ -1350,7 +1350,7 @@ class AppContainer(
         )
 
     /**
-     * "Start a Group Watch Session" from the player's group panel: a Group Watch Session of [group] on [item] from
+     * "Start a Live Group Session" from the player's group panel: a Live Group Session of [group] on [item] from
      * [startMs] (where the player is), or the group's live one; the player already showing [item]
      * keeps pace with it (held there for the countdown). Returns an error message, if any.
      */
@@ -2072,7 +2072,7 @@ class AppContainer(
     /** The week as last read, with the groups it may name (none with only locked titles). */
     private var comingWeekRead: Pair<dev.nitrate.core.comingup.ComingUpWeek, List<dev.nitrate.core.partners.WatchGroup>>? = null
 
-    /** [comingWeek] from what was read, with the Group Watch Sessions going on now. */
+    /** [comingWeek] from what was read, with the Live Group Sessions going on now. */
     private fun showComingWeek() {
         val (week, groups) = comingWeekRead ?: return
         val today = dev.nitrate.core.comingup.ComingUp.today(nowMs(), platform.utcOffsetMs())

@@ -50,7 +50,7 @@
     <string name="chat_not_allowed">This group\'s chat is not available.</string>
     <string name="chat_no_messages">No messages yet</string>
 
-    <!-- Parent unlock, Group Watch Session overlay, group marks, refresh rate, licences, library, servers -->
+    <!-- Parent unlock, Live Group Session overlay, group marks, refresh rate, licences, library, servers -->
     <string name="parent_unlock_pin_title">%1$s. Parent PIN</string>
     <string name="parent_unlock_pin">Parent PIN</string>
     <string name="parent_unlock_title">Unlock</string>
@@ -58,7 +58,7 @@
     <string name="parent_unlock_title_only_detail">Until this device sleeps</string>
     <string name="parent_unlock_everything">Everything for 2 hours</string>
     <string name="parent_unlock_everything_detail">Locked titles are shown again too</string>
-    <string name="session_overlay_title">Group Watch Session</string>
+    <string name="session_overlay_title">Live Group Session</string>
     <string name="session_overlay_starting">Starting together in</string>
     <string name="session_overlay_start_now_hint">Start now is in the controls</string>
     <string name="session_overlay_action_controls_up">%1$s: in the controls below</string>
@@ -643,10 +643,10 @@
     <string name="trips_screen_kind_video">Video</string>
     <string name="trips_screen_kind_film">Film</string>
 
-    <!-- Navigation host: messages from other apps and Group Watch Session starts -->
+    <!-- Navigation host: messages from other apps and Live Group Session starts -->
     <string name="nitrate_nav_host_message">Message</string>
     <string name="nitrate_nav_host_title_missing">That title is not on the server</string>
-    <string name="nitrate_nav_host_session_failed">Could not start the Group Watch Session</string>
+    <string name="nitrate_nav_host_session_failed">Could not start the Live Group Session</string>
 
     <!-- Writing: the script editor -->
     <string name="writing_editor_restored">Restored %1$d from the server</string>
@@ -924,7 +924,7 @@
     <string name="watch_partners_loading">Loading…</string>
     <string name="watch_partners_none_yet">None yet.</string>
     <string name="watch_partners_asks">%1$s asks: %2$s</string>
-    <string name="watch_partners_group_watch_session">Group Watch Session</string>
+    <string name="watch_partners_group_watch_session">Live Group Session</string>
     <string name="watch_partners_schedule">Schedule</string>
     <string name="watch_partners_invite_someone">Invite someone</string>
     <string name="watch_partners_leave">Leave the group</string>
@@ -965,7 +965,13 @@
     <string name="watch_partners_add_to_group">Add to %1$s with %2$s</string>
     <string name="watch_partners_add">Add</string>
     <string name="watch_partners_counted">%1$s counted for your group with %2$s.</string>
-    <string name="watch_partners_ask_to_watch">Ask %1$s to watch together</string>
+    <string name="watch_partners_live_title">Watch live together</string>
+    <string name="watch_partners_live_start">Start now</string>
+    <string name="watch_partners_live_ask_about">Now, or in 15, 30 or 60 minutes.</string>
+    <string name="watch_partners_spoilers_title">Spoilers</string>
+    <string name="group_page_add_title">Add a title</string>
+    <string name="group_page_remove">Remove</string>
+    <string name="watch_partners_ask_to_watch">Ask %1$s to start it</string>
     <string name="watch_partners_when">When?</string>
 
     <!-- The player screen -->

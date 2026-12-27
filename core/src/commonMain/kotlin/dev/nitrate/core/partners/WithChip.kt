@@ -18,7 +18,7 @@ data class SameRoom(val groupId: String, val present: List<String>)
 /**
  * What the player's "With…" chip says about a playback: who it counts with ([context], from
  * [WatchPartners.contextFor]), the user's [groups] on the title (what "Counts for" offers), the
- * others in this device's Group Watch Session ([session], names; [inSession] even before anyone
+ * others in this device's Live Group Session ([session], names; [inSession] even before anyone
  * joins; [startedByMe] when the user started it) and who's in the room ([room]).
  */
 data class WithChip(
@@ -29,7 +29,7 @@ data class WithChip(
     val room: SameRoom? = null,
     val startedByMe: Boolean = false,
 ) {
-    /** Shown only for a title shared with a group, or while in a Group Watch Session. */
+    /** Shown only for a title shared with a group, or while in a Live Group Session. */
     val shown: Boolean get() = groups.isNotEmpty() || inSession
 
     /** The group "Counts for" has chosen now (null: just the user). */
@@ -44,7 +44,7 @@ data class WithChip(
 
     /**
      * The group panel's top line, what this play is for (chosen before it started, locked while it
-     * plays): "In a Group Watch Session with Tommy, Suzy", "In the room with Tommy", "Group · Tommy &
+     * plays): "In a Live Group Session with Tommy, Suzy", "In the room with Tommy", "Group · Tommy &
      * Suzy", "Individual".
      */
     val label: Words get() = when {
@@ -58,7 +58,7 @@ data class WithChip(
     /**
      * The player's group button, the viewing label (it opens the group panel): the group's name
      * ("Tommy & Suzy", drawn with the people mark), "Individual" (with the check), "Tommy · in the
-     * room", or "Group Watch Session · Tommy, Suzy".
+     * room", or "Live Group Session · Tommy, Suzy".
      */
     val button: Words get() = when {
         inSession -> if (session.isEmpty()) words("partners_chip_session") else words("partners_chip_session_named", and(session))
@@ -76,7 +76,7 @@ data class WithChip(
         else -> group?.others?.map { it.name }.orEmpty()
     }.take(3).map { it.trim().take(1).uppercase() }.filter { it.isNotEmpty() }
 
-    /** Who's here, for the panel: "You, Tommy and Suzy, in a Group Watch Session", "You and Tommy, in the room", "Watching on your own". */
+    /** Who's here, for the panel: "You, Tommy and Suzy, in a Live Group Session", "You and Tommy, in the room", "Watching on your own". */
     val who: Words get() = when {
         inSession && session.isNotEmpty() -> words("partners_who_session", WatchPartners.names(session))
         inSession -> words("partners_who_session_alone")
@@ -115,7 +115,7 @@ data class WithChip(
 
         /**
          * The chip for [item]: its context ([WatchPartners.contextFor] with [with] and the
-         * session's names), and this device's Group Watch Session [session] (who's in it by name,
+         * session's names), and this device's Live Group Session [session] (who's in it by name,
          * the user left out). Null for a title the user shares with no group, outside a session.
          */
         fun of(
@@ -256,12 +256,12 @@ data class PlaySample(val itemId: String, val positionMs: Long, val durationMs: 
  * Who one playback is watched with, for the player's group button ("Group · Tommy"):
  * where it started ([start]'s origin: a group's card, the page's Group/Individual pill, elsewhere;
  * locked while it plays: [countFor] is only for the guard's answer before playing), who's in the room, all from data the app has already loaded
- * (the groups, where the user stands, this device's Group Watch Session); nothing is polled. [start] as
+ * (the groups, where the user stands, this device's Live Group Session); nothing is polled. [start] as
  * each item starts (the same title rolling on keeps where it started and the choices; another
  * title starts afresh), [left] as it ends or the player leaves: a part played to the end (90 %)
  * counts once, for those in the room ([record], `watchedWithGroup`), else for the groups it
  * counts for ([mark], `markForGroups`; [WatchPartners.countingFor]), asking "Just this group / All
- * groups where it's next" through [ask] when it's next in others too. A Group Watch Session is
+ * groups where it's next" through [ask] when it's next in others too. A Live Group Session is
  * counted by the server, not here.
  */
 class WatchCompany(
@@ -402,7 +402,7 @@ class WatchCompany(
     val choice: WatchingWith? get() = with.value
 
     /**
-     * What playing [playing] counts for now: nothing in a Group Watch Session (the server counts those)
+     * What playing [playing] counts for now: nothing in a Live Group Session (the server counts those)
      * or in the same room (counted for those there); the user's change ("Change": a group, or none);
      * else by where it started ([WatchPartners.countingFor]).
      */

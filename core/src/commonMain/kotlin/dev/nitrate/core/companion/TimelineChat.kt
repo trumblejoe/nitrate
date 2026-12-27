@@ -36,7 +36,7 @@ data class TimelineNote(
     val atMs: Long = 0,
     /** An older moment (kept before notes; may have no words). */
     val moment: Boolean = false,
-    /** Came live from this device's Group Watch Session's chat. */
+    /** Came live from this device's Live Group Session's chat. */
     val live: Boolean = false,
     /** From an older thread someone in this live session is replaying for everyone there: for this session only. */
     val brought: Boolean = false,
@@ -139,7 +139,7 @@ class NoteClock(private val selfId: () -> String?) {
         shown += note.id
     }
 
-    /** A message from the live session (a Group Watch Session): shown at once when on, unless already shown pinned. */
+    /** A message from the live session (a Live Group Session): shown at once when on, unless already shown pinned. */
     fun live(note: TimelineNote): TimelineNote? {
         if (notes.any { Notes.same(it, note) && it.id in shown }) return null
         // The live copy of a note already loaded (not reached yet) takes its place: one entry each.
@@ -211,15 +211,15 @@ class NoteClock(private val selfId: () -> String?) {
  * group's threads and the current threads' messages, which pop up as playback reaches them (only
  * the groups the playback counts for, [focus]); what's written goes into the group's current thread
  * (the server picks it). [play] replays an older thread too (its messages pop up the same way); in a
- * Group Watch Session a replay picked by anyone there plays for everyone. Without `threads` it is as before: the title's pinned notes
+ * Live Group Session a replay picked by anyone there plays for everyone. Without `threads` it is as before: the title's pinned notes
  * (loaded once as it starts, again only every [REFRESH_MS] or when the chat is opened after
- * [REOPEN_MS]) pop up as they're reached. Live messages from this device's Group Watch Session show at once.
+ * [REOPEN_MS]) pop up as they're reached. Live messages from this device's Live Group Session show at once.
  */
 class TimelineChat(
     private val server: MediaServer,
     private val scope: CoroutineScope,
     private val selfId: () -> String?,
-    /** The live chat of the Group Watch Session this device is in, if any (its messages pop up at once). */
+    /** The live chat of the Live Group Session this device is in, if any (its messages pop up at once). */
     private val live: GroupChat? = null,
     /** Whether the server writes live messages as notes (`livenotes`); older ones get them twice, live and pinned. */
     private val liveNotes: () -> Boolean = { true },
@@ -284,7 +284,7 @@ class TimelineChat(
     val soloAvailable: StateFlow<Boolean> = _soloAvailable
 
     private val _replaying = MutableStateFlow<String?>(null)
-    /** The older thread replayed too (null: none). In a Group Watch Session, the one picked for everyone. */
+    /** The older thread replayed too (null: none). In a Live Group Session, the one picked for everyone. */
     val replaying: StateFlow<String?> = _replaying
 
     private val _popups = MutableSharedFlow<TimelineNote>(extraBufferCapacity = 32)
@@ -414,7 +414,7 @@ class TimelineChat(
         publish()
     }
 
-    /** This device's Group Watch Session's conversation on the title: the thread replayed for everyone, if any. */
+    /** This device's Live Group Session's conversation on the title: the thread replayed for everyone, if any. */
     private fun loadSessionChat() {
         val id = itemId ?: return
         val session = sessionId ?: return
@@ -440,7 +440,7 @@ class TimelineChat(
     /**
      * Replays an older thread too ([threadId]; null: just the group's conversation): its messages pop
      * up as continuous playback passes them and list up to the furthest point reached; what's
-     * written still goes into the current thread. In a Group Watch Session it replays for everyone
+     * written still goes into the current thread. In a Live Group Session it replays for everyone
      * there. Fails without threads, or outside the session.
      */
     suspend fun play(threadId: String?): Result<Unit> {

@@ -21,7 +21,7 @@ import dev.nitrate.tv.R
 
 /**
  * A watch-together invite from an older Nitrate app (checked every two minutes while the app is open and as it comes back into view; TVs
- * show no notifications), kept for compatibility: Join puts this TV in that session (a Group Watch
+ * show no notifications), kept for compatibility: Join puts this TV in that session (a Live Group
  * Session's, else the older app's SyncPlay group), Not now turns it down. Nitrate's own "Watch now
  * together" sends no invites: the group's apps are told at once (the join prompt).
  */

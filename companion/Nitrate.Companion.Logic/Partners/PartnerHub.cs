@@ -59,7 +59,7 @@ public record TitleView(Guid Id, string Name, Guid? LockedFromId = null, DateTim
     /// <summary>Gets the caller's own playlist of the list this is the group's copy of (null: they have none, or it's no copy).</summary>
     public Guid? OwnId { get; init; }
 
-    /// <summary>Gets its own next (or current) Group Watch Session, where each of the group's titles has one.</summary>
+    /// <summary>Gets its own next (or current) Live Group Session, where each of the group's titles has one.</summary>
     public PartyView? Party { get; init; }
 
     /// <summary>Gets the other members who can't open all of it on this server (library access or parental rating); empty when everyone can.</summary>
@@ -1214,7 +1214,7 @@ public partial class PartnerHub
     /// <summary>
     /// Played to the end in a live (SyncPlay) session (<paramref name="sessionId"/>, its SyncPlay
     /// group) whose participants are <paramref name="present"/>. It counts, for each member there,
-    /// in every group the session was started for (<see cref="SessionFor"/>, or a Group Watch
+    /// in every group the session was started for (<see cref="SessionFor"/>, or a Live Group
     /// Session's own) whose titles hold the item. When the session can't tell which group it's
     /// for, it counts in each group that everyone there (two or more) is in and for which the item
     /// is the next part for each of them by the group's record. Whoever wasn't there simply falls

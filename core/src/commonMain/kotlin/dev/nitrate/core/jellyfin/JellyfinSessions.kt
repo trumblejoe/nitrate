@@ -14,7 +14,7 @@ import io.ktor.http.contentType
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
-// The Companion's Group Watch Sessions (feature `sessions`, `/Nitrate/Sessions`), and their news on
+// The Companion's Live Group Sessions (feature `sessions`, `/Nitrate/Sessions`), and their news on
 // the "Nitrate.Party" messages (kind `session`). Outside the OpenAPI contract test.
 
 @Serializable internal data class SessionMemberDto(
@@ -91,7 +91,7 @@ internal fun decodeSessionNews(text: String): SessionNews? = runCatching {
     }
 }.getOrNull()
 
-/** The Companion's Group Watch Sessions (`/Nitrate/Sessions`); every answer carries the server's clock. */
+/** The Companion's Live Group Sessions (`/Nitrate/Sessions`); every answer carries the server's clock. */
 internal class JellyfinSessions(private val client: JellyfinClient) {
     suspend fun mine(): List<GroupWatchSession> = call { client.get("Nitrate", "Sessions") }.decode<List<SessionDto>>().map { it.toModel() }
 

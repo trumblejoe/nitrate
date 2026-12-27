@@ -102,7 +102,9 @@ import dev.nitrate.mobile.ui.res.group_page_no_messages
 import dev.nitrate.mobile.ui.res.group_page_not_found
 import dev.nitrate.mobile.ui.res.group_page_not_started
 import dev.nitrate.mobile.ui.res.group_page_open_conversation
+import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.group_page_play
+import dev.nitrate.mobile.ui.res.group_page_remove
 import dev.nitrate.mobile.ui.res.group_page_schedule
 import dev.nitrate.mobile.ui.res.group_page_send
 import dev.nitrate.mobile.ui.res.group_page_titles
@@ -170,6 +172,7 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
     var schedule by remember { mutableStateOf(false) }
     var inviting by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<dev.nitrate.core.partners.TogetherChoice.RemoveTitle?>(null) }
     var leaving by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
     var stats by remember { mutableStateOf(false) }
@@ -252,6 +255,11 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
                     if (companion?.features?.contains(dev.nitrate.core.partners.WatchPartners.NAMES_FEATURE) == true) TextButton(onClick = { naming = true }) {
                         Text(stringResource(if (group.name.isBlank()) Res.string.group_name_add else Res.string.group_name_change))
                     }
+                    // The title shown, while the group has another to keep.
+                    group.titles.firstOrNull()?.takeIf { !easy && state.each.size > 1 }?.let { t ->
+                        val remove = dev.nitrate.core.partners.TogetherChoice.RemoveTitle(group, t.id, groupTitleName(group))
+                        TextButton(onClick = { removing = remove }) { Text(remove.label.text(), color = MaterialTheme.colorScheme.error) }
+                    }
                     if (!easy) TextButton(onClick = { leaving = true }) {
                         Text(stringResource(Res.string.group_page_leave), color = MaterialTheme.colorScheme.error)
                     }
@@ -267,6 +275,23 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
     if (stats) NitrateSheet(onDismissRequest = { stats = false }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) { GroupStatsContent(actions, group.id) }
     if (inviting) WatchWithDialog(actions, dev.nitrate.core.model.MediaItem(group.seriesId, group.seriesName, dev.nitrate.core.model.ItemKind.SERIES), group.id) { inviting = false }
     if (adding) AddTitlesDialog(actions, state.whole ?: group) { adding = false }
+    removing?.let { c ->
+        var error by remember(c) { mutableStateOf<String?>(null) }
+        NitrateDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(c.question.text()) },
+            text = { Column { Text(c.about.text()); error?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        val e = container.runTogether(c)
+                        if (e != null) error = e else { removing = null; shownTitle = page.afterRemoving(c.group.id) }
+                    }
+                }) { Text(stringResource(Res.string.group_page_remove)) }
+            },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(Res.string.cancel)) } },
+        )
+    }
     if (leaving) NitrateDialog(
         onDismissRequest = { leaving = false },
         title = { Text(stringResource(Res.string.watch_partners_leave_title, (state.whole ?: group).titleNames.text(), (state.whole ?: group).label.text())) },

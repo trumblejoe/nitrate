@@ -90,7 +90,7 @@ data class TitleThreads(
 }
 
 /**
- * A Group Watch Session's conversation on one title: the thread everyone there writes into
+ * A Live Group Session's conversation on one title: the thread everyone there writes into
  * ([chatId], the group's current one), and the older thread someone there picked to replay for
  * everyone ([along], by [by]) with its messages as the viewer gets them (brought ones only for the session).
  */

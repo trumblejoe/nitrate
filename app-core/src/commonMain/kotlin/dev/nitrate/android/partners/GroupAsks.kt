@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
  * Asks to watch together on this device (Companion feature [WatchAsk.FEATURE]): the one to answer
  * now ([asking]: someone in a group would like to watch together, "Start it" / Not now), a later
  * one this user took whose time came ([due]), what the user's own asks came to ([toAsker]), and
- * what to start here ([starts]: the app starts the Group Watch Session and plays it, as host).
+ * what to start here ([starts]: the app starts the Live Group Session and plays it, as host).
  * Told by the Companion's news as it happens, and read again when the app comes back.
  */
 class GroupAsks(private val server: MediaServer, private val scope: CoroutineScope) {

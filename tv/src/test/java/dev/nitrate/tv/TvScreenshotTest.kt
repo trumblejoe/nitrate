@@ -3114,7 +3114,7 @@ class TvScreenshotTest {
         c.refreshCompanionForTests()
     }) { c -> dev.nitrate.tv.ui.settings.ImagesOverviewScreen(c, onManage = {}) }
 
-    /** Will's group meets every evening: its next Group Watch Session is in two days. */
+    /** Will's group meets every evening: its next Live Group Session is in two days. */
     private fun comingUpGroup(c: AppContainer) {
         val fake = c.server as dev.nitrate.testing.FakeServer
         fake.partnerInfo = fake.partnerInfo.copy(groups = listOf(
@@ -4481,18 +4481,18 @@ class TvScreenshotTest {
         check(focusedHasText("Chat")) { "the Chat button comes next; focused: ${focusedNodes()}" }
     }
 
-    /** OK on it opens the group panel beside the video: who it counts for, Start a Group Watch Session (the chat is the Chat button's). */
+    /** OK on it opens the group panel beside the video: who it counts for, Start a Live Group Session (the chat is the Chat button's). */
     @Test fun playerGroupPanel() = withPlayer("tv-player-group-panel", chats = true) {
         reachGroupButton()
         press("ok")
         settle(600)
         settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "the top line says what the play is for" }
-        check(focusedHasText("Start a Group Watch Session")) { "focus on the first thing to do; focused: ${focusedNodes()}" }
+        check(focusedHasText("Start a Live Group Session")) { "focus on the first thing to do; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Change", substring = true)).fetchSemanticsNodes().isEmpty()) { "locked: nothing to change it here" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watching on your own")).fetchSemanticsNodes().isNotEmpty()) { "it says you watch on your own" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Chat · ", substring = true)).fetchSemanticsNodes().isEmpty()) { "the chat isn't in the group panel" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Start a Group Watch Session")).fetchSemanticsNodes().isNotEmpty()) { "Start a Group Watch Session is offered" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Start a Live Group Session")).fetchSemanticsNodes().isNotEmpty()) { "Start a Live Group Session is offered" }
     }
 
     /**
@@ -4642,7 +4642,7 @@ class TvScreenshotTest {
         audioDelayMs = audioDelay, defaultAudioDelayMs = 0, onAudioDelay = {}, onAudioDelayAsDefault = {},
         frameRate = dev.nitrate.core.playback.FrameRateMatch.ALWAYS, defaultFrameRate = dev.nitrate.core.playback.FrameRateMatch.SEAMLESS,
         refreshNote = dev.nitrate.tv.ui.player.refreshNote(23.976f, 59.94f),
-        pages = listOf("Speakers", "Second subtitles", "Find subtitles", "Start a Group Watch Session").map { it to { _: () -> Unit -> androidx.tv.material3.OutlinedButton(onClick = {}) { androidx.tv.material3.Text("$it page") } } },
+        pages = listOf("Speakers", "Second subtitles", "Find subtitles", "Start a Live Group Session").map { it to { _: () -> Unit -> androidx.tv.material3.OutlinedButton(onClick = {}) { androidx.tv.material3.Text("$it page") } } },
     )
 
     /** The More panel over the video, opened on [tab]. */
@@ -4686,7 +4686,7 @@ class TvScreenshotTest {
     /** Settings → More → a page: focus goes into the page, and Back (one press) returns to its chip. */
     @Test fun moreSettingsPageFocus() = moreSheet("tv-more-settings-page", "settings", "down") {
         // ▼ lands on whichever More chip sits under the focused one (it moves with the theme's type), then ◀ along the row.
-        val inMore = { listOf("Speakers", "Second subtitles", "Find subtitles", "Group Watch").any { focusedHasText(it) } }
+        val inMore = { listOf("Speakers", "Second subtitles", "Find subtitles", "Live Group").any { focusedHasText(it) } }
         repeat(12) { if (!inMore()) press("down") }
         repeat(4) { if (!focusedHasText("Speakers")) press("left") }
         check(focusedHasText("Speakers")) { "should reach the Speakers chip" }
@@ -6090,7 +6090,7 @@ class TvScreenshotTest {
         }
     }
 
-    /** "Will started a Group Watch Session": the join prompt off the player, Join focused (late: Join at …, Start from the beginning). */
+    /** "Will started a Live Group Session": the join prompt off the player, Join focused (late: Join at …, Start from the beginning). */
     /** A part watched live is over: the group's titles by their covers, the first focused, and how long there is to choose. */
     @Test fun sessionContinue() = shoot("tv-session-continue", act = {
         settle(600)
@@ -6278,9 +6278,9 @@ class TvScreenshotTest {
 
     /** The Watching together row of [groups] on a page drawn as [content]. */
     @androidx.compose.runtime.Composable
-    private fun GroupsRow(c: AppContainer, groups: dev.nitrate.testing.SampleGroups, onPlay: (dev.nitrate.core.model.MediaItem) -> Unit = {}, content: @androidx.compose.runtime.Composable (dev.nitrate.core.rows.MediaRow) -> Unit) {
+    private fun GroupsRow(c: AppContainer, groups: dev.nitrate.testing.SampleGroups, onPlay: (dev.nitrate.core.model.MediaItem) -> Unit = {}, onOpenGroup: ((String, String?) -> Unit)? = null, content: @androidx.compose.runtime.Composable (dev.nitrate.core.rows.MediaRow) -> Unit) {
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.components.LocalPartnersInfo provides groups.info, dev.nitrate.tv.ui.components.LocalGroupStandings provides groups.standings) {
-            dev.nitrate.tv.ui.partners.TogetherHost(c, true, onPlay = onPlay, onOpenShow = { _, _ -> }) { content(groups.row()) }
+            dev.nitrate.tv.ui.partners.TogetherHost(c, true, onPlay = onPlay, onOpenShow = { _, _ -> }, onOpenGroup = onOpenGroup) { content(groups.row()) }
         }
     }
 
@@ -6319,6 +6319,40 @@ class TvScreenshotTest {
 
     @Test fun togetherGroupsRows() = shoot("tv-together-groups-rows", { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvArrangement = dev.nitrate.core.pages.PageArrangement.ROWS)) }, act = { groupNamesByRemote("tv-together-groups-rows-names") }) { c ->
         GroupsRow(c, dev.nitrate.testing.SampleGroups()) { row -> dev.nitrate.tv.ui.rows.RowsPage(listOf(otherRow("Above"), row, otherRow("Below")), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, startOnRows = true) }
+    }
+
+    /** OK on a group's name opens its page on its most pressing title; holding it offers the whole group's own choices, on rows and over full-screen artwork. */
+    private fun groupNamePress(opened: List<String>) {
+        if (!somethingFocused()) { press("down"); settle(1_000) }
+        press("up"); settle(600)
+        press("ok"); settle(600)
+        check(opened == listOf("movies~series-1")) { "its page: $opened" }
+        holdKey(android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+        check(focusedHasText("Watch live") && shows("Open the group page")) { "the menu, on tonight's session; focused: ${focusedNodes()}" }
+        check(shows("Schedule") && shows("Add a title to the group") && shows("Leave the group with")) { "the whole group's choices" }
+        check(opened.size == 1) { "letting go opened nothing: $opened" }
+        compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { it[it.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-together-group-menu-open.png")
+        chooseExactly("Open the group page"); settle(600)
+        check(opened == listOf("movies~series-1", "movies")) { "from the menu: $opened" }
+    }
+
+    @Test fun togetherGroupMenu() {
+        val opened = mutableListOf<String>()
+        shoot("tv-together-group-menu", { c -> withSampleGroups(c) }, act = { groupNamePress(opened) }) { c ->
+            GroupsRow(c, dev.nitrate.testing.SampleGroups(), onOpenGroup = { g, _ -> opened += g }) { row -> dev.nitrate.tv.ui.rows.RowsPage(listOf(row, otherRow("Below")), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, startOnRows = true) }
+        }
+    }
+
+    @Test fun togetherGroupMenuFullArt() {
+        val opened = mutableListOf<String>()
+        shoot("tv-together-group-menu-full-art", { c -> withSampleGroups(c) }, act = { groupNamePress(opened) }) { c ->
+            GroupsRow(c, dev.nitrate.testing.SampleGroups(), onOpenGroup = { g, _ -> opened += g }) { row -> dev.nitrate.tv.ui.home.FullArtPage(listOf(row, otherRow("Below")), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, onEditPage = {}) }
+        }
+    }
+
+    private suspend fun withSampleGroups(c: AppContainer) {
+        (c.server as dev.nitrate.testing.FakeServer).partnerInfo = dev.nitrate.testing.SampleGroups().info
+        c.refreshPartners()
     }
 
     /** Rows down a side: ▲ ▼ move along the column, and past its first card to the names. */
@@ -6435,7 +6469,7 @@ class TvScreenshotTest {
         check(shows("Live now")) { "its line says so; focused: ${focusedNodes()}" }
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
-    /** In the player too: someone starts a Group Watch Session and the question takes focus over the video (Join first), not just a note. */
+    /** In the player too: someone starts a Live Group Session and the question takes focus over the video (Join first), not just a note. */
     @Test fun sessionJoinPromptInPlayer() = shoot("tv-session-join-in-player", setup = { c -> c.refreshCompanionForTests() }, act = {
         settle(600)
         check(focusedHasText("Join")) { "Join is focused over the player; focused: ${focusedNodes()}" }
@@ -6468,7 +6502,7 @@ class TvScreenshotTest {
     }
 
     /**
-     * In a Group Watch Session, 2 minutes behind Will: the notice shows over the video without taking
+     * In a Live Group Session, 2 minutes behind Will: the notice shows over the video without taking
      * focus, and Catch up is a button in the controls, reached with the D-pad.
      */
     @Test fun playerSessionCatchUp() = shoot("tv-player-session-catch-up", setup = { c ->
@@ -7195,7 +7229,7 @@ class TvScreenshotTest {
     /** The group's Change the schedule page: the same lines, with Ask the group focused. */
     @Test fun scheduleChange() = shoot("tv-schedule-change", setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }, act = {
         check(focusedHasText("Ask the group")) { "focused: ${focusedNodes()}" }
-        listOf("How often", "Group Watch Session").forEach { t -> check(shows(t)) { "shows $t" } }
+        listOf("How often", "Live Group Session").forEach { t -> check(shows(t)) { "shows $t" } }
         repeat(20) { if (!focusedHasText("How often")) press("up") }
         check(focusedHasText("How often")) { "▲ reaches the first line; focused: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.partners.ScheduleChangeDialog(c, c.partners.value!!.groups.first()) {} }
@@ -7305,7 +7339,8 @@ class TvScreenshotTest {
 
     @Test fun togetherChoices() = shoot("tv-together-choices", setup = { c -> c.refreshCompanionForTests() }, act = {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watching in the same room", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the same room is offered" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Add a title to the group", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "adding a title is offered" }
+        check(shows("Mark S1:E4 watched · Group") || shows("Mark watched for the group")) { "marking it is offered" }
+        check(!shows("Add a title to the group") && !shows("Leave the group")) { "what is the whole group's is on its page" }
     }) { c ->
         val info by c.partners.collectAsState()
         val episode = dev.nitrate.core.model.MediaItem("ep-together", "The Long Night", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4)
@@ -7319,6 +7354,50 @@ class TvScreenshotTest {
         val info by c.partners.collectAsState()
         val episode = dev.nitrate.core.model.MediaItem("ep-together", "The Long Night", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4)
         dev.nitrate.tv.ui.partners.TogetherChoicesDialog(c, episode, info, onPlay = {}, onOpenShow = { _, _ -> }, onStart = {}, onCustomize = {}, onOpenGroup = { _, _ -> }) {}
+    }
+
+    /** One group's card held: under headings; "Watch live together…" opens its two ways and Back returns; "Spoilers" says what it does, and choosing shows on the panel. */
+    @Test fun togetherChoicePages() = shoot("tv-together-choice-pages", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).let { f ->
+            f.companionFeatures += listOf("sessions", "asks")
+            f.partnerInfo = f.partnerInfo.copy(groups = f.partnerInfo.groups.map { it.copy(schedule = dev.nitrate.core.partners.GroupSchedule(together = true)) })
+        }
+        c.refreshCompanionForTests(); c.refreshPartners()
+    }, act = {
+        waitFor { shows("Watch live together…") }
+        check(shows("This episode") && shows("More") && shows("Open the group page")) { "under headings" }
+        chooseExactly("Watch live together…"); settle(600)
+        check(focusedHasText("Start now") && shows("to join you.") && shows("Now, or in 15, 30 or 60 minutes.")) { "both ways, said; focused: ${focusedNodes()}" }
+        compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { it[it.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-together-watch-live.png")
+        compose.runOnUiThread { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; settle(600)
+        check(shows("Open the group page") && somethingFocused()) { "Back returns to the choices" }
+        chooseExactly("Spoilers: Group's progress"); settle(600)
+        check(shows("Hides only episodes you have not seen.") && shows("Nobody else is affected.")) { "what each does, and how far" }
+        compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { it[it.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-together-spoilers.png")
+        chooseExactly("My progress"); settle(1_500)
+        waitFor { shows("Spoilers: My progress") }
+    }) { c ->
+        val info by c.partners.collectAsState()
+        val prefs by c.displaySettings.prefs("user-1").collectAsState(dev.nitrate.core.pages.DisplayPrefs())
+        val episode = dev.nitrate.core.model.MediaItem("ep-together", "The Long Night", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4, watchGroupId = "g1")
+        androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.components.LocalDisplayPrefs provides prefs) {
+            dev.nitrate.tv.ui.partners.TogetherChoicesDialog(c, episode, info, onPlay = {}, onOpenShow = { _, _ -> }, onStart = {}, onCustomize = {}, onOpenGroup = { _, _ -> }) {}
+        }
+    }
+
+    /** The group page's options: add a title, and with several, remove the one shown (asked first, Cancel focused). */
+    @Test fun groupPageTitles() {
+        shoot("tv-group-title-removed", setup = { c -> withSampleGroups(c) }, act = {
+            waitFor { shows("Group options") }
+            chooseExactly("Group options"); settle(600)
+            check(shows("Add a title")) { "a title can be added" }
+            chooseExactly("Remove The Night Reel from the group"); settle(600)
+            check(focusedHasText("Cancel") && shows("Remove The Night Reel from the group?")) { "asked first; focused: ${focusedNodes()}" }
+            compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { it[it.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-group-title-remove.png")
+            chooseExactly("Remove"); settle(1_500)
+            waitFor { !shows("The Night Reel") && shows("Second Feature") }
+            check(!shows("The Night Reel") && shows("Second Feature") && somethingFocused()) { "the page is on the title left; focused: ${focusedNodes()}" }
+        }) { c -> dev.nitrate.tv.ui.partners.GroupScreen(c, "movies~series-1", null, onPlay = {}) { _, _ -> } }
     }
 
     /** The group's page with the whole conversation open, and OK pressed on a message: the quick reactions and Reply. */

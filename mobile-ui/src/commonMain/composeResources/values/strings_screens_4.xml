@@ -496,7 +496,7 @@
     <string name="mobile_app_start_failed_hint">Something went wrong. Try again in a moment.</string>
     <string name="mobile_app_message">Message</string>
     <string name="mobile_app_title_missing">That title is not on the server</string>
-    <string name="mobile_app_session_failed">Could not start the Group Watch Session</string>
+    <string name="mobile_app_session_failed">Could not start the Live Group Session</string>
 
     <!-- Who is watching (profiles) and the PIN pad -->
     <string name="profiles_unreachable">Cannot reach %1$s right now.</string>
@@ -618,10 +618,10 @@
     <string name="playback_fix_choose_in_player">Choose this in the player.</string>
     <string name="playback_fix_media_info">Media info</string>
 
-    <!-- Remote: Group Watch Session -->
+    <!-- Remote: Live Group Session -->
     <string name="remote_session_failed">That did not work</string>
-    <string name="remote_session_title">Group Watch Session</string>
-    <string name="remote_session_start">Start a Group Watch Session</string>
+    <string name="remote_session_title">Live Group Session</string>
+    <string name="remote_session_start">Start a Live Group Session</string>
     <string name="remote_session_choose">Choose who to watch with</string>
     <string name="remote_session_group">%1$s · %2$s</string>
     <string name="remote_session_end_question">End it for everyone?</string>
@@ -631,7 +631,7 @@
     <string name="remote_session_end_for_everyone">End for everyone</string>
 
     <!-- Choose for a TV -->
-    <string name="choose_for_tv_group_session">Group Watch Session with %1$s on %2$s</string>
+    <string name="choose_for_tv_group_session">Live Group Session with %1$s on %2$s</string>
     <string name="choose_for_tv_your_group">your group</string>
     <string name="choose_for_tv_choosing">Choosing for %1$s</string>
     <string name="choose_for_tv_showing">Showing it on %1$s</string>
