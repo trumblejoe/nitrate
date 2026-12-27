@@ -16,14 +16,13 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import androidx.tv.material3.DenseListItem
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
@@ -43,7 +42,15 @@ import dev.nitrate.core.playlists.BroadcastWords
 import dev.nitrate.core.words.DayDate
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
+import dev.nitrate.tv.R
+import dev.nitrate.tv.ui.lists.OptionLine
+import dev.nitrate.tv.ui.lists.PanelDone
+import dev.nitrate.tv.ui.lists.PanelNote
+import dev.nitrate.tv.ui.lists.SettingLine
+import dev.nitrate.tv.ui.lists.SettingLines
+import dev.nitrate.tv.ui.lists.StepLine
 import dev.nitrate.tv.ui.lists.TakeFocus
+import dev.nitrate.tv.ui.partners.LinesHeading
 import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.tv.ui.theme.Button
 import dev.nitrate.tv.ui.theme.OutlinedButton
@@ -77,31 +84,37 @@ internal fun BroadcastDialog(pace: BroadcastPace, today: Long, onWatchNow: ((Med
     }
 }
 
-/** A start year and what it gives: earlier or later, the first day and the last (or that it doesn't suit). [fresh]: not followed yet. */
+/**
+ * What a start [year] gives, asked for as it changes (null until answered). [fresh]: not followed yet, so one whose
+ * first day this year has gone by is offered from next year (once: an earlier year can still be chosen).
+ */
 @Composable
-internal fun StartYear(container: AppContainer, titleId: String, year: Int, onYear: (Int) -> Unit, onSuits: (Boolean) -> Unit, fresh: Boolean) {
-    // A new one whose first day this year has gone by is offered from next year (once: an earlier year can still be chosen).
+private fun rememberBroadcast(container: AppContainer, titleId: String, year: Int, onYear: (Int) -> Unit, onSuits: (Boolean) -> Unit, fresh: Boolean): BroadcastSchedule? {
     var offered by remember(titleId) { mutableStateOf(!fresh) }
     var preview by remember(titleId) { mutableStateOf<BroadcastSchedule?>(null) }
+    // The answer comes later: by then the rest of the schedule may have changed.
+    val currentYear by androidx.compose.runtime.rememberUpdatedState(onYear)
     LaunchedEffect(titleId, year) {
         // A few presses in a row ask once.
         kotlinx.coroutines.delay(250)
         preview = runCatching { container.server.broadcastSchedule(titleId, year) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
         onSuits(preview?.suits == true)
-        preview?.firstDay?.let { first -> if (!offered && first < container.playlists.today()) onYear(year + 1) }
+        preview?.firstDay?.let { first -> if (!offered && first < container.playlists.today()) currentYear(year + 1) }
         if (preview != null) offered = true
     }
+    return preview
+}
+
+/** The start year, stepped with ◀ ▶, and what it gives: the first day and the last (or that it doesn't suit). */
+@Composable
+private fun YearLine(container: AppContainer, year: Int, preview: BroadcastSchedule?, onYear: (Int) -> Unit) {
     val years = BroadcastSchedule.years(Day.fromEpochDay(container.playlists.today()).year)
-    val earlier = BroadcastWords.earlier.text()
-    val later = BroadcastWords.later.text()
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { if (year > years.first) onYear(year - 1) }, modifier = Modifier.semantics { contentDescription = earlier }) { Text("−") }
-        Text(BroadcastWords.startsIn(year).text(), style = MaterialTheme.typography.titleMedium)
-        OutlinedButton(onClick = { if (year < years.last) onYear(year + 1) }, modifier = Modifier.semantics { contentDescription = later }) { Text("+") }
+    StepLine(stringResource(R.string.broadcast_starts_in), year.toString(), BroadcastWords.earlier.text(), BroadcastWords.later.text()) { step ->
+        if (year + step in years) onYear(year + step)
     }
     preview?.let { p ->
-        if (!p.suits) Text(BroadcastWords.notSuited.text(), color = MaterialTheme.colorScheme.error)
-        else BroadcastWords.dates(p)?.let { Text(it.text(), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (!p.suits) Text(BroadcastWords.notSuited.text(), Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.error)
+        else BroadcastWords.dates(p)?.let { PanelNote(it.text()) }
     }
 }
 
@@ -138,7 +151,7 @@ internal fun PlaylistScheduleDialog(container: AppContainer, playlist: MediaItem
         FilterChip(!follow, { follow = false }, if (now == null) Modifier.focusRequester(first) else Modifier) { Text(BroadcastWords.ownPace.text()) }
         FilterChip(follow, { follow = true }, if (now == null) Modifier else Modifier.focusRequester(first)) { Text(BroadcastWords.follow.text()) }
         Text((if (follow) BroadcastWords.about else if (now != null && started) BroadcastWords.stopNote else BroadcastWords.ownPaceNote).text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (follow) StartYear(container, playlist.id, year, { year = it }, { suits = it }, fresh = now == null)
+        if (follow) YearLine(container, year, rememberBroadcast(container, playlist.id, year, { year = it }, { suits = it }, fresh = now == null)) { year = it }
         if (follow && now == null && started) FreshOrCarried(carry) { carry = it }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         // Kept focusable while it can't be pressed, so focus never falls out of the dialog.
@@ -156,14 +169,35 @@ internal fun BroadcastPicker(schedule: GroupSchedule, titles: List<GroupTitle>, 
     val suited by produceState(emptySet<String>(), titles.map { it.id }) { value = container.playlists.suited(titles.map { it.id }) }
     val offered = titles.filter { it.id in suited || it.id in schedule.broadcasts }
     if (offered.isEmpty()) return
-    Text(BroadcastWords.follow.text(), style = MaterialTheme.typography.titleSmall)
-    Text(BroadcastWords.about.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    offered.forEach { t ->
-        val fresh = remember(t.id) { t.id !in schedule.broadcasts }
-        val year = schedule.broadcasts[t.id]
-        FilterChip(year != null, { onChange(schedule.broadcasting(t.id, if (year == null) Day.fromEpochDay(container.playlists.today()).year else null)) }) { Text(t.name) }
-        if (year != null) StartYear(container, t.id, year, { onChange(schedule.broadcasting(t.id, it, carried = t.id in schedule.carry)) }, {}, fresh = fresh)
-        if (year != null && fresh && t.id in started) FreshOrCarried(t.id in schedule.carry) { onChange(schedule.broadcasting(t.id, year, carried = it)) }
+    LinesHeading(BroadcastWords.follow.text())
+    val off = stringResource(R.string.broadcast_off)
+    SettingLines {
+        offered.forEach { t ->
+            androidx.compose.runtime.key(t.id) {
+                val fresh = remember { t.id !in schedule.broadcasts }
+                val year = schedule.broadcasts[t.id]
+                fun from(y: Int?) = onChange(schedule.broadcasting(t.id, y, carried = t.id in schedule.carry))
+                // Asked for here, not in the panel: closing it early still settles the year.
+                val preview = year?.let { rememberBroadcast(container, t.id, it, ::from, {}, fresh) }
+                SettingLine(t.name, if (year == null) off else stringResource(R.string.broadcast_from_year, year)) { close ->
+                    val first = remember { FocusRequester() }
+                    PanelNote(BroadcastWords.about.text())
+                    DenseListItem(
+                        selected = false, onClick = { from(if (year == null) Day.fromEpochDay(container.playlists.today()).year else null) }, modifier = Modifier.fillMaxWidth().focusRequester(first),
+                        headlineContent = { Text(BroadcastWords.follow.text()) },
+                        trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = year != null, onCheckedChange = null) },
+                    )
+                    if (year != null) YearLine(container, year, preview, ::from)
+                    if (year != null && fresh && t.id in started) {
+                        val carried = t.id in schedule.carry
+                        OptionLine(BroadcastWords.beginFresh.text(), !carried) { onChange(schedule.broadcasting(t.id, year, carried = false)) }
+                        OptionLine(BroadcastWords.carryOver.text(), carried) { onChange(schedule.broadcasting(t.id, year, carried = true)) }
+                    }
+                    PanelDone(onClose = close)
+                    TakeFocus(first)
+                }
+            }
+        }
     }
 }
 

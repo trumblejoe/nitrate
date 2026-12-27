@@ -43,6 +43,20 @@ class SchedulePaceTest {
         assertEquals(23, GroupSchedule(hour = 0).hourStep(-1).hour)
     }
 
+    /** Where a title follows its broadcast schedule, the invite says which title goes which way. */
+    @Test fun invitesSayWhichTitleGoesWhichWay() {
+        val titles = listOf(GroupTitle("a", "Alpha"), GroupTitle("b", "Bravo"))
+        val mixed = GroupSchedule(g.WEEKLY).broadcasting("b", 2026)
+        val lines = mixed.termLines(titles).english()
+        assertEquals("Bravo: broadcast schedule, starting in 2026", lines[0])
+        assertEquals("Alpha: " + GroupSchedule(g.WEEKLY).paceLabel.english(), lines[1])
+        // Nothing left for the pace: not said to a new group, still said by one running already.
+        val all = mixed.broadcasting("a", 2027)
+        assertTrue(all.termLines(titles).english().none { "Pace" in it })
+        assertTrue(all.termLines(titles, running = true).english().any { it.startsWith("Pace: ") })
+        assertTrue(GroupSchedule(g.WEEKLY).termLines(titles).english().first().startsWith("Pace: "))
+    }
+
     @Test fun sequentialTitlesInTheirOrder() {
         val titles = listOf(GroupTitle("a", "Alpha"), GroupTitle("b", "Bravo"), GroupTitle("c", "Charlie"))
         val s = GroupSchedule(g.WEEKLY, sequential = true)
@@ -51,8 +65,8 @@ class SchedulePaceTest {
         assertEquals(listOf("c", "a", "b"), moved.ordered(titles).map { it.id })
         assertEquals(listOf("c", "a", "b"), moved.titleOrder)
         // What the invite says.
-        assertTrue(moved.termLines.english().any { it == "Titles: one after another" })
-        assertTrue(GroupSchedule(g.WEEKLY, firstLocked = true).termLines.english().contains("The first part opens on the first release"))
+        assertTrue(moved.termLines().english().any { it == "Titles: one after another" })
+        assertTrue(GroupSchedule(g.WEEKLY, firstLocked = true).termLines().english().contains("The first part opens on the first release"))
         assertTrue(g.ORDER_NOTE.english().contains("playlist"))
     }
 }

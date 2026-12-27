@@ -39,7 +39,8 @@
     <string name="partners_pace_at_a_time">%1$d at a time</string>
     <string name="partners_pace_label_broadcast">Broadcast schedule</string>
     <string name="partners_terms_pace">Pace: %1$s</string>
-    <string name="partners_terms_broadcast">Broadcast schedule: each part opens on its original weekday and time of year</string>
+    <string name="partners_terms_title_broadcast">%1$s: broadcast schedule, starting in %2$d</string>
+    <string name="partners_terms_title_pace">%1$s: %2$s</string>
     <string name="partners_terms_first_locked">The first part opens on the first release</string>
     <string name="partners_terms_sequential">Titles: one after another</string>
     <string name="partners_terms_ahead_no">Playing ahead: no · each part opens on the schedule</string>
@@ -64,6 +65,7 @@
     <string name="partners_cadence_every_few_days">Every few days</string>
     <string name="partners_cadence_weekly">Weekly</string>
     <string name="partners_cadence_monthly">Monthly</string>
+    <string name="partners_cadence_note">Binge: everything is available now. The others open new parts to the group on a schedule. Everyone watches what is open when they like.</string>
     <string name="partners_month_day_line">On day %1$d of each month</string>
     <string name="partners_first_open_now">Open now</string>
     <string name="partners_first_on_release">On the first release</string>

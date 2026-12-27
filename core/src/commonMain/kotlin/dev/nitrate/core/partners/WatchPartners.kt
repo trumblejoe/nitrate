@@ -314,11 +314,16 @@ data class GroupSchedule(
     /**
      * What accepting an invite agrees to, one short point each (the invite's prompt lists them):
      * the pace, playing ahead, Together, the Group Watch Session's time. Empty when nothing's kept.
+     * Where some of [titles] follow their broadcast schedule, each way says which titles it's for;
+     * a pace left with no title isn't said, unless the group is [running] already (a title can be
+     * watched both ways there).
      */
-    val termLines: List<Words> get() = buildList {
-        if (broadcasts.isNotEmpty()) add(words("partners_terms_broadcast"))
+    fun termLines(titles: List<GroupTitle> = emptyList(), running: Boolean = false): List<Words> = buildList {
+        val (broadcast, others) = titles.partition { it.id in broadcasts }
+        broadcast.forEach { add(words("partners_terms_title_broadcast", it.name, broadcasts.getValue(it.id))) }
         if (limits) {
-            if (paced) add(words("partners_terms_pace", paceLabel))
+            if (broadcast.isNotEmpty() && others.isNotEmpty()) add(words("partners_terms_title_pace", WatchPartners.names(others.map { it.name }), paceLabel))
+            else if (paced && (broadcast.isEmpty() || running)) add(words("partners_terms_pace", paceLabel))
             if (paced && firstLocked) add(words("partners_terms_first_locked"))
             if (paced && sequential) add(words("partners_terms_sequential"))
             add(if (locked) words("partners_terms_ahead_no") else words("partners_terms_ahead_yes"))
@@ -415,6 +420,9 @@ data class GroupSchedule(
 
         /** The paces offered, in order (every 2 and 3 days are now Every few days). */
         val CADENCES = listOf(BINGE to words("partners_cadence_binge"), DAILY to words("partners_cadence_daily"), EVERY_FEW_DAYS to words("partners_cadence_every_few_days"), WEEKLY to words("partners_cadence_weekly"), MONTHLY to words("partners_cadence_monthly"))
+
+        /** What the paces mean, beside them. */
+        val CADENCE_NOTE = words("partners_cadence_note")
 
         /** The older every-2/3-days paces read as Every few days in the pickers. */
         fun pickerCadence(cadence: String) = if (cadence == DAYS2 || cadence == DAYS3) EVERY_FEW_DAYS else cadence
@@ -533,13 +541,14 @@ data class InviteSummary(val heading: Words, val lines: List<Pair<Words, Words>>
     companion object {
         fun of(r: IncomingRequest): InviteSummary {
             val others = r.willSee.filter { it != r.fromName }
-            val lines = listOf(
+            val lines = listOfNotNull(
                 words("partners_invite_what") to r.titleNames,
-                words("partners_invite_with") to WatchPartners.names(listOf(r.fromName) + others),
+                // Only them: the heading says it.
+                if (others.isEmpty()) null else words("partners_invite_with") to WatchPartners.names(listOf(r.fromName) + others),
                 words("partners_invite_who_sees") to words("partners_invite_who_sees_line", WatchPartners.names(r.willSee)),
                 words("partners_invite_viewing") to Viewing.EXPLAINED,
             )
-            val rules = r.schedule?.termLines.orEmpty()
+            val rules = r.schedule?.termLines(r.titles, running = r.groupId != null).orEmpty()
             return InviteSummary(
                 words("partners_invite_heading", r.fromName), lines, rules,
                 if (rules.isEmpty()) null else words("partners_invite_agrees"),

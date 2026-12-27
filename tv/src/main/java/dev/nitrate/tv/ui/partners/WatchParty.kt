@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
-import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
 import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
@@ -39,6 +38,8 @@ import dev.nitrate.core.partners.GroupSchedule
 import dev.nitrate.core.partners.PartyChoice
 import dev.nitrate.core.partners.PartyPrompt
 import dev.nitrate.core.partners.PartyTime
+import dev.nitrate.tv.ui.lists.ChoiceLine
+import dev.nitrate.tv.ui.lists.SettingLines
 import dev.nitrate.tv.ui.lists.TvDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -49,28 +50,20 @@ import dev.nitrate.tv.R
  * The schedule picker's watch party: none, or one or more days at a time ("Thursdays 8pm"). It
  * holds nothing back; changing it later passes by majority like the rest of the schedule.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit, first: Modifier = Modifier) {
     val party = schedule.party
-    Text(stringResource(R.string.watch_party_picker_title), style = MaterialTheme.typography.titleSmall)
-    Text(GroupSchedule.SESSION_NOTE.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(party == null, { onChange(schedule.copy(party = null)) }, first) { Text(stringResource(R.string.watch_party_none)) }
-        GroupSchedule.DAYS.forEachIndexed { i, d ->
-            val short = Words("", listOf(d.copy(short = true))).text()
-            val on = party?.days?.contains(i) == true
-            FilterChip(on, {
-                val days = (party?.days.orEmpty() - i).let { if (on) it else it + i }.sorted()
-                onChange(schedule.copy(party = if (days.isEmpty()) null else (party ?: PartyTime(emptyList())).copy(days = days)))
-            }) { Text(short) }
+    Text(GroupSchedule.SESSION_NOTE.text(), Modifier.widthIn(max = 620.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SettingLines {
+        DaysLine(party?.days.orEmpty(), none = { onChange(schedule.copy(party = null)) }, first) { i ->
+            val now = party?.days.orEmpty()
+            val days = (if (i in now) now - i else now + i).sorted()
+            onChange(schedule.copy(party = if (days.isEmpty()) null else (party ?: PartyTime(emptyList())).copy(days = days)))
         }
-    }
-    if (party != null) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            GroupSchedule.HOURS.forEach { h -> FilterChip(party.hour == h && party.minute == 0, { onChange(schedule.copy(party = party.copy(hour = h, minute = 0))) }) { Text(GroupSchedule.clockOf(h, 0).text()) } }
-        }
-        Text(party.label.text(), style = MaterialTheme.typography.titleSmall)
+        if (party != null) ChoiceLine(
+            stringResource(R.string.watch_partners_time), GroupSchedule.HOURS.map { it to GroupSchedule.clockOf(it, 0).text() }, party.hour.takeIf { party.minute == 0 },
+            none = GroupSchedule.clockOf(party.hour, party.minute).text(),
+        ) { onChange(schedule.copy(party = party.copy(hour = it, minute = 0))) }
     }
 }
 
