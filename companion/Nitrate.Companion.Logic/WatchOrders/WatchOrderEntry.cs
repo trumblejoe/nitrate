@@ -67,8 +67,8 @@ public sealed class TwoNumberings
 public sealed record WatchOrderList(string PlaylistName, IReadOnlyList<WatchOrderEntry> Entries)
 {
     /// <summary>
-    /// What it's kept by everywhere (who follows it, marks, playlists), so its name can change: its file's
-    /// name in the lists' repository, or for one made here an id of its own (<see cref="OwnLists"/>).
+    /// What it's kept by everywhere (who follows it, marks, playlists), given once and never
+    /// changed, so its name (and its file's) can be: the "# id:" line in its file. Empty: it has none, so it can't be kept.
     /// </summary>
     public string Id { get; init; } = string.Empty;
 

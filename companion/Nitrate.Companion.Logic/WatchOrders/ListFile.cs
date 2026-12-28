@@ -70,8 +70,12 @@ public static partial class ListFile
             : throw new InvalidDataException($"Line {lineNumber}: breaks needs a date, e.g. 'breaks: 2026-12-24'.");
     }
 
+    /// <summary>Begins the line with the list's id: "# id: 8f14e45f-…".</summary>
+    internal const string IdLine = "# id:";
+
     public static WatchOrderList Parse(string text)
     {
+        var listId = string.Empty;
         string? playlist = null;
         string? description = null;
         bool? ongoing = null;
@@ -86,6 +90,12 @@ public static partial class ListFile
             var line = raw.Trim();
             if (line.Length == 0 || line.StartsWith('#'))
             {
+                // A comment to the old plugin, which refuses a line it doesn't know.
+                if (line.StartsWith(IdLine, StringComparison.Ordinal) && Guid.TryParse(line[IdLine.Length..].Trim(), out var given))
+                {
+                    listId = given.ToString("D");
+                }
+
                 continue;
             }
 
@@ -196,7 +206,7 @@ public static partial class ListFile
             throw new InvalidDataException("Missing 'playlist:' line.");
         }
 
-        return new WatchOrderList(playlist, entries) { Ongoing = ongoing, Description = description };
+        return new WatchOrderList(playlist, entries) { Id = listId, Ongoing = ongoing, Description = description };
 
         void Add(List<WatchOrderEntry> line, List<WatchOrderEntry>? tvdb)
         {

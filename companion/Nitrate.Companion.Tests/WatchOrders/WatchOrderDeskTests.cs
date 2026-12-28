@@ -10,7 +10,7 @@ namespace Nitrate.Companion.Tests.WatchOrders;
 /// <summary>The admins' side of watch orders, and what each person is told of how far they are. Made-up titles only.</summary>
 public sealed class WatchOrderDeskTests : IDisposable
 {
-    private const string Release = "island-release";
+    private const string Release = "b02e30b2-9810-4053-a0b6-ceb47ddcff43";
     private readonly string _folder = Directory.CreateTempSubdirectory("desk").FullName;
     private readonly WatchOrderTests.Shelf _shelf = new();
     private readonly WatchOrderStore _store = new(null) { Settings = new WatchOrderSettings(true) };
@@ -27,8 +27,8 @@ public sealed class WatchOrderDeskTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_folder, "lists"));
         File.WriteAllText(
             Path.Combine(_folder, "lists", "island-release.txt"),
-            "playlist: Island Release\ndescription: As it came out.\n@ Island (2010)\nS01E01-E05\nbreak: 1 week\nmovie: Island Film (2012)\nmovie: Lost Film (2013)\n@ Harbor\nS01E01-E02\nS02E01");
-        File.WriteAllText(Path.Combine(_folder, "lists", "elsewhere.txt"), "playlist: Elsewhere\n@ Not Here\nS01E01-E02");
+            $"# id: {Release}\nplaylist: Island Release\ndescription: As it came out.\n@ Island (2010)\nS01E01-E05\nbreak: 1 week\nmovie: Island Film (2012)\nmovie: Lost Film (2013)\n@ Harbor\nS01E01-E02\nS02E01");
+        File.WriteAllText(Path.Combine(_folder, "lists", "elsewhere.txt"), "# id: 82d4f4e3-bd8d-4d98-aa1d-2ba120e04df3\nplaylist: Elsewhere\n@ Not Here\nS01E01-E02");
         _lists = new OrderLists(_folder, null, new FakeTimeProvider(DateTimeOffset.Parse("2026-12-28T12:00:00Z")));
         _keeper = new(_store, _lists, _shelf, _records, new OldPlugin(() => false, Path.Combine(_folder, "old.xml"), Path.Combine(_folder, "old")), NullLogger<WatchOrderKeeper>.Instance);
         _desk = new(_store, _lists, _keeper);

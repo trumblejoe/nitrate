@@ -18,9 +18,9 @@ public sealed class WatchOrderTests : IDisposable
     private const string ReleaseName = "Island Release";
     private const string StoryName = "Island Story";
 
-    /// <summary>By their ids, their files' names, which needn't be what the lists are called.</summary>
-    private const string Release = "island-release-order";
-    private const string Story = "island-story";
+    /// <summary>Their ids, as inside their files.</summary>
+    private const string Release = "b02e30b2-9810-4053-a0b6-ceb47ddcff43";
+    private const string Story = "fa8ed93d-964b-439c-ada6-52670db1fc4e";
     private static readonly Guid Joe = Guid.NewGuid();
     private static readonly Guid Sam = Guid.NewGuid();
     private readonly string _folder = Directory.CreateTempSubdirectory("orders").FullName;
@@ -35,8 +35,8 @@ public sealed class WatchOrderTests : IDisposable
     {
         _db = new CompanionDb(Path.Combine(_folder, "companion.db"));
         _records = new PlaylistRecordBook(_db);
-        List(Release, $"playlist: {ReleaseName}\ndescription: As it came out.\n@ Island (2010)\nS01E01-E03\nbreak: 1 week\nmovie: Island Film (2012) | nitrate:mv-00000001\n@ Island (2010)\nS02E01");
-        List(Story, $"playlist: {StoryName}\nmovie: Island Film (2012) | nitrate:mv-00000001\n@ Island (2010)\nS01E01-E03");
+        List("island-release-order", $"# id: {Release}\nplaylist: {ReleaseName}\ndescription: As it came out.\n@ Island (2010)\nS01E01-E03\nbreak: 1 week\nmovie: Island Film (2012) | nitrate:mv-00000001\n@ Island (2010)\nS02E01");
+        List("island-story", $"# id: {Story}\nplaylist: {StoryName}\nmovie: Island Film (2012) | nitrate:mv-00000001\n@ Island (2010)\nS01E01-E03");
     }
 
     private Guid[] Whole => [_shelf.Episodes[0], _shelf.Episodes[1], _shelf.Episodes[2], _shelf.Film];
@@ -169,10 +169,10 @@ public sealed class WatchOrderTests : IDisposable
     [Fact]
     public async Task ACollectionsOrdersAreThoseMostlyMadeOfIt()
     {
-        List("harbour", "playlist: Harbour Release\nmovie: Harbour Film (2015)\nmovie: Island Film (2012) | nitrate:mv-00000001");
+        List("harbour-order", "# id: 0b52f9d5-32ff-4dec-bfc7-093cdeb648f6\nplaylist: Harbour Release\nmovie: Harbour Film (2015)\nmovie: Island Film (2012) | nitrate:mv-00000001");
         var keeper = On();
         await keeper.RunAsync(default);
-        Assert.Equal(["harbour", Release, Story], keeper.Orders(Joe).Select(o => o.Id));
+        Assert.Equal(["0b52f9d5-32ff-4dec-bfc7-093cdeb648f6", Release, Story], keeper.Orders(Joe).Select(o => o.Id));
         Assert.Equal([Release, Story], keeper.Orders(Joe, new HashSet<Guid> { _shelf.Film, _shelf.Show }).Select(o => o.Id));
 
         // Someone who can't see the film is told of nothing they lack, and not of an order they have nothing of.
@@ -193,7 +193,7 @@ public sealed class WatchOrderTests : IDisposable
         // Sam named theirs, and it stays.
         _shelf.Names[sams] = "Sam's islands";
 
-        var file = Path.Combine(_folder, "lists", Release + ".txt");
+        var file = Path.Combine(_folder, "lists", "island-release-order.txt");
         File.WriteAllText(file, File.ReadAllText(file).Replace(ReleaseName, "The Islands as Released", StringComparison.Ordinal));
         keeper.LookAgain();
         await keeper.RunAsync(default);
@@ -267,9 +267,12 @@ public sealed class WatchOrderTests : IDisposable
         Assert.Equal(Whole, _shelf.All[mine].Items);
         Assert.Equal(Whole[..2], _records.Get(Joe, mine)!.Watched);
         Assert.Null(_records.Get(Guid.Empty, group));
-        Assert.Equal([Release, "own.our-own"], _store.Of(Joe).Lists);
-        Assert.Equal(["own.our-own"], _store.Of(Sam).Lists);
-        Assert.Equal(2, _shelf.All.Values.Count(p => p.List == "own.our-own"));
+        // The old plugin's own list was given an id, for good.
+        var own = _store.Of(Sam).Lists[0];
+        Assert.StartsWith($"# id: {own}\n", File.ReadAllText(Path.Combine(_folder, "own", "our-own.txt")));
+        Assert.Equal([Release, own], _store.Of(Joe).Lists);
+        Assert.Single(_store.Of(Sam).Lists);
+        Assert.Equal(2, _shelf.All.Values.Count(p => p.List == own));
         // It knew them by name; from now on each goes by its list's id, a group's copy too.
         Assert.Equal((Release, Release), (_shelf.All[mine].List, _shelf.All[group].List));
         Assert.True(keeper.Guides(Joe, false).Single(g => g.PlaylistId == mine).Recommended);
@@ -282,11 +285,11 @@ public sealed class WatchOrderTests : IDisposable
     [Fact]
     public async Task TheListsAreFetchedOnceADayAndOnlyWhenChanged()
     {
-        var web = new Web(Archive(("lists/harbour.txt", "playlist: Harbour Release\nmovie: Harbour Film (2015)\nmovie: Harbour Two (2016)"), ("lists/covers/harbour-release.jpg", "not a picture"), ("lists/../../evil.txt", "playlist: Evil\nmovie: X (2000)")));
+        var web = new Web(Archive(("lists/harbour.txt", "# id: 0b52f9d5-32ff-4dec-bfc7-093cdeb648f6\nplaylist: Harbour Release\nmovie: Harbour Film (2015)\nmovie: Harbour Two (2016)"), ("lists/covers/harbour-release.jpg", "not a picture"), ("lists/../../evil.txt", "playlist: Evil\nmovie: X (2000)")));
         var lists = new OrderLists(Path.Combine(_folder, "fetched"), new HttpClient(web), _time);
         Assert.Null(await lists.RefreshAsync(default));
         var harbour = Assert.Single(lists.All());
-        Assert.Equal(("harbour", "Harbour Release"), (harbour.Id, harbour.PlaylistName));
+        Assert.Equal(("0b52f9d5-32ff-4dec-bfc7-093cdeb648f6", "Harbour Release"), (harbour.Id, harbour.PlaylistName));
         Assert.Null(lists.Cover(harbour));
         Assert.False(File.Exists(Path.Combine(_folder, "evil.txt")));
         await lists.RefreshAsync(default);
@@ -302,6 +305,11 @@ public sealed class WatchOrderTests : IDisposable
             lists.ReadAgain();
             Assert.Equal(2, Assert.Single(lists.All()).Entries.Count);
         }
+
+        // Its file and its name changed: the same list, once. One without an id can't be kept.
+        lists.Take(new MemoryStream(Archive(("lists/port.txt", "# id: 0b52f9d5-32ff-4dec-bfc7-093cdeb648f6\nplaylist: Port Release\nmovie: Harbour Film (2015)"), ("lists/none.txt", "playlist: No Id\nmovie: Harbour Film (2015)"))));
+        lists.ReadAgain();
+        Assert.Equal(("0b52f9d5-32ff-4dec-bfc7-093cdeb648f6", "Port Release"), (Assert.Single(lists.All()).Id, lists.All()[0].PlaylistName));
 
         _time.Advance(TimeSpan.FromDays(1));
         web.Down = true;

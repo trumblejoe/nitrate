@@ -129,6 +129,7 @@ public class OrderLists
     public void Take(Stream archive)
     {
         using var zip = new ZipArchive(archive, ZipArchiveMode.Read, leaveOpen: true);
+        var (sent, whole) = (new HashSet<string>(), true);
         foreach (var entry in zip.Entries.Where(e => e.Length is > 0 and < LargestFile))
         {
             // Under one folder named after the branch: "x-data/lists/star-wars-release-order.txt".
@@ -143,14 +144,30 @@ public class OrderLists
             using var bytes = new MemoryStream();
             from.CopyTo(bytes);
             var path = Path.Combine(_folder, target);
+            var list = Path.GetDirectoryName(target) == "lists";
+            if (list)
+            {
+                sent.Add(Path.GetFileName(target));
+            }
+
             if (!good(bytes.ToArray(), path))
             {
+                whole &= !list;
                 continue;
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllBytes(path + ".tmp", bytes.ToArray());
             File.Move(path + ".tmp", path, overwrite: true);
+        }
+
+        // A list whose file was given another name isn't here twice.
+        if (whole && sent.Count > 0)
+        {
+            foreach (var gone in Directory.EnumerateFiles(Path.Combine(_folder, "lists"), "*.txt").Where(f => !sent.Contains(Path.GetFileName(f))).ToList())
+            {
+                File.Delete(gone);
+            }
         }
     }
 
@@ -233,7 +250,7 @@ public class OrderLists
         var lists = new List<WatchOrderList>();
         if (Directory.Exists(Path.Combine(_folder, "lists")))
         {
-            lists.AddRange(Directory.EnumerateFiles(Path.Combine(_folder, "lists"), "*.txt").Select(f => Try(() => ListFile.Parse(File.ReadAllText(f)) with { Id = Path.GetFileNameWithoutExtension(f) })).OfType<WatchOrderList>());
+            lists.AddRange(Directory.EnumerateFiles(Path.Combine(_folder, "lists"), "*.txt").Select(f => Try(() => ListFile.Parse(File.ReadAllText(f)))).OfType<WatchOrderList>());
         }
 
         if (Try(() => Snapshot<WatchOrderEntry>(File.ReadAllText(Path.Combine(_folder, "arrowverse.snapshot.json")))) is { } arrowverse)
@@ -247,7 +264,7 @@ public class OrderLists
             lists.AddRange(Enum.GetValues<McuOrder>().SelectMany(o => new[] { false, true }.Select(extended => Breaks(McuSource.Build(mcu.Items, o, extended, today) with { Id = McuSource.Id(o, extended) }))));
         }
 
-        return lists.DistinctBy(l => ListFile.Slug(l.PlaylistName)).DistinctBy(l => l.Id).Concat(OwnLists.Load(OwnFolder)).OrderBy(l => l.PlaylistName, StringComparer.OrdinalIgnoreCase).ToList();
+        return lists.Where(l => l.Id.Length > 0).DistinctBy(l => ListFile.Slug(l.PlaylistName)).Concat(OwnLists.Load(OwnFolder)).DistinctBy(l => l.Id).OrderBy(l => l.PlaylistName, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private WatchOrderList Breaks(WatchOrderList list) =>

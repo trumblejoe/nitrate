@@ -27,8 +27,19 @@ public static class McuSource
     /// Names sort in pairs on Jellyfin's playlist page ("MCU Release", "MCU Release Extended", ...)
     /// and stay short because some clients scroll long names.
     /// </summary>
-    /// <summary>What an order is kept by ("mcu-release", "mcu-release-extended"); never change it.</summary>
-    public static string Id(McuOrder order, bool extended) => "mcu-" + order.ToString().ToLowerInvariant() + (extended ? "-extended" : string.Empty);
+    /// <summary>What an order is kept by; never change one.</summary>
+    public static string Id(McuOrder order, bool extended) => (order, extended) switch
+    {
+        (McuOrder.Release, false) => "591ebaec-9d16-405b-82d2-210644cd628a",
+        (McuOrder.Release, true) => "6e760e50-065d-4abc-a765-69755223d7b5",
+        (McuOrder.Chronological, false) => "825c428f-1860-4249-b2cf-5a9af38feb51",
+        (McuOrder.Chronological, true) => "5b05243c-88b3-46a3-9760-e3ead954a077",
+        (McuOrder.SacredTimeline, false) => "45b5ee26-86ae-4b9f-9f75-92cc2a8fadc0",
+        (McuOrder.SacredTimeline, true) => "1fb7f986-d99b-42d8-8b5d-952cc83a0f36",
+        (McuOrder.Hybrid, false) => "a645d3cc-8eb6-4b38-a88f-deb331df0009",
+        (McuOrder.Hybrid, true) => "20407ed3-c084-41a4-a175-73bbeebaf29f",
+        _ => throw new ArgumentOutOfRangeException(nameof(order)),
+    };
 
     public static string PlaylistName(McuOrder order, bool extended)
     {
