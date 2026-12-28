@@ -25,6 +25,8 @@ for n in 1 2 3 4; do
   frozen=no; [ -f phone-results/frozen ] && frozen=yes
   echo "TRIAL took $((SECONDS - from)) s"
   echo "TRIAL try $n: exit $code, froze $frozen, last $(grep -o 'check=.*' phone-results/output.txt | tail -1), decoder $(grep -oE 'c2\.(goldfish|android)\.(h264|avc)' phone-results/logcat.txt | sort | uniq -c | tr '\n' ' ')"
+  echo "TRIAL again $n: $(grep -aohE 'NitrateChecks.*(Again: .*|Typing again)' phone-results/logcat.txt | sed 's/.*): //' | sort | uniq -c | tr '\n' ' ')"
+  echo "TRIAL held $n: $(grep -a 'TaplEvents.*ACTION_UP' phone-results/logcat.txt | sed -E 's/.*eventTime=([0-9]+), downTime=([0-9]+).*/\1 \2/' | awk '{t++; if ($1-$2>=400) l++} END {print t+0, "touches,", l+0, "of 400 ms or more"}')"
   if [ $frozen = yes ]; then
     echo "TRIAL emulator process: $(ps -eo pid,stat,pcpu,etimes,comm | grep qemu || echo gone)"
     q=$(pgrep -f qemu-system | head -1)

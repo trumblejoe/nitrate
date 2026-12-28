@@ -45,23 +45,25 @@ class Touch(app: String, instrumentation: Instrumentation, folder: File) : Scree
         Thread.sleep(1_500)
     }
 
-    fun tapAt(x: Int, y: Int) { device.click(x, y) }
+    fun tapAt(x: Int, y: Int) = touches(x, y, 60, SystemClock.uptimeMillis() - 60)
+
+    /** Two taps close enough together to count as a double tap. */
+    fun doubleTap(x: Int, y: Int) = (SystemClock.uptimeMillis() - 90).let { touches(x, y, 20, it, it + 70) }
 
     /**
-     * Two taps close enough together to count as a double tap ([UiDevice.click] waits too long between them). Given to
-     * Android's input itself, all at once and each touch stamped with its own moment just past: UiAutomation's
-     * injectInputEvent first waits for the screen to settle before every press, 400 ms on a slow emulator, and the
-     * taps came too far apart to be one.
+     * Taps given to Android's input itself, at once, each touch stamped with its own moment just past ([downs]) and held
+     * for [held] ms. Not by [androidx.test.uiautomator.UiDevice.click]: UiAutomation's injectInputEvent waits for the
+     * screen to settle before every press and every lift, half a second on a slow emulator, and a tap held that long is
+     * a long press (which the player leaves alone), two of them no double tap.
      */
-    fun doubleTap(x: Int, y: Int) {
+    private fun touches(x: Int, y: Int, held: Long, vararg downs: Long) {
         val input = instrumentation.context.getSystemService(InputManager::class.java)
         // Hidden, but open to apps by reflection; only the shell may use it.
         val inject = InputManager::class.java.getMethod("injectInputEvent", InputEvent::class.java, Int::class.javaPrimitiveType)
         val automation = instrumentation.uiAutomation
         automation.adoptShellPermissionIdentity("android.permission.INJECT_EVENTS")
         try {
-            val first = SystemClock.uptimeMillis() - 90
-            for (down in listOf(first, first + 70)) for ((action, at) in listOf(MotionEvent.ACTION_DOWN to down, MotionEvent.ACTION_UP to down + 20)) {
+            for (down in downs) for ((action, at) in listOf(MotionEvent.ACTION_DOWN to down, MotionEvent.ACTION_UP to down + held)) {
                 val event = MotionEvent.obtain(down, at, action, x.toFloat(), y.toFloat(), 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
                 if (inject.invoke(input, event, 0) != true) error("Android didn't take a touch")
                 event.recycle()
@@ -105,13 +107,23 @@ class Touch(app: String, instrumentation: Instrumentation, folder: File) : Scree
         Thread.sleep(1_000)
     }
 
-    /** Types into the field already open. */
+    /**
+     * Types into the field already open, and sees that it's there: a slow emulator can have the field open before its
+     * keyboard is, and what is typed then is lost. Three times at most.
+     */
     fun typeHere(text: String) {
-        await("a field open for typing") { fresh(); device.hasObject(By.pkg(app).focused(true).clazz("android.widget.EditText")) }
-        Thread.sleep(1_000) // The on-screen keyboard coming up.
-        shell("input text $text")
-        Thread.sleep(700)
+        await("a field open for typing") { field() != null }
+        repeat(3) { round ->
+            if (round > 0) { Log.i("NitrateChecks", "Typing again"); field()?.clear() }
+            Thread.sleep(1_000) // The on-screen keyboard coming up.
+            shell("input text $text")
+            // A password reads as as many dots.
+            if (waitFor(5_000) { field()?.text.orEmpty().let { it == text || it == "\u2022".repeat(text.length) } }) return Thread.sleep(700)
+        }
+        lost("what was typed in its field")
     }
+
+    private fun field() = run { fresh(); device.findObject(By.pkg(app).focused(true).clazz("android.widget.EditText")) }
 
     fun await(what: String, ms: Long = 60_000, ready: () -> Boolean) { if (!waitFor(ms, ready)) lost(what) }
 
