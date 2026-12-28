@@ -47,7 +47,8 @@ jobs:
           JELLYFIN_PASSWORD: nitrate-live
           JELLYFIN_FIXTURE: "1"
           NITRATE_COMPANION: "1"
-        run: ./gradlew :core:jvmTest --tests '*JellyfinLiveTest*'
+        # --rerun: Gradle can't see that the server or its library changed, and would answer with an earlier run's result.
+        run: ./gradlew :core:jvmTest --rerun --tests '*JellyfinLiveTest*'
       - if: always()
         uses: actions/upload-artifact@v4
         with:

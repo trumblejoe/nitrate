@@ -49,7 +49,8 @@ EOF
 }
 film "Test Film (2020)" "Test Film" 2020 "<set><name>Test Saga</name></set>"
 film "Test Film II (2022)" "Test Film II" 2022 "<set><name>Test Saga</name></set>"
-film "Third Film (2021)" "Third Film" 2021 ""
+# Rated here: the test server has no internet to look a rating up on (the movie night test deals under an age limit).
+film "Third Film (2021)" "Third Film" 2021 "<mpaa>PG-13</mpaa>"
 # A 10-bit HEVC HDR10 film (sorted last, so tests that take the first film are unchanged), for the
 # check of what a conversion makes of HDR. Only where ffmpeg has libx265.
 # (Read whole first: grep -q leaves early, which pipefail can take for ffmpeg failing.)

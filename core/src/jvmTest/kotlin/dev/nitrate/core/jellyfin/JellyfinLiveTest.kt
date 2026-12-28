@@ -976,7 +976,9 @@ class JellyfinLiveTest {
         val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-hw", "Hardware"), MemorySessionStorage(), { caps() }, settings)
         client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
         val film = client.views().first { it.collection == dev.nitrate.core.model.CollectionKind.MOVIES }
-            .let { client.queryPage(dev.nitrate.core.pages.BrowseOptions().query(it.id, it.collection), 0, 10).first.first() }
+            .let { client.queryPage(dev.nitrate.core.pages.BrowseOptions().query(it.id, it.collection), 0, 10).first }
+            // The fixture's 10-bit film: for one in a profile the hardware takes, the server names just that one.
+            .let { films -> films.firstOrNull { it.name == "Zenith Ten" } ?: films.first() }
         val h264 = dev.nitrate.core.playback.video("h264", tenBit = false)
             .copy(softwareTenBit = true, softwareProfiles = true, missingProfiles = setOf("high 4:2:2", "high 4:4:4 predictive"))
         val box = caps(video = listOf(h264, dev.nitrate.core.playback.video("hevc").copy(missingProfiles = setOf("rext"))))
