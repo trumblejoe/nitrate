@@ -5,24 +5,25 @@ namespace Nitrate.Companion.WatchOrders;
 
 /// <summary>The admin's choices about watch orders.</summary>
 /// <param name="On">Whether the plugin keeps them at all.</param>
-/// <param name="Recommended">The lists marked Recommended, for everyone who has them.</param>
-/// <param name="HideMissing">Lists whose missing titles admins aren't told of.</param>
+/// <param name="Recommended">The ids of the lists marked Recommended, for everyone who has them.</param>
+/// <param name="HideMissing">The ids of lists whose missing titles admins aren't told of.</param>
 /// <param name="Aliases">"Name in the lists = Name in the library" lines, for a show the matching misses.</param>
 /// <param name="TookOver">The Watch Order Playlists plugin's settings were taken over, and it's gone.</param>
 public sealed record WatchOrderSettings(bool On = false, IReadOnlyList<string>? Recommended = null, IReadOnlyList<string>? HideMissing = null, string Aliases = "", bool TookOver = false);
 
 /// <summary>The orders one person follows.</summary>
-/// <param name="Lists">Their names.</param>
+/// <param name="Lists">Their ids (<see cref="WatchOrderList.Id"/>).</param>
 /// <param name="StartAtNext">Their playlists begin at their next unwatched title, for apps that keep no place of their own; otherwise they're whole.</param>
-/// <param name="Left">Their last playlist of each order that's gone, so one they follow again carries on where they were.</param>
+/// <param name="Left">Their last playlist of each order that's gone, by the order's id, so one they follow again carries on where they were.</param>
 public sealed record Following(IReadOnlyList<string> Lists, bool StartAtNext = false, IReadOnlyDictionary<string, Guid>? Left = null);
 
 /// <summary>A playlist the plugin keeps.</summary>
-/// <param name="List">The list it's made from.</param>
+/// <param name="List">The id of the list it's made from.</param>
 /// <param name="Owner">Whose it is; empty: a watch group's copy.</param>
 /// <param name="Trimmed">It was last written without the watched titles at its front.</param>
 /// <param name="Breaks">Where its breaks fall.</param>
-public sealed record KeptOrder(string List, Guid Owner, bool Trimmed = false, IReadOnlyList<PlacedBreak>? Breaks = null);
+/// <param name="Name">The list's name when it was last written: the playlist follows a new one, unless its owner named it themselves.</param>
+public sealed record KeptOrder(string List, Guid Owner, bool Trimmed = false, IReadOnlyList<PlacedBreak>? Breaks = null, string? Name = null);
 
 /// <summary>What the plugin remembers about watch orders, in its database.</summary>
 public class WatchOrderStore
@@ -114,7 +115,7 @@ public class WatchOrderStore
         lock (_lock)
         {
             var now = change(_following.GetValueOrDefault(person) ?? new Following(Array.Empty<string>()));
-            now = now with { Lists = now.Lists.Distinct(StringComparer.OrdinalIgnoreCase).ToList() };
+            now = now with { Lists = now.Lists.Distinct().ToList() };
             Put(FollowingKind, _following, person, now);
             return now;
         }

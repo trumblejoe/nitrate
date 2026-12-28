@@ -15,8 +15,12 @@ namespace Nitrate.Companion.Tests.WatchOrders;
 /// <summary>Playlists kept in watch orders: whole or from the next unwatched title, followed and left, and taken over from the old plugin. Made-up titles only.</summary>
 public sealed class WatchOrderTests : IDisposable
 {
-    private const string Release = "Island Release";
-    private const string Story = "Island Story";
+    private const string ReleaseName = "Island Release";
+    private const string StoryName = "Island Story";
+
+    /// <summary>By their ids, their files' names, which needn't be what the lists are called.</summary>
+    private const string Release = "island-release-order";
+    private const string Story = "island-story";
     private static readonly Guid Joe = Guid.NewGuid();
     private static readonly Guid Sam = Guid.NewGuid();
     private readonly string _folder = Directory.CreateTempSubdirectory("orders").FullName;
@@ -31,8 +35,8 @@ public sealed class WatchOrderTests : IDisposable
     {
         _db = new CompanionDb(Path.Combine(_folder, "companion.db"));
         _records = new PlaylistRecordBook(_db);
-        List("island-release", $"playlist: {Release}\ndescription: As it came out.\n@ Island (2010)\nS01E01-E03\nbreak: 1 week\nmovie: Island Film (2012) | nitrate:mv-00000001\n@ Island (2010)\nS02E01");
-        List("island-story", $"playlist: {Story}\nmovie: Island Film (2012) | nitrate:mv-00000001\n@ Island (2010)\nS01E01-E03");
+        List(Release, $"playlist: {ReleaseName}\ndescription: As it came out.\n@ Island (2010)\nS01E01-E03\nbreak: 1 week\nmovie: Island Film (2012) | nitrate:mv-00000001\n@ Island (2010)\nS02E01");
+        List(Story, $"playlist: {StoryName}\nmovie: Island Film (2012) | nitrate:mv-00000001\n@ Island (2010)\nS01E01-E03");
     }
 
     private Guid[] Whole => [_shelf.Episodes[0], _shelf.Episodes[1], _shelf.Episodes[2], _shelf.Film];
@@ -65,7 +69,7 @@ public sealed class WatchOrderTests : IDisposable
     public async Task BreaksRecommendedAndForAdminsWhatIsMissing()
     {
         var keeper = On();
-        _store.Settings = _store.Settings with { Recommended = [Release.ToUpperInvariant()] };
+        _store.Settings = _store.Settings with { Recommended = [Release] };
         var id = (await keeper.FollowAsync(Joe, Release, true, default))!.PlaylistId!.Value;
         await keeper.FollowAsync(Sam, Story, true, default);
         var guide = Assert.Single(keeper.Guides(Joe, admin: true));
@@ -165,15 +169,52 @@ public sealed class WatchOrderTests : IDisposable
     [Fact]
     public async Task ACollectionsOrdersAreThoseMostlyMadeOfIt()
     {
-        List("other", "playlist: Harbour Release\nmovie: Harbour Film (2015)\nmovie: Island Film (2012) | nitrate:mv-00000001");
+        List("harbour", "playlist: Harbour Release\nmovie: Harbour Film (2015)\nmovie: Island Film (2012) | nitrate:mv-00000001");
         var keeper = On();
         await keeper.RunAsync(default);
-        Assert.Equal(["Harbour Release", Release, Story], keeper.Orders(Joe).Select(o => o.Name));
-        Assert.Equal([Release, Story], keeper.Orders(Joe, new HashSet<Guid> { _shelf.Film, _shelf.Show }).Select(o => o.Name));
+        Assert.Equal(["harbour", Release, Story], keeper.Orders(Joe).Select(o => o.Id));
+        Assert.Equal([Release, Story], keeper.Orders(Joe, new HashSet<Guid> { _shelf.Film, _shelf.Show }).Select(o => o.Id));
 
         // Someone who can't see the film is told of nothing they lack, and not of an order they have nothing of.
         _shelf.Hidden[Sam] = [_shelf.Film];
-        Assert.Equal((3, 3), keeper.Orders(Sam).Where(o => o.Name == Release).Select(o => (o.Titles, o.Here)).Single());
+        Assert.Equal((3, 3), keeper.Orders(Sam).Where(o => o.Id == Release).Select(o => (o.Titles, o.Here)).Single());
+    }
+
+    [Fact]
+    public async Task AListGivenAnotherNameKeepsItsFollowersAndTheirPlace()
+    {
+        var keeper = On();
+        _store.Settings = _store.Settings with { Recommended = [Release] };
+        var mine = (await keeper.FollowAsync(Joe, Release, true, default))!.PlaylistId!.Value;
+        var sams = (await keeper.FollowAsync(Sam, Release, true, default))!.PlaylistId!.Value;
+        var group = _shelf.Add(Release, Guid.Empty);
+        await keeper.RunAsync(default);
+        _records.Stopped(Joe, mine, Whole[0], 1, 1, true, 5);
+        // Sam named theirs, and it stays.
+        _shelf.Names[sams] = "Sam's islands";
+
+        var file = Path.Combine(_folder, "lists", Release + ".txt");
+        File.WriteAllText(file, File.ReadAllText(file).Replace(ReleaseName, "The Islands as Released", StringComparison.Ordinal));
+        keeper.LookAgain();
+        await keeper.RunAsync(default);
+        var order = keeper.Orders(Joe).Single(o => o.Id == Release);
+        Assert.Equal(("The Islands as Released", true, true, mine, 1), (order.Name, order.Following, order.Recommended, order.PlaylistId, order.Watched));
+        Assert.Equal(3, _shelf.All.Count);
+        Assert.Equal(["The Islands as Released", "Sam's islands", "The Islands as Released"], new[] { mine, sams, group }.Select(p => _shelf.Names[p]));
+    }
+
+    [Fact]
+    public async Task NothingIsTakenOverUntilTheListsAreHere()
+    {
+        File.WriteAllText(Path.Combine(_folder, "old.xml"), $"<PluginConfiguration><EnabledLists><string>{ReleaseName}</string></EnabledLists></PluginConfiguration>");
+        Directory.Move(Path.Combine(_folder, "lists"), Path.Combine(_folder, "away"));
+        var keeper = Keeper();
+        await keeper.RunAsync(default);
+        Assert.False(_store.Settings.TookOver);
+        Directory.Move(Path.Combine(_folder, "away"), Path.Combine(_folder, "lists"));
+        keeper.LookAgain();
+        await keeper.RunAsync(default);
+        Assert.Equal([Release], _store.Of(Joe).Lists);
     }
 
     [Fact]
@@ -197,19 +238,19 @@ public sealed class WatchOrderTests : IDisposable
             <PluginConfiguration>
               <UserIds><string>{Joe:N}</string><string>{Sam:N}</string></UserIds>
               <RemoveWatched>true</RemoveWatched>
-              <ExcludedUserPlaylists><string>{Sam:N}|{Release}</string></ExcludedUserPlaylists>
-              <RecommendedPlaylists><string>{Release}</string></RecommendedPlaylists>
+              <ExcludedUserPlaylists><string>{Sam:N}|{ReleaseName}</string></ExcludedUserPlaylists>
+              <RecommendedPlaylists><string>{ReleaseName}</string></RecommendedPlaylists>
               <EnableArrowverse>false</EnableArrowverse>
               <EnableMcuRelease>false</EnableMcuRelease>
-              <EnabledLists><string>{Release}</string><string>Our Own</string></EnabledLists>
+              <EnabledLists><string>{ReleaseName}</string><string>Our Own</string></EnabledLists>
             </PluginConfiguration>
             """);
         Directory.CreateDirectory(Path.Combine(_folder, "old", "own"));
         File.WriteAllText(Path.Combine(_folder, "old", "own", "our-own.txt"), "playlist: Our Own\nmovie: Harbour Film (2015)");
         _shelf.Marks.UnionWith([_shelf.Episodes[0], _shelf.Episodes[1]]);
         // The old plugin took the first two off as they were watched.
-        var mine = _shelf.Add(Release, Joe, _shelf.Episodes[2], _shelf.Film);
-        var group = _shelf.Add(Release, Guid.Empty, Whole);
+        var mine = _shelf.Add(ReleaseName, Joe, _shelf.Episodes[2], _shelf.Film);
+        var group = _shelf.Add(ReleaseName, Guid.Empty, Whole);
         var keeper = Keeper();
 
         _oldRuns = true;
@@ -226,9 +267,11 @@ public sealed class WatchOrderTests : IDisposable
         Assert.Equal(Whole, _shelf.All[mine].Items);
         Assert.Equal(Whole[..2], _records.Get(Joe, mine)!.Watched);
         Assert.Null(_records.Get(Guid.Empty, group));
-        Assert.Equal([Release, "Our Own"], _store.Of(Joe).Lists);
-        Assert.Equal(["Our Own"], _store.Of(Sam).Lists);
-        Assert.Equal(2, _shelf.All.Values.Count(p => p.List == "Our Own"));
+        Assert.Equal([Release, "own.our-own"], _store.Of(Joe).Lists);
+        Assert.Equal(["own.our-own"], _store.Of(Sam).Lists);
+        Assert.Equal(2, _shelf.All.Values.Count(p => p.List == "own.our-own"));
+        // It knew them by name; from now on each goes by its list's id, a group's copy too.
+        Assert.Equal((Release, Release), (_shelf.All[mine].List, _shelf.All[group].List));
         Assert.True(keeper.Guides(Joe, false).Single(g => g.PlaylistId == mine).Recommended);
 
         // Turned off afterwards, it stays off.
@@ -242,8 +285,9 @@ public sealed class WatchOrderTests : IDisposable
         var web = new Web(Archive(("lists/harbour.txt", "playlist: Harbour Release\nmovie: Harbour Film (2015)\nmovie: Harbour Two (2016)"), ("lists/covers/harbour-release.jpg", "not a picture"), ("lists/../../evil.txt", "playlist: Evil\nmovie: X (2000)")));
         var lists = new OrderLists(Path.Combine(_folder, "fetched"), new HttpClient(web), _time);
         Assert.Null(await lists.RefreshAsync(default));
-        Assert.Equal("Harbour Release", Assert.Single(lists.All()).PlaylistName);
-        Assert.Null(lists.Cover("Harbour Release"));
+        var harbour = Assert.Single(lists.All());
+        Assert.Equal(("harbour", "Harbour Release"), (harbour.Id, harbour.PlaylistName));
+        Assert.Null(lists.Cover(harbour));
         Assert.False(File.Exists(Path.Combine(_folder, "evil.txt")));
         await lists.RefreshAsync(default);
         Assert.Equal(1, web.Asked);
@@ -347,6 +391,8 @@ public sealed class WatchOrderTests : IDisposable
 
         public Dictionary<Guid, OrderPlaylist> All { get; } = new();
 
+        public Dictionary<Guid, string> Names { get; } = new();
+
         public Dictionary<Guid, string?> Descriptions { get; } = new();
 
         public Dictionary<Guid, HashSet<Guid>> Hidden { get; } = new();
@@ -361,6 +407,7 @@ public sealed class WatchOrderTests : IDisposable
         {
             var id = Guid.NewGuid();
             All[id] = new OrderPlaylist(id, list, owner, items);
+            Names[id] = ReleaseName;
             return id;
         }
 
@@ -380,7 +427,24 @@ public sealed class WatchOrderTests : IDisposable
 
         public IReadOnlySet<Guid> Playing(Guid person) => Now;
 
-        public Task<OrderPlaylist?> MakeAsync(Guid person, string list, CancellationToken cancellationToken) => Task.FromResult<OrderPlaylist?>(All[Add(list, person)]);
+        public Task<OrderPlaylist?> MakeAsync(Guid person, WatchOrderList list, CancellationToken cancellationToken)
+        {
+            var id = Add(list.Id, person);
+            Names[id] = list.PlaylistName;
+            return Task.FromResult<OrderPlaylist?>(All[id]);
+        }
+
+        public Task MarkAsync(Guid playlist, string id, CancellationToken cancellationToken)
+        {
+            All[playlist] = All[playlist] with { List = id };
+            return Task.CompletedTask;
+        }
+
+        public Task RenameAsync(Guid playlist, string from, string to, CancellationToken cancellationToken)
+        {
+            Names[playlist] = Names[playlist] == from ? to : Names[playlist];
+            return Task.CompletedTask;
+        }
 
         public Task FillAsync(OrderPlaylist playlist, IReadOnlyList<Guid> items, CancellationToken cancellationToken)
         {

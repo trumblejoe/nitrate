@@ -135,7 +135,7 @@ private fun OrdersPanel(state: WatchOrdersState, onOpen: (WatchOrder) -> Unit) {
 @Composable
 private fun okSays(order: WatchOrder, state: WatchOrdersState): String = stringResource(
     when {
-        state.working == order.name -> R.string.orders_making
+        state.working == order.id -> R.string.orders_making
         order.following -> R.string.orders_ok_open
         order.before -> R.string.orders_ok_again
         else -> R.string.orders_ok_follow
@@ -201,7 +201,7 @@ fun WatchOrdersScreen(container: AppContainer, onOpen: (MediaItem) -> Unit) {
     var at by remember { mutableStateOf<String?>(null) }
     val orders = state.orders
     val shelf = WatchOrderShelf.of(orders.orEmpty())
-    val top = (shelf.following + shelf.before).firstOrNull()?.name
+    val top = (shelf.following + shelf.before).firstOrNull()?.id
     Row(Modifier.fillMaxSize().padding(horizontal = 46.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
         LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             item { Text(stringResource(R.string.orders_yours_title), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.headlineMedium) }
@@ -210,8 +210,8 @@ fun WatchOrdersScreen(container: AppContainer, onOpen: (MediaItem) -> Unit) {
             if (orders.isEmpty()) { item { Text(stringResource(R.string.orders_none), Modifier.padding(12.dp)) }; return@LazyColumn }
             item { OrderHeading(stringResource(R.string.orders_you_follow)) }
             if (shelf.following.isEmpty()) item { Text(stringResource(R.string.orders_you_follow_none), Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            fun lines(list: List<WatchOrder>) = items(list, key = { it.name }) { order ->
-                OrderLine(order, state, open, Modifier.fillMaxWidth().then(if (order.name == top) Modifier.focusRequester(first) else Modifier)) { at = order.name }
+            fun lines(list: List<WatchOrder>) = items(list, key = { it.id }) { order ->
+                OrderLine(order, state, open, Modifier.fillMaxWidth().then(if (order.id == top) Modifier.focusRequester(first) else Modifier)) { at = order.id }
             }
             lines(shelf.following)
             if (shelf.before.isNotEmpty()) { item { OrderHeading(stringResource(R.string.orders_before)) }; lines(shelf.before) }
@@ -227,7 +227,7 @@ fun WatchOrdersScreen(container: AppContainer, onOpen: (MediaItem) -> Unit) {
             }
             if (shelf.others.isNotEmpty()) { item { OrderHeading(stringResource(R.string.orders_all)) }; lines(shelf.others) }
         }
-        val about = orders?.firstOrNull { it.name == at }
+        val about = orders?.firstOrNull { it.id == at }
         Box(Modifier.width(330.dp).fillMaxHeight().padding(vertical = 32.dp)) {
             if (about != null) AboutPane(Modifier.fillMaxWidth()) {
                 Text(about.name, style = MaterialTheme.typography.titleLarge)

@@ -55,6 +55,11 @@ public partial class PartnerHub
                 if (exists && _copies.IsCopyOf(title, group))
                 {
                     made.TryAdd((group, list), title);
+                    if (known != list)
+                    {
+                        Remark(group, title, list);
+                    }
+
                     continue;
                 }
 
@@ -96,6 +101,20 @@ public partial class PartnerHub
         catch (Exception)
         {
             // Tried again at the next look.
+        }
+    }
+
+    /// <summary>The copy's list goes by another mark now (its id, once the old plugin's playlists are taken over).</summary>
+    private void Remark(Guid groupId, Guid title, string list)
+    {
+        lock (_lock)
+        {
+            foreach (var t in _state.Groups.Where(g => g.Id == groupId).SelectMany(g => g.Titles).Where(t => t.Id == title))
+            {
+                t.List = list;
+            }
+
+            _storage.Save(_state);
         }
     }
 

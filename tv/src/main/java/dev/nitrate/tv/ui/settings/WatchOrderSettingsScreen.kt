@@ -143,8 +143,8 @@ private fun MainPage(state: WatchOrderAdminState, list: androidx.compose.foundat
     val begin = remember { at }
     val focus = Focus(begin, requester, onAt)
     var open by remember { mutableStateOf<String?>(null) }
-    val shown = now.orders.firstOrNull { "o" + it.name == at }
-    LaunchedEffect(shown?.name) { shown?.let { kotlinx.coroutines.delay(250); state.loadDetail(it.name) } }
+    val shown = now.orders.firstOrNull { "o" + it.id == at }
+    LaunchedEffect(shown?.id) { shown?.let { kotlinx.coroutines.delay(250); state.loadDetail(it.id) } }
     Lines(stringResource(R.string.orders_title), list, about = { shown?.let { AboutList(it, state) } }) {
         state.error?.let { item { Text(it, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error) } }
         if (now.oldPlugin) item { Text(stringResource(R.string.orders_old_plugin), Modifier.padding(12.dp)) }
@@ -161,10 +161,10 @@ private fun MainPage(state: WatchOrderAdminState, list: androidx.compose.foundat
             return@Lines
         }
         item { OrderHeading(stringResource(R.string.orders_lists)) }
-        items(now.orders, key = { it.name }) { o -> Line(o.name, stringResource(R.string.orders_of, o.here, o.titles), focus.line("o" + o.name), o.recommended) { open = o.name } }
+        items(now.orders, key = { it.id }) { o -> Line(o.name, stringResource(R.string.orders_of, o.here, o.titles), focus.line("o" + o.id), o.recommended) { open = o.id } }
     }
     TakeFocus(requester)
-    now.orders.firstOrNull { it.name == open }?.let { ListDialog(it, state, onEdit) { open = null } }
+    now.orders.firstOrNull { it.id == open }?.let { ListDialog(it, state, onEdit) { open = null } }
 }
 
 /** About a list: what it is, how it is marked, and what the library lacks of it (numbers only). */
@@ -176,7 +176,7 @@ private fun AboutList(order: AdminWatchOrder, state: WatchOrderAdminState) = Abo
     order.description?.let { Text(it) }
     Fact(stringResource(R.string.orders_recommended), if (order.recommended) on else off)
     Fact(stringResource(R.string.orders_show_missing), if (order.showMissing) on else off)
-    val detail = state.detail(order.name)
+    val detail = state.detail(order.id)
     Text(
         if (order.missing > 0) pluralStringResource(R.plurals.orders_missing, order.missing, order.missing) else stringResource(R.string.orders_missing_none),
         style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -203,17 +203,17 @@ private fun ListDialog(order: AdminWatchOrder, state: WatchOrderAdminState, onEd
     var deleting by remember { mutableStateOf(false) }
     if (!deleting) TvDialog(onDismiss) {
         Text(order.name, style = MaterialTheme.typography.headlineSmall)
-        Toggle(stringResource(R.string.orders_recommended), stringResource(R.string.orders_recommended_note), order.recommended, Modifier.focusRequester(first)) { state.mark(order.name, recommended = it) }
-        Toggle(stringResource(R.string.orders_show_missing), stringResource(R.string.orders_show_missing_note), order.showMissing) { state.mark(order.name, showMissing = it) }
+        Toggle(stringResource(R.string.orders_recommended), stringResource(R.string.orders_recommended_note), order.recommended, Modifier.focusRequester(first)) { state.mark(order.id, recommended = it) }
+        Toggle(stringResource(R.string.orders_show_missing), stringResource(R.string.orders_show_missing_note), order.showMissing) { state.mark(order.id, showMissing = it) }
         if (order.own) {
-            OptionLine(stringResource(R.string.orders_own_edit), false) { onDismiss(); onEdit(order.name) }
+            OptionLine(stringResource(R.string.orders_own_edit), false) { onDismiss(); onEdit(order.id) }
             OptionLine(stringResource(R.string.orders_own_delete), false) { deleting = true }
         }
         TakeFocus(first)
     } else AskDialog(
         stringResource(R.string.orders_own_delete_title, order.name), stringResource(R.string.orders_own_delete_note), stringResource(R.string.orders_own_keep), stringResource(R.string.orders_own_delete),
         onDismiss = { deleting = false },
-    ) { state.delete(order.name) {}; onDismiss() }
+    ) { state.delete(order.id) {}; onDismiss() }
 }
 
 /** Asks before something is lost: [stay] has focus. */
@@ -270,16 +270,16 @@ private fun OwnPage(state: WatchOrderAdminState, onEdit: (String?) -> Unit) {
         state.error?.let { item { Text(it, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error) } }
         item { Text(stringResource(R.string.orders_own_note), Modifier.padding(start = 12.dp, bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item { Line(stringResource(R.string.orders_own_new), null, Modifier.focusRequester(first)) { onEdit(null) } }
-        items(own, key = { it.name }) { o -> Line(o.name, stringResource(R.string.orders_of, o.here, o.titles), Modifier, o.recommended) { open = o.name } }
+        items(own, key = { it.id }) { o -> Line(o.name, stringResource(R.string.orders_of, o.here, o.titles), Modifier, o.recommended) { open = o.id } }
     }
     TakeFocus(first, own.size)
-    own.firstOrNull { it.name == open }?.let { ListDialog(it, state, onEdit) { open = null } }
+    own.firstOrNull { it.id == open }?.let { ListDialog(it, state, onEdit) { open = null } }
 }
 
-/** A list of the admins' own being put together ([name] null: a new one). OK on a step opens what can be done with it. */
+/** A list of the admins' own being put together ([id] null: a new one). OK on a step opens what can be done with it. */
 @Composable
-private fun EditPage(container: AppContainer, name: String?, onDone: () -> Unit) {
-    val state = rememberOwnList(container, name)
+private fun EditPage(container: AppContainer, id: String?, onDone: () -> Unit) {
+    val state = rememberOwnList(container, id)
     val first = remember { FocusRequester() }
     var adding by remember { mutableStateOf(false) }
     var beginning by remember { mutableStateOf(false) }
@@ -294,14 +294,13 @@ private fun EditPage(container: AppContainer, name: String?, onDone: () -> Unit)
         }
     }) {
         if (!state.ready) return@Lines
-        // Its name is what people follow it by, so it is chosen once.
-        if (state.made) item {
+        item {
             TvTextField(state.list.name, { n -> state.edit { it.copy(name = n) } }, stringResource(R.string.orders_own_name), Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).focusRequester(first))
         }
         item {
             TvTextField(
                 state.list.description, { d -> state.edit { it.copy(description = d) } }, stringResource(R.string.orders_own_description),
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).then(if (state.made) Modifier else Modifier.focusRequester(first)),
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
         // Above the steps, so saving a long list isn't a walk to its end.

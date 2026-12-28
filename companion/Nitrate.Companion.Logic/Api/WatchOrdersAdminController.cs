@@ -20,7 +20,7 @@ namespace Nitrate.Companion.Api;
 public record DeskPost(bool On);
 
 /// <summary>One order's marks; those left out stay as they are.</summary>
-public record DeskOrderPost(string Name, bool? Recommended = null, bool? ShowMissing = null);
+public record DeskOrderPost(string Id, bool? Recommended = null, bool? ShowMissing = null);
 
 /// <summary>A show's name here; null takes the pair away.</summary>
 public record ShowNamePost(string Listed, string? Here = null);
@@ -93,12 +93,12 @@ public class WatchOrdersAdminController : ControllerBase
     /// <summary>Marks an order Recommended, or has admins told what it lacks.</summary>
     [HttpPut("Order")]
     public ActionResult Mark([FromBody] DeskOrderPost post) =>
-        Admin() is null ? Forbidden() : _desk.Mark(post.Name, post.Recommended, post.ShowMissing) ? NoContent() : NotFound();
+        Admin() is null ? Forbidden() : _desk.Mark(post.Id ?? string.Empty, post.Recommended, post.ShowMissing) ? NoContent() : NotFound();
 
     /// <summary>What one order lacks: shows, episodes' numbers and a count of films.</summary>
     [HttpGet("Order")]
-    public ActionResult<DeskOrderDetail> Order([FromQuery] string? name) =>
-        Admin() is null ? Forbidden() : _desk.Detail(name ?? string.Empty) is { } detail ? detail : NotFound();
+    public ActionResult<DeskOrderDetail> Order([FromQuery] string? id) =>
+        Admin() is null ? Forbidden() : _desk.Detail(id ?? string.Empty) is { } detail ? detail : NotFound();
 
     /// <summary>A show in the lists goes by another name here, or no longer.</summary>
     [HttpPut("Name")]
@@ -116,12 +116,12 @@ public class WatchOrdersAdminController : ControllerBase
 
     /// <summary>One of the admins' own lists, to edit.</summary>
     [HttpGet("Own")]
-    public ActionResult<OwnListOut> Own([FromQuery] string? name) =>
-        Admin() is null ? Forbidden() : _desk.Own(name ?? string.Empty) is { } list ? list : NotFound();
+    public ActionResult<OwnListOut> Own([FromQuery] string? id) =>
+        Admin() is null ? Forbidden() : _desk.Own(id ?? string.Empty) is { } list ? list : NotFound();
 
-    /// <summary>Changes a list of their own, or with [made] makes one.</summary>
+    /// <summary>Changes a list of their own, or with no id makes one.</summary>
     [HttpPut("Own")]
-    public async Task<ActionResult> Save([FromBody] OwnListOut list, [FromQuery] bool made = false, CancellationToken cancellationToken = default)
+    public async Task<ActionResult> Save([FromBody] OwnListOut list, CancellationToken cancellationToken = default)
     {
         if (Admin() is null)
         {
@@ -130,7 +130,7 @@ public class WatchOrdersAdminController : ControllerBase
 
         try
         {
-            await _desk.SaveAsync(new OwnListOut(list.Name ?? string.Empty, list.Description, list.Lines ?? []), made, cancellationToken).ConfigureAwait(false);
+            await _desk.SaveAsync(new OwnListOut(list.Name ?? string.Empty, list.Description, list.Lines ?? [], list.Id), cancellationToken).ConfigureAwait(false);
         }
         catch (SaidException e)
         {
@@ -143,7 +143,7 @@ public class WatchOrdersAdminController : ControllerBase
 
     /// <summary>Deletes a list of their own; playlists made from it stay.</summary>
     [HttpDelete("Own")]
-    public ActionResult Delete([FromQuery] string? name) => Admin() is null ? Forbidden() : _desk.Delete(name ?? string.Empty) ? NoContent() : NotFound();
+    public ActionResult Delete([FromQuery] string? id) => Admin() is null ? Forbidden() : _desk.Delete(id ?? string.Empty) ? NoContent() : NotFound();
 
     /// <summary>Films and shows whose name has [term] in it, as a list's lines.</summary>
     [HttpGet("Titles")]

@@ -10,9 +10,9 @@ using Nitrate.Companion.WatchOrders;
 namespace Nitrate.Companion.Api;
 
 /// <summary>Following a watch order, or stopping (which deletes the caller's playlist of it).</summary>
-/// <param name="Name">The order's name.</param>
+/// <param name="Id">The order's id.</param>
 /// <param name="On">Whether to follow it.</param>
-public record FollowPost(string Name, bool On = true);
+public record FollowPost(string Id, bool On = true);
 
 /// <summary>How the caller's playlists begin.</summary>
 /// <param name="StartAtNext">At their next unwatched title, rather than whole.</param>
@@ -64,7 +64,7 @@ public class WatchOrdersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<OrderOut>> Follow([FromBody] FollowPost post, CancellationToken cancellationToken) =>
         Me() is not { } user ? Unauthorized()
-        : await _keeper.FollowAsync(user.Id, post.Name ?? string.Empty, post.On, cancellationToken).ConfigureAwait(false) is { } order ? order : NotFound();
+        : await _keeper.FollowAsync(user.Id, post.Id ?? string.Empty, post.On, cancellationToken).ConfigureAwait(false) is { } order ? order : NotFound();
 
     /// <summary>How the caller's playlists begin.</summary>
     [HttpGet("Playlists")]
@@ -76,9 +76,9 @@ public class WatchOrdersController : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public ActionResult Cover([FromQuery] string? name)
+    public ActionResult Cover([FromQuery] string? id)
     {
-        if (_lists.Cover(name ?? string.Empty) is not { } path)
+        if (_lists.Find(id) is not { } list || _lists.Cover(list) is not { } path)
         {
             return NotFound();
         }

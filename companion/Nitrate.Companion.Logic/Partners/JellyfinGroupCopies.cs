@@ -12,7 +12,7 @@ namespace Nitrate.Companion.Partners;
 /// <summary><see cref="IGroupCopies"/> over Jellyfin's playlists.</summary>
 public class JellyfinGroupCopies : IGroupCopies
 {
-    /// <summary>On every playlist the Watch Order plugin keeps (and on their copies): the list's name. Its name there; never rename.</summary>
+    /// <summary>On every playlist the Watch Order plugin keeps (and on their copies): the list's id (its name, on one the plugin made and the Companion hasn't taken over yet). The mark's name there; never rename.</summary>
     public const string ListKey = "WatchOrderList";
 
     /// <summary>On a group's copy: the group's id. The Watch Order plugin fills playlists with both; never rename.</summary>

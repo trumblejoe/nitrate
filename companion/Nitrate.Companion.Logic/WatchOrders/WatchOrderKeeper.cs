@@ -11,7 +11,8 @@ namespace Nitrate.Companion.WatchOrders;
 public sealed record PlaylistGuide(Guid PlaylistId, bool Recommended, IReadOnlyList<PlacedBreak> Breaks, int Missing);
 
 /// <summary>A watch order someone could follow.</summary>
-/// <param name="Name">Its name, which is also how it's asked for.</param>
+/// <param name="Id">What it's asked for by.</param>
+/// <param name="Name">Its name.</param>
 /// <param name="Description">What it is and who it suits, with no spoilers.</param>
 /// <param name="Titles">How many films and episodes it has.</param>
 /// <param name="Here">How many of them are here for the caller.</param>
@@ -20,7 +21,7 @@ public sealed record PlaylistGuide(Guid PlaylistId, bool Recommended, IReadOnlyL
 /// <param name="PlaylistId">Their playlist of it, once made.</param>
 /// <param name="Watched">How many of its titles they watched in it: also once they stopped following it, as it waits for them there; null when they never followed it.</param>
 /// <param name="Cover">It comes with a cover.</param>
-public sealed record OrderOut(string Name, string? Description, int Titles, int Here, bool Recommended, bool Following, Guid? PlaylistId, int? Watched = null, bool Cover = false);
+public sealed record OrderOut(string Id, string Name, string? Description, int Titles, int Here, bool Recommended, bool Following, Guid? PlaylistId, int? Watched = null, bool Cover = false);
 
 /// <summary>A list against the whole library.</summary>
 /// <param name="Titles">How many titles it has.</param>
@@ -81,7 +82,7 @@ public class WatchOrderKeeper
     {
         var lists = _lists.All();
         var found = Look(lists, again: false);
-        return lists.Where(l => found.ContainsKey(l.PlaylistName)).Select(l => (l, found[l.PlaylistName])).Select(l => (l.l, new OrderCount(l.Item2.Entries, l.Item2.Entries - l.Item2.Missing, l.Item2.NotFound))).ToList();
+        return lists.Where(l => found.ContainsKey(l.Id)).Select(l => (l, found[l.Id])).Select(l => (l.l, new OrderCount(l.Item2.Entries, l.Item2.Entries - l.Item2.Missing, l.Item2.NotFound))).ToList();
     }
 
     /// <summary>[list]'s entries, those of them not in the library, and whether an episode's show is.</summary>
@@ -103,17 +104,17 @@ public class WatchOrderKeeper
         }
     }
 
-    /// <summary>The list called [name] is gone: the playlists made from it are left as they are, their owners'.</summary>
-    public void Release(string name)
+    /// <summary>The list [id] is gone: the playlists made from it are left as they are, their owners'.</summary>
+    public void Release(string list)
     {
-        foreach (var (id, _) in _store.Playlists().Where(p => Same(p.Value.List, name)))
+        foreach (var (id, _) in _store.Playlists().Where(p => p.Value.List == list))
         {
             _store.Forget(id);
         }
 
-        foreach (var (person, _) in _store.Everyone().Where(p => Has(p.Value.Lists, name)))
+        foreach (var (person, _) in _store.Everyone().Where(p => p.Value.Lists.Contains(list)))
         {
-            _store.Follow(person, f => f with { Lists = f.Lists.Where(l => !Same(l, name)).ToList() });
+            _store.Follow(person, f => f with { Lists = f.Lists.Where(l => l != list).ToList() });
         }
     }
 
@@ -126,13 +127,7 @@ public class WatchOrderKeeper
         await _running.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (_old.Running)
-            {
-                return;
-            }
-
-            TakeOver();
-            if (!_store.Settings.On)
+            if (!Due)
             {
                 return;
             }
@@ -144,6 +139,17 @@ public class WatchOrderKeeper
 
             var lists = _lists.All();
             if (lists.Count == 0)
+            {
+                return;
+            }
+
+            // Only with the lists here: the old plugin knew them by name.
+            if (await TakeOverAsync(cancellationToken).ConfigureAwait(false))
+            {
+                lists = _lists.All();
+            }
+
+            if (!_store.Settings.On)
             {
                 return;
             }
@@ -165,12 +171,12 @@ public class WatchOrderKeeper
     }
 
     /// <summary>
-    /// [person] starts or stops following the order called [name]: their playlist of it is made at once,
-    /// or deleted. The order as it now is for them, or null when there's none of that name for them.
+    /// [person] starts or stops following the order [id]: their playlist of it is made at once,
+    /// or deleted. The order as it now is for them, or null when there's no such order for them.
     /// </summary>
-    public async Task<OrderOut?> FollowAsync(Guid person, string name, bool on, CancellationToken cancellationToken)
+    public async Task<OrderOut?> FollowAsync(Guid person, string id, bool on, CancellationToken cancellationToken)
     {
-        if (!Working || Orders(person).FirstOrDefault(o => Same(o.Name, name)) is not { } order)
+        if (!Working || Orders(person).FirstOrDefault(o => o.Id == id) is not { } order)
         {
             return null;
         }
@@ -178,14 +184,14 @@ public class WatchOrderKeeper
         await _running.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            _store.Follow(person, f => f with { Lists = f.Lists.Where(l => !Same(l, order.Name)).Concat(on ? [order.Name] : []).ToList() });
+            _store.Follow(person, f => f with { Lists = f.Lists.Where(l => l != id).Concat(on ? [id] : []).ToList() });
             if (on)
             {
-                await KeepAsync(person, [order.Name], cancellationToken).ConfigureAwait(false);
+                await KeepAsync(person, [id], cancellationToken).ConfigureAwait(false);
             }
             else
             {
-                foreach (var playlist in _shelf.Playlists().Where(p => p.Owner == person && Same(p.List, order.Name)))
+                foreach (var playlist in _shelf.Playlists().Where(p => p.Owner == person && p.List == id))
                 {
                     Leave(playlist.Id, playlist.Owner, playlist.List);
                     _shelf.Delete(playlist.Id);
@@ -197,7 +203,7 @@ public class WatchOrderKeeper
             _running.Release();
         }
 
-        return Orders(person).FirstOrDefault(o => Same(o.Name, name));
+        return Orders(person).FirstOrDefault(o => o.Id == id);
     }
 
     /// <summary>Has [person]'s playlists start at their next unwatched title, or be whole.</summary>
@@ -292,7 +298,7 @@ public class WatchOrderKeeper
 
         var lists = _lists.All();
         var found = Look(lists, again: false);
-        var about = lists.Where(l => found.TryGetValue(l.PlaylistName, out var f) && f.Items.Count > 0 && (collection is null || Mostly(f, collection))).ToList();
+        var about = lists.Where(l => found.TryGetValue(l.Id, out var f) && f.Items.Count > 0 && (collection is null || Mostly(f, collection))).ToList();
         if (about.Count == 0)
         {
             return [];
@@ -300,25 +306,26 @@ public class WatchOrderKeeper
 
         var settings = _store.Settings;
         var following = _store.Of(person);
-        var mine = _store.Playlists().Where(p => p.Value.Owner == person).ToLookup(p => p.Value.List, p => p.Key, StringComparer.OrdinalIgnoreCase);
-        var theirs = Theirs(person, lists.Where(l => found.TryGetValue(l.PlaylistName, out var f) && f.Items.Count > 0));
+        var mine = _store.Playlists().Where(p => p.Value.Owner == person).ToLookup(p => p.Value.List, p => p.Key);
+        var theirs = Theirs(person, lists.Where(l => found.TryGetValue(l.Id, out var f) && f.Items.Count > 0));
         return about.Select(l =>
         {
-            var items = theirs.GetValueOrDefault(l.PlaylistName) ?? [];
+            var items = theirs.GetValueOrDefault(l.Id) ?? [];
             var here = items.Count;
-            var all = found[l.PlaylistName];
-            var playlist = mine[l.PlaylistName].Select(id => (Guid?)id).FirstOrDefault();
+            var all = found[l.Id];
+            var playlist = mine[l.Id].Select(id => (Guid?)id).FirstOrDefault();
             return new OrderOut(
+                l.Id,
                 l.PlaylistName,
                 l.Description,
                 // Someone who may not see everything isn't told there's more.
                 here < all.Items.Count ? here : all.Entries,
                 here,
-                Has(settings.Recommended, l.PlaylistName),
-                Has(following.Lists, l.PlaylistName),
+                Has(settings.Recommended, l.Id),
+                Has(following.Lists, l.Id),
                 playlist,
-                Progress(person, playlist, following, l.PlaylistName, items),
-                _lists.Cover(l.PlaylistName) is not null);
+                Progress(person, playlist, following, l.Id, items),
+                _lists.Cover(l) is not null);
         }).Where(o => o.Here > 0).ToList();
     }
 
@@ -333,16 +340,16 @@ public class WatchOrderKeeper
             }
 
             var library = _shelf.Library(person, _store.Settings.Aliases, _lists.Ids());
-            var items = lists.ToDictionary(l => l.PlaylistName, l => PlacedBreak.Place(library.Resolve(l).Entries, library.Match).Items, StringComparer.OrdinalIgnoreCase);
+            var items = lists.ToDictionary(l => l.Id, l => PlacedBreak.Place(library.Resolve(l).Entries, library.Match).Items);
             _theirs[person] = (Environment.TickCount64, items);
             return items;
         }
     }
 
-    /// <summary>How many of [items] [person] watched in the order [name]: in their playlist of it, or in the last one they had.</summary>
-    private int? Progress(Guid person, Guid? playlist, Following following, string name, List<Guid> items)
+    /// <summary>How many of [items] [person] watched in the order [list]: in their playlist of it, or in the last one they had.</summary>
+    private int? Progress(Guid person, Guid? playlist, Following following, string list, List<Guid> items)
     {
-        if (playlist is null && !(following.Left?.Any(l => Same(l.Key, name)) == true))
+        if ((playlist ?? (following.Left?.TryGetValue(list, out var left) == true ? left : null)) is not { } last)
         {
             return null;
         }
@@ -353,46 +360,57 @@ public class WatchOrderKeeper
             return _shelf.Watched(person, items).Count;
         }
 
-        var record = _records.Get(person, playlist ?? following.Left!.First(l => Same(l.Key, name)).Value);
+        var record = _records.Get(person, last);
         return record is null ? 0 : items.Count(record.Watched.ToHashSet().Contains);
     }
 
-    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
-
-    private static bool Has(IReadOnlyList<string>? names, string name) => names?.Contains(name, StringComparer.OrdinalIgnoreCase) == true;
+    private static bool Has(IReadOnlyList<string>? lists, string list) => lists?.Contains(list) == true;
 
     private static bool Mostly(Found found, IReadOnlySet<Guid> collection) => found.Titles.Count(collection.Contains) * 2 > found.Titles.Count;
 
-    /// <summary>The old plugin's settings and playlists become this one's: the same playlists, so everyone's place in them carries on.</summary>
-    private void TakeOver()
+    /// <summary>The old plugin's settings and playlists become this one's: the same playlists, so everyone's place in them carries on. It knew lists by name; here each goes by its id. Whether there was anything to take over.</summary>
+    private async Task<bool> TakeOverAsync(CancellationToken cancellationToken)
     {
         if (_store.Settings.TookOver || _old.Read() is not { } choices)
         {
-            return;
+            return false;
         }
 
         _old.CopyOwnLists(_lists.OwnFolder);
         _lists.ReadAgain();
+
+        // One that comes with the lists before one of the admins' own of the same name, as the old plugin had it.
+        var named = _lists.All().OrderBy(l => l.Own).DistinctBy(l => ListFile.Slug(l.PlaylistName)).ToDictionary(l => ListFile.Slug(l.PlaylistName));
+        List<string> Ids(IEnumerable<string> names) => names.Select(n => named.GetValueOrDefault(ListFile.Slug(n))?.Id).OfType<string>().ToList();
+
         var people = _shelf.People();
         var chosen = choices.People.Where(people.Contains).ToList();
         foreach (var person in chosen.Count > 0 ? chosen : people.Take(1).ToList())
         {
-            _store.Follow(person, f => f with { Lists = f.Lists.Concat(choices.Lists.Where(l => !choices.Without.Contains(OldPlugin.Without(person, l)))).ToList() });
+            _store.Follow(person, f => f with { Lists = [.. f.Lists, .. Ids(choices.Lists.Where(l => !choices.Without.Contains(OldPlugin.Without(person, l))))] });
         }
 
         foreach (var playlist in _shelf.Playlists())
         {
+            // One of a list there no longer is stays as it is, its owner's.
+            if (named.GetValueOrDefault(ListFile.Slug(playlist.List)) is not { } list)
+            {
+                continue;
+            }
+
             // One left over from a list since unticked is still somebody's playlist.
             if (playlist.Owner != Guid.Empty)
             {
-                _store.Follow(playlist.Owner, f => f with { Lists = f.Lists.Append(playlist.List).ToList() });
+                _store.Follow(playlist.Owner, f => f with { Lists = [.. f.Lists, list.Id] });
             }
 
-            _store.Keep(playlist.Id, new KeptOrder(playlist.List, playlist.Owner, Trimmed: playlist.Owner != Guid.Empty && choices.StartAtNext));
+            await _shelf.MarkAsync(playlist.Id, list.Id, cancellationToken).ConfigureAwait(false);
+            _store.Keep(playlist.Id, new KeptOrder(list.Id, playlist.Owner, Trimmed: playlist.Owner != Guid.Empty && choices.StartAtNext, Name: list.PlaylistName));
         }
 
-        _store.Settings = new WatchOrderSettings(true, choices.Recommended, choices.HideMissing, choices.Aliases, TookOver: true);
+        _store.Settings = new WatchOrderSettings(true, Ids(choices.Recommended), Ids(choices.HideMissing), choices.Aliases, TookOver: true);
         _log.LogInformation("Took over {Count} playlists from the Watch Order Playlists plugin.", _store.Playlists().Count);
+        return true;
     }
 
     /// <summary>Finds every list's titles in the library, or gives back what was found last.</summary>
@@ -407,7 +425,7 @@ public class WatchOrderKeeper
 
             var library = _shelf.Library(null, _store.Settings.Aliases, _lists.Ids());
             _found = lists.ToDictionary(
-                l => l.PlaylistName,
+                l => l.Id,
                 l =>
                 {
                     var entries = library.Resolve(l).Entries;
@@ -418,8 +436,7 @@ public class WatchOrderKeeper
                         matched.Select(m => m.Item).OfType<Guid>().ToHashSet(),
                         matched.Where(m => m.Item is not null).Select(m => library.TitleOf(m.Entry) ?? m.Item!.Value).ToHashSet(),
                         entries.Where(e => e.IsEpisode).DistinctBy(e => (e.SeriesName, e.SeriesYear)).Where(e => !library.HasSeries(e)).Select(e => e.SeriesName!).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
-                },
-                StringComparer.OrdinalIgnoreCase);
+                });
             _theirs.Clear();
             _store.Missing = _found.ToDictionary(f => f.Key, f => f.Value.Missing);
             return _found;
@@ -438,7 +455,7 @@ public class WatchOrderKeeper
             Leave(id, playlist.Owner, playlist.List);
             if (!lost && playlist.Owner != Guid.Empty)
             {
-                _store.Follow(playlist.Owner, f => f with { Lists = f.Lists.Where(l => !Same(l, playlist.List)).ToList() });
+                _store.Follow(playlist.Owner, f => f with { Lists = f.Lists.Where(l => l != playlist.List).ToList() });
             }
         }
     }
@@ -449,30 +466,30 @@ public class WatchOrderKeeper
         _store.Forget(id);
         if (owner != Guid.Empty)
         {
-            _store.Follow(owner, f => f with { Left = new Dictionary<string, Guid>((f.Left ?? new Dictionary<string, Guid>()).Where(l => !Same(l.Key, list))) { [list] = id } });
+            _store.Follow(owner, f => f with { Left = new Dictionary<string, Guid>(f.Left ?? new Dictionary<string, Guid>()) { [list] = id } });
         }
     }
 
     /// <summary>A new playlist of an order [person] followed before: their record of the last one becomes its own.</summary>
     private void CarryOn(Guid person, OrderPlaylist playlist)
     {
-        if (_store.Of(person).Left?.FirstOrDefault(l => Same(l.Key, playlist.List)) is not { Key: not null } left)
+        if (_store.Of(person).Left is not { } gone || !gone.TryGetValue(playlist.List, out var left))
         {
             return;
         }
 
         foreach (var broadcast in new[] { false, true })
         {
-            if (_records.Get(person, left.Value, broadcast) is { } record)
+            if (_records.Get(person, left, broadcast) is { } record)
             {
                 _records.Put(person, record with { PlaylistId = playlist.Id });
             }
         }
 
-        _store.Follow(person, f => f with { Left = f.Left!.Where(l => !Same(l.Key, playlist.List)).ToDictionary(l => l.Key, l => l.Value) });
+        _store.Follow(person, f => f with { Left = f.Left!.Where(l => l.Key != playlist.List).ToDictionary(l => l.Key, l => l.Value) });
     }
 
-    private async Task KeepAsync(Guid person, IReadOnlyList<string> names, CancellationToken cancellationToken)
+    private async Task KeepAsync(Guid person, IReadOnlyList<string> ids, CancellationToken cancellationToken)
     {
         var lists = _lists.All();
         var settings = _store.Settings;
@@ -481,13 +498,13 @@ public class WatchOrderKeeper
 
         // As they may see it: a title they can't open could never be watched, and would hold up their playlist.
         var library = _shelf.Library(person, settings.Aliases, _lists.Ids());
-        foreach (var list in names.Select(n => lists.FirstOrDefault(l => Same(l.PlaylistName, n))).OfType<WatchOrderList>())
+        foreach (var list in ids.Select(id => lists.FirstOrDefault(l => l.Id == id)).OfType<WatchOrderList>())
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 var (items, breaks) = PlacedBreak.Place(library.Resolve(list).Entries, library.Match);
-                var playlist = mine.FirstOrDefault(p => Same(p.List, list.PlaylistName));
+                var playlist = mine.FirstOrDefault(p => p.List == list.Id);
                 if (items.Count == 0)
                 {
                     // Nothing here (yet), or a library that's away: a playlist already made is left as it is.
@@ -496,7 +513,7 @@ public class WatchOrderKeeper
 
                 if (playlist is null)
                 {
-                    playlist = await _shelf.MakeAsync(person, list.PlaylistName, cancellationToken).ConfigureAwait(false);
+                    playlist = await _shelf.MakeAsync(person, list, cancellationToken).ConfigureAwait(false);
                     if (playlist is null)
                     {
                         continue;
@@ -505,7 +522,7 @@ public class WatchOrderKeeper
                     CarryOn(person, playlist);
                 }
 
-                var was = _store.Playlists().GetValueOrDefault(playlist.Id) ?? new KeptOrder(list.PlaylistName, person);
+                var was = _store.Playlists().GetValueOrDefault(playlist.Id) ?? new KeptOrder(list.Id, person, Name: list.PlaylistName);
                 var wanted = items;
                 if (startAtNext)
                 {
@@ -523,8 +540,9 @@ public class WatchOrderKeeper
                     _log.LogInformation("Updated {List} for a user ({Count} of {Total} titles).", list.PlaylistName, wanted.Count, list.Entries.Count);
                 }
 
-                await _shelf.DressAsync(playlist.Id, list.Description, playlist.Bare ? _lists.Cover(list.PlaylistName) : null, cancellationToken).ConfigureAwait(false);
-                _store.Keep(playlist.Id, new KeptOrder(list.PlaylistName, person, startAtNext, breaks));
+                await FollowNameAsync(playlist.Id, was, list, cancellationToken).ConfigureAwait(false);
+                await _shelf.DressAsync(playlist.Id, list.Description, playlist.Bare ? _lists.Cover(list) : null, cancellationToken).ConfigureAwait(false);
+                _store.Keep(playlist.Id, new KeptOrder(list.Id, person, startAtNext, breaks, list.PlaylistName));
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -532,6 +550,10 @@ public class WatchOrderKeeper
             }
         }
     }
+
+    /// <summary>[list] was given another name: its playlist takes it too, unless somebody named that themselves.</summary>
+    private Task FollowNameAsync(Guid playlist, KeptOrder? was, WatchOrderList list, CancellationToken cancellationToken) =>
+        was?.Name is { } name && name != list.PlaylistName ? _shelf.RenameAsync(playlist, name, list.PlaylistName, cancellationToken) : Task.CompletedTask;
 
     /// <summary>
     /// The titles taken off the playlist's front as they were watched come back: watched in it, so it
@@ -567,7 +589,7 @@ public class WatchOrderKeeper
         var library = _shelf.Library(null, _store.Settings.Aliases, _lists.Ids());
         foreach (var copy in copies)
         {
-            if (lists.FirstOrDefault(l => Same(l.PlaylistName, copy.List)) is not { } list)
+            if (lists.FirstOrDefault(l => l.Id == copy.List) is not { } list)
             {
                 continue;
             }
@@ -585,8 +607,9 @@ public class WatchOrderKeeper
                     await _shelf.FillAsync(copy, items, cancellationToken).ConfigureAwait(false);
                 }
 
-                await _shelf.DressAsync(copy.Id, list.Description, copy.Bare ? _lists.Cover(list.PlaylistName) : null, cancellationToken).ConfigureAwait(false);
-                _store.Keep(copy.Id, new KeptOrder(list.PlaylistName, Guid.Empty, false, breaks));
+                await FollowNameAsync(copy.Id, _store.Playlists().GetValueOrDefault(copy.Id), list, cancellationToken).ConfigureAwait(false);
+                await _shelf.DressAsync(copy.Id, list.Description, copy.Bare ? _lists.Cover(list) : null, cancellationToken).ConfigureAwait(false);
+                _store.Keep(copy.Id, new KeptOrder(list.Id, Guid.Empty, false, breaks, list.PlaylistName));
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

@@ -4796,7 +4796,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_channel_no_such_channel">No such channel.</string>
     <string name="srv_channel_only_administrators_change_channels">Only administrators can change channels.</string>
     <string name="srv_channel_programs_start_5_10_15">Programmes can start on 5, 10, 15, 30 or 60-minute marks.</string>
-    <string name="srv_order_name_letters">The name must be at most 100 characters and contain a letter or a number from A to Z.</string>
+    <string name="srv_order_name">Give the watch order a name of at most 100 characters.</string>
     <string name="srv_order_name_taken">There is already a watch order called %1$s.</string>
     <string name="srv_order_empty">Add at least one film or episode.</string>
     <string name="srv_order_line">Part of this list could not be read, so it was not saved.</string>

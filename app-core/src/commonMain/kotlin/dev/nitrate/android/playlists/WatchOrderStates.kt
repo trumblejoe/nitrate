@@ -57,11 +57,11 @@ class WatchOrdersState(private val server: MediaServer, private val playlists: P
     /** Follows [order] or stops; [then] once its playlist is there, or gone. */
     fun follow(order: WatchOrder, on: Boolean, then: (WatchOrder) -> Unit = {}) {
         if (working != null) return
-        working = order.name
+        working = order.id
         scope.launch {
             try {
-                val now = server.followOrder(order.name, on)
-                orders = orders?.map { if (it.name == now.name) now else it }
+                val now = server.followOrder(order.id, on)
+                orders = orders?.map { if (it.id == now.id) now else it }
                 error = null
                 // What the pages know of the user's playlists: this one's breaks and marks, and that it exists.
                 playlists?.loadGuides(fresh = true)
@@ -123,7 +123,7 @@ class WatchOrderAdminState(private val container: AppContainer, private val scop
         private set
     private var details by mutableStateOf<Map<String, WatchOrderDetail>>(emptyMap())
 
-    fun detail(name: String): WatchOrderDetail? = details[name]
+    fun detail(id: String): WatchOrderDetail? = details[id]
 
     suspend fun load() = tried("orders_read_failed") {
         val read = server.watchOrderAdmin()
@@ -132,9 +132,9 @@ class WatchOrderAdminState(private val container: AppContainer, private val scop
         details = emptyMap()
     }
 
-    suspend fun loadDetail(name: String) {
-        if (details.containsKey(name)) return
-        tried("orders_read_failed") { val read = server.watchOrderDetail(name); details = details + (name to read) }
+    suspend fun loadDetail(id: String) {
+        if (details.containsKey(id)) return
+        tried("orders_read_failed") { val read = server.watchOrderDetail(id); details = details + (id to read) }
     }
 
     fun turn(on: Boolean) = change {
@@ -143,11 +143,11 @@ class WatchOrderAdminState(private val container: AppContainer, private val scop
         changed()
     }
 
-    fun mark(name: String, recommended: Boolean? = null, showMissing: Boolean? = null) {
+    fun mark(id: String, recommended: Boolean? = null, showMissing: Boolean? = null) {
         val was = now
-        now = was?.copy(orders = was.orders.map { if (it.name == name) it.copy(recommended = recommended ?: it.recommended, showMissing = showMissing ?: it.showMissing) else it })
+        now = was?.copy(orders = was.orders.map { if (it.id == id) it.copy(recommended = recommended ?: it.recommended, showMissing = showMissing ?: it.showMissing) else it })
         scope.launch {
-            val done = tried("orders_change_failed") { server.markOrder(name, recommended, showMissing); container.playlists.loadGuides(fresh = true) }
+            val done = tried("orders_change_failed") { server.markOrder(id, recommended, showMissing); container.playlists.loadGuides(fresh = true) }
             if (!done) now = was
         }
     }
@@ -159,8 +159,8 @@ class WatchOrderAdminState(private val container: AppContainer, private val scop
         changed()
     }
 
-    fun delete(name: String, then: () -> Unit) = change {
-        server.deleteOwnList(name)
+    fun delete(id: String, then: () -> Unit) = change {
+        server.deleteOwnList(id)
         load()
         changed()
         then()
@@ -197,7 +197,7 @@ fun rememberWatchOrderAdmin(container: AppContainer): WatchOrderAdminState {
     return state
 }
 
-/** A list of the admins' own being put together ([name] null: a new one). */
+/** A list of the admins' own being put together ([existing], its id, null: a new one). */
 @Stable
 class OwnListState(private val container: AppContainer, private val scope: CoroutineScope, private val existing: String?) {
     private val server get() = container.server
@@ -222,10 +222,10 @@ class OwnListState(private val container: AppContainer, private val scope: Corou
     val canSave: Boolean get() = changed && !saving && list.name.isNotBlank() && list.steps.any { it !is ListStep.Pause }
 
     suspend fun load() {
-        val name = existing ?: return
+        val id = existing ?: return
         if (ready) return
         try {
-            list = server.ownList(name)
+            list = server.ownList(id)
             ready = true
         } catch (e: CancellationException) {
             throw e
@@ -266,7 +266,7 @@ class OwnListState(private val container: AppContainer, private val scope: Corou
         saving = true
         scope.launch {
             try {
-                server.saveOwnList(list, made)
+                server.saveOwnList(list)
                 changed = false
                 container.playlists.loadGuides(fresh = true)
                 container.playlists.playlistsChanged()
@@ -283,9 +283,9 @@ class OwnListState(private val container: AppContainer, private val scope: Corou
 }
 
 @Composable
-fun rememberOwnList(container: AppContainer, name: String?): OwnListState {
+fun rememberOwnList(container: AppContainer, id: String?): OwnListState {
     val scope = rememberCoroutineScope()
-    val state = remember(container, name) { OwnListState(container, scope, name) }
+    val state = remember(container, id) { OwnListState(container, scope, id) }
     LaunchedEffect(state) { state.load() }
     return state
 }

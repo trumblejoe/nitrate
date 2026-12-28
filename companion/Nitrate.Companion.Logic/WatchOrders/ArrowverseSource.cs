@@ -8,6 +8,9 @@ public static class ArrowverseSource
 {
     public const string PlaylistName = "Arrowverse";
 
+    /// <summary>What it's kept by; never change it.</summary>
+    public const string Id = "arrowverse";
+
     public const string Description =
         "Every Arrowverse episode in the order it first aired, with the shows interleaved so crossover episodes play in the right place. " +
         "Order from arrowverse.info; updated automatically.";

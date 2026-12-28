@@ -27,6 +27,9 @@ public static class McuSource
     /// Names sort in pairs on Jellyfin's playlist page ("MCU Release", "MCU Release Extended", ...)
     /// and stay short because some clients scroll long names.
     /// </summary>
+    /// <summary>What an order is kept by ("mcu-release", "mcu-release-extended"); never change it.</summary>
+    public static string Id(McuOrder order, bool extended) => "mcu-" + order.ToString().ToLowerInvariant() + (extended ? "-extended" : string.Empty);
+
     public static string PlaylistName(McuOrder order, bool extended)
     {
         var name = order switch

@@ -4,11 +4,18 @@ namespace Nitrate.Companion.WatchOrders;
 
 /// <summary>
 /// Watch orders made on this server. Kept as list files like the others
-/// (<c>nitrate-companion/watch-orders/own/my-order.txt</c>), so everything that works for those
-/// works for these: a copy for each user, breaks, Recommended, matching by database id.
+/// (<c>nitrate-companion/watch-orders/own/3f2a….txt</c>), so everything that works for those
+/// works for these: a copy for each user, breaks, Recommended, matching by database id. A list's id is
+/// "own." and its file's name, given when it's made and kept whatever it's called later.
 /// </summary>
 public static class OwnLists
 {
+    /// <summary>Begins every id: no list from the repository has a dot in its own.</summary>
+    private const string Prefix = "own.";
+
+    /// <summary>An id for a new list.</summary>
+    public static string NewId() => Prefix + Guid.NewGuid().ToString("N");
+
     public static IReadOnlyList<WatchOrderList> Load(string? folder)
     {
         if (folder is null || !Directory.Exists(folder))
@@ -21,7 +28,7 @@ public static class OwnLists
         {
             try
             {
-                lists.Add(ListFile.Parse(File.ReadAllText(file)) with { Own = true });
+                lists.Add(ListFile.Parse(File.ReadAllText(file)) with { Own = true, Id = Prefix + Path.GetFileNameWithoutExtension(file) });
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -33,18 +40,18 @@ public static class OwnLists
     }
 
     /// <summary>The list's lines (without its name and description), or null if there's no such list.</summary>
-    public static IReadOnlyList<string>? Lines(string folder, string name) =>
-        PathFor(folder, name) is { } path && File.Exists(path)
+    public static IReadOnlyList<string>? Lines(string folder, string id) =>
+        PathFor(folder, id) is { } path && File.Exists(path)
             ? File.ReadAllLines(path).Where(l => l.Trim().Length > 0 && !IsHeader(l)).ToList()
             : null;
 
     /// <summary>Checks the list and saves it.</summary>
     /// <exception cref="InvalidDataException">A line isn't understood, or there's nothing in it.</exception>
-    public static async Task<WatchOrderList> SaveAsync(string folder, string name, string? description, IEnumerable<string> lines, CancellationToken ct)
+    public static async Task<WatchOrderList> SaveAsync(string folder, string id, string name, string? description, IEnumerable<string> lines, CancellationToken ct)
     {
         name = OneLine(name);
         description = OneLine(description ?? string.Empty);
-        var path = PathFor(folder, name) ?? throw new InvalidDataException("The name needs a letter or a number from A to Z.");
+        var path = PathFor(folder, id) ?? throw new InvalidDataException("Not the id of a list made here.");
         var text = new StringBuilder().Append("playlist: ").Append(name).Append('\n');
         if (description.Length > 0)
         {
@@ -61,7 +68,7 @@ public static class OwnLists
             text.Append(line).Append('\n');
         }
 
-        var list = ListFile.Parse(text.ToString()) with { Own = true };
+        var list = ListFile.Parse(text.ToString()) with { Own = true, Id = id };
         if (list.Entries.Count == 0)
         {
             throw new InvalidDataException("Add at least one movie or episode.");
@@ -74,17 +81,18 @@ public static class OwnLists
         return list;
     }
 
-    public static void Delete(string folder, string name)
+    public static void Delete(string folder, string id)
     {
-        if (PathFor(folder, name) is { } path)
+        if (PathFor(folder, id) is { } path)
         {
             File.Delete(path);
         }
     }
 
-    /// <summary>The file for a list's name: made of the name's letters and digits only, so it can't leave the folder.</summary>
-    private static string? PathFor(string folder, string name) =>
-        ListFile.Slug(name) is { Length: > 0 and <= 100 } slug ? Path.Combine(folder, slug + ".txt") : null;
+    /// <summary>The file of the list [id]: letters, digits and dashes only, so it can't leave the folder.</summary>
+    private static string? PathFor(string folder, string id) =>
+        id.StartsWith(Prefix, StringComparison.Ordinal) && id[Prefix.Length..] is { Length: > 0 and <= 100 } key && key.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
+            ? Path.Combine(folder, key + ".txt") : null;
 
     private static bool IsHeader(string line)
     {

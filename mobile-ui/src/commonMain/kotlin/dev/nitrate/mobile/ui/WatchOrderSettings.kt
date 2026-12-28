@@ -105,7 +105,7 @@ fun WatchOrderSettingsScreen(actions: AppActions) {
                 OutlinedTextField(term, { term = it }, Modifier.fillMaxWidth().padding(vertical = 6.dp), singleLine = true, label = { Text(stringResource(Res.string.orders_search)) })
             }
             if (found.isEmpty()) item { Text(stringResource(Res.string.orders_search_none), Modifier.padding(vertical = 8.dp)) }
-            items(found, key = { it.name }) { ListLine(it) { actions.nav.navigate(WatchOrderListRoute(it.name)) } }
+            items(found, key = { it.id }) { ListLine(it) { actions.nav.navigate(WatchOrderListRoute(it.id)) } }
         }
     }
 }
@@ -130,21 +130,22 @@ private fun ListLine(order: AdminWatchOrder, onOpen: () -> Unit) = Row(
 
 /** One list, for admins: whether it is the recommended one, whether its playlists say what is missing, and what is. */
 @Composable
-fun WatchOrderListScreen(actions: AppActions, name: String) {
+fun WatchOrderListScreen(actions: AppActions, id: String) {
     val state = rememberWatchOrderAdmin(actions.container)
-    LaunchedEffect(name, state.now != null) { if (state.now != null) state.loadDetail(name) }
+    LaunchedEffect(id, state.now != null) { if (state.now != null) state.loadDetail(id) }
     var deleting by remember { mutableStateOf(false) }
-    AdminPage(actions, name, state) { padding ->
-        val order = state.now?.orders?.firstOrNull { it.name == name } ?: return@AdminPage
-        val detail = state.detail(name)
+    val order = state.now?.orders?.firstOrNull { it.id == id }
+    AdminPage(actions, order?.name.orEmpty(), state) { padding ->
+        if (order == null) return@AdminPage
+        val detail = state.detail(id)
         OrdersPage(padding) {
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             order.description?.let { Text(it, Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodyLarge) }
             Text(order.line.text(), Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            NotedSwitch(stringResource(Res.string.orders_recommended), stringResource(Res.string.orders_recommended_note), order.recommended) { state.mark(name, recommended = it) }
-            NotedSwitch(stringResource(Res.string.orders_show_missing), stringResource(Res.string.orders_show_missing_note), order.showMissing) { state.mark(name, showMissing = it) }
+            NotedSwitch(stringResource(Res.string.orders_recommended), stringResource(Res.string.orders_recommended_note), order.recommended) { state.mark(id, recommended = it) }
+            NotedSwitch(stringResource(Res.string.orders_show_missing), stringResource(Res.string.orders_show_missing_note), order.showMissing) { state.mark(id, showMissing = it) }
             if (order.own) {
-                ActionLine(stringResource(Res.string.orders_own_edit)) { actions.nav.navigate(OwnListRoute(name)) }
+                ActionLine(stringResource(Res.string.orders_own_edit)) { actions.nav.navigate(OwnListRoute(id)) }
                 ActionLine(stringResource(Res.string.orders_own_delete), enabled = !state.working) { deleting = true }
             }
             OrderHeading(if (order.missing > 0) pluralStringResource(Res.plurals.orders_missing, order.missing, order.missing) else stringResource(Res.string.orders_missing_none))
@@ -158,10 +159,10 @@ fun WatchOrderListScreen(actions: AppActions, name: String) {
     }
     if (deleting) NitrateDialog(
         onDismissRequest = { deleting = false },
-        title = { Text(stringResource(Res.string.orders_own_delete_title, name)) },
+        title = { Text(stringResource(Res.string.orders_own_delete_title, order?.name.orEmpty())) },
         text = { Text(stringResource(Res.string.orders_own_delete_note)) },
         confirmButton = {
-            TextButton(onClick = { deleting = false; state.delete(name) { actions.nav.popBackStack() } }) { Text(stringResource(Res.string.orders_own_delete), color = MaterialTheme.colorScheme.error) }
+            TextButton(onClick = { deleting = false; state.delete(id) { actions.nav.popBackStack() } }) { Text(stringResource(Res.string.orders_own_delete), color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(Res.string.cancel)) } },
     )
@@ -226,7 +227,7 @@ fun OwnListsScreen(actions: AppActions) {
         OrdersPage(padding) {
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Text(stringResource(Res.string.orders_own_note), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            state.now?.own?.forEach { order -> ListLine(order) { actions.nav.navigate(WatchOrderListRoute(order.name)) } }
+            state.now?.own?.forEach { order -> ListLine(order) { actions.nav.navigate(WatchOrderListRoute(order.id)) } }
             WideButton(stringResource(Res.string.orders_own_new), Modifier.padding(top = 12.dp).fillMaxWidth()) { actions.nav.navigate(OwnListRoute()) }
         }
     }
@@ -238,10 +239,10 @@ private fun WideButton(label: String, modifier: Modifier = Modifier, onClick: ()
     contentAlignment = Alignment.Center,
 ) { Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold) }
 
-/** A list of the admins' own being put together ([name] null: a new one): its name, what it is, and its steps in order. */
+/** A list of the admins' own being put together ([id] null: a new one): its name, what it is, and its steps in order. */
 @Composable
-fun OwnListScreen(actions: AppActions, name: String?) {
-    val state = rememberOwnList(actions.container, name)
+fun OwnListScreen(actions: AppActions, id: String?) {
+    val state = rememberOwnList(actions.container, id)
     var adding by remember { mutableStateOf(false) }
     var beginning by remember { mutableStateOf(false) }
     var step by remember { mutableStateOf<Int?>(null) }
@@ -262,9 +263,8 @@ fun OwnListScreen(actions: AppActions, name: String?) {
                 state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
                 if (state.skipped > 0) item { Text(pluralStringResource(Res.plurals.orders_own_skipped, state.skipped, state.skipped)) }
                 item {
-                    // Its name is what people follow it by, so it is chosen once.
                     OutlinedTextField(
-                        state.list.name, { n -> state.edit { it.copy(name = n) } }, Modifier.fillMaxWidth().padding(top = 4.dp), enabled = state.made, singleLine = true,
+                        state.list.name, { n -> state.edit { it.copy(name = n) } }, Modifier.fillMaxWidth().padding(top = 4.dp), singleLine = true,
                         label = { Text(stringResource(Res.string.orders_own_name)) },
                     )
                 }

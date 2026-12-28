@@ -1487,7 +1487,7 @@ class ScreenshotTest {
             check(saysAny("The Booth Release") && saysAny("412 in your library") && saysAny("Best for a first watch.")) { "the orders" }
         }) { DetailsScreen(it, "c-booth", null) }
         tapSaid("Follow The Booth Machete")
-        check(server.followed == listOf("The Booth Machete" to true)) { "followed: ${server.followed}" }
+        check(server.followed == listOf("booth-machete" to true)) { "followed: ${server.followed}" }
     }
 
     /** Easy mode leaves the button out. */
@@ -1505,7 +1505,7 @@ class ScreenshotTest {
             check(server.startsAtNext) { "the switch is kept on the server" }
         }) { dev.nitrate.mobile.ui.WatchOrdersScreen(it) }
         tapSaid("Follow Cue Dots Release")
-        check(server.followed == listOf("Cue Dots Release" to true)) { "followed again: ${server.followed}" }
+        check(server.followed == listOf("cue-dots-release" to true)) { "followed again: ${server.followed}" }
     }
 
     @Test fun watchOrdersAll() = shoot("phone-watch-orders-all", server = dev.nitrate.testing.WatchOrdersServer(FakeServer()), act = {
@@ -1515,14 +1515,14 @@ class ScreenshotTest {
     /** A playlist of a watch order: More has the others, and stopping, which says what it does. */
     @Test fun watchOrderPlaylist() {
         val server = dev.nitrate.testing.WatchOrdersServer(dev.nitrate.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10") })
-        kotlinx.coroutines.runBlocking { server.followOrder("The Booth Release", true) }
+        kotlinx.coroutines.runBlocking { server.followOrder("booth-release", true) }
         shoot("phone-watch-order-playlist", server = server, wholeScreen = true, setup = { c -> c.refreshCompanionForTests() }, act = {
             settleUntil("the page") { saysAny("Booth") }
             settle(1_000); tapSaid("More")
             check(saysAny("Stop following") && saysAny("for you only")) { "stopping, and what it does" }
         }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "booth-timeline") }
         tapText("Stop following")
-        check(server.followed.last() == ("The Booth Release" to false)) { "stopped: ${server.followed}" }
+        check(server.followed.last() == ("booth-release" to false)) { "stopped: ${server.followed}" }
     }
 
     /** Settings, for admins: the switch, names, own lists, and each list; one of them; a name matched; a list put together. */
@@ -1536,7 +1536,7 @@ class ScreenshotTest {
         shoot("phone-watch-order-list", server = server, act = {
             settleUntil("what's missing") { saysAny("S07E11-E12") }
             check(saysAny("2 titles missing") && saysAny("8 recommended breaks.")) { "counts and numbers only" }
-        }) { dev.nitrate.mobile.ui.WatchOrderListScreen(it, "The Booth Release") }
+        }) { dev.nitrate.mobile.ui.WatchOrderListScreen(it, "booth-release") }
         tapText("Recommended")
         check(!server.admin.orders.first { it.name == "The Booth Release" }.recommended) { "no longer recommended" }
     }
@@ -1563,9 +1563,12 @@ class ScreenshotTest {
             val rows = compose.onAllNodes(androidx.compose.ui.test.hasText("Season 1, episodes 1 to 12"))
             rows.onFirst().performTouchInput { down(centerRight - androidx.compose.ui.geometry.Offset(30f, 0f)); repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(0f, height / 10f)) }; up() }
             settle(600)
-        }) { dev.nitrate.mobile.ui.OwnListScreen(it, "Quiet Nights") }
+        }) { dev.nitrate.mobile.ui.OwnListScreen(it, "own.quiet") }
+        // Another name: still the same list.
+        compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextReplacement("Quieter Nights"); settle(400)
         tapText("Save")
-        val steps = server.ownLists.getValue("Quiet Nights").steps
+        check(server.admin.own.single().let { it.id == "own.quiet" && it.name == "Quieter Nights" }) { "renamed: ${server.admin.own}" }
+        val steps = server.ownLists.getValue("own.quiet").steps
         check(steps[0] is dev.nitrate.core.playlists.ListStep.Pause && (steps[1] as dev.nitrate.core.playlists.ListStep.Episodes).season == 1) { "moved and saved: $steps" }
     }
 
@@ -1583,7 +1586,7 @@ class ScreenshotTest {
         tapText("Done")
         compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextReplacement("Late Nights"); settle(400)
         tapText("Save")
-        check(server.ownLists["Late Nights"]?.steps?.size == 2) { "saved: ${server.ownLists.keys}" }
+        check(server.ownLists["own.new"]?.takeIf { it.name == "Late Nights" }?.steps?.size == 2) { "saved: ${server.ownLists.keys}" }
     }
 
     private fun fakeWithPictures(c: AppContainer) = (c.server as dev.nitrate.testing.FakeServer).apply { catchUpPictures = true }

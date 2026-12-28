@@ -25,16 +25,16 @@ import io.ktor.http.contentType
 import kotlinx.serialization.Serializable
 
 @Serializable internal data class OrderDto(
-    val name: String, val description: String? = null, val titles: Int = 0, val here: Int = 0, val recommended: Boolean = false,
+    val id: String, val name: String, val description: String? = null, val titles: Int = 0, val here: Int = 0, val recommended: Boolean = false,
     val following: Boolean = false, val playlistId: String? = null, val watched: Int? = null, val cover: Boolean = false,
 )
-@Serializable internal data class FollowOrderDto(val name: String, val on: Boolean)
+@Serializable internal data class FollowOrderDto(val id: String, val on: Boolean)
 @Serializable internal data class OrdersStartDto(val startAtNext: Boolean = false)
 @Serializable internal data class OrdersOnDto(val on: Boolean)
-@Serializable internal data class OrderMarkDto(val name: String, val recommended: Boolean? = null, val showMissing: Boolean? = null)
+@Serializable internal data class OrderMarkDto(val id: String, val recommended: Boolean? = null, val showMissing: Boolean? = null)
 @Serializable internal data class ListedShowDto(val listed: String, val here: String? = null)
 @Serializable internal data class DeskOrderDto(
-    val name: String, val description: String? = null, val titles: Int = 0, val here: Int = 0, val recommended: Boolean = false,
+    val id: String, val name: String, val description: String? = null, val titles: Int = 0, val here: Int = 0, val recommended: Boolean = false,
     val showMissing: Boolean = true, val own: Boolean = false, val cover: Boolean = false,
 )
 @Serializable internal data class DeskDto(
@@ -42,8 +42,8 @@ import kotlinx.serialization.Serializable
 )
 @Serializable internal data class MissingShowDto(val name: String, val here: Boolean = false, val episodes: Int = 0, val codes: List<String> = emptyList())
 @Serializable internal data class DeskDetailDto(val shows: List<MissingShowDto> = emptyList(), val films: Int = 0, val breaks: Int = 0)
-@Serializable internal data class OwnListDto(val name: String, val description: String? = null, val lines: List<String> = emptyList(), val skipped: Int = 0) {
-    fun list() = OwnList(name, description.orEmpty(), ListSteps.read(lines))
+@Serializable internal data class OwnListDto(val name: String, val description: String? = null, val lines: List<String> = emptyList(), val skipped: Int = 0, val id: String? = null) {
+    fun list() = OwnList(name, description.orEmpty(), ListSteps.read(lines), id)
 }
 @Serializable internal data class ListSeasonDto(val number: Int, val first: Int, val last: Int)
 @Serializable internal data class ListTitleDto(val line: String, val name: String, val year: Int? = null, val seasons: List<ListSeasonDto>? = null)
@@ -55,8 +55,8 @@ internal class JellyfinWatchOrders(private val c: JellyfinClient) : WatchOrderSe
         return c.get("Nitrate", "WatchOrders", query = mapOf("collectionId" to collectionId)).decode<List<OrderDto>>().map { it.order() }
     }
 
-    override suspend fun followOrder(name: String, on: Boolean): WatchOrder =
-        put("Following", body = FollowOrderDto(name, on)).decode<OrderDto>().order().also { c.playlistsChanged(it.playlistId) }
+    override suspend fun followOrder(id: String, on: Boolean): WatchOrder =
+        put("Following", body = FollowOrderDto(id, on)).decode<OrderDto>().order().also { c.playlistsChanged(it.playlistId) }
 
     override suspend fun ordersStartAtNext() = c.companionHas(PlaylistGuide.FEATURE) && c.get("Nitrate", "WatchOrders", "Playlists").decode<OrdersStartDto>().startAtNext
 
@@ -71,26 +71,26 @@ internal class JellyfinWatchOrders(private val c: JellyfinClient) : WatchOrderSe
     override suspend fun setWatchOrdersOn(on: Boolean): WatchOrderAdmin =
         put("Admin", body = OrdersOnDto(on)).decode<DeskDto>().desk().also { c.companionChanged(); c.playlistsChanged(null) }
 
-    override suspend fun markOrder(name: String, recommended: Boolean?, showMissing: Boolean?) {
-        put("Admin", "Order", body = OrderMarkDto(name, recommended, showMissing))
+    override suspend fun markOrder(id: String, recommended: Boolean?, showMissing: Boolean?) {
+        put("Admin", "Order", body = OrderMarkDto(id, recommended, showMissing))
     }
 
-    override suspend fun watchOrderDetail(name: String): WatchOrderDetail =
-        c.get("Nitrate", "WatchOrders", "Admin", "Order", query = mapOf("name" to name)).decode<DeskDetailDto>()
+    override suspend fun watchOrderDetail(id: String): WatchOrderDetail =
+        c.get("Nitrate", "WatchOrders", "Admin", "Order", query = mapOf("id" to id)).decode<DeskDetailDto>()
             .let { d -> WatchOrderDetail(d.shows.map { MissingEpisodes(it.name, it.here, it.episodes, it.codes) }, d.films, d.breaks) }
 
     override suspend fun nameListedShow(listed: String, here: String?): WatchOrderAdmin =
         put("Admin", "Name", body = ListedShowDto(listed, here)).decode<DeskDto>().desk().also { c.playlistsChanged(null) }
 
-    override suspend fun ownList(name: String): OwnList = c.get("Nitrate", "WatchOrders", "Admin", "Own", query = mapOf("name" to name)).decode<OwnListDto>().list()
+    override suspend fun ownList(id: String): OwnList = c.get("Nitrate", "WatchOrders", "Admin", "Own", query = mapOf("id" to id)).decode<OwnListDto>().list()
 
-    override suspend fun saveOwnList(list: OwnList, made: Boolean) {
-        put("Admin", "Own", query = mapOf("made" to made), body = OwnListDto(list.name.trim(), list.description.trim().ifEmpty { null }, ListSteps.write(list.steps)))
+    override suspend fun saveOwnList(list: OwnList) {
+        put("Admin", "Own", body = OwnListDto(list.name.trim(), list.description.trim().ifEmpty { null }, ListSteps.write(list.steps), id = list.id))
         c.playlistsChanged(null)
     }
 
-    override suspend fun deleteOwnList(name: String) {
-        c.http.delete(c.url("Nitrate", "WatchOrders", "Admin", "Own", query = mapOf("name" to name))) { with(c) { auth() } }
+    override suspend fun deleteOwnList(id: String) {
+        c.http.delete(c.url("Nitrate", "WatchOrders", "Admin", "Own", query = mapOf("id" to id))) { with(c) { auth() } }
         c.playlistsChanged(null)
     }
 
@@ -113,12 +113,12 @@ internal class JellyfinWatchOrders(private val c: JellyfinClient) : WatchOrderSe
 
     private suspend inline fun <reified T> HttpResponse.decode(): T = JellyfinJson.decodeFromString(bodyAsText())
 
-    private fun cover(name: String, has: Boolean) = if (has) c.url("Nitrate", "WatchOrders", "Cover", query = mapOf("name" to name)) else null
+    private fun cover(id: String, has: Boolean) = if (has) c.url("Nitrate", "WatchOrders", "Cover", query = mapOf("id" to id)) else null
 
-    private fun OrderDto.order() = WatchOrder(name, description, titles, here, recommended, following, playlistId?.let(::normalizeId), watched, cover(name, cover))
+    private fun OrderDto.order() = WatchOrder(id, name, description, titles, here, recommended, following, playlistId?.let(::normalizeId), watched, cover(id, cover))
 
     private fun DeskDto.desk() = WatchOrderAdmin(
         on, oldPlugin, names.map { ListedShow(it.listed, it.here.orEmpty()) }, notFound,
-        orders.map { AdminWatchOrder(it.name, it.description, it.titles, it.here, it.recommended, it.showMissing, it.own, cover(it.name, it.cover)) },
+        orders.map { AdminWatchOrder(it.id, it.name, it.description, it.titles, it.here, it.recommended, it.showMissing, it.own, cover(it.id, it.cover)) },
     )
 }

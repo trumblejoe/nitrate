@@ -6,10 +6,11 @@ import dev.nitrate.core.words.words
 
 /**
  * A franchise's titles in an order to watch them (by release, by story…), kept by the Companion as a playlist
- * for each person who follows it. [titles] in it, [here] of them in the user's library, [watched] in the
+ * for each person who follows it. Chosen by [name], kept everywhere by [id], which stays when the name changes. [titles] in it, [here] of them in the user's library, [watched] in the
  * user's playlist of it: also once they stopped following it, as their place waits there; null: never followed.
  */
 data class WatchOrder(
+    val id: String,
     val name: String,
     val description: String? = null,
     val titles: Int = 0,
@@ -51,6 +52,7 @@ data class WatchOrderShelf(val following: List<WatchOrder>, val before: List<Wat
 
 /** An order as an admin sees it: [here] of [titles] in the whole library. [own]: made on this server. */
 data class AdminWatchOrder(
+    val id: String,
     val name: String,
     val description: String? = null,
     val titles: Int = 0,
@@ -131,8 +133,8 @@ sealed interface ListStep {
     }
 }
 
-/** A list of the admins' own, as its editor has it. */
-data class OwnList(val name: String = "", val description: String = "", val steps: List<ListStep> = emptyList())
+/** A list of the admins' own, as its editor has it; [id] null: a new one. */
+data class OwnList(val name: String = "", val description: String = "", val steps: List<ListStep> = emptyList(), val id: String? = null)
 
 /** A list's lines read as steps, and written again ("@ Island (2010)", "S01E01-E05", "movie: …", "break: 1 week"). */
 object ListSteps {
@@ -202,8 +204,8 @@ interface WatchOrderServer {
     /** The orders the user could follow, those of [collectionId]'s titles if given; null: watch orders aren't kept here. */
     suspend fun watchOrders(collectionId: String? = null): List<WatchOrder>? = null
 
-    /** Follows the order called [name] (which makes the user's playlist of it), or stops (which deletes it). As it now is. */
-    suspend fun followOrder(name: String, on: Boolean): WatchOrder = throw UnsupportedOperationException()
+    /** Follows the order [id] (which makes the user's playlist of it), or stops (which deletes it). As it now is. */
+    suspend fun followOrder(id: String, on: Boolean): WatchOrder = throw UnsupportedOperationException()
 
     /** Whether the user's playlists of watch orders begin at their next unwatched title. */
     suspend fun ordersStartAtNext(): Boolean = false
@@ -213,15 +215,17 @@ interface WatchOrderServer {
 
     suspend fun watchOrderAdmin(): WatchOrderAdmin? = null
     suspend fun setWatchOrdersOn(on: Boolean): WatchOrderAdmin = throw UnsupportedOperationException()
-    suspend fun markOrder(name: String, recommended: Boolean? = null, showMissing: Boolean? = null) {}
-    suspend fun watchOrderDetail(name: String): WatchOrderDetail = WatchOrderDetail()
+    suspend fun markOrder(id: String, recommended: Boolean? = null, showMissing: Boolean? = null) {}
+    suspend fun watchOrderDetail(id: String): WatchOrderDetail = WatchOrderDetail()
 
     /** The show the lists call [listed] is [here] in the library; null: no longer. */
     suspend fun nameListedShow(listed: String, here: String?): WatchOrderAdmin = throw UnsupportedOperationException()
 
-    suspend fun ownList(name: String): OwnList = throw UnsupportedOperationException()
-    suspend fun saveOwnList(list: OwnList, made: Boolean) {}
-    suspend fun deleteOwnList(name: String) {}
+    suspend fun ownList(id: String): OwnList = throw UnsupportedOperationException()
+
+    /** Makes [list] (no id), or changes the one with its id, its name included. */
+    suspend fun saveOwnList(list: OwnList) {}
+    suspend fun deleteOwnList(id: String) {}
     suspend fun listTitles(term: String): List<ListTitle> = emptyList()
 
     /** The user's playlist [playlistId] as a new list's beginning, and how many of its titles a list can't hold. */

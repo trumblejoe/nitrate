@@ -107,7 +107,7 @@ private fun OrderEntry(order: WatchOrder, state: WatchOrdersState, onOpen: (Watc
 /** Follow, Follow again or Open playlist, saying which order it is for to a screen reader; the playlist opens once it is made. */
 @Composable
 internal fun OrderButton(order: WatchOrder, state: WatchOrdersState, modifier: Modifier = Modifier, bright: Boolean = false, onOpen: (WatchOrder) -> Unit) {
-    val making = state.working == order.name
+    val making = state.working == order.id
     val said = stringResource(when { making -> Res.string.orders_making_said; order.following -> Res.string.orders_open_said; else -> Res.string.orders_follow_said }, order.name)
     val fill = if (bright) LookColours.BrightFace else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     Box(
@@ -185,7 +185,7 @@ fun WatchOrdersScreen(actions: AppActions, all: Boolean = false) {
             orders.isEmpty() -> Text(stringResource(Res.string.orders_none), Modifier.padding(padding).padding(ScreenPadding))
             all -> LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = orderPadding(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-                items(WatchOrderShelf.first(orders), key = { it.name }) { OrderEntry(it, state, actions::openOrder) }
+                items(WatchOrderShelf.first(orders), key = { it.id }) { OrderEntry(it, state, actions::openOrder) }
             }
             else -> OrdersPage(padding) {
                 val shelf = WatchOrderShelf.of(orders)

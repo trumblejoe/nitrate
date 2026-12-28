@@ -111,10 +111,10 @@ import org.jetbrains.compose.resources.stringResource
 @Serializable data class WatchOrdersRoute(val all: Boolean = false)
 /** Settings → Watch orders (admins), and its pages: one list ([name]), the names that don't match, the admins' own lists and one of them being put together ([name] null: a new one). */
 @Serializable object WatchOrderSettingsRoute
-@Serializable data class WatchOrderListRoute(val name: String)
+@Serializable data class WatchOrderListRoute(val id: String)
 @Serializable object WatchOrderNamesRoute
 @Serializable object OwnListsRoute
-@Serializable data class OwnListRoute(val name: String? = null)
+@Serializable data class OwnListRoute(val id: String? = null)
 @Serializable object ReportsRoute
 @Serializable object GuideRoute
 @Serializable object PlaybackOverviewRoute
@@ -635,10 +635,10 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<HouseholdDevicesRoute> { HouseholdDevicesScreen(actions) }
             screen<WatchOrdersRoute> { entry -> WatchOrdersScreen(actions, entry.toRoute<WatchOrdersRoute>().all) }
             screen<WatchOrderSettingsRoute> { WatchOrderSettingsScreen(actions) }
-            screen<WatchOrderListRoute> { entry -> WatchOrderListScreen(actions, entry.toRoute<WatchOrderListRoute>().name) }
+            screen<WatchOrderListRoute> { entry -> WatchOrderListScreen(actions, entry.toRoute<WatchOrderListRoute>().id) }
             screen<WatchOrderNamesRoute> { WatchOrderNamesScreen(actions) }
             screen<OwnListsRoute> { OwnListsScreen(actions) }
-            screen<OwnListRoute> { entry -> OwnListScreen(actions, entry.toRoute<OwnListRoute>().name) }
+            screen<OwnListRoute> { entry -> OwnListScreen(actions, entry.toRoute<OwnListRoute>().id) }
             screen<ReportsRoute> { ReportsScreen(actions.container) }
             screen<CheckupRoute> { CheckupScreen(actions) }
             screen<DevicePlaysRoute> { DevicePlaysScreen(actions) }

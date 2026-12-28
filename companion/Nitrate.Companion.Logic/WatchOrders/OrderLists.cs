@@ -73,9 +73,12 @@ public class OrderLists
         }
     }
 
-    /// <summary>The cover that comes with the list called [name] (text and shapes, no artwork), or null.</summary>
-    public string? Cover(string name) =>
-        Path.Combine(_folder, "covers", ListFile.Slug(name) + ".jpg") is var path && File.Exists(path) ? path : null;
+    /// <summary>The list [id], or null.</summary>
+    public WatchOrderList? Find(string? id) => All().FirstOrDefault(l => l.Id == id);
+
+    /// <summary>The cover that comes with [list] (text and shapes, no artwork), or null. Named after the list's name, as the lists' repository draws them.</summary>
+    public string? Cover(WatchOrderList list) =>
+        Path.Combine(_folder, "covers", ListFile.Slug(list.PlaylistName) + ".jpg") is var path && File.Exists(path) ? path : null;
 
     /// <summary>The files changed (one of the admin's own, or a download): read them again.</summary>
     public void ReadAgain()
@@ -230,23 +233,21 @@ public class OrderLists
         var lists = new List<WatchOrderList>();
         if (Directory.Exists(Path.Combine(_folder, "lists")))
         {
-            lists.AddRange(Directory.EnumerateFiles(Path.Combine(_folder, "lists"), "*.txt").Select(f => Try(() => ListFile.Parse(File.ReadAllText(f)))).OfType<WatchOrderList>());
+            lists.AddRange(Directory.EnumerateFiles(Path.Combine(_folder, "lists"), "*.txt").Select(f => Try(() => ListFile.Parse(File.ReadAllText(f)) with { Id = Path.GetFileNameWithoutExtension(f) })).OfType<WatchOrderList>());
         }
 
         if (Try(() => Snapshot<WatchOrderEntry>(File.ReadAllText(Path.Combine(_folder, "arrowverse.snapshot.json")))) is { } arrowverse)
         {
-            lists.Add(Breaks(ArrowverseSource.Build(arrowverse.Items)));
+            lists.Add(Breaks(ArrowverseSource.Build(arrowverse.Items) with { Id = ArrowverseSource.Id }));
         }
 
         if (Try(() => Snapshot<McuSource.McuItem>(File.ReadAllText(Path.Combine(_folder, "mcu.snapshot.json")))) is { } mcu)
         {
             McuSource.Index(mcu.Items);
-            lists.AddRange(Enum.GetValues<McuOrder>().SelectMany(o => new[] { false, true }.Select(extended => Breaks(McuSource.Build(mcu.Items, o, extended, today)))));
+            lists.AddRange(Enum.GetValues<McuOrder>().SelectMany(o => new[] { false, true }.Select(extended => Breaks(McuSource.Build(mcu.Items, o, extended, today) with { Id = McuSource.Id(o, extended) }))));
         }
 
-        // An admin's own can't take the name of one that comes with the lists.
-        lists.AddRange(OwnLists.Load(OwnFolder));
-        return lists.DistinctBy(l => ListFile.Slug(l.PlaylistName)).OrderBy(l => l.PlaylistName, StringComparer.OrdinalIgnoreCase).ToList();
+        return lists.DistinctBy(l => ListFile.Slug(l.PlaylistName)).DistinctBy(l => l.Id).Concat(OwnLists.Load(OwnFolder)).OrderBy(l => l.PlaylistName, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private WatchOrderList Breaks(WatchOrderList list) =>

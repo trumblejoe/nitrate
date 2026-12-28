@@ -66,6 +66,12 @@ public sealed class TwoNumberings
 /// <summary>A playlist to build: its name and its ordered entries.</summary>
 public sealed record WatchOrderList(string PlaylistName, IReadOnlyList<WatchOrderEntry> Entries)
 {
+    /// <summary>
+    /// What it's kept by everywhere (who follows it, marks, playlists), so its name can change: its file's
+    /// name in the lists' repository, or for one made here an id of its own (<see cref="OwnLists"/>).
+    /// </summary>
+    public string Id { get; init; } = string.Empty;
+
     /// <summary>Built-in lists only: true if the franchise has more coming, false if finished.</summary>
     public bool? Ongoing { get; init; }
 

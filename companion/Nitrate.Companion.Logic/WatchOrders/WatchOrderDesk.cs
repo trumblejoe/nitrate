@@ -6,6 +6,7 @@ namespace Nitrate.Companion.WatchOrders;
 public sealed record ShowName(string Listed, string Here);
 
 /// <summary>A watch order as an admin sees it: against the whole library.</summary>
+/// <param name="Id">What it's kept by.</param>
 /// <param name="Name">Its name.</param>
 /// <param name="Description">What it is.</param>
 /// <param name="Titles">How many titles it has.</param>
@@ -14,7 +15,7 @@ public sealed record ShowName(string Listed, string Here);
 /// <param name="ShowMissing">Whether admins are told, on its playlists, how many it lacks.</param>
 /// <param name="Own">Made on this server.</param>
 /// <param name="Cover">It comes with a cover.</param>
-public sealed record DeskOrder(string Name, string? Description, int Titles, int Here, bool Recommended, bool ShowMissing, bool Own, bool Cover);
+public sealed record DeskOrder(string Id, string Name, string? Description, int Titles, int Here, bool Recommended, bool ShowMissing, bool Own, bool Cover);
 
 /// <summary>Everything the watch orders' settings show.</summary>
 /// <param name="On">Whether they're kept.</param>
@@ -37,8 +38,12 @@ public sealed record MissingShow(string Name, bool Here, int Episodes, IReadOnly
 /// <param name="Breaks">How many breaks it recommends.</param>
 public sealed record DeskOrderDetail(IReadOnlyList<MissingShow> Shows, int Films, int Breaks);
 
-/// <summary>A list made on this server, its lines as its file has them ("@ Show (2014)", "S01E01-E05", "movie: …", "break: 1 week").</summary>
-public sealed record OwnListOut(string Name, string? Description, IReadOnlyList<string> Lines);
+/// <summary>A list made on this server.</summary>
+/// <param name="Name">Its name.</param>
+/// <param name="Description">What it is.</param>
+/// <param name="Lines">Its lines as its file has them ("@ Show (2014)", "S01E01-E05", "movie: …", "break: 1 week").</param>
+/// <param name="Id">What it's kept by, whatever its name; null: a new one.</param>
+public sealed record OwnListOut(string Name, string? Description, IReadOnlyList<string> Lines, string? Id = null);
 
 /// <summary>The admins' side of watch orders: turning them on, what each lacks, names that don't match, and lists of their own.</summary>
 public class WatchOrderDesk
@@ -66,8 +71,8 @@ public class WatchOrderDesk
             foreach (var (list, counted) in _keeper.Counted().Where(l => l.Count.Here > 0 || l.List.Own))
             {
                 orders.Add(new DeskOrder(
-                    list.PlaylistName, list.Description, counted.Titles, counted.Here, Has(settings.Recommended, list.PlaylistName),
-                    !Has(settings.HideMissing, list.PlaylistName), list.Own, _lists.Cover(list.PlaylistName) is not null));
+                    list.Id, list.PlaylistName, list.Description, counted.Titles, counted.Here, Has(settings.Recommended, list.Id),
+                    !Has(settings.HideMissing, list.Id), list.Own, _lists.Cover(list) is not null));
                 notFound.UnionWith(counted.NotFound);
             }
         }
@@ -78,10 +83,10 @@ public class WatchOrderDesk
     /// <summary>Turns them on or off for everyone; the playlists there are stay.</summary>
     public void Turn(bool on) => _store.Settings = _store.Settings with { On = on };
 
-    /// <summary>Marks the order called [name], or stops; null leaves a mark as it is. False: no such order.</summary>
-    public bool Mark(string name, bool? recommended, bool? showMissing)
+    /// <summary>Marks the order [id], or stops; null leaves a mark as it is. False: no such order.</summary>
+    public bool Mark(string id, bool? recommended, bool? showMissing)
     {
-        if (Find(name) is not { } list)
+        if (_lists.Find(id) is not { } list)
         {
             return false;
         }
@@ -89,16 +94,16 @@ public class WatchOrderDesk
         var settings = _store.Settings;
         _store.Settings = settings with
         {
-            Recommended = recommended is { } r ? With(settings.Recommended, list.PlaylistName, r) : settings.Recommended,
-            HideMissing = showMissing is { } s ? With(settings.HideMissing, list.PlaylistName, !s) : settings.HideMissing,
+            Recommended = recommended is { } r ? With(settings.Recommended, list.Id, r) : settings.Recommended,
+            HideMissing = showMissing is { } s ? With(settings.HideMissing, list.Id, !s) : settings.HideMissing,
         };
         return true;
     }
 
-    /// <summary>What the order called [name] lacks; null: no such order.</summary>
-    public DeskOrderDetail? Detail(string name)
+    /// <summary>What the order [id] lacks; null: no such order.</summary>
+    public DeskOrderDetail? Detail(string id)
     {
-        if (!_keeper.Working || Find(name) is not { } list)
+        if (!_keeper.Working || _lists.Find(id) is not { } list)
         {
             return null;
         }
@@ -132,21 +137,23 @@ public class WatchOrderDesk
         _keeper.LookAgain();
     }
 
-    /// <summary>The list of the admins' own called [name], to be edited.</summary>
-    public OwnListOut? Own(string name) =>
-        Find(name) is { Own: true } list && OwnLists.Lines(_lists.OwnFolder, list.PlaylistName) is { } lines ? new OwnListOut(list.PlaylistName, list.Description, lines) : null;
+    /// <summary>The list of the admins' own [id], to be edited.</summary>
+    public OwnListOut? Own(string id) =>
+        _lists.Find(id) is { Own: true } list && OwnLists.Lines(_lists.OwnFolder, list.Id) is { } lines ? new OwnListOut(list.PlaylistName, list.Description, lines, list.Id) : null;
 
-    /// <summary>Makes a list ([made]) or changes one. Its name as saved.</summary>
+    /// <summary>Changes one of their own lists, its name included, or makes one (no id, or that of one deleted meanwhile). Its id.</summary>
     /// <exception cref="SaidException">It can't be saved as it is.</exception>
-    public async Task<string> SaveAsync(OwnListOut list, bool made, CancellationToken cancellationToken)
+    public async Task<string> SaveAsync(OwnListOut list, CancellationToken cancellationToken)
     {
-        var slug = ListFile.Slug(list.Name);
-        if (slug.Length is 0 or > 100)
+        var name = list.Name.Trim();
+        if (name.Length is 0 or > 100)
         {
-            throw new SaidException(Said.It("order_name_letters", "The name must be at most 100 characters and contain a letter or a number from A to Z."));
+            throw new SaidException(Said.It("order_name", "Give the watch order a name of at most 100 characters."));
         }
 
-        if (_lists.All().FirstOrDefault(l => ListFile.Slug(l.PlaylistName) == slug) is { } there && (made || !there.Own))
+        // Kept by its id, but people tell them apart by their names.
+        var id = _lists.Find(list.Id) is { Own: true } own ? own.Id : OwnLists.NewId();
+        if (_lists.All().FirstOrDefault(l => l.Id != id && Alike(l.PlaylistName, name)) is { } there)
         {
             throw new SaidException(Said.It("order_name_taken", $"There is already a watch order called {there.PlaylistName}.", there.PlaylistName));
         }
@@ -158,9 +165,9 @@ public class WatchOrderDesk
 
         try
         {
-            var saved = await OwnLists.SaveAsync(_lists.OwnFolder, list.Name, list.Description, list.Lines, cancellationToken).ConfigureAwait(false);
+            await OwnLists.SaveAsync(_lists.OwnFolder, id, name, list.Description, list.Lines, cancellationToken).ConfigureAwait(false);
             _keeper.LookAgain();
-            return saved.PlaylistName;
+            return id;
         }
         catch (InvalidDataException)
         {
@@ -169,17 +176,17 @@ public class WatchOrderDesk
     }
 
     /// <summary>Deletes a list of the admins' own. The playlists made from it stay, as ordinary ones.</summary>
-    public bool Delete(string name)
+    public bool Delete(string id)
     {
-        if (Find(name) is not { Own: true } list)
+        if (_lists.Find(id) is not { Own: true } list)
         {
             return false;
         }
 
-        OwnLists.Delete(_lists.OwnFolder, list.PlaylistName);
+        OwnLists.Delete(_lists.OwnFolder, list.Id);
         var settings = _store.Settings;
-        _store.Settings = settings with { Recommended = With(settings.Recommended, list.PlaylistName, false), HideMissing = With(settings.HideMissing, list.PlaylistName, false) };
-        _keeper.Release(list.PlaylistName);
+        _store.Settings = settings with { Recommended = With(settings.Recommended, list.Id, false), HideMissing = With(settings.HideMissing, list.Id, false) };
+        _keeper.Release(list.Id);
         _keeper.LookAgain();
         return true;
     }
@@ -214,10 +221,11 @@ public class WatchOrderDesk
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-    private static bool Has(IReadOnlyList<string>? names, string name) => names?.Contains(name, StringComparer.OrdinalIgnoreCase) == true;
+    /// <summary>"Island: Release" and "island release" would be taken for the same.</summary>
+    private static bool Alike(string a, string b) => Same(a, b) || (ListFile.Slug(a) is { Length: > 0 } slug && slug == ListFile.Slug(b));
 
-    private static List<string> With(IReadOnlyList<string>? names, string name, bool on) =>
-        (names ?? []).Where(n => !Same(n, name)).Concat(on ? [name] : []).ToList();
+    private static bool Has(IReadOnlyList<string>? lists, string list) => lists?.Contains(list) == true;
 
-    private WatchOrderList? Find(string? name) => _lists.All().FirstOrDefault(l => Same(l.PlaylistName, name ?? string.Empty));
+    private static List<string> With(IReadOnlyList<string>? lists, string list, bool on) =>
+        (lists ?? []).Where(l => l != list).Concat(on ? [list] : []).ToList();
 }

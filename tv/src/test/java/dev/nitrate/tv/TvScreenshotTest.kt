@@ -6206,7 +6206,7 @@ class TvScreenshotTest {
             check(focusedOn("The Booth Release") && shows("Best for a first watch.") && shows("Press OK to follow")) { "the recommended one first" }
         }) { c -> WithMenu(c) { dev.nitrate.tv.ui.details.DetailsScreen(c.server, "c-booth", null, onPlay = { _, _ -> }, onOpen = { opened += it.id }) } }
         press("ok"); settle(800)
-        check(server.followed == listOf("The Booth Release" to true) && opened == listOf("booth-timeline")) { "followed ${server.followed}, opened $opened" }
+        check(server.followed == listOf("booth-release" to true) && opened == listOf("booth-timeline")) { "followed ${server.followed}, opened $opened" }
     }
 
     @Test fun watchOrdersPanelClassic() = shoot("tv-watch-orders-classic", server = dev.nitrate.testing.WatchOrdersServer(dev.nitrate.testing.CollectionsServer()), act = {
@@ -6224,13 +6224,13 @@ class TvScreenshotTest {
         press("down"); settle(300)
         check(focusedOn("Cue Dots Release") && shows("Press OK to follow it again")) { "focused: ${focusedNodes()}" }
         press("ok"); settle(800)
-        check(server.followed == listOf("Cue Dots Release" to true) && opened == listOf("booth-timeline")) { "followed ${server.followed}, opened $opened" }
+        check(server.followed == listOf("cue-dots-release" to true) && opened == listOf("booth-timeline")) { "followed ${server.followed}, opened $opened" }
     }
 
     /** A playlist of a watch order: More has the others, and stopping, which leaves the page. */
     @Test fun watchOrderPlaylist() {
         val server = dev.nitrate.testing.WatchOrdersServer(dev.nitrate.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10") })
-        runBlocking { server.followOrder("The Booth Release", true) }
+        runBlocking { server.followOrder("booth-release", true) }
         var left = false
         shoot("tv-watch-order-playlist", server = server, setup = { c -> c.refreshCompanionForTests() }, act = {
             settle(1_500)
@@ -6243,7 +6243,7 @@ class TvScreenshotTest {
         } }
         check(shows("Watch orders")) { "the others" }
         choose("Stop following"); settle(800)
-        check(server.followed.last() == ("The Booth Release" to false) && left) { "stopped: ${server.followed}" }
+        check(server.followed.last() == ("booth-release" to false) && left) { "stopped: ${server.followed}" }
     }
 
     /** Watch orders in Settings: the lists, about the focused one beside them, numbers only for what's missing. */
@@ -6293,7 +6293,7 @@ class TvScreenshotTest {
         }
         choose("Remove"); settle(400)
         choose("Save"); settle(800)
-        check(server.ownLists.getValue("Quiet Nights").steps.size == 3 && focusedOn("New list")) { "saved: ${server.ownLists}" }
+        check(server.ownLists.getValue("own.quiet").steps.size == 3 && focusedOn("New list")) { "saved: ${server.ownLists}" }
     }
 
     /** A franchise's page: Continue with the show's next episode, what to choose, its titles in a row with what's next marked. */

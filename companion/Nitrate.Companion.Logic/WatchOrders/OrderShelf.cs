@@ -15,7 +15,7 @@ namespace Nitrate.Companion.WatchOrders;
 
 /// <summary>A playlist made from a watch order.</summary>
 /// <param name="Id">The playlist.</param>
-/// <param name="List">The list's name, as marked on it.</param>
+/// <param name="List">The list's id, as marked on it (its name, on one the old plugin made and that isn't taken over yet).</param>
 /// <param name="Owner">Whose it is; empty: a watch group's copy.</param>
 /// <param name="Items">What's in it, in order.</param>
 /// <param name="Bare">It has no picture somebody chose, or the list's own: none, or Jellyfin's collage.</param>
@@ -43,7 +43,13 @@ public interface IOrderShelf
     IReadOnlySet<Guid> Playing(Guid person);
 
     /// <summary>Makes [person] an empty private playlist for [list].</summary>
-    Task<OrderPlaylist?> MakeAsync(Guid person, string list, CancellationToken cancellationToken);
+    Task<OrderPlaylist?> MakeAsync(Guid person, WatchOrderList list, CancellationToken cancellationToken);
+
+    /// <summary>Marks the playlist as made from the list [id].</summary>
+    Task MarkAsync(Guid playlist, string id, CancellationToken cancellationToken);
+
+    /// <summary>Calls the playlist [to] if it's still called [from].</summary>
+    Task RenameAsync(Guid playlist, string from, string to, CancellationToken cancellationToken);
 
     /// <summary>Puts exactly [items] in the playlist.</summary>
     Task FillAsync(OrderPlaylist playlist, IReadOnlyList<Guid> items, CancellationToken cancellationToken);
@@ -117,18 +123,38 @@ public class JellyfinOrderShelf : IOrderShelf
             .Select(s => s.NowPlayingItem?.Id).OfType<Guid>().ToHashSet();
 
     /// <inheritdoc />
-    public async Task<OrderPlaylist?> MakeAsync(Guid person, string list, CancellationToken cancellationToken)
+    public async Task<OrderPlaylist?> MakeAsync(Guid person, WatchOrderList list, CancellationToken cancellationToken)
     {
         // Empty at first: with titles in it, Jellyfin would begin a collage of their posters.
-        var made = await _playlists.CreatePlaylist(new PlaylistCreationRequest { Name = list, UserId = person, MediaType = MediaType.Video, Public = false }).ConfigureAwait(false);
+        var made = await _playlists.CreatePlaylist(new PlaylistCreationRequest { Name = list.PlaylistName, UserId = person, MediaType = MediaType.Video, Public = false }).ConfigureAwait(false);
         if (_library.GetItemById(Guid.Parse(made.Id)) is not Playlist playlist)
         {
             return null;
         }
 
-        playlist.SetProviderId(JellyfinGroupCopies.ListKey, list);
+        playlist.SetProviderId(JellyfinGroupCopies.ListKey, list.Id);
         await playlist.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, cancellationToken).ConfigureAwait(false);
         return Read(playlist);
+    }
+
+    /// <inheritdoc />
+    public async Task MarkAsync(Guid playlist, string id, CancellationToken cancellationToken)
+    {
+        if (_library.GetItemById(playlist) is Playlist item)
+        {
+            item.SetProviderId(JellyfinGroupCopies.ListKey, id);
+            await item.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task RenameAsync(Guid playlist, string from, string to, CancellationToken cancellationToken)
+    {
+        if (_library.GetItemById(playlist) is Playlist item && item.Name == from)
+        {
+            item.Name = to;
+            await item.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <inheritdoc />

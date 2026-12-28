@@ -31,7 +31,7 @@ class WatchOrdersTest {
     }
 
     @Test fun saysHowFarSomeoneIs() {
-        fun order(following: Boolean, watched: Int?) = WatchOrder("Island", titles = 414, here = 412, following = following, watched = watched)
+        fun order(following: Boolean, watched: Int?) = WatchOrder("island", "Island", titles = 414, here = 412, following = following, watched = watched)
         assertEquals(listOf("414 titles", "412 in your library"), order(false, null).facts.map { it.english() })
         assertEquals("38 of 412 watched", order(true, 38).progress!!.english())
         assertEquals("Your place is kept: 61 watched", order(false, 61).progress!!.english())
