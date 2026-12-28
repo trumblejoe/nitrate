@@ -43,7 +43,7 @@ class PlayingServer(
 
     override suspend fun reportStart(plan: PlaybackPlan, positionMs: Long) { reports += "start ${plan.method} at $positionMs" }
     override suspend fun reportProgress(plan: PlaybackPlan, positionMs: Long, isPaused: Boolean) { reports += "progress a${plan.audioIndex} s${plan.subtitleIndex}" }
-    override fun reportStopped(plan: PlaybackPlan, positionMs: Long) { reports += "stopped ${plan.method}" }
+    override fun reportStopped(plan: PlaybackPlan, positionMs: Long, goesOn: Boolean) { reports += "stopped ${plan.method}" }
     override suspend fun mediaSegments(itemId: String) = segments
     override suspend fun lyrics(itemId: String) = songLyrics[itemId]
     /** A title with lyrics plays as a song. */

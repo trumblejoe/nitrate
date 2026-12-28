@@ -1539,7 +1539,7 @@ class FakeServer : MediaServer {
         playbackPlanFor?.let { plan -> playbackAsks += forceTranscode to subtitleIndex; plan(itemId, forceTranscode, subtitleIndex) } ?: error("not used in screenshots")
     override suspend fun reportStart(plan: PlaybackPlan, positionMs: Long) = Unit
     override suspend fun reportProgress(plan: PlaybackPlan, positionMs: Long, isPaused: Boolean) = Unit
-    override fun reportStopped(plan: PlaybackPlan, positionMs: Long) = Unit
+    override fun reportStopped(plan: PlaybackPlan, positionMs: Long, goesOn: Boolean) = Unit
     override suspend fun channelTestClips() = emptyList<ChannelClip>()
 
     companion object {

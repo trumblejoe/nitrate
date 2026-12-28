@@ -310,6 +310,9 @@ class WatchCompany(
 
     /** Programs watched live on a channel with a group: progress of no group's, whatever was chosen on their titles. */
     private val onChannel = mutableSetOf<String>()
+
+    /** Parts played here in a Live Group Session: the group's to the end, also once the session is over or left. */
+    private val inSession = mutableSetOf<String>()
     private var titleId: String? = null
 
     private val inputs = combine(item, with, inRoom, origin) { i, w, r, o -> Inputs(i, w, r, o) }
@@ -331,6 +334,14 @@ class WatchCompany(
                     // A channel's session gone on to its next program, this one's player about to close: it was watched with the group.
                     val live = session.value
                     if (live?.channelId != null && live.itemId == playing.id) onChannel += playing.id
+                    // A Live Group Session: from here on it's as if played from the group's card, so what's left of it
+                    // once the session is over (ended by anyone, left, or the player closing) is still the group's.
+                    if (live != null && live.live && live.channelId == null && live.itemId == playing.id && inSession.add(playing.id)) {
+                        with.value = null
+                        inRoom.value = null
+                        origin.value = PlayOrigin.GroupCard(live.runId)
+                        titleId?.let { onPlaying(it, origin.value) }
+                    }
                     if (live?.channelId != null && live.itemId != playing.id && last?.first == playing.id) return@collect
                     // A new item that's the user's own: nothing to say.
                     if (groups.isEmpty() && last?.first != playing.id) return@collect
@@ -345,7 +356,10 @@ class WatchCompany(
     private fun groupsFor(playing: MediaItem, live: GroupWatchSession?): List<String> = when {
         live != null && live.live && live.itemId == playing.id -> listOf(live.runId)
         inRoom.value != null -> listOf(inRoom.value!!.groupId)
-        else -> counting(playing)?.groups?.map { it.id }.orEmpty()
+        // After a session its group holds, even while the groups are being read again.
+        else -> counting(playing)?.groups?.map { it.id }.orEmpty().ifEmpty {
+            listOfNotNull((origin.value as? PlayOrigin.GroupCard)?.groupId?.takeIf { playing.id in inSession && with.value == null })
+        }
     }
 
     private data class Inputs(val item: MediaItem?, val with: WatchingWith?, val room: SameRoom?, val origin: PlayOrigin)
@@ -414,7 +428,8 @@ class WatchCompany(
         return when (val w = with.value) {
             WatchingWith.JustMe -> Counting(PlayOrigin.ForMyself, emptyList())
             is WatchingWith.Group -> Counting(PlayOrigin.GroupCard(w.groupId), listOfNotNull(info?.group(w.groupId)))
-            null -> WatchPartners.countingFor(origin.value, i, info, standings.value)
+            // After a session, only its own group: the others are never asked about, as in the session itself.
+            null -> WatchPartners.countingFor(origin.value, i, info, standings.value).let { if (i.id in inSession) it.copy(alsoNext = emptyList()) else it }
         }
     }
 

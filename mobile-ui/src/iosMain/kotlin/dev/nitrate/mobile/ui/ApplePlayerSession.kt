@@ -420,7 +420,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
             if (forMpv != null && forMpv.method != dev.nitrate.core.model.PlayMethod.TRANSCODE) {
                 // The Apple play session the server opened is closed straight away (a "Watch from here" stretch,
                 // never reported, sends nothing: no resume point at the clip's start).
-                if (reported) server.reportStopped(p, startMs)
+                if (reported) server.reportStopped(p, startMs, goesOn = true)
                 p = forMpv
                 player.pause()
                 player.replaceCurrentItemWithPlayerItem(null)
@@ -476,7 +476,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         _ended.value = false
         if (reported) {
             // A track change restarts the stream: the old play session ends where it was.
-            previous?.let { server.reportStopped(it, startMs) }
+            previous?.let { server.reportStopped(it, startMs, goesOn = it.itemId == p.itemId) }
             runCatching { server.reportStart(p, startMs) }
         }
         followProgress()

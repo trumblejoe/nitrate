@@ -263,6 +263,49 @@ class WatchStateNowTest {
         assertEquals(playlist, kept.playlistId)
     }
 
+    /** A track change restarts the stream: said to the Companion before that stop, and the playback is still the group's until its end. */
+    @Test fun aRestartedGroupPlayIsStillTheGroups() = runBlocking {
+        companion = true
+        features = "\"groupplay\""
+        val c = client()
+        val told = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(30_000) { c.playStops.first() } }
+        c.groupPlay(id, listOf(playlist), dev.nitrate.core.model.UserState(played = false, positionMs = 0))
+        c.reportStopped(plan, 60_000, goesOn = true)
+        c.stopsSettled()
+        val asked = synchronized(paths) { paths.toList() }
+        val goesOn = asked.indexOf("POST /Nitrate/Partners/GroupPlay/GoesOn")
+        assertTrue("said before the stop: $asked", goesOn >= 0 && goesOn < asked.indexOf("POST /Sessions/Playing/Stopped"))
+        c.reportStopped(plan, 1_500_000)
+        val e = told.await()
+        assertEquals(1_500_000L, e.positionMs)
+        assertEquals(true, e.forGroup)
+        assertEquals(1, synchronized(paths) { paths.count { it.endsWith("/GoesOn") } })
+    }
+
+    /** Paused with the device asleep, the server ends the playback: who it's for is said again as it goes on, or as it closes. */
+    @Test fun aGroupPlayUnheardForAWhileIsSaidAgain() = runBlocking {
+        companion = true
+        features = "\"groupplay\""
+        val c = client()
+        var now = 1_000_000L
+        c.clock = { now }
+        fun said() = synchronized(paths) { paths.count { it == "POST /Nitrate/Partners/GroupPlay" } }
+        c.groupPlay(id, listOf(playlist), dev.nitrate.core.model.UserState(played = false, positionMs = 0))
+        repeat(40) { now += 10_000; c.reportProgress(plan, 60_000, isPaused = true) }
+        assertEquals(1, said())
+        now += 20 * 60_000
+        c.reportProgress(plan, 60_000, isPaused = false)
+        assertEquals(2, said())
+        now += 20 * 60_000
+        c.reportStopped(plan, 60_000)
+        c.stopsSettled()
+        assertEquals(3, said())
+        // Over: the next playback of it is the user's own.
+        now += 20 * 60_000
+        c.reportStart(plan, 0)
+        assertEquals(3, said())
+    }
+
     @Test fun aStopOnItsOwnPutsNothingBack() = runBlocking {
         val c = client()
         c.reportStopped(plan, 60_000)

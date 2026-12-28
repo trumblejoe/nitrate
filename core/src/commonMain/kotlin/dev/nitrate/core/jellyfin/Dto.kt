@@ -393,6 +393,9 @@ internal data class QueryTimeDto(val tag: String, val ms: Long)
 
 /** A playback watched for groups (POST /Nitrate/Partners/GroupPlay). */
 @Serializable
+internal data class GoesOnDto(val itemId: String)
+
+@Serializable
 internal data class GroupPlayDto(val itemId: String, val groupIds: List<String>, val before: OwnStateDto)
 
 @Serializable

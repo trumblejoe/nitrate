@@ -439,7 +439,7 @@ class DesktopPlayerSession(
         _error.value = null
         if (reported) {
             // A track change or a conversion restarts the stream: the old play session ends where it was.
-            previous?.let { server.reportStopped(it, startMs) }
+            previous?.let { server.reportStopped(it, startMs, goesOn = it.itemId == p.itemId) }
             runCatching { server.reportStart(p, startMs) }
         }
         followProgress()

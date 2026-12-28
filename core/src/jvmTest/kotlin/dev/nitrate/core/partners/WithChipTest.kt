@@ -194,6 +194,35 @@ class WithChipTest {
         assertTrue(said.none { it.startsWith("solo") })
     }
 
+    /** A Live Group Session over (ended, or left) before the player closes: the part is still the group's, never the user's own. */
+    @Test fun aSessionOverBeforeThePlayerClosesIsStillTheGroups() = runTest(UnconfinedTestDispatcher()) {
+        val st = standings(tommySuzy, kim)
+        val said = mutableListOf<String>()
+        val marked = mutableListOf<String>()
+        val resumed = mutableListOf<String>()
+        val asked = mutableListOf<CountAsk>()
+        val live = MutableStateFlow<GroupWatchSession?>(session("e4", "Tommy"))
+        val company = WatchCompany(
+            backgroundScope, MutableStateFlow(info(tommySuzy, kim)), MutableStateFlow(st), live, { "Me" },
+            // Chosen earlier on the title: the session has the last word.
+            chosen = { WatchingWith.JustMe },
+            mark = { g, items -> marked += "$g $items" }, resume = { g, item, _ -> resumed += "$g $item" }, ask = { asked += it },
+            forGroups = { item, groups, _ -> said += "$item $groups" },
+        )
+        company.start(eps[3], st)
+        advanceUntilIdle()
+        live.value = null
+        advanceUntilIdle()
+        assertEquals(listOf("e4 [ts]"), said)
+        assertEquals(listOf("ts"), company.chip.value?.context?.groups?.map { it.id })
+        company.left("e4", 40_000, 60_000)
+        company.left("e4", 60_000, 60_000, ended = true)
+        advanceUntilIdle()
+        assertEquals(listOf("ts e4"), resumed)
+        assertEquals(listOf("[ts] [e4]"), marked)
+        assertTrue(asked.isEmpty())
+    }
+
     /** A channel watched live is no group's progress and no history of the user's, even for a title they'd chosen a group on. */
     @Test fun aChannelsProgramCountsForNobody() = runTest(UnconfinedTestDispatcher()) {
         val st = standings(tommySuzy, kim)

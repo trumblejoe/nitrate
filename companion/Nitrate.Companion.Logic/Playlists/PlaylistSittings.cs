@@ -37,6 +37,7 @@ public class PlaylistSittings : IHostedService
     private readonly PlaylistRecordBook _book;
     private readonly TimeProvider _time;
     private readonly Nitrate.Companion.Channels.ChannelHistory? _channels;
+    private readonly GoingOn _goingOn;
     private readonly ConcurrentDictionary<(Guid User, Guid Item), PlaylistSittingState> _sittings = new();
 
     /// <summary>Initializes a new instance of the <see cref="PlaylistSittings"/> class.</summary>
@@ -49,6 +50,7 @@ public class PlaylistSittings : IHostedService
         _userData = userData;
         _book = book;
         _time = time;
+        _goingOn = new GoingOn(time);
     }
 
     /// <inheritdoc />
@@ -88,6 +90,9 @@ public class PlaylistSittings : IHostedService
             (_, old) => old with { PlaylistId = Guid.Empty, Broadcast = false, Channel = true, At = _time.GetUtcNow() });
     }
 
+    /// <summary>[user]'s next stop of [itemId] is only a restart (another track, a conversion): the playback goes on after it.</summary>
+    public void GoesOn(Guid user, Guid itemId) => _goingOn.Say(user, itemId);
+
     /// <summary>[user]'s playback of [itemId] is theirs after all: nothing is put back or recorded.</summary>
     public void NotInPlaylist(Guid user, Guid itemId) => _sittings.TryRemove((user, itemId), out _);
 
@@ -113,7 +118,9 @@ public class PlaylistSittings : IHostedService
     /// </summary>
     public bool Stopped(Guid user, Guid itemId, long positionMs, bool ended)
     {
-        if (!_sittings.TryRemove((user, itemId), out var sitting) || _time.GetUtcNow() - sitting.At >= Keep)
+        // Only a restart: kept for the stop that ends it.
+        var found = _goingOn.Take(user, itemId) ? _sittings.TryGetValue((user, itemId), out var sitting) : _sittings.TryRemove((user, itemId), out sitting);
+        if (!found || sitting is null || _time.GetUtcNow() - sitting.At >= Keep)
         {
             return false;
         }

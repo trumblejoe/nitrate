@@ -77,6 +77,10 @@ public record PartyPartPut(Guid PartId);
 /// <param name="Before">The caller's own state for it before the playback.</param>
 public record GroupPlayPost(Guid ItemId, IReadOnlyList<GroupRef>? GroupIds, OwnState? Before);
 
+/// <summary>A playback being restarted.</summary>
+/// <param name="ItemId">The part playing.</param>
+public record GoesOnPost(Guid ItemId);
+
 /// <summary>Watch partners and private accounts (see <see cref="PartnerHub"/>).</summary>
 [ApiController]
 [Authorize]
@@ -89,11 +93,13 @@ public class PartnersController : ControllerBase
     private readonly IUserManager _users;
     private readonly GroupPlays _groupPlays;
     private readonly Nitrate.Companion.Watched.WatchedQueue _watched;
+    private readonly Nitrate.Companion.Playlists.PlaylistSittings _sittings;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new instance of the <see cref="PartnersController"/> class.</summary>
-    public PartnersController(PartnerHub partners, IUserManager users, GroupPlays groupPlays, Nitrate.Companion.Watched.WatchedQueue watched, TimeProvider time)
+    public PartnersController(PartnerHub partners, IUserManager users, GroupPlays groupPlays, Nitrate.Companion.Watched.WatchedQueue watched, Nitrate.Companion.Playlists.PlaylistSittings sittings, TimeProvider time)
     {
+        _sittings = sittings;
         _watched = watched;
         _time = time;
         _groupPlays = groupPlays;
@@ -143,6 +149,17 @@ public class PartnersController : ControllerBase
     /// <summary>Removes a title from the caller's group (any member may; a group keeps at least one): its broadcast schedule only, the group's own pace only, or both when not said.</summary>
     [HttpDelete("Partners/Groups/{id}/Titles/{titleId}")]
     public ActionResult RemoveTitle([FromRoute] Guid id, [FromRoute] Guid titleId, [FromQuery] bool? broadcast = null) => Done(me => _partners.RemoveTitle(me, id, titleId, broadcast));
+
+    /// <summary>
+    /// The caller's playback is only being restarted (another audio track, a conversion): the stop Jellyfin is
+    /// about to hear isn't its end, so it stays the group's, or the playlist's, until the one that is.
+    /// </summary>
+    [HttpPost("Partners/GroupPlay/GoesOn")]
+    public ActionResult GoesOn([FromBody] GoesOnPost body) => Done(me =>
+    {
+        _groupPlays.GoesOn(me, body.ItemId);
+        _sittings.GoesOn(me, body.ItemId);
+    });
 
     /// <summary>
     /// A playback the caller is watching for groups (said as it starts, or when they change who it counts

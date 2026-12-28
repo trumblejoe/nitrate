@@ -44,6 +44,7 @@ public class GroupPlays : IHostedService
     private readonly IUserManager _users;
     private readonly IUserDataManager _userData;
     private readonly TimeProvider _time;
+    private readonly GoingOn _goingOn;
     private readonly ConcurrentDictionary<(Guid User, Guid Item), GroupPlayState> _plays = new();
 
     /// <summary>Initializes a new instance of the <see cref="GroupPlays"/> class.</summary>
@@ -54,6 +55,7 @@ public class GroupPlays : IHostedService
         _users = users;
         _userData = userData;
         _time = time;
+        _goingOn = new GoingOn(time);
     }
 
     /// <inheritdoc />
@@ -83,6 +85,9 @@ public class GroupPlays : IHostedService
             (_, old) => old with { GroupIds = groupIds, At = _time.GetUtcNow() });
     }
 
+    /// <summary>[user]'s next stop of [itemId] is only a restart (another track, a conversion): the playback goes on after it.</summary>
+    public void GoesOn(Guid user, Guid itemId) => _goingOn.Say(user, itemId);
+
     /// <summary>[user]'s playback of [itemId] is theirs after all ("Change" to just them): nothing is put back.</summary>
     public void NotForGroups(Guid user, Guid itemId) => _plays.TryRemove((user, itemId), out _);
 
@@ -104,11 +109,12 @@ public class GroupPlays : IHostedService
 
     /// <summary>
     /// Puts [user]'s own state for [itemId] back as it was before their group playback (and forgets the
-    /// playback). False when there was none.
+    /// playback, unless it goes on: <see cref="GoesOn"/>). False when there was none.
     /// </summary>
     public bool Restore(Guid user, Guid itemId)
     {
-        if (!_plays.TryRemove((user, itemId), out var play) || _time.GetUtcNow() - play.At >= Keep)
+        var found = _goingOn.Take(user, itemId) ? _plays.TryGetValue((user, itemId), out var play) : _plays.TryRemove((user, itemId), out play);
+        if (!found || play is null || _time.GetUtcNow() - play.At >= Keep)
         {
             return false;
         }

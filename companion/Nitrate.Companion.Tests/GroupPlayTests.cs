@@ -44,6 +44,31 @@ public class GroupPlayTests
     }
 
     [Fact]
+    public void ARestartIsNotTheEnd()
+    {
+        var time = new FakeTimeProvider(DateTimeOffset.UnixEpoch);
+        // A server with nobody and nothing on it: only what is kept is looked at.
+        var users = System.Reflection.DispatchProxy.Create<MediaBrowser.Controller.Library.IUserManager, Hosting.NullServer>();
+        var plays = new GroupPlays(null!, null!, users, null!, time);
+        plays.Playing(Sam, Episode, new[] { Group }, new OwnState(false, 0, 0, null));
+        // Two restarts close together, each covering its own stop.
+        plays.GoesOn(Sam, Episode);
+        plays.GoesOn(Sam, Episode);
+        plays.Restore(Sam, Episode);
+        plays.Restore(Sam, Episode);
+        Assert.NotNull(plays.For(Sam, Episode));
+        plays.Restore(Sam, Episode);
+        Assert.Null(plays.For(Sam, Episode));
+
+        // Said, but its stop never came: the one that ends it does.
+        plays.Playing(Sam, Episode, new[] { Group }, new OwnState(false, 0, 0, null));
+        plays.GoesOn(Sam, Episode);
+        time.Advance(GoingOn.Keep);
+        plays.Restore(Sam, Episode);
+        Assert.Null(plays.For(Sam, Episode));
+    }
+
+    [Fact]
     public void ForgetsOnesThatNeverStopped()
     {
         var time = new FakeTimeProvider(DateTimeOffset.UnixEpoch);

@@ -557,9 +557,11 @@ interface MediaServer {
 
     /**
      * Fire-and-forget: the server also stops any transcode tied to this play session. Once it's in,
-     * the title's watch state as the server now has it comes through [watchChanges].
+     * the title's watch state as the server now has it comes through [watchChanges]. [goesOn]: only this
+     * stream stops, and the same title plays on in another (a track change, a conversion): what the
+     * playback is for (a group's, a playlist's) holds until the stop that ends it.
      */
-    fun reportStopped(plan: PlaybackPlan, positionMs: Long)
+    fun reportStopped(plan: PlaybackPlan, positionMs: Long, goesOn: Boolean = false)
 
     /**
      * Waits (a few seconds at most) for "stopped" reports still on their way, and their watch state,

@@ -1044,7 +1044,7 @@ class PlaybackSession(
                         startJob?.cancel()
                         forgetItemState()
                         _item.value = it
-                        _plan.value?.let { old -> server.reportStopped(old, exo.currentPosition) }
+                        _plan.value?.let { old -> server.reportStopped(old, exo.currentPosition, goesOn = old.itemId == itemId) }
                         _plan.value = null
                         loading = null
                         restart(startMs, forceTranscode = false, useMemory = true)
@@ -1125,7 +1125,7 @@ class PlaybackSession(
                     // A subtitle file gone (removed or renamed since the last library scan): the play goes on without it.
                     log("The subtitle file for track ${subtitle.streamIndex} is missing on the server (404): playing on without subtitles")
                     showNotice(dev.nitrate.core.playback.PlayerNotice.subtitleMissing())
-                    server.reportStopped(failed, at)
+                    stopToRestart(failed, at)
                     _plan.value = null
                     restart(at, forceTranscode = false, audioIndex = failed.audioIndex, subtitleIndex = -1)
                     return
@@ -1155,7 +1155,7 @@ class PlaybackSession(
                     val name = dev.nitrate.core.playback.codecLabel(part)
                     showNotice(dev.nitrate.core.playback.PlayerNotice.nitrateDecodes(deviceNoun, videoFailed, name, e.errorCodeName))
                     log("${if (videoFailed) "Picture" else "Sound"} failed in the device's decoder at ${at}ms: Nitrate's decoder takes it ($part), this play only")
-                    server.reportStopped(failed, at)
+                    stopToRestart(failed, at)
                     _plan.value = null
                     restart(at, forceTranscode = false, audioIndex = failed.audioIndex, subtitleIndex = failed.subtitleIndex, convert = converted)
                     return
@@ -1165,7 +1165,7 @@ class PlaybackSession(
                     val name = dev.nitrate.core.playback.codecLabel(part)
                     showNotice(dev.nitrate.core.playback.PlayerNotice.serverConvertsPart(deviceNoun, sound, name, e.errorCodeName))
                     log("${if (sound) "Sound" else "Picture"} ${failed.method} failed at ${at}ms: the server converts just that ($part), this play only")
-                    server.reportStopped(failed, at)
+                    stopToRestart(failed, at)
                     _plan.value = null
                     restart(at, forceTranscode = false, audioIndex = failed.audioIndex, subtitleIndex = failed.subtitleIndex, convert = converted + part)
                     return
@@ -1173,7 +1173,7 @@ class PlaybackSession(
                 showNotice(dev.nitrate.core.playback.PlayerNotice.serverConvertsFile(deviceNoun, e.errorCodeName))
             }
             log("Direct ${failed.method} failed at ${at}ms: retrying as a transcode")
-            server.reportStopped(failed, at)
+            stopToRestart(failed, at)
             _plan.value = null
             restart(at, forceTranscode = true, audioIndex = failed.audioIndex, subtitleIndex = failed.subtitleIndex)
         }
@@ -1863,7 +1863,7 @@ class PlaybackSession(
         } else {
             return false
         }
-        server.reportStopped(failed, at)
+        stopToRestart(failed, at)
         _plan.value = null
         restart(at, forceTranscode = true, audioIndex = failed.audioIndex, subtitleIndex = failed.subtitleIndex, convert = converted)
         return true
@@ -1899,7 +1899,7 @@ class PlaybackSession(
         foldedTo = Folded(format.sampleMimeType, channels, nitrate = true)
         updateNitrateMimes()
         log("Sound: the device's decoder gave $channels of the file's ${format.channelCount} channels: Nitrate's decoder takes it ($part) from ${at}ms, this play only")
-        server.reportStopped(p, at)
+        stopToRestart(p, at)
         _plan.value = null
         restart(at, forceTranscode = false, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex, convert = converted)
     }
@@ -2437,7 +2437,7 @@ class PlaybackSession(
             // server doesn't end the old stream while it's still playing.
             _plan.value?.takeIf { !quiet && (it.playSessionId != p.playSessionId || it.itemId != p.itemId) }?.let { old ->
                 // Another item (not a track change): past the credits it was watched.
-                server.reportStopped(old, if (old.itemId != p.itemId) stopAt(old.itemId, exo.currentPosition) else exo.currentPosition)
+                server.reportStopped(old, if (old.itemId != p.itemId) stopAt(old.itemId, exo.currentPosition) else exo.currentPosition, goesOn = old.itemId == p.itemId)
             }
             logSaid { "Server: ${dev.nitrate.core.playback.Decoders.serverWords(p).string()} (${p.method})" + (if (p.transcodeReasons.isNotEmpty()) " because ${p.transcodeReasons.joinToString(", ")}" else "") + "; ${dev.nitrate.core.playback.PlaybackReport.streamSummary(p) { it.string() }}" }
             // The TV's refresh-rate switch, before the player sets anything up: the HDMI link drops
@@ -2453,6 +2453,7 @@ class PlaybackSession(
                 scope.launch { checkNetwork(p) }
             }
             if (!quiet) {
+                restarting = null
                 server.reportStart(p, startMs)
                 startProgressReports(p)
             }
@@ -2461,6 +2462,15 @@ class PlaybackSession(
             log("Couldn't start: ${it.message ?: it::class.simpleName}")
             _error.value = it.shown(dev.nitrate.core.words.words("player_start_failed"))
         }
+    }
+
+    /** The playback stopped to be started again another way, and where, until that has started. */
+    private var restarting: Pair<PlaybackPlan, Long>? = null
+
+    /** [p]'s stream stops at [at], for the same title to go on in another. */
+    private fun stopToRestart(p: PlaybackPlan, at: Long) {
+        restarting = p to at
+        server.reportStopped(p, at, goesOn = true)
     }
 
     /** Periodic progress so the server's "Continue Watching" stays accurate. */
@@ -3096,7 +3106,9 @@ class PlaybackSession(
             appScope.launch { local(position, duration, watched) }
         } else if (!quiet) {
             noteWatchedAt()
-            _plan.value?.let { server.reportStopped(it, stopAt(it.itemId, exo.currentPosition)) }
+            val now = _plan.value
+            // Closed before a restart got going (it failed, or the player was left meanwhile): that was the end after all.
+            if (now != null) server.reportStopped(now, stopAt(now.itemId, exo.currentPosition)) else restarting?.let { (p, at) -> server.reportStopped(p, at) }
         }
         group?.detach(syncPlayer)
         group = null
