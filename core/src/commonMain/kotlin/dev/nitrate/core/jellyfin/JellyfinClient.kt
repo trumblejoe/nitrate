@@ -1715,6 +1715,15 @@ class JellyfinClient(
         sayApart(itemId) { post<GroupPlayDto>("Nitrate", "Partners", "GroupPlay", body = body) }
     }
 
+    override suspend fun groupPlayElsewhere(itemId: String, groupId: String, present: List<String>, before: dev.nitrate.core.model.UserState): Boolean {
+        if (!companionHas("groupplayrecord")) return false
+        post<GroupPlayDto>("Nitrate", "Partners", "GroupPlay", body = GroupPlayDto(
+            dashless(listOf(itemId)), listOf(dashless(listOf(groupId))), OwnStateDto(before.played, before.positionMs, before.playCount, before.lastPlayedMs),
+            record = true, present = present.map { dashless(listOf(it)) },
+        ))
+        return true
+    }
+
     override suspend fun changeCheck(since: String?): dev.nitrate.core.rows.ChangeCheck? {
         if (!companionHas("changes")) return null
         return runCatching {
@@ -3326,19 +3335,39 @@ class JellyfinClient(
         val before = ownBefore(itemId, givenBefore)
         // The Companion puts it back (and moves the record on) when the server says it stopped, even
         // with this app closed; else this app does, after its own stop report.
-        val byServer = companionHas(PLAYLIST_RECORDS) && runCatching {
-            val body = PlaylistSittingDto(
-                dashless(listOf(itemId)), dashless(listOf(dev.nitrate.core.playlists.PlaylistRuns.playlist(playlistId))),
-                OwnStateDto(before.played, before.positionMs, before.playCount, before.lastPlayedMs), dev.nitrate.core.playlists.PlaylistRuns.isBroadcast(playlistId),
-            )
+        val rewatch = dev.nitrate.core.playlists.PlaylistRuns.isRewatch(playlistId)
+        // Seen for the first time, in a rewatch: the user's own too, so there's nothing to put back.
+        val counts = rewatch && !before.played
+        val byServer = countsSittings(playlistId) && runCatching {
+            val body = sittingBody(itemId, playlistId, before)
             sayApart(itemId) { post<PlaylistSittingDto>("Nitrate", "Playlists", "Sitting", body = body) }
         }.isSuccess
-        if (byServer) {
+        countsForBoth.update { if (byServer && counts) it + itemId else it - itemId }
+        if (counts) {
+            serverKept.update { it - itemId }
+            ownKept.update { it - itemId }
+        } else if (byServer) {
             serverKept.update { it + (itemId to before) }
             ownKept.update { it - itemId }
         } else {
             ownKept.update { it + (itemId to before) }
         }
+    }
+
+    /** Whether the Companion counts sittings of [run] itself. */
+    private suspend fun countsSittings(run: String) =
+        companionHas(if (dev.nitrate.core.playlists.PlaylistRuns.isRewatch(run)) dev.nitrate.core.playlists.Rewatches.FEATURE else PLAYLIST_RECORDS)
+
+    private fun sittingBody(itemId: String, run: String, before: dev.nitrate.core.model.UserState) = PlaylistSittingDto(
+        dashless(listOf(itemId)), dashless(listOf(dev.nitrate.core.playlists.PlaylistRuns.playlist(run))),
+        OwnStateDto(before.played, before.positionMs, before.playCount, before.lastPlayedMs),
+        dev.nitrate.core.playlists.PlaylistRuns.isBroadcast(run), dev.nitrate.core.playlists.PlaylistRuns.isRewatch(run),
+    )
+
+    override suspend fun sittingElsewhere(itemId: String, playlistId: String, before: dev.nitrate.core.model.UserState): Boolean {
+        if (!countsSittings(playlistId)) return false
+        post<PlaylistSittingDto>("Nitrate", "Playlists", "Sitting", body = sittingBody(itemId, playlistId, before))
+        return true
     }
 
     override suspend fun keepChannelState(itemId: String, givenBefore: dev.nitrate.core.model.UserState) {
@@ -3372,17 +3401,34 @@ class JellyfinClient(
 
     override suspend fun keepsPlaylistRecords(): Boolean = companionHas(PLAYLIST_RECORDS)
 
+    override suspend fun keepsRewatches(): Boolean = companionHas(PLAYLIST_RECORDS) && companionHas(dev.nitrate.core.playlists.Rewatches.FEATURE)
+
+    override suspend fun removeRewatch(run: String) {
+        try {
+            http.delete(url("Nitrate", "Playlists", "Records", dashless(listOf(dev.nitrate.core.playlists.PlaylistRuns.playlist(run))), query = runOf(run))) { auth() }
+        } catch (e: ClientRequestException) {
+            // Gone already (stopped on another device).
+            if (e.response.status != HttpStatusCode.NotFound) throw e
+        }
+    }
+
+    /** Which of the user's records of one playlist or show is meant. */
+    private fun runOf(run: String): Map<String, Any?> = mapOf(
+        "broadcast" to dev.nitrate.core.playlists.PlaylistRuns.isBroadcast(run),
+        "rewatch" to dev.nitrate.core.playlists.PlaylistRuns.isRewatch(run).takeIf { it },
+    )
+
     override suspend fun playlistRecords(): List<dev.nitrate.core.playlists.PlaylistRecord> =
         get("Nitrate", "Playlists", "Records").decode<List<PlaylistRecordDto>>().map { it.toRecord() }
 
     override suspend fun playlistRecord(playlistId: String): dev.nitrate.core.playlists.PlaylistRecord? = try {
-        get("Nitrate", "Playlists", "Records", dashless(listOf(dev.nitrate.core.playlists.PlaylistRuns.playlist(playlistId))), query = mapOf("broadcast" to dev.nitrate.core.playlists.PlaylistRuns.isBroadcast(playlistId))).decode<PlaylistRecordDto>().toRecord(playlistId)
+        get("Nitrate", "Playlists", "Records", dashless(listOf(dev.nitrate.core.playlists.PlaylistRuns.playlist(playlistId))), query = runOf(playlistId)).decode<PlaylistRecordDto>().toRecord(playlistId)
     } catch (e: io.ktor.client.plugins.ClientRequestException) {
         if (e.response.status == HttpStatusCode.NotFound) null else throw e
     }
 
     override suspend fun putPlaylistRecord(record: dev.nitrate.core.playlists.PlaylistRecord): dev.nitrate.core.playlists.PlaylistRecord =
-        http.put(url("Nitrate", "Playlists", "Records", dashless(listOf(dev.nitrate.core.playlists.PlaylistRuns.playlist(record.playlistId))), query = mapOf("broadcast" to dev.nitrate.core.playlists.PlaylistRuns.isBroadcast(record.playlistId)))) {
+        http.put(url("Nitrate", "Playlists", "Records", dashless(listOf(dev.nitrate.core.playlists.PlaylistRuns.playlist(record.playlistId))), query = runOf(record.playlistId))) {
             auth()
             contentType(ContentType.Application.Json)
             setBody(
@@ -3456,6 +3502,9 @@ class JellyfinClient(
     /** Titles playing as a playlist sitting the Companion keeps, with the user's own state from before (it puts it back as they stop). */
     private val serverKept = kotlinx.coroutines.flow.MutableStateFlow<Map<String, dev.nitrate.core.model.UserState>>(emptyMap())
 
+    /** Titles playing in a rewatch that the user hadn't watched: the Companion moves the rewatch on, and Jellyfin keeps the user's own. */
+    private val countsForBoth = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
+
     /** Titles playing as a playlist sitting, with the user's own state from before (put back here when they stop). */
     private val ownKept = kotlinx.coroutines.flow.MutableStateFlow<Map<String, dev.nitrate.core.model.UserState>>(emptyMap())
 
@@ -3499,6 +3548,7 @@ class JellyfinClient(
         // A playlist sitting (never a group's): the Companion puts the user's own state back, else this app does after the stop.
         val served = serverKept.value[id]?.takeIf { group == null }
         val kept = ownKept.value[id]?.takeIf { group == null && served == null }
+        val both = group == null && served == null && kept == null && id in countsForBoth.value
         val held = group != null || served != null || kept != null
         val said = saidApart.value[id]
         val earlier = stopping.value[id]
@@ -3509,6 +3559,7 @@ class JellyfinClient(
             groupPlays.update { it - id }
             serverKept.update { it - id }
             ownKept.update { it - id }
+            countsForBoth.update { it - id }
             saidApart.update { it - id }
         }
         val job = appScope.launch {
@@ -3542,7 +3593,7 @@ class JellyfinClient(
                         )
                     }
                 }
-                if (!goesOn) stopped.tryEmit(dev.nitrate.core.model.PlayStop(id, positionMs, forGroup = group != null, recordedByServer = served != null))
+                if (!goesOn) stopped.tryEmit(dev.nitrate.core.model.PlayStop(id, positionMs, forGroup = group != null, recordedByServer = served != null || both))
             } finally {
                 if (held) restoring.update { it - id }
             }

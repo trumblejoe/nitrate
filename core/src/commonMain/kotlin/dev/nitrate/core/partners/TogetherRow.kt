@@ -570,7 +570,7 @@ object TogetherRow {
     }
 
     /** Whether [item] is a playlist's card, which says so: the playlist's name and, on its broadcast schedule, what's due or when the next is ("Marvel · Due tonight"). */
-    fun ofPlaylist(item: MediaItem): Boolean = item.playlistCard && (item.playlistName != null || item.onSchedule != null)
+    fun ofPlaylist(item: MediaItem): Boolean = item.playlistCard && (item.isRewatch || item.playlistName != null || item.onSchedule != null)
 
     /** What tells a group's card from its others: its broadcast schedule, or the title, where another of the group's titles holds the same part. */
     private fun which(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Words? {
@@ -587,7 +587,7 @@ object TogetherRow {
 
     private fun standingOf(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Standing? {
         if (ofPlaylist(item)) {
-            val says = listOfNotNull(item.playlistName?.let(Words::plain), item.onSchedule?.line)
+            val says = listOfNotNull(if (item.isRewatch) words("rewatch_card") else item.playlistName?.let(Words::plain), item.onSchedule?.line)
             return Standing(says.joined(), says.joined(), word = says.first(), partners = says.getOrNull(1) ?: Words.NONE)
         }
         if (isStart(item)) return Standing(

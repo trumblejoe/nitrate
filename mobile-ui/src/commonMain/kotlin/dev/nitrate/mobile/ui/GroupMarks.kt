@@ -18,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
@@ -106,8 +108,8 @@ fun GroupMarkToggle(actions: AppActions, item: MediaItem, marker: GroupMarker, m
     )
 }
 
-/** A page's viewing: Group ([groupId]) or Individual (null), and how its pill switches it. */
-class Viewing(val groupId: String?, val switch: (String?) -> Unit)
+/** A page's viewing: Group ([groupId]) or Individual (null), as the show's [rewatch] or not, and how its pill switches it (to a group's id, a rewatch's (`PlaylistRuns.rewatch`), or null: Individual). */
+class Viewing(val groupId: String?, val switch: (String?) -> Unit, val rewatch: dev.nitrate.core.playlists.PlaylistRecord? = null)
 
 /** The group this page is watched in, when [titleId] (a playlist) is one of its titles; null on Individual. */
 @Composable
@@ -125,7 +127,8 @@ val LocalViewing = androidx.compose.runtime.staticCompositionLocalOf<Viewing?> {
  * the people mark and the group's name ("Will ▾"). A tap flips between Individual and the group when
  * there's one; with several it lists Individual and each group. Beside it on Individual, Schedule
  * sets the user's own pace where the title has one to follow ([onSetSchedule], a playlist's page). A
- * group's schedule is changed on its group page only.
+ * group's schedule is changed on its group page only. A show being watched again has its rewatch among the
+ * choices, with Stop rewatch beside it there; one watched to its end ([finished]) offers to start one.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -136,21 +139,39 @@ fun ViewingPill(
     onSchedule: Boolean? = null,
     onScheduled: (Boolean) -> Unit = {},
     onSetSchedule: (() -> Unit)? = null,
+    finished: Boolean = false,
 ) {
     val viewing = LocalViewing.current
     val info by actions.container.partners.collectAsState()
     val standings by actions.container.groupStandings.collectAsState()
     val groups = if (viewing == null) emptyList() else dev.nitrate.core.partners.Viewing.groupsOn(item, info, standings)
     val current = groups.withId(viewing?.groupId)
-    val ways = dev.nitrate.core.partners.Viewing.choices(groups, scheduled = onSchedule != null)
-    val now = dev.nitrate.core.partners.Viewing.current(ways, current, onSchedule == true)
+    val show = if (item.kind == dev.nitrate.core.model.ItemKind.SERIES) item.id else item.seriesId
+    val records by actions.container.playlists.recordsNow.collectAsState()
+    val again = if (viewing == null) null else actions.container.playlists.rewatchIn(records, show)
+    val rewatch = rememberRewatchControl(actions, show, null, again != null)
+    // Offered where the user has seen it all, on their own page (Easy mode: under More).
+    val starts = finished && again == null && current == null && viewing != null && !LocalDisplayPrefs.current.easyMode
+    val ways = dev.nitrate.core.partners.Viewing.choices(groups, scheduled = onSchedule != null, rewatch = again != null)
+    val now = dev.nitrate.core.partners.Viewing.current(ways, current, onSchedule == true, rewatch = viewing?.rewatch != null)
     val schedules = onSetSchedule != null && current == null
-    if (now == null && !schedules) return
+    if (now == null && !schedules && !starts) return
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         if (now != null) ViewingWays(ways, now) { way ->
             if (way.group == null) onScheduled(way.broadcast)
-            if (way.group?.id != current?.id) viewing?.switch?.invoke(way.group?.id)
+            if (again != null && show != null && way.group == null) actions.container.playlists.showAs(show, way.rewatch)
+            if (way != now) viewing?.switch?.invoke(way.group?.id ?: again?.playlistId?.takeIf { way.rewatch })
         }
+        if (now?.rewatch == true) androidx.compose.material3.AssistChip(
+            onClick = { rewatch.choose(dev.nitrate.core.playlists.RewatchChoice.STOP) },
+            label = { Text(dev.nitrate.core.playlists.RewatchChoice.STOP.label.text()) },
+            leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.Close, null, Modifier.size(18.dp)) },
+        )
+        if (starts) androidx.compose.material3.AssistChip(
+            onClick = { rewatch.choose(dev.nitrate.core.playlists.RewatchChoice.START) },
+            label = { Text(dev.nitrate.core.playlists.RewatchChoice.START.label.text()) },
+            leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.Refresh, null, Modifier.size(18.dp)) },
+        )
         if (schedules) androidx.compose.material3.AssistChip(
             onClick = { onSetSchedule?.invoke() },
             label = { Text(dev.nitrate.core.playlists.BroadcastWords.title.text()) },
@@ -178,6 +199,7 @@ private fun ViewingWays(ways: List<dev.nitrate.core.partners.ViewingWay>, now: d
     fun icon(way: dev.nitrate.core.partners.ViewingWay) = when {
         way.group != null -> NitrateIcons.Group
         way.broadcast -> androidx.compose.material.icons.Icons.Default.DateRange
+        way.rewatch -> androidx.compose.material.icons.Icons.Default.Refresh
         else -> androidx.compose.material.icons.Icons.Default.Check
     }
     val name = now.name.text()

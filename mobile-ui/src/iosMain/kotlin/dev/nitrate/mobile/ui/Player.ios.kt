@@ -426,7 +426,7 @@ actual fun PlayerScreen(
                     stillAsk = null
                     actions.scope.launch {
                         rewind?.let { container.rewindStillWatching(it) }
-                        val back = rewind?.let { runCatching { actions.server.getItem(it.back.itemId) }.getOrNull() }
+                        val back = rewind?.let { actions.container.titleAfter(it) }
                         if (back != null) playNext(back) else onExit()
                     }
                 },

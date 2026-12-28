@@ -276,6 +276,7 @@
     <string name="group_page_message_choices">React or reply</string>
     <string name="group_page_reaction_yours">Includes yours</string>
     <string name="group_page_not_found">This watch group is no longer available.</string>
+    <string name="rewatch_cancel">Cancel</string>
     <string name="group_page_open_group">Group page</string>
     <string name="watch_groups_card">%1$s, with %2$s</string>
     <string name="you_title">You</string>

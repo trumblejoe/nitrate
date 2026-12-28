@@ -51,6 +51,8 @@ class PlaybackGate(
     private val turnedDown: (MediaItem) -> Unit = {},
     /** The lock on grown-up titles, asked before any guard (`FamilyLock.mayPlay`): false leaves it unplayed. */
     private val unlock: suspend (MediaItem) -> Boolean = { true },
+    /** The episode Play on a show's or season's card plays (`AppContainer.episodeToPlay`: a show's rewatch included). */
+    private val episodeOf: suspend (MediaItem) -> MediaItem? = { dev.nitrate.core.playback.PlayTargets.episodeFor(registry.host.server, it) },
     /** For the on-screen words of the "could not start" question. */
     private val context: android.content.Context? = null,
 ) {
@@ -72,7 +74,7 @@ class PlaybackGate(
             val from = origin ?: dev.nitrate.core.partners.PlayOrigin.of(item).takeIf { it is dev.nitrate.core.partners.PlayOrigin.GroupCard }
             // A show or season on a card: its next episode (else its first) is what plays.
             val item = if (dev.nitrate.core.playback.PlayTargets.needsEpisode(item)) {
-                dev.nitrate.core.playback.PlayTargets.episodeFor(registry.host.server, item) ?: return@launch
+                episodeOf(item) ?: return@launch
             } else item
             // Locked here: the parent PIN first, before any guard asks anything.
             if (!runCatching { unlock(item) }.getOrDefault(false)) { turnedDown(item); return@launch }
@@ -143,11 +145,12 @@ fun rememberPlaybackGate(
     groupStart: (dev.nitrate.core.partners.PlayOrigin?, MediaItem) -> Long? = { _, _ -> null },
     turnedDown: (MediaItem) -> Unit = {},
     unlock: suspend (MediaItem) -> Boolean = { true },
+    episodeOf: suspend (MediaItem) -> MediaItem? = { dev.nitrate.core.playback.PlayTargets.episodeFor(registry.host.server, it) },
     start: suspend (MediaItem, Boolean, Long?) -> Unit,
 ): PlaybackGate {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    return remember(registry) { PlaybackGate(registry, scope, start, groupStart, turnedDown, unlock, context) }
+    return remember(registry) { PlaybackGate(registry, scope, start, groupStart, turnedDown, unlock, episodeOf, context) }
 }
 
 /** Shows a guard's question when there is one. Place once, near the root. */

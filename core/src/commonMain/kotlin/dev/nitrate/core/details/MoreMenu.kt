@@ -23,6 +23,8 @@ enum class MoreGroup(val label: Words) {
 enum class MoreEntry(val group: MoreGroup) {
     PLACE(MoreGroup.PLACES),
     CATCH_UP(MoreGroup.PLACES),
+    /** Watching the show again, beside the user's own Watched marks (core `Rewatches`). */
+    REWATCH(MoreGroup.PLACES),
     ADD_TO_LIST(MoreGroup.SAVE_AND_SHARE),
     WATCH_GROUP(MoreGroup.SAVE_AND_SHARE),
     GROUP_NOTES(MoreGroup.SAVE_AND_SHARE),

@@ -104,6 +104,64 @@ class PlaylistPlayingTest {
         following.cancel()
     }
 
+    /** A show watched again: a record of its own, on Home as its next episode, moved by plays and marks, gone once it's over or stopped. */
+    @Test
+    fun aRewatchKeepsItsOwnPlaceAndEndsByItself() = runBlocking {
+        val timed = object : MediaServer by server {
+            override suspend fun allEpisodes(seriesId: String) = server.allEpisodes(seriesId).map { it.copy(runtimeMs = 1_250_000) }
+        }
+        val playing = PlaylistPlaying(timed, null, nowMs = { now })
+        val following = launch(kotlinx.coroutines.Dispatchers.Unconfined) { playing.followStops() }
+        val run = dev.nitrate.core.playlists.PlaylistRuns.rewatch("series-1")
+        // Nothing until it's started: a play tagged with it is the user's own.
+        playing.startedFrom(run, "s1e1")
+        assertEquals(null, playing.contextOf(episode(1, 1, null)))
+        assertEquals(emptyList<String>(), kept)
+
+        assertTrue(playing.startRewatch("series-1"))
+        assertEquals(run, playing.viewingOf("series-1", null, null))
+        val card = playing.cards().single()
+        assertEquals("s1e1", card.id)
+        assertTrue(card.isRewatch && card.playlistCard)
+
+        // Played from it: the rewatch says what follows, and moves on.
+        playing.startedFrom(run, "s1e1")
+        val ctx = playing.contextOf(episode(1, 1, 3))!!
+        assertEquals("s1e2", ctx.next?.id)
+        assertEquals(null, ctx.name)
+        assertEquals(listOf("s1e1"), kept)
+        stops.emit(dev.nitrate.core.model.PlayStop("s1e1", 1_200_000, forGroup = false))
+        kotlinx.coroutines.delay(50)
+        assertEquals("s1e2", playing.nextInRewatch("series-1")?.id)
+
+        // Marked ahead, and back again; the user's own marks are never asked for.
+        playing.markInRewatch("series-1", episode(1, 3, 1), watched = true)
+        assertEquals("s1e4", playing.nextInRewatch("series-1")?.id)
+        playing.markInRewatch("series-1", episode(1, 2, 1), watched = false)
+        assertEquals("s1e2", playing.nextInRewatch("series-1")?.id)
+
+        // Looked at as the user's own: the page opens that way until switched back.
+        playing.showAs("series-1", rewatch = false)
+        assertEquals(null, playing.viewingOf("series-1", null, null))
+
+        // Never one of the evening's playlists.
+        assertEquals(emptyList<Any>(), playing.underWay())
+
+        playing.markInRewatch("series-1", episode(1, 4, 1), watched = true)
+        assertEquals("over after the last episode", null, playing.rewatchOf("series-1"))
+        assertEquals(emptyList<Any>(), playing.cards())
+
+        // Stopped while it's playing: what's playing doesn't bring it back.
+        playing.startRewatch("series-1", "s1e2")
+        playing.startedFrom(run, "s1e2")
+        playing.contextOf(episode(1, 2, 1))
+        playing.stopRewatch("series-1")
+        stops.emit(dev.nitrate.core.model.PlayStop("s1e2", 1_200_000, forGroup = false))
+        kotlinx.coroutines.delay(50)
+        assertEquals(null, playing.rewatchOf("series-1"))
+        following.cancel()
+    }
+
     /** The Playlists page, a day later: a playlist that hasn't changed isn't read again; one that has is, and so is one holding a whole show. */
     @Test
     fun onlyPlaylistsThatChangedAreReadAgain() = runBlocking {

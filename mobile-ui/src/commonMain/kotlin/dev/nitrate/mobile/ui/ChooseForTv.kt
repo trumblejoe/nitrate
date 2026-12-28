@@ -76,15 +76,14 @@ suspend fun sendToChosenTv(
 ): Boolean {
     val send = checked(item) ?: return true
     val start = when {
-        send.id != item.id -> send.user.positionMs
-        startMs != null -> startMs
-        fromStart -> 0L
-        else -> item.user.positionMs
+        send.id == item.id && startMs != null -> startMs
+        send.id == item.id && fromStart -> 0L
+        else -> container.playThere.startMs(send)
     }
     val tracks = runCatching { container.trackSetup(send) }.getOrNull()
     return runCatching {
-        container.server.playOn(
-            target.sessionId, listOf(send.id), start,
+        container.playThere.play(
+            target.sessionId, send, start,
             audioIndex = tracks?.audioIndex, subtitleIndex = tracks?.subtitleIndex,
             mediaSourceId = dev.nitrate.android.playback.VersionChoices[send.id],
         )

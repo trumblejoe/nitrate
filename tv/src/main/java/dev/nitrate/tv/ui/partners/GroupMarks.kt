@@ -15,6 +15,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -67,8 +69,8 @@ class TvGroupMarks internal constructor(val container: AppContainer, val groupId
 /** The page's group marks (null: not entered from a group). */
 val LocalGroupMarks = staticCompositionLocalOf<TvGroupMarks?> { null }
 
-/** A page's viewing: Group ([groupId]) or Individual (null), how its pill switches it, and how its "Group page" opens a group's page (group id, title id). */
-class TvViewing(val container: AppContainer, val groupId: String?, val switch: ((String?) -> Unit)?, val openGroup: ((String, String?) -> Unit)? = null)
+/** A page's viewing: Group ([groupId]) or Individual (null), as the show's [rewatch] or not, how its pill switches it (to a group's id, a rewatch's (`PlaylistRuns.rewatch`), or null: Individual), and how its "Group page" opens a group's page (group id, title id). */
+class TvViewing(val container: AppContainer, val groupId: String?, val switch: ((String?) -> Unit)?, val openGroup: ((String, String?) -> Unit)? = null, val rewatch: dev.nitrate.core.playlists.PlaylistRecord? = null)
 
 /** The group this page is watched in, when [titleId] (a playlist) is one of its titles; null on Individual. */
 @Composable
@@ -85,14 +87,15 @@ val LocalViewing = staticCompositionLocalOf<TvViewing?> { null }
  * Gives [content] (a details or playlist page) its viewing: Group (the group it was entered from,
  * or picked in its pill) or Individual ([groupId] null), and shows the marks' one question.
  * [onSwitch] is the pill's: the page redraws in the other viewing. [onOpenGroup] opens a group's
- * page on a title (the "Group page" button beside the pill while the page is a group's).
+ * page on a title (the "Group page" button beside the pill while the page is a group's). [rewatch]: the
+ * show's rewatch the page is viewed as.
  */
 @Composable
-fun ProvideGroupMarks(container: AppContainer, groupId: String?, onSwitch: ((String?) -> Unit)? = null, onOpenGroup: ((String, String?) -> Unit)? = null, content: @Composable () -> Unit) {
+fun ProvideGroupMarks(container: AppContainer, groupId: String?, onSwitch: ((String?) -> Unit)? = null, onOpenGroup: ((String, String?) -> Unit)? = null, rewatch: dev.nitrate.core.playlists.PlaylistRecord? = null, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     val marks = remember(groupId) { groupId?.let { TvGroupMarks(container, it, scope) { said -> android.widget.Toast.makeText(context, said, android.widget.Toast.LENGTH_LONG).show() } } }
-    val viewing = remember(groupId, onSwitch, onOpenGroup) { TvViewing(container, groupId, onSwitch, onOpenGroup) }
+    val viewing = remember(groupId, onSwitch, onOpenGroup, rewatch) { TvViewing(container, groupId, onSwitch, onOpenGroup, rewatch) }
     CompositionLocalProvider(LocalGroupMarks provides marks, LocalViewing provides viewing) { content() }
     marks?.let { GroupMarkQuestion(it) }
 }
@@ -105,26 +108,41 @@ fun ProvideGroupMarks(container: AppContainer, groupId: String?, onSwitch: ((Str
  * followed) has that among its choices ([onScheduled]), in a group or not.
  *
  * Beside it on Individual, Schedule sets the user's own pace where the title has one to follow
- * ([onSetSchedule], a playlist's page). A group's schedule is changed on its group page only.
+ * ([onSetSchedule], a playlist's page). A group's schedule is changed on its group page only. A show being
+ * watched again has its rewatch among the choices, with Stop rewatch beside it there; one watched to its end
+ * ([finished]) offers to start one.
  */
 @Composable
-fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier, onSchedule: Boolean? = null, onScheduled: (Boolean) -> Unit = {}, onSetSchedule: (() -> Unit)? = null) {
+fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier, onSchedule: Boolean? = null, onScheduled: (Boolean) -> Unit = {}, onSetSchedule: (() -> Unit)? = null, finished: Boolean = false) {
     val viewing = LocalViewing.current?.takeIf { it.switch != null }
     val info = viewing?.container?.partners?.collectAsState()?.value
     val standings = viewing?.container?.groupStandings?.collectAsState()?.value.orEmpty()
     val groups = if (viewing == null) emptyList() else dev.nitrate.core.partners.Viewing.groupsOn(item, info, standings)
     val current = groups.withId(viewing?.groupId)
-    val ways = dev.nitrate.core.partners.Viewing.choices(groups, scheduled = onSchedule != null)
-    val now = dev.nitrate.core.partners.Viewing.current(ways, current, onSchedule == true)
+    val show = if (item.kind == dev.nitrate.core.model.ItemKind.SERIES) item.id else item.seriesId
+    val records = viewing?.container?.playlists?.recordsNow?.collectAsState()?.value.orEmpty()
+    val again = viewing?.container?.playlists?.rewatchIn(records, show)
+    val rewatch = rememberRewatchControl(viewing, show, null, again != null)
+    // Offered where the user has seen it all, on their own page (Easy mode: under More).
+    val starts = finished && again == null && current == null && viewing != null && !dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.easyMode
+    val ways = dev.nitrate.core.partners.Viewing.choices(groups, scheduled = onSchedule != null, rewatch = again != null)
+    val now = dev.nitrate.core.partners.Viewing.current(ways, current, onSchedule == true, rewatch = viewing?.rewatch != null)
     val schedules = onSetSchedule != null && current == null
-    if (now == null && !schedules) return
+    if (now == null && !schedules && !starts) return
     // Wraps where it's narrow (the details looks' side panel).
     androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         if (now != null) ViewingWays(ways, now) { way ->
             if (way.group == null) onScheduled(way.broadcast)
-            if (way.group?.id != current?.id) viewing?.switch?.invoke(way.group?.id)
+            if (again != null && show != null && way.group == null) viewing?.container?.playlists?.showAs(show, way.rewatch)
+            if (way != now) viewing?.switch?.invoke(way.group?.id ?: again?.playlistId?.takeIf { way.rewatch })
         }
         val padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+        // One button in the pill's row at a time: starting and stopping keep focus where it was.
+        val rewatches = if (now?.rewatch == true) dev.nitrate.core.playlists.RewatchChoice.STOP else dev.nitrate.core.playlists.RewatchChoice.START.takeIf { starts }
+        if (rewatches != null) dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { rewatch.choose(rewatches) }, contentPadding = padding) {
+            androidx.tv.material3.Icon(if (rewatches == dev.nitrate.core.playlists.RewatchChoice.STOP) androidx.compose.material.icons.Icons.Filled.Close else androidx.compose.material.icons.Icons.Filled.Refresh, null, Modifier.padding(end = 6.dp).size(18.dp))
+            Text(rewatches.label.text())
+        }
         if (schedules) dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { onSetSchedule?.invoke() }, contentPadding = padding) {
             androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.DateRange, null, Modifier.padding(end = 6.dp).size(18.dp))
             Text(dev.nitrate.core.playlists.BroadcastWords.title.text())
@@ -151,6 +169,7 @@ private fun ViewingWays(ways: List<dev.nitrate.core.partners.ViewingWay>, now: d
     fun icon(way: dev.nitrate.core.partners.ViewingWay) = when {
         way.group != null -> GroupIcon
         way.broadcast -> androidx.compose.material.icons.Icons.Filled.DateRange
+        way.rewatch -> androidx.compose.material.icons.Icons.Filled.Refresh
         else -> androidx.compose.material.icons.Icons.Filled.Check
     }
     dev.nitrate.tv.ui.theme.OutlinedButton(

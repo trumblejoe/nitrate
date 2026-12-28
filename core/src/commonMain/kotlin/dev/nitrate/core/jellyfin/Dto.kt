@@ -396,7 +396,7 @@ internal data class QueryTimeDto(val tag: String, val ms: Long)
 internal data class GoesOnDto(val itemId: String)
 
 @Serializable
-internal data class GroupPlayDto(val itemId: String, val groupIds: List<String>, val before: OwnStateDto)
+internal data class GroupPlayDto(val itemId: String, val groupIds: List<String>, val before: OwnStateDto, val record: Boolean = false, val present: List<String> = emptyList())
 
 @Serializable
 internal data class OwnStateDto(val played: Boolean, val positionMs: Long, val playCount: Int, val lastPlayedMs: Long? = null) {
@@ -405,7 +405,7 @@ internal data class OwnStateDto(val played: Boolean, val positionMs: Long, val p
 
 /** A playback that's a sitting of a playlist (POST /Nitrate/Playlists/Sitting). */
 @Serializable
-internal data class PlaylistSittingDto(val itemId: String, val playlistId: String?, val before: OwnStateDto?, val broadcast: Boolean = false)
+internal data class PlaylistSittingDto(val itemId: String, val playlistId: String?, val before: OwnStateDto?, val broadcast: Boolean = false, val rewatch: Boolean = false)
 
 /** A playback on a channel (POST /Nitrate/Channels/Sitting). */
 @Serializable
@@ -440,8 +440,9 @@ internal data class PlaylistRecordDto(
     val lastAtMs: Long = 0,
     val startYear: Int? = null,
     val broadcast: Boolean = false,
+    val rewatch: Boolean = false,
 ) {
-    fun toRecord(id: String = normalizeId(playlistId).let { if (broadcast) dev.nitrate.core.playlists.PlaylistRuns.broadcast(it) else it }) = dev.nitrate.core.playlists.PlaylistRecord(
+    fun toRecord(id: String = normalizeId(playlistId).let { if (rewatch) dev.nitrate.core.playlists.PlaylistRuns.rewatch(it) else if (broadcast) dev.nitrate.core.playlists.PlaylistRuns.broadcast(it) else it }) = dev.nitrate.core.playlists.PlaylistRecord(
         playlistId = normalizeId(id),
         watched = watched.map(::normalizeId).toSet(),
         resume = resume.mapKeys { normalizeId(it.key) },
