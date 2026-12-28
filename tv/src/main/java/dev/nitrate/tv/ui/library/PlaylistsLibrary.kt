@@ -134,6 +134,10 @@ fun PlaylistsLibrary(
         LibraryGridViewModel(repository, library, LibrarySort.NAME, includeTags = true, kept = container?.dataCache)
     }
     val state by vm.state.collectAsStateWithLifecycle()
+    // One followed, left or deleted since: listed again.
+    if (playlists != null) { val changes by playlists.changes.collectAsState(); LaunchedEffect(changes) { vm.changed(changes) } }
+    val watchOrders = if (playlists == null) null else dev.nitrate.android.playlists.rememberWatchOrders(repository, playlists, on = !dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.easyMode)
+    val openOrders = dev.nitrate.tv.ui.playlist.LocalOpenWatchOrders.current.takeIf { !watchOrders?.orders.isNullOrEmpty() }
     // Stacking and grouping need every playlist, not just the first page.
     LaunchedEffect(Unit) { vm.loadAll() }
 
@@ -191,7 +195,7 @@ fun PlaylistsLibrary(
         runCatching { pageFocus.requestFocus() }
     }
     PlaylistsFrame(
-        repository, library.name, tiles, underWay, view, pauses, pageFocus, backFocus, backTo, onOptions = { showOptions = true },
+        repository, library.name, tiles, underWay, view, pauses, pageFocus, backFocus, backTo, onOptions = { showOptions = true }, onOrders = openOrders,
         onOpen = { t -> if (t.stack.several) opened = t.stack.front.playlist.id else onOpen(t.stack.front.playlist) },
         onPlay = { t -> playVersion(t.stack.front) },
     )
@@ -223,6 +227,8 @@ private fun PlaylistsFrame(
     back: FocusRequester,
     backTo: String?,
     onOptions: () -> Unit,
+    /** Opens the user's watch orders; null: there are none. */
+    onOrders: (() -> Unit)?,
     onOpen: (PlaylistStackTile) -> Unit,
     onPlay: (PlaylistStackTile) -> Unit,
 ) {
@@ -311,6 +317,7 @@ private fun PlaylistsFrame(
                     ) { onPlay(shown) }
                 }
                 OutlinedButton(onClick = onOptions) { Text(stringResource(R.string.playlists_library_view_options)) }
+                if (onOrders != null) OutlinedButton(onClick = onOrders) { Text(stringResource(R.string.orders_title)) }
                 if (groups.size > 1) OutlinedButton(onClick = { choosingGroup = true }) { Text(stringResource(R.string.playlists_library_groups)) }
             }
         }

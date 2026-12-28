@@ -96,6 +96,10 @@ import kotlinx.serialization.Serializable
 
 /** Settings → Tools → Household devices (admins). */
 @Serializable object HouseholdDevicesRoute
+
+/** The user's watch orders (from the Playlists page), and Settings → Tools → Watch orders (admins). */
+@Serializable object WatchOrdersRoute
+@Serializable object WatchOrderSettingsRoute
 @Serializable object ChannelsRoute
 
 /** Tonight: a movie night. */

@@ -386,7 +386,7 @@ private fun lookTypeFor(top: DetailsTop): LookType? = if (top == DetailsTop.STEA
 internal val ButtonGap = 12.dp
 
 /** Every button's height, Play's included. */
-private val ButtonHeight = 48.dp
+internal val ButtonHeight = 48.dp
 
 /** The previous and next arrows beside an episode's title: smaller than the page's buttons, so the title leads. */
 private val NeighbourSize = 40.dp

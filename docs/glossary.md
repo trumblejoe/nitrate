@@ -34,7 +34,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **In progress** | The label on a started title's card in the combined Continue Watching and Next Up row | Started, Part way | `ContinueAndNext.IN_PROGRESS` |
 | **Next Up** | Jellyfin's row of the next episode of each show | Next up, Up next | `home/next_up` |
 | **Up next** | What plays after this one: the card at the end of an episode, the listening queue | Next Up (that's the row) | `UpNext`, `PlaybackMoments.upNextAtMs` |
-| **Watch order** | The order a show's episodes and placed specials play in | Viewing order | `EpisodeOrder` |
+| **Watch order** | The order a show's episodes and placed specials play in; also a franchise's titles in the order to watch them, which people follow as a playlist (`WatchOrder`) | Viewing order | `EpisodeOrder` |
 | **Catch up** | Pictures and lines from what was last watched, flipped through before carrying on | Recap, Last time (a **recap** is the part of an episode Skip recap skips) | `CatchUps`, `CatchUpRoute` |
 | **Franchise** | A collection of films and shows that share a world | Universe, Saga | `CollectionSection.FRANCHISE` |
 | **Film series** | Films that follow one another; also a run of films inside a franchise | Box set, Saga | `CollectionSection.SERIES`, `parts` |

@@ -51,7 +51,7 @@ enum class LibrarySort(val label: dev.nitrate.core.words.Words) {
  * Everything the apps need from a media server, in Nitrate's own types. Screens talk only to
  * this. [dev.nitrate.core.jellyfin.JellyfinClient] implements it for every platform.
  */
-interface MediaServer {
+interface MediaServer : dev.nitrate.core.playlists.WatchOrderServer {
     /** Signed-in user's id; scopes per-user settings. */
     val userId: String?
 
@@ -1650,7 +1650,7 @@ interface MediaServer {
      */
     suspend fun putPlaylistRecord(record: dev.nitrate.core.playlists.PlaylistRecord): dev.nitrate.core.playlists.PlaylistRecord = unsupported()
 
-    /** What the Watch Order Playlists plugin says about the playlists it keeps that the user can see (Recommended, breaks and, for admins, what's missing); none without the plugin. */
+    /** What the server says about the playlists it keeps in watch orders that the user can see (Recommended, breaks and, for admins, what's missing); none where nothing keeps any. */
     suspend fun playlistGuides(): List<dev.nitrate.core.playlists.PlaylistGuide> = emptyList()
 
     /** Every playback stop reported from this app, once it's been sent (for playlist records). */

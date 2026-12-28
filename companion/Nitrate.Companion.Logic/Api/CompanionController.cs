@@ -34,14 +34,17 @@ public class CompanionController : ControllerBase
     private readonly IUserManager _users;
 
     /// <summary>Initializes a new instance of the <see cref="CompanionController"/> class.</summary>
-    public CompanionController(Nitrate.Companion.Insights.GroupNotes notes, IUserManager users, Nitrate.Companion.QueryTimes.QueryTimeStore queryTimes)
+    public CompanionController(Nitrate.Companion.Insights.GroupNotes notes, IUserManager users, Nitrate.Companion.QueryTimes.QueryTimeStore queryTimes, Nitrate.Companion.WatchOrders.WatchOrderKeeper? orders = null)
     {
+        _orders = orders;
         _queryTimes = queryTimes;
         _notes = notes;
         _users = users;
     }
 
     private readonly Nitrate.Companion.QueryTimes.QueryTimeStore _queryTimes;
+
+    private readonly Nitrate.Companion.WatchOrders.WatchOrderKeeper? _orders;
 
     private static bool ChatEnabled => Plugin.Instance?.Configuration.EnableChat ?? true;
 
@@ -127,6 +130,14 @@ public class CompanionController : ControllerBase
         features.Add("credits");
         // The Collections page: every collection with the caller's place in it, and a franchise's missing titles, film series and orders (GET /Nitrate/Collections, /{collectionId}).
         features.Add("collections");
+        // Admins' settings for watch orders, answered while they're off too (GET /Nitrate/WatchOrders/Admin).
+        features.Add("watchordersadmin");
+        if (_orders?.Working == true)
+        {
+            // Playlists in watch orders, kept by the plugin: which there are, following them, and their breaks (GET /Nitrate/WatchOrders, /Guides, PUT /Following).
+            features.Add("watchorders");
+        }
+
         // Admins' Credits check: GET /Nitrate/Credits/{itemId}/Report (frame by frame, for tuning).
         features.Add("creditsreport");
         // The black bars inside a title's video: GET /Nitrate/Credits/{itemId}/Bars.

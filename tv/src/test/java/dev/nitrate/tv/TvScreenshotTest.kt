@@ -6302,6 +6302,111 @@ class TvScreenshotTest {
             WithMenu(c) { dev.nitrate.tv.ui.details.DetailsScreen(c.server, "c-booth", null, onPlay = { _, _ -> }, onOpen = {}) }
         }
 
+    private fun orderSettings(name: String, server: dev.nitrate.testing.WatchOrdersServer = dev.nitrate.testing.WatchOrdersServer(FakeServer()), act: () -> Unit) =
+        shoot("tv-watch-order-$name", server = server, act = { settle(1_000); act() }) { c -> dev.nitrate.tv.ui.settings.WatchOrderSettingsScreen(c) }
+
+    /** A franchise's watch orders, beside their button: the focused one says what it is; OK follows it and opens its playlist. */
+    @Test fun watchOrdersPanel() {
+        val server = dev.nitrate.testing.WatchOrdersServer(dev.nitrate.testing.CollectionsServer())
+        val opened = mutableListOf<String>()
+        shoot("tv-watch-orders-panel", server = server, settleMs = 1_000, setup = { c -> c.displaySettings.savePrefs("user-1", boxSets) }, act = {
+            settle(1_000)
+            repeat(8) { if (!focusedOn("Watch orders")) press("right") }
+            check(focusedOn("Watch orders")) { "the button is reached; focused: ${focusedNodes()}" }
+            press("ok"); settle(600)
+            check(focusedOn("The Booth Release") && shows("Best for a first watch.") && shows("Press OK to follow")) { "the recommended one first" }
+        }) { c -> WithMenu(c) { dev.nitrate.tv.ui.details.DetailsScreen(c.server, "c-booth", null, onPlay = { _, _ -> }, onOpen = { opened += it.id }) } }
+        press("ok"); settle(800)
+        check(server.followed == listOf("booth-release" to true) && opened == listOf("booth-timeline")) { "followed ${server.followed}, opened $opened" }
+    }
+
+    @Test fun watchOrdersPanelClassic() = shoot("tv-watch-orders-classic", server = dev.nitrate.testing.WatchOrdersServer(dev.nitrate.testing.CollectionsServer()), act = {
+        settle(1_000); check(shows("Watch orders")) { "the button" }
+    }) { c -> WithMenu(c) { dev.nitrate.tv.ui.details.DetailsScreen(c.server, "c-booth", null, onPlay = { _, _ -> }, onOpen = {}) } }
+
+    /** Your watch orders: followed first and focused, the one followed before with its place kept; OK follows it again. */
+    @Test fun watchOrdersYours() {
+        val server = dev.nitrate.testing.WatchOrdersServer(FakeServer())
+        val opened = mutableListOf<String>()
+        shoot("tv-watch-orders-yours", server = server, act = {
+            settle(1_000)
+            check(focusedOn("The Night Reel Release") && shows("Your place is kept: 61 watched")) { "focused: ${focusedNodes()}" }
+        }) { c -> dev.nitrate.tv.ui.playlist.WatchOrdersScreen(c, onOpen = { opened += it.id }) }
+        press("down"); settle(300)
+        check(focusedOn("Cue Dots Release") && shows("Press OK to follow it again")) { "focused: ${focusedNodes()}" }
+        press("ok"); settle(800)
+        check(server.followed == listOf("cue-dots-release" to true) && opened == listOf("booth-timeline")) { "followed ${server.followed}, opened $opened" }
+    }
+
+    /** A playlist of a watch order: More has the others, and stopping, which leaves the page. */
+    @Test fun watchOrderPlaylist() {
+        val server = dev.nitrate.testing.WatchOrdersServer(dev.nitrate.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10") })
+        runBlocking { server.followOrder("booth-release", true) }
+        var left = false
+        shoot("tv-watch-order-playlist", server = server, setup = { c -> c.refreshCompanionForTests() }, act = {
+            settle(1_500)
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(800)
+            check(shows("Stop following") && shows("for you only") && somethingFocused()) { "stopping, and what it does" }
+        }) { c -> WithMenu(c) {
+            androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.playlist.LocalOpenWatchOrders provides {}) {
+                dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "booth-timeline", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists, onDeleted = { left = true })
+            }
+        } }
+        check(shows("Watch orders")) { "the others" }
+        choose("Stop following"); settle(800)
+        check(server.followed.last() == ("booth-release" to false) && left) { "stopped: ${server.followed}" }
+    }
+
+    /** Watch orders in Settings: the lists, about the focused one beside them, numbers only for what's missing. */
+    @Test fun watchOrderSettings() = orderSettings("settings") {
+        check(focusedOn("Keep watch orders") && shows("Your own lists")) { "opens on the switch; focused: ${focusedNodes()}" }
+        press("down", "down", "down"); settle(1_200)
+        check(focusedOn("The Booth Release") && shows("S07E11-E12") && shows("2 titles missing")) { "about the list; focused: ${focusedNodes()}" }
+    }
+
+    @Test fun watchOrderSettingsList() {
+        val server = dev.nitrate.testing.WatchOrdersServer(FakeServer())
+        orderSettings("list", server) {
+            press("down", "down", "down", "ok"); settle(600)
+            check(focusedOn("Recommended")) { "focused: ${focusedNodes()}" }
+            press("ok"); settle(400)
+            check(!server.admin.orders.first { it.name == "The Booth Release" }.recommended) { "no longer recommended" }
+        }
+    }
+
+    /** Names: OK on a show not found searches the library for it; Back returns to the line it came from. */
+    @Test fun watchOrderSettingsNames() {
+        val server = dev.nitrate.testing.WatchOrdersServer(FakeServer())
+        orderSettings("names", server) {
+            press("down", "ok"); settle(800)
+            check(shows("Cue Dots Projected") && focusedOn("Cue Dots")) { "focused: ${focusedNodes()}" }
+            press("ok"); settle(1_200)
+            check(shows("Remove this name") && somethingFocused()) { "what can be done with it" }
+            choose("Remove this name")
+            check(server.admin.names.isEmpty() && somethingFocused()) { "removed" }
+            compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }; settle(800)
+            check(focusedOn("Names that do not match")) { "back on its line; focused: ${focusedNodes()}" }
+        }
+    }
+
+    /** A list of one's own: its steps, one moved and saved. */
+    @Test fun watchOrderSettingsOwn() {
+        val server = dev.nitrate.testing.WatchOrdersServer(FakeServer())
+        orderSettings("own", server) {
+            press("down", "down", "ok"); settle(800)
+            check(focusedOn("New list")) { "focused: ${focusedNodes()}" }
+            press("down", "ok"); settle(600)
+            choose("Edit this list"); settle(800)
+            check(shows("Season 1, episodes 1 to 12") && shows("In this order")) { "its steps" }
+            choose("Season 1, episodes 1 to 12"); choose("Move down")
+            check(shows("Number 2 of 4") && somethingFocused()) { "moved" }
+            compose.runOnIdle { }
+        }
+        choose("Remove"); settle(400)
+        choose("Save"); settle(800)
+        check(server.ownLists.getValue("own.quiet").steps.size == 3 && focusedOn("New list")) { "saved: ${server.ownLists}" }
+    }
+
     /** A franchise's page: Continue with the show's next episode, what to choose, its titles in a row with what's next marked. */
     @Test fun franchisePage() = franchise("page") {
         settle(1_000)

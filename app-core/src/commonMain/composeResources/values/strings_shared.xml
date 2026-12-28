@@ -2196,6 +2196,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_speed_check">Tools › Server speed check</string>
     <string name="splace_query_analyzer">Tools › Query analyzer</string>
     <string name="splace_household">Tools › Household devices</string>
+    <string name="splace_watch_orders">Tools › Watch orders</string>
     <string name="splace_health">Tools › Library health</string>
     <string name="splace_server_stats">Tools › Server stats</string>
     <string name="splace_space">Tools › Free up space</string>
@@ -2490,6 +2491,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_server_speed_check_find">slow network latency watched unwatched plugins</string>
     <string name="ssearch_query_analyzer">Query analyzer</string>
     <string name="ssearch_query_analyzer_find">requests slow server load</string>
+    <string name="ssearch_watch_orders">Watch orders</string>
+    <string name="ssearch_watch_orders_find">admin playlists order franchise chronological release recommended missing names follow marvel star wars</string>
     <string name="ssearch_household_devices">Household devices</string>
     <string name="ssearch_household_devices_find">admin devices reports trusted sign back in approve signed out</string>
     <string name="ssearch_library_health">Library health</string>
@@ -3632,6 +3635,22 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="plbreak_next">Next: %1$s</string>
     <string name="plbreak_mark_watched">Mark as watched</string>
     <string name="plbreak_mark_unwatched">Mark as unwatched</string>
+    <plurals name="orders_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <string name="orders_read_failed">The watch orders could not be read.</string>
+    <string name="orders_change_failed">This could not be changed.</string>
+    <string name="orders_here">%1$s in your library</string>
+    <string name="orders_here_of">%1$s of %2$s in your library</string>
+    <string name="orders_watched">%1$s of %2$s watched</string>
+    <string name="orders_place_kept">Your place is kept: %1$s watched</string>
+    <string name="orders_followed_before">Followed before</string>
+    <string name="orders_step_film">Film</string>
+    <string name="orders_step_episode">Season %1$s, episode %2$s</string>
+    <string name="orders_step_episodes">Season %1$s, episodes %2$s to %3$s</string>
+    <string name="orders_step_special">Special %1$s</string>
+    <string name="orders_step_specials">Specials %1$s to %2$s</string>
     <string name="plbreak_name">Break</string>
     <plurals name="plbreak_days">
         <item quantity="one">%1$d-day break</item>
@@ -4813,6 +4832,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_channel_no_such_channel">No such channel.</string>
     <string name="srv_channel_only_administrators_change_channels">Only administrators can change channels.</string>
     <string name="srv_channel_programs_start_5_10_15">Programmes can start on 5, 10, 15, 30 or 60-minute marks.</string>
+    <string name="srv_order_name">Give the watch order a name of at most 100 characters.</string>
+    <string name="srv_order_name_taken">There is already a watch order called %1$s.</string>
+    <string name="srv_order_empty">Add at least one film or episode.</string>
+    <string name="srv_order_line">Part of this list could not be read, so it was not saved.</string>
     <string name="srv_partner_channel_personal">This channel is yours alone. Choose Individual to tune in.</string>
     <string name="srv_channel_slot_needs_days">The time slot "%1$s" needs days and a time of day.</string>
     <string name="srv_chat_message_empty">The message is empty.</string>

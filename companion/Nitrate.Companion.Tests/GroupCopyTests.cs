@@ -100,6 +100,23 @@ public class GroupCopyTests
     }
 
     [Fact]
+    public void ACopyWhoseListGoesByItsIdNowIsStillTheSameOne()
+    {
+        var hub = Hub();
+        Together(hub, _joes);
+        var copy = Assert.Single(_copies.OfGroups);
+        foreach (var (id, p) in _copies.Playlists.Where(p => p.Value.List is not null).ToList())
+        {
+            _copies.Playlists[id] = p with { List = "release-order" };
+        }
+
+        _time.Advance(TimeSpan.FromMinutes(61));
+        var title = hub.Groups(Joe).Single().Titles!.Single();
+        Assert.Equal((copy, _joes), (title.Id, title.OwnId!.Value));
+        Assert.Equal(copy, Assert.Single(_copies.OfGroups));
+    }
+
+    [Fact]
     public void ADeletedCopyIsMadeAgainWithTheGroupsRecord()
     {
         var hub = Hub();

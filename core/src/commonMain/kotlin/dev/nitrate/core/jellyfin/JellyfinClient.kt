@@ -3455,6 +3455,8 @@ class JellyfinClient(
 
     override suspend fun playlistGuides(): List<dev.nitrate.core.playlists.PlaylistGuide> {
         val account = accountKey
+        // The Companion keeps the watch orders itself, unless the plugin that used to is still installed.
+        if (companionHas(dev.nitrate.core.playlists.PlaylistGuide.FEATURE)) return get("Nitrate", "WatchOrders", "Guides").decode<List<PlaylistGuideDto>>().map { it.toGuide() }
         if (noGuidesUntil?.let { it.first == account && !it.second.hasPassedNow() } == true) return emptyList()
         return try {
             get("WatchOrder", "Guides").decode<List<PlaylistGuideDto>>().map { it.toGuide() }
@@ -3464,6 +3466,33 @@ class JellyfinClient(
             emptyList()
         }
     }
+
+    private val orders by lazy { JellyfinWatchOrders(this) }
+
+    override suspend fun watchOrders(collectionId: String?) = orders.watchOrders(collectionId)
+    override suspend fun followOrder(id: String, on: Boolean) = orders.followOrder(id, on)
+    override suspend fun ordersStartAtNext() = orders.ordersStartAtNext()
+    override suspend fun setOrdersStartAtNext(on: Boolean) = orders.setOrdersStartAtNext(on)
+    override suspend fun watchOrderAdmin() = orders.watchOrderAdmin()
+    override suspend fun setWatchOrdersOn(on: Boolean) = orders.setWatchOrdersOn(on)
+    override suspend fun markOrder(id: String, recommended: Boolean?, showMissing: Boolean?) = orders.markOrder(id, recommended, showMissing)
+    override suspend fun watchOrderDetail(id: String) = orders.watchOrderDetail(id)
+    override suspend fun nameListedShow(listed: String, here: String?) = orders.nameListedShow(listed, here)
+    override suspend fun ownList(id: String) = orders.ownList(id)
+    override suspend fun saveOwnList(list: dev.nitrate.core.playlists.OwnList) = orders.saveOwnList(list)
+    override suspend fun deleteOwnList(id: String) = orders.deleteOwnList(id)
+    override suspend fun listTitles(term: String) = orders.listTitles(term)
+    override suspend fun listFromPlaylist(playlistId: String) = orders.listFromPlaylist(playlistId)
+
+    /** The Companion made, changed or deleted playlists of the user's ([id]: only that one). */
+    internal suspend fun playlistsChanged(id: String?) {
+        listChanged(id ?: "includeItemTypes=Playlist")
+        if (id == null) answers.forget { key, _ -> key.contains("Playlists", ignoreCase = true) }
+        listsListener?.invoke()
+    }
+
+    /** What the Companion offers may have changed: asked again. */
+    internal fun companionChanged() { companionFeatures = null }
 
     override val playStops: kotlinx.coroutines.flow.Flow<dev.nitrate.core.model.PlayStop> get() = stopped
 

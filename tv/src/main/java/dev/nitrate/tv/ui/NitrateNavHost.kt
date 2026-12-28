@@ -297,7 +297,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     }
     ProvideDisplayPrefs(container, userId) {
     NitrateTheme {
-    androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.pages.LocalOpenSettings provides { place -> nav.openSettingsPlace(place, container) }, dev.nitrate.tv.ui.home.LocalMenuCatalog provides menuCatalog, dev.nitrate.tv.ui.home.LocalStartSection provides startSection, dev.nitrate.tv.ui.home.LocalSwitchTo provides { a -> switchTo = a }) {
+    androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.playlist.LocalOpenWatchOrders provides { nav.navigate(WatchOrdersRoute) },
+        dev.nitrate.tv.ui.pages.LocalOpenSettings provides { place -> nav.openSettingsPlace(place, container) }, dev.nitrate.tv.ui.home.LocalMenuCatalog provides menuCatalog, dev.nitrate.tv.ui.home.LocalStartSection provides startSection, dev.nitrate.tv.ui.home.LocalSwitchTo provides { a -> switchTo = a }) {
     NavHost(
         navController = nav,
         startDestination = startRoute,
@@ -604,6 +605,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<ServerAdminRoute> {
             ServerAdminScreen(container.server, metadataEditors = account?.isAdmin == true && companion?.features?.contains(dev.nitrate.core.admin.MetadataEditors.FEATURE) == true, onOpenTask = { nav.navigate(ScheduledTaskRoute(it)) })
         }
+        composable<WatchOrdersRoute> { dev.nitrate.tv.ui.playlist.WatchOrdersScreen(container, onOpen = nav::openItem) }
+        composable<WatchOrderSettingsRoute> { dev.nitrate.tv.ui.settings.WatchOrderSettingsScreen(container) }
         composable<HouseholdDevicesRoute> { dev.nitrate.tv.ui.settings.HouseholdDevicesScreen(container, onOpen = { nav.navigate(DetailsRoute(it)) }) }
         composable<GuideRoute> { dev.nitrate.tv.ui.settings.GuideScreen(admin = account?.isAdmin == true, onOpen = { nav.openSettingsPlace(it, container) }) }
         composable<TvCheckRoute> { e ->

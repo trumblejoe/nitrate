@@ -13,6 +13,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Close
+import dev.nitrate.mobile.ui.res.orders_stop_note
+import dev.nitrate.mobile.ui.res.orders_stop
+import dev.nitrate.mobile.ui.res.orders_title
 import dev.nitrate.mobile.ui.res.catch_up_screen_name
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.collections_page_options
@@ -483,6 +486,10 @@ private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = nu
     var deleting by remember { mutableStateOf(false) }
     var resetting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    // Made by following a watch order: stopped here, and the others found.
+    val kept = reader.kept(playlistId) && !LocalDisplayPrefs.current.easyMode
+    val orders = dev.nitrate.android.playlists.rememberWatchOrders(server, actions.container.playlists, on = kept)
+    val order = orders.orders?.firstOrNull { it.following && it.playlistId == dev.nitrate.core.playlists.PlaylistRuns.playlist(playlistId) }
     fun change(block: suspend () -> Unit) {
         scope.launch {
             runCatching { block() }.onFailure { error = it.said() ?: getString(Res.string.library_screens_change_failed) }
@@ -575,6 +582,8 @@ private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = nu
             var more by remember { mutableStateOf(false) }
             RoundAction(Icons.Default.MoreVert, stringResource(Res.string.library_screens_more), iconOnly = true, onClick = { more = true })
             if (more) PlaylistMoreSheet(
+                onOrders = if (kept) ({ actions.nav.navigate(WatchOrdersRoute()) }) else null,
+                onStopFollowing = order?.let { o -> { orders.follow(o, false) { actions.nav.popBackStack() } } },
                 name = playlist?.name.orEmpty(),
                 onCatchUp = videoNext?.takeIf { actions.container.canCatchUp(all, it) }?.let { n -> { actions.container.openingCatchUp(n, sitting); actions.nav.navigate(CatchUpRoute) } },
                 onFromStart = if (tucked && pace == null && canContinue) ::fromStart else null,
@@ -880,6 +889,9 @@ private fun PlaylistMoreSheet(
     onEdit: (() -> Unit)?,
     /** From the beginning again; null: nothing watched in it. */
     onReset: (() -> Unit)?,
+    /** The user's watch orders, and stopping this one; null: it isn't one (of theirs). */
+    onOrders: (() -> Unit)?,
+    onStopFollowing: (() -> Unit)?,
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
@@ -902,5 +914,7 @@ private fun PlaylistMoreSheet(
         if (onCarryOn != null) choice(if (carryOn) stringResource(Res.string.library_screens_carry_on_on) else stringResource(Res.string.library_screens_carry_on_off), null, closing { onCarryOn(!carryOn) })
         if (onEdit != null) choice(stringResource(Res.string.library_screens_edit_playlist), null) { changing = true }
         if (onReset != null) choice(stringResource(Res.string.library_screens_reset), null, closing(onReset))
+        if (onOrders != null) choice(stringResource(Res.string.orders_title), null, closing(onOrders))
+        if (onStopFollowing != null) choice(stringResource(Res.string.orders_stop), stringResource(Res.string.orders_stop_note), closing(onStopFollowing))
     }
 }

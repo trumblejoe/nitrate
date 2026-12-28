@@ -143,7 +143,9 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                 ) else emptyList()) + (if (account?.isAdmin == true) listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_household)) { nav.navigate(HouseholdDevicesRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_library_health), stringResource(R.string.settings_hub_library_health_detail)) { nav.navigate(LibraryHealthRoute) },
-                ) + (if (companion?.features?.contains(dev.nitrate.core.admin.ImageGuide.FEATURE) == true) listOf(
+                ) + (if (companion?.features?.contains(dev.nitrate.core.playlists.WatchOrderAdmin.FEATURE) == true) listOf(
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.orders_title), stringResource(R.string.orders_settings_detail)) { nav.navigate(WatchOrderSettingsRoute) },
+                ) else emptyList()) + (if (companion?.features?.contains(dev.nitrate.core.admin.ImageGuide.FEATURE) == true) listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_images_overview)) { nav.navigate(ImagesOverviewRoute) },
                 ) else emptyList()) + (if (companion?.features?.contains(dev.nitrate.core.stats.ServerStats.FEATURE) == true) listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_server_stats), stringResource(R.string.settings_hub_server_stats_detail)) { nav.navigate(ServerStatsRoute) },
@@ -219,6 +221,7 @@ internal fun androidx.navigation.NavHostController.openSettingsPlace(place: dev.
         dev.nitrate.core.settings.SettingsPlace.OVERVIEW -> nav.navigate(PlaybackOverviewRoute)
         dev.nitrate.core.settings.SettingsPlace.SPEED_CHECK -> nav.navigate(SpeedCheckRoute)
         dev.nitrate.core.settings.SettingsPlace.QUERY_ANALYZER -> nav.navigate(QueryAnalyzerRoute)
+        dev.nitrate.core.settings.SettingsPlace.WATCH_ORDERS -> nav.navigate(WatchOrderSettingsRoute)
         dev.nitrate.core.settings.SettingsPlace.HOUSEHOLD -> nav.navigate(HouseholdDevicesRoute)
         dev.nitrate.core.settings.SettingsPlace.HEALTH -> nav.navigate(LibraryHealthRoute)
         dev.nitrate.core.settings.SettingsPlace.IMAGES -> nav.navigate(ImagesOverviewRoute)

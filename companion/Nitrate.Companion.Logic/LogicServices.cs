@@ -195,6 +195,25 @@ public static class LogicServices
         serviceCollection.AddSingleton<Nitrate.Companion.Franchises.ICollectionShelf, Nitrate.Companion.Franchises.JellyfinShelf>();
         serviceCollection.AddSingleton<Nitrate.Companion.Franchises.FranchiseKeeper>();
         serviceCollection.AddSingleton<Nitrate.Companion.Franchises.CollectionReader>();
+        // Playlists in watch orders (the smart collections' task keeps them too), with each one's place, breaks and cover.
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.WatchOrders.WatchOrderStore(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.WatchOrders.OldPlugin(sp.GetRequiredService<MediaBrowser.Common.Plugins.IPluginManager>(), sp.GetRequiredService<IApplicationPaths>()));
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.WatchOrders.OrderLists(
+            Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "watch-orders"),
+            new HttpClient { Timeout = TimeSpan.FromMinutes(2) },
+            sp.GetRequiredService<TimeProvider>()));
+        serviceCollection.AddSingleton<Nitrate.Companion.WatchOrders.IOrderShelf>(sp => new Nitrate.Companion.WatchOrders.JellyfinOrderShelf(
+            sp.GetRequiredService<ILibraryManager>(),
+            sp.GetRequiredService<MediaBrowser.Controller.Playlists.IPlaylistManager>(),
+            sp.GetRequiredService<IUserManager>(),
+            sp.GetRequiredService<IUserDataManager>(),
+            sp.GetRequiredService<ISessionManager>(),
+            sp.GetRequiredService<MediaBrowser.Model.IO.IFileSystem>(),
+            sp.GetRequiredService<Nitrate.Companion.WatchOrders.OldPlugin>(),
+            Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "watch-orders", "pictures")));
+        serviceCollection.AddSingleton<Nitrate.Companion.WatchOrders.WatchOrderKeeper>();
+        serviceCollection.AddSingleton<Nitrate.Companion.WatchOrders.WatchOrderDesk>();
+        serviceCollection.AddHostedService<Nitrate.Companion.WatchOrders.WatchOrderWatcher>();
         serviceCollection.AddHostedService<Nitrate.Companion.SmartCollections.SmartCollectionWatcher>();
         // Watched/Unwatched answered at once and saved to Jellyfin a moment later (kept in the database meanwhile).
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Watched.WatchedQueue(

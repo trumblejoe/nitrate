@@ -58,6 +58,7 @@ class WatchStateNowTest {
                 HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"),
             )
             path == "/WatchOrder/Guides" && !guides -> respond("", HttpStatusCode.NotFound)
+            path == "/Nitrate/WatchOrders/Guides" -> respond("""[{"PlaylistId":"cccccccccccccccccccccccccccccccc","Recommended":false,"Breaks":[],"Missing":7}]""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
             path == "/WatchOrder/Guides" -> respond(
                 """[{"PlaylistId":"cccccccccccccccccccccccccccccccc","Recommended":true,"Breaks":[{"AfterId":"1bbbbbbbbbbbbbbbbbbbbbbbbbbbbbd0","Amount":2,"Unit":"Week"}],"Missing":3}]""",
                 HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"),
@@ -233,6 +234,19 @@ class WatchStateNowTest {
         // The break's own id is its title's backwards: the same every time, and never the title's.
         val weeks = dev.nitrate.core.playlists.PlaylistBreak("0dbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1", "1bbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbd0", 2, dev.nitrate.core.playlists.BreakUnit.WEEK)
         assertEquals(dev.nitrate.core.playlists.PlaylistGuide(playlist, recommended = true, breaks = listOf(weeks), missing = 3), guide)
+    }
+
+    /** A Companion that keeps the watch orders itself is asked instead of the old plugin. */
+    @Test fun guidesAreReadFromTheCompanionWhenItKeepsTheOrders() = runBlocking {
+        companion = true
+        val had = features
+        features = "\"watchorders\""
+        try {
+            assertEquals(dev.nitrate.core.playlists.PlaylistGuide(playlist, missing = 7), client().playlistGuides().single())
+            assertEquals(0, synchronized(paths) { paths.count { it.endsWith("/WatchOrder/Guides") } })
+        } finally {
+            features = had
+        }
     }
 
     /** Without the plugin there are none, and it isn't asked again at every page. */

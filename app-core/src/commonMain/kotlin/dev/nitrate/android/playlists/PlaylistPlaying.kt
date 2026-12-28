@@ -353,7 +353,12 @@ class PlaylistPlaying(
     private fun arranged(playlistId: String, entries: List<MediaItem>) = scheduleOf(playlistId)?.arrange(entries) ?: entries
 
     /** This app changed the user's playlists: the contents kept are read again next time. */
-    fun playlistsChanged() { changedAtMs = nowMs() }
+    fun playlistsChanged() { changedAtMs = nowMs(); changesNow.value += 1 }
+
+    private val changesNow = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    /** How many times this app changed the user's playlists: the Playlists page reads its list again when it has. */
+    val changes: kotlinx.coroutines.flow.StateFlow<Int> get() = changesNow
 
     /** Lets go of what's kept (watched marks changed): the next ask fetches again. */
     suspend fun forget(playlistId: String? = null) = lock.withLock {

@@ -51,7 +51,9 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Versions of a playlist** | Playlists library → a stacked tile | The same |
 | **What's watched in a playlist** | The playlist's page → the "watched" line above its titles | The same |
 | **Reset a playlist's watched status** | The playlist's page → More → Reset watched status | The same |
-| **Recommended, breaks in a playlist** | Set in Jellyfin: the Watch Order Playlists plugin's settings. A break's details: OK on its line, or on "Break: 6 days left" | The same; a tap on either |
+| **Watch orders** (a franchise's titles as a playlist, in the order to watch them) | Follow one: a franchise's page → Watch orders. Yours, those followed before and all of them: Playlists → Watch orders. Stop: the playlist's More → Stop following | The same (Playlists → Your watch orders) |
+| **Watch orders' settings** (turning them on, recommended ones, names, missing titles, lists of your own) | Settings → Tools → Watch orders (admins, with the Companion) | The same |
+| **Recommended, breaks in a playlist** | Come with the watch orders (turned on in Settings → Tools → Watch orders). A break's details: OK on its line, or on "Break: 6 days left" | The same; a tap on either |
 | **Go between a playlist's own pace and its broadcast schedule** | The playlist's page → its viewing pill, which also has your groups; each has a card on Home | The same |
 | **Watch a show again without losing its Watched marks** | A finished show's page → Start a rewatch, beside its viewing pill; any time from the page's More; Rewatch from here in an episode's or season's More. The pill goes between it and your own marks; Stop rewatch beside it | The same |
 | **Follow a playlist's broadcast schedule** | The playlist's page → Schedule, beside its viewing pill (only where it has one to follow); the coming weeks' "Change the schedule" | The same |

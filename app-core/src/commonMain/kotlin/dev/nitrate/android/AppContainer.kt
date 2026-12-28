@@ -584,6 +584,9 @@ class AppContainer(
     private var companionCheckedAt = 0L
     private var companionRetry: kotlinx.coroutines.Job? = null
 
+    /** What the Companion offers was changed here (watch orders turned on): asked again at once. */
+    suspend fun companionChanged() = refreshCompanion()
+
     /**
      * Asks the server's Companion what it offers. A failed ask (no network yet, the server
      * restarting, the plugin mid-update) keeps what was known and tries again after 30 s, 2 min
