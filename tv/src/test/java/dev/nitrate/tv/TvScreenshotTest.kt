@@ -7060,6 +7060,20 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.partners.WatchPartyDialog((c.server as dev.nitrate.testing.FakeServer).samplePartyPrompt(), onDismiss = {}, onChoose = {})
     }
 
+    /** A session's time has come: start it (focused), or choose something else for it to play. */
+    @Test fun sessionReady() = shoot("tv-session-ready", act = {
+        compose.onNode(androidx.compose.ui.test.hasText("Start live session") and androidx.compose.ui.test.hasClickAction()).assertIsFocusedOrHasFocusedChild()
+    }) { c ->
+        dev.nitrate.tv.ui.partners.WatchPartyDialog((c.server as dev.nitrate.testing.FakeServer).sampleStartPrompt(), onDismiss = {}, onChoose = {})
+    }
+
+    @Test fun sessionParts() = shoot("tv-session-parts", act = {
+        settle(600)
+        check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription("Nitrate, Chosen now")).fetchSemanticsNodes().isNotEmpty()) { "focused: ${focusedNodes()}" }
+    }) { c ->
+        dev.nitrate.tv.ui.partners.SessionPartDialog(c, (c.server as dev.nitrate.testing.FakeServer).sampleParts(), onBack = {}, onChoose = {})
+    }
+
     /** Someone's schedule change: the question with Yes focused, No and Later beside it. */
     @Test fun scheduleAsk() = shoot("tv-schedule-ask", act = {
         compose.onNode(androidx.compose.ui.test.hasText("Yes") and androidx.compose.ui.test.hasClickAction()).assertIsFocusedOrHasFocusedChild()

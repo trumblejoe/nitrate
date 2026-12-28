@@ -90,6 +90,7 @@ object TogetherTabs {
         val id = item.watchGroupId!!
         info.liveOn(id)?.let { return Says(Need.LIVE, if (it.startsTogether) words("partners_live_starting") else words("partners_live_now"), bright = true) }
         val session = TogetherRow.sessionOn(item, info)
+        if (session?.ready(nowMs) == true) return Says(Need.LIVE, session.waitsFor, bright = true, atMs = session.startsAtMs)
         val at = session?.liveAt(nowMs)
         if (at != null && session.todayAt(nowMs)) return Says(Need.TODAY, at, bright = true, atMs = session.startsAtMs)
         if (ContinueAndNext.started(item)) {

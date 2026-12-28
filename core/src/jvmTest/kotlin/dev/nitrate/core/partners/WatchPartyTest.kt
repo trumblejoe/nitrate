@@ -132,16 +132,42 @@ class WatchPartyTest {
         assertEquals("Watch live · Tonight 8:15 PM · S1:E4…", c.label?.english())
     }
 
-    /** Its time gone by and nobody started it: the card says when it was for, not "tonight"; started and over, nothing. */
+    /** Its time has come: it's ready for someone to start for three hours, and an app opened in the first still asks; started, nothing. */
     @Test
-    fun aSessionWhoseTimeHasPassedSaysSo() {
-        val p = WatchParty("g1", thursday8pm, thursday8pm + 15 * 60_000)
+    fun aSessionWhoseTimeHasComeIsReadyToStart() {
+        val p = WatchParty("g1", thursday8pm, thursday8pm + 15 * 60_000, partId = "m1", partLabel = "Dune")
         assertEquals("Tonight 8:15 PM", p.liveAt(p.startsAtMs - 1)?.english())
-        assertNull(p.missed(p.startsAtMs - 1))
+        assertFalse(p.ready(p.startsAtMs - 1))
         assertNull(p.liveAt(p.startsAtMs + 60_000))
-        assertEquals("Live session was set for 8:15 PM", p.missed(p.startsAtMs + 60_000)?.english())
-        assertNull(p.copy(started = true).missed(p.startsAtMs + 60_000))
-        assertNull(p.missed(p.startsAtMs + 24 * 3_600_000L))
+        assertTrue(p.ready(p.startsAtMs + 60_000))
+        assertEquals("Watch live · Ready to start · Dune", p.line(p.startsAtMs + 60_000).english())
+        assertEquals("Watch live · Choose what to watch", p.copy(partId = null, partLabel = null).line(p.startsAtMs).english())
+        assertFalse(p.copy(started = true).ready(p.startsAtMs + 60_000) || p.copy(iCantMake = true).ready(p.startsAtMs) || p.ready(p.startsAtMs + 24 * 3_600_000L))
+        assertEquals(listOf(false, true, true, false), listOf(-16, -15, 59, 60).map { p.asksNow(p.startsAtMs + it * 60_000L) })
+    }
+
+    /** At its start time: start it, or something else; the user has watched it and Suzy hasn't; and with nothing new, something else first. */
+    @Test
+    fun atItsStartTheGroupIsAskedToStartIt() {
+        val p = WatchParty("g", thursday8pm, thursday8pm, partId = "m1", partLabel = "Dune", seen = true, notSeenBy = listOf("Suzy"))
+        val ready = PartyPrompt.of(news(PartyNews.START, p), canChoose = true)!!
+        assertEquals("Your live session is ready to start", ready.title.english())
+        assertEquals("Watch live with Tommy & Suzy · 8:00 PM · Dune\nYou have already watched this. Not yet watched by Suzy.", ready.text.english())
+        assertEquals(listOf(PartyChoice.Start, PartyChoice.Another, PartyChoice.CantMake), ready.choices)
+        assertEquals(listOf<PartyChoice>(PartyChoice.Start), PartyPrompt.of(news(PartyNews.START, p), easy = true, canChoose = true)!!.choices)
+        assertNull(PartyPrompt.of(news(PartyNews.START, p.copy(started = true))))
+        assertNull(PartyPrompt.of(news(PartyNews.START, p.copy(iCantMake = true))))
+        // Opened by hand once its time has come: the same.
+        assertEquals(ready, PartyPrompt.of(news(PartyNews.OPEN, p), nowMs = thursday8pm, canChoose = true))
+        val nothing = PartyPrompt.of(news(PartyNews.START, p.copy(partId = null, partLabel = null)), canChoose = true)!!
+        assertEquals(listOf(PartyChoice.Another, PartyChoice.CantMake), nothing.choices)
+        assertTrue("nothing new" in nothing.text.english())
+        assertEquals(PartyChoice.Another, PartyPrompt.of(news(PartyNews.REMINDER, p.copy(partId = null)), canChoose = true)!!.choices.first())
+        // An episode goes by its show, a film of a collection by itself.
+        val episode = PartyOption("g~s", "s", "Bear", "e4", "S1:E4", seen = true)
+        assertEquals(listOf("s", "Bear", "S1:E4 · Watched by everyone"), listOf(episode.coverId, episode.name, episode.note?.english()))
+        val film = PartyOption("g~b", "b", "Films", "m1", "Dune")
+        assertEquals(listOf("m1", "Dune", null), listOf(film.coverId, film.name, film.note))
     }
 
     private val bear = GroupTitle("bear", "Bear")

@@ -2314,6 +2314,8 @@ class JellyfinClient(
     override suspend fun proposeSchedule(groupId: String, schedule: dev.nitrate.core.partners.GroupSchedule) = partnersApi.proposeSchedule(groupId, schedule)
     override suspend fun voteSchedule(groupId: String, changeId: String, yes: Boolean) = partnersApi.voteSchedule(groupId, changeId, yes)
     override suspend fun partyTitle(groupId: String) = partnersApi.partyTitle(groupId)
+    override suspend fun partyChoices(groupId: String) = partnersApi.partyChoices(groupId)
+    override suspend fun partyPart(runId: String, partId: String) = partnersApi.partyPart(runId, partId)
     override suspend fun watchParty(groupId: String) = partnersApi.party(groupId)
     override suspend fun partyLater(groupId: String, minutes: Int) = partnersApi.partyLater(groupId, minutes)
     override suspend fun partySkip(groupId: String) = partnersApi.partySkip(groupId)

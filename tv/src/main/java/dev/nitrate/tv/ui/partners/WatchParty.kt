@@ -120,7 +120,13 @@ fun WatchPartyPrompt(container: AppContainer, inPlayer: Boolean, easy: Boolean, 
     }
     val n = news ?: return
     // Over the player too ([inPlayer]), taking focus: it plays on meanwhile, and closing the prompt gives focus back to the player.
-    val prompt = PartyPrompt.of(n, easy) ?: return
+    val prompt = container.parties.prompt(n, easy) ?: return
+    val options by container.parties.options.collectAsState()
+    options?.let { found ->
+        var problem by remember { mutableStateOf<String?>(null) }
+        SessionPartDialog(container, found, problem, onBack = { container.parties.keepChoice() }) { o -> scope.launch { problem = container.parties.pick(o) } }
+        return
+    }
     WatchPartyDialog(prompt, onDismiss = { container.parties.dismiss() }) { choice ->
         scope.launch {
             when (val out = container.parties.choose(n, choice)) {
@@ -132,6 +138,49 @@ fun WatchPartyPrompt(container: AppContainer, inPlayer: Boolean, easy: Boolean, 
                 is PartyOutcome.Failed -> note = out.message
                 PartyOutcome.Joined -> Unit
             }
+        }
+    }
+}
+
+/** What the session could play instead, by cover: what the group has yet to watch first, then what it has (the one it plays now focused). */
+@Composable
+fun SessionPartDialog(container: AppContainer, options: List<dev.nitrate.core.partners.PartyOption>, problem: String? = null, onBack: () -> Unit, onChoose: (dev.nitrate.core.partners.PartyOption) -> Unit) {
+    val first = remember { FocusRequester() }
+    val start = options.indexOfFirst { it.plays }.coerceAtLeast(0)
+    val ids = options.map { it.coverId }
+    val covers by androidx.compose.runtime.produceState(emptyMap<String, MediaItem>(), ids) { value = dev.nitrate.android.partners.groupCovers(container.server, ids) }
+    TvDialog(onBack, width = 860) {
+        Text(dev.nitrate.core.words.words("partners_party_choose_title").text(), style = MaterialTheme.typography.headlineSmall)
+        problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        androidx.compose.foundation.lazy.LazyRow(
+            state = androidx.compose.foundation.lazy.rememberLazyListState(start),
+            horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 14.dp),
+        ) {
+            itemsIndexed(options, key = { _, o -> o.runId + o.partId }) { i, o ->
+                SessionCover(
+                    covers[o.coverId]?.let { container.server.imageUrl(it, dev.nitrate.core.model.ImageKind.PRIMARY, 420) }, o.name, o.note?.text(),
+                    if (i == start) Modifier.focusRequester(first) else Modifier,
+                ) { onChoose(o) }
+            }
+        }
+        OutlinedButton(onClick = onBack) { Text(stringResource(R.string.close)) }
+    }
+    TakeFocus(first)
+}
+
+/** Something a session can play: its cover, and its name and [part] under it. */
+@Composable
+private fun SessionCover(url: String?, name: String, part: String?, modifier: Modifier, onClick: () -> Unit) {
+    Column(Modifier.width(128.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        androidx.tv.material3.Card(
+            onClick = onClick,
+            modifier = Modifier.width(128.dp).height(192.dp).semantics { contentDescription = listOfNotNull(name, part).joinToString(", ") }.then(modifier),
+            shape = androidx.tv.material3.CardDefaults.shape(MaterialTheme.shapes.medium),
+            border = themedCardFrame(),
+        ) { GroupCover(url, name) }
+        Column(Modifier.clearAndSetSemantics {}) {
+            Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            part?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         }
     }
 }
@@ -274,19 +323,10 @@ fun ContinueDialog(container: AppContainer, choosing: dev.nitrate.core.partners.
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 14.dp)) {
             itemsIndexed(choosing.options, key = { _, o -> o.runId }) { i, o ->
                 val name = groups.firstOrNull { it.id == o.runId }?.let { groupTitleName(it) } ?: o.title
-                val part = o.part?.text()
-                Column(Modifier.width(128.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    androidx.tv.material3.Card(
-                        onClick = { onChoose(o) },
-                        modifier = Modifier.width(128.dp).height(192.dp).semantics { contentDescription = listOfNotNull(name, part).joinToString(", ") }.then(if (i == 0) Modifier.focusRequester(first) else Modifier),
-                        shape = androidx.tv.material3.CardDefaults.shape(MaterialTheme.shapes.medium),
-                        border = themedCardFrame(),
-                    ) { GroupCover(covers[o.titleId]?.let { container.server.imageUrl(it, dev.nitrate.core.model.ImageKind.PRIMARY, 420) }, name) }
-                    Column(Modifier.clearAndSetSemantics {}) {
-                        Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        part?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
-                    }
-                }
+                SessionCover(
+                    covers[o.titleId]?.let { container.server.imageUrl(it, dev.nitrate.core.model.ImageKind.PRIMARY, 420) }, name, o.part?.text(),
+                    if (i == 0) Modifier.focusRequester(first) else Modifier,
+                ) { onChoose(o) }
             }
         }
         OutlinedButton(onClick = onEnd) { Text(dev.nitrate.core.words.words("partners_continue_end").text()) }

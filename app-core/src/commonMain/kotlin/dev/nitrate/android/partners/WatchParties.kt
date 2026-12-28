@@ -6,6 +6,7 @@ import dev.nitrate.android.words.string
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.partners.PartyChoice
 import dev.nitrate.core.partners.PartyNews
+import dev.nitrate.core.partners.PartyOption
 import dev.nitrate.core.partners.PartyPrompt
 import dev.nitrate.core.partners.TogetherChoice
 import dev.nitrate.core.partners.WatchGroup
@@ -42,26 +43,62 @@ class WatchParties(
     private val updated: (groupId: String, party: WatchParty?) -> Unit,
     /** Joins a live (SyncPlay) group. */
     private val joinSession: suspend (String) -> Unit,
+    /** Whether members can choose what a session plays (Companion feature `sessionparts`). */
+    private val canChoose: () -> Boolean = { false },
+    private val now: () -> Long = { dev.nitrate.android.nowMs() },
 ) {
     private val askingState = MutableStateFlow<PartyNews?>(null)
 
     /** What to ask about now ([PartyPrompt.of] makes the prompt, with the user's easy mode). */
     val asking: StateFlow<PartyNews?> = askingState
 
+    private val optionsState = MutableStateFlow<List<PartyOption>?>(null)
+
+    /** What the session asked about could play instead, while the user is choosing (null: they aren't). */
+    val options: StateFlow<List<PartyOption>?> = optionsState
+
+    /** What this app has asked about already, each session once before and once from its start time. */
+    private val asked = MutableStateFlow<Set<String>>(emptySet())
+
+    /** The prompt for [news] as things stand (null: nothing to ask). */
+    fun prompt(news: PartyNews, easy: Boolean = false): PartyPrompt? = PartyPrompt.of(news, easy, now(), canChoose())
+
+    private fun stage(p: WatchParty) = "${p.groupId}@${p.startsAtMs}@${now() >= p.startsAtMs}"
+
+    private fun ask(news: PartyNews) {
+        news.party?.let { p -> asked.value += stage(p) }
+        optionsState.value = null
+        askingState.value = news
+    }
+
+    /**
+     * The user's groups were read ([sessions]: each group once for each of its sessions): a session
+     * about to start, or whose time has come, that this app hasn't asked about is asked about now.
+     * Its news is sent once, and an app closed, asleep or offline just then never hears it.
+     */
+    fun look(sessions: List<WatchGroup>, live: (WatchGroup) -> Boolean) {
+        if (askingState.value != null) return
+        val group = sessions.filter { g -> g.party?.let { it.asksNow(now()) && stage(it) !in asked.value } == true && !live(g) }.minByOrNull { it.party!!.startsAtMs } ?: return
+        val party = group.party!!
+        ask(PartyNews(if (now() >= party.startsAtMs) PartyNews.START else PartyNews.REMINDER, party.groupId, group.seriesName, group.others.map { it.name }, null, false, 0, party))
+    }
+
     /** The Companion said something about a group's party: show it, unless it's news to nobody (the user did it, or it changes only what's shown). */
     fun heard(news: PartyNews) {
         updated(news.groupId, news.party)
-        if (PartyPrompt.of(news) != null) askingState.value = news
+        if (prompt(news) != null) ask(news)
         else if (askingState.value?.groupId == news.groupId) {
             // What's showing for that group is out of date now: show it as it stands.
-            askingState.value = askingState.value?.copy(party = news.party)
+            askingState.value = askingState.value?.copy(party = news.party)?.takeIf { prompt(it) != null }
+            if (askingState.value == null) optionsState.value = null
         }
     }
 
     /** Opens tonight's (or the next) party of [group] by hand: the same choices as its reminder. */
     fun open(group: WatchGroup) {
         val party = group.party ?: return
-        askingState.value = PartyNews(PartyNews.OPEN, group.id, group.seriesName, group.others.map { it.name }, null, false, 0, party)
+        optionsState.value = null
+        askingState.value = PartyNews(PartyNews.OPEN, party.groupId, group.seriesName, group.others.map { it.name }, null, false, 0, party)
     }
 
     /** The group's next session plays [group]'s title; what to say of it (a refusal too). */
@@ -71,18 +108,34 @@ class WatchParties(
         words("partners_session_title_now", p?.playsTitle ?: group.seriesName).string()
     }.getOrElse { it.said() ?: words("partners_error_party").string() }
 
-    fun dismiss() { askingState.value = null }
+    fun dismiss() { askingState.value = null; optionsState.value = null }
+
+    /** Back from choosing something else, to the question it was opened from. */
+    fun keepChoice() { optionsState.value = null }
+
+    /** The session asked about plays [option]; its question is shown again with it. Returns an error, if any. */
+    suspend fun pick(option: PartyOption): String? = runCatching {
+        val p = server.partyPart(option.runId, option.partId)
+        askingState.value?.let { updated(it.groupId, p) }
+        askingState.value = askingState.value?.copy(party = p)
+        optionsState.value = null
+        null
+    }.getOrElse { it.said() ?: words("partners_error_party").string() }
 
     /** Forgets what was asked (switching or signing out: it belonged to that account). */
-    fun clear() { askingState.value = null }
+    fun clear() { dismiss(); asked.value = emptySet() }
 
     /** Carries out [choice] for [news]' group. */
     suspend fun choose(news: PartyNews, choice: PartyChoice): PartyOutcome {
         val groupId = news.groupId
+        if (choice == PartyChoice.Another) return runCatching {
+            val found = server.partyChoices(groupId)
+            if (found.isEmpty()) PartyOutcome.Failed(words("partners_party_no_options").string()) else { optionsState.value = found; PartyOutcome.Done() }
+        }.getOrElse { PartyOutcome.Failed(it.said() ?: words("partners_error_party").string()) }
         val result = runCatching {
             when (choice) {
-                PartyChoice.Ok -> PartyOutcome.Done()
-                PartyChoice.Join -> join(news)
+                PartyChoice.Ok, PartyChoice.Another -> PartyOutcome.Done()
+                PartyChoice.Join, PartyChoice.Start -> join(news)
                 is PartyChoice.Later -> {
                     val p = server.partyLater(groupId, choice.minutes)
                     updated(groupId, p)

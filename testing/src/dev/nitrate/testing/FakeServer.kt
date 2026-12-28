@@ -783,6 +783,20 @@ class FakeServer : MediaServer {
         val news = dev.nitrate.core.partners.PartyNews(dev.nitrate.core.partners.PartyNews.REMINDER, "g2", "The Night Reel", listOf("Tommy", "Suzy"), null, false, 0, party)
         return dev.nitrate.core.partners.PartyPrompt.of(news, easy)!!
     }
+    /** Its time has come: the user has watched what it plays, Will hasn't. */
+    fun sampleStartPrompt(): dev.nitrate.core.partners.PartyPrompt {
+        val at = java.time.Instant.parse("2026-11-19T20:15:00Z").toEpochMilli()
+        val party = dev.nitrate.core.partners.WatchParty("g1", at, at, partId = "m1", partLabel = "Nitrate", seen = true, notSeenBy = listOf("Will"))
+        val news = dev.nitrate.core.partners.PartyNews(dev.nitrate.core.partners.PartyNews.START, "g1", "Sunday Movie Night", listOf("Will"), null, false, 0, party)
+        return dev.nitrate.core.partners.PartyPrompt.of(news, canChoose = true)!!
+    }
+
+    /** What a session could play instead: an episode, the film it plays now, and one everyone has watched. */
+    fun sampleParts() = listOf(
+        dev.nitrate.core.partners.PartyOption("g1~s1", "series-1", "The Night Reel", "s1e3", "S1:E3"),
+        dev.nitrate.core.partners.PartyOption("g1~b1", "b1", "Films", "m1", "Nitrate", plays = true),
+        dev.nitrate.core.partners.PartyOption("g1~b1", "b1", "Films", "m2", "Safety Film", seen = true),
+    )
     override suspend fun privacy() = dev.nitrate.core.partners.Privacy(isPrivate = false, byAdmin = false)
 
     /** What the watch-group setup offers before anything is typed. */

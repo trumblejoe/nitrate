@@ -285,6 +285,8 @@ internal fun titleWords(items: List<MediaItem>, rowActions: AppActions): List<Ti
         val button = when {
             // Its group is watching now: the button asks to join them.
             stands?.live == true && partners?.liveOn(item.watchGroupId)?.joined == false -> dev.nitrate.core.words.words("partners_party_join").text()
+            // Its session waits to be started: the button asks to.
+            TogetherRow.readyOn(item, partners) != null -> dev.nitrate.core.words.words("partners_party_start").text()
             item.kind == ItemKind.SERIES -> watch
             left != null -> stringResource(Res.string.home_screen_resume_left, left)
             item.user.positionMs > 0 -> resume

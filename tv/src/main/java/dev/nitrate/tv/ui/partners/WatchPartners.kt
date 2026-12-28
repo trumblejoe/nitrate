@@ -618,7 +618,9 @@ fun TogetherHost(
                                 if (alone == true && item.playsNow && (item.isPlayable || dev.nitrate.core.playback.PlayTargets.needsEpisode(item))) currentPlay(item) else currentOpen(item.id, item.watchGroupId)
                             }
                             true
-                        } ?: false
+                        }
+                        // Its session's time has come: starting it is asked first.
+                        ?: dev.nitrate.core.partners.TogetherRow.readyOn(item, container.partners.value)?.let { container.parties.open(it); true } ?: false
                 }
             },
             hold = { item, customize -> holding = item to customize },

@@ -238,6 +238,69 @@ public class PartyTests
     }
 
     [Fact]
+    public void AtStartTimeEveryoneIsAskedToStartItOnce()
+    {
+        var hub = Hub();
+        var gid = Group(hub);
+        _time.SetUtcNow(At("2026-11-19T19:45:00Z"));
+        hub.DueParties();
+        _time.SetUtcNow(At("2026-11-19T19:59:30Z"));
+        Assert.Empty(hub.DueParties());
+        _time.SetUtcNow(At("2026-11-19T20:00:00Z"));
+        Assert.Equal(new[] { new PartyAnnouncement(gid, PartyRules.Begin) }, hub.DueParties());
+        Assert.Empty(hub.DueParties());
+
+        // Next week someone is early: nothing to ask, they have started it.
+        _time.SetUtcNow(At("2026-11-26T19:50:00Z"));
+        hub.JoinParty(Joe, gid);
+        _time.SetUtcNow(At("2026-11-26T20:00:00Z"));
+        Assert.Empty(hub.DueParties());
+
+        // The week after, the server was away as it started: asked late, and long after not at all.
+        _time.SetUtcNow(At("2026-12-03T20:10:00Z"));
+        Assert.Equal(PartyRules.Begin, Assert.Single(hub.DueParties()).Kind);
+        _time.SetUtcNow(At("2026-12-10T21:00:00Z"));
+        Assert.Empty(hub.DueParties());
+    }
+
+    [Fact]
+    public void WhatIsNotOutByThenIsNotPlayedAndAnotherPartCanBeChosen()
+    {
+        // Mondays at 19:00 a new part comes out; the session is on Thursdays.
+        var hub = Hub();
+        var schedule = Thursdays(cadence: GroupSchedule.Weekly);
+        (schedule.Day, schedule.Hour) = (1, 19);
+        var gid = Group(hub, schedule: schedule);
+        var run = hub.Groups(Joe).Single().Titles!.Single().RunId;
+
+        // Joe has watched the part that's out, Sam hasn't: the session is still for it.
+        _time.SetUtcNow(At("2026-11-19T19:00:00Z"));
+        hub.Mark(Joe, new GroupRef[] { gid }, new[] { Ep1 });
+        var joe = hub.Party(Joe, gid)!;
+        Assert.Equal((Ep1, true), (joe.PartId!.Value, joe.Seen));
+        Assert.Equal(new[] { "sam" }, joe.NotSeenBy);
+        Assert.False(hub.Party(Sam, gid)!.Seen);
+        Assert.Equal(new[] { (Ep1, false, true) }, hub.PartyChoices(Joe, gid).Select(o => (o.PartId, o.Seen, o.Plays)));
+
+        // Both have: nothing new until Monday, so it doesn't start by itself, and nobody counts as having started it.
+        hub.Mark(Sam, new GroupRef[] { gid }, new[] { Ep1 });
+        Assert.Null(hub.Party(Joe, gid)!.PartId);
+        Assert.Throws<PartnerException>(() => hub.JoinParty(Joe, gid));
+        Assert.False(hub.Party(Sam, gid)!.Started);
+        Assert.Throws<PartnerException>(() => hub.ChoosePart(Joe, run, Ep2));
+        Assert.Throws<PartnerException>(() => hub.PartyChoices(Out, gid));
+
+        // Joe chooses the first again: it plays, for this session only.
+        var chosen = hub.ChoosePart(Joe, run, Ep1)!;
+        Assert.Equal((Ep1, true, true), (chosen.PartId!.Value, chosen.ChosenByMe, chosen.Seen));
+        Assert.Equal((true, Ep1), (hub.JoinParty(Sam, gid).Start, hub.Party(Joe, gid)!.PartId!.Value));
+
+        // By next Thursday the second is out, and said so already this week.
+        _time.SetUtcNow(At("2026-11-20T12:00:00Z"));
+        Assert.Equal(Ep2, hub.Party(Joe, gid)!.PartId);
+    }
+
+    [Fact]
     public void TheFirstToJoinStartsItAndLaterJoinersGetTheSession()
     {
         var hub = Hub();

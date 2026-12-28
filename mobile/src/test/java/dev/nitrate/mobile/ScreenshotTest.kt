@@ -1055,6 +1055,19 @@ class ScreenshotTest {
         }
     }
 
+    /** A session's time has come: start it, or choose something else for it to play. */
+    @Test fun sessionReady() = shoot("phone-session-ready") { actions ->
+        Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
+            dev.nitrate.mobile.ui.WatchPartyChoices((actions.server as dev.nitrate.testing.FakeServer).sampleStartPrompt(), onDismiss = {}, onChoose = {})
+        }
+    }
+
+    @Test fun sessionParts() = shoot("phone-session-parts") { actions ->
+        Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
+            dev.nitrate.mobile.ui.SessionPartChoices(actions, (actions.server as dev.nitrate.testing.FakeServer).sampleParts(), onChoose = {})
+        }
+    }
+
     @Test fun watchPartyEasy() = shoot("phone-watch-party-easy") { actions ->
         Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
             dev.nitrate.mobile.ui.WatchPartyChoices((actions.server as dev.nitrate.testing.FakeServer).samplePartyPrompt(easy = true), onDismiss = {}, onChoose = {})

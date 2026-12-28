@@ -68,6 +68,9 @@ public record PartyCantPost(bool Cant = true);
 /// <summary>The live session the starter of tonight's watch party made.</summary>
 public record PartySessionPut(string SessionId);
 
+/// <summary>The part the group's next session should play.</summary>
+public record PartyPartPut(Guid PartId);
+
 /// <summary>A playback being watched for groups, as it starts: the caller's own state before it, to be put back when it stops.</summary>
 /// <param name="ItemId">The part playing.</param>
 /// <param name="GroupIds">The groups it's watched for (the caller must be in each); empty: it's the caller's own after all.</param>
@@ -268,6 +271,14 @@ public class PartnersController : ControllerBase
     /// <summary>The group's next Live Group Session plays the title the id names (any member may say; the last choice stands, for that session only).</summary>
     [HttpPut("Partners/Groups/{id}/Party/Title")]
     public ActionResult<PartyView?> PartyTitle([FromRoute] GroupRef id) => Party(me => _partners.ChooseTitle(me, id));
+
+    /// <summary>What the group's next session could play instead, watched already or not.</summary>
+    [HttpGet("Partners/Groups/{id}/Party/Choices")]
+    public ActionResult<IReadOnlyList<PartyOption>> PartyChoices([FromRoute] GroupRef id) => Run(me => _partners.PartyChoices(me, id));
+
+    /// <summary>The group's next session plays this part of the title the id names; any member may choose.</summary>
+    [HttpPut("Partners/Groups/{id}/Party/Part")]
+    public ActionResult<PartyView?> PartyPart([FromRoute] GroupRef id, [FromBody] PartyPartPut body) => Party(me => _partners.ChoosePart(me, id, body.PartId));
 
     /// <summary>The starter says which live session tonight's watch party is.</summary>
     [HttpPut("Partners/Groups/{id}/Party/Session")]

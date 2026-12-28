@@ -720,7 +720,7 @@ class AppContainer(
     }
 
     suspend fun refreshPartners() {
-        runCatching { server.partners() }.onSuccess { partnersState.value = it?.copy(live = groupSessions.liveNow.value); partiesChanged() }
+        runCatching { server.partners() }.onSuccess { partnersState.value = it?.copy(live = groupSessions.liveNow.value); partiesChanged(); askOfSessions() }
     }
 
     /**
@@ -744,6 +744,7 @@ class AppContainer(
                 partiesChanged()
             },
             joinSession = { id -> groupSessions.join(id)?.let { error(it) } },
+            canChoose = { companionOffers(dev.nitrate.core.partners.SessionTitles.PARTS) },
         )
     }
 
@@ -808,6 +809,12 @@ class AppContainer(
         if (deviceKind == dev.nitrate.core.pages.DeviceKind.TV) return
         val groups = partnersState.value?.sessions ?: return
         saveScope.launch { runCatching { newEpisodes.scheduleParties(groups, nowMs()) } }
+    }
+
+    /** A session about to start, or ready to, whose news this app missed (closed, asleep or offline as it was sent). */
+    private fun askOfSessions() {
+        val info = partnersState.value ?: return
+        parties.look(info.sessions) { g -> info.live.any { it.live && it.channelId == null && dev.nitrate.core.partners.GroupIds.same(it.runId, g.id) } }
     }
 
     /** Opens [groupId]'s watch party (a tapped reminder): one quick look at it, then its prompt. */

@@ -699,8 +699,9 @@ public partial class PartnerHub
                 }
 
                 var orders = Orders(g, user);
-                var parties = x.Parties.Select(p => WithPart(p, g, x.Record, orders)).OrderBy(p => p.StartsAt).ToList();
-                var view = View(g, user, x.Record, orders) with { Party = parties.FirstOrDefault() };
+                var view = View(g, user, x.Record, orders);
+                var parties = x.Parties.Select(p => WithPart(p, g, x.Record, orders, view.Titles!)).OrderBy(p => p.StartsAt).ToList();
+                view = view with { Party = parties.FirstOrDefault() };
                 return g.Schedule?.Party is not { Separate: true } ? view
                     : view with { Titles = view.Titles?.Select(t => t with { Party = parties.FirstOrDefault(p => p.GroupId.Title == t.Id) }).ToList() };
             })

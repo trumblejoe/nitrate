@@ -316,10 +316,15 @@ class WatchPartnersTest {
         assertEquals("Episode out Thursday 7:00 PM · Sam level", both.partners.english())
         assertEquals("Watch live", both.tag?.english())
         assertEquals("Tonight 8:00 PM · Episode out Thursday 7:00 PM · Sam level", both.short.english())
-        // Its time gone by and nobody started it: the release again, saying so.
-        val missed = line(opens.copy(party = party.copy(startsAtMs = now - 60_000)), setOf("e1-1"), 1)
-        assertFalse(missed.bright)
-        assertTrue(missed.partners.english().startsWith("Live session was set for"))
+        // Its time has come and nobody has started it: ready to, on the card of a user past what it plays too, which says what that is.
+        val ready = line(opens.copy(party = party.copy(startsAtMs = now - 60_000, partId = "e1-1", partLabel = "S1:E1")), setOf("e1-1", "e1-2"), 2)
+        assertTrue(ready.bright)
+        assertEquals("Watch live · Ready to start", ready.word.english())
+        assertEquals("Set for 7:59 AM · S1:E1 · Episode out Thursday 7:00 PM · Sam level", ready.partners.english())
+        val info = PartnersInfo(listOf(opens.copy(party = party)), emptyList(), emptyList())
+        val card = eps[2].copy(watchGroupId = "g1")
+        assertEquals("g1", TogetherRow.readyOn(card, info, party.startsAtMs)?.id)
+        assertEquals(null, TogetherRow.readyOn(card, info, party.startsAtMs - 1))
     }
 
     @Test fun aLockedNextEpisodeSaysWhenItOpens() {

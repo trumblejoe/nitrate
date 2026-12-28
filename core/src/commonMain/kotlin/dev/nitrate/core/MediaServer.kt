@@ -1188,6 +1188,12 @@ interface MediaServer {
     /** The next session of the group plays the title [groupId] names ([dev.nitrate.core.partners.GroupIds]), for that session only; any member may choose. */
     suspend fun partyTitle(groupId: String): dev.nitrate.core.partners.WatchParty? = unsupported()
 
+    /** What the group's next session could play instead, watched already or not (Companion feature [dev.nitrate.core.partners.SessionTitles.PARTS]). */
+    suspend fun partyChoices(groupId: String): List<dev.nitrate.core.partners.PartyOption> = unsupported()
+
+    /** The group's next session plays [partId] of the title [runId] names, for that session only; any member may choose. */
+    suspend fun partyPart(runId: String, partId: String): dev.nitrate.core.partners.WatchParty? = unsupported()
+
     /** Pushes tonight's watch party back: 15 minutes at once (once per person per night), 30 or 60 asks the group. Returns the party now. */
     suspend fun partyLater(groupId: String, minutes: Int): dev.nitrate.core.partners.WatchParty? = unsupported()
 

@@ -8,6 +8,9 @@ package dev.nitrate.core.partners
 object SessionTitles {
     const val FEATURE = "sessiontitles"
 
+    /** Any member choosing the very part the next session plays, one already watched too ([PartyOption]). */
+    const val PARTS = "sessionparts"
+
     private fun live(group: WatchGroup, info: PartnersInfo?): GroupWatchSession? =
         info?.live?.firstOrNull { it.live && it.channelId == null && GroupIds.same(it.runId, group.id) }
 

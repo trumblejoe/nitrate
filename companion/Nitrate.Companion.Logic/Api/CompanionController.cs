@@ -103,6 +103,8 @@ public class CompanionController : ControllerBase
         // choosing the next one's title (PUT /Nitrate/Partners/Groups/{id}/Party/Title); going on with another title as a part
         // ends (/Sessions/{id}/Next, /Sessions/{id}/Continue, SessionView.Continues/Choosing).
         features.Add("sessiontitles");
+        // The very part a session plays, chosen by any member (/Nitrate/Partners/Groups/{id}/Party/Choices, PUT …/Party/Part).
+        features.Add("sessionparts");
         // Asks to watch together (/Nitrate/Sessions/Asks): the group asked to start a session, now or a postpone step later; the first to take it hosts.
         features.Add("asks");
         // Movie nights: the apps' Tonight, votes from phones, and guests by a code.

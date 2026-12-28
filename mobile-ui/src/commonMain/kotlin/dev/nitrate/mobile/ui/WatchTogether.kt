@@ -105,6 +105,18 @@ fun ContinuePrompt(actions: AppActions) {
     ContinueDialog(actions, c, problem, onEnd = { sessions.endForMe() }) { o -> scope.launch { problem = sessions.continueWith(o) } }
 }
 
+/** Something a session can play: its cover, and its name and [part] under it. */
+@Composable
+internal fun SessionCover(url: String?, name: String, part: String?, onClick: () -> Unit) {
+    Column(Modifier.width(104.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.width(104.dp).height(156.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant)) {
+            GroupCover(url, "") // The name is under it.
+        }
+        Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        part?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+    }
+}
+
 /** The group's titles by their covers, each with its next part, and how long there is to choose. */
 @Composable
 fun ContinueDialog(actions: AppActions, choosing: dev.nitrate.core.partners.SessionChoosing, problem: String? = null, onEnd: () -> Unit, onChoose: (dev.nitrate.core.partners.SessionOption) -> Unit) {
@@ -125,13 +137,7 @@ fun ContinueDialog(actions: AppActions, choosing: dev.nitrate.core.partners.Sess
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(choosing.options, key = { it.runId }) { o ->
                         val name = groups.firstOrNull { it.id == o.runId }?.let { groupTitleName(it) } ?: o.title
-                        Column(Modifier.width(104.dp).clickable(role = androidx.compose.ui.semantics.Role.Button) { onChoose(o) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Box(Modifier.width(104.dp).height(156.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                                GroupCover(covers[o.titleId]?.let { container.server.imageUrl(it, dev.nitrate.core.model.ImageKind.PRIMARY, 320) }, "") // The name is under it.
-                            }
-                            Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            o.part?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
-                        }
+                        SessionCover(covers[o.titleId]?.let { container.server.imageUrl(it, dev.nitrate.core.model.ImageKind.PRIMARY, 320) }, name, o.part?.text()) { onChoose(o) }
                     }
                 }
             }

@@ -73,6 +73,9 @@ public class PartyNight
     /// <summary>Gets or sets a value indicating whether <see cref="PlaysId"/> is played on its broadcast schedule.</summary>
     public bool PlaysBroadcast { get; set; }
 
+    /// <summary>Gets or sets the part of <see cref="PlaysId"/> a member chose (null: that title's next part).</summary>
+    public Guid? PartId { get; set; }
+
     /// <summary>Gets or sets the member who chose <see cref="PlaysId"/>.</summary>
     public Guid? ChosenBy { get; set; }
 
@@ -108,6 +111,9 @@ public class PartyNight
 
     /// <summary>Gets or sets a value indicating whether the others were asked at start time to start without whoever can't make it.</summary>
     public bool AskedWithout { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the members were told at start time that it can start.</summary>
+    public bool AskedStart { get; set; }
 }
 
 /// <summary>A postponement that took effect.</summary>
@@ -178,7 +184,23 @@ public record PartyView(
 
     /// <summary>Gets a value indicating whether the caller chose it.</summary>
     public bool ChosenByMe { get; init; }
+
+    /// <summary>Gets a value indicating whether the caller has watched <see cref="PartId"/> with the group already.</summary>
+    public bool Seen { get; init; }
+
+    /// <summary>Gets the other members who haven't watched <see cref="PartId"/> with the group.</summary>
+    public IReadOnlyList<string> NotSeenBy { get; init; } = Array.Empty<string>();
 }
+
+/// <summary>Something a member can have the group's next session play (<see cref="PartnerHub.PartyChoices"/>).</summary>
+/// <param name="RunId">The title as the group's progress names it.</param>
+/// <param name="TitleId">The title.</param>
+/// <param name="Title">Its name.</param>
+/// <param name="PartId">The part.</param>
+/// <param name="PartLabel">"S1:E4", or a film's name.</param>
+/// <param name="Seen">Whether everyone in the group has watched it.</param>
+/// <param name="Plays">Whether it's what the session plays as things stand.</param>
+public record PartyOption(GroupRef RunId, Guid TitleId, string Title, Guid PartId, string? PartLabel, bool Seen, bool Plays);
 
 /// <summary>What joining tonight's party means for the caller: start it (they're first), or join the one already started.</summary>
 public record PartyJoin(bool Start, string? SessionId, Guid? PartId, GroupRef? RunId = null);
@@ -209,6 +231,9 @@ public static class PartyRules
 
     /// <summary>Tonight's party is off.</summary>
     public const string Skipped = "skipped";
+
+    /// <summary>At start time with nobody having started it: start it now?</summary>
+    public const string Begin = "start";
 
     /// <summary>At start time with someone who can't make it: start without them?</summary>
     public const string Without = "without";

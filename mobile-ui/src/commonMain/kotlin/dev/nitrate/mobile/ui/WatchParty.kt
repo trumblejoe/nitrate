@@ -98,7 +98,12 @@ fun WatchPartyPrompt(actions: AppActions, inPlayer: Boolean) {
     val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
     val scope = rememberCoroutineScope()
     val n = news ?: return
-    val prompt = PartyPrompt.of(n, easy) ?: return
+    val prompt = container.parties.prompt(n, easy) ?: return
+    val options by container.parties.options.collectAsState()
+    options?.let { found ->
+        SessionPartSheet(actions, found, onBack = { container.parties.keepChoice() }) { o -> scope.launch { container.parties.pick(o)?.let(platform.toast) } }
+        return
+    }
     WatchPartySheet(prompt, onDismiss = { container.parties.dismiss() }) { choice ->
         scope.launch {
             when (val out = container.parties.choose(n, choice)) {
@@ -113,6 +118,32 @@ fun WatchPartyPrompt(actions: AppActions, inPlayer: Boolean) {
                 is PartyOutcome.Done -> out.message?.let(platform.toast)
                 is PartyOutcome.Failed -> platform.toast(out.message)
                 PartyOutcome.Joined -> Unit
+            }
+        }
+    }
+}
+
+/** What the session could play instead, by cover: what the group has yet to watch first, then what it has. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SessionPartSheet(actions: AppActions, options: List<dev.nitrate.core.partners.PartyOption>, onBack: () -> Unit, onChoose: (dev.nitrate.core.partners.PartyOption) -> Unit) {
+    NitrateSheet(onDismissRequest = onBack) { SessionPartChoices(actions, options, onChoose) }
+}
+
+/** The sheet's contents (also shot on its own in the screenshot tests). */
+@Composable
+fun SessionPartChoices(actions: AppActions, options: List<dev.nitrate.core.partners.PartyOption>, onChoose: (dev.nitrate.core.partners.PartyOption) -> Unit) {
+    val server = actions.container.server
+    val ids = options.map { it.coverId }
+    val covers by androidx.compose.runtime.produceState(emptyMap<String, dev.nitrate.core.model.MediaItem>(), ids) { value = dev.nitrate.android.partners.groupCovers(server, ids) }
+    Column(Modifier.fillMaxWidth().padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(dev.nitrate.core.words.words("partners_party_choose_title").text(), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        androidx.compose.foundation.lazy.LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+        ) {
+            items(options.size, key = { options[it].runId + options[it].partId }) { i ->
+                val o = options[i]
+                SessionCover(covers[o.coverId]?.let { server.imageUrl(it, dev.nitrate.core.model.ImageKind.PRIMARY, 320) }, o.name, o.note?.text()) { onChoose(o) }
             }
         }
     }

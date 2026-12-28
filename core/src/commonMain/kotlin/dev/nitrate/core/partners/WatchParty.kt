@@ -161,13 +161,17 @@ data class WatchParty(
     /** Who chose that title for this session (null: nobody did). */
     val chosenBy: String? = null,
     val chosenByMe: Boolean = false,
+    /** Whether the user has watched [partId] with the group already. */
+    val seen: Boolean = false,
+    /** The others in the group who haven't. */
+    val notSeenBy: List<String> = emptyList(),
 ) {
     /** "8:00", "8:15" (the group's time, as set). */
     val clock: Words get() = clockAt(startsAtMs, offsetMinutes)
 
     /**
      * When it is, for the group's card on Home, beside "Watch live": "Tonight 8:15 PM", "Thursday 8:00 PM"; null
-     * when it's off, the user can't make it, its time has come ([missed]) or it's a week away or more.
+     * when it's off, the user can't make it, its time has come ([ready]) or it's a week away or more.
      */
     fun liveAt(nowMs: Long): Words? = if (going && nowMs < startsAtMs && daysAway(nowMs) < 7) at(nowMs) else null
 
@@ -175,11 +179,16 @@ data class WatchParty(
     fun todayAt(nowMs: Long): Boolean = going && nowMs < startsAtMs && daysAway(nowMs) == 0L
 
     /**
-     * Its time gone by with nobody having started it: "Live session was set for 8:15 PM"; null otherwise
-     * (one going on now is said by the session itself, [TogetherRow.line]).
+     * Whether its time has come and it waits for someone to start it (one going on now is said by the
+     * session itself, [TogetherRow.line]): its card and its prompt offer to.
      */
-    fun missed(nowMs: Long): Words? =
-        if (going && !started && nowMs >= startsAtMs && nowMs < startsAtMs + GRACE_MS) words("partners_watch_live_past", clock) else null
+    fun ready(nowMs: Long): Boolean = going && !started && nowMs >= startsAtMs && nowMs < startsAtMs + GRACE_MS
+
+    /** What a session that is [ready] waits for: "Ready to start", or something to watch, with nothing new out. */
+    val waitsFor: Words get() = if (partId == null) words("partners_watch_live_choose") else words("partners_watch_live_ready")
+
+    /** Whether an app opened now should still ask about it, its news having come while the app was away: from the reminder until an hour in. */
+    fun asksNow(nowMs: Long): Boolean = going && !started && nowMs >= reminderAtMs && nowMs < startsAtMs + ASK_LATE_MS
 
     private fun daysAway(nowMs: Long): Long {
         val offsetMs = offsetMinutes * 60_000L
@@ -211,11 +220,11 @@ data class WatchParty(
     /** Whether it's tonight's, near enough to join now (from an hour before until it's over). */
     fun joinable(nowMs: Long): Boolean = !skipped && nowMs >= startsAtMs - JOIN_EARLY_MS && nowMs < startsAtMs + GRACE_MS
 
-    /** "Watch live · Tonight 8:15 PM · S1:E4", "Live session was set for 8:15 PM · S1:E4", "Tonight's Live Group Session is off". */
+    /** "Watch live · Tonight 8:15 PM · S1:E4", "Watch live · Ready to start · S1:E4", "Tonight's Live Group Session is off". */
     fun line(nowMs: Long): Words {
         val tonight = startsAtMs - nowMs < 18 * 3_600_000L
         if (skipped) return if (tonight) words("partners_party_tonight_off") else words("partners_party_next_off")
-        val head = missed(nowMs) ?: listOf(WATCH_LIVE, at(nowMs)).joined()
+        val head = listOf(WATCH_LIVE, if (ready(nowMs)) waitsFor else at(nowMs)).joined()
         return listOfNotNull(head, partLabel?.let { Words.plain(it) }).joined()
     }
 
@@ -226,6 +235,7 @@ data class WatchParty(
         const val LEAD_MS = 15 * 60_000L
         const val JOIN_EARLY_MS = 60 * 60_000L
         const val GRACE_MS = 3 * 3_600_000L
+        const val ASK_LATE_MS = 60 * 60_000L
 
         /** From 5 PM on it's "tonight". */
         const val EVENING_MS = 17 * 3_600_000L
@@ -246,7 +256,7 @@ data class WatchParty(
  * What the Companion tells a member's open apps about a group's watch party at once (a Jellyfin
  * message between sessions with the header [HEADER], never shown as a message): the reminder 15
  * minutes before ([REMINDER]), a postponement ([PUSHED]), a request to agree to ([ASKED]), tonight
- * being off ([SKIPPED]), the start-without question ([WITHOUT]), anything else ([CHANGED]).
+ * being off ([SKIPPED]), its time having come ([START]), the start-without question ([WITHOUT]), anything else ([CHANGED]).
  */
 data class PartyNews(
     val kind: String,
@@ -265,6 +275,9 @@ data class PartyNews(
         const val ASKED = "asked"
         const val SKIPPED = "skipped"
         const val WITHOUT = "without"
+
+        /** Its time has come and nobody has started it. */
+        const val START = "start"
         const val CHANGED = "changed"
 
         /** Not from the server: the user opened tonight's party by hand (a card's group choices, Settings). */
@@ -278,8 +291,8 @@ data class PartyNews(
 /**
  * What to ask the user about a group's watch party, and the buttons: the reminder ("Watch
  * live with Tommy & Suzy · 8:00 · S1:E4": Join, +15/+30/+60 min, Not tonight, Can't make it), a
- * postponement to agree to, the start-without question, or news to acknowledge. Easy mode keeps
- * only Join and Not tonight.
+ * postponement to agree to, its time having come ("Start", or something else to watch), the
+ * start-without question, or news to acknowledge. Easy mode keeps only Join and Not tonight.
  */
 data class PartyPrompt(val groupId: String, val title: Words, val text: Words, val choices: List<PartyChoice>, val party: WatchParty) {
     companion object {
@@ -288,19 +301,21 @@ data class PartyPrompt(val groupId: String, val title: Words, val text: Words, v
 
         /**
          * The prompt for [news] (null: nothing to ask, e.g. the user did it themselves, or it's
-         * a change that only updates what's shown).
+         * a change that only updates what's shown). [canChoose]: the server lets members choose
+         * what it plays (Companion feature [SessionTitles.PARTS]).
          */
-        fun of(news: PartyNews, easy: Boolean = false): PartyPrompt? {
+        fun of(news: PartyNews, easy: Boolean = false, nowMs: Long = 0L, canChoose: Boolean = false): PartyPrompt? {
             val p = news.party ?: return null
             val with = names(news.others)
             val by: Any = news.byName ?: words("partners_party_someone")
             val series = Words.plain(news.seriesName)
             return when (news.kind) {
-                PartyNews.REMINDER -> if (!p.going) null else reminder(news.groupId, with, series, p, easy)
+                PartyNews.REMINDER -> if (!p.going) null else reminder(news.groupId, with, series, p, easy, canChoose)
+                PartyNews.START -> if (!p.going || p.started) null else start(news.groupId, with, p, easy, canChoose)
                 PartyNews.OPEN -> if (p.skipped) PartyPrompt(
                     news.groupId, series, words("partners_party_off_this_time", with, news.seriesName),
                     listOf(PartyChoice.Ok), p,
-                ) else reminder(news.groupId, with, series, p, easy)
+                ) else if (p.ready(nowMs)) start(news.groupId, with, p, easy, canChoose) else reminder(news.groupId, with, series, p, easy, canChoose)
                 PartyNews.PUSHED -> if (news.byMe) null else PartyPrompt(
                     news.groupId, words("partners_party_moved"), words("partners_party_moved_by", by, news.minutes, p.clock),
                     listOf(PartyChoice.Ok), p,
@@ -323,7 +338,7 @@ data class PartyPrompt(val groupId: String, val title: Words, val text: Words, v
                     PartyPrompt(
                         news.groupId, words("partners_party_with", with),
                         if (p.cantMake.size == 1) words("partners_party_without_one", missing) else words("partners_party_without_all", missing),
-                        listOf(PartyChoice.Join, PartyChoice.NotTonight), p,
+                        listOfNotNull(PartyChoice.Join.takeIf { p.partId != null || !canChoose }, PartyChoice.Another.takeIf { canChoose && (!easy || p.partId == null) }, PartyChoice.NotTonight), p,
                     )
                 }
                 else -> null
@@ -331,11 +346,10 @@ data class PartyPrompt(val groupId: String, val title: Words, val text: Words, v
         }
 
         /** The reminder (also what opening tonight's party from a card or Settings shows). */
-        fun reminder(groupId: String, with: Words, title: Words, p: WatchParty, easy: Boolean = false): PartyPrompt {
-            val from = p.playsTitle?.takeIf { p.partLabel != null && it != p.partLabel }?.let { words("partners_session_from", it) }
-            val text = listOfNotNull(words("partners_party_with", with), p.clock, p.partLabel?.let { Words.plain(it) }, from).joined()
+        fun reminder(groupId: String, with: Words, title: Words, p: WatchParty, easy: Boolean = false, canChoose: Boolean = false): PartyPrompt {
             val choices = buildList {
-                add(PartyChoice.Join)
+                if (p.partId != null || !canChoose) add(PartyChoice.Join)
+                if (canChoose && !p.started && (!easy || p.partId == null)) add(PartyChoice.Another)
                 if (!easy) {
                     if (p.canPushBack) add(PartyChoice.Later(15))
                     if (p.ask == null || p.ask.mine) {
@@ -347,13 +361,37 @@ data class PartyPrompt(val groupId: String, val title: Words, val text: Words, v
                 if (!easy && !p.iCantMake) add(PartyChoice.CantMake)
                 p.ask?.takeIf { !it.voted && !it.mine && !easy }?.let { add(PartyChoice.Vote(it.id, true)); add(PartyChoice.Vote(it.id, false)) }
             }
-            val note = listOfNotNull(
-                text,
-                if (p.chosenByMe) words("partners_party_you_chose") else p.chosenBy?.let { words("partners_party_they_chose", it) },
+            val note = (about(with, p, canChoose) + listOfNotNull(
                 p.ask?.takeIf { !it.mine }?.let { words("partners_party_sentence", it.text) },
                 p.delays.lastOrNull()?.let { d -> if (d.mine) words("partners_party_you_postponed", d.minutes) else words("partners_party_they_postponed", d.name, d.minutes) },
-            ).joined(words("words_newline"))
+            )).joined(words("words_newline"))
             return PartyPrompt(groupId, title, note, choices, p)
+        }
+
+        /** Its time has come: start it (the user's first), or choose something else for it to play. */
+        private fun start(groupId: String, with: Words, p: WatchParty, easy: Boolean, canChoose: Boolean) = PartyPrompt(
+            groupId, if (p.partId == null) words("partners_party_choose_title") else words("partners_party_ready_title"), about(with, p, canChoose).joined(words("words_newline")),
+            buildList {
+                if (p.partId != null) add(PartyChoice.Start)
+                if (canChoose && (!easy || p.partId == null)) add(PartyChoice.Another)
+                if (!easy) add(PartyChoice.CantMake)
+                if (isEmpty()) add(PartyChoice.Ok)
+            }, p,
+        )
+
+        /** Who with, when and what it plays; who chose that, and who hasn't watched it when the user has; or that there's nothing new. */
+        private fun about(with: Words, p: WatchParty, canChoose: Boolean): List<Words> {
+            val from = p.playsTitle?.takeIf { p.partLabel != null && it != p.partLabel }?.let { words("partners_session_from", it) }
+            return listOfNotNull(
+                listOfNotNull(words("partners_party_with", with), p.clock, p.partLabel?.let { Words.plain(it) }, from).joined(),
+                if (p.chosenByMe) words("partners_party_you_chose") else p.chosenBy?.let { words("partners_party_they_chose", it) },
+                when {
+                    p.partId == null -> words("partners_party_nothing_new").takeIf { canChoose }
+                    !p.seen -> null
+                    p.notSeenBy.isEmpty() -> words("partners_party_seen_by_all")
+                    else -> words("partners_party_seen_by_you", names(p.notSeenBy))
+                },
+            )
         }
     }
 }
@@ -364,6 +402,12 @@ sealed interface PartyChoice {
 
     /** Join (the first to join starts the watch party). */
     data object Join : PartyChoice { override val label = words("partners_party_join") }
+
+    /** Start it, its time having come (or join whoever has just started it). */
+    data object Start : PartyChoice { override val label = words("partners_party_start") }
+
+    /** Choose something else for it to play ([PartyOption]). */
+    data object Another : PartyChoice { override val label = words("partners_party_another") }
 
     /** Push it back: 15 at once, 30 and 60 ask the group. */
     data class Later(val minutes: Int) : PartyChoice { override val label = words("partners_party_later", minutes) }
@@ -381,3 +425,28 @@ sealed interface PartyChoice {
 
 /** What joining tonight's party means: start it (the user's first), or join the live session already going (null while its starter sets it up). */
 data class PartyJoin(val start: Boolean, val sessionId: String?, val partId: String?, val runId: String? = null)
+
+/**
+ * Something the group's next session can play instead: [partId] of its title [titleId] ([runId]: as
+ * the group's progress names it). [seen]: everyone in the group has watched it; [plays]: it's what
+ * the session plays as things stand.
+ */
+data class PartyOption(val runId: String, val titleId: String, val title: String, val partId: String, val partLabel: String?, val seen: Boolean = false, val plays: Boolean = false) {
+    /** An episode ("S1:E4") goes by its show's name and cover; anything else has its own. */
+    val episode: Boolean = partLabel?.let(EPISODE::matches) == true
+
+    /** Whose cover stands for it. */
+    val coverId: String get() = if (episode) titleId else partId
+
+    val name: String get() = if (episode) title else partLabel?.takeIf { it.isNotBlank() } ?: title
+
+    /** Under its name: "S1:E4", and that it plays now or everyone has watched it. */
+    val note: Words? get() = listOfNotNull(
+        partLabel?.takeIf { episode }?.let(Words::plain),
+        when { plays -> words("partners_party_option_plays"); seen -> words("partners_party_option_seen"); else -> null },
+    ).takeIf { it.isNotEmpty() }?.joined()
+
+    private companion object {
+        val EPISODE = Regex("S\\d+:E\\d+")
+    }
+}

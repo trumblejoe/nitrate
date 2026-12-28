@@ -315,6 +315,13 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
     suspend fun partyTitle(groupId: String): dev.nitrate.core.partners.WatchParty? =
         partyCall { client.http.put(client.url("Nitrate", "Partners", "Groups", groupId, "Party", "Title")) { json(PartyEmptyDto()) } }
 
+    suspend fun partyChoices(groupId: String): List<dev.nitrate.core.partners.PartyOption> =
+        client.get("Nitrate", "Partners", "Groups", groupId, "Party", "Choices").decode<List<PartyOptionDto>>().map { it.toModel() }
+
+    /** The group's next session plays [partId] of the title [runId] names. */
+    suspend fun partyPart(runId: String, partId: String): dev.nitrate.core.partners.WatchParty? =
+        partyCall { client.http.put(client.url("Nitrate", "Partners", "Groups", runId, "Party", "Part")) { json(PartyPartDto(partId)) } }
+
     suspend fun partySession(groupId: String, sessionId: String) {
         call { client.http.put(client.url("Nitrate", "Partners", "Groups", groupId, "Party", "Session")) { json(PartySessionDto(sessionId)) } }
     }

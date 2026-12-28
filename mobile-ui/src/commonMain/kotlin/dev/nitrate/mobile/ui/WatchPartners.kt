@@ -688,7 +688,9 @@ fun TogetherHost(actions: AppActions, enabled: Boolean, content: @Composable () 
                                 }
                             }
                             true
-                        } ?: false
+                        }
+                        // Its session's time has come: starting it is asked first.
+                        ?: dev.nitrate.core.partners.TogetherRow.readyOn(item, container.partners.value)?.let { container.parties.open(it); true } ?: false
                 }
             },
             hold = { holding = it },

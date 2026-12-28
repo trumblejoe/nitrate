@@ -61,7 +61,13 @@ public partial class PartnerHub
         }
 
         Tell(said);
-        return stub is null ? null : WithPart(stub, g, record, Orders(g, user));
+        if (stub is null)
+        {
+            return null;
+        }
+
+        var orders = Orders(g, user);
+        return WithPart(stub, g, record, orders, View(g, user, record, orders).Titles!);
     }
 
     /// <summary>
@@ -161,6 +167,12 @@ public partial class PartnerHub
     /// </summary>
     public PartyJoin JoinParty(Guid user, GroupRef groupId)
     {
+        // Before anyone counts as having started it: with nothing to play, it can't start.
+        if (Party(user, groupId) is { PartId: null, Started: false, Skipped: false })
+        {
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_session_nothing_new", "There is nothing new to watch for this session. Choose something else to watch."));
+        }
+
         PartyJoin? join = null;
         Night(user, groupId, (g, n, now, said) =>
         {
@@ -222,11 +234,78 @@ public partial class PartnerHub
         // Outside the lock: it reads the library.
         var order = OrderIn(g.Schedule, title, user);
         var its = RecordOf(title, record);
-        if (order.Count == 0 || PartOf(false, g.Members.Select(m => FromRecord(order, its, m)).ToList()) is null)
+        if (order.Count == 0 || PartOf(false, g.Members.Select(m => FromRecord(order, its, m)).ToList()) is not { } part)
         {
             throw new PartnerException(PartnerError.Invalid, Said.It("partner_session_title_finished", "The group has watched all of that title."));
         }
 
+        var held = View(g, user, record, Orders(g, user)).Titles!.FirstOrDefault(t => t.RunId == RefOf(g, title));
+        if (Party(user, groupId) is { } party && !IsOut(held, order, part, party.StartsAt))
+        {
+            throw NotOutYet();
+        }
+
+        Choose(user, groupId, title, null);
+        return Party(user, groupId);
+    }
+
+    /// <summary>
+    /// What a member can have the next session play, whatever it would play by itself: of each title
+    /// the parts not everyone has watched, the next first, then those everyone has, the latest first
+    /// (at most <see cref="ChoicesEach"/> of either). What isn't out by then, or someone in the group
+    /// can't open, isn't offered. A title's own session has only that title. Reads the library.
+    /// </summary>
+    public IReadOnlyList<PartyOption> PartyChoices(Guid user, GroupRef groupId)
+    {
+        if (Party(user, groupId) is not { } party)
+        {
+            return Array.Empty<PartyOption>();
+        }
+
+        WatchGroup g;
+        List<GroupWatch> record;
+        lock (_lock)
+        {
+            g = Mine(user, groupId);
+            record = g.Watched.ToList();
+        }
+
+        var orders = Orders(g, user);
+        var held = View(g, user, record, orders).Titles!;
+        return g.Titles.ToList().Where(t => party.GroupId.Title == Guid.Empty || t.Id == party.GroupId.Title).SelectMany(t =>
+        {
+            var run = RefOf(g, t);
+            var order = orders[t];
+            var its = RecordOf(t, record);
+            var seenBy = its.ToLookup(w => w.ItemId, w => w.Member);
+            var others = g.Members.Where(m => m != user).Select(m => OrderIn(g.Schedule, t, m).ToHashSet()).ToList();
+            var lockOf = held.FirstOrDefault(x => x.RunId == run);
+            var parts = order.Distinct().Where(id => IsOut(lockOf, order, id, party.StartsAt) && others.All(o => o.Contains(id)))
+                .Select(id => (Id: id, Seen: g.Members.All(m => seenBy[id].Contains(m)))).ToList();
+            return parts.Where(p => !p.Seen).Take(ChoicesEach).Concat(parts.Where(p => p.Seen).Reverse().Take(ChoicesEach))
+                .Select(p => new PartyOption(run, t.Id, t.Name, p.Id, Short(_watch.Label(p.Id)), p.Seen, party.RunId == run && party.PartId == p.Id));
+        }).ToList();
+    }
+
+    /// <summary>
+    /// A member chooses the very part the group's next session plays (<see cref="PartyChoices"/>; one
+    /// already watched too), for that session only; the last choice stands. <paramref name="run"/>
+    /// names its title.
+    /// </summary>
+    public PartyView? ChoosePart(Guid user, GroupRef run, Guid partId)
+    {
+        var option = PartyChoices(user, run).FirstOrDefault(o => o.RunId == run && o.PartId == partId) ?? throw NotOutYet();
+        Choose(user, run, new GroupTitle { Id = option.TitleId, Name = option.Title, Broadcast = run.Broadcast }, partId);
+        return Party(user, run);
+    }
+
+    /// <summary>How many parts of each title <see cref="PartyChoices"/> gives, watched and not.</summary>
+    private const int ChoicesEach = 10;
+
+    private static PartnerException NotOutYet() =>
+        new(PartnerError.Invalid, Said.It("partner_session_part_not_out", "That will not be available when the Live Group Session starts."));
+
+    private void Choose(Guid user, GroupRef groupId, GroupTitle title, Guid? partId) =>
         Night(user, groupId, (_, n, _, said) =>
         {
             if (n.Skipped)
@@ -239,11 +318,9 @@ public partial class PartnerHub
                 throw new PartnerException(PartnerError.Invalid, Said.It("partner_tonights_group_watch_session_started", "Tonight's Live Group Session has started."));
             }
 
-            (n.PlaysId, n.PlaysBroadcast, n.ChosenBy) = (title.Id, title.Broadcast, user);
+            (n.PlaysId, n.PlaysBroadcast, n.PartId, n.ChosenBy) = (title.Id, title.Broadcast, partId, user);
             said.Add(new PartyAnnouncement(n.GroupId, PartyRules.Changed, user, TitleId: n.TitleId));
         });
-        return Party(user, groupId);
-    }
 
     /// <summary>The starter says which live session tonight's party is (later joiners join it; what it plays counts for the group).</summary>
     public void PartySession(Guid user, GroupRef groupId, string sessionId)
@@ -262,8 +339,9 @@ public partial class PartnerHub
 
     /// <summary>
     /// What's due by the clock (called every half minute): the reminder 15 minutes before each
-    /// party, requests lapsing at start time, and at start time the question whether to start
-    /// without whoever can't make it. Each is announced once; returns them (also raised).
+    /// party, requests lapsing at start time, and at start time, with nobody having started it, that
+    /// it can start (without whoever can't make it, where someone can't). Each is announced once;
+    /// returns them (also raised).
     /// </summary>
     public IReadOnlyList<PartyAnnouncement> DueParties()
     {
@@ -304,7 +382,16 @@ public partial class PartnerHub
                     && n.CantMake.Count(g.Members.Contains) < g.Members.Count)
                 {
                     n.AskedWithout = true;
+                    n.AskedStart = true;
                     said.Add(new PartyAnnouncement(g.Id, PartyRules.Without, TitleId: n.TitleId));
+                    changed = true;
+                }
+
+                if (now >= start && now < start + TimeSpan.FromMinutes(30) && n is null or { AskedStart: false, StartedBy: null, CantMake.Count: 0 })
+                {
+                    n ??= NewNight(g.Id, t.At, slot);
+                    n.AskedStart = true;
+                    said.Add(new PartyAnnouncement(g.Id, PartyRules.Begin, TitleId: n.TitleId));
                     changed = true;
                 }
             }
@@ -465,7 +552,7 @@ public partial class PartnerHub
     }
 
     /// <summary>A party before what it plays is read: its session's title (<paramref name="Slot"/>), and the title chosen or started with.</summary>
-    private sealed record PartySeen(PartyView View, Guid Slot, Guid? PlaysId, bool PlaysBroadcast, Guid? ChosenBy, Guid User);
+    private sealed record PartySeen(PartyView View, Guid Slot, Guid? PlaysId, bool PlaysBroadcast, Guid? PartId, Guid? ChosenBy, Guid User);
 
     /// <summary>The party as [user] sees it, without what plays (that reads the library: <see cref="WithPart"/>, outside the lock).</summary>
     private PartySeen? PartyStub(WatchGroup g, Guid user, DateTimeOffset now, List<PartyAnnouncement> said, Guid slot)
@@ -501,25 +588,29 @@ public partial class PartnerHub
             n?.SessionId,
             after,
             (int)ScheduleRules.Zone(s!).GetUtcOffset(now).TotalMinutes);
-        return new PartySeen(view, slot, n?.PlaysId, n?.PlaysBroadcast == true, n?.ChosenBy, user);
+        return new PartySeen(view, slot, n?.PlaysId, n?.PlaysBroadcast == true, n?.PartId, n?.ChosenBy, user);
     }
 
     /// <summary>
     /// What plays at the Live Group Session: the title a member chose for it or it started with;
     /// else, taking turns, the one after the last session's; else the title the group watched most
     /// lately. Only titles with a part left count (a title's own session has only that title). Of
-    /// it, the first part not everyone has watched (so nobody misses one), "S1:E4" or by name.
+    /// it, the part a member chose, else the first part not everyone has watched (so nobody misses
+    /// one), "S1:E4" or by name. What the group's schedule (<paramref name="held"/>) lets out only
+    /// after the session starts isn't played: with nothing else left, there's no part until a member chooses one.
     /// </summary>
-    private PartyView WithPart(PartySeen seen, WatchGroup g, IReadOnlyList<GroupWatch> record, IReadOnlyDictionary<GroupTitle, IReadOnlyList<Guid>> orders)
+    private PartyView WithPart(PartySeen seen, WatchGroup g, IReadOnlyList<GroupWatch> record, IReadOnlyDictionary<GroupTitle, IReadOnlyList<Guid>> orders, IReadOnlyList<TitleView> held)
     {
         var parts = g.Titles.Where(t => seen.Slot == Guid.Empty || t.Id == seen.Slot)
             .Select(t => (Title: t, Order: orders.TryGetValue(t, out var order) ? order : Array.Empty<Guid>(), Record: RecordOf(t, record)))
             .Where(x => x.Order.Count > 0)
             .Select(x => (
                 x.Title,
-                Part: PartOf(false, g.Members.Select(m => FromRecord(x.Order, x.Record, m)).ToList()),
+                Part: seen.PartId is { } chosen && x.Title.Id == seen.PlaysId && x.Title.Broadcast == seen.PlaysBroadcast && x.Order.Contains(chosen)
+                    ? chosen : PartOf(false, g.Members.Select(m => FromRecord(x.Order, x.Record, m)).ToList()),
+                x.Order, x.Record,
                 Latest: x.Record.Where(w => x.Order.Contains(w.ItemId)).Select(w => w.At ?? DateTimeOffset.MinValue).DefaultIfEmpty(DateTimeOffset.MinValue).Max()))
-            .Where(x => x.Part is not null).ToList();
+            .Where(x => x.Part is { } part && (seen.View.Started || IsOut(held.FirstOrDefault(t => t.RunId == RefOf(g, x.Title)), x.Order, part, seen.View.StartsAt))).ToList();
         if (parts.Count == 0)
         {
             return seen.View with { PartId = null, PartLabel = null };
@@ -530,14 +621,21 @@ public partial class PartnerHub
         var plays = decided >= 0 ? parts[decided]
             : turn is not null ? parts.First(x => x.Title == turn)
             : parts.OrderByDescending(x => x.Latest).First();
+        var watched = plays.Record.Where(w => w.ItemId == plays.Part).Select(w => w.Member).ToHashSet();
         return seen.View with
         {
+            Seen = watched.Contains(seen.User),
+            NotSeenBy = g.Members.Where(m => m != seen.User && !watched.Contains(m)).Select(m => _directory.NameOf(m)).OfType<string>().ToList(),
             PartId = plays.Part, PartLabel = Short(_watch.Label(plays.Part!.Value)), RunId = RefOf(g, plays.Title),
             PlaysTitle = seen.Slot == Guid.Empty && g.Titles.Count > 1 ? plays.Title.Name : null,
             ChosenBy = decided >= 0 && seen.ChosenBy is { } by ? _directory.NameOf(by) : null,
             ChosenByMe = decided >= 0 && seen.ChosenBy == seen.User,
         };
     }
+
+    /// <summary>Whether <paramref name="part"/> of a title held as <paramref name="held"/> says is out by <paramref name="by"/>.</summary>
+    private static bool IsOut(TitleView? held, IReadOnlyList<Guid> order, Guid part, DateTimeOffset by) =>
+        held?.LockedFromId is not { } locked || IndexIn(order, part) < IndexIn(order, locked) || (part == locked && held.OpensAt is { } opens && opens <= by);
 
     /// <summary>The group's titles as its sessions take them, from the one after the last session's (the schedule's order, else the group's).</summary>
     private static List<GroupTitle> Turns(WatchGroup g)

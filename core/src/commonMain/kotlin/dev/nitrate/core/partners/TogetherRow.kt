@@ -439,7 +439,6 @@ object TogetherRow {
         info?.liveOn(item.watchGroupId)?.let { return liveLine(it, item, stands) }
         val st = stands ?: return null
         val party = sessionOn(item, info)
-        val missed = party?.missed(nowMs)
         val which = which(item, info, standings)
         val release = release(item, info, standings)
         val partners = st.partners.takeIf { it != Words.NONE }
@@ -449,11 +448,16 @@ object TogetherRow {
                 bright = bright, tag = tag,
             )
         }
+        // Its time has come: what it plays is named where the card is of another part (the user is past it).
+        party?.takeIf { it.ready(nowMs) }?.let { p ->
+            val plays = p.partLabel?.takeIf { p.partId != item.id && it.isNotBlank() }?.let(Words::plain)
+            return scheduled(WatchParty.WATCH_LIVE, p.waitsFor, true, words("partners_watch_live_set", p.clock), plays, release?.out, partners, which)
+        }
         // The one to be there for comes first; a part that comes out before it is said under it.
         party?.liveAt(nowMs)?.let { return scheduled(WatchParty.WATCH_LIVE, it, true, release?.out, partners, which) }
-        release?.let { return scheduled(it.name, it.at, false, missed, partners, which).let { s -> if (it.waiting) s.copy(brief = it.at) else s } }
-        if (missed == null && which == null) return st
-        return st.copy(short = listOfNotNull(missed, st.short, which).joined(), partners = listOfNotNull(missed, partners, which).joined())
+        release?.let { return scheduled(it.name, it.at, false, partners, which).let { s -> if (it.waiting) s.copy(brief = it.at) else s } }
+        if (which == null) return st
+        return st.copy(short = listOf(st.short, which).joined(), partners = listOfNotNull(partners, which).joined())
     }
 
     /** A part a group's schedule lets out: what it's called ([name]), when to watch it ([at]) and, not out yet, "Episode out Thursday 7:00 PM" ([out]; [waiting], until [atMs] where that's known). */
@@ -540,6 +544,12 @@ object TogetherRow {
         val id = item.watchGroupId ?: return null
         val party = info?.group(id)?.party ?: return null
         return party.takeIf { p -> p.runId == null || p.runId == id || info.group(p.runId) == null }
+    }
+
+    /** The group of [item]'s card, its session's time having come with nobody having started it: pressing the card asks to; else null. */
+    fun readyOn(item: MediaItem, info: PartnersInfo?, nowMs: Long = kotlin.time.Clock.System.now().toEpochMilliseconds()): WatchGroup? {
+        val party = sessionOn(item, info)?.takeIf { it.ready(nowMs) } ?: return null
+        return info?.group(item.watchGroupId)?.takeIf { info.liveOn(it.id) == null }?.copy(party = party)
     }
 
     /** Whether [item] is a playlist's card, which says so: the playlist's name and, on its broadcast schedule, what's due or when the next is ("Marvel · Due tonight"). */

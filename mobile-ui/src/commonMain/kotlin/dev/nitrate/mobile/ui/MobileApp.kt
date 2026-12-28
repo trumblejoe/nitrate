@@ -254,10 +254,10 @@ class AppActions(
 
     /**
      * Where tapping an item goes. Seasons open their series with that season selected. [details]: from a
-     * Details button, which opens the page even while the card's group is watching (a tap asks to join them).
+     * Details button, which opens the page even while the card's group is watching, or about to (a tap asks to join them, or to start).
      */
     fun open(item: MediaItem, artKey: String? = null, details: Boolean = false) {
-        val pageAnyway = details && container.partners.value?.liveOn(item.watchGroupId) != null
+        val pageAnyway = details && container.partners.value.let { it?.liveOn(item.watchGroupId) != null || dev.nitrate.core.partners.TogetherRow.readyOn(item, it) != null }
         if (!pageAnyway && cards?.select(item) == true) return
         val series = item.seriesId
         // A Watching together card's details page remembers its group (plays from there count as from the card).

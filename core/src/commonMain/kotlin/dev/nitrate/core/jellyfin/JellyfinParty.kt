@@ -16,6 +16,7 @@ import kotlinx.serialization.Serializable
     val cantMake: List<String> = emptyList(), val iCantMake: Boolean = false, val skipped: Boolean = false, val started: Boolean = false,
     val startedBy: String? = null, val sessionId: String? = null, val nextAt: String? = null, val offsetMinutes: Int = 0, val runId: String? = null,
     val playsTitle: String? = null, val chosenBy: String? = null, val chosenByMe: Boolean = false,
+    val seen: Boolean = false, val notSeenBy: List<String> = emptyList(),
 ) {
     fun toModel(): dev.nitrate.core.partners.WatchParty {
         val at = partyMs(at)
@@ -23,9 +24,15 @@ import kotlinx.serialization.Serializable
             normalizeId(groupId), at, partyMs(startsAt), partId?.let(::normalizeId), partLabel,
             pushes.map { dev.nitrate.core.partners.PartyDelay(it.name, it.minutes, it.mine) }, canPushBack,
             request?.let { dev.nitrate.core.partners.PartyAsk(it.id, it.fromName, it.kind, it.minutes, it.yes, it.no, it.voted, it.mine) },
-            cantMake, iCantMake, skipped, started, startedBy, sessionId, nextAt?.let(::partyMs) ?: (at + 7 * dev.nitrate.core.partners.PartyTime.DAY_MS), offsetMinutes, runId, playsTitle, chosenBy, chosenByMe,
+            cantMake, iCantMake, skipped, started, startedBy, sessionId, nextAt?.let(::partyMs) ?: (at + 7 * dev.nitrate.core.partners.PartyTime.DAY_MS), offsetMinutes, runId, playsTitle, chosenBy, chosenByMe, seen, notSeenBy,
         )
     }
+}
+@Serializable internal data class PartyPartDto(val partId: String)
+@Serializable internal data class PartyOptionDto(
+    val runId: String, val titleId: String, val title: String = "", val partId: String, val partLabel: String? = null, val seen: Boolean = false, val plays: Boolean = false,
+) {
+    fun toModel() = dev.nitrate.core.partners.PartyOption(runId, normalizeId(titleId), title, normalizeId(partId), partLabel, seen, plays)
 }
 @Serializable internal data class PartyNewsDto(
     val kind: String, val groupId: String, val seriesName: String = "", val others: List<String> = emptyList(),

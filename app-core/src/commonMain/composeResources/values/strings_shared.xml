@@ -237,7 +237,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_watch_live_tonight">Tonight %1$s</string>
     <string name="partners_watch_live_tomorrow">Tomorrow %1$s</string>
     <string name="partners_watch_live_day">%1$s %2$s</string>
-    <string name="partners_watch_live_past">Live session was set for %1$s</string>
+    <string name="partners_watch_live_ready">Ready to start</string>
+    <string name="partners_watch_live_choose">Choose what to watch</string>
+    <string name="partners_watch_live_set">Set for %1$s</string>
     <string name="partners_new_episode">New episode</string>
     <string name="partners_new_release">New release</string>
     <string name="partners_new_later">Later</string>
@@ -271,6 +273,16 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_party_sentence">%1$s.</string>
     <string name="partners_party_you_postponed">You postponed it by %1$d min.</string>
     <string name="partners_party_they_postponed">%1$s postponed it by %2$d min.</string>
+    <string name="partners_party_ready_title">Your live session is ready to start</string>
+    <string name="partners_party_choose_title">Choose what to watch live</string>
+    <string name="partners_party_nothing_new">There is nothing new to watch for this session. Choose something the group has already watched, or another title.</string>
+    <string name="partners_party_seen_by_you">You have already watched this. Not yet watched by %1$s.</string>
+    <string name="partners_party_seen_by_all">Everyone in the group has already watched this.</string>
+    <string name="partners_party_start">Start live session</string>
+    <string name="partners_party_another">Watch something else</string>
+    <string name="partners_party_option_plays">Chosen now</string>
+    <string name="partners_party_option_seen">Watched by everyone</string>
+    <string name="partners_party_no_options">There is nothing else in this group to choose from yet.</string>
     <string name="partners_party_join">Join</string>
     <string name="partners_party_later">+%1$d min</string>
     <string name="partners_party_not_tonight">Not tonight</string>
@@ -4938,6 +4950,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_partner_request_waiting">Another request is waiting: answer that one first.</string>
     <string name="srv_partner_request_waiting_from">%1$s's request is waiting: answer that one first.</string>
     <string name="srv_partner_session_choice_gone">That title can no longer be chosen.</string>
+    <string name="srv_partner_session_nothing_new">There is nothing new to watch for this session. Choose something else to watch.</string>
+    <string name="srv_partner_session_part_not_out">That will not be available when the Live Group Session starts.</string>
     <string name="srv_partner_session_title_by_schedule">This group's schedule decides which title each Live Group Session plays.</string>
     <string name="srv_partner_session_title_finished">The group has watched all of that title.</string>
     <string name="srv_partner_someone_else_group_must_start">Someone else in the group must start what you asked for.</string>
