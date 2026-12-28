@@ -1037,6 +1037,17 @@
     <string name="writing_editor_tools_script">Script</string>
     <string name="writing_editor_tools_story">Story</string>
     <string name="writing_editor_tools_document">Document</string>
+    <string name="writing_access_title">Fade In Access</string>
+    <string name="writing_access_hint">The arrows move the pointer and scroll at the edges. OK selects; hold OK for more options. Back returns to your script.</string>
+    <string name="writing_access_window_hint">Back closes this window.</string>
+    <string name="writing_access_google">Google does not allow signing in within other apps. Press Back and sign in another way.</string>
+    <string name="writing_access_failed">Fade In Access could not be opened.</string>
+    <string name="writing_access_retry">Try again</string>
+    <string name="writing_access_no_picker">This TV has no file picker, so files cannot be uploaded from here.</string>
+    <string name="writing_access_file_title">Downloaded from Fade In Access</string>
+    <string name="writing_access_file_update">Update \"%1$s\"</string>
+    <string name="writing_access_file_new">Add as a new script</string>
+    <string name="writing_access_file_cancel">Cancel</string>
     <string name="writing_editor_to_script">Back to script</string>
     <string name="writing_editor_scene_line">%1$d · %2$s</string>
     <string name="player_panel_back">Back %1$d seconds</string>

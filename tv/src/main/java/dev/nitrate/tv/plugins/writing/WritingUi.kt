@@ -43,6 +43,7 @@ object WritingUi : PlayerPanel, ScreenPlugin {
             settings = settings,
             speech = context.container.speech,
             userId = context.container.server.userId,
+            accountKey = context.container.server.currentAccountKey.orEmpty(),
         )
     }
 

@@ -2945,6 +2945,34 @@ class TvScreenshotTest {
         compose.onNode(androidx.compose.ui.test.isFocused()).assertExists()
     }
 
+    /** Fade In Access beside the video: the remote's arrows are its pointer's, past the right edge is the picture, Back is the script. */
+    @Test fun writingAccess() = writingInPlayer("tv-writing-access") {
+        fun press(k: androidx.compose.ui.input.key.Key) { compose.onNode(androidx.compose.ui.test.isFocused()).performKeyInput { pressKey(k) }; settle(400) }
+        fun open() {
+            compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            settle(1_000)
+            compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Fade In Access")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            settle(1_500)
+        }
+        open()
+        check(shows("Back returns to your script")) { "the page is open" }
+        press(androidx.compose.ui.input.key.Key.DirectionRight)
+        compose.onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription("Pause")).assertDoesNotExist()
+        press(androidx.compose.ui.input.key.Key.Back)
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsFocused()
+        open()
+    }
+
+    @Test fun writingAccessPage() = shoot("tv-writing-access-page", settleMs = 1_500, act = {
+        compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(1_000)
+        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Fade In Access")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    }) { c -> dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c)) }
+
+    @Test fun writingAccessFile() = shoot("tv-writing-access-file") {
+        dev.nitrate.tv.plugins.writing.FromAccessTv("Night Shift", {}, {}, {})
+    }
+
     /** The next episode counting down over the small picture while writing: Play now and Hide fit on it. */
     @Test fun writingUpNext() = shoot("tv-writing-up-next") {
         Box(Modifier.padding(40.dp)) {
