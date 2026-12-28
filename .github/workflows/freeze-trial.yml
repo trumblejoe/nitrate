@@ -7,14 +7,29 @@ permissions:
   contents: read
   actions: read
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/android-release-setup
+        with:
+          channel: beta
+      - run: ./gradlew :devicecheck:assembleDebug --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trial
+          path: devicecheck/build/outputs/apk/debug/devicecheck-debug.apk
+          retention-days: 1
   trial:
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
       fail-fast: false
       max-parallel: 20
       matrix:
-        arm: [swangle, swangle-cores]
+        arm: [taps, taps-small]
         n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     env:
       LIVE_SECONDS: "600"
@@ -23,6 +38,9 @@ jobs:
       # v0.1.319-beta's own phone app and checks, the ones it froze with.
       - uses: actions/download-artifact@v4
         with: { name: device-tests, path: dist, run-id: '52325045001', github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v4
+        with: { name: trial, path: new }
+      - run: mv new/devicecheck-debug.apk dist/device-check-tests.apk
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg gdb
       - run: tools/live-server.sh "$RUNNER_TEMP/jellyfin"
       - run: |
@@ -36,7 +54,6 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          cores: ${{ matrix.arm == 'swangle-cores' && '4' || '2' }}
           emulator-options: -no-window -gpu swangle_indirect -no-boot-anim -camera-back none
           script: bash tools/freeze-trial.sh ${{ matrix.arm }}
       - uses: actions/upload-artifact@v4

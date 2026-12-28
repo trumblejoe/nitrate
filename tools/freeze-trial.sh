@@ -13,14 +13,17 @@ if [ "$1" = trace ]; then
 fi
 stop; mkdir "$dir/new"; cp -a "$dir/data" "$dir/config" "$dir/new/"
 echo "TRIAL machine: $(lscpu | sed -n 's/^Model name: *//p')"; adb shell getprop ro.boot.hardware.egl | sed 's/^/TRIAL egl /'; sleep 45
+[ "$1" = taps-small ] && { adb shell wm size 720x1600; adb shell wm density 280; }
+echo "TRIAL screen: $(adb shell wm size | tr '\n' ' ') $(adb shell wm density | tr '\n' ' ')"
 for n in 1 2 3; do
   stop; rm -rf "$dir/data" "$dir/config"; cp -a "$dir/new/data" "$dir/new/config" "$dir/"
   "${server[@]}" > "$dir/log/again.log" 2>&1 &
   for _ in $(seq 60); do curl -sf http://127.0.0.1:8096/Users/Public >/dev/null && break; sleep 2; done
   for p in $(adb shell pm list packages dev.nitrate | tr -d '\r' | sed 's/package://'); do adb uninstall "$p"; done
-  rm -rf phone-results
+  rm -rf phone-results; from=$SECONDS
   bash tools/device-tests/rehearse-phone.sh > "try-$n.txt" 2>&1; code=$?
   frozen=no; [ -f phone-results/frozen ] && frozen=yes
+  echo "TRIAL took $((SECONDS - from)) s"
   echo "TRIAL try $n: exit $code, froze $frozen, last $(grep -o 'check=.*' phone-results/output.txt | tail -1), decoder $(grep -oE 'c2\.(goldfish|android)\.(h264|avc)' phone-results/logcat.txt | sort | uniq -c | tr '\n' ' ')"
   if [ $frozen = yes ]; then
     echo "TRIAL emulator process: $(ps -eo pid,stat,pcpu,etimes,comm | grep qemu || echo gone)"
