@@ -14,7 +14,8 @@ public sealed record WatchOrderSettings(bool On = false, IReadOnlyList<string>? 
 /// <summary>The orders one person follows.</summary>
 /// <param name="Lists">Their names.</param>
 /// <param name="StartAtNext">Their playlists begin at their next unwatched title, for apps that keep no place of their own; otherwise they're whole.</param>
-public sealed record Following(IReadOnlyList<string> Lists, bool StartAtNext = false);
+/// <param name="Left">Their last playlist of each order that's gone, so one they follow again carries on where they were.</param>
+public sealed record Following(IReadOnlyList<string> Lists, bool StartAtNext = false, IReadOnlyDictionary<string, Guid>? Left = null);
 
 /// <summary>A playlist the plugin keeps.</summary>
 /// <param name="List">The list it's made from.</param>

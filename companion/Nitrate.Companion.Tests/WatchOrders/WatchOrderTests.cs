@@ -121,6 +121,36 @@ public sealed class WatchOrderTests : IDisposable
         Assert.Equal(4, _shelf.All.Count);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OneBroughtBackCarriesOnWhereItWasAndNobodyElsesIsTouched(bool deletedInJellyfin)
+    {
+        var keeper = On();
+        var mine = (await keeper.FollowAsync(Joe, Release, true, default))!.PlaylistId!.Value;
+        var sams = (await keeper.FollowAsync(Sam, Release, true, default))!.PlaylistId!.Value;
+        _records.Stopped(Joe, mine, Whole[0], 1, 1, true, 5);
+        _records.Stopped(Joe, mine, Whole[1], 600_000, 3_000_000, false, 6);
+        if (deletedInJellyfin)
+        {
+            _shelf.All.Remove(mine);
+            await keeper.RunAsync(default);
+        }
+        else
+        {
+            await keeper.FollowAsync(Joe, Release, false, default);
+        }
+
+        Assert.Equal(sams, Assert.Single(_shelf.All.Values).Id);
+        Assert.Equal([Release], _store.Of(Sam).Lists);
+
+        var again = (await keeper.FollowAsync(Joe, Release, true, default))!.PlaylistId!.Value;
+        Assert.NotEqual(mine, again);
+        var record = _records.Get(Joe, again)!;
+        Assert.Equal((Whole[0], Whole[1], 600_000), (Assert.Single(record.Watched), record.LastId!.Value, record.Resume[Whole[1]]));
+        Assert.Null(_records.Get(Sam, sams));
+    }
+
     [Fact]
     public async Task ALibraryThatIsAwayEmptiesNothing()
     {

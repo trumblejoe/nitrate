@@ -128,7 +128,7 @@ public class WatchOrderKeeper
             {
                 foreach (var playlist in _shelf.Playlists().Where(p => p.Owner == person && Same(p.List, order.Name)))
                 {
-                    _store.Forget(playlist.Id);
+                    Leave(playlist.Id, playlist.Owner, playlist.List);
                     _shelf.Delete(playlist.Id);
                 }
             }
@@ -335,12 +335,41 @@ public class WatchOrderKeeper
         var lost = gone.Count > MostDeleted && gone.Count * 2 > kept.Count;
         foreach (var (id, playlist) in gone)
         {
-            _store.Forget(id);
+            Leave(id, playlist.Owner, playlist.List);
             if (!lost && playlist.Owner != Guid.Empty)
             {
                 _store.Follow(playlist.Owner, f => f with { Lists = f.Lists.Where(l => !Same(l, playlist.List)).ToList() });
             }
         }
+    }
+
+    /// <summary>The playlist [id] is gone; its owner's record of it is remembered for when they follow [list] again.</summary>
+    private void Leave(Guid id, Guid owner, string list)
+    {
+        _store.Forget(id);
+        if (owner != Guid.Empty)
+        {
+            _store.Follow(owner, f => f with { Left = new Dictionary<string, Guid>((f.Left ?? new Dictionary<string, Guid>()).Where(l => !Same(l.Key, list))) { [list] = id } });
+        }
+    }
+
+    /// <summary>A new playlist of an order [person] followed before: their record of the last one becomes its own.</summary>
+    private void CarryOn(Guid person, OrderPlaylist playlist)
+    {
+        if (_store.Of(person).Left?.FirstOrDefault(l => Same(l.Key, playlist.List)) is not { Key: not null } left)
+        {
+            return;
+        }
+
+        foreach (var broadcast in new[] { false, true })
+        {
+            if (_records.Get(person, left.Value, broadcast) is { } record)
+            {
+                _records.Put(person, record with { PlaylistId = playlist.Id });
+            }
+        }
+
+        _store.Follow(person, f => f with { Left = f.Left!.Where(l => !Same(l.Key, playlist.List)).ToDictionary(l => l.Key, l => l.Value) });
     }
 
     private async Task KeepAsync(Guid person, IReadOnlyList<string> names, CancellationToken cancellationToken)
@@ -365,10 +394,15 @@ public class WatchOrderKeeper
                     continue;
                 }
 
-                playlist ??= await _shelf.MakeAsync(person, list.PlaylistName, cancellationToken).ConfigureAwait(false);
                 if (playlist is null)
                 {
-                    continue;
+                    playlist = await _shelf.MakeAsync(person, list.PlaylistName, cancellationToken).ConfigureAwait(false);
+                    if (playlist is null)
+                    {
+                        continue;
+                    }
+
+                    CarryOn(person, playlist);
                 }
 
                 var was = _store.Playlists().GetValueOrDefault(playlist.Id) ?? new KeptOrder(list.PlaylistName, person);
