@@ -399,7 +399,9 @@ internal data class GoesOnDto(val itemId: String)
 internal data class GroupPlayDto(val itemId: String, val groupIds: List<String>, val before: OwnStateDto)
 
 @Serializable
-internal data class OwnStateDto(val played: Boolean, val positionMs: Long, val playCount: Int, val lastPlayedMs: Long?)
+internal data class OwnStateDto(val played: Boolean, val positionMs: Long, val playCount: Int, val lastPlayedMs: Long? = null) {
+    fun toState() = dev.nitrate.core.model.UserState(played = played, positionMs = positionMs, playCount = playCount, lastPlayedMs = lastPlayedMs)
+}
 
 /** A playback that's a sitting of a playlist (POST /Nitrate/Playlists/Sitting). */
 @Serializable
@@ -637,6 +639,19 @@ internal data class SessionChatDto(val chatId: String? = null, val along: String
 @Serializable internal data class ListenerSummaryDto(val name: String = "", val saves: Int = 0, val medianMs: Double = 0.0, val maxMs: Double = 0.0)
 
 /** The Companion's watch-change timing (GET/POST /Nitrate/WatchTiming). */
+@Serializable internal data class WatchLogLineDto(val entry: WatchLogEntryDto, val title: String? = null, val groups: List<String?>? = null, val playlist: String? = null) {
+    fun toEntry() = dev.nitrate.core.diagnostics.WatchLogEntry(
+        entry.at, entry.kind, normalizeId(entry.itemId), title, entry.device, entry.app, groups.orEmpty(), playlist,
+        entry.positionMs, entry.completed, entry.reason, entry.before?.toState(), entry.after?.toState(), entry.flag,
+    )
+}
+
+@Serializable internal data class WatchLogEntryDto(
+    val at: Long, val kind: String, val itemId: String, val device: String? = null, val app: String? = null,
+    val positionMs: Long? = null, val completed: Boolean? = null, val reason: String? = null,
+    val before: OwnStateDto? = null, val after: OwnStateDto? = null, val flag: String? = null,
+)
+
 @Serializable internal data class WatchTimingDto(
     val supported: Boolean = false,
     val running: Boolean = false,

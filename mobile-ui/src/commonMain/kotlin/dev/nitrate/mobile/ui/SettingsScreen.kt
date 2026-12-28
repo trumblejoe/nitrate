@@ -257,6 +257,7 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         if (actions.container.canTimeWatched()) item { WatchTimingRow(actions) }
         item { Link(stringResource(Res.string.settings_screen_query_analyzer), stringResource(Res.string.settings_screen_query_analyzer_detail)) { actions.nav.navigate(QueryAnalyzerRoute) } }
         item { SendReportRow(c) }
+        if (companion?.features?.contains(dev.nitrate.core.diagnostics.WatchLog.FEATURE) == true) item { WatchLogRow(c) }
         item { LastCrashRow(actions) }
         if (account?.isAdmin == true) {
             item { Link(stringResource(Res.string.settings_screen_household_devices), null) { actions.nav.navigate(HouseholdDevicesRoute) } }

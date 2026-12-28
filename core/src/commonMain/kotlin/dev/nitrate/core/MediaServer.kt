@@ -1574,6 +1574,9 @@ interface MediaServer {
     /** Starts timing the admin's own Watched/Unwatched for [minutes] (Companion `watchtiming`). */
     suspend fun startWatchTiming(minutes: Int): dev.nitrate.core.diagnostics.WatchTimingReport = unsupported()
 
+    /** The user's own watched marks log (Companion `watchlog`) of the last [days] days, oldest first: the newest [limit] lines. */
+    suspend fun watchLog(days: Int, limit: Int): List<dev.nitrate.core.diagnostics.WatchLogEntry> = unsupported()
+
     /** The admin's last watch-change timing, as it stands (null: none). */
     suspend fun watchTimingReport(): dev.nitrate.core.diagnostics.WatchTimingReport? = null
 

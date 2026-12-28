@@ -53,6 +53,7 @@ import dev.nitrate.mobile.ui.res.problem_reports_ok
 import dev.nitrate.mobile.ui.res.problem_reports_open_report
 import dev.nitrate.mobile.ui.res.problem_reports_read_failed
 import dev.nitrate.mobile.ui.res.problem_reports_report_number
+import dev.nitrate.mobile.ui.res.problem_reports_save
 import dev.nitrate.mobile.ui.res.problem_reports_see_sent
 import dev.nitrate.mobile.ui.res.problem_reports_send
 import dev.nitrate.mobile.ui.res.problem_reports_send_note
@@ -68,6 +69,10 @@ import dev.nitrate.mobile.ui.res.problem_reports_show_report
 import dev.nitrate.mobile.ui.res.problem_reports_title
 import dev.nitrate.mobile.ui.res.problem_reports_try_again
 import dev.nitrate.mobile.ui.res.problem_reports_what_happened
+import dev.nitrate.mobile.ui.res.watch_log_detail
+import dev.nitrate.mobile.ui.res.watch_log_empty
+import dev.nitrate.mobile.ui.res.watch_log_failed
+import dev.nitrate.mobile.ui.res.watch_log_title
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -195,6 +200,57 @@ internal fun SendReportRow(container: AppContainer) {
     if (open) SendReportDialog(container, onDismiss = { open = false })
 }
 
+/**
+ * Settings → Tools: "Watched marks log" (Companion `watchlog`): the user's own, to find out why a title is
+ * marked watched or on Continue Watching. Read here, copied, or saved to a file to pass on.
+ */
+@Composable
+internal fun WatchLogRow(container: AppContainer) {
+    var open by remember { mutableStateOf(false) }
+    ListItem(
+        modifier = Modifier.clickable { open = true },
+        headlineContent = { Text(stringResource(Res.string.watch_log_title)) },
+        supportingContent = { Text(stringResource(Res.string.watch_log_detail)) },
+    )
+    if (open) WatchLogDialog(container) { open = false }
+}
+
+@Composable
+fun WatchLogDialog(container: AppContainer, onDismiss: () -> Unit) {
+    var log by remember { mutableStateOf<Result<String?>?>(null) }
+    val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
+    // Nothing in it: said in words, with nothing to copy.
+    LaunchedEffect(Unit) { log = runCatching { container.watchLogText().takeIf { '\n' in it } } }
+    val text = log?.getOrNull()
+    NitrateDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.watch_log_title)) },
+        text = {
+            when {
+                log == null -> Text(stringResource(Res.string.problem_reports_loading))
+                log?.isFailure == true -> Text(log?.exceptionOrNull()?.saidText() ?: stringResource(Res.string.watch_log_failed))
+                text == null -> Text(stringResource(Res.string.watch_log_empty))
+                else -> ReportLines(text, Modifier.heightIn(max = 480.dp))
+            }
+        },
+        confirmButton = {
+            if (text != null) Row {
+                TextButton(onClick = { platform.copy(text, "Nitrate watched marks log") }) { Text(stringResource(Res.string.problem_reports_copy)) }
+                SaveText("nitrate-watched-marks.txt", text)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
+    )
+}
+
+/** "Save to a file": [text] as [fileName], wherever the system's own save or share sheet puts it. */
+@Composable
+private fun SaveText(fileName: String, text: String) {
+    val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
+    val files = dev.nitrate.mobile.platform.rememberFilePickers(onOpened = {}, onResult = { platform.toast(it) })
+    TextButton(onClick = { files.save(fileName, "text/plain", text.encodeToByteArray()) }) { Text(stringResource(Res.string.problem_reports_save)) }
+}
+
 /** The words for a kept report in the admins' list: who, which device, when, crash or not. */
 @Composable
 internal fun reportLine(r: ProblemReportSummary): String =
@@ -245,7 +301,13 @@ fun ReportsScreen(container: AppContainer) {
             text = {
                 ReportLines(whole, Modifier.heightIn(max = 480.dp))
             },
-            confirmButton = { TextButton(onClick = { platform.copy(whole, "Nitrate report ${r.summary.number}") }) { Text(stringResource(Res.string.problem_reports_copy)) } },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = { platform.copy(whole, "Nitrate report ${r.summary.number}") }) { Text(stringResource(Res.string.problem_reports_copy)) }
+                    // A long report is more than some clipboards hold.
+                    SaveText("nitrate-report-${r.summary.number}.txt", whole)
+                }
+            },
             dismissButton = {
                 Row {
                     TextButton(onClick = {

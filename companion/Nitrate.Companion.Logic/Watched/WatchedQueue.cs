@@ -70,7 +70,7 @@ public class JellyfinWatchMarker : IWatchMarker
     public OwnState? State(Guid user, Guid itemId) =>
         _users.GetUserById(user) is { } person && _library.GetItemById<BaseItem>(itemId, person) is { } item and not Folder
             && _userData.GetUserData(person, item) is { } data
-            ? Read(data)
+            ? OwnState.Of(data)
             : null;
 
     /// <inheritdoc />
@@ -81,7 +81,7 @@ public class JellyfinWatchMarker : IWatchMarker
             return false;
         }
 
-        var now = Read(data);
+        var now = OwnState.Of(data);
         if (now == state)
         {
             return true;
@@ -93,12 +93,6 @@ public class JellyfinWatchMarker : IWatchMarker
         _userData.SaveUserData(person, item, data, reason, CancellationToken.None);
         return true;
     }
-
-    private static OwnState Read(UserItemData data) => new(
-        data.Played,
-        data.PlaybackPositionTicks / TimeSpan.TicksPerMillisecond,
-        data.PlayCount,
-        data.LastPlayedDate is { } d ? new DateTimeOffset(DateTime.SpecifyKind(d, DateTimeKind.Utc)).ToUnixTimeMilliseconds() : null);
 }
 
 /// <summary>A Watched/Unwatched press waiting to be saved.</summary>
@@ -456,7 +450,7 @@ public class WatchedQueue : IHostedService
         }
     }
 
-    private void Save(Guid user, Guid item, PendingMark mark)
+    private void Save(Guid user, Guid item, PendingMark mark) => Nitrate.Companion.WatchLog.WatchLogBook.Saving(mark.Restore is null ? "pressed in Nitrate" : "undone in Nitrate", () =>
     {
         if (mark.Restore is { } state)
         {
@@ -466,7 +460,7 @@ public class WatchedQueue : IHostedService
         {
             _marker.Mark(user, item, mark.Played);
         }
-    }
+    });
 
     private PendingMark? Current(Guid user, Guid item) =>
         _db.Record(Kind, user.ToString("N"), item.ToString("N")) is { } json ? Read<PendingMark>(json) : null;

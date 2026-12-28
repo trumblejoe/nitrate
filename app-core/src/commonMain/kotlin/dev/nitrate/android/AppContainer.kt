@@ -1176,10 +1176,16 @@ class AppContainer(
         // Taken here, on the caller's (main) thread, where the screens are measured.
         val screens = screenDrawing.lines()
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            // The server's part, given a few seconds: a report goes without it when the server doesn't answer.
+            val marks = if (!companionOffers(dev.nitrate.core.diagnostics.WatchLog.FEATURE)) null else kotlinx.coroutines.withTimeoutOrNull(REPORT_WATCH_LOG_MS) {
+                runCatching { watchLogText(dev.nitrate.core.diagnostics.WatchLog.REPORT_DAYS, dev.nitrate.core.diagnostics.WatchLog.REPORT_LINES) }
+                    .getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e; "Could not read: ${e.message}" } // English on purpose: the report
+            } ?: "The server did not answer in time" // English on purpose: the report
             val parts = buildList {
                 addAll(extra)
                 playing?.let { p -> runCatching { playbackReport(p, screens) }.getOrNull()?.let { add(dev.nitrate.core.diagnostics.ReportPart("This playback", it, keepEnd = false)) } }
                 lastCrash()?.let { add(dev.nitrate.core.diagnostics.ReportPart("Nitrate closed unexpectedly", it, keepEnd = false)) }
+                marks?.let { add(dev.nitrate.core.diagnostics.ReportPart("Watched marks", it)) }
                 addAll(runCatching { platform.reportParts() }.getOrElse { listOf(dev.nitrate.core.diagnostics.ReportPart("This device", "Could not read: ${it.message}")) })
                 runCatching { playbackReport(null, screens) }.getOrNull()?.let { add(dev.nitrate.core.diagnostics.ReportPart("Playback report", it, keepEnd = false)) }
                 runCatching { dev.nitrate.android.files.File("${platform.filesDir}/$LAST_PLAYBACK_FILE").takeIf { it.exists() }?.readText()?.substringAfter('\n') }
@@ -1199,6 +1205,10 @@ class AppContainer(
             )
         }
     }
+
+    /** The user's own watched marks log of the last [days] days as text, at most [lines] of it ([dev.nitrate.core.diagnostics.WatchLog]). */
+    suspend fun watchLogText(days: Int = dev.nitrate.core.diagnostics.WatchLog.DAYS, lines: Int = dev.nitrate.core.diagnostics.WatchLog.LINES): String =
+        dev.nitrate.core.diagnostics.WatchLog.render(server.watchLog(days, lines), platform.utcOffsetMs(), days)
 
     /** [report] as it would be sent, for "See what's sent". */
     fun problemReportText(report: dev.nitrate.core.diagnostics.ProblemReport): String =
@@ -2872,6 +2882,9 @@ class AppContainer(
 
 /** How long a library scan's changes are let settle before pages reload (`AppContainer.serverChanges`). */
 private const val LIBRARY_SETTLE_MS = 1_700L
+
+/** The longest a report waits for the server's watched marks log. */
+private const val REPORT_WATCH_LOG_MS = 5_000L
 
 /** The last playback's log on the device (`AppContainer.keepPlaybackLog`). */
 private const val LAST_PLAYBACK_FILE = "last-playback.txt"

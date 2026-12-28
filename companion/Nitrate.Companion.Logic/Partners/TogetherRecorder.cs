@@ -27,11 +27,13 @@ public class TogetherRecorder : IHostedService
     private readonly IUserManager _users;
     private readonly PartnerHub _partners;
     private readonly WatchSessions _watchSessions;
+    private readonly Nitrate.Companion.WatchLog.WatchLogBook? _log;
     private readonly ConcurrentDictionary<string, (Guid Item, string Group, HashSet<Guid> Present, DateTimeOffset At)> _seen = new();
 
     /// <summary>Initializes a new instance of the <see cref="TogetherRecorder"/> class.</summary>
-    public TogetherRecorder(ISessionManager sessions, ISyncPlayManager syncPlay, IUserManager users, PartnerHub partners, WatchSessions watchSessions)
+    public TogetherRecorder(ISessionManager sessions, ISyncPlayManager syncPlay, IUserManager users, PartnerHub partners, WatchSessions watchSessions, Nitrate.Companion.WatchLog.WatchLogBook? log = null)
     {
+        _log = log;
         _watchSessions = watchSessions;
         _sessions = sessions;
         _syncPlay = syncPlay;
@@ -105,6 +107,7 @@ public class TogetherRecorder : IHostedService
             if (e.Session is { } own && _watchSessions.SessionOn(own.UserId, e.Item.Id) is { } watching)
             {
                 _partners.RecordLive(e.Item.Id, new[] { own.UserId }, watching.Id.ToString(), watching.Run);
+                _log?.Note(own.UserId, Nitrate.Companion.WatchLog.WatchLogBook.GroupMarked, e.Item.Id, n => n with { GroupIds = new[] { watching.Run.Group }, Reason = "live session" });
                 return;
             }
 

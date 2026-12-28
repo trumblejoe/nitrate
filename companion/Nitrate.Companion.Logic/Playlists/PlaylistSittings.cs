@@ -38,11 +38,13 @@ public class PlaylistSittings : IHostedService
     private readonly TimeProvider _time;
     private readonly Nitrate.Companion.Channels.ChannelHistory? _channels;
     private readonly GoingOn _goingOn;
+    private readonly Nitrate.Companion.WatchLog.WatchLogBook? _log;
     private readonly ConcurrentDictionary<(Guid User, Guid Item), PlaylistSittingState> _sittings = new();
 
     /// <summary>Initializes a new instance of the <see cref="PlaylistSittings"/> class.</summary>
-    public PlaylistSittings(ISessionManager sessions, ILibraryManager library, IUserManager users, IUserDataManager userData, PlaylistRecordBook book, TimeProvider time, Nitrate.Companion.Channels.ChannelHistory? channels = null)
+    public PlaylistSittings(ISessionManager sessions, ILibraryManager library, IUserManager users, IUserDataManager userData, PlaylistRecordBook book, TimeProvider time, Nitrate.Companion.Channels.ChannelHistory? channels = null, Nitrate.Companion.WatchLog.WatchLogBook? log = null)
     {
+        _log = log;
         _channels = channels;
         _sessions = sessions;
         _library = library;
@@ -78,6 +80,7 @@ public class PlaylistSittings : IHostedService
             (user, itemId),
             _ => new PlaylistSittingState(user, itemId, playlistId, before, _time.GetUtcNow(), broadcast),
             (_, old) => old with { PlaylistId = playlistId, Broadcast = broadcast, Channel = false, At = _time.GetUtcNow() });
+        _log?.Note(user, Nitrate.Companion.WatchLog.WatchLogBook.Said, itemId, e => e with { PlaylistId = playlistId, Before = before });
     }
 
     /// <summary>[user]'s playback of [itemId] is on a channel, their own state before it being [before] (kept from the first time it's said).</summary>
@@ -88,6 +91,7 @@ public class PlaylistSittings : IHostedService
             (user, itemId),
             _ => new PlaylistSittingState(user, itemId, Guid.Empty, before, _time.GetUtcNow(), Channel: true),
             (_, old) => old with { PlaylistId = Guid.Empty, Broadcast = false, Channel = true, At = _time.GetUtcNow() });
+        _log?.Note(user, Nitrate.Companion.WatchLog.WatchLogBook.Said, itemId, e => e with { Reason = "channel", Before = before });
     }
 
     /// <summary>[user]'s next stop of [itemId] is only a restart (another track, a conversion): the playback goes on after it.</summary>
@@ -99,6 +103,9 @@ public class PlaylistSittings : IHostedService
     /// <summary>The playlist [user]'s playback of [itemId] is a sitting of, if it is.</summary>
     public Guid? For(Guid user, Guid itemId) =>
         _sittings.TryGetValue((user, itemId), out var s) && !s.Channel && _time.GetUtcNow() - s.At < Keep ? s.PlaylistId : null;
+
+    /// <summary>Whether [user]'s playback of [itemId] is on a channel.</summary>
+    public bool OnChannelNow(Guid user, Guid itemId) => _sittings.TryGetValue((user, itemId), out var s) && s.Channel && _time.GetUtcNow() - s.At < Keep;
 
     /// <summary>Everything kept, for the next logic.</summary>
     public IReadOnlyList<PlaylistSittingState> ExportState() => _sittings.Values.ToList();
@@ -140,7 +147,7 @@ public class PlaylistSittings : IHostedService
         if (_users.GetUserById(user) is { } person && item is not null && _userData.GetUserData(person, item) is { } data)
         {
             GroupPlays.Apply(data, sitting.Before);
-            _userData.SaveUserData(person, item, data, MediaBrowser.Model.Entities.UserDataSaveReason.UpdateUserData, CancellationToken.None);
+            Nitrate.Companion.WatchLog.WatchLogBook.Saving(Nitrate.Companion.WatchLog.WatchLogBook.PutBack, () => _userData.SaveUserData(person, item, data, MediaBrowser.Model.Entities.UserDataSaveReason.UpdateUserData, CancellationToken.None));
         }
 
         return true;

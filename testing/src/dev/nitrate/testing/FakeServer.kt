@@ -369,6 +369,10 @@ class FakeServer : MediaServer {
     var mixReports: Map<String, dev.nitrate.core.playback.MixReport> = emptyMap()
 
     override suspend fun mixReport(itemId: String): dev.nitrate.core.playback.MixReport? = mixReports[itemId]
+    /** The watched marks log (feature `watchlog`), oldest first. */
+    var watchLogLines: List<dev.nitrate.core.diagnostics.WatchLogEntry> = emptyList()
+    override suspend fun watchLog(days: Int, limit: Int) = watchLogLines.takeLast(limit)
+
     override suspend fun watchTimingReport() = watchTiming
     override suspend fun startWatchTiming(minutes: Int) =
         dev.nitrate.core.diagnostics.WatchTimingReport(true, true, 1, emptyList(), emptyList(), emptyList()).also { watchTiming = it }

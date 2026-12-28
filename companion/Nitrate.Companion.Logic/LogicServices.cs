@@ -65,6 +65,9 @@ public static class LogicServices
             sp.GetRequiredService<TimeProvider>()));
         // Before the group plays and playlist sittings below, which forget whom a playback was for as it stops.
         serviceCollection.AddHostedService<Nitrate.Companion.Diary.DiaryRecorder>();
+        // What changed each person's watched marks, for finding out why afterwards; also before the group plays.
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.WatchLog.WatchLogBook(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(), sp.GetRequiredService<TimeProvider>()));
+        serviceCollection.AddHostedService<Nitrate.Companion.WatchLog.WatchLogRecorder>();
         // A group watch kept out of the person's own history (their state put back when it stops).
         serviceCollection.AddSingleton<GroupPlays>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<GroupPlays>());

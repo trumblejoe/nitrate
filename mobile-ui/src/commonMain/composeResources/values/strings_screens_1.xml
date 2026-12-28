@@ -493,6 +493,11 @@
     <string name="problem_reports_send">Send</string>
     <string name="problem_reports_try_again">Try again</string>
     <string name="problem_reports_copy">Copy</string>
+    <string name="problem_reports_save">Save to a file</string>
+    <string name="watch_log_title">Watched marks log</string>
+    <string name="watch_log_detail">What changed your watched marks and resume points, and when</string>
+    <string name="watch_log_empty">Nothing yet. Playing a title or marking it watched adds to it.</string>
+    <string name="watch_log_failed">The log could not be read.</string>
     <string name="problem_reports_send_row_detail">Logs and this device's details, for your server's admin</string>
     <string name="problem_reports_crashed">closed on its own</string>
     <string name="problem_reports_from_settings">sent from Settings</string>

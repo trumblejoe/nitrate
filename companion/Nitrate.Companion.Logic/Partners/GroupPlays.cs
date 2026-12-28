@@ -12,6 +12,13 @@ namespace Nitrate.Companion.Partners;
 /// <param name="LastPlayedMs">When they last played it, epoch ms.</param>
 public record OwnState(bool Played, long PositionMs, int PlayCount, long? LastPlayedMs)
 {
+    /// <summary>What Jellyfin keeps in [data].</summary>
+    public static OwnState Of(MediaBrowser.Controller.Entities.UserItemData data) => new(
+        data.Played,
+        data.PlaybackPositionTicks / TimeSpan.TicksPerMillisecond,
+        data.PlayCount,
+        data.LastPlayedDate is { } d ? new DateTimeOffset(DateTime.SpecifyKind(d, DateTimeKind.Utc)).ToUnixTimeMilliseconds() : null);
+
     /// <summary>As Jellyfin's own Watched ([played]) or Unwatched leaves it at [nowMs].</summary>
     public OwnState Marked(bool played, long nowMs) =>
         played ? new OwnState(true, 0, Math.Max(PlayCount, 1), LastPlayedMs ?? nowMs) : new OwnState(false, 0, 0, null);
@@ -45,11 +52,13 @@ public class GroupPlays : IHostedService
     private readonly IUserDataManager _userData;
     private readonly TimeProvider _time;
     private readonly GoingOn _goingOn;
+    private readonly Nitrate.Companion.WatchLog.WatchLogBook? _log;
     private readonly ConcurrentDictionary<(Guid User, Guid Item), GroupPlayState> _plays = new();
 
     /// <summary>Initializes a new instance of the <see cref="GroupPlays"/> class.</summary>
-    public GroupPlays(ISessionManager sessions, ILibraryManager library, IUserManager users, IUserDataManager userData, TimeProvider time)
+    public GroupPlays(ISessionManager sessions, ILibraryManager library, IUserManager users, IUserDataManager userData, TimeProvider time, Nitrate.Companion.WatchLog.WatchLogBook? log = null)
     {
+        _log = log;
         _sessions = sessions;
         _library = library;
         _users = users;
@@ -83,13 +92,22 @@ public class GroupPlays : IHostedService
             (user, itemId),
             _ => new GroupPlayState(user, itemId, groupIds, before, _time.GetUtcNow()),
             (_, old) => old with { GroupIds = groupIds, At = _time.GetUtcNow() });
+        _log?.Note(user, Nitrate.Companion.WatchLog.WatchLogBook.Said, itemId, e => e with { GroupIds = groupIds, Before = before });
     }
 
     /// <summary>[user]'s next stop of [itemId] is only a restart (another track, a conversion): the playback goes on after it.</summary>
-    public void GoesOn(Guid user, Guid itemId) => _goingOn.Say(user, itemId);
+    public void GoesOn(Guid user, Guid itemId)
+    {
+        _goingOn.Say(user, itemId);
+        _log?.Note(user, Nitrate.Companion.WatchLog.WatchLogBook.GoesOn, itemId);
+    }
 
     /// <summary>[user]'s playback of [itemId] is theirs after all ("Change" to just them): nothing is put back.</summary>
-    public void NotForGroups(Guid user, Guid itemId) => _plays.TryRemove((user, itemId), out _);
+    public void NotForGroups(Guid user, Guid itemId)
+    {
+        _plays.TryRemove((user, itemId), out _);
+        _log?.Note(user, Nitrate.Companion.WatchLog.WatchLogBook.Said, itemId);
+    }
 
     /// <summary>The groups [user]'s playback of [itemId] is watched for, if it is.</summary>
     public IReadOnlyList<Guid>? For(Guid user, Guid itemId) =>
@@ -125,7 +143,7 @@ public class GroupPlays : IHostedService
         }
 
         Apply(data, play.Before);
-        _userData.SaveUserData(person, item, data, MediaBrowser.Model.Entities.UserDataSaveReason.UpdateUserData, CancellationToken.None);
+        Nitrate.Companion.WatchLog.WatchLogBook.Saving(Nitrate.Companion.WatchLog.WatchLogBook.PutBack, () => _userData.SaveUserData(person, item, data, MediaBrowser.Model.Entities.UserDataSaveReason.UpdateUserData, CancellationToken.None));
         return true;
     }
 

@@ -3330,6 +3330,9 @@ class JellyfinClient(
     override suspend fun startWatchTiming(minutes: Int): dev.nitrate.core.diagnostics.WatchTimingReport =
         post<Unit>("Nitrate", "WatchTiming", "Start", query = mapOf("minutes" to minutes)).decode<WatchTimingDto>().toReport()
 
+    override suspend fun watchLog(days: Int, limit: Int): List<dev.nitrate.core.diagnostics.WatchLogEntry> =
+        get("Nitrate", "WatchLog", query = mapOf("days" to days, "limit" to limit)).decode<List<WatchLogLineDto>>().map { it.toEntry() }
+
     override suspend fun watchTimingReport(): dev.nitrate.core.diagnostics.WatchTimingReport? = try {
         if (!companionHas(dev.nitrate.core.diagnostics.WatchTiming.FEATURE)) null
         else get("Nitrate", "WatchTiming").decode<WatchTimingDto>().toReport()

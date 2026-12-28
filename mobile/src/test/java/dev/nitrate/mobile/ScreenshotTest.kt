@@ -3522,6 +3522,25 @@ class ScreenshotTest {
 
     @Test fun speedCheck() = shoot("phone-speed-check") { a -> dev.nitrate.mobile.ui.SpeedCheckDialog(a) {} }
 
+    /** The watched marks log: read, copied or saved, and taken along by a problem report. */
+    @Test fun watchLog() {
+        lateinit var container: dev.nitrate.android.AppContainer
+        shoot("phone-watch-log", setup = { c ->
+            container = c
+            val server = c.server as dev.nitrate.testing.FakeServer
+            server.companionFeatures += dev.nitrate.core.diagnostics.WatchLog.FEATURE
+            c.refreshCompanionForTests()
+            server.watchLogLines = listOf(
+                dev.nitrate.core.diagnostics.WatchLogEntry(1_798_405_200_000, "said", "i", "The Night Reel S1:E4", groups = listOf("Movie Night"), before = dev.nitrate.core.model.UserState(played = false, positionMs = 0)),
+                dev.nitrate.core.diagnostics.WatchLogEntry(1_798_408_800_000, "stopped", "i", "The Night Reel S1:E4", "Living Room", "Nitrate", positionMs = 3_000_000, completed = true, flag = "aftergroup"),
+            )
+        }) { a -> dev.nitrate.mobile.ui.WatchLogDialog(a.container) {} }
+        compose.onNodeWithText("Copy").assertExists()
+        compose.onNodeWithText("Save to a file").assertExists()
+        val report = kotlinx.coroutines.runBlocking { container.problemReport(note = "", crash = false) }
+        check("for Movie Night" in container.problemReportText(report)) { "the report takes the log along" }
+    }
+
     /** "Why is Watched slow?": the plugin that holds every save up, named. */
     @Test fun watchTiming() {
         shoot("phone-watch-timing", setup = { c ->

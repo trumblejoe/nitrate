@@ -94,11 +94,13 @@ public class PartnersController : ControllerBase
     private readonly GroupPlays _groupPlays;
     private readonly Nitrate.Companion.Watched.WatchedQueue _watched;
     private readonly Nitrate.Companion.Playlists.PlaylistSittings _sittings;
+    private readonly Nitrate.Companion.WatchLog.WatchLogBook _log;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new instance of the <see cref="PartnersController"/> class.</summary>
-    public PartnersController(PartnerHub partners, IUserManager users, GroupPlays groupPlays, Nitrate.Companion.Watched.WatchedQueue watched, Nitrate.Companion.Playlists.PlaylistSittings sittings, TimeProvider time)
+    public PartnersController(PartnerHub partners, IUserManager users, GroupPlays groupPlays, Nitrate.Companion.Watched.WatchedQueue watched, Nitrate.Companion.Playlists.PlaylistSittings sittings, Nitrate.Companion.WatchLog.WatchLogBook log, TimeProvider time)
     {
+        _log = log;
         _sittings = sittings;
         _watched = watched;
         _time = time;
@@ -195,7 +197,11 @@ public class PartnersController : ControllerBase
 
     /// <summary>The caller's resume point in a group (a part stopped part-way while watching it for the group).</summary>
     [HttpPut("Partners/Groups/{id}/Resume")]
-    public ActionResult GroupResume([FromRoute] GroupRef id, [FromBody] GroupResumePut body) => Done(me => _partners.SetResume(me, id, body.ItemId, body.PositionMs));
+    public ActionResult GroupResume([FromRoute] GroupRef id, [FromBody] GroupResumePut body) => Done(me =>
+    {
+        _partners.SetResume(me, id, body.ItemId, body.PositionMs);
+        _log.Note(me, Nitrate.Companion.WatchLog.WatchLogBook.GroupResume, body.ItemId, e => e with { GroupIds = new[] { id.Group }, PositionMs = body.PositionMs });
+    });
 
     /// <summary>Passes a break in one of the group's playlists for everyone in the group, or brings it back.</summary>
     [HttpPut("Partners/Groups/{id}/Break")]
@@ -204,12 +210,12 @@ public class PartnersController : ControllerBase
     /// <summary>Marks parts watched or not for the caller in one group's own record only.</summary>
     [HttpPost("Partners/Groups/{id}/Mark")]
     public ActionResult<GroupMarkOut> Mark([FromRoute] GroupRef id, [FromBody] GroupMarkPost body) =>
-        Run(me => new GroupMarkOut(_partners.Mark(me, new[] { id }, body.ItemIds ?? Array.Empty<Guid>(), body.Watched)));
+        Run(me => Marked(me, new[] { id }, body));
 
     /// <summary>Marks parts watched or not for the caller in several of their groups at once ("All groups where it's next").</summary>
     [HttpPost("Partners/Mark")]
     public ActionResult<GroupMarkOut> MarkMany([FromBody] GroupMarkPost body) =>
-        Run(me => new GroupMarkOut(_partners.Mark(me, body.GroupIds ?? Array.Empty<GroupRef>(), body.ItemIds ?? Array.Empty<Guid>(), body.Watched)));
+        Run(me => Marked(me, body.GroupIds ?? Array.Empty<GroupRef>(), body));
 
     /// <summary>Says which live session was started for the group ("Watch now together"): what it plays counts for the group.</summary>
     [HttpPut("Partners/Groups/{id}/Session")]
@@ -311,6 +317,18 @@ public class PartnersController : ControllerBase
     {
         var claim = User.Claims.FirstOrDefault(c => c.Type == UserIdClaim)?.Value;
         return Guid.TryParse(claim, out var id) && _users.GetUserById(id) is not null ? id : null;
+    }
+
+    private GroupMarkOut Marked(Guid me, IReadOnlyList<GroupRef> groups, GroupMarkPost body)
+    {
+        var items = body.ItemIds ?? Array.Empty<Guid>();
+        var done = _partners.Mark(me, groups, items, body.Watched);
+        foreach (var item in items)
+        {
+            _log.Note(me, body.Watched ? Nitrate.Companion.WatchLog.WatchLogBook.GroupMarked : Nitrate.Companion.WatchLog.WatchLogBook.GroupUnmarked, item, e => e with { GroupIds = groups.Select(g => g.Group).Distinct().ToList(), Reason = "sent by the app" });
+        }
+
+        return new GroupMarkOut(done);
     }
 
     private ActionResult<T> Run<T>(Func<Guid, T> action)

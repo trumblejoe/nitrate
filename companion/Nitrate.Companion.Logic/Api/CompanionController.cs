@@ -191,6 +191,8 @@ public class CompanionController : ControllerBase
         features.Add("playlistrecords");
         // Timing Watched/Unwatched and each watch-state listener for an admin (/Nitrate/WatchTiming).
         features.Add("watchtiming");
+        // What changed the caller's own watched marks, and when (GET /Nitrate/WatchLog).
+        features.Add("watchlog");
         // Watched/Unwatched answered at once and saved to Jellyfin a moment later (POST /Nitrate/Watched).
         features.Add("watchedqueue");
         // Change counters for the apps' kept rows (GET /Nitrate/Changes).
