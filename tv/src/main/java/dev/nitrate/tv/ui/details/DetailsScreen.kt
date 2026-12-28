@@ -17,6 +17,7 @@ import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
 import dev.nitrate.android.viewmodel.DetailsState
 import dev.nitrate.android.viewmodel.DetailsViewModel
+import dev.nitrate.android.viewmodel.inRewatch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -140,12 +141,17 @@ fun DetailsScreen(
     val similarOn = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.similar
     // What the page's parts need is asked for only when they show (Display → Details pages).
     val shownParts = androidx.compose.runtime.rememberUpdatedState(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)
+    val rewatch = dev.nitrate.tv.ui.partners.LocalViewing.current?.rewatch
+    val shownRewatch = androidx.compose.runtime.rememberUpdatedState(rewatch)
     val vm = viewModel(key = "details-$itemId") {
-        DetailsViewModel(repository, itemId, seasonId, dataCache, wantsSimilar = { similarOn }, wants = { shownParts.value.shows(it) }, spoilersHidden = { shownParts.value.hideSpoilers })
+        DetailsViewModel(repository, itemId, seasonId, dataCache, wantsSimilar = { similarOn }, wants = { shownParts.value.shows(it) }, spoilersHidden = { shownParts.value.hideSpoilers },
+            opensOn = { episodes -> shownRewatch.value?.let { dev.nitrate.core.playlists.Rewatches.next(it, episodes) } })
     }
     // A part turned on (or spoilers hidden) after the page opened: what it needs is asked for then.
     LaunchedEffect(shownParts.value.detailsOff, shownParts.value.hideSpoilers) { vm.partsChanged() }
-    val state by vm.state.collectAsStateWithLifecycle()
+    val own by vm.state.collectAsStateWithLifecycle()
+    // Watched as the show's rewatch: its marks, resume points and next episode in place of the user's own.
+    val state = remember(own, rewatch) { rewatch?.let(own::inRewatch) ?: own }
     val prefs = LocalDisplayPrefs.current
 
     // Saved with the screen, so coming back (from the player) counts as coming back.
@@ -173,6 +179,20 @@ fun DetailsScreen(
         repeat(30) {
             if (runCatching { playFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
             androidx.compose.runtime.withFrameNanos { }
+        }
+    }
+    // A rewatch started, or stopped: the button pressed is gone, and Play says what comes next.
+    val playlists = dev.nitrate.tv.ui.partners.LocalViewing.current?.container?.playlists
+    if (playlists != null) {
+        val underWay = playlists.rewatchIn(playlists.recordsNow.collectAsStateWithLifecycle().value, if (item.kind == ItemKind.SERIES) item.id else item.seriesId) != null
+        var was by remember { mutableStateOf(underWay) }
+        LaunchedEffect(underWay) {
+            if (was == underWay) return@LaunchedEffect
+            was = underWay
+            repeat(30) {
+                if (runCatching { playFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+                androidx.compose.runtime.withFrameNanos { }
+            }
         }
     }
     // A collection has a page of its own, shaped like a playlist's.

@@ -14,6 +14,9 @@ interface PlaylistRecordStore {
 
     suspend fun all(): List<PlaylistRecord>
 
+    /** Lets go of a rewatch's record ([dev.nitrate.core.playlists.Rewatches]). */
+    suspend fun remove(run: String)
+
     /** Kept only while the app runs. */
     class InMemory : PlaylistRecordStore {
         private val records = HashMap<String, PlaylistRecord>()
@@ -23,5 +26,6 @@ interface PlaylistRecordStore {
             return record
         }
         override suspend fun all() = records.values.toList()
+        override suspend fun remove(run: String) { records.remove(run) }
     }
 }

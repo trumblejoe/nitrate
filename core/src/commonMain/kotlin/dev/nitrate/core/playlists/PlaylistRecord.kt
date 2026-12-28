@@ -12,12 +12,12 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class PlaylistRecord(
-    /** The playlist, or its broadcast schedule ([PlaylistRuns]): one person can watch both ways at once. */
+    /** The playlist, its broadcast schedule, or a show watched again ([PlaylistRuns]): one person can watch each way at once. */
     val playlistId: String,
     val watched: Set<String> = emptySet(),
     /** Where each started entry left off (ms); an entry watched to the end has none. */
     val resume: Map<String, Long> = emptyMap(),
-    /** The entry last played from the playlist, and when: where it carries on from. */
+    /** The entry last played from the playlist (a rewatch: also moved by marking, [Rewatches.mark]), and when: where it carries on from. */
     val lastId: String? = null,
     val lastAtMs: Long = 0,
     /** The year its broadcast schedule starts in for the user ([BroadcastSchedule]); null: not followed any more, and always at their own pace. */
@@ -46,6 +46,7 @@ object PlaylistRecords {
         e.copy(
             user = e.user.copy(
                 played = e.id in record.watched,
+                seen = e.user.seen || e.user.played,
                 positionMs = record.resume[e.id] ?: 0,
                 playedPercentage = null,
                 lastPlayedMs = if (e.id == record.lastId) record.lastAtMs else null,

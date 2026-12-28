@@ -50,9 +50,11 @@ public class WatchAskTests
         public string? Label(Guid itemId) => itemId == Ep1 ? "S1 E1" : itemId == Ep2 ? "S1 E2" : null;
     }
 
+    private readonly Storage _storage = new();
+
     private (PartnerHub Partners, WatchAsks Asks, Guid Group) Setup(bool three = false)
     {
-        var hub = new PartnerHub(new Storage(), new People(), new Watch(), _time);
+        var hub = new PartnerHub(_storage, new People(), new Watch(), _time);
         hub.Request(Joe, Sam, null, Show, "Bear");
         var g = hub.Accept(Sam, hub.Incoming(Sam).Single().Id);
         if (three)
@@ -64,6 +66,35 @@ public class WatchAskTests
         var asks = new WatchAsks(hub, _time);
         asks.Announced += _told.Add;
         return (hub, asks, g.Id);
+    }
+
+    /// <summary>A group's play sent to a device that isn't Nitrate: the group's record moves on here, as it stops.</summary>
+    [Fact]
+    public void APlayOnAnotherAppMovesTheGroupsRecordOn()
+    {
+        var (hub, _, gid) = Setup();
+        var plays = new GroupPlays(null!, null!, null!, null!, _time, null, hub);
+        var before = new OwnState(false, 0, 0, null);
+        WatchGroup Kept() => _storage.Load().Groups.Single(g => g.Id == gid);
+
+        // An app of the group's plays it: that app does the counting.
+        plays.Playing(Joe, Ep1, new[] { gid }, before);
+        Assert.False(plays.Count(Joe, Ep1, 3_000_000, 3_000_000, true));
+        // Left part-way, then finished; Joe alone, then with Sam in the room.
+        plays.Playing(Joe, Ep1, new[] { gid }, before, new GroupRef(gid));
+        Assert.False(plays.Count(Joe, Ep1, 10_000, 3_000_000, false));
+        Assert.True(plays.Count(Joe, Ep1, 600_000, 3_000_000, false));
+        Assert.Equal(600_000, Kept().Resume.Single(r => r.Member == Joe).PositionMs);
+        Assert.True(plays.Count(Joe, Ep1, 2_800_000, 3_000_000, false));
+        Assert.Equal(new[] { Joe }, Kept().Watched.Where(w => w.ItemId == Ep1).Select(w => w.Member));
+        plays.Playing(Joe, Ep2, new[] { gid }, before, new GroupRef(gid), new[] { Sam });
+        Assert.True(plays.Count(Joe, Ep2, 0, null, true));
+        Assert.Equal(new[] { Joe, Sam }.OrderBy(m => m), Kept().Watched.Where(w => w.ItemId == Ep2).Select(w => w.Member).OrderBy(m => m));
+        // Something that isn't the group's: nothing, and no fault.
+        var other = Guid.NewGuid();
+        plays.Playing(Joe, other, new[] { gid }, before, new GroupRef(gid));
+        Assert.False(plays.Count(Joe, other, 0, null, true));
+        Assert.NotNull(System.Text.Json.JsonSerializer.Deserialize<List<GroupPlayState>>(System.Text.Json.JsonSerializer.Serialize(plays.ExportState()))!.Single(p => p.ItemId == Ep2).Record);
     }
 
     private void Wait(double seconds) => _time.Advance(TimeSpan.FromSeconds(seconds));

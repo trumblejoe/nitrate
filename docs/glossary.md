@@ -26,6 +26,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 |---|---|---|---|
 | **Watched** | The user's own mark that they have seen a title, and the group's mark for the group (with the people mark) | Seen, Played, Finished | `played` (Jellyfin) |
 | **Broadcast schedule** | A playlist (or, in a group, a show) followed with each title on its original weekday and time of year, from a year chosen; runs beside **Your own pace**, each with its own progress | Broadcast pace, Real time, Air-date mode | `BroadcastSchedule`, `startYear`, `broadcasts` |
+| **Rewatch** | A show watched again with its own progress, beside the user's own Watched marks; on its page **Individual (rewatch)**, with Start a rewatch, Rewatch from here, Start the rewatch again and Stop rewatch | Replay, Second watch, Watch-through | `Rewatches`, `PlaylistRuns.rewatch` |
 | **Unwatched** | Not yet watched | Unplayed, Not seen | |
 | **Favourite** / **Favourites** | The user's own favourites (Jellyfin's row: "Favourites") | Favorite, Liked | `favorites` |
 | **Resume** | The main button for something under way | Continue, Carry on | |

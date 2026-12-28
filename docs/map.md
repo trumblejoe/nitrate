@@ -53,6 +53,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Reset a playlist's watched status** | The playlist's page → More → Reset watched status | The same |
 | **Recommended, breaks in a playlist** | Set in Jellyfin: the Watch Order Playlists plugin's settings. A break's details: OK on its line, or on "Break: 6 days left" | The same; a tap on either |
 | **Go between a playlist's own pace and its broadcast schedule** | The playlist's page → its viewing pill, which also has your groups; each has a card on Home | The same |
+| **Watch a show again without losing its Watched marks** | A finished show's page → Start a rewatch, beside its viewing pill; any time from the page's More; Rewatch from here in an episode's or season's More. The pill goes between it and your own marks; Stop rewatch beside it | The same |
 | **Follow a playlist's broadcast schedule** | The playlist's page → Schedule, beside its viewing pill (only where it has one to follow); the coming weeks' "Change the schedule" | The same |
 | **Which title the next live session plays** (a group with several) | The group page of that title → Play this in the live session; the group page → Schedule → Titles for titles in turn or a session each | The same |
 | **A group's schedule** (its pace, sessions, which titles follow their broadcast schedule; voted on) | The group page → Schedule (from a title's page shown in the group: Group page, beside the pill); starting a group | The same |

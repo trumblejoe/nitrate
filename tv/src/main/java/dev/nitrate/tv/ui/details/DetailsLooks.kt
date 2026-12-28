@@ -267,8 +267,9 @@ internal fun LookHeader(
         below = { parts.Below() },
         tuck = if (season != null) SteadySeasonTuck else 0.dp,
     )
+    val (rewatches, onRewatch) = dev.nitrate.tv.ui.partners.rewatchChoices(item, season, state)
     if (moreOpen) MorePanel(item, repository, target, canCollect, onManage, onBrowse, checkPlayback, applyPlaybackFix, onPlayFrom, onPlay = { onPlay(it, false) },
-        onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) }, places = placesOf(item, season, state, onOpen), onTrailer = trailerOf(item, state, onPlay), anchor = moreAt.value) { moreOpen = false }
+        onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) }, places = placesOf(item, season, state, onOpen), onTrailer = trailerOf(item, state, onPlay), rewatches = rewatches, onRewatch = onRewatch, anchor = moreAt.value) { moreOpen = false }
     }
 }
 
@@ -546,7 +547,7 @@ private class LookParts(
         val resumeMs = target?.user?.positionMs ?: 0L
         val frame = style.resume == ResumeStyle.FRAME && target != null
         // Group or Individual, for a title in one of the user's groups.
-        dev.nitrate.tv.ui.partners.ViewingPill(item)
+        dev.nitrate.tv.ui.partners.ViewingPill(item, finished = dev.nitrate.core.playlists.Rewatches.finished(item, state.allEpisodes))
         val play = { target?.let { onPlay(it, false) }; Unit }
         if (side) {
             // As wide as the panel, each a row of its own: Play, the marks side by side, then what Play starts with.
@@ -584,10 +585,12 @@ private class LookParts(
         if (resumeMs > 0 && target != null) RoundAction(Icons.Filled.Refresh, stringResource(R.string.details_header_from_start), modifier = cell) { onPlay(target, true) }
         // Individual: the check; Group: the people mark (never both).
         // Watched and Favourite by their marks alone (their names spoken): the page's words come first.
+        // In a rewatch the check is the rewatch's; a season's page marks that season.
+        val marked = season ?: item
         if (marks == null) RoundAction(
             Icons.Filled.Check,
-            if (item.user.played) stringResource(R.string.details_header_watched) else stringResource(R.string.details_header_mark_watched),
-            active = item.user.played, modifier = cell, onClick = vm::togglePlayed,
+            if (marked.user.played) stringResource(R.string.details_header_watched) else stringResource(R.string.details_header_mark_watched),
+            active = marked.user.played, modifier = cell, onClick = dev.nitrate.tv.ui.partners.watchedCheck(vm, item, season),
         )
         dev.nitrate.tv.ui.partners.groupMarkFor(item)?.let { g ->
             // Its mark alone, as Watched's: the pill above says whose, and it's read out in full.

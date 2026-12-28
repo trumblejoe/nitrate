@@ -31,7 +31,7 @@ object Spoilers {
 
     /** Whether the user has seen [item] anywhere: on their own, in a playlist, or with any of their groups. */
     fun seen(item: MediaItem, info: PartnersInfo?): Boolean =
-        item.user.played || seenInPlaylists(item.id) || info?.groups.orEmpty().any { g -> g.ownRecord?.contains(item.id) == true }
+        item.user.played || item.user.seen || seenInPlaylists(item.id) || info?.groups.orEmpty().any { g -> g.ownRecord?.contains(item.id) == true }
 
     /** Whether [item] is part of a title the user watches with a Together group. */
     fun togetherTitle(item: MediaItem, info: PartnersInfo?): Boolean =

@@ -187,10 +187,14 @@ public class CompanionController : ControllerBase
         features.Add("home");
         // Group watches kept out of the person's own history (POST /Nitrate/Partners/GroupPlay; diary entries carry GroupIds).
         features.Add("groupplay");
+        // The same for a playback on a device that isn't Nitrate, the group's record moved on as it stops (`Record`, `Present`).
+        features.Add("groupplayrecord");
         // Playlists' own records kept per person (GET/PUT /Nitrate/Playlists/Records), and playlist sittings
         // kept out of the person's own state, the record moved on as they stop (POST /Nitrate/Playlists/Sitting;
         // diary entries carry PlaylistId).
         features.Add("playlistrecords");
+        // A show watched again beside the person's own marks: a record of its own (`rewatch` on the same calls, DELETE stops it).
+        features.Add("rewatches");
         // Timing Watched/Unwatched and each watch-state listener for an admin (/Nitrate/WatchTiming).
         features.Add("watchtiming");
         // What changed the caller's own watched marks, and when (GET /Nitrate/WatchLog).

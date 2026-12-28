@@ -70,16 +70,20 @@ suspend fun castPlayFor(container: dev.nitrate.android.AppContainer, item: Media
     )
 }
 
-/** Connects to [device] when needed, then has Jellyfin's receiver play [play]. False when that didn't work. */
-suspend fun castTo(container: dev.nitrate.android.AppContainer, cast: CastControl, device: CastDevice?, play: CastPlay): Boolean {
+/** Connects to [device] when needed, then has Jellyfin's receiver play [play] ([nowId]: chosen on the remote while that plays there). False when that didn't work. */
+suspend fun castTo(container: dev.nitrate.android.AppContainer, cast: CastControl, device: CastDevice?, play: CastPlay, nowId: String? = null): Boolean {
     if (device != null && cast.state.value.connected?.id != device.id) {
         cast.connect(device.id)
         withTimeoutOrNull(25_000) { cast.state.first { it.connected != null } } ?: return false
     }
     if (cast.state.value.connected == null) return false
-    val message = container.server.castPlay(play) ?: return false
-    cast.send(message)
-    return true
+    suspend fun send(what: CastPlay): Boolean {
+        cast.send(container.server.castPlay(what) ?: return false)
+        return true
+    }
+    val item = play.items.getOrNull(play.startIndex)?.takeIf { it.kind != ItemKind.AUDIO } ?: return send(play)
+    // From a playlist, a rewatch or a group (or chosen on the remote beside one of its titles): it counts for that.
+    return container.playThere.elsewhere(dev.nitrate.android.remote.PlayThere.CAST, item, play.startMs, nowId) { at -> send(play.copy(startMs = at)) }
 }
 
 /** The Chromecasts found, for "Play on…": tap one to cast there. Looks for them while showing. */

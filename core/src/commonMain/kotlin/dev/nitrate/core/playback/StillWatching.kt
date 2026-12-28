@@ -12,8 +12,8 @@ class StillWatching(private val now: () -> Long) {
     /** Where the user last did something: the title, how far in, and when. */
     data class Spot(val itemId: String, val positionMs: Long, val atMs: Long, val wasPlayed: Boolean)
 
-    /** What to undo: [back] is where to resume, [unwatch] the episodes that played on by themselves. */
-    data class Rewind(val back: Spot, val unwatch: List<String>)
+    /** What to undo: [back] is where to resume, [unwatch] the episodes that played on by themselves and weren't the user's own already; [rolled]: all that did. */
+    data class Rewind(val back: Spot, val unwatch: List<String>, val rolled: List<String> = unwatch)
 
     private var spot: Spot? = null
     private val rolled = mutableListOf<Pair<String, Boolean>>()
@@ -52,7 +52,7 @@ class StillWatching(private val now: () -> Long) {
     fun rewind(): Rewind? {
         val s = spot ?: return null
         if (rolled.isEmpty()) return null
-        return Rewind(s.copy(positionMs = (s.positionMs - BACK_MS).coerceAtLeast(0)), rolled.filterNot { it.second }.map { it.first })
+        return Rewind(s.copy(positionMs = (s.positionMs - BACK_MS).coerceAtLeast(0)), rolled.filterNot { it.second }.map { it.first }, rolled.map { it.first })
     }
 
     /** After answering (or rewinding): start counting again. */

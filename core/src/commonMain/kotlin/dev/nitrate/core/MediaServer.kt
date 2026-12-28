@@ -1594,13 +1594,29 @@ interface MediaServer {
     suspend fun groupPlay(itemId: String, groupIds: List<String>, before: dev.nitrate.core.model.UserState) {}
 
     /**
+     * [groupPlay] for a playback on a device that isn't Nitrate (Jellyfin's own apps, a Chromecast), just sent there
+     * from here for group [groupId]: the Companion also moves the group's record on as it stops (watched, for
+     * [present] too, or its resume point), as no app of the group's is there to. False without one that can.
+     */
+    suspend fun groupPlayElsewhere(itemId: String, groupId: String, present: List<String>, before: dev.nitrate.core.model.UserState): Boolean = false
+
+    /**
      * [itemId] is about to play as a sitting of [playlistId]: it counts for the playlist's own record, not
      * the user's, so their own state from before ([before]) is put back when its playback stops. With the
      * Companion (feature `playlistrecords`) the server does that and moves the playlist's record on, even
      * if the app is closed meanwhile (the stop is then told with [dev.nitrate.core.model.PlayStop.recordedByServer]);
      * without it, this app puts back their watched mark and resume point after its own stop report.
+     *
+     * An episode the user hasn't watched yet, played in a rewatch (`PlaylistRuns.isRewatch`), counts for both:
+     * the record moves on and nothing is put back.
      */
     suspend fun keepOwnState(itemId: String, playlistId: String, before: dev.nitrate.core.model.UserState) {}
+
+    /**
+     * [keepOwnState] for a playback on a device that isn't Nitrate (Jellyfin's own apps, a Chromecast), just sent
+     * there from here: only the Companion can count it for [playlistId], as it stops. False without one that can.
+     */
+    suspend fun sittingElsewhere(itemId: String, playlistId: String, before: dev.nitrate.core.model.UserState): Boolean = false
 
     /** Starts timing the admin's own Watched/Unwatched for [minutes] (Companion `watchtiming`). */
     suspend fun startWatchTiming(minutes: Int): dev.nitrate.core.diagnostics.WatchTimingReport = unsupported()
@@ -1619,6 +1635,12 @@ interface MediaServer {
 
     /** Every one of the user's playlist records the server keeps (only when [keepsPlaylistRecords]). */
     suspend fun playlistRecords(): List<dev.nitrate.core.playlists.PlaylistRecord> = unsupported()
+
+    /** Whether the server keeps rewatches' records too (the Companion, feature [dev.nitrate.core.playlists.Rewatches.FEATURE]). */
+    suspend fun keepsRewatches(): Boolean = false
+
+    /** Lets go of the user's rewatch [run]'s record (`PlaylistRuns.rewatch`; only when [keepsRewatches]). */
+    suspend fun removeRewatch(run: String) { unsupported() }
 
     /** The user's record of [playlistId] the server keeps; null: none yet (only when [keepsPlaylistRecords]). */
     suspend fun playlistRecord(playlistId: String): dev.nitrate.core.playlists.PlaylistRecord? = unsupported()

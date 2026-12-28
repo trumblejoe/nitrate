@@ -14,7 +14,8 @@ namespace Nitrate.Companion.Playlists;
 /// <param name="At">When it was said.</param>
 /// <param name="Broadcast">Watched on the playlist's broadcast schedule, rather than at their own pace.</param>
 /// <param name="Channel">Watched on a channel, not from a playlist: it goes in their channel history (<see cref="Nitrate.Companion.Channels.ChannelHistory"/>).</param>
-public record PlaylistSittingState(Guid UserId, Guid ItemId, Guid PlaylistId, OwnState Before, DateTimeOffset At, bool Broadcast = false, bool Channel = false);
+/// <param name="Rewatch">Watched in a rewatch: <paramref name="PlaylistId"/> is the show.</param>
+public record PlaylistSittingState(Guid UserId, Guid ItemId, Guid PlaylistId, OwnState Before, DateTimeOffset At, bool Broadcast = false, bool Channel = false, bool Rewatch = false);
 
 /// <summary>
 /// Keeps a playlist sitting out of the person's own watch state and in the playlist's own record (and,
@@ -71,15 +72,15 @@ public class PlaylistSittings : IHostedService
 
     /// <summary>
     /// [user]'s playback of [itemId] is a sitting of [playlistId] (on its broadcast schedule with [broadcast]), their own state before it being
-    /// [before]. Said again for the same playback, the state from the first time is kept.
+    /// [before]; with [rewatch], [playlistId] is a show watched again. Said again for the same playback, the state from the first time is kept.
     /// </summary>
-    public void Playing(Guid user, Guid itemId, Guid playlistId, OwnState before, bool broadcast = false)
+    public void Playing(Guid user, Guid itemId, Guid playlistId, OwnState before, bool broadcast = false, bool rewatch = false)
     {
         Prune();
         _sittings.AddOrUpdate(
             (user, itemId),
-            _ => new PlaylistSittingState(user, itemId, playlistId, before, _time.GetUtcNow(), broadcast),
-            (_, old) => old with { PlaylistId = playlistId, Broadcast = broadcast, Channel = false, At = _time.GetUtcNow() });
+            _ => new PlaylistSittingState(user, itemId, playlistId, before, _time.GetUtcNow(), broadcast, Rewatch: rewatch),
+            (_, old) => old with { PlaylistId = playlistId, Broadcast = broadcast, Channel = false, Rewatch = rewatch, At = _time.GetUtcNow() });
         _log?.Note(user, Nitrate.Companion.WatchLog.WatchLogBook.Said, itemId, e => e with { PlaylistId = playlistId, Before = before });
     }
 
@@ -90,7 +91,7 @@ public class PlaylistSittings : IHostedService
         _sittings.AddOrUpdate(
             (user, itemId),
             _ => new PlaylistSittingState(user, itemId, Guid.Empty, before, _time.GetUtcNow(), Channel: true),
-            (_, old) => old with { PlaylistId = Guid.Empty, Broadcast = false, Channel = true, At = _time.GetUtcNow() });
+            (_, old) => old with { PlaylistId = Guid.Empty, Broadcast = false, Channel = true, Rewatch = false, At = _time.GetUtcNow() });
         _log?.Note(user, Nitrate.Companion.WatchLog.WatchLogBook.Said, itemId, e => e with { Reason = "channel", Before = before });
     }
 
@@ -103,6 +104,15 @@ public class PlaylistSittings : IHostedService
     /// <summary>The playlist [user]'s playback of [itemId] is a sitting of, if it is.</summary>
     public Guid? For(Guid user, Guid itemId) =>
         _sittings.TryGetValue((user, itemId), out var s) && !s.Channel && _time.GetUtcNow() - s.At < Keep ? s.PlaylistId : null;
+
+    /// <summary>Whether [user]'s playback of [itemId] is part of a rewatch: a viewing of their own, unlike a playlist's (their diary says it so).</summary>
+    public bool InRewatch(Guid user, Guid itemId) => _sittings.TryGetValue((user, itemId), out var s) && s.Rewatch && _time.GetUtcNow() - s.At < Keep;
+
+    /// <summary>
+    /// Whether what [sitting] played also counts as the person's own: an episode reached in a rewatch that they
+    /// hadn't watched before (a new one). Nothing is put back then; the rewatch moves on all the same.
+    /// </summary>
+    public static bool CountsAsOwn(PlaylistSittingState sitting) => sitting.Rewatch && !sitting.Before.Played;
 
     /// <summary>Whether [user]'s playback of [itemId] is on a channel.</summary>
     public bool OnChannelNow(Guid user, Guid itemId) => _sittings.TryGetValue((user, itemId), out var s) && s.Channel && _time.GetUtcNow() - s.At < Keep;
@@ -137,11 +147,16 @@ public class PlaylistSittings : IHostedService
         // The record first: an app waiting for the own state to come back then reads it moved on.
         if (!sitting.Channel)
         {
-            _book.Stopped(user, sitting.PlaylistId, itemId, positionMs, runtime, ended, _time.GetUtcNow().ToUnixTimeMilliseconds(), sitting.Broadcast);
+            _book.Stopped(user, sitting.PlaylistId, itemId, positionMs, runtime, ended, _time.GetUtcNow().ToUnixTimeMilliseconds(), sitting.Broadcast, sitting.Rewatch);
         }
         else if (ended || (runtime is > 0 && positionMs >= runtime.Value * PlaylistRules.WatchedShare))
         {
             _channels?.Add(user, itemId);
+        }
+
+        if (CountsAsOwn(sitting))
+        {
+            return true;
         }
 
         if (_users.GetUserById(user) is { } person && item is not null && _userData.GetUserData(person, item) is { } data)

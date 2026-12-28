@@ -219,9 +219,10 @@ internal fun Header(
                 else -> stringResource(R.string.details_header_play)
             }
             var moreOpen by remember { mutableStateOf(false) }
+            val (rewatches, onRewatch) = dev.nitrate.tv.ui.partners.rewatchChoices(item, season, state)
             var hint by remember { mutableStateOf<String?>(null) }
             // Group or Individual: the page's pill, for a title in one of the user's groups (one OK to switch).
-            dev.nitrate.tv.ui.partners.ViewingPill(item)
+            dev.nitrate.tv.ui.partners.ViewingPill(item, finished = dev.nitrate.core.playlists.Rewatches.finished(item, state.allEpisodes))
             val marks = dev.nitrate.tv.ui.partners.LocalGroupMarks.current
             // One short row: play, start over, then watched, favourite and everything else under More.
             // At its own width, past the header's text column when it needs to be: never squeezed, so More
@@ -237,10 +238,12 @@ internal fun Header(
                 ) { Text(playLabel) }
                 if (resumeMs > 0 && playTarget != null) RoundAction(Icons.Filled.Refresh, stringResource(R.string.details_header_from_start), active = false, onHint = { hint = it }, onClick = { onPlay(playTarget, true) })
                 // Individual: the check (the user's own Watched); Group: the people mark (the group's), never both.
+                // In a rewatch the check is the rewatch's; a season's page marks that season.
+                val marked = season ?: item
                 if (marks == null) RoundAction(
                     Icons.Filled.Check,
-                    if (item.user.played) stringResource(R.string.details_header_watched) else stringResource(R.string.details_header_mark_watched),
-                    active = item.user.played, onHint = { hint = it }, onClick = vm::togglePlayed,
+                    if (marked.user.played) stringResource(R.string.details_header_watched) else stringResource(R.string.details_header_mark_watched),
+                    active = marked.user.played, onHint = { hint = it }, onClick = dev.nitrate.tv.ui.partners.watchedCheck(vm, item, season),
                 )
                 dev.nitrate.tv.ui.partners.groupMarkFor(item)?.let { g ->
                     RoundAction(
@@ -267,7 +270,7 @@ internal fun Header(
             StartsWithLine(item, playTarget, trackSetup, pickTrack, chat, removeMadeTrack)
             if (item.isPlayable && !factsPanel) TechnicalLines(item)
             if (moreOpen) MorePanel(item, repository, playTarget, canCollect, onManage, onBrowse, checkPlayback, applyPlaybackFix, onPlayFrom, onPlay = { onPlay(it, false) }, onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) },
-                places = placesOf(item, season, state, onOpen), onTrailer = trailerOf(item, state, onPlay)) { moreOpen = false }
+                places = placesOf(item, season, state, onOpen), onTrailer = trailerOf(item, state, onPlay), rewatches = rewatches, onRewatch = onRewatch) { moreOpen = false }
         }
         val partners = dev.nitrate.tv.ui.partners.LocalPartnerProgress.current
         val notStarted = stringResource(R.string.details_header_not_started)

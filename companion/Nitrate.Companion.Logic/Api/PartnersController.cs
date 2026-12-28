@@ -75,7 +75,9 @@ public record PartyPartPut(Guid PartId);
 /// <param name="ItemId">The part playing.</param>
 /// <param name="GroupIds">The groups it's watched for (the caller must be in each); empty: it's the caller's own after all.</param>
 /// <param name="Before">The caller's own state for it before the playback.</param>
-public record GroupPlayPost(Guid ItemId, IReadOnlyList<GroupRef>? GroupIds, OwnState? Before);
+/// <param name="Record">It plays on a device that isn't Nitrate: the (one) group's record moves on here as it stops.</param>
+/// <param name="Present">With <paramref name="Record"/>, the members watching in the same room.</param>
+public record GroupPlayPost(Guid ItemId, IReadOnlyList<GroupRef>? GroupIds, OwnState? Before, bool Record = false, IReadOnlyList<Guid>? Present = null);
 
 /// <summary>A playback being restarted.</summary>
 /// <param name="ItemId">The part playing.</param>
@@ -192,7 +194,7 @@ public class PartnersController : ControllerBase
 
         // A Watched/Unwatched still waiting is saved first, and is what's put back afterwards.
         var before = _watched.SaveNow(me, body.ItemId) is { } pressed ? pressed.Over(body.Before, _time.GetUtcNow().ToUnixTimeMilliseconds()) : body.Before;
-        _groupPlays.Playing(me, body.ItemId, groups, before);
+        _groupPlays.Playing(me, body.ItemId, groups, before, body.Record ? body.GroupIds![0] : null, body.Record ? body.Present : null);
     });
 
     /// <summary>The caller's resume point in a group (a part stopped part-way while watching it for the group).</summary>

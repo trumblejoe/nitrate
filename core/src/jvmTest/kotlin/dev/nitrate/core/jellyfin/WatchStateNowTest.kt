@@ -263,6 +263,67 @@ class WatchStateNowTest {
         assertEquals(playlist, kept.playlistId)
     }
 
+    /** An episode new to the user, played in a rewatch: theirs as well, so nothing is put back, by the Companion or by this app. */
+    @Test fun aNewEpisodeInARewatchCountsForBoth() = runBlocking {
+        val fresh = dev.nitrate.core.model.UserState(played = false, positionMs = 0)
+        val run = dev.nitrate.core.playlists.PlaylistRuns.rewatch(playlist)
+        fun putBack() = synchronized(paths) { paths.count { it.startsWith("POST /UserItems/") } }
+        // Without the Companion's rewatches: the app moves the rewatch on.
+        val c = client()
+        val told = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(8_000) { c.playStops.first() } }
+        c.keepOwnState(id, run, fresh)
+        c.reportStopped(plan, 1_500_000)
+        c.stopsSettled()
+        assertEquals(false, told.await().recordedByServer)
+        assertEquals(0, putBack())
+        // Watched before: put back, as after any sitting.
+        c.keepOwnState(id, run, fresh.copy(played = true))
+        c.reportStopped(plan, 1_500_000)
+        c.stopsSettled()
+        assertEquals(1, putBack())
+        // With them: the server moves it on, and the stop waits for no state coming back.
+        companion = true
+        features = "\"playlistrecords\",\"rewatches\""
+        val s = client()
+        assertTrue(s.keepsRewatches())
+        val byServer = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(8_000) { s.playStops.first() } }
+        s.keepOwnState(id, run, fresh)
+        val sent = synchronized(bodies) { bodies["/Nitrate/Playlists/Sitting"] }.orEmpty()
+        assertTrue(sent, sent.contains("\"Rewatch\":true") && sent.contains(playlist.replace("-", "")))
+        s.reportStopped(plan, 1_500_000)
+        assertEquals(true, byServer.await().recordedByServer)
+        assertEquals(1, putBack())
+        s.removeRewatch(run)
+        assertTrue("DELETE /Nitrate/Playlists/Records/${playlist.replace("-", "")}" in synchronized(paths) { paths.toList() })
+    }
+
+    /** Sent to Jellyfin's own app or a Chromecast: the Companion alone is told, and nothing is kept for a playback here. */
+    @Test fun aSittingOnAnotherDeviceIsSaidToTheCompanionOnly() = runBlocking {
+        val run = dev.nitrate.core.playlists.PlaylistRuns.rewatch(playlist)
+        val own = dev.nitrate.core.model.UserState(played = true, positionMs = 0, playCount = 2)
+        assertEquals(false, client().sittingElsewhere(id, run, own))
+        companion = true
+        features = "\"playlistrecords\",\"rewatches\""
+        val c = client()
+        assertTrue(c.sittingElsewhere(id, run, own))
+        val sent = synchronized(bodies) { bodies["/Nitrate/Playlists/Sitting"] }.orEmpty()
+        assertTrue(sent, sent.contains("\"Rewatch\":true") && sent.contains("\"Played\":true"))
+        c.reportStopped(plan, 60_000)
+        c.stopsSettled()
+        assertEquals(0, synchronized(paths) { paths.count { it.startsWith("POST /UserItems/") } })
+    }
+
+    /** A group's play sent to such a device: the Companion is asked to move the group's record on too. */
+    @Test fun aGroupPlayOnAnotherDeviceIsRecordedByTheCompanion() = runBlocking {
+        val own = dev.nitrate.core.model.UserState(played = true, positionMs = 0)
+        assertEquals(false, client().groupPlayElsewhere(id, playlist, emptyList(), own))
+        companion = true
+        features = "\"groupplay\",\"groupplayrecord\""
+        assertTrue(client().groupPlayElsewhere(id, playlist, listOf(id), own))
+        val sent = synchronized(bodies) { bodies["/Nitrate/Partners/GroupPlay"] }.orEmpty()
+        assertTrue(sent, sent.contains("\"Record\":true") && sent.contains("\"Present\":[\"${id.replace("-", "")}\"]"))
+    }
+
     /** A track change restarts the stream: said to the Companion before that stop, and the playback is still the group's until its end. */
     @Test fun aRestartedGroupPlayIsStillTheGroups() = runBlocking {
         companion = true

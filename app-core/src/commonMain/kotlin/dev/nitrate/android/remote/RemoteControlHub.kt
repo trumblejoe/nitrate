@@ -43,6 +43,8 @@ class RemoteControlHub(
     private val syncPlay: SyncPlayController? = null,
     /** The server added items to libraries (e.g. look for new episodes). */
     private val onItemsAdded: () -> Unit = {},
+    /** Another device asks to play something here, with what it said it's a sitting of: the request the app acts on. */
+    private val onPlay: (ServerEvent.Play, dev.nitrate.core.remote.RemoteSitting?) -> ServerEvent.Play = { play, _ -> play },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
@@ -97,12 +99,20 @@ class RemoteControlHub(
                     }
                     else -> Unit
                 }
-                _events.emit(e)
+                _events.emit(if (e is ServerEvent.Play) onPlay(e, sitting.also { sitting = null }?.takeIf { it.itemId == e.itemIds.firstOrNull() }) else e)
             }
         }
     }
 
     private var connectedBefore = false
+
+    /** What the next Play is a sitting of, as the device sending it said just before. */
+    private var sitting: dev.nitrate.core.remote.RemoteSitting? = null
+
+    /** Tells the device whose session is [sessionId] what the title sent to it next is a sitting of. */
+    suspend fun tellSitting(sessionId: String, sitting: dev.nitrate.core.remote.RemoteSitting) =
+        server.sendMessage(sessionId, dev.nitrate.core.remote.RemoteSitting.HEADER, dev.nitrate.core.remote.RemoteSitting.encode(sitting))
+
     private val _reconnected = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     /** The live connection is back after a break: news sent meanwhile is lost, so what waits for the user is looked at again. */
@@ -169,6 +179,7 @@ class RemoteControlHub(
             RemotePrompt.PROMPT -> RemotePrompt.decode(text)?.let { p -> _prompts.value = _prompts.value + (p.deviceId to (p to dev.nitrate.android.nowMs())) }
             RemotePrompt.PROMPT_GONE -> _prompts.value = _prompts.value.filterValues { it.first.id != text }
             RemotePrompt.ANSWER -> RemotePrompt.readAnswer(text)?.let { _answers.tryEmit(it) }
+            dev.nitrate.core.remote.RemoteSitting.HEADER -> sitting = dev.nitrate.core.remote.RemoteSitting.decode(text)
             dev.nitrate.core.remote.RemoteSessionStart.HEADER -> dev.nitrate.core.remote.RemoteSessionStart.decode(text)?.let { _sessionStarts.tryEmit(it) }
             dev.nitrate.core.remote.RemoteChatState.STATE -> dev.nitrate.core.remote.RemoteChatState.decode(text)?.let { c -> _chats.value = _chats.value + (c.deviceId to (c to dev.nitrate.android.nowMs())) }
             dev.nitrate.core.remote.RemoteChatState.GONE -> _chats.value = _chats.value - text
