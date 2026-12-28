@@ -522,12 +522,70 @@ internal suspend fun JellyfinClient.watchingTogether(): List<MediaItem> = togeth
 internal suspend fun JellyfinClient.togetherCards(): dev.nitrate.core.partners.TogetherCards = coroutineScope {
     val (features, known) = featuresAndPartners()
     val info = known ?: return@coroutineScope dev.nitrate.core.partners.TogetherCards(available = false)
-    suspend fun title(id: String, name: String) = runCatching { getItem(id) }.getOrElse { MediaItem(id, name, ItemKind.SERIES) }
-    val invites = info.incoming.distinctBy { it.seriesId }.map { r -> async { title(r.seriesId, r.seriesName) } }
     // Each title once (a title can be in several groups), its cards one per group holding it.
     val titles = info.groups.flatMap { g -> g.titles }.distinctBy { it.id }
     // Breaks in a group's playlists: only asked about where a group could have one.
-    val guides = async { if (GROUP_BREAKS !in features || titles.isEmpty()) emptyMap() else runCatching { playlistGuides() }.getOrDefault(emptyList()).associateBy { it.playlistId } }
+    val guides = async {
+        if (GROUP_BREAKS !in features || titles.isEmpty()) emptyMap()
+        else runCatching { playlistGuides() }.getOrDefault(emptyList()).filter { it.breaks.isNotEmpty() }.associateBy { it.playlistId }
+    }
+    val asked = if (titles.isEmpty() && info.incoming.isEmpty()) null else groupTitles()
+    val (invites, shared) = if (asked != null) cardsAtOnce(asked, info, titles, guides.await()) else cardsByTitle(info, titles, guides)
+    val cards = dev.nitrate.core.partners.TogetherRow.cards(invites, shared)
+    // Each card's progress is the group's own (where the user left it with that group), never their solo resume point.
+    if (dev.nitrate.core.partners.WatchPartners.RESUME_FEATURE !in features) return@coroutineScope cards
+    val byId = info.groups.associateBy { it.id }
+    val resumed = cards.copy(cards = cards.cards.map { c -> c.copy(item = dev.nitrate.core.partners.WatchPartners.withGroupResume(c.item, byId[c.groupId])) })
+    dev.nitrate.core.partners.TogetherTabs.inOrder(resumed, info, shared.associate { it.keepUp.seriesId to it.keepUp })
+}
+
+/** What the row's cards are made from: the titles invited to, and the shared ones. */
+private typealias RowTitles = Pair<List<MediaItem>, List<dev.nitrate.core.partners.SharedShow>>
+
+private fun unnamed(id: String, name: String) = MediaItem(id, name, ItemKind.SERIES)
+
+/** Where the groups holding title [id] are on one of its breaks now ([items]: its parts). */
+private fun resting(guide: dev.nitrate.core.playlists.PlaylistGuide?, id: String, items: List<MediaItem>, holding: List<dev.nitrate.core.partners.WatchGroup>): Set<String> =
+    if (guide == null) emptySet() else holding.filter { !it.followsBroadcast(id) && onBreak(guide, items, it) }.map { it.id }.toSet()
+
+/** The row's titles from the Companion's one answer ([all]). */
+private suspend fun JellyfinClient.cardsAtOnce(
+    all: dev.nitrate.core.partners.GroupTitles,
+    info: dev.nitrate.core.partners.PartnersInfo,
+    titles: List<dev.nitrate.core.partners.GroupTitle>,
+    guides: Map<String, dev.nitrate.core.playlists.PlaylistGuide>,
+): RowTitles = coroutineScope {
+    val known = all.titles.associateBy { it.id }
+    val shown = titles.mapNotNull { known[it.id] }
+    // Only a playlist with breaks needs its entries themselves: a break goes by the show or season it follows.
+    val breaks = shown.filter { it.id in guides }.map { t ->
+        async { t.id to runCatching { resting(guides[t.id], t.id, titleItems(t.id), info.on(t.id)) }.getOrDefault(emptySet()) }
+    }.associate { it.await() }
+    val keepUps = shown.associate { it.id to it.keepUp(info.groups) }
+    // What a card shows that didn't come along (the groups changed in between, or a break's playlist): asked for together.
+    val wanted = info.incoming.map { it.seriesId } + shown.flatMap { t ->
+        val nexts = info.on(t.id).map { keepUps.getValue(t.id).nextIn(it.id) }
+        nexts.filterNotNull() + if (null in nexts || breaks[t.id].orEmpty().isNotEmpty()) listOf(t.id) else emptyList()
+    }
+    val had = all.cards.associateBy { it.id }
+    val cards = had + runCatching { cardsFor(wanted.distinct().filter { it !in had }) }.getOrDefault(emptyList()).associateBy { it.id }
+    val names = titles.associate { it.id to it.name }
+    RowTitles(
+        info.incoming.distinctBy { it.seriesId }.map { cards[it.seriesId] ?: unnamed(it.seriesId, it.seriesName) },
+        shown.map { t ->
+            dev.nitrate.core.partners.SharedShow(cards[t.id] ?: unnamed(t.id, names[t.id].orEmpty()), t.order.mapNotNull { cards[it] }, keepUps.getValue(t.id), info.on(t.id).map { it.id }, breaks[t.id].orEmpty())
+        },
+    )
+}
+
+/** The row's titles one by one: each one's parts, then where everyone is in it (a Companion without `standings`). */
+private suspend fun JellyfinClient.cardsByTitle(
+    info: dev.nitrate.core.partners.PartnersInfo,
+    titles: List<dev.nitrate.core.partners.GroupTitle>,
+    guides: kotlinx.coroutines.Deferred<Map<String, dev.nitrate.core.playlists.PlaylistGuide>>,
+): RowTitles = coroutineScope {
+    suspend fun title(id: String, name: String) = runCatching { getItem(id) }.getOrElse { unnamed(id, name) }
+    val invites = info.incoming.distinctBy { it.seriesId }.map { r -> async { title(r.seriesId, r.seriesName) } }
     val shows = titles.map { t ->
         async {
             runCatching {
@@ -535,19 +593,13 @@ internal suspend fun JellyfinClient.togetherCards(): dev.nitrate.core.partners.T
                 val k = dev.nitrate.core.partners.KeepUp.of(t.id, items, partnerProgress(t.id), info.groups)
                 // The title itself only for a card with nothing of the user's left (waiting on the others), in any of their groups on it.
                 val holding = info.on(t.id)
-                val resting = guides.await()[t.id]?.let { guide -> holding.filter { !it.followsBroadcast(t.id) && onBreak(guide, items, it) }.map { it.id }.toSet() }.orEmpty()
+                val resting = resting(guides.await()[t.id], t.id, items, holding)
                 val needsTitle = resting.isNotEmpty() || dev.nitrate.core.partners.TogetherRow.needsTitle(items, k)
                 dev.nitrate.core.partners.SharedShow(if (needsTitle) title(t.id, t.name) else null, items, k, holding.map { it.id }, resting)
             }.getOrNull()
         }
     }
-    val shared = shows.mapNotNull { it.await() }
-    val cards = dev.nitrate.core.partners.TogetherRow.cards(invites.map { it.await() }, shared)
-    // Each card's progress is the group's own (where the user left it with that group), never their solo resume point.
-    if (dev.nitrate.core.partners.WatchPartners.RESUME_FEATURE !in features) return@coroutineScope cards
-    val byId = info.groups.associateBy { it.id }
-    val resumed = cards.copy(cards = cards.cards.map { c -> c.copy(item = dev.nitrate.core.partners.WatchPartners.withGroupResume(c.item, byId[c.groupId])) })
-    dev.nitrate.core.partners.TogetherTabs.inOrder(resumed, info, shared.associate { it.keepUp.seriesId to it.keepUp })
+    RowTitles(invites.map { it.await() }, shows.mapNotNull { it.await() })
 }
 
 /** The Companion says when everyone in a group finished a part, and which breaks it passed. */

@@ -306,6 +306,7 @@ class JellyfinClient(
     /** Let [value] (a kept list of titles) show [states]; the same object when nothing in it changed. */
     @Suppress("UNCHECKED_CAST")
     private fun patchUserData(value: Any, states: Map<String, dev.nitrate.core.model.UserState>): Any {
+        if (value is dev.nitrate.core.partners.GroupTitles) return value.with(states)
         val list = value as? List<*> ?: return value
         if (list.none { it is MediaItem && it.id in states }) return value
         return (list as List<Any?>).map { if (it is MediaItem) states[it.id]?.let { s -> it.copy(user = s) } ?: it else it }
@@ -2238,7 +2239,7 @@ class JellyfinClient(
     override suspend fun partners() = partnersApi.list().also { info ->
         // The groups changed (someone joined, left, or moved on): each show's group progress is asked afresh.
         if (lastPartners?.let { it.first == accountKey && it.second == info } != true) {
-            if (lastPartners != null) answers.forget { key, kind -> kind == dev.nitrate.core.cache.AnswerKind.COMPANION && "Partners/Progress" in key }
+            if (lastPartners != null) answers.forget { key, kind -> kind == dev.nitrate.core.cache.AnswerKind.COMPANION && ("Partners/Progress" in key || "Home/Together" in key) }
             // Joining a group shares its playlists with the user (the Companion does it as the groups
             // are read): what was refused before (a playlist that wasn't theirs yet) is asked again now.
             refusalLock.withLock { refusals.clear() }
@@ -2353,6 +2354,12 @@ class JellyfinClient(
     override suspend fun groupStats(groupId: String) = partnersApi.stats(groupId, utcOffsetMs(), userId)
     override suspend fun partnerProgress(seriesId: String) =
         shared(dev.nitrate.core.cache.AnswerKind.COMPANION, arrayOf("Nitrate", "Partners", "Progress"), mapOf("seriesId" to seriesId)) { partnersApi.progress(seriesId) }
+
+    /** Where everyone is in all the user's group titles, shared by Home's row and the standings; null where the Companion doesn't answer for them at once. */
+    internal suspend fun groupTitles(): dev.nitrate.core.partners.GroupTitles? =
+        if (!companionHas(dev.nitrate.core.partners.WatchPartners.STANDINGS_FEATURE)) null
+        else shared(dev.nitrate.core.cache.AnswerKind.COMPANION, arrayOf("Nitrate", "Home", "Together")) { partnersApi.standings() }
+
     override suspend fun watchedTogether(itemId: String, groupId: String) = partnersApi.together(itemId, groupId)
     override suspend fun watchedWithGroup(groupId: String, itemIds: List<String>, present: List<String>) = partnersApi.watchedWith(groupId, itemIds, present)
     override suspend fun inviteToWatch(groupId: String, userIds: List<String>, itemId: String?, itemName: String?) = partnersApi.invite(groupId, userIds, itemId, itemName)
@@ -2363,6 +2370,9 @@ class JellyfinClient(
     override suspend fun groupStandings(): Map<String, dev.nitrate.core.partners.KeepUp> = coroutineScope {
         if (companion()?.features?.contains(dev.nitrate.core.partners.WatchPartners.FEATURE) != true) return@coroutineScope emptyMap()
         val groups = partners().groups
+        // One answer for all of them, Home's row's own; without it, each title's parts and progress asked for.
+        if (groups.isEmpty()) return@coroutineScope emptyMap()
+        groupTitles()?.let { all -> return@coroutineScope all.titles.associate { it.id to it.keepUp(groups) } }
         groups.flatMap { g -> g.titles.map { it.id } }.distinct().map { id ->
             // Each group's own record is the user's place in it (KeepUp.own).
             async { runCatching { dev.nitrate.core.partners.KeepUp.of(id, titleItems(id), partnerProgress(id), groups) }.getOrNull() }

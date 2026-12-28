@@ -1022,8 +1022,7 @@ public partial class PartnerHub
         return known.Select(x =>
         {
             var order = orders.TryGetValue(x.Run, out var o) ? o : orders[x.Run] = OrderIn(x.Schedule, x.Title, user);
-            var p = FromRecord(order, x.Record, x.Member);
-            return new PartnerProgressView(x.Run.Group, x.Member, _directory.NameOf(x.Member)!, p.Watched, p.Last, p.NextId) { RunId = x.Run };
+            return PlaceOf(x.Run, x.Member, order, x.Record);
         }).ToList();
     }
 
@@ -1088,9 +1087,10 @@ public partial class PartnerHub
         }
 
         // Outside the lock: it reads the library.
+        var reads = new Dictionary<Guid, HashSet<Guid>>();
         var groups = groupIds.Distinct().Select(id => (
             Id: id,
-            Runs: RunsFor(user, id, itemIds, Said.It("partner_only_what_groups_titles_marked", "Only what is in the group's titles can be marked for it.")))).ToList();
+            Runs: RunsFor(user, id, itemIds, Said.It("partner_only_what_groups_titles_marked", "Only what is in the group's titles can be marked for it."), reads))).ToList();
 
         lock (_lock)
         {
@@ -1345,9 +1345,10 @@ public partial class PartnerHub
         var changed = false;
         foreach (var m in members.Where(g.Members.Contains))
         {
+            var counted = g.Watched.Where(w => w.Member == m && Counts(title, w.TitleId, w.Broadcast)).Select(w => w.ItemId).ToHashSet();
             foreach (var i in items)
             {
-                if (!g.Watched.Any(w => w.Member == m && w.ItemId == i && Counts(title, w.TitleId, w.Broadcast)))
+                if (counted.Add(i))
                 {
                     g.Watched.Add(new GroupWatch { Member = m, ItemId = i, At = now, TitleId = title.Id, Broadcast = title.Broadcast });
                     changed = true;

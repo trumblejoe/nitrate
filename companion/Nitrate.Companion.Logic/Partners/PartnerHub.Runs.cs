@@ -22,10 +22,15 @@ public partial class PartnerHub
     /// The titles of one of the caller's groups each of <paramref name="items"/> counts in: the one
     /// <paramref name="r"/> names while the group has it; else, for each, the one it's next in for the
     /// caller, or the first that holds it. Refuses (<paramref name="refusal"/>) what none holds.
-    /// Reads the library: never under the lock.
+    /// Reads the library, each title once however many items there are (and once for several groups given
+    /// the same <paramref name="reads"/>): never under the lock.
     /// </summary>
-    private List<(GroupTitle Title, List<Guid> Items)> RunsFor(Guid user, GroupRef r, IReadOnlyList<Guid> items, Said refusal)
+    private List<(GroupTitle Title, List<Guid> Items)> RunsFor(Guid user, GroupRef r, IReadOnlyList<Guid> items, Said refusal, Dictionary<Guid, HashSet<Guid>>? reads = null)
     {
+        reads ??= new Dictionary<Guid, HashSet<Guid>>();
+        bool Holds(Guid title, Guid item) => title == item
+            || (reads.TryGetValue(title, out var parts) ? parts : reads[title] = _watch.Order(title, user).ToHashSet()).Contains(item);
+
         List<(GroupTitle Title, List<GroupWatch> Record)> runs;
         GroupSchedule? schedule;
         lock (_lock)
@@ -48,7 +53,7 @@ public partial class PartnerHub
         var result = new List<(GroupTitle Title, List<Guid> Items)>();
         foreach (var item in items.Distinct())
         {
-            var holding = runs.Where(x => x.Title.Id == item || _watch.Belongs(x.Title.Id, item, user)).ToList();
+            var holding = runs.Where(x => Holds(x.Title.Id, item)).ToList();
             if (holding.Count == 0)
             {
                 throw new PartnerException(PartnerError.Invalid, refusal);

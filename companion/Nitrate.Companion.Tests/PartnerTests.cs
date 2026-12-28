@@ -62,8 +62,12 @@ public class PartnerTests
         /// <summary>The Bear (three episodes) and Severance (two); anything else isn't in the library.</summary>
         public Dictionary<Guid, Guid[]> Titles { get; } = new() { [Bear] = new[] { Ep1, Ep2, Ep3 }, [Sev] = new[] { Sv1, Sv2 } };
 
+        /// <summary>How many times a title's parts were read from the library.</summary>
+        public int Reads { get; set; }
+
         public ShowProgress Progress(Guid userId, Guid seriesId)
         {
+            Reads++;
             var order = Titles.GetValueOrDefault(seriesId) ?? Array.Empty<Guid>();
             var watched = order.Where(e => Played.Contains((userId, e))).ToList();
             var furthest = watched.LastOrDefault();
@@ -336,6 +340,57 @@ public class PartnerTests
         Assert.Empty(hub.Groups(Joe).Single().Resume);
         hub.SetResume(Sam, group.Id, Ep3, 60_000);
         Assert.Single(_storage.State.Groups.Single().Resume);
+    }
+
+    [Fact]
+    public void HomesRowComesInOneAnswerReadingEachTitleOnce()
+    {
+        var hub = Hub();
+        hub.Request(Joe, Sam, null, Bear, "The Bear");
+        var withSam = hub.Accept(Sam, hub.Incoming(Sam).Single().Id);
+        hub.Request(Joe, Kid, null, Bear, "The Bear");
+        var withKid = hub.Accept(Kid, hub.Incoming(Kid).Single().Id);
+        hub.Request(Sam, Joe, null, Sev, "Severance");
+        hub.Mark(Joe, new GroupRef[] { withSam.Id }, new[] { Ep1 });
+        hub.Mark(Sam, new GroupRef[] { withSam.Id }, new[] { Ep1, Ep2 });
+        hub.Mark(Joe, new GroupRef[] { withKid.Id }, new[] { Ep1, Ep2, Ep3 });
+        _watch.Watched(Joe, Ep3, _time.GetUtcNow());
+
+        _watch.Reads = 0;
+        var (titles, cards) = hub.Standings(Joe);
+        Assert.Equal(1, _watch.Reads);
+        var bear = Assert.Single(titles);
+        Assert.Equal((Bear, true), (bear.Id, bear.Episodes));
+        Assert.Equal(new[] { Ep1, Ep2, Ep3 }, bear.Order);
+        // The caller's own Watched, apart from what they watched with either group.
+        Assert.Equal(new[] { Ep3 }, bear.Mine);
+        // The others' places, the same as asked for on their own.
+        static string Said(PartnerProgressView p) => $"{p.RunId} {p.UserName} {string.Join(',', p.Watched)} {p.Last} {p.NextId}";
+        Assert.Equal(hub.Progress(Joe, Bear).Select(Said), bear.Progress.Select(Said));
+        Assert.Equal(2, bear.Progress.Count);
+        // Next with Sam, the show itself with the kid (nothing left), and what Joe is invited to.
+        Assert.Equal(new[] { Ep2, Bear, Sev }, cards);
+        // Somebody in no group learns nothing.
+        var (none, noCards) = hub.Standings(Hidden);
+        Assert.Empty(none);
+        Assert.Empty(noCards);
+    }
+
+    [Fact]
+    public void MarkingManyPartsReadsTheTitleOnce()
+    {
+        var hub = Hub();
+        hub.Request(Joe, Sam, null, Bear, "The Bear");
+        var withSam = hub.Accept(Sam, hub.Incoming(Sam).Single().Id);
+        hub.Request(Joe, Kid, null, Bear, "The Bear");
+        var withKid = hub.Accept(Kid, hub.Incoming(Kid).Single().Id);
+        hub.Groups(Joe);
+        _watch.Reads = 0;
+        hub.Mark(Joe, new GroupRef[] { withSam.Id, withKid.Id }, new[] { Ep1, Ep2, Ep3 });
+        Assert.Equal(1, _watch.Reads);
+        Assert.All(hub.Groups(Joe), g => Assert.Equal(3, g.Titles!.Single().Mine.Count));
+        // Still only what the group's titles hold.
+        Assert.Throws<PartnerException>(() => hub.Mark(Joe, new GroupRef[] { withSam.Id }, new[] { Ep1, Sv1 }));
     }
 
     [Fact]

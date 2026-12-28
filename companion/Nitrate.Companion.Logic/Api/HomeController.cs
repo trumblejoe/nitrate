@@ -38,6 +38,11 @@ public record HomeOut(
     IReadOnlyList<BaseItemDto>? ReadingDone = null,
     IReadOnlyList<BaseItemDto>? Listening = null);
 
+/// <summary>Home's row of what's watched with groups, in one answer.</summary>
+/// <param name="Titles">Each of the caller's group titles: what it holds and where everyone is.</param>
+/// <param name="Cards">The titles the row's cards show.</param>
+public record HomeTogetherOut(IReadOnlyList<Nitrate.Companion.Partners.TitleStandingView> Titles, IReadOnlyList<BaseItemDto> Cards);
+
 /// <summary>
 /// Home in one request, "Because you watched" made overnight, and what each title is made of for
 /// format filters: answered inside the server from its database, with the same rules as Jellyfin's
@@ -62,10 +67,12 @@ public class HomeController : ControllerBase
     private readonly FormatIndex _formats;
     private readonly Nitrate.Companion.Changes.ChangeCounters _changes;
     private readonly BecauseStore _becauseStore;
+    private readonly Nitrate.Companion.Partners.PartnerHub _partners;
 
     /// <summary>Initializes a new instance of the <see cref="HomeController"/> class.</summary>
-    public HomeController(ILibraryManager library, IUserManager users, IDtoService dto, ITVSeriesManager tv, BecauseRowsBuilder because, FormatIndex formats, Nitrate.Companion.Changes.ChangeCounters changes, BecauseStore becauseStore)
+    public HomeController(ILibraryManager library, IUserManager users, IDtoService dto, ITVSeriesManager tv, BecauseRowsBuilder because, FormatIndex formats, Nitrate.Companion.Changes.ChangeCounters changes, BecauseStore becauseStore, Nitrate.Companion.Partners.PartnerHub partners)
     {
+        _partners = partners;
         _changes = changes;
         _becauseStore = becauseStore;
         _library = library;
@@ -172,6 +179,29 @@ public class HomeController : ControllerBase
             reading ? Played(BaseItemKind.Book, true, null, limit) : null,
             reading ? Played(BaseItemKind.Book, null, true, 10) : null,
             listening ? Played(BaseItemKind.AudioBook, true, null, limit) : null));
+    }
+
+    /// <summary>
+    /// Everything Home's row of what's watched with groups needs beyond the groups themselves (feature
+    /// <c>standings</c>), instead of several requests for each title.
+    /// </summary>
+    [HttpGet("Home/Together")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult<HomeTogetherOut> Together()
+    {
+        if (Me() is not { } user)
+        {
+            return Unauthorized();
+        }
+
+        var (titles, cards) = _partners.Standings(user.Id);
+        var options = Options();
+        options.Fields = CardFields.Append(ItemFields.SpecialEpisodeNumbers).ToArray();
+
+        // An invite can be to something the caller can't open here: the app names it from the invite.
+        var known = titles.SelectMany(t => t.Order.Append(t.Id)).ToHashSet();
+        var items = cards.Select(id => _library.GetItemById(id)).OfType<BaseItem>().Where(i => known.Contains(i.Id) || i.IsVisibleStandalone(user)).ToList();
+        return Ok(new HomeTogetherOut(titles, Dtos(items, options, user)));
     }
 
     /// <summary>

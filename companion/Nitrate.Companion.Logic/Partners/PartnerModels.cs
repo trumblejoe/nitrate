@@ -288,6 +288,12 @@ public interface IPartnerDirectory
     bool AdminPrivate(Guid id);
 }
 
+/// <summary>What one person can see of a title.</summary>
+/// <param name="Order">Its parts, in watching order.</param>
+/// <param name="Watched">Those they have watched themselves (Jellyfin's Watched).</param>
+/// <param name="Episodes">Whether every part is an episode.</param>
+public record TitleParts(IReadOnlyList<Guid> Order, IReadOnlyList<Guid> Watched, bool Episodes);
+
 /// <summary>Where someone is in a group's title.</summary>
 /// <param name="Watched">What of it they've watched (episodes, films...).</param>
 /// <param name="Last">The furthest they've got ("S2 E4", or a film's name), if anywhere.</param>
@@ -307,6 +313,13 @@ public interface IWatchState
 
     /// <summary>What the title holds, in watching order (one library read, no watched state).</summary>
     IReadOnlyList<Guid> Order(Guid titleId, Guid userId) => Progress(userId, titleId).Order ?? Array.Empty<Guid>();
+
+    /// <summary>
+    /// What <paramref name="userId"/> can see of the title, in watching order, with their own Watched marks
+    /// (one library read); null when the title is gone or not theirs to see.
+    /// </summary>
+    TitleParts? Parts(Guid titleId, Guid userId) =>
+        Progress(userId, titleId) is { Order: { Count: > 0 } order } p ? new TitleParts(order, p.Watched, true) : null;
 
     /// <summary>"S2 E4" for an episode, else its name (null when unknown).</summary>
     string? Label(Guid itemId) => null;

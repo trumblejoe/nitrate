@@ -65,6 +65,8 @@ import kotlin.time.Instant
 @Serializable internal data class PartnersDto(val groups: List<GroupDto> = emptyList(), val incoming: List<IncomingDto> = emptyList(), val outgoing: List<OutgoingDto> = emptyList())
 @Serializable internal data class AskDto(val toUserId: String?, val toName: String?, val seriesId: String, val seriesName: String, val groupId: String?, val schedule: ScheduleDto? = null, val titles: List<TitleRefDto>? = null, val batch: String? = null)
 @Serializable internal data class ProgressDto(val groupId: String, val userId: String, val userName: String = "", val watched: List<String> = emptyList(), val last: String? = null, val nextId: String? = null, val runId: String? = null)
+@Serializable internal data class TitleStandingDto(val id: String, val order: List<String> = emptyList(), val mine: List<String> = emptyList(), val episodes: Boolean = false, val progress: List<ProgressDto> = emptyList())
+@Serializable internal data class GroupTitlesDto(val titles: List<TitleStandingDto> = emptyList(), val cards: List<ItemDto> = emptyList())
 @Serializable internal data class TogetherDto(val itemId: String, val groupId: String)
 @Serializable internal data class TogetherOutDto(val markedFor: List<String> = emptyList())
 @Serializable internal data class WatchedWithDto(val itemIds: List<String>, val present: List<String>)
@@ -185,9 +187,22 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
             )
         }
 
+    private fun ProgressDto.toModel() =
+        PartnerProgress(runId ?: normalizeId(groupId), normalizeId(userId), userName, watched.map(::normalizeId).toSet(), last, nextId?.let(::normalizeId))
+
+    /** All the user's group titles in one answer (Companion feature `standings`). */
+    suspend fun standings(): dev.nitrate.core.partners.GroupTitles =
+        client.get("Nitrate", "Home", "Together").decode<GroupTitlesDto>().let { all ->
+            dev.nitrate.core.partners.GroupTitles(
+                all.titles.map { t ->
+                    dev.nitrate.core.partners.TitleStanding(normalizeId(t.id), t.order.map(::normalizeId), t.mine.map(::normalizeId).toSet(), t.episodes, t.progress.map { it.toModel() })
+                },
+                all.cards.map { it.toMediaItem() },
+            )
+        }
+
     suspend fun progress(seriesId: String): List<PartnerProgress> = try {
-        client.get("Nitrate", "Partners", "Progress", query = mapOf("seriesId" to seriesId)).decode<List<ProgressDto>>()
-            .map { PartnerProgress(it.runId ?: normalizeId(it.groupId), normalizeId(it.userId), it.userName, it.watched.map(::normalizeId).toSet(), it.last, it.nextId?.let(::normalizeId)) }
+        client.get("Nitrate", "Partners", "Progress", query = mapOf("seriesId" to seriesId)).decode<List<ProgressDto>>().map { it.toModel() }
     } catch (e: ClientRequestException) {
         // No Companion plugin (or an older one): nobody to keep in step with.
         if (e.response.status == HttpStatusCode.NotFound) emptyList() else throw e

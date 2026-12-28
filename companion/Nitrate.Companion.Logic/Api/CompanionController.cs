@@ -113,6 +113,8 @@ public class CompanionController : ControllerBase
         features.Add("longgather");
         // Groups' own resume points (PUT /Nitrate/Partners/Groups/{id}/Resume, GroupView.Resume).
         features.Add("groupresume");
+        // Where everyone is in all the caller's group titles, with Home's cards for them, in one answer (GET /Nitrate/Home/Together).
+        features.Add("standings");
         // When everyone in a group had finished a part, and breaks in its playlists passed for all of them
         // (GroupView.Finished/BreaksPassed, PUT /Nitrate/Partners/Groups/{id}/Break).
         features.Add("groupbreaks");

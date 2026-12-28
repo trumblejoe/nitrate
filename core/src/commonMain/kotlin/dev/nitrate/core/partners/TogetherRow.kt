@@ -11,6 +11,23 @@ import dev.nitrate.core.model.MediaItem
 /** Whose move it is in a shared show: the user's, the user's to catch up, or the others'. */
 enum class Turn { YOURS, CATCH_UP, WAITING }
 
+/** One of the user's group titles as the Companion gives it: its parts in watching order, those the user has watched themselves, and where the others are. */
+class TitleStanding(val id: String, val order: List<String>, val mine: Set<String>, val episodes: Boolean, val progress: List<PartnerProgress>) {
+    fun keepUp(groups: List<WatchGroup>) = KeepUp.of(id, order, mine, episodes, progress, groups)
+}
+
+/** Where everyone is in all the user's group titles, and the [cards] Home's row shows for them (`GET /Nitrate/Home/Together`). */
+class GroupTitles(val titles: List<TitleStanding>, val cards: List<MediaItem>) {
+    /** With the user's own [states] put right in place; the same object when none of them is here. */
+    fun with(states: Map<String, dev.nitrate.core.model.UserState>): GroupTitles {
+        if (titles.none { t -> t.order.any { it in states } } && cards.none { it.id in states }) return this
+        return GroupTitles(
+            titles.map { t -> TitleStanding(t.id, t.order, t.order.filter { id -> states[id]?.played ?: (id in t.mine) }.toSet(), t.episodes, t.progress) },
+            cards.map { c -> states[c.id]?.let { c.copy(user = it) } ?: c },
+        )
+    }
+}
+
 /**
  * One title the user watches with one or more groups (a show, a film, a playlist or a collection):
  * the title itself (when known), what it holds in watching order, where everyone is, and the

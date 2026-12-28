@@ -70,12 +70,7 @@ public class JellyfinWatchState : IWatchState
             return null;
         }
 
-        // A playlist goes by its owner and shares (its single lookup is stricter than its lists);
-        // anything else by the account's libraries and parental rating.
-        var visible = title is MediaBrowser.Controller.Playlists.Playlist p
-            ? p.OpenAccess || p.OwnerUserId == userId || p.Shares.Any(s => s.UserId == userId)
-            : title.IsVisibleStandalone(user);
-        if (!visible)
+        if (!Visible(title, user))
         {
             return 0;
         }
@@ -88,6 +83,32 @@ public class JellyfinWatchState : IWatchState
 
         var theirs = TitleItems(titleId, user).Count;
         return theirs >= parts ? null : theirs;
+    }
+
+    /// <summary>
+    /// Whether someone can open a title. A playlist goes by its owner and shares (its single lookup is stricter
+    /// than its lists); anything else by the account's libraries and parental rating.
+    /// </summary>
+    private static bool Visible(BaseItem title, Jellyfin.Database.Implementations.Entities.User user) =>
+        title is MediaBrowser.Controller.Playlists.Playlist p
+            ? p.OpenAccess || p.OwnerUserId == user.Id || p.Shares.Any(s => s.UserId == user.Id)
+            : title.IsVisibleStandalone(user);
+
+    /// <inheritdoc />
+    public TitleParts? Parts(Guid titleId, Guid userId)
+    {
+        if (_users.GetUserById(userId) is not { } user || _library.GetItemById(titleId) is not { } title || !Visible(title, user))
+        {
+            return null;
+        }
+
+        // The marks in one read, not one for each part.
+        var items = TitleItems(titleId, user).Where(i => i.IsVisible(user)).ToList();
+        var marks = items.Count == 0 ? new() : _userData.GetUserDataBatch(items, user);
+        return new TitleParts(
+            items.Select(i => i.Id).ToList(),
+            items.Where(i => marks.TryGetValue(i.Id, out var d) && d.Played).Select(i => i.Id).ToList(),
+            items.All(i => i is Episode));
     }
 
     /// <summary>

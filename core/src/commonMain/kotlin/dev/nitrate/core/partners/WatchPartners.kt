@@ -699,11 +699,15 @@ data class KeepUp(
          */
         fun of(seriesId: String, items: List<MediaItem>, progress: List<PartnerProgress>, groups: List<WatchGroup> = emptyList()): KeepUp {
             val real = WatchPartners.countable(items)
-            val noun = if (real.all { it.kind == ItemKind.EPISODE }) "episode" else "title"
-            val ids = real.map { it.id }
+            return of(seriesId, real.map { it.id }, real.filter { it.user.played }.map { it.id }.toSet(), real.all { it.kind == ItemKind.EPISODE }, progress, groups)
+        }
+
+        /** The same from the title's parts by id ([order], those the user has watched themselves [mine], [episodes]: every one is an episode). */
+        fun of(seriesId: String, order: List<String>, mine: Set<String>, episodes: Boolean, progress: List<PartnerProgress>, groups: List<WatchGroup>): KeepUp {
+            val ids = order.toSet()
             val (holding, others) = groups.filter { it.ownRecord != null }.partition { it.holds(seriesId) }
             fun records(list: List<WatchGroup>) = list.associate { g -> g.id to g.ownRecord!!.filter { it in ids }.toSet() }
-            return KeepUp(seriesId, ids, real.filter { it.user.played }.map { it.id }.toSet(), progress, noun, records(holding), records(others),
+            return KeepUp(seriesId, order, mine, progress, if (episodes) "episode" else "title", records(holding), records(others),
                 orders = holding.mapNotNull { g -> g.titles.firstOrNull { it.id == seriesId }?.order?.let { g.id to it } }.toMap())
         }
     }
@@ -743,6 +747,8 @@ object WatchPartners {
     /** The longest name a group can have, as the server keeps it. */
     const val NAME_LENGTH = 40
 
+    /** The Companion answers for all the user's group titles at once (`MediaServer.groupStandings`, Home's row). */
+    const val STANDINGS_FEATURE = "standings"
     /** Groups' own resume points (`setGroupResume`, `WatchGroup.resume`). */
     const val RESUME_FEATURE = "groupresume"
 
