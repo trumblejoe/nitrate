@@ -18,9 +18,11 @@ namespace Nitrate.Companion.SmartCollections;
 public class SmartCollectionStore
 {
     private const string Kind = "smart-collections";
+    private const string RatingKind = "smart-collection-ratings";
     private readonly Nitrate.Companion.Storage.CompanionDb? _db;
     private readonly object _lock = new();
     private readonly Dictionary<string, Guid> _collections;
+    private readonly Dictionary<string, string> _ratings;
 
     /// <summary>Initializes a new instance of the <see cref="SmartCollectionStore"/> class ([db] null: in memory; [legacyJson]: the older file, moved in once).</summary>
     public SmartCollectionStore(Nitrate.Companion.Storage.CompanionDb? db, string? legacyJson = null)
@@ -49,6 +51,7 @@ public class SmartCollectionStore
         _collections = (db?.Pairs(Kind) ?? new())
             .Where(kv => Guid.TryParse(kv.Value, out _))
             .ToDictionary(kv => kv.Key, kv => Guid.Parse(kv.Value));
+        _ratings = db?.Pairs(RatingKind) ?? new();
     }
 
     /// <summary>The collection kept for [ruleId], if any.</summary>
@@ -70,6 +73,30 @@ public class SmartCollectionStore
         }
     }
 
+    /// <summary>The parental rating last written to [ruleId]'s collection.</summary>
+    public string? Rating(string ruleId)
+    {
+        lock (_lock)
+        {
+            return _ratings.GetValueOrDefault(ruleId);
+        }
+    }
+
+    /// <summary>Remembers [rating] as written to [ruleId]'s collection.</summary>
+    public void SetRating(string ruleId, string? rating)
+    {
+        lock (_lock)
+        {
+            if (rating is null || _ratings.GetValueOrDefault(ruleId) == rating)
+            {
+                return;
+            }
+
+            _ratings[ruleId] = rating;
+            _db?.PutPair(RatingKind, ruleId, rating);
+        }
+    }
+
     /// <summary>Forgets [ruleId] (the rule was removed).</summary>
     public void Remove(string ruleId)
     {
@@ -78,6 +105,11 @@ public class SmartCollectionStore
             if (_collections.Remove(ruleId))
             {
                 _db?.DeletePair(Kind, ruleId);
+            }
+
+            if (_ratings.Remove(ruleId))
+            {
+                _db?.DeletePair(RatingKind, ruleId);
             }
         }
     }
@@ -106,15 +138,17 @@ public class SmartCollectionJob : IScheduledTask
     private readonly ICollectionManager _collections;
     private readonly IMediaSourceManager _sources;
     private readonly Nitrate.Companion.Franchises.FranchiseKeeper _franchises;
+    private readonly Nitrate.Companion.Franchises.ICollectionShelf _shelf;
     private readonly ILogger<SmartCollectionJob> _log;
 
     /// <summary>Initializes a new instance of the <see cref="SmartCollectionJob"/> class.</summary>
-    public SmartCollectionJob(SmartCollectionStore store, ILibraryManager library, ICollectionManager collections, IMediaSourceManager sources, Nitrate.Companion.Franchises.FranchiseKeeper franchises, ILogger<SmartCollectionJob> log)
+    public SmartCollectionJob(SmartCollectionStore store, ILibraryManager library, ICollectionManager collections, IMediaSourceManager sources, Nitrate.Companion.Franchises.FranchiseKeeper franchises, Nitrate.Companion.Franchises.ICollectionShelf shelf, ILogger<SmartCollectionJob> log)
     {
         _store = store;
         _library = library;
         _collections = collections;
         _sources = sources;
+        _shelf = shelf;
         _franchises = franchises;
         _log = log;
     }
@@ -214,12 +248,15 @@ public class SmartCollectionJob : IScheduledTask
                 ItemIdList = wanted.Select(g => g.ToString("N", System.Globalization.CultureInfo.InvariantCulture)).ToArray(),
             }).ConfigureAwait(false);
             _store.Set(rule.Id, made.Id);
+            _store.SetRating(rule.Id, await Nitrate.Companion.Franchises.CollectionRating.KeepAsync(_shelf, made.Id, null, false, null, Array.Empty<Guid>(), wanted).ConfigureAwait(false));
             return;
         }
 
         var current = existing.GetLinkedChildren().Select(c => c.Id).ToHashSet();
         var add = wanted.Where(w => !current.Contains(w)).ToList();
         var remove = current.Where(c => !wanted.Contains(c)).ToList();
+        var rating = existing.OfficialRating;
+        var locked = existing.LockedFields.Contains(MetadataField.OfficialRating);
         if (add.Count > 0)
         {
             await _collections.AddToCollectionAsync(existing.Id, add).ConfigureAwait(false);
@@ -230,6 +267,7 @@ public class SmartCollectionJob : IScheduledTask
             await _collections.RemoveFromCollectionAsync(existing.Id, remove).ConfigureAwait(false);
         }
 
+        _store.SetRating(rule.Id, await Nitrate.Companion.Franchises.CollectionRating.KeepAsync(_shelf, existing.Id, rating, locked, _store.Rating(rule.Id), current, wanted, addedTo: remove.Count > 0).ConfigureAwait(false));
         if (existing.Name != rule.Name)
         {
             existing.Name = rule.Name;

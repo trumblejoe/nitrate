@@ -315,12 +315,7 @@ public class FranchiseKeeper
 
             var made1 = await _shelf.CreateAsync(plan, titles).ConfigureAwait(false);
             used.Add(made1);
-            var first = CollectionRating.Middle(_shelf.Ratings(titles));
-            if (first is not null)
-            {
-                await _shelf.RateAsync(made1, first).ConfigureAwait(false);
-            }
-
+            var first = await CollectionRating.KeepAsync(_shelf, made1, null, false, null, Array.Empty<Guid>(), titles).ConfigureAwait(false);
             _store.Put(plan.Key, new KeptFranchise(made1, true, plan.Name, plan.Overview, titles, keptOut, false, plan, first));
             return;
         }
@@ -335,7 +330,7 @@ public class FranchiseKeeper
             await _shelf.ChangeAsync(now.Id, add, remove).ConfigureAwait(false);
         }
 
-        var rating = await RateAsync(now, was?.Rating, add, remove).ConfigureAwait(false);
+        var rating = await CollectionRating.KeepAsync(_shelf, now.Id, now.Rating, now.RatingLocked, was?.Rating, now.Titles.ToList(), now.Titles.Except(remove).Union(add).ToList(), addedTo: now.Titles.Except(put).Any()).ConfigureAwait(false);
         var name = was?.Name ?? plan.Name;
         var overview = was is null ? plan.Overview : was.Overview;
         if (made)
@@ -358,36 +353,6 @@ public class FranchiseKeeper
         }
 
         _store.Put(plan.Key, new KeptFranchise(now.Id, made, name, overview, put.Where(p => now.Titles.Contains(p)).Except(remove).Union(add).ToList(), keptOut, false, plan, rating));
-    }
-
-    /// <summary>
-    /// Gives [now] its titles' middle rating, unless a person chose the one it has; theirs is put back when
-    /// [add] or [remove] had Jellyfin work it out again. Returns the rating last written by us ([was] before).
-    /// </summary>
-    private async Task<string?> RateAsync(ShelfCollection now, string? was, IReadOnlyList<Guid> add, IReadOnlyList<Guid> remove)
-    {
-        var ours = was is not null && CollectionRating.Same(now.Rating, was);
-        if (!ours && (now.RatingLocked && was is null || !CollectionRating.IsJellyfins(now.Rating, _shelf.Ratings(now.Titles))))
-        {
-            if (add.Count + remove.Count > 0 && now.Rating is not null)
-            {
-                await _shelf.RateAsync(now.Id, now.Rating).ConfigureAwait(false);
-            }
-
-            return was;
-        }
-
-        if (CollectionRating.Middle(_shelf.Ratings(now.Titles.Except(remove).Union(add))) is not { } rating)
-        {
-            return was;
-        }
-
-        if (add.Count + remove.Count > 0 || !now.RatingLocked || !CollectionRating.Same(now.Rating, rating))
-        {
-            await _shelf.RateAsync(now.Id, rating).ConfigureAwait(false);
-        }
-
-        return rating;
     }
 
     /// <summary>A collection already there for [plan]: ours by its mark, else the same TMDB collection, else the same name with a title in common.</summary>

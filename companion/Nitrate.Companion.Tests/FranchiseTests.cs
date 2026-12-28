@@ -172,12 +172,17 @@ public class FranchiseTests
     private void Add(ShelfCollection set) => _shelf.Sets[set.Id] = set;
 
     [Fact]
-    public void ACollectionsRatingIsTheMiddleOne()
+    public void ACollectionIsPg13UnlessAllOfItIsBelowOrAllOfItIsRestricted()
     {
-        TitleRating kids = new("TV-Y7", 7), pg = new("PG", 10), teen = new("PG-13", 13), tv = new("TV-14", 14), odd = new("Not rated", null);
-        Assert.Equal("PG-13", CollectionRating.Middle(new[] { kids, teen, teen, tv, teen }));
-        Assert.Equal("PG-13", CollectionRating.Middle(new[] { pg, teen, odd }));
-        Assert.Null(CollectionRating.Middle(new[] { odd }));
+        TitleRating kids = new("TV-Y7", 7, 0), pg = new("PG", 10, 0), teen = new("PG-13", 13, 0), tv = new("TV-14", 14, 0), r = new("R", 17, 0), nc = new("NC-17", 17, 1), odd = new("Not rated", null);
+        Assert.Equal("NC-17", CollectionRating.Of(new[] { r, nc, r }));
+        Assert.Equal("R", CollectionRating.Of(new[] { r, odd }));
+        Assert.Equal("PG-13", CollectionRating.Of(new[] { kids, teen, tv }));
+        Assert.Equal("PG-13", CollectionRating.Of(new[] { r, r, kids }));
+        Assert.Equal("PG-13", CollectionRating.Of(new[] { r, tv }));
+        Assert.Equal("PG-13", CollectionRating.Of(new[] { tv, tv }));
+        Assert.Equal("PG", CollectionRating.Of(new[] { kids, pg, kids }));
+        Assert.Null(CollectionRating.Of(new[] { odd }));
         Assert.True(CollectionRating.IsJellyfins("tv-y7", new[] { teen, kids }));
         Assert.True(CollectionRating.IsJellyfins(null, new[] { teen }));
         Assert.False(CollectionRating.IsJellyfins("PG-13", new[] { teen, kids }));
@@ -208,6 +213,11 @@ public class FranchiseTests
         await Run();
         Assert.Contains(Id(4), Only.Titles);
         Assert.Equal("R", Only.Rating);
+
+        // Even when it's the lowest in it, which is also what Jellyfin would choose.
+        _shelf.Sets[Only.Id] = Only with { Rating = "TV-Y7" };
+        await Run();
+        Assert.Equal("TV-Y7", Only.Rating);
     }
 
     [Fact]

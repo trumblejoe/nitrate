@@ -52,10 +52,13 @@ public class SmartCollectionTests
         using var db = new Nitrate.Companion.Storage.CompanionDb(":memory:");
         var collection = Guid.NewGuid();
         new SmartCollectionStore(db).Set("r1", collection);
+        new SmartCollectionStore(db).SetRating("r1", "PG-13");
         var again = new SmartCollectionStore(db);
         Assert.Equal(collection, again.Get("r1"));
+        Assert.Equal("PG-13", again.Rating("r1"));
         again.Remove("r1");
         Assert.Null(new SmartCollectionStore(db).Get("r1"));
+        Assert.Null(new SmartCollectionStore(db).Rating("r1"));
     }
 
     [Fact]
