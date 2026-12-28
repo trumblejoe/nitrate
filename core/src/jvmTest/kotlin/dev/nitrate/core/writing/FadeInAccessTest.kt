@@ -1,5 +1,6 @@
 package dev.nitrate.core.writing
 
+import kotlin.test.assertEquals
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -8,6 +9,18 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class FadeInAccessTest {
+    @Test
+    fun placesComeOnlyFromAPlace() {
+        assertEquals(0.5f to 0.25f, FadeInAccess.place("[0.5,0.25]"))
+        for (other in listOf(null, "null", "0", "1", "[]", "[0.5]", "[0.5,1.5]", "[NaN,0.1]", "\"x\"")) assertEquals(null, FadeInAccess.place(other), other)
+    }
+
+    @Test
+    fun keyboardHelpIsForAccessOnly() {
+        assertEquals(true, FadeInAccess.isAccess("https://www.fadeinpro.com/access/#x"))
+        assertEquals(false, FadeInAccess.isAccess("https://accounts.google.com/?u=https://www.fadeinpro.com/access/"))
+    }
+
     @Test fun aDownloadIsTheScript() {
         val file = FadeIn.export("INT. DINER - NIGHT\n\nSam waits.\n")
         val base64 = Base64.getEncoder().encodeToString(file)

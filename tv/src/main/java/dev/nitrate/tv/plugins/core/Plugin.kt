@@ -72,6 +72,12 @@ class PanelPictureFocus {
 
     /** The panel's main thing (the script), where focus goes back to when a prompt over the picture goes. */
     val main = androidx.compose.ui.focus.FocusRequester()
+
+    /** Closes the panel. */
+    var close: () -> Unit = {}
+
+    /** The panel is using its own [PlayerPanel.shortcut] for something else just now, so it doesn't close it. */
+    var keepsShortcut = false
 }
 
 val LocalPanelPicture = androidx.compose.runtime.staticCompositionLocalOf<PanelPictureFocus?> { null }

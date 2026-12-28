@@ -102,6 +102,18 @@ object AccessPage {
         discard(gone)
     }
 
+    /** Gives the page's main part the keys when nothing on it has them; [taken] when that was needed. */
+    fun takeKeys(web: WebView, taken: () -> Unit) {
+        if (isAccess(web)) web.evaluateJavascript(FadeInAccess.TAKE_KEYS) { if (it == "1") taken() }
+    }
+
+    /** Opens the page's menus, or says where to touch for the chosen file's (parts of the page's width and height). */
+    fun openMenu(web: WebView, touch: (Float, Float) -> Unit) {
+        if (isAccess(web)) web.evaluateJavascript(FadeInAccess.OPEN_MENU) { a -> FadeInAccess.place(a)?.let { (x, y) -> touch(x, y) } }
+    }
+
+    private fun isAccess(web: WebView) = web === page && FadeInAccess.isAccess(web.url.orEmpty())
+
     private fun drop() {
         closeWindow()
         page?.let(::discard)

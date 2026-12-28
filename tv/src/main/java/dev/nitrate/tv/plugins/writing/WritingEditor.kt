@@ -542,9 +542,10 @@ fun WritingEditor(
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (!focusView) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // The Fade In page has the whole height.
+        if (!focusView && mode != Mode.ACCESS) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(if (mode == Mode.ACCESS) stringResource(R.string.writing_access_title) else Scripts.shownTitle(value.text).text(), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                Text(Scripts.shownTitle(value.text).text(), style = MaterialTheme.typography.titleLarge, maxLines = 1)
                 val sharedNote = when {
                     session == null -> ""
                     sessionStatus == dev.nitrate.core.writing.SharedScriptSession.Status.OFFLINE -> stringResource(R.string.writing_editor_note_offline)
@@ -553,8 +554,7 @@ fun WritingEditor(
                     else -> docs.firstOrNull { it.id == docId }?.let { " · " + it.placeLabel.text() }.orEmpty()
                 }
                 val goalNote = if (goal > 0) stringResource(R.string.writing_editor_note_status, tvGoalProgress(todayWritten, goal, goalUnit)) else ""
-                // The script's counts say nothing of the one open in Fade In.
-                if (mode != Mode.ACCESS) Text(
+                Text(
                     stringResource(R.string.writing_editor_counts, Fountain.wordCount(value.text), Fountain.estimatePages(value.text), goalNote + sharedNote, if (status.isNotEmpty()) stringResource(R.string.writing_editor_note_status, status) else ""),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.onSurfaceVariant,
@@ -566,9 +566,8 @@ fun WritingEditor(
             readerState.offers.firstOrNull()?.takeIf { mode != Mode.TABLE_READ }?.let { o ->
                 OutlinedButton(onClick = { mode = Mode.TABLE_READ }) { Text(stringResource(R.string.writing_editor_table_read_offer, o.name), maxLines = 1) }
             }
-            // On the Fade In page the arrows are its pointer's, so nothing here could be reached: Back leaves it.
-            if (mode != Mode.EDIT && mode != Mode.ACCESS) OutlinedButton(onClick = ::toScript) { Text(stringResource(R.string.writing_editor_to_script)) }
-            if (mode != Mode.ACCESS) OutlinedButton(onClick = { tools = true }, modifier = (smallPicture?.let { p -> Modifier.focusRequester(p.beside).focusProperties { right = p.picture } } ?: Modifier).onGloballyPositioned { toolsPlace[0] = it.boundsInRoot() }) { Text(stringResource(R.string.writing_editor_tools)) }
+            if (mode != Mode.EDIT) OutlinedButton(onClick = ::toScript) { Text(stringResource(R.string.writing_editor_to_script)) }
+            OutlinedButton(onClick = { tools = true }, modifier = (smallPicture?.let { p -> Modifier.focusRequester(p.beside).focusProperties { right = p.picture } } ?: Modifier).onGloballyPositioned { toolsPlace[0] = it.boundsInRoot() }) { Text(stringResource(R.string.writing_editor_tools)) }
         }
 
         when (mode) {
@@ -735,7 +734,7 @@ fun WritingEditor(
                 modifier = Modifier.weight(1f),
             )
             Mode.ACCESS -> AccessTv(
-                accountKey, onFile = { fromAccess = it },
+                accountKey, playback, onFile = { fromAccess = it },
                 onBack = ::toScript, modifier = Modifier.weight(1f),
             )
             Mode.HELP -> Help(playback != null, typingHelp, Modifier.weight(1f))
@@ -944,6 +943,15 @@ private fun Help(withVideo: Boolean, typingHelp: Boolean, modifier: Modifier) {
             add("Ctrl+E" to context.getString(R.string.writing_editor_key_hide))
         }
     }
+    val inAccess = buildList {
+        add("Ctrl+M / F10" to context.getString(R.string.writing_access_key_menus))
+        if (withVideo) {
+            add("Alt+K" to context.getString(R.string.writing_editor_key_play_pause))
+            add("Alt+J / Alt+L" to context.getString(R.string.writing_editor_key_seek))
+        }
+        add("Alt+E" to context.getString(if (withVideo) R.string.writing_editor_key_hide else R.string.writing_access_key_leave))
+        add("Ctrl+/" to context.getString(R.string.writing_access_key_keys))
+    }
     LazyColumn(modifier) {
         item {
             Text(
@@ -952,13 +960,16 @@ private fun Help(withVideo: Boolean, typingHelp: Boolean, modifier: Modifier) {
                 modifier = Modifier.padding(bottom = 10.dp),
             )
         }
-        items(rows) { (key, action) ->
-            Row(Modifier.padding(vertical = 3.dp)) {
-                Text(key, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(0.4f))
-                Text(action, modifier = Modifier.weight(0.6f))
-            }
-        }
+        items(rows) { (key, action) -> KeyLine(key, action) }
+        item { Text(stringResource(R.string.writing_access_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)) }
+        items(inAccess) { (key, action) -> KeyLine(key, action) }
     }
+}
+
+@Composable
+private fun KeyLine(key: String, action: String) = Row(Modifier.padding(vertical = 3.dp)) {
+    Text(key, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(0.4f))
+    Text(action, modifier = Modifier.weight(0.6f))
 }
 
 /** Colours Fountain elements and lays them out as a script page; only how it's shown, the text itself is unchanged. */

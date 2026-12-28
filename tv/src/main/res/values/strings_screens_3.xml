@@ -1047,6 +1047,11 @@
     <string name="writing_editor_tools_document">Document</string>
     <string name="writing_access_title">Fade In Access</string>
     <string name="writing_access_hint">The arrows move the pointer and scroll at the edges. OK selects; hold OK for more options. Back returns to your script.</string>
+    <string name="writing_access_keys_hint">Arrows and Enter choose files. Ctrl+M opens the menus. Alt+E returns to your script. Ctrl+/ shows these keys.</string>
+    <string name="writing_access_keys_hint_video">Arrows and Enter choose files. Ctrl+M opens the menus. Alt+K plays or pauses the video; Alt+J and Alt+L skip. Alt+E hides the writing pane. Ctrl+/ shows these keys.</string>
+    <string name="writing_access_key_menus">Open the menus, or the chosen file\'s</string>
+    <string name="writing_access_key_leave">Return to your script</string>
+    <string name="writing_access_key_keys">Show these keys</string>
     <string name="writing_access_window_hint">Back closes this window.</string>
     <string name="writing_access_google">Google does not allow signing in within other apps. Press Back and sign in another way.</string>
     <string name="writing_access_failed">Fade In Access could not be opened.</string>

@@ -13,6 +13,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -43,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -56,6 +59,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.nitrate.android.writing.AccessPage
+import dev.nitrate.core.plugins.PlaybackControls
 import dev.nitrate.core.writing.RemoteOrKeyboard
 import dev.nitrate.core.writing.RemotePointer
 import dev.nitrate.tv.R
@@ -63,13 +67,15 @@ import dev.nitrate.tv.plugins.core.LocalPanelPicture
 import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.tv.ui.theme.OutlinedButton
+import kotlinx.coroutines.delay
 
 /**
  * Fade In Access, Fade In's own website, in the script's place. The remote's arrows move a pointer, past an edge
- * they scroll, and OK is a finger on the page (held, a long press); a keyboard's keys all go to the page.
+ * they scroll, and OK is a finger on the page (held, a long press). A keyboard's keys go to the page, except the few
+ * for its menus, the video ([playback]) and leaving.
  */
 @Composable
-internal fun AccessTv(account: String, onFile: (ByteArray) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AccessTv(account: String, playback: PlaybackControls?, onFile: (ByteArray) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val file by rememberUpdatedState(onFile)
     var noPicker by remember { mutableStateOf(false) }
@@ -83,26 +89,51 @@ internal fun AccessTv(account: String, onFile: (ByteArray) -> Unit, onBack: () -
     val window = AccessPage.window
     val back = { if (AccessPage.window != null) AccessPage.closeWindow() else onBack() }
     BackHandler(onBack = back)
+    // How to use it shows over the page for a while, then leaves the room to the page: the remote's way as it opens,
+    // the keyboard's at its first key (and again for Ctrl+/).
+    var keyboard by remember { mutableStateOf(false) }
+    var hint by remember { mutableIntStateOf(1) }
+    LaunchedEffect(hint, window) {
+        if (hint == 0) return@LaunchedEffect
+        delay(HINT_MS)
+        hint = 0
+    }
     Column(modifier.fillMaxWidth().imePadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            stringResource(if (window != null && AccessPage.google) R.string.writing_access_google else if (window != null) R.string.writing_access_window_hint else if (noPicker) R.string.writing_access_no_picker else R.string.writing_access_hint),
-            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // What stands in the way stays up.
+        val problem = if (window != null && AccessPage.google) R.string.writing_access_google else if (window == null && noPicker) R.string.writing_access_no_picker else null
+        if (problem != null) Text(stringResource(problem), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val web = window ?: AccessPage.page.takeIf { !AccessPage.failed }
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            if (web != null) key(web) { PointedPage(web, back) }
+            if (web != null) key(web) {
+                PointedPage(web, playback, back, onLeave = onBack, onKeyboard = { if (!keyboard) { keyboard = true; hint++ } }, onKeys = { keyboard = true; hint++ })
+            }
             else if (AccessPage.failed) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val retry = remember { FocusRequester() }
                 TakeFocus(retry)
                 Text(stringResource(R.string.writing_access_failed))
                 OutlinedButton(onClick = { AccessPage.retry(context) }, modifier = Modifier.focusRequester(retry)) { Text(stringResource(R.string.writing_access_retry)) }
             }
+            if (web != null && hint > 0 && problem == null) Text(
+                stringResource(
+                    when {
+                        window != null -> R.string.writing_access_window_hint
+                        !keyboard -> R.string.writing_access_hint
+                        playback != null -> R.string.writing_access_keys_hint_video
+                        else -> R.string.writing_access_keys_hint
+                    },
+                ),
+                style = MaterialTheme.typography.labelLarge, color = Color.White,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).background(Color.Black.copy(alpha = 0.85f), MaterialTheme.shapes.small).padding(horizontal = 16.dp, vertical = 10.dp),
+            )
         }
     }
 }
 
 @Composable
-private fun PointedPage(web: WebView, onBack: () -> Unit) {
+private fun PointedPage(
+    web: WebView, playback: PlaybackControls?, onBack: () -> Unit, onLeave: () -> Unit,
+    /** A keyboard was used. */ onKeyboard: () -> Unit, /** Its keys were asked for. */ onKeys: () -> Unit,
+) {
     val density = LocalDensity.current.density
     val picture = LocalPanelPicture.current
     val focus = remember { FocusRequester() }
@@ -135,14 +166,53 @@ private fun PointedPage(web: WebView, onBack: () -> Unit) {
         }
     }
     TakeFocus(focus, web)
+    DisposableEffect(picture) { onDispose { picture?.keepsShortcut = false } }
+
+    /** The keys that stay Nitrate's: Alt for the video and leaving, as Ctrl with the same letters is Fade In's. */
+    fun ownKey(e: KeyEvent): (() -> Unit)? {
+        val code = e.keyCode
+        when (code) {
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> return playback?.let { { it.togglePlay() } }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> return playback?.let { { if (!it.isPlaying) it.togglePlay() } }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> return playback?.let { { if (it.isPlaying) it.togglePlay() } }
+            KeyEvent.KEYCODE_MEDIA_REWIND -> return playback?.let { { it.seekBy(-10_000) } }
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> return playback?.let { { it.seekBy(30_000) } }
+        }
+        // The right Alt writes characters on many keyboards.
+        val alt = e.isAltPressed && !e.isCtrlPressed && e.metaState and KeyEvent.META_ALT_RIGHT_ON == 0
+        val ctrl = e.isCtrlPressed && !e.isAltPressed
+        return when {
+            alt && code == KeyEvent.KEYCODE_K -> playback?.let { { it.togglePlay() } }
+            alt && code == KeyEvent.KEYCODE_J -> playback?.let { { it.seekBy(-10_000) } }
+            alt && code == KeyEvent.KEYCODE_L -> playback?.let { { it.seekBy(30_000) } }
+            alt && code == KeyEvent.KEYCODE_E -> { { if (picture != null) picture.close() else onLeave() } }
+            ctrl && code == KeyEvent.KEYCODE_SLASH -> onKeys
+            code == KeyEvent.KEYCODE_F10 || (ctrl && code == KeyEvent.KEYCODE_M) -> { {
+                AccessPage.openMenu(web) { x, y -> host[0]?.tap(x * size.width, y * size.height) }
+            } }
+            else -> null
+        }
+    }
 
     fun onKey(e: KeyEvent): Boolean {
         val code = e.keyCode
         val down = e.action == KeyEvent.ACTION_DOWN
+        // An Escape the page had no use for comes round again as Back: it isn't a wish to leave.
+        if (code == KeyEvent.KEYCODE_BACK && e.flags and KeyEvent.FLAG_FALLBACK != 0) return true
+        ownKey(e)?.let { act -> if (down && e.repeatCount == 0) act(); return true }
         if (code == KeyEvent.KEYCODE_BACK) { if (!down) onBack(); return true }
         val ok = code == KeyEvent.KEYCODE_DPAD_CENTER
         val keyboard = devices.isKeyboard(e.deviceId, e.device?.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC, ok, code in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z || code == KeyEvent.KEYCODE_SPACE)
-        if (keyboard) { typing = true; return false }
+        if (keyboard) {
+            typing = true
+            if (!KeyEvent.isModifierKey(code)) onKeyboard()
+            // On a page where nothing has the keys yet, the arrow is said again once its list or script has them.
+            if (down && e.repeatCount == 0 && code in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT) AccessPage.takeKeys(web) {
+                web.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+                web.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+            }
+            return false
+        }
         val way = when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT -> Offset(-1f, 0f)
             KeyEvent.KEYCODE_DPAD_RIGHT -> Offset(1f, 0f)
@@ -177,11 +247,14 @@ private fun PointedPage(web: WebView, onBack: () -> Unit) {
             .focusRequester(focus)
             .onFocusChanged {
                 focused = it.hasFocus
+                picture?.keepsShortcut = it.hasFocus
                 if (!it.hasFocus) { held = null; host[0]?.release() }
                 // Typing needs the page itself to have the keys, not the frame round it.
                 if (it.isFocused) web.post { web.requestFocus() }
             }
             .onPreviewKeyEvent { onKey(it.nativeKeyEvent) }
+            // What the page leaves alone mustn't move focus off it, or close writing.
+            .onKeyEvent { typing && it.nativeKeyEvent.keyCode.let { c -> c == KeyEvent.KEYCODE_ESCAPE || c == KeyEvent.KEYCODE_TAB || c in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT } }
             .focusable()
             .semantics { contentDescription = name }
             .border(2.dp, if (focused) MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.shapes.small)
@@ -237,6 +310,11 @@ private class PageHost(context: Context, private val web: WebView, private val d
         last = Offset(x, y)
         pressedAt = SystemClock.uptimeMillis()
         touch(MotionEvent.ACTION_DOWN)
+    }
+
+    fun tap(x: Float, y: Float) {
+        press(x, y)
+        postDelayed(::release, TAP_MS)
     }
 
     /** Moving with OK held drags. */
@@ -297,5 +375,7 @@ private fun arrow(d: Float) = Path().apply {
 }
 
 private const val HOLD_MS = 180L
+private const val TAP_MS = 60L
+private const val HINT_MS = 12_000L
 private const val MIN_WIDTH_DP = 880f
 private const val WHEEL_DP = 64f
