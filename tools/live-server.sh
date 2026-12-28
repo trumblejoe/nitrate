@@ -22,7 +22,13 @@ if [ -n "$companion" ]; then
   unzip -q "$companion" -d "$dir/data/plugins/Nitrate Companion_$version"
   echo "Companion $version installed"
 fi
-"$dir/jellyfin/jellyfin" --datadir "$dir/data" --cachedir "$dir/cache" --configdir "$dir/config" --logdir "$dir/log" \
+# No internet: a scan otherwise looks every title up at MusicBrainz, TMDb and the like, and one that doesn't
+# answer holds it for 100 seconds and then loses the folder it was in ("Library scan didn't finish: 11 of 12
+# items"). Through a proxy that isn't there each look-up is refused at once, which Jellyfin takes in its stride.
+offline=http://127.0.0.1:9
+env http_proxy=$offline https_proxy=$offline HTTP_PROXY=$offline HTTPS_PROXY=$offline all_proxy= ALL_PROXY= \
+  no_proxy=127.0.0.1,localhost NO_PROXY=127.0.0.1,localhost \
+  "$dir/jellyfin/jellyfin" --datadir "$dir/data" --cachedir "$dir/cache" --configdir "$dir/config" --logdir "$dir/log" \
   --ffmpeg "$dir/ffmpeg/ffmpeg" --nowebclient > "$dir/log/console.log" 2>&1 &
 # The public info answers while the server is still setting itself up (its first-run migrations);
 # the startup wizard's own address answers once it's ready.
