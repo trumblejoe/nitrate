@@ -1715,6 +1715,15 @@ class JellyfinClient(
         sayApart(itemId) { post<GroupPlayDto>("Nitrate", "Partners", "GroupPlay", body = body) }
     }
 
+    override suspend fun groupPlayElsewhere(itemId: String, groupId: String, present: List<String>, before: dev.nitrate.core.model.UserState): Boolean {
+        if (!companionHas("groupplayrecord")) return false
+        post<GroupPlayDto>("Nitrate", "Partners", "GroupPlay", body = GroupPlayDto(
+            dashless(listOf(itemId)), listOf(dashless(listOf(groupId))), OwnStateDto(before.played, before.positionMs, before.playCount, before.lastPlayedMs),
+            record = true, present = present.map { dashless(listOf(it)) },
+        ))
+        return true
+    }
+
     override suspend fun changeCheck(since: String?): dev.nitrate.core.rows.ChangeCheck? {
         if (!companionHas("changes")) return null
         return runCatching {

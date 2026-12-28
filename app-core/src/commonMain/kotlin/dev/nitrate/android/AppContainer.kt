@@ -407,7 +407,26 @@ class AppContainer(
     }
 
     /** Plays sent to the user's other devices, counting for the playlist or rewatch they were played from. */
-    val playThere: dev.nitrate.android.remote.PlayThere by lazy { dev.nitrate.android.remote.PlayThere(server, playlists) { remote } }
+    val playThere: dev.nitrate.android.remote.PlayThere by lazy { dev.nitrate.android.remote.PlayThere(server, playlists, groupPlaying) { remote } }
+
+    private val groupPlaying = object : dev.nitrate.android.remote.PlayThere.Groups {
+        override fun answered(item: dev.nitrate.core.model.MediaItem) = watchPartners.takeOrigin(plugins.host, item)
+        override fun playingFor(item: dev.nitrate.core.model.MediaItem) = (upNextOrigin(item) as? dev.nitrate.core.partners.PlayOrigin.GroupCard)?.groupId
+        override fun startMs(groupId: String, item: dev.nitrate.core.model.MediaItem) = groupStartMs(dev.nitrate.core.partners.PlayOrigin.GroupCard(groupId), item)
+        override fun holds(groupId: String, item: dev.nitrate.core.model.MediaItem) = detailsOrigin(groupId, item) != null
+        override fun present(groupId: String, item: dev.nitrate.core.model.MediaItem) =
+            titleOf(groupId, item)?.let { watchPartners.roomOn(plugins.host, it) }?.takeIf { it.groupId == groupId }?.present.orEmpty()
+
+        override fun startsFor(item: dev.nitrate.core.model.MediaItem, groupId: String?, present: List<String>) {
+            val origin = groupId?.let { dev.nitrate.core.partners.PlayOrigin.GroupCard(it) }
+            if (groupId != null && present.isNotEmpty()) titleOf(groupId, item)?.let { watchPartners.setRoom(plugins.host, it, dev.nitrate.core.partners.SameRoom(groupId, present)) }
+            watchPartners.noteOrigin(item, plugins.host, origin)
+            // What follows it, from a playlist of the group's.
+            if (origin != null) playStartMs(origin, item)
+        }
+
+        private fun titleOf(groupId: String, item: dev.nitrate.core.model.MediaItem) = dev.nitrate.core.partners.TogetherRow.titleOf(item, groupStandings.value, groupId)
+    }
 
     private fun askedToPlay(play: dev.nitrate.core.events.ServerEvent.Play, said: dev.nitrate.core.remote.RemoteSitting?) =
         playThere.asked(play, said, remote.active?.nowPlaying()?.item?.id)

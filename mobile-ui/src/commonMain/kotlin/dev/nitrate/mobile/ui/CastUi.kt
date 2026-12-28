@@ -82,7 +82,7 @@ suspend fun castTo(container: dev.nitrate.android.AppContainer, cast: CastContro
         return true
     }
     val item = play.items.getOrNull(play.startIndex)?.takeIf { it.kind != ItemKind.AUDIO } ?: return send(play)
-    // From a playlist or a rewatch (or chosen on the remote beside one of its titles): it counts for that.
+    // From a playlist, a rewatch or a group (or chosen on the remote beside one of its titles): it counts for that.
     return container.playThere.elsewhere(dev.nitrate.android.remote.PlayThere.CAST, item, play.startMs, nowId) { at -> send(play.copy(startMs = at)) }
 }
 

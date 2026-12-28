@@ -154,19 +154,20 @@ internal fun PlayOnDevices(actions: AppActions, item: MediaItem?, positionMs: ()
                     val at = positionMs()
                     val p = plan()
                     scope.launch {
+                        // What it counts for here (a playlist, a rewatch, a watch group) goes with it.
+                        val counted = there.asPlaying(current)
                         // The guards first, asked here: nothing is sent unless they allow it.
-                        val send = actions.checkBeforeSending(current) ?: return@launch
+                        val send = actions.checkBeforeSending(counted?.takeIf { it.watchGroupId != null } ?: current) ?: return@launch
                         val same = send.id == current.id
-                        // A playlist's or a rewatch's sitting goes on as one there. This player closes first, so its
-                        // stop isn't taken for the other device's; it opens again here when that can't be reached.
-                        val run = actions.container.playlists.sittingNow(current.id)
-                        if (same && run != null) {
+                        // This player closes first, so its stop isn't taken for the other device's; it opens again
+                        // here when that can't be reached.
+                        if (same && counted != null) {
                             actions.scope.launch {
                                 there.handOver(current, onPlayed)
-                                runCatching { there.play(t.id, current.copy(playlistId = run, watchGroupId = null), at, p?.audioIndex, p?.subtitleIndex, p?.mediaSourceId) }
+                                runCatching { there.play(t.id, counted, at, p?.audioIndex, p?.subtitleIndex, p?.mediaSourceId) }
                                     .onSuccess { actions.nav.navigate(RemoteRoute(t.id)) }
                                     .onFailure {
-                                        actions.container.playlists.startedFrom(run, current.id)
+                                        there.playsHere(counted)
                                         actions.nav.navigate(PlayerRoute(current.id, startMs = at))
                                     }
                             }

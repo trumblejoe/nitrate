@@ -12,6 +12,7 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.PlayStop
 import dev.nitrate.core.model.RemoteUserData
 import dev.nitrate.core.model.UserState
+import dev.nitrate.core.partners.PlayOrigin
 import dev.nitrate.core.playlists.PlaylistRuns
 import dev.nitrate.core.remote.RemotePrompt
 import dev.nitrate.core.remote.RemoteSitting
@@ -51,6 +52,7 @@ class PlayThereTest {
         override suspend fun sendMessage(sessionId: String, header: String, text: String) { done += "say $sessionId $header $text" }
         override suspend fun playOn(sessionId: String, itemIds: List<String>, startMs: Long, audioIndex: Int?, subtitleIndex: Int?, mediaSourceId: String?) { done += "play $sessionId ${itemIds.single()} $startMs" }
         override suspend fun sittingElsewhere(itemId: String, playlistId: String, before: UserState): Boolean { done += "sitting $itemId $playlistId ${before.played}"; return true }
+        override suspend fun groupPlayElsewhere(itemId: String, groupId: String, present: List<String>, before: UserState): Boolean { done += "group $itemId $groupId $present ${before.played}"; return true }
         override suspend fun allEpisodes(seriesId: String) = (1..4).map { episode(it) }
         override suspend fun userData(itemId: String) = RemoteUserData(played = true, positionMs = 0, lastPlayedMs = null)
         override fun events() = heard
@@ -58,13 +60,23 @@ class PlayThereTest {
     }
     private val playing = PlaylistPlaying(server, null, nowMs = { now })
     private var here: String? = null
-    private val there: PlayThere by lazy { PlayThere(server, playing) { hub } }
+    private var answer: PlayOrigin? = null
+    private var groupHere: String? = null
+    private val groups = object : PlayThere.Groups {
+        override fun answered(item: MediaItem) = answer.also { answer = null }
+        override fun playingFor(item: MediaItem) = groupHere.takeIf { item.seriesId == "series-1" }
+        override fun startMs(groupId: String, item: MediaItem) = 42_000L
+        override fun holds(groupId: String, item: MediaItem) = item.seriesId == "series-1"
+        override fun present(groupId: String, item: MediaItem) = if (groupId == "g2") listOf("user-2") else emptyList()
+        override fun startsFor(item: MediaItem, groupId: String?, present: List<String>) { done += "starts ${item.id} $groupId $present" }
+    }
+    private val there: PlayThere by lazy { PlayThere(server, playing, groups) { hub } }
     private val hub: RemoteControlHub by lazy { RemoteControlHub(server, onPlay = { p, said -> there.asked(p, said, here) }) }
 
     @Test fun nitrateIsToldBeforeAndTheCompanionForAnyOther() = runBlocking {
         val e = episode(2).copy(playlistId = run)
         there.play("tv", e, 60_000)
-        assertEquals(listOf("say tv ${RemoteSitting.HEADER} ${RemoteSitting.encode(RemoteSitting("s1e2", run))}", "play tv s1e2 60000"), done)
+        assertEquals(listOf("say tv ${RemoteSitting.HEADER} ${RemoteSitting.encode(RemoteSitting("s1e2", run, showId = "series-1"))}", "play tv s1e2 60000"), done)
         done.clear()
         there.play("web", episode(1).copy(playlistId = run), 0)
         assertEquals(listOf("play web s1e1 0", "sitting s1e1 $run true"), done)
@@ -76,10 +88,38 @@ class PlayThereTest {
         there.play("web", MediaItem("m1", "Nitrate", ItemKind.MOVIE), 5_000, alongside = true)
         assertEquals(listOf("play web m1 5000"), done)
         done.clear()
-        // On its own, and a group's: neither is a sitting.
+        // On its own: nothing to say.
         there.play("tv", episode(2), 0)
-        there.play("web", e.copy(watchGroupId = "g1"), 0)
-        assertEquals(listOf("play tv s1e2 0", "play web s1e2 0"), done)
+        assertEquals(listOf("play tv s1e2 0"), done)
+    }
+
+    @Test fun aGroupsPlayStaysTheGroups() = runBlocking {
+        val e = episode(2).copy(watchGroupId = "g1", playlistId = "p1")
+        assertEquals(42_000, there.startMs(e))
+        there.play("tv", e, 42_000)
+        assertEquals(RemoteSitting("s1e2", showId = "series-1", groupId = "g1"), RemoteSitting.decode(done.first().substringAfter("${RemoteSitting.HEADER} ")))
+        done.clear()
+        there.play("web", episode(1).copy(watchGroupId = "g1"), 0)
+        there.play("web", episode(2), 0, alongside = true)
+        assertEquals(listOf("play web s1e1 0", "group s1e1 g1 [] true", "play web s1e2 42000", "group s1e2 g1 [] true"), done)
+        done.clear()
+        // The guard's answer decides: in the same room with another group, or on their own.
+        answer = PlayOrigin.GroupCard("g2")
+        there.play("web", episode(1), 0)
+        answer = PlayOrigin.ForMyself
+        there.play("web", e, 0)
+        assertEquals(listOf("play web s1e1 0", "group s1e1 g2 [user-2] true", "play web s1e2 0"), done)
+        // What plays here goes on elsewhere as the group's.
+        groupHere = "g1"
+        assertEquals("g1", there.asPlaying(episode(3))?.watchGroupId)
+        assertNull(there.asPlaying(MediaItem("m1", "Nitrate", ItemKind.MOVIE)))
+        done.clear()
+        // And here, asked for by a phone: for the group it says, that of what plays here, or none.
+        val play = ServerEvent.Play(listOf("s1e2"), 7_000, "PlayNow", null, null)
+        assertEquals(7_000L, there.asked(play, RemoteSitting("s1e2", showId = "series-1", groupId = "g2", present = listOf("user-2")), null).startMs)
+        assertEquals(42_000L, there.asked(play, RemoteSitting("s1e2", showId = "series-1", alongside = true), "s1e1").startMs)
+        assertEquals(7_000L, there.asked(play, null, "s1e1").startMs)
+        assertEquals(listOf("starts s1e2 g2 [user-2]", "starts s1e2 g1 []", "starts s1e2 null []"), done)
     }
 
     @Test fun whatIsAskedForHereCountsForWhatWasSaid() = runBlocking {

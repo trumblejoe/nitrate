@@ -119,9 +119,9 @@ fun PlayOnDialog(actions: AppActions, item: MediaItem, startMs: Long, onDismiss:
                                     }
                                     runCatching {
                                         val tracks = runCatching { actions.container.trackSetup(send) }.getOrNull()
-                                        // From a playlist or a rewatch, where that left it.
+                                        // From a playlist, a rewatch or a group, where that left it.
                                         actions.container.playThere.play(
-                                            d.id, send, if (send.id == item.id && send.playlistId == null) startMs else actions.container.playThere.startMs(send),
+                                            d.id, send, actions.container.playThere.startMs(send, if (send.id == item.id) startMs else send.user.positionMs),
                                             audioIndex = tracks?.audioIndex, subtitleIndex = tracks?.subtitleIndex,
                                             mediaSourceId = dev.nitrate.android.playback.VersionChoices[send.id],
                                         )
@@ -153,8 +153,13 @@ fun PlayOnDialog(actions: AppActions, item: MediaItem, startMs: Long, onDismiss:
                     sending = d.id
                     failed = null
                     scope.launch {
-                        val sent = actions.fromHere(item)
-                        val ok = runCatching { castTo(actions.container, cast, d, castPlayFor(actions.container, sent, fromStart = false, startMs = if (sent.playlistId == null) startMs else actions.container.playThere.startMs(sent))) }.getOrDefault(false)
+                        // The guards here too.
+                        val sent = actions.checkBeforeSending(item)
+                        if (sent == null) {
+                            sending = null
+                            return@launch
+                        }
+                        val ok = runCatching { castTo(actions.container, cast, d, castPlayFor(actions.container, sent, fromStart = false, startMs = actions.container.playThere.startMs(sent, if (sent.id == item.id) startMs else sent.user.positionMs))) }.getOrDefault(false)
                         sending = null
                         if (ok) { onSent(); onDismiss(); actions.nav.navigate(RemoteRoute(CAST_REMOTE)) } else failed = getString(Res.string.remote_play_cast_failed, d.name)
                     }

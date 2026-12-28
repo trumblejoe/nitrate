@@ -313,6 +313,17 @@ class WatchStateNowTest {
         assertEquals(0, synchronized(paths) { paths.count { it.startsWith("POST /UserItems/") } })
     }
 
+    /** A group's play sent to such a device: the Companion is asked to move the group's record on too. */
+    @Test fun aGroupPlayOnAnotherDeviceIsRecordedByTheCompanion() = runBlocking {
+        val own = dev.nitrate.core.model.UserState(played = true, positionMs = 0)
+        assertEquals(false, client().groupPlayElsewhere(id, playlist, emptyList(), own))
+        companion = true
+        features = "\"groupplay\",\"groupplayrecord\""
+        assertTrue(client().groupPlayElsewhere(id, playlist, listOf(id), own))
+        val sent = synchronized(bodies) { bodies["/Nitrate/Partners/GroupPlay"] }.orEmpty()
+        assertTrue(sent, sent.contains("\"Record\":true") && sent.contains("\"Present\":[\"${id.replace("-", "")}\"]"))
+    }
+
     /** A track change restarts the stream: said to the Companion before that stop, and the playback is still the group's until its end. */
     @Test fun aRestartedGroupPlayIsStillTheGroups() = runBlocking {
         companion = true

@@ -242,9 +242,6 @@ class AppActions(
         if (dev.nitrate.core.playlists.PlaylistRuns.isRewatch(playlistId) && !dev.nitrate.core.playlists.Rewatches.holds(playlistId, it)) it else it.copy(playlistId = playlistId)
     }
 
-    /** [item] as this page plays it: with the group, playlist or collection it's played from. */
-    fun fromHere(item: MediaItem): MediaItem = tag(item)
-
     /** The rewatch [item] belongs to on this page, for the pages opened from it; null: none. */
     fun rewatchOf(item: MediaItem): String? = tag(item).playlistId?.takeIf(dev.nitrate.core.playlists.PlaylistRuns::isRewatch)
 
@@ -404,9 +401,9 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             cast != null && cast.state.value.connected != null && target.kind != dev.nitrate.core.model.ItemKind.TV_CHANNEL &&
                 castTo(container, cast, null, castPlayFor(container, target, fromStart, startMs))
 
-        // From a place: a playlist's or rewatch's title goes to the Chromecast from where that left it.
+        // From a place: a playlist's, rewatch's or group's title goes to the Chromecast from where that left it.
         suspend fun goAt(target: dev.nitrate.core.model.MediaItem, startMs: Long) {
-            if (target.playlistId != null && target.watchGroupId == null && casts(target, false, startMs)) return
+            if ((target.playlistId != null || target.watchGroupId != null) && casts(target, false, startMs)) return
             nav.navigate(playerRoute(target.id, false).copy(startMs = startMs), RollingOn.inPlace)
         }
 

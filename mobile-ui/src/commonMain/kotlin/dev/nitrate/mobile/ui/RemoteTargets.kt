@@ -105,13 +105,17 @@ class SessionTarget(
     override suspend fun play(item: MediaItem, startMs: Long) {
         val send = beforeSending(item) ?: return
         val tracks = runCatching { container.trackSetup(send) }.getOrNull()
-        // Chosen while something plays there: part of the same playlist or rewatch, if that is.
+        // Chosen while something plays there: part of the same playlist, rewatch or group's watching, if that is.
         container.playThere.play(sessionId, send, if (send.id == item.id) startMs else container.playThere.startMs(send), audioIndex = tracks?.audioIndex, subtitleIndex = tracks?.subtitleIndex, alongside = true)
     }
 }
 
-/** The Chromecast being cast to. */
-class CastTarget(private val container: AppContainer, private val cast: CastControl) : RemoteTarget {
+/** The Chromecast being cast to. [beforeSending]: as for [SessionTarget]. */
+class CastTarget(
+    private val container: AppContainer,
+    private val cast: CastControl,
+    private val beforeSending: suspend (MediaItem) -> MediaItem? = { it },
+) : RemoteTarget {
     private val server get() = container.server
     override val pollMs = 1_000L
     private var item: MediaItem? = null
@@ -149,6 +153,7 @@ class CastTarget(private val container: AppContainer, private val cast: CastCont
     )
 
     override suspend fun play(item: MediaItem, startMs: Long) {
-        castTo(container, cast, null, castPlayFor(container, item, fromStart = false, startMs = startMs), nowId = this.item?.id)
+        val send = beforeSending(item) ?: return
+        castTo(container, cast, null, castPlayFor(container, send, fromStart = false, startMs = if (send.id == item.id) startMs else container.playThere.startMs(send)), nowId = this.item?.id)
     }
 }

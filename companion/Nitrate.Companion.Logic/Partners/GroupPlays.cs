@@ -30,7 +30,9 @@ public record OwnState(bool Played, long PositionMs, int PlayCount, long? LastPl
 /// <param name="GroupIds">The groups it's watched for.</param>
 /// <param name="Before">Their own state before it started.</param>
 /// <param name="At">When it was said.</param>
-public record GroupPlayState(Guid UserId, Guid ItemId, IReadOnlyList<Guid> GroupIds, OwnState Before, DateTimeOffset At);
+/// <param name="Record">The group whose record moves on as it stops: it plays on a device that isn't Nitrate, so no app there does it. Null: the app does.</param>
+/// <param name="Present">With <paramref name="Record"/>, the members watching in the same room.</param>
+public record GroupPlayState(Guid UserId, Guid ItemId, IReadOnlyList<Guid> GroupIds, OwnState Before, DateTimeOffset At, GroupRef? Record = null, IReadOnlyList<Guid>? Present = null);
 
 /// <summary>
 /// Keeps a group watch out of the person's own history. Every playback reports to Jellyfin under
@@ -38,7 +40,7 @@ public record GroupPlayState(Guid UserId, Guid ItemId, IReadOnlyList<Guid> Group
 /// last-played date; for a playback watched for a group (said by the app as it starts, with the
 /// person's own state from before), that state is put back when Jellyfin says the playback
 /// stopped, whichever app or device it was and even if the app was closed meanwhile. The group's
-/// side is its own record and resume point. Kept in memory (handed over between logic versions);
+/// side is its own record and resume point, written by the app, or here for a playback sent to a device that isn't Nitrate. Kept in memory (handed over between logic versions);
 /// one not stopped within <see cref="Keep"/> is forgotten.
 /// </summary>
 public class GroupPlays : IHostedService
@@ -46,6 +48,10 @@ public class GroupPlays : IHostedService
     /// <summary>How long a group playback is waited for to stop.</summary>
     public static readonly TimeSpan Keep = TimeSpan.FromHours(12);
 
+    /// <summary>Less than this in, a part isn't worth resuming (as in the apps).</summary>
+    public const long ResumeFromMs = 30_000;
+
+    private readonly PartnerHub? _partners;
     private readonly ISessionManager _sessions;
     private readonly ILibraryManager _library;
     private readonly IUserManager _users;
@@ -56,8 +62,9 @@ public class GroupPlays : IHostedService
     private readonly ConcurrentDictionary<(Guid User, Guid Item), GroupPlayState> _plays = new();
 
     /// <summary>Initializes a new instance of the <see cref="GroupPlays"/> class.</summary>
-    public GroupPlays(ISessionManager sessions, ILibraryManager library, IUserManager users, IUserDataManager userData, TimeProvider time, Nitrate.Companion.WatchLog.WatchLogBook? log = null)
+    public GroupPlays(ISessionManager sessions, ILibraryManager library, IUserManager users, IUserDataManager userData, TimeProvider time, Nitrate.Companion.WatchLog.WatchLogBook? log = null, PartnerHub? partners = null)
     {
+        _partners = partners;
         _log = log;
         _sessions = sessions;
         _library = library;
@@ -83,15 +90,16 @@ public class GroupPlays : IHostedService
 
     /// <summary>
     /// [user] is watching [itemId] for [groupIds], their own state before it being [before]. Said again
-    /// for the same playback (the groups changed), the state from the first time is kept.
+    /// for the same playback (the groups changed), the state from the first time is kept. With [record], that group's
+    /// record moves on as it stops (<see cref="Count"/>), for those [present] too.
     /// </summary>
-    public void Playing(Guid user, Guid itemId, IReadOnlyList<Guid> groupIds, OwnState before)
+    public void Playing(Guid user, Guid itemId, IReadOnlyList<Guid> groupIds, OwnState before, GroupRef? record = null, IReadOnlyList<Guid>? present = null)
     {
         Prune();
         _plays.AddOrUpdate(
             (user, itemId),
-            _ => new GroupPlayState(user, itemId, groupIds, before, _time.GetUtcNow()),
-            (_, old) => old with { GroupIds = groupIds, At = _time.GetUtcNow() });
+            _ => new GroupPlayState(user, itemId, groupIds, before, _time.GetUtcNow(), record, present),
+            (_, old) => old with { GroupIds = groupIds, At = _time.GetUtcNow(), Record = record, Present = present });
         _log?.Note(user, Nitrate.Companion.WatchLog.WatchLogBook.Said, itemId, e => e with { GroupIds = groupIds, Before = before });
     }
 
@@ -147,6 +155,52 @@ public class GroupPlays : IHostedService
         return true;
     }
 
+    /// <summary>
+    /// [user]'s group playback of [itemId] stopped at [positionMs] of [runtimeMs] ([ended]: played to the end): where
+    /// it was said to be recorded here, watched for the group (and those in the room), else the group's resume point.
+    /// Before <see cref="Restore"/>, which forgets it. False when there was nothing to record.
+    /// </summary>
+    public bool Count(Guid user, Guid itemId, long positionMs, long? runtimeMs, bool ended)
+    {
+        if (_partners is null || !_plays.TryGetValue((user, itemId), out var play) || play.Record is not { } group || _time.GetUtcNow() - play.At >= Keep)
+        {
+            return false;
+        }
+
+        try
+        {
+            if (ended || (runtimeMs is > 0 && positionMs >= runtimeMs.Value * Nitrate.Companion.Playlists.PlaylistRules.WatchedShare))
+            {
+                if (play.Present is { Count: > 0 } present)
+                {
+                    _partners.WatchedWith(user, group, new[] { itemId }, present.ToList());
+                }
+                else
+                {
+                    _partners.Mark(user, new[] { group }, new[] { itemId });
+                }
+
+                _log?.Note(user, Nitrate.Companion.WatchLog.WatchLogBook.GroupMarked, itemId, e => e with { GroupIds = play.GroupIds });
+            }
+            else if (positionMs >= ResumeFromMs)
+            {
+                _partners.SetResume(user, group, itemId, positionMs);
+                _log?.Note(user, Nitrate.Companion.WatchLog.WatchLogBook.GroupResume, itemId, e => e with { GroupIds = play.GroupIds, PositionMs = positionMs });
+            }
+            else
+            {
+                return false;
+            }
+
+            return true;
+        }
+        catch (PartnerException)
+        {
+            // The group, or the title in it, is gone meanwhile: nothing to count it in.
+            return false;
+        }
+    }
+
     /// <summary>[before] laid over [data] (only what a playback changes: watched, resume point, play count, last played).</summary>
     public static void Apply(MediaBrowser.Controller.Entities.UserItemData data, OwnState before)
     {
@@ -167,7 +221,15 @@ public class GroupPlays : IHostedService
 
             foreach (var user in e.Users ?? new List<Jellyfin.Database.Implementations.Entities.User>())
             {
-                Restore(user.Id, e.Item.Id);
+                try
+                {
+                    Count(user.Id, e.Item.Id, (e.PlaybackPositionTicks ?? 0) / TimeSpan.TicksPerMillisecond, e.Item.RunTimeTicks / TimeSpan.TicksPerMillisecond, e.PlayedToCompletion);
+                }
+                finally
+                {
+                    // Their own state is put back whatever became of the group's.
+                    Restore(user.Id, e.Item.Id);
+                }
             }
         }
         catch (Exception)

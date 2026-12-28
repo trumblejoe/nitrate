@@ -396,7 +396,7 @@ internal data class QueryTimeDto(val tag: String, val ms: Long)
 internal data class GoesOnDto(val itemId: String)
 
 @Serializable
-internal data class GroupPlayDto(val itemId: String, val groupIds: List<String>, val before: OwnStateDto)
+internal data class GroupPlayDto(val itemId: String, val groupIds: List<String>, val before: OwnStateDto, val record: Boolean = false, val present: List<String> = emptyList())
 
 @Serializable
 internal data class OwnStateDto(val played: Boolean, val positionMs: Long, val playCount: Int, val lastPlayedMs: Long? = null) {
