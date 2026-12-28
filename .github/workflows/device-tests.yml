@@ -148,7 +148,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # The same phone image and hardware as baseline-profiles.yml.
+      # The same phone image and hardware as baseline-profiles.yml, but drawn through ANGLE (swangle): the emulator's older
+      # SwiftShader crashes in its own drawing code as the player turns back upright, about one run in six.
       - uses: reactivecircus/android-emulator-runner@v2
         id: first
         continue-on-error: true
@@ -160,7 +161,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swangle_indirect -no-boot-anim -camera-back none
           script: tools/device-tests/rehearse-phone.sh
       # The emulator can freeze whole as the screen turns back upright (seen leaving the player; Nitrate's part ends there).
       # Only then, with no check failed, a second and last try: a fresh phone, and a fresh server, as the first try's plays
@@ -186,7 +187,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swangle_indirect -no-boot-anim -camera-back none
           script: tools/device-tests/rehearse-phone.sh
       # The emulator has died partway without a word (out of memory, or a crash of its own?): what the machine says about it.
       # Only the names of its crash files: a copy of its memory doesn't belong in a public artifact.
