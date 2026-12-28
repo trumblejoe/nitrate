@@ -7,6 +7,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 
+/** What changed in one version, under its [title]. */
+data class VersionChanges(val title: String, val notes: List<String>)
+
 /** A published build of one app (phone or TV) that can be installed over this one. */
 data class AppRelease(
     val tag: String,
@@ -21,6 +24,11 @@ data class AppRelease(
     val notes: List<String>,
     /** Beta (a GitHub pre-release) or stable. */
     val channel: UpdateChannel = if (prerelease) UpdateChannel.BETA else UpdateChannel.STABLE,
+    /**
+     * What an update to this release brings, version by version, newest first: its own changes, then
+     * those of the versions being skipped ([Releases.newest] adds them). Never a version with nothing to say.
+     */
+    val changes: List<VersionChanges> = if (notes.isEmpty()) emptyList() else listOf(VersionChanges(title, notes)),
 )
 
 /**
@@ -95,12 +103,32 @@ object Releases {
         }.sortedByDescending { it.versionCode }
     }
 
-    /** The release to update to, newer than [currentCode]: the newest stable one, or with [UpdateChannel.BETA] the newest of all. */
-    fun newest(releases: List<AppRelease>, currentCode: Int, channel: UpdateChannel): AppRelease? = when (channel) {
-        UpdateChannel.NONE -> null
-        UpdateChannel.BETA -> releases.maxByOrNull { it.versionCode }
-        UpdateChannel.STABLE -> releases.filter { it.channel == UpdateChannel.STABLE }.maxByOrNull { it.versionCode }
-    }?.takeIf { it.versionCode > currentCode }
+    /** The most versions an update's "What's new" lists, however many are being skipped. */
+    const val VERSIONS_SHOWN = 3
+
+    /**
+     * The release to update to, newer than [currentCode]: the newest stable one, or with
+     * [UpdateChannel.BETA] the newest of all. Its [AppRelease.changes] cover the versions skipped too.
+     */
+    fun newest(releases: List<AppRelease>, currentCode: Int, channel: UpdateChannel): AppRelease? {
+        val newer = when (channel) {
+            UpdateChannel.NONE -> emptyList()
+            UpdateChannel.BETA -> releases
+            UpdateChannel.STABLE -> releases.filter { it.channel == UpdateChannel.STABLE }
+        }.filter { it.versionCode > currentCode }.sortedByDescending { it.versionCode }
+        return newer.firstOrNull()?.copy(changes = changes(newer))
+    }
+
+    /**
+     * The latest [VERSIONS_SHOWN] of [newer] (newest first) with their changes. A stable release's notes
+     * repeat those of the betas before it, so a change is listed once, under the newest version naming it.
+     */
+    private fun changes(newer: List<AppRelease>): List<VersionChanges> {
+        val listed = mutableSetOf<String>()
+        return newer.map { r -> VersionChanges(r.title, r.notes.filter(listed::add)) }
+            .filter { it.notes.isNotEmpty() }
+            .take(VERSIONS_SHOWN)
+    }
 
     fun versionCode(tag: String, notes: String): Int? =
         codeNote.find(notes)?.groupValues?.get(1)?.toIntOrNull()
