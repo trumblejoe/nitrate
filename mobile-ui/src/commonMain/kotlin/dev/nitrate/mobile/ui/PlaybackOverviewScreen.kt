@@ -1,10 +1,6 @@
 package dev.nitrate.mobile.ui
 
-import dev.nitrate.android.words.said
-import dev.nitrate.core.words.code
-import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,8 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -24,8 +18,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -37,21 +31,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.text
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.playback.OverviewEntry
 import dev.nitrate.core.playback.OverviewFilter
-import dev.nitrate.core.playback.PlaybackOverview
-import dev.nitrate.mobile.ui.res.letter_filter_hint
+import dev.nitrate.core.words.code
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.close
-import dev.nitrate.mobile.ui.res.playback_overview_all
+import dev.nitrate.mobile.ui.res.letter_filter_hint
 import dev.nitrate.mobile.ui.res.playback_overview_all_libraries
 import dev.nitrate.mobile.ui.res.playback_overview_change_it
 import dev.nitrate.mobile.ui.res.playback_overview_done_test_again
 import dev.nitrate.mobile.ui.res.playback_overview_dropped
 import dev.nitrate.mobile.ui.res.playback_overview_empty
 import dev.nitrate.mobile.ui.res.playback_overview_last_test
+import dev.nitrate.mobile.ui.res.playback_overview_library
 import dev.nitrate.mobile.ui.res.playback_overview_not_shared
 import dev.nitrate.mobile.ui.res.playback_overview_open
 import dev.nitrate.mobile.ui.res.playback_overview_played
@@ -66,6 +62,7 @@ import dev.nitrate.mobile.ui.res.playback_overview_send_failed
 import dev.nitrate.mobile.ui.res.playback_overview_sending
 import dev.nitrate.mobile.ui.res.playback_overview_sent
 import dev.nitrate.mobile.ui.res.playback_overview_shared
+import dev.nitrate.mobile.ui.res.playback_overview_showing
 import dev.nitrate.mobile.ui.res.playback_overview_start
 import dev.nitrate.mobile.ui.res.playback_overview_test_again
 import dev.nitrate.mobile.ui.res.playback_overview_test_play
@@ -135,10 +132,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(Res.string.playback_overview_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(libraryId == null, { libraryId = null }, label = { Text(stringResource(Res.string.playback_overview_all)) })
-                    libraries.forEach { l -> FilterChip(libraryId == l.id, { libraryId = l.id }, label = { Text(l.name) }) }
-                }
+                ChoiceLine(stringResource(Res.string.playback_overview_library), listOf<Pair<String?, String>>(null to stringResource(Res.string.playback_overview_all_libraries)) + libraries.map { it.id to it.name }, libraryId) { libraryId = it }
                 LetterFilter(letter, { letter = it })
                 if (letter == null) Text(stringResource(Res.string.letter_filter_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 reading?.let { (done, total) ->
@@ -154,9 +148,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
             item {
                 Column(Modifier.padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(o.settings.map { (k, v) -> "${k.text()}: ${v.text()}" }.joinToString("  ·  "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OverviewFilter.entries.forEach { f -> FilterChip(filter == f, { filter = f }, label = { Text("${f.label.text()} · ${o.count(f)}") }) }
-                    }
+                    ChoiceLine(stringResource(Res.string.playback_overview_showing), OverviewFilter.entries.map { it to "${it.label.text()} · ${o.count(it)}" }, filter) { filter = it }
                     val sending = stringResource(Res.string.playback_overview_sending)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(onClick = {

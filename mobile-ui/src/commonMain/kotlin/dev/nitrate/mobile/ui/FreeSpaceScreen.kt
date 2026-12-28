@@ -58,6 +58,7 @@ import dev.nitrate.mobile.ui.res.free_space_failed
 import dev.nitrate.mobile.ui.res.free_space_first_of
 import dev.nitrate.mobile.ui.res.free_space_intro
 import dev.nitrate.mobile.ui.res.free_space_kept
+import dev.nitrate.mobile.ui.res.free_space_library
 import dev.nitrate.mobile.ui.res.free_space_not_watched_for
 import dev.nitrate.mobile.ui.res.free_space_nothing
 import dev.nitrate.mobile.ui.res.free_space_nothing_watched
@@ -127,10 +128,7 @@ fun FreeSpaceScreen(actions: AppActions) {
                     return@Column
                 }
                 Text(stringResource(Res.string.free_space_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(ask.libraryId == null, { ask = ask.copy(libraryId = null) }, enabled = !deleting, label = { Text(stringResource(Res.string.free_space_all_libraries)) })
-                    libraries.forEach { l -> FilterChip(ask.libraryId == l.id, { ask = ask.copy(libraryId = l.id) }, enabled = !deleting, label = { Text(l.name) }) }
-                }
+                ChoiceLine(stringResource(Res.string.free_space_library), listOf<Pair<String?, String>>(null to stringResource(Res.string.free_space_all_libraries)) + libraries.map { it.id to it.name }, ask.libraryId) { if (!deleting) ask = ask.copy(libraryId = it) }
                 Text(stringResource(Res.string.free_space_not_watched_for), style = MaterialTheme.typography.titleSmall)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     SpaceAge.entries.forEach { a -> FilterChip(ask.age == a, { ask = ask.aged(a) }, enabled = !deleting, label = { Text(a.label.text()) }) }

@@ -1,20 +1,5 @@
 package dev.nitrate.tv.ui.settings
 
-import dev.nitrate.android.words.said
-import dev.nitrate.core.words.code
-import dev.nitrate.android.words.text
-import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,10 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -38,25 +23,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
-import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.android.AppContainer
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.text
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.playback.OverviewEntry
 import dev.nitrate.core.playback.OverviewFilter
-import dev.nitrate.core.playback.PlaybackOverview
-import dev.nitrate.tv.ui.lists.TvDialog
-import kotlinx.coroutines.launch
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.platform.LocalContext
+import dev.nitrate.core.words.code
 import dev.nitrate.tv.R
+import dev.nitrate.tv.ui.lists.ChoiceLine
+import dev.nitrate.tv.ui.lists.TvDialog
+import dev.nitrate.tv.ui.theme.Button
+import dev.nitrate.tv.ui.theme.OutlinedButton
+import kotlinx.coroutines.launch
 
 /**
  * Settings → Library playback overview: every film and episode the user can see and how each would
@@ -115,10 +104,10 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.playback_overview_title), style = MaterialTheme.typography.headlineMedium)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { FilterChip(libraryId == null, { libraryId = null }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.playback_overview_all_libraries)) } }
-                    items(libraries, key = { it.id }) { l -> FilterChip(libraryId == l.id, { libraryId = l.id }) { Text(l.name) } }
-                }
+                ChoiceLine(
+                    stringResource(R.string.playback_overview_library), listOf<Pair<String?, String>>(null to stringResource(R.string.playback_overview_all_libraries)) + libraries.map { it.id to it.name },
+                    libraryId, Modifier.focusRequester(first),
+                ) { libraryId = it }
                 LetterFilter(letter, { letter = it })
                 if (letter == null) Text(stringResource(R.string.letter_filter_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 reading?.let { (done, total) -> Text(if (total > 0) stringResource(R.string.playback_overview_reading_count, done, total) else stringResource(R.string.playback_overview_reading), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -130,11 +119,7 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                     // How this TV is set: what decides the answers below.
                     Text(o.settings.map { (k, v) -> "${k.text()}: ${v.text()}" }.joinToString("  ·  "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(OverviewFilter.entries.toList(), key = { it.name }) { f ->
-                            FilterChip(filter == f, { filter = f }) { Text("${f.label.text()} · ${o.count(f)}") }
-                        }
-                    }
+                    ChoiceLine(stringResource(R.string.playback_overview_showing), OverviewFilter.entries.map { it to "${it.label.text()} · ${o.count(it)}" }, filter) { filter = it }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Button(onClick = {
                             sent = context.getString(R.string.playback_overview_sending)
@@ -244,7 +229,8 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    // The list places its first line a frame or more later: asked until it takes.
+    LaunchedEffect(Unit) { hold(first) }
 }
 
 /** A trail in a box that scrolls with ▲▼ (text alone can't take focus on a TV). */

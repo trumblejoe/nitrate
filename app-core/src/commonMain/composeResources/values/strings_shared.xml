@@ -67,7 +67,6 @@
     <string name="partners_cadence_weekly">Weekly</string>
     <string name="partners_cadence_monthly">Monthly</string>
     <string name="partners_cadence_note">Binge: everything is available now. The others open new parts to the group on a schedule. Everyone watches what is open when they like.</string>
-    <string name="partners_month_day_line">On day %1$d of each month</string>
     <string name="partners_first_open_now">Open now</string>
     <string name="partners_first_on_release">On the first release</string>
     <string name="partners_order_separate">Separate</string>
@@ -75,10 +74,8 @@
     <string name="partners_order_note">Separate: each title keeps its own pace. Sequential: the titles go one after another, each starting when the one before is done. For a mixed order, such as two shows interleaved, make a playlist and watch that.</string>
     <string name="partners_together_about">When on, spoilers past the group's progress are hidden, and Nitrate asks before you play something the group has not watched yet.</string>
     <string name="partners_together_about_locked">When on, spoilers past the group's progress are hidden, and what the group has not watched yet plays only when you watch it together.</string>
-    <string name="partners_pace_note_binge">Everything is available now. Everyone watches when they like.</string>
-    <string name="partners_pace_note_paced">New parts become available to the group on this schedule. Everyone watches them when they like from then on.</string>
     <string name="partners_invite_terms_meet_each">Live Group Sessions: %1$s. The group meets then to watch each title's next part together.</string>
-    <string name="partners_session_note">A regular time to watch live together. Everyone is reminded 15 minutes before, and asked to start when it's time.</string>
+    <string name="partners_session_note">A regular time to watch live together.\nEveryone is reminded 15 minutes before, and asked to start when it's time.</string>
     <string name="partners_how_off">Keep pace off</string>
     <string name="partners_how_on">Keep pace</string>
     <string name="partners_play_ahead">If someone plays ahead</string>
@@ -4129,7 +4126,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="broadcast_today">Today</string>
     <string name="broadcast_join_now">Start from what is on now</string>
     <string name="broadcast_join_note">Earlier titles are marked as watched in this playlist only.</string>
-    <string name="broadcast_start_in">Start in %1$d</string>
     <string name="broadcast_year_earlier">A year earlier</string>
     <string name="broadcast_year_later">A year later</string>
     <string name="broadcast_dates">%1$s to %2$s</string>
@@ -5534,4 +5530,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="group_stats_finished">Finished by everyone</string>
     <string name="group_stats_everyone">Everyone has watched %1$d of %2$d</string>
     <string name="group_stats_some">%1$d more watched by some of you</string>
+    <string name="story_colour_none">None</string>
+    <string name="story_colour_red">Red</string>
+    <string name="story_colour_orange">Orange</string>
+    <string name="story_colour_yellow">Yellow</string>
+    <string name="story_colour_green">Green</string>
+    <string name="story_colour_blue">Blue</string>
+    <string name="story_colour_purple">Purple</string>
 </resources>

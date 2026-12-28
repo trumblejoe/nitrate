@@ -1,77 +1,30 @@
 package dev.nitrate.mobile.ui
 
-import dev.nitrate.android.words.text
-import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_paper
-import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_paper_a4
-import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_paper_letter
-import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_scene_numbers
-import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_scene_numbers_note
-import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_continueds
-import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_continueds_note
-import dev.nitrate.mobile.ui.res.settings_pages_details_layout
-import dev.nitrate.mobile.ui.res.settings_pages_look
-import dev.nitrate.mobile.ui.res.settings_pages_details_shown
-import dev.nitrate.mobile.ui.res.settings_pages_look_your_own
-import dev.nitrate.mobile.ui.res.settings_pages_look_top
-import dev.nitrate.mobile.ui.res.settings_pages_look_title
-import dev.nitrate.mobile.ui.res.settings_pages_look_play
-import dev.nitrate.mobile.ui.res.settings_pages_in_progress_labels
-import dev.nitrate.mobile.ui.res.settings_pages_in_progress_labels_detail
-import dev.nitrate.mobile.ui.res.settings_pages_row_titles
-import dev.nitrate.mobile.ui.res.settings_pages_row_titles_detail
-import dev.nitrate.mobile.ui.res.settings_pages_show_layout
-import dev.nitrate.mobile.ui.res.settings_pages_home_opens
-import dev.nitrate.mobile.ui.res.settings_pages_season_layout
-import dev.nitrate.mobile.ui.res.settings_pages_burn_in_note
-import dev.nitrate.mobile.ui.res.settings_pages_theme
-import dev.nitrate.mobile.ui.res.settings_pages_theme_detail
-import dev.nitrate.mobile.ui.res.settings_theme_glass
-import dev.nitrate.mobile.ui.res.settings_theme_marquee
-import dev.nitrate.mobile.ui.res.settings_theme_archive
-import dev.nitrate.mobile.ui.res.settings_theme_soft
-import dev.nitrate.mobile.ui.res.settings_theme_editorial
-import dev.nitrate.mobile.ui.res.settings_theme_paper
-import dev.nitrate.mobile.ui.res.settings_theme_signal
-import dev.nitrate.mobile.ui.res.settings_theme_drench
-import dev.nitrate.mobile.ui.res.settings_theme_velvet
-import dev.nitrate.mobile.ui.res.settings_theme_poster_board
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Column
-import dev.nitrate.core.pages.DisplayPrefs
-import dev.nitrate.core.pages.CardTitles
-import dev.nitrate.core.pages.AccentMode
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.clip
-import androidx.compose.material3.FilterChip
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -81,37 +34,39 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import dev.nitrate.android.words.text
 import dev.nitrate.core.episodes.EpisodeOrder.Scope
 import dev.nitrate.core.episodes.PreviousEpisodePlugin
 import dev.nitrate.core.episodes.PreviousEpisodeSettings
+import dev.nitrate.core.pages.AccentMode
+import dev.nitrate.core.pages.CardTitles
+import dev.nitrate.core.pages.DisplayPrefs
 import dev.nitrate.core.playback.CapabilityRules
 import dev.nitrate.core.playback.EffectiveCapability
 import dev.nitrate.core.playback.MaxResolution
-import dev.nitrate.core.playback.Override
 import dev.nitrate.core.playback.PlaybackSettings
+import dev.nitrate.core.playback.SoundMode
 import dev.nitrate.core.playback.capabilityLabel
 import dev.nitrate.core.playback.formatBitrate
-import dev.nitrate.core.playback.SoundMode
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import dev.nitrate.core.playback.soundMode
 import dev.nitrate.core.playback.withSoundMode
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.safeDrawing
 import dev.nitrate.core.plugins.settings
 import dev.nitrate.core.plugins.update
 import dev.nitrate.core.writing.WritingPlugin
 import dev.nitrate.core.writing.WritingSettings
-import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.StringResource
-import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.*
+import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.companion_required
+import dev.nitrate.mobile.ui.res.settings_page_title_equipment
 import dev.nitrate.mobile.ui.res.settings_pages_accent_colour
 import dev.nitrate.mobile.ui.res.settings_pages_advanced
 import dev.nitrate.mobile.ui.res.settings_pages_advanced_detail
@@ -125,11 +80,10 @@ import dev.nitrate.mobile.ui.res.settings_pages_auto_lower_quality
 import dev.nitrate.mobile.ui.res.settings_pages_back
 import dev.nitrate.mobile.ui.res.settings_pages_background_audio
 import dev.nitrate.mobile.ui.res.settings_pages_backup_screenplays
-import dev.nitrate.mobile.ui.res.settings_pages_screenplay_typing_help
-import dev.nitrate.mobile.ui.res.settings_pages_screenplay_typing_help_note
 import dev.nitrate.mobile.ui.res.settings_pages_beta_note
 import dev.nitrate.mobile.ui.res.settings_pages_beta_note_on_beta
 import dev.nitrate.mobile.ui.res.settings_pages_beta_updates
+import dev.nitrate.mobile.ui.res.settings_pages_burn_in_note
 import dev.nitrate.mobile.ui.res.settings_pages_card_titles
 import dev.nitrate.mobile.ui.res.settings_pages_change_it
 import dev.nitrate.mobile.ui.res.settings_pages_check_automatically
@@ -144,39 +98,44 @@ import dev.nitrate.mobile.ui.res.settings_pages_convert_size
 import dev.nitrate.mobile.ui.res.settings_pages_count_again
 import dev.nitrate.mobile.ui.res.settings_pages_credit_scenes
 import dev.nitrate.mobile.ui.res.settings_pages_deinterlace
-import dev.nitrate.mobile.ui.res.settings_pages_formats_changed_only
-import dev.nitrate.mobile.ui.res.settings_pages_formats_all_automatic
-import dev.nitrate.mobile.ui.res.settings_pages_formats_all_automatic_go
-import dev.nitrate.mobile.ui.res.settings_pages_formats_all_automatic_confirm
-import dev.nitrate.mobile.ui.res.settings_pages_formats_all_automatic_detail
 import dev.nitrate.mobile.ui.res.settings_pages_deinterlace_detail
+import dev.nitrate.mobile.ui.res.settings_pages_details_layout
 import dev.nitrate.mobile.ui.res.settings_pages_details_pages
 import dev.nitrate.mobile.ui.res.settings_pages_details_pages_own
+import dev.nitrate.mobile.ui.res.settings_pages_details_shown
 import dev.nitrate.mobile.ui.res.settings_pages_device_does_not_report
 import dev.nitrate.mobile.ui.res.settings_pages_device_supports
 import dev.nitrate.mobile.ui.res.settings_pages_easy_mode
 import dev.nitrate.mobile.ui.res.settings_pages_easy_mode_detail
 import dev.nitrate.mobile.ui.res.settings_pages_episode_pictures
 import dev.nitrate.mobile.ui.res.settings_pages_episode_pictures_detail
+import dev.nitrate.mobile.ui.res.settings_pages_equipment_detail
+import dev.nitrate.mobile.ui.res.settings_pages_formats_all_automatic
+import dev.nitrate.mobile.ui.res.settings_pages_formats_all_automatic_confirm
+import dev.nitrate.mobile.ui.res.settings_pages_formats_all_automatic_detail
+import dev.nitrate.mobile.ui.res.settings_pages_formats_all_automatic_go
+import dev.nitrate.mobile.ui.res.settings_pages_formats_changed_only
 import dev.nitrate.mobile.ui.res.settings_pages_group_chat
 import dev.nitrate.mobile.ui.res.settings_pages_group_chat_detail
+import dev.nitrate.mobile.ui.res.settings_pages_h264_profiles
 import dev.nitrate.mobile.ui.res.settings_pages_hdmi_report
 import dev.nitrate.mobile.ui.res.settings_pages_heading_all_devices
 import dev.nitrate.mobile.ui.res.settings_pages_heading_audio
 import dev.nitrate.mobile.ui.res.settings_pages_heading_burn_in
 import dev.nitrate.mobile.ui.res.settings_pages_heading_formats
+import dev.nitrate.mobile.ui.res.settings_pages_heading_more
 import dev.nitrate.mobile.ui.res.settings_pages_heading_picture
 import dev.nitrate.mobile.ui.res.settings_pages_heading_player
 import dev.nitrate.mobile.ui.res.settings_pages_heading_server_account
+import dev.nitrate.mobile.ui.res.settings_pages_heading_speakers
 import dev.nitrate.mobile.ui.res.settings_pages_heading_streaming
 import dev.nitrate.mobile.ui.res.settings_pages_heading_suggestions
-import dev.nitrate.mobile.ui.res.settings_pages_heading_speakers
-import dev.nitrate.mobile.ui.res.settings_pages_heading_more
-import dev.nitrate.mobile.ui.res.settings_page_title_equipment
-import dev.nitrate.mobile.ui.res.settings_pages_equipment_detail
 import dev.nitrate.mobile.ui.res.settings_pages_heading_this_device
 import dev.nitrate.mobile.ui.res.settings_pages_heading_troubleshooting
 import dev.nitrate.mobile.ui.res.settings_pages_hide_spoilers
+import dev.nitrate.mobile.ui.res.settings_pages_home_opens
+import dev.nitrate.mobile.ui.res.settings_pages_in_progress_labels
+import dev.nitrate.mobile.ui.res.settings_pages_in_progress_labels_detail
 import dev.nitrate.mobile.ui.res.settings_pages_include_specials
 import dev.nitrate.mobile.ui.res.settings_pages_install_automatically
 import dev.nitrate.mobile.ui.res.settings_pages_install_note_asks_once
@@ -184,6 +143,11 @@ import dev.nitrate.mobile.ui.res.settings_pages_install_note_desktop
 import dev.nitrate.mobile.ui.res.settings_pages_install_note_desktop_copy
 import dev.nitrate.mobile.ui.res.settings_pages_install_note_quietly
 import dev.nitrate.mobile.ui.res.settings_pages_keep_audio_in_sync
+import dev.nitrate.mobile.ui.res.settings_pages_look
+import dev.nitrate.mobile.ui.res.settings_pages_look_play
+import dev.nitrate.mobile.ui.res.settings_pages_look_title
+import dev.nitrate.mobile.ui.res.settings_pages_look_top
+import dev.nitrate.mobile.ui.res.settings_pages_look_your_own
 import dev.nitrate.mobile.ui.res.settings_pages_max_resolution
 import dev.nitrate.mobile.ui.res.settings_pages_music_loudness
 import dev.nitrate.mobile.ui.res.settings_pages_no_atmos
@@ -236,6 +200,19 @@ import dev.nitrate.mobile.ui.res.settings_pages_restart_playing
 import dev.nitrate.mobile.ui.res.settings_pages_restart_server
 import dev.nitrate.mobile.ui.res.settings_pages_restart_starts_version
 import dev.nitrate.mobile.ui.res.settings_pages_restarting
+import dev.nitrate.mobile.ui.res.settings_pages_row_titles
+import dev.nitrate.mobile.ui.res.settings_pages_row_titles_detail
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_continueds
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_continueds_note
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_paper
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_paper_a4
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_paper_letter
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_scene_numbers
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_scene_numbers_note
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_typing_help
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_typing_help_note
+import dev.nitrate.mobile.ui.res.settings_pages_season_layout
+import dev.nitrate.mobile.ui.res.settings_pages_show_layout
 import dev.nitrate.mobile.ui.res.settings_pages_show_missing_episodes
 import dev.nitrate.mobile.ui.res.settings_pages_shown_age_rating
 import dev.nitrate.mobile.ui.res.settings_pages_shown_age_rating_example
@@ -270,20 +247,21 @@ import dev.nitrate.mobile.ui.res.settings_pages_still_watching_detail
 import dev.nitrate.mobile.ui.res.settings_pages_swipe_controls
 import dev.nitrate.mobile.ui.res.settings_pages_swipe_controls_detail
 import dev.nitrate.mobile.ui.res.settings_pages_sync_scripts_with
+import dev.nitrate.mobile.ui.res.settings_pages_theme
+import dev.nitrate.mobile.ui.res.settings_pages_theme_detail
 import dev.nitrate.mobile.ui.res.settings_pages_theme_music
 import dev.nitrate.mobile.ui.res.settings_pages_theme_videos
 import dev.nitrate.mobile.ui.res.settings_pages_theme_videos_detail
+import dev.nitrate.mobile.ui.res.settings_pages_three_d
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes
-import dev.nitrate.mobile.ui.res.settings_pages_title_themes_detail
-import dev.nitrate.mobile.ui.res.settings_pages_title_themes_home
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes_collections
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes_collections_detail
+import dev.nitrate.mobile.ui.res.settings_pages_title_themes_detail
+import dev.nitrate.mobile.ui.res.settings_pages_title_themes_home
+import dev.nitrate.mobile.ui.res.settings_pages_title_themes_home_detail
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes_playlists
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes_playlists_detail
-import dev.nitrate.mobile.ui.res.settings_pages_title_themes_home_detail
-import dev.nitrate.mobile.ui.res.settings_pages_three_d
 import dev.nitrate.mobile.ui.res.settings_pages_tone_mapping
-import dev.nitrate.mobile.ui.res.settings_pages_h264_profiles
 import dev.nitrate.mobile.ui.res.settings_pages_true_black
 import dev.nitrate.mobile.ui.res.settings_pages_unwatched_check
 import dev.nitrate.mobile.ui.res.settings_pages_unwatched_check_previous
@@ -299,6 +277,18 @@ import dev.nitrate.mobile.ui.res.settings_pages_update_local_build
 import dev.nitrate.mobile.ui.res.settings_pages_warning
 import dev.nitrate.mobile.ui.res.settings_pages_watch_groups
 import dev.nitrate.mobile.ui.res.settings_pages_whats_shown
+import dev.nitrate.mobile.ui.res.settings_theme_archive
+import dev.nitrate.mobile.ui.res.settings_theme_drench
+import dev.nitrate.mobile.ui.res.settings_theme_editorial
+import dev.nitrate.mobile.ui.res.settings_theme_glass
+import dev.nitrate.mobile.ui.res.settings_theme_marquee
+import dev.nitrate.mobile.ui.res.settings_theme_paper
+import dev.nitrate.mobile.ui.res.settings_theme_poster_board
+import dev.nitrate.mobile.ui.res.settings_theme_signal
+import dev.nitrate.mobile.ui.res.settings_theme_soft
+import dev.nitrate.mobile.ui.res.settings_theme_velvet
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** One settings page, with a back arrow. */
@@ -388,17 +378,10 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 }
                 heading(headingAudio)
                 item {
-                    ListItem(
-                        headlineContent = { Text(stringResource(Res.string.settings_pages_sound)) },
-                        supportingContent = {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    SoundMode.entries.forEach { m -> FilterChip(selected = playback.soundMode == m, onClick = { updatePlayback { it.withSoundMode(m) } }, label = { Text(m.label.text()) }) }
-                                }
-                                if (playback.soundMode != SoundMode.NORMAL) Text(stringResource(Res.string.settings_pages_no_atmos))
-                            }
-                        },
-                    )
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        ChoiceLine(stringResource(Res.string.settings_pages_sound), SoundMode.entries.map { it to it.label.text() }, playback.soundMode) { m -> updatePlayback { it.withSoundMode(m) } }
+                        if (playback.soundMode != SoundMode.NORMAL) Text(stringResource(Res.string.settings_pages_no_atmos), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 item {
                     ListItem(
@@ -421,18 +404,9 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 item { Toggle(stringResource(Res.string.settings_pages_keep_audio_in_sync), null, playback.autoResync) { v -> updatePlayback { it.copy(autoResync = v) } } }
                 item {
                     // Music: songs evened out in loudness, from Jellyfin's own measurement of each.
-                    ListItem(
-                        headlineContent = { Text(stringResource(Res.string.settings_pages_music_loudness)) },
-                        supportingContent = {
-                            Column {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    dev.nitrate.core.music.Levelling.entries.forEach { l ->
-                                        FilterChip(playback.levelling == l, { updatePlayback { it.copy(levelling = l) } }, label = { Text(l.label.text()) })
-                                    }
-                                }
-                            }
-                        },
-                    )
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        ChoiceLine(stringResource(Res.string.settings_pages_music_loudness), dev.nitrate.core.music.Levelling.entries.map { it to it.label.text() }, playback.levelling) { l -> updatePlayback { it.copy(levelling = l) } }
+                    }
                 }
                 heading(headingStreaming)
                 item {

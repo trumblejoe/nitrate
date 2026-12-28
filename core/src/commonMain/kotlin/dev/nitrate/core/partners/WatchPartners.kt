@@ -418,9 +418,6 @@ data class GroupSchedule(
     /** What the Keep pace switch does when it's on, under it whether it's on or off. */
     val togetherNote: Words get() = if (locked) words("partners_together_about_locked") else words("partners_together_about")
 
-    /** What the release schedule chosen means, under its choices. */
-    val paceNote: Words get() = if (paced) words("partners_pace_note_paced") else words("partners_pace_note_binge")
-
     /** The schedule picker's note under its choices. */
     val note: Words get() = listOfNotNull(
         words("partners_schedule_note_open"),
@@ -448,9 +445,6 @@ data class GroupSchedule(
 
         /** The older every-2/3-days paces read as Every few days in the pickers. */
         fun pickerCadence(cadence: String) = if (cadence == DAYS2 || cadence == DAYS3) EVERY_FEW_DAYS else cadence
-
-        /** The monthly choice's line: "On day 3 of each month". */
-        fun monthDayLine(n: Int): Words = words("partners_month_day_line", n.coerceIn(1, 28))
 
         /** The minutes a release can fall on. */
         val MINUTES = listOf(0, 15, 30, 45)

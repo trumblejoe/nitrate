@@ -1,7 +1,5 @@
 package dev.nitrate.mobile.ui
 
-import dev.nitrate.android.words.said
-import dev.nitrate.android.words.text
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -32,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.text
 import dev.nitrate.core.admin.ImageFlawKind
 import dev.nitrate.core.admin.ImageGuide
 import dev.nitrate.core.admin.ImageOverview
@@ -40,9 +39,8 @@ import dev.nitrate.core.admin.ImageType
 import dev.nitrate.core.admin.RefreshMode
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
-import kotlinx.coroutines.launch
 import dev.nitrate.mobile.ui.res.Res
-import dev.nitrate.mobile.ui.res.images_overview_all
+import dev.nitrate.mobile.ui.res.images_overview_all_libraries
 import dev.nitrate.mobile.ui.res.images_overview_anything
 import dev.nitrate.mobile.ui.res.images_overview_biggest_files
 import dev.nitrate.mobile.ui.res.images_overview_by_image_type
@@ -55,7 +53,10 @@ import dev.nitrate.mobile.ui.res.images_overview_find_missing_count
 import dev.nitrate.mobile.ui.res.images_overview_first_of
 import dev.nitrate.mobile.ui.res.images_overview_fix_these
 import dev.nitrate.mobile.ui.res.images_overview_images
+import dev.nitrate.mobile.ui.res.images_overview_library
 import dev.nitrate.mobile.ui.res.images_overview_nothing_to_review
+import dev.nitrate.mobile.ui.res.images_overview_picture
+import dev.nitrate.mobile.ui.res.images_overview_problem
 import dev.nitrate.mobile.ui.res.images_overview_read_again
 import dev.nitrate.mobile.ui.res.images_overview_read_failed
 import dev.nitrate.mobile.ui.res.images_overview_reading
@@ -67,8 +68,9 @@ import dev.nitrate.mobile.ui.res.images_overview_summary
 import dev.nitrate.mobile.ui.res.images_overview_summary_opaque
 import dev.nitrate.mobile.ui.res.images_overview_title
 import dev.nitrate.mobile.ui.res.images_overview_to_review
-import org.jetbrains.compose.resources.stringResource
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /** The libraries the overview offers: those holding films, shows or other videos. */
 internal val IMAGE_LIBRARIES = setOf(CollectionKind.MOVIES, CollectionKind.TV_SHOWS, CollectionKind.MIXED, CollectionKind.HOME_VIDEOS, CollectionKind.MUSIC_VIDEOS, CollectionKind.BOX_SETS)
@@ -135,10 +137,7 @@ fun ImagesOverviewScreen(actions: AppActions) {
                     )
                     return@Column
                 }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(libraryId == null, { libraryId = null }, label = { Text(stringResource(Res.string.images_overview_all)) })
-                    libraries.forEach { l -> FilterChip(libraryId == l.id, { libraryId = l.id }, label = { Text(l.name) }) }
-                }
+                ChoiceLine(stringResource(Res.string.images_overview_library), listOf<Pair<String?, String>>(null to stringResource(Res.string.images_overview_all_libraries)) + libraries.map { it.id to it.name }, libraryId) { libraryId = it }
                 if (reading) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator(Modifier.padding(4.dp))
                     Text(stringResource(Res.string.images_overview_reading), style = MaterialTheme.typography.bodySmall)
@@ -159,13 +158,9 @@ fun ImagesOverviewScreen(actions: AppActions) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(Res.string.images_overview_to_review), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(only == null, { only = null }, label = { Text(stringResource(Res.string.images_overview_anything)) })
-                    ImageFlawKind.entries.forEach { f -> FilterChip(only == f, { only = f }, label = { Text(f.label.text()) }) }
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(onlyType == null, { onlyType = null }, label = { Text(stringResource(Res.string.images_overview_every_kind)) })
-                    ImageType.entries.forEach { t -> FilterChip(onlyType == t, { onlyType = t }, label = { Text(t.label.text()) }) }
+                SettingLines {
+                    ChoiceLine(stringResource(Res.string.images_overview_problem), listOf<Pair<ImageFlawKind?, String>>(null to stringResource(Res.string.images_overview_anything)) + ImageFlawKind.entries.map { it to it.label.text() }, only) { only = it }
+                    ChoiceLine(stringResource(Res.string.images_overview_picture), listOf<Pair<ImageType?, String>>(null to stringResource(Res.string.images_overview_every_kind)) + ImageType.entries.map { it to it.label.text() }, onlyType) { onlyType = it }
                 }
                 if (o.problems.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // One title after another on Manage → Images, the found pictures it needs open; picking one moves on.

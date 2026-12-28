@@ -47,8 +47,9 @@ import dev.nitrate.core.admin.SpaceTitle
 import dev.nitrate.core.admin.bytesLabel
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
-import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
+import dev.nitrate.tv.ui.lists.ChoiceLine
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.tv.ui.theme.Button
 import dev.nitrate.tv.ui.theme.OutlinedButton
@@ -117,10 +118,10 @@ fun FreeSpaceScreen(container: AppContainer, onOpen: (String) -> Unit) {
                     return@Column
                 }
                 Text(stringResource(R.string.free_space_intro), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.widthIn(max = 820.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(start = 8.dp, end = 20.dp), modifier = Modifier.offset(x = (-8).dp)) {
-                    item { FilterChip(ask.libraryId == null, { ask = ask.copy(libraryId = null) }, modifier = Modifier.focusRequester(first), enabled = !deleting) { Text(stringResource(R.string.free_space_all_libraries)) } }
-                    items(libraries, key = { it.id }) { l -> FilterChip(ask.libraryId == l.id, { ask = ask.copy(libraryId = l.id) }, enabled = !deleting) { Text(l.name) } }
-                }
+                ChoiceLine(
+                    stringResource(R.string.free_space_library), listOf<Pair<String?, String>>(null to stringResource(R.string.free_space_all_libraries)) + libraries.map { it.id to it.name },
+                    ask.libraryId, Modifier.focusRequester(first),
+                ) { if (!deleting) ask = ask.copy(libraryId = it) }
                 Text(stringResource(R.string.free_space_not_watched_for), style = MaterialTheme.typography.titleSmall)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(start = 8.dp, end = 20.dp), modifier = Modifier.offset(x = (-8).dp)) {
                     items(SpaceAge.entries) { a -> FilterChip(ask.age == a, { ask = ask.aged(a) }, enabled = !deleting) { Text(a.label.text()) } }

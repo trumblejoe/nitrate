@@ -1,6 +1,5 @@
 package dev.nitrate.mobile.ui
 
-import dev.nitrate.core.words.Words
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -29,11 +27,11 @@ import dev.nitrate.core.partners.PartyPrompt
 import dev.nitrate.core.partners.PartyTime
 import kotlinx.coroutines.launch
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.watch_party_titles
 import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.watch_party_decides
 import dev.nitrate.mobile.ui.res.watch_party_later
 import dev.nitrate.mobile.ui.res.watch_party_no
-import dev.nitrate.mobile.ui.res.watch_party_none
 import dev.nitrate.mobile.ui.res.watch_party_ok
 import dev.nitrate.mobile.ui.res.watch_party_title
 import dev.nitrate.mobile.ui.res.watch_party_yes
@@ -52,10 +50,9 @@ fun PartyTimePicker(schedule: GroupSchedule, titles: List<dev.nitrate.core.partn
     Text(GroupSchedule.SESSION_NOTE.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     val all = titles.distinctBy { it.id }
     if (party != null && all.size > 1) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            PartyTime.WAYS.forEach { (id, name, _) -> FilterChip(party.titles == id, { onChange(schedule.copy(party = party.sharing(id, all))) }, label = { Text(name.text()) }) }
+        ChoiceLine(stringResource(Res.string.watch_party_titles), PartyTime.WAYS.map { (id, name, _) -> id to name.text() }, party.titles, note = PartyTime.WAYS.firstOrNull { it.first == party.titles }?.third?.text()) {
+            onChange(schedule.copy(party = party.sharing(it, all)))
         }
-        PartyTime.WAYS.firstOrNull { it.first == party.titles }?.let { Text(it.third.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     if (party?.separate == true) all.forEach { t ->
         val time = party.of(t.id) ?: PartyTime(emptyList(), party.hour, party.minute)
@@ -66,17 +63,10 @@ fun PartyTimePicker(schedule: GroupSchedule, titles: List<dev.nitrate.core.partn
 }
 
 /** A session's days (none: no session) and, with any, its time. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DaysAndTime(time: PartyTime, onChange: (PartyTime) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilterChip(time.days.isEmpty(), { onChange(time.copy(days = emptyList())) }, label = { Text(stringResource(Res.string.watch_party_none)) })
-        GroupSchedule.DAYS.forEachIndexed { i, d ->
-            val on = i in time.days
-            FilterChip(on, { onChange(time.copy(days = (if (on) time.days - i else time.days + i).sorted())) }, label = { Text(Words("", listOf(d.copy(short = true))).text()) })
-        }
-    }
-    if (time.days.isNotEmpty()) TimeOfDay(time.hour, time.minute) { h, m -> onChange(time.copy(hour = h, minute = m)) }
+private fun DaysAndTime(time: PartyTime, onChange: (PartyTime) -> Unit) = SettingLines {
+    DaysLine(time.days, onClear = { onChange(time.copy(days = emptyList())) }) { i -> onChange(time.copy(days = (if (i in time.days) time.days - i else time.days + i).sorted())) }
+    if (time.days.isNotEmpty()) TimeLine(time.hour, time.minute) { h, m -> onChange(time.copy(hour = h, minute = m)) }
 }
 
 /**

@@ -12,6 +12,7 @@ import dev.nitrate.core.playback.TrackMark as M
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -3004,6 +3005,15 @@ class TvScreenshotTest {
         compose.onNodeWithText("Resolve").assertExists()
     }
 
+    /** A scene's progress and who writes it, each a line. */
+    @Test fun storyScene() = shoot("tv-story-scene", act = {
+        compose.onAllNodesWithText("1. INT. DINER - NIGHT", substring = true).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(500); pressLine("Who is writing it")
+        check(shows("sam")) { "the people; focused: ${focusedNodes()}" }
+    }) {
+        dev.nitrate.tv.plugins.writing.StoryTvPanel(storyContext(), dev.nitrate.tv.plugins.writing.StoryTvTab.SCENES, onBack = {}, modifier = Modifier.fillMaxSize().padding(40.dp))
+    }
+
     @Test fun storyScenes() = shoot("tv-story-scenes") {
         dev.nitrate.tv.plugins.writing.StoryTvPanel(storyContext(), dev.nitrate.tv.plugins.writing.StoryTvTab.SCENES, onBack = {}, modifier = Modifier.fillMaxSize().padding(40.dp))
     }
@@ -3104,6 +3114,13 @@ class TvScreenshotTest {
         dev.nitrate.tv.plugins.writing.StoryTvPanel(storyContext(), dev.nitrate.tv.plugins.writing.StoryTvTab.LISTS, onBack = {}, modifier = Modifier.fillMaxSize().padding(40.dp))
     }
 
+    /** Opens on its library line; one chosen is said there, with focus back on it. */
+    @Test fun libraryHealthLibrary() = shoot("tv-library-health-library", act = {
+        check(focusedHasText("All libraries")) { "focused: ${focusedNodes()}" }
+        press("ok"); settle(500); press("down", "ok"); settle(1_000)
+        check(focusedHasText("Library") && !focusedHasText("All libraries")) { "chosen; focused: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.settings.LibraryHealthScreen(c, onOpen = {}, onManage = {}) }
+
     @Test fun libraryHealth() = shoot("tv-library-health", setup = { c -> c.checkLibraryHealth(null) }) { c ->
         dev.nitrate.tv.ui.settings.LibraryHealthScreen(c, onOpen = {}, onManage = {})
     }
@@ -3157,6 +3174,48 @@ class TvScreenshotTest {
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.ImageGuide.FEATURE
         c.refreshCompanionForTests()
     }) { c -> dev.nitrate.tv.ui.settings.ImagesOverviewScreen(c, onManage = {}) }
+
+    /** The library chosen from its line with the remote: the line says it, and focus is back on it. */
+    @Test fun imagesOverviewLibrary() = shoot("tv-images-overview-library", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.ImageGuide.FEATURE
+        c.refreshCompanionForTests()
+    }, act = {
+        check(focusedHasText("Library") && focusedHasText("All libraries")) { "focused: ${focusedNodes()}" }
+        press("ok"); settle(500); press("down", "ok"); settle(1_000)
+        check(focusedHasText("Library") && !focusedHasText("All libraries")) { "chosen; focused: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.settings.ImagesOverviewScreen(c, onManage = {}) }
+
+    /** What to look at, narrowed from its line. */
+    @Test fun imagesOverviewProblem() = shoot("tv-images-overview-problem", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.ImageGuide.FEATURE
+        c.refreshCompanionForTests()
+    }, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Kind of picture"))
+        pressLine("Problem"); press("down", "ok"); settle(1_000)
+        check(focusedHasText("Problem") && !focusedHasText("Any")) { "chosen; focused: ${focusedNodes()}" }
+        pressLine("Kind of picture")
+    }) { c -> dev.nitrate.tv.ui.settings.ImagesOverviewScreen(c, onManage = {}) }
+
+    /** The overview's results, each with its count, opened from the Showing line. */
+    @Test fun playbackOverviewShowing() = shoot("tv-playback-overview-showing", setup = { c -> c.playbackOverview(null, "All libraries") }, act = {
+        check(focusedHasText("Library")) { "opens on its first line; focused: ${focusedNodes()}" }
+        pressLine("Showing")
+        check(focusedHasText("Everything")) { "what's chosen has focus; focused: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.settings.PlaybackOverviewScreen(c, onOpen = {}) }
+
+    /** The picture search's provider, its choices under the line. */
+    @Test fun manageProvider() = shoot("tv-manage-provider", act = { settle(1_000); pressLine("Provider") }) { c ->
+        val run = listOf(dev.nitrate.core.admin.FixStep("m1", dev.nitrate.core.admin.ImageType.LOGO, dev.nitrate.core.words.Words.plain("Nitrate")))
+        dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "m1", images = true, fixRun = run)
+    }
+
+    /** Focuses the line named [name] and opens it with OK. */
+    private fun pressLine(name: String) {
+        compose.onAllNodes(androidx.compose.ui.test.hasText(name) and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.RequestFocus))
+            .onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        settle(200)
+        press("ok"); settle(500)
+    }
 
     /** Will's group meets every evening: its next Live Group Session is in two days. */
     private fun comingUpGroup(c: AppContainer) {
@@ -3302,7 +3361,10 @@ class TvScreenshotTest {
         lateinit var fake: dev.nitrate.testing.FakeServer
         shoot("tv-unwanted-tracks", setup = { c -> fake = c.server as dev.nitrate.testing.FakeServer }, act = {
             check(focusedHasText("Run now") && shows("It does not change any files.")) { "focused: ${focusedNodes()}" }
-            press("down", "down", "down", "ok"); settle(500)
+            press("down", "down", "down")
+            check(focusedHasText("Libraries")) { "focused: ${focusedNodes()}" }
+            press("ok"); settle(500); press("ok"); settle(300); press("back"); settle(800)
+            check(focusedHasText("Libraries")) { "back on the line; focused: ${focusedNodes()}" }
             check(fake.unwantedTasks.libraries.size == 1 && !fake.unwantedTasks.allowed) { "a library: ${fake.unwantedTasks}; focused: ${focusedNodes()}" }
             press("down", "down")
             check(focusedHasText("Audio languages")) { "focused: ${focusedNodes()}" }
@@ -6102,6 +6164,12 @@ class TvScreenshotTest {
     /** "Your year" on TV. */
     @Test fun stats() = shoot("tv-stats") { c -> dev.nitrate.tv.ui.settings.StatsScreen(c.server) }
 
+    /** The year chosen from its line. */
+    @Test fun statsYear() = shoot("tv-stats-year", act = {
+        check(focusedHasText("Year")) { "opens on it; focused: ${focusedNodes()}" }
+        press("ok"); settle(500)
+    }) { c -> dev.nitrate.tv.ui.settings.StatsScreen(c.server) }
+
     /** ▼ walks down "Your year" part by part, so the page scrolls to its end. */
     @Test fun statsScrolls() = shoot("tv-stats-scrolled", act = {
         settle(800)
@@ -8466,6 +8534,14 @@ class TvScreenshotTest {
         compose.onNodeWithText("Japanese").assertExists()
     }) { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "m1") }
 
+    /** A library's metadata settings: how often it refreshes, from its line. */
+    @Test fun libraryRefresh() = shoot("tv-library-refresh", act = {
+        settle(500)
+        compose.onAllNodesWithText("Movies").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(800)
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onLast().performScrollToNode(androidx.compose.ui.test.hasText("Refresh automatically"))
+        pressLine("Refresh automatically")
+    }) { c -> dev.nitrate.tv.ui.admin.ServerAdminScreen(c.server, startTab = 4) }
+
     @Test fun serverAdmin() = shoot("tv-server-admin") { c -> dev.nitrate.tv.ui.admin.ServerAdminScreen(c.server) }
 
     /** Manage → Refresh for an admin with the Companion's credits report: the Credits check in a few words (Copy is on the phone). */
@@ -8520,8 +8596,12 @@ class TvScreenshotTest {
         compose.onAllNodesWithText("Sam").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(500)
         compose.waitForIdle()
-        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())[1].performScrollToNode(androidx.compose.ui.test.hasText("In these libraries"))
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())[1].performScrollToNode(androidx.compose.ui.test.hasText("Libraries they may edit"))
         compose.onAllNodesWithText("Metadata editor").onFirst().assertExists()
+        pressLine("Libraries they may edit")
+        check(shows("All libraries") && shows("Done")) { "its choices; focused: ${focusedNodes()}" }
+        press("ok"); settle(800)
+        check(shows("Done")) { "stays open as it saves; focused: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.admin.ServerAdminScreen(c.server, metadataEditors = true, startTab = 3) }
 
     /** Manage server → Metadata edits: newest first, Undo where it can be undone, asked first. */

@@ -45,8 +45,8 @@
     <string name="downloads_why_past_trip">past trip</string>
     <string name="downloads_why_kept">Kept</string>
     <string name="downloads_why_you">You downloaded</string>
-    <string name="downloads_options_episodes">Episodes kept · %1$d</string>
-    <string name="downloads_options_room">Room · %1$s</string>
+    <string name="downloads_options_episodes">Episodes kept</string>
+    <string name="downloads_options_room">Room</string>
     <string name="downloads_options_playlists">Playlists you are part-way through</string>
     <string name="downloads_options_groups">Your watch groups' titles</string>
     <string name="downloads_options_groups_detail">Counted for the group</string>
@@ -185,8 +185,8 @@
     <string name="server_admin_perm_all_libraries">All libraries</string>
     <string name="server_admin_editor_switch">Metadata editor</string>
     <string name="server_admin_editor_logged">Changes are logged</string>
-    <string name="server_admin_editor_libraries">In these libraries</string>
-    <string name="server_admin_editor_all">All</string>
+    <string name="server_admin_editor_libraries">Libraries they may edit</string>
+    <string name="server_admin_editor_all">All libraries</string>
     <string name="server_admin_new_password">New password</string>
     <string name="server_admin_password_changed">Password changed</string>
     <string name="server_admin_password_failed">Could not change password: %1$s</string>
@@ -290,7 +290,7 @@
     <string name="channels_new_slot_name">Time slot</string>
     <string name="channels_edit_title">Edit channel</string>
     <string name="channels_name">Channel name</string>
-    <string name="channels_number">Channel %1$d</string>
+    <string name="channels_number">Channel number</string>
     <string name="channels_section_lineup">Lineup</string>
     <string name="channels_section_turns">Taking turns</string>
     <string name="channels_section_start">Programmes start</string>
@@ -299,7 +299,7 @@
     <string name="channels_remove">Remove</string>
     <string name="channels_add_slot">Add a time slot</string>
     <string name="channels_section_who">Who can watch</string>
-    <string name="channels_everyone">Everyone</string>
+    <string name="channels_everyone">Everyone can watch</string>
     <string name="channels_saving">Saving…</string>
     <string name="channels_save">Save</string>
     <string name="channels_save_start_over">Save and start every show over</string>
@@ -315,9 +315,13 @@
     <string name="channels_done">Done</string>
     <string name="channels_lineup_empty">The lineup is empty. Find something below.</string>
     <string name="channels_shuffle">Shuffle</string>
-    <string name="channels_move_up">Move %1$s up</string>
-    <string name="channels_move_down">Move %1$s down</string>
-    <string name="channels_remove_source">Remove %1$s</string>
+    <string name="channels_number_lower">One lower</string>
+    <string name="channels_number_higher">One higher</string>
+    <string name="channels_nobody">Nobody</string>
+    <string name="channels_none">None</string>
+    <string name="channels_kind_shuffled">%1$s · shuffled</string>
+    <string name="channels_move_up">Move up</string>
+    <string name="channels_move_down">Move down</string>
     <string name="channels_find">Find a show, movie or collection</string>
     <string name="channels_libraries_playlists">Whole libraries and playlists</string>
 
@@ -452,9 +456,10 @@
 
     <!-- Library playback overview -->
     <string name="playback_overview_all_libraries">All libraries</string>
+    <string name="playback_overview_showing">Showing</string>
+    <string name="playback_overview_library">Library</string>
     <string name="playback_overview_read_failed">Could not read the library</string>
     <string name="playback_overview_title">Library playback overview</string>
-    <string name="playback_overview_all">All</string>
     <string name="playback_overview_reading_count">Reading %1$d of %2$d…</string>
     <string name="playback_overview_reading">Reading the library…</string>
     <string name="playback_overview_sending">Sending…</string>
@@ -670,7 +675,8 @@
     <!-- Library health -->
     <string name="library_health_read_failed">Could not read the library</string>
     <string name="library_health_title">Library health</string>
-    <string name="library_health_all">All</string>
+    <string name="library_health_all">All libraries</string>
+    <string name="library_health_library">Library</string>
     <string name="library_health_check">Check</string>
     <string name="library_health_check_again">Check again</string>
     <string name="library_health_reading">Reading the library…</string>
@@ -860,6 +866,7 @@
     <string name="free_space_title">Free up space</string>
     <string name="free_space_intro">Films and shows nobody on this server has watched for a long time, largest first. Favourites and anything in a playlist, a watch group or Continue Watching are left out. Nothing is deleted unless you choose it.</string>
     <string name="free_space_all_libraries">All libraries</string>
+    <string name="free_space_library">Library</string>
     <string name="free_space_not_watched_for">Not watched for</string>
     <string name="free_space_reading">Reading your libraries…</string>
     <string name="free_space_failed">The list could not be read: %1$s</string>
@@ -929,6 +936,8 @@
     <string name="settings_screen_tasks_detail">When the server scans, checks and changes files</string>
     <string name="unwanted_last_check">Last check</string>
     <string name="unwanted_libraries">Libraries to check</string>
+    <string name="unwanted_libraries_none">None</string>
+    <string name="unwanted_libraries_line">Libraries</string>
     <string name="unwanted_modifies">Modifies your media files</string>
     <string name="unwanted_allow">Allow Nitrate to modify media files</string>
     <string name="unwanted_allow_ask">Allow Nitrate to modify media files?</string>
@@ -938,12 +947,10 @@
     <string name="tasks_run_now">Run now</string>
     <string name="tasks_schedule">Schedule</string>
     <string name="tasks_add_schedule">Add a time…</string>
-    <string name="tasks_hour">Hour (server time)</string>
-    <string name="tasks_minutes">Minutes past the hour</string>
-    <plurals name="tasks_minutes_past">
-        <item quantity="one">%1$d minute</item>
-        <item quantity="other">%1$d minutes</item>
-    </plurals>
+    <string name="tasks_how_often">How often</string>
+    <string name="tasks_day">Day</string>
+    <string name="tasks_time">Time (server time)</string>
+    <string name="tasks_interval">Interval</string>
     <string name="tasks_save">Save</string>
     <!-- Server stats (Settings, Tools; admins) -->
     <string name="server_stats_title">Server stats</string>

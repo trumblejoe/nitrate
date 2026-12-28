@@ -1,12 +1,5 @@
 package dev.nitrate.tv.plugins.writing
 
-import dev.nitrate.android.words.text
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,11 +37,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
@@ -56,13 +55,13 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
-import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
+import dev.nitrate.android.words.text
 import dev.nitrate.android.writing.StoryContext
+import dev.nitrate.android.writing.renameCharacter
 import dev.nitrate.core.writing.ScriptEdit
 import dev.nitrate.core.writing.TextOperation
 import dev.nitrate.core.writing.story.Activity
@@ -75,17 +74,20 @@ import dev.nitrate.core.writing.story.RecordTypes
 import dev.nitrate.core.writing.story.Ref
 import dev.nitrate.core.writing.story.SceneStatus
 import dev.nitrate.core.writing.story.Story
-import dev.nitrate.core.writing.story.references
 import dev.nitrate.core.writing.story.StoryColors
 import dev.nitrate.core.writing.story.StoryEntry
 import dev.nitrate.core.writing.story.StoryGraph
+import dev.nitrate.core.writing.story.references
 import dev.nitrate.tv.R
-import dev.nitrate.android.writing.renameCharacter
 import dev.nitrate.tv.ui.components.TvTextField
-import kotlinx.coroutines.launch
+import dev.nitrate.tv.ui.lists.ChoiceLine
+import dev.nitrate.tv.ui.lists.SettingLines
+import dev.nitrate.tv.ui.theme.Button
+import dev.nitrate.tv.ui.theme.OutlinedButton
 import java.text.DateFormat
 import java.util.Date
 import java.util.UUID
+import kotlinx.coroutines.launch
 
 /** Which story screen the TV editor shows beside (or instead of) the script. */
 internal enum class StoryTvTab { SCENES, LISTS, MAP, DRAFTS, REPORTS, ACTIVITY }
@@ -233,18 +235,17 @@ private fun SceneDetail(ctx: StoryContext, sceneId: String, onDone: () -> Unit) 
             StoryColors.SCENE.forEachIndexed { i, c ->
                 FilterChip(meta.color == i, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, color = i))) }, leadingIcon = {
                     Box(Modifier.size(12.dp).background(if (i == 0) Color.Transparent else Color(c), CircleShape).border(1.dp, MaterialTheme.colorScheme.onSurface, CircleShape))
-                }) { Text(StoryColors.SCENE_NAMES[i]) }
+                }) { Text(StoryColors.SCENE_NAMES[i].text()) }
             }
         }
-        Text(stringResource(R.string.story_tv_progress), style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(meta.status == null, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, clearStatus = true))) }) { Text(stringResource(R.string.story_tv_not_set)) }
-            SceneStatus.entries.forEach { st -> FilterChip(meta.status == st, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, status = st))) }) { Text(st.label.text()) } }
-        }
-        Text(stringResource(R.string.story_tv_who_writing), style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(meta.assigneeId == null, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, assignee = "" to ""))) }) { Text(stringResource(R.string.story_tv_no_one)) }
-            ctx.people.forEach { p -> FilterChip(meta.assigneeId == p.id, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, assignee = p.id to p.name))) }) { Text(p.name) } }
+        SettingLines {
+            ChoiceLine(stringResource(R.string.story_tv_progress), listOf<Pair<SceneStatus?, String>>(null to stringResource(R.string.story_tv_not_set)) + SceneStatus.entries.map { it to it.label.text() }, meta.status) { st ->
+                ctx.changeStory(listOf(if (st == null) Story.sceneMeta(sceneId, clearStatus = true) else Story.sceneMeta(sceneId, status = st)))
+            }
+            ChoiceLine(
+                stringResource(R.string.story_tv_who_writing), listOf<Pair<String?, String>>(null to stringResource(R.string.story_tv_no_one)) + ctx.people.map { it.id to it.name }, meta.assigneeId,
+                none = meta.assigneeName.orEmpty(),
+            ) { id -> ctx.changeStory(listOf(Story.sceneMeta(sceneId, assignee = ctx.people.firstOrNull { it.id == id }?.let { it.id to it.name } ?: ("" to "")))) }
         }
         scene?.let { s ->
             if (s.characters.isNotEmpty()) Text(stringResource(R.string.story_tv_speaking, s.characters.joinToString()), style = MaterialTheme.typography.bodyMedium)

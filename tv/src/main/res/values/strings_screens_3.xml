@@ -233,6 +233,7 @@
     <string name="stats_screen_read_failed">Could not read your history: %1$s</string>
     <string name="stats_screen_empty">No finished titles yet</string>
     <string name="stats_screen_all_time">All time</string>
+    <string name="stats_screen_year">Year</string>
     <string name="stats_screen_screen_time">Time in front of the screen</string>
     <string name="stats_screen_with_groups">With your watch groups</string>
     <string name="stats_screen_with_groups_line">%1$s · %2$d films and episodes</string>

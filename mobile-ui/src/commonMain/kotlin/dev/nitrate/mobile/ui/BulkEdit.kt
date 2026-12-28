@@ -3,15 +3,10 @@ package dev.nitrate.mobile.ui
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -23,7 +18,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,6 +26,12 @@ import dev.nitrate.core.admin.LockableField
 import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.launch
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.bulk_edit_fields_lock
+import dev.nitrate.mobile.ui.res.bulk_edit_fields_unlock
+import dev.nitrate.mobile.ui.res.bulk_edit_none
+import dev.nitrate.mobile.ui.res.bulk_edit_remove_genres
+import dev.nitrate.mobile.ui.res.bulk_edit_set_rating
+import dev.nitrate.mobile.ui.res.bulk_edit_whole_item
 import dev.nitrate.mobile.ui.res.bulk_edit_already_set
 import dev.nitrate.mobile.ui.res.bulk_edit_apply_to
 import dev.nitrate.mobile.ui.res.bulk_edit_changed
@@ -57,8 +57,10 @@ import dev.nitrate.mobile.ui.res.bulk_edit_studios
 import dev.nitrate.mobile.ui.res.bulk_edit_tags
 import dev.nitrate.mobile.ui.res.bulk_edit_unchanged
 import dev.nitrate.mobile.ui.res.bulk_edit_unlock
-import dev.nitrate.mobile.ui.res.bulk_edit_whole_item_unchanged
 import dev.nitrate.mobile.ui.res.cancel
+
+/** What happens to the titles' age rating. */
+private enum class RatingChange { UNCHANGED, CLEAR, SET }
 
 /** "a, b , c" → {a, b, c}. */
 fun words(text: String): Set<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
@@ -68,7 +70,7 @@ fun words(text: String): Set<String> = text.split(',').map { it.trim() }.filter 
  * age rating, lock or unlock fields or whole items. Always shows what will change, and to how
  * many titles, before anything is saved; then each title's result.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BulkEditSheet(actions: AppActions, items: List<MediaItem>, libraryGenres: List<String>, onDone: (changed: Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
@@ -79,7 +81,10 @@ fun BulkEditSheet(actions: AppActions, items: List<MediaItem>, libraryGenres: Li
     var removeTags by remember { mutableStateOf("") }
     var addStudios by remember { mutableStateOf("") }
     var removeStudios by remember { mutableStateOf("") }
-    var rating by remember { mutableStateOf<String?>(null) }
+    var ratingChange by remember { mutableStateOf(RatingChange.UNCHANGED) }
+    var ratingText by remember { mutableStateOf("") }
+    // Set with nothing typed changes nothing.
+    val rating = when (ratingChange) { RatingChange.UNCHANGED -> null; RatingChange.CLEAR -> ""; RatingChange.SET -> ratingText.trim().ifEmpty { null } }
     var locks by remember { mutableStateOf(mapOf<LockableField, Boolean>()) }
     var lockItem by remember { mutableStateOf<Boolean?>(null) }
     var progress by remember { mutableStateOf(0 to items.size) }
@@ -102,11 +107,8 @@ fun BulkEditSheet(actions: AppActions, items: List<MediaItem>, libraryGenres: Li
                 "edit" -> {
                     Text(stringResource(Res.string.bulk_edit_genres), style = MaterialTheme.typography.titleSmall)
                     OutlinedTextField(addGenres, { addGenres = it }, label = { Text(stringResource(Res.string.bulk_edit_add_commas)) }, modifier = Modifier.fillMaxWidth())
-                    if (presentGenres.isNotEmpty()) {
-                        Text(stringResource(Res.string.bulk_edit_remove), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            presentGenres.forEach { g -> FilterChip(g in removeGenres, { removeGenres = if (g in removeGenres) removeGenres - g else removeGenres + g }, label = { Text(g) }) }
-                        }
+                    if (presentGenres.isNotEmpty()) TicksLine(stringResource(Res.string.bulk_edit_remove_genres), presentGenres.map { it to it }, removeGenres, stringResource(Res.string.bulk_edit_none)) { g ->
+                        removeGenres = if (g in removeGenres) removeGenres - g else removeGenres + g
                     }
                     Text(stringResource(Res.string.bulk_edit_tags), style = MaterialTheme.typography.titleSmall)
                     OutlinedTextField(addTags, { addTags = it }, label = { Text(stringResource(Res.string.bulk_edit_add_commas)) }, modifier = Modifier.fillMaxWidth())
@@ -114,25 +116,24 @@ fun BulkEditSheet(actions: AppActions, items: List<MediaItem>, libraryGenres: Li
                     Text(stringResource(Res.string.bulk_edit_studios), style = MaterialTheme.typography.titleSmall)
                     OutlinedTextField(addStudios, { addStudios = it }, label = { Text(stringResource(Res.string.bulk_edit_add_commas)) }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(removeStudios, { removeStudios = it }, label = { Text(stringResource(Res.string.bulk_edit_remove)) }, modifier = Modifier.fillMaxWidth())
-                    Text(stringResource(Res.string.bulk_edit_age_rating), style = MaterialTheme.typography.titleSmall)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(rating == null, { rating = null }, label = { Text(stringResource(Res.string.bulk_edit_unchanged)) })
-                        FilterChip(rating == "", { rating = "" }, label = { Text(stringResource(Res.string.bulk_edit_clear)) })
-                        OutlinedTextField(rating?.takeIf { it.isNotEmpty() }.orEmpty(), { rating = it.ifBlank { null } }, label = { Text(stringResource(Res.string.bulk_edit_set_to)) }, singleLine = true, modifier = Modifier.weight(1f))
-                    }
+                    ChoiceLine(
+                        stringResource(Res.string.bulk_edit_age_rating),
+                        listOf(RatingChange.UNCHANGED to stringResource(Res.string.bulk_edit_unchanged), RatingChange.CLEAR to stringResource(Res.string.bulk_edit_clear), RatingChange.SET to stringResource(Res.string.bulk_edit_set_rating)),
+                        ratingChange,
+                    ) { ratingChange = it }
+                    if (ratingChange == RatingChange.SET) OutlinedTextField(ratingText, { ratingText = it }, label = { Text(stringResource(Res.string.bulk_edit_set_to)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Text(stringResource(Res.string.bulk_edit_locked), style = MaterialTheme.typography.titleSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        LockableField.entries.forEach { f ->
-                            val state = locks[f]
-                            FilterChip(state != null, {
-                                locks = when (state) { null -> locks + (f to true); true -> locks + (f to false); false -> locks - f }
-                            }, label = { Text(when (state) { true -> "🔒 "; false -> "🔓 "; null -> "" } + f.label) })
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(lockItem == null, { lockItem = null }, label = { Text(stringResource(Res.string.bulk_edit_whole_item_unchanged)) })
-                        FilterChip(lockItem == true, { lockItem = true }, label = { Text(stringResource(Res.string.bulk_edit_lock)) })
-                        FilterChip(lockItem == false, { lockItem = false }, label = { Text(stringResource(Res.string.bulk_edit_unlock)) })
+                    SettingLines {
+                        val fields = LockableField.entries.map { it to it.label.text() }
+                        val none = stringResource(Res.string.bulk_edit_none)
+                        // A field is locked or unlocked, never both: ticked in one, it leaves the other.
+                        TicksLine(stringResource(Res.string.bulk_edit_fields_lock), fields, locks.filterValues { it }.keys, none) { f -> locks = if (locks[f] == true) locks - f else locks + (f to true) }
+                        TicksLine(stringResource(Res.string.bulk_edit_fields_unlock), fields, locks.filterValues { !it }.keys, none) { f -> locks = if (locks[f] == false) locks - f else locks + (f to false) }
+                        ChoiceLine(
+                            stringResource(Res.string.bulk_edit_whole_item),
+                            listOf(null to stringResource(Res.string.bulk_edit_unchanged), true to stringResource(Res.string.bulk_edit_lock), false to stringResource(Res.string.bulk_edit_unlock)),
+                            lockItem,
+                        ) { lockItem = it }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { onDone(false) }) { Text(stringResource(Res.string.cancel)) }

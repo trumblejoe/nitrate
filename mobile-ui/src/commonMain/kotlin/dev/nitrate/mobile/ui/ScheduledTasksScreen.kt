@@ -49,12 +49,13 @@ import dev.nitrate.mobile.ui.res.server_admin_task_running
 import dev.nitrate.mobile.ui.res.server_admin_task_stopping
 import dev.nitrate.mobile.ui.res.server_admin_tasks_other
 import dev.nitrate.mobile.ui.res.tasks_add_schedule
-import dev.nitrate.mobile.ui.res.tasks_hour
-import dev.nitrate.mobile.ui.res.tasks_minutes
-import dev.nitrate.mobile.ui.res.tasks_minutes_past
+import dev.nitrate.mobile.ui.res.tasks_day
+import dev.nitrate.mobile.ui.res.tasks_how_often
+import dev.nitrate.mobile.ui.res.tasks_interval
 import dev.nitrate.mobile.ui.res.tasks_run_now
 import dev.nitrate.mobile.ui.res.tasks_save
 import dev.nitrate.mobile.ui.res.tasks_schedule
+import dev.nitrate.mobile.ui.res.tasks_time
 import dev.nitrate.mobile.ui.res.tasks_title
 import dev.nitrate.mobile.ui.res.unwanted_cancel
 import dev.nitrate.mobile.ui.res.unwanted_delete
@@ -62,7 +63,6 @@ import dev.nitrate.mobile.ui.res.unwanted_failed
 import dev.nitrate.mobile.ui.res.unwanted_stop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** The server's tasks, read again while shown and whenever [again] changes. */
@@ -197,15 +197,15 @@ private fun ScheduleDialog(now: TaskTrigger?, onSave: (TaskTrigger) -> Unit, onD
         title = { Text(t.said.text()) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Choices(TriggerKind.entries, { it == t.kind }, { it.label.text() }) { t = t.copy(kind = it) }
-                if (t.kind == TriggerKind.WEEKLY) Choices(TaskTrigger.DAYS, { it == t.day }, { TaskTrigger.dayName(it).text() }) { t = t.copy(day = it) }
-                if (t.kind == TriggerKind.DAILY || t.kind == TriggerKind.WEEKLY) {
-                    Text(stringResource(Res.string.tasks_hour))
-                    Choices(TaskTrigger.HOURS, { it == t.hour }, { TaskTrigger.clock(it * 60).text() }) { t = t.atHour(it) }
-                    Text(stringResource(Res.string.tasks_minutes))
-                    Choices(minutes, { it == t.minute }, { pluralStringResource(Res.plurals.tasks_minutes_past, it, it) }) { t = t.atMinute(it) }
+                SettingLines {
+                    ChoiceLine(stringResource(Res.string.tasks_how_often), TriggerKind.entries.map { it to it.label.text() }, t.kind) { t = t.copy(kind = it) }
+                    if (t.kind == TriggerKind.WEEKLY) ChoiceLine(stringResource(Res.string.tasks_day), TaskTrigger.DAYS.map { it to TaskTrigger.dayName(it).text() }, t.day) { t = t.copy(day = it) }
+                    if (t.kind == TriggerKind.DAILY || t.kind == TriggerKind.WEEKLY) ClockLine(
+                        stringResource(Res.string.tasks_time), TaskTrigger.clock(t.minuteOfDay).text(), TaskTrigger.HOURS.map { it to TaskTrigger.clock(it * 60).text() }, t.hour,
+                        minutes.map { it to ":" + it.toString().padStart(2, '0') }, t.minute, onHour = { t = t.atHour(it) }, onMinute = { t = t.atMinute(it) },
+                    )
+                    if (t.kind == TriggerKind.INTERVAL) ChoiceLine(stringResource(Res.string.tasks_interval), intervals.map { it to t.copy(everyMinutes = it).said.text() }, t.everyMinutes) { t = t.copy(everyMinutes = it) }
                 }
-                if (t.kind == TriggerKind.INTERVAL) Choices(intervals, { it == t.everyMinutes }, { t.copy(everyMinutes = it).said.text() }) { t = t.copy(everyMinutes = it) }
             }
         },
         confirmButton = {

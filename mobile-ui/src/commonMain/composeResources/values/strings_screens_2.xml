@@ -129,6 +129,7 @@
     <string name="manage_item_from_providers">%1$s from providers</string>
     <string name="manage_item_replaces_current">Replaces the current one</string>
     <string name="manage_item_all_providers">All providers</string>
+    <string name="manage_item_provider">Provider</string>
     <string name="manage_item_all_languages">All languages</string>
     <string name="manage_item_textless_only">Textless only</string>
     <string name="manage_item_hide_small">Hide small</string>
@@ -346,13 +347,10 @@
     <!-- MovieNightScreen.kt: movie night -->
     <string name="movie_night_person_you">%1$s (you)</string>
     <string name="movie_night_person_waiting">%1$s · waiting to join</string>
-    <string name="movie_night_any_age">Any age</string>
-    <string name="movie_night_age_limit">Age %1$s</string>
     <string name="movie_night_dealing">Dealing…</string>
     <string name="movie_night_deal_three">Deal three picks</string>
     <string name="movie_night_deal_again">Deal again</string>
     <string name="movie_night_guests_can_join">Guests can join</string>
-    <string name="movie_night_guests_cannot_join">Guests cannot join</string>
     <string name="movie_night_play_title">Play %1$s</string>
     <string name="movie_night_remove_title">Remove %1$s</string>
     <string name="movie_night_play">Play</string>
@@ -567,9 +565,14 @@
     <string name="bulk_edit_age_rating">Age rating</string>
     <string name="bulk_edit_unchanged">Unchanged</string>
     <string name="bulk_edit_clear">Clear</string>
+    <string name="bulk_edit_remove_genres">Remove genres</string>
+    <string name="bulk_edit_none">None</string>
+    <string name="bulk_edit_set_rating">Set a rating</string>
+    <string name="bulk_edit_fields_lock">Fields to lock</string>
+    <string name="bulk_edit_fields_unlock">Fields to unlock</string>
+    <string name="bulk_edit_whole_item">Whole item</string>
     <string name="bulk_edit_set_to">Set to</string>
     <string name="bulk_edit_locked">Locked against refreshes</string>
-    <string name="bulk_edit_whole_item_unchanged">Whole item: unchanged</string>
     <string name="bulk_edit_lock">Lock</string>
     <string name="bulk_edit_unlock">Unlock</string>
     <string name="bulk_edit_review">Review</string>
@@ -675,6 +678,7 @@
     <string name="stats_screen_calculating">Calculating…</string>
     <string name="stats_screen_nothing_finished">Nothing finished yet</string>
     <string name="stats_screen_all_time">All time</string>
+    <string name="stats_screen_year">Year</string>
     <string name="stats_screen_screen_time">Time in front of the screen</string>
     <string name="stats_screen_with_watch_groups">With your watch groups</string>
 

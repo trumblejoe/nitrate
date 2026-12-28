@@ -161,6 +161,7 @@
     <string name="library_health_read_failed">Could not read the library</string>
     <string name="library_health_title">Library health</string>
     <string name="library_health_all_libraries">All libraries</string>
+    <string name="library_health_library">Library</string>
     <string name="library_health_check">Check</string>
     <string name="library_health_check_again">Check again</string>
     <string name="library_health_reading">Reading the library…</string>
@@ -302,6 +303,7 @@
     <string name="images_overview_read_failed">Could not read the images: %1$s</string>
     <string name="images_overview_title">Library images overview</string>
     <string name="images_overview_all_libraries">All libraries</string>
+    <string name="images_overview_library">Library</string>
     <string name="images_overview_reading">Reading the library\'s images…</string>
     <string name="images_overview_totals">%1$d of %2$d complete · %3$d missing · %4$d small · %5$d wrong shape · %6$d gone</string>
     <string name="images_overview_totals_opaque">%1$d of %2$d complete · %3$d missing · %4$d small · %5$d wrong shape · %6$d gone · %7$d with no transparency</string>
@@ -309,8 +311,10 @@
     <string name="images_overview_by_picture">By kind of picture</string>
     <string name="images_overview_by_title">By kind of title</string>
     <string name="images_overview_to_look_at">To look at</string>
-    <string name="images_overview_anything">Anything</string>
+    <string name="images_overview_anything">Any</string>
     <string name="images_overview_every_kind">Every kind</string>
+    <string name="images_overview_picture">Kind of picture</string>
+    <string name="images_overview_problem">Problem</string>
     <string name="images_overview_fix_these">Fix these</string>
     <string name="images_overview_find_missing_count">Find missing · %1$d</string>
     <string name="images_overview_nothing_to_review">Nothing to review here.</string>
@@ -476,6 +480,8 @@
 
     <!-- PlaybackOverviewScreen -->
     <string name="playback_overview_all_libraries">All libraries</string>
+    <string name="playback_overview_showing">Showing</string>
+    <string name="playback_overview_library">Library</string>
     <string name="playback_overview_read_failed">Could not read the library</string>
     <string name="playback_overview_title">Library playback overview</string>
     <string name="playback_overview_reading_count">Reading %1$d of %2$d…</string>
@@ -691,7 +697,7 @@
     <string name="library_settings_save_artwork">Save artwork into media folders</string>
     <string name="library_settings_write_nfo">Write NFO files</string>
     <string name="library_settings_for_kodi">For Kodi</string>
-    <string name="library_settings_refresh_auto">Refresh automatically:</string>
+    <string name="library_settings_refresh_auto">Refresh automatically</string>
     <string name="library_settings_never">Never</string>
     <plurals name="library_settings_every_days">
         <item quantity="one">Every %1$d day</item>
@@ -998,6 +1004,7 @@
     <string name="admin_from_providers">%1$s from providers</string>
     <string name="admin_done">Done</string>
     <string name="admin_all_providers">All providers</string>
+    <string name="admin_provider">Provider</string>
     <string name="admin_all_languages">All languages</string>
     <string name="admin_textless_only">Textless only</string>
     <string name="admin_hide_small">Hide small</string>
@@ -1052,8 +1059,8 @@
     <string name="admin_role_user">User</string>
     <string name="admin_choose_user">Choose a user</string>
     <string name="admin_every_change_logged">Every change is logged</string>
-    <string name="admin_in_these_libraries">In these libraries</string>
-    <string name="admin_all">All</string>
+    <string name="admin_in_these_libraries">Libraries they may edit</string>
+    <string name="admin_all_libraries">All libraries</string>
     <string name="admin_edits_load_failed">Could not load the edits: %1$s</string>
     <string name="admin_no_changes">No changes yet</string>
     <string name="admin_a_title">A title</string>

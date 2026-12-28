@@ -1,13 +1,7 @@
 package dev.nitrate.tv.ui.admin
 
-import dev.nitrate.tv.ui.theme.errorText
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import dev.nitrate.android.words.said
-import dev.nitrate.android.words.saidText
-import dev.nitrate.android.words.string
-import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,17 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
-import dev.nitrate.tv.ui.lists.TakeFocus
-import dev.nitrate.tv.ui.components.fadingEdges
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,22 +32,29 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.graphics.Color
-import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.Card
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
-import dev.nitrate.tv.ui.theme.OutlinedButton
-import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.saidText
+import dev.nitrate.android.words.string
+import dev.nitrate.android.words.text
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.admin.ImageType
 import dev.nitrate.core.admin.ItemImage
@@ -73,13 +69,17 @@ import dev.nitrate.core.admin.UserPermissions
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.formatClock
+import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.TvTextField
+import dev.nitrate.tv.ui.components.fadingEdges
+import dev.nitrate.tv.ui.lists.ChoiceLine
+import dev.nitrate.tv.ui.lists.TakeFocus
+import dev.nitrate.tv.ui.lists.TicksLine
+import dev.nitrate.tv.ui.theme.Button
+import dev.nitrate.tv.ui.theme.OutlinedButton
+import dev.nitrate.tv.ui.theme.errorText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.platform.LocalContext
-import dev.nitrate.tv.R
 
 private val PagePadding = 58.dp
 
@@ -582,9 +582,11 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
                     OutlinedButton(onClick = { browsing = null }, modifier = Modifier.focusRequester(first)) { Text(if (type == ImageType.BACKDROP) stringResource(R.string.admin_done) else stringResource(R.string.close)) }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = provider == null, onClick = { provider = null }) { Text(stringResource(R.string.admin_all_providers)) }
-                    providers.filter { type in it.types }.forEach { p -> FilterChip(selected = provider == p.name, onClick = { provider = p.name }) { Text(p.name) } }
-                    FilterChip(selected = allLanguages, onClick = { allLanguages = !allLanguages }) { Text(stringResource(R.string.admin_all_languages)) }
+                    ChoiceLine(
+                        stringResource(R.string.admin_provider), listOf<Pair<String?, String>>(null to stringResource(R.string.admin_all_providers)) + providers.filter { type in it.types }.map { it.name to it.name },
+                        provider, width = 340.dp, below = true,
+                    ) { provider = it }
+                    FilterChip(selected = allLanguages, onClick = { allLanguages = !allLanguages }, modifier = Modifier.padding(start = 12.dp)) { Text(stringResource(R.string.admin_all_languages)) }
                     // No language on TMDb (and the others) means no words on the picture.
                     FilterChip(selected = textlessOnly, onClick = { textlessOnly = !textlessOnly }) { Text(stringResource(R.string.admin_textless_only)) }
                     FilterChip(selected = hideSmall, onClick = { hideSmall = !hideSmall }) { Text(stringResource(R.string.admin_hide_small)) }
@@ -881,18 +883,12 @@ private fun UsersTab(repository: MediaServer, metadataEditors: Boolean, notify: 
                         )
                     }
                     if (scope0.isEditor) item(key = "editor-libraries") {
-                        Column(Modifier.padding(start = 16.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.admin_in_these_libraries), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(selected = scope0.allLibraries, onClick = { set(scope0.copy(allLibraries = true, libraryIds = emptyList())) }) { Text(stringResource(R.string.admin_all)) }
-                                libraries.forEach { lib ->
-                                    FilterChip(
-                                        selected = !scope0.allLibraries && lib.id in scope0.libraryIds,
-                                        onClick = { set(dev.nitrate.core.admin.MetadataEditors.toggle(scope0, lib.id)) },
-                                    ) { Text(lib.name) }
-                                }
-                            }
-                        }
+                        // Unticking the last one goes back to all of them (MetadataEditors.toggle).
+                        TicksLine(
+                            stringResource(R.string.admin_in_these_libraries), libraries.map { it.id to it.name }, if (scope0.allLibraries) emptyList() else scope0.libraryIds,
+                            stringResource(R.string.admin_all_libraries), Modifier.padding(start = 28.dp, top = 6.dp),
+                            onClear = { set(scope0.copy(allLibraries = true, libraryIds = emptyList())) },
+                        ) { set(dev.nitrate.core.admin.MetadataEditors.toggle(scope0, it)) }
                     }
                 }
             }

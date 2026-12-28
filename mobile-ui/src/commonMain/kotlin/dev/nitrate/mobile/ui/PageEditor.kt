@@ -24,14 +24,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -43,11 +39,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -56,13 +50,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nitrate.android.viewmodel.RowsState
 import dev.nitrate.android.viewmodel.RowsViewModel
@@ -81,10 +73,13 @@ import dev.nitrate.core.rows.RowStyle
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.page_editor_any
+import dev.nitrate.mobile.ui.res.page_editor_ascending
+import dev.nitrate.mobile.ui.res.page_editor_not_set
+import dev.nitrate.mobile.ui.res.page_editor_order
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.page_editor_add_row
 import dev.nitrate.mobile.ui.res.page_editor_all_libraries
-import dev.nitrate.mobile.ui.res.page_editor_any_rating
 import dev.nitrate.mobile.ui.res.page_editor_any_time
 import dev.nitrate.mobile.ui.res.page_editor_app_row
 import dev.nitrate.mobile.ui.res.page_editor_app_row_empty
@@ -428,47 +423,33 @@ fun RowBuilderDialog(
                             }
                         }
                     }
-                    Section(stringResource(Res.string.page_editor_show)) {
-                        Chips(listOf(ItemKind.MOVIE to stringResource(Res.string.page_editor_movies), ItemKind.SERIES to stringResource(Res.string.page_editor_shows), ItemKind.EPISODE to stringResource(Res.string.page_editor_episodes), ItemKind.BOX_SET to stringResource(Res.string.page_editor_collections)), selected = { it in query.types }) { k ->
-                            query = query.copy(types = if (k in query.types) query.types - k else query.types + k)
-                        }
-                    }
-                    Section(stringResource(Res.string.page_editor_from)) {
-                        Chips(listOf<Pair<String?, String>>(null to stringResource(Res.string.page_editor_all_libraries)) + libraries.map { it.id to it.name }, selected = { it == query.libraryId }) { id ->
-                            query = query.copy(libraryId = id, genres = emptyList())
-                        }
-                    }
-                    if (genres.isNotEmpty()) Section(stringResource(Res.string.page_editor_genres)) {
-                        Chips(genres.map { it to it }, selected = { it in query.genres }) { g ->
+                    SettingLines {
+                        val any = stringResource(Res.string.page_editor_any)
+                        TicksLine(
+                            stringResource(Res.string.page_editor_show),
+                            listOf(ItemKind.MOVIE to stringResource(Res.string.page_editor_movies), ItemKind.SERIES to stringResource(Res.string.page_editor_shows), ItemKind.EPISODE to stringResource(Res.string.page_editor_episodes), ItemKind.BOX_SET to stringResource(Res.string.page_editor_collections)),
+                            query.types, any, onClear = { query = query.copy(types = emptyList()) },
+                        ) { k -> query = query.copy(types = if (k in query.types) query.types - k else query.types + k) }
+                        ChoiceLine(stringResource(Res.string.page_editor_from), listOf<Pair<String?, String>>(null to stringResource(Res.string.page_editor_all_libraries)) + libraries.map { it.id to it.name }, query.libraryId) { query = query.copy(libraryId = it, genres = emptyList()) }
+                        // One chosen before stays to be taken off, even where the library has it no more.
+                        val offered = (genres + query.genres).distinct()
+                        if (offered.isNotEmpty()) TicksLine(stringResource(Res.string.page_editor_genres), offered.map { it to it }, query.genres, any, onClear = { query = query.copy(genres = emptyList()) }) { g ->
                             query = query.copy(genres = if (g in query.genres) query.genres - g else query.genres + g)
                         }
-                    }
-                    Section(stringResource(Res.string.page_editor_watched)) { Chips(WatchFilter.entries.map { it to it.label.text() }, selected = { it == query.watched }) { query = query.copy(watched = it) } }
-                    Section(stringResource(Res.string.page_editor_released)) {
-                        Chips(listOf<Int?>(null).plus(DECADES).map { it to (it?.let { d -> stringResource(Res.string.page_editor_decade, d) } ?: stringResource(Res.string.page_editor_any_time)) }, selected = { it == query.yearFrom && (it == null || query.yearTo == it + 9) }) { d ->
-                            query = query.copy(yearFrom = d, yearTo = d?.plus(9))
-                        }
-                    }
-                    Section(stringResource(Res.string.page_editor_rating)) {
-                        Chips(listOf<Float?>(null, 6f, 7f, 8f).map { it to (it?.let { r -> "★ ${r.toInt()}+" } ?: stringResource(Res.string.page_editor_any_rating)) }, selected = { it == query.minRating }) { query = query.copy(minRating = it) }
-                    }
-                    Section(stringResource(Res.string.page_editor_picture)) { Chips(ResolutionFilter.entries.map { it to it.label.text() }, selected = { it == query.resolution }) { query = query.copy(resolution = it) } }
-                    Section(stringResource(Res.string.page_editor_sort_by)) {
-                        Chips(QuerySort.entries.map { it to it.label.text() }, selected = { it == query.sort }) { query = query.copy(sort = it) }
-                        if (query.sort != QuerySort.RANDOM) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                            Text(stringResource(Res.string.page_editor_descending), modifier = Modifier.weight(1f))
-                            Switch(checked = query.descending, onCheckedChange = { query = query.copy(descending = it) }, modifier = Modifier.labelled(stringResource(Res.string.page_editor_descending)))
-                        }
-                    }
-                    Section(stringResource(Res.string.page_editor_items)) { Chips(listOf(12, 24, 48).map { it to "$it" }, selected = { it == query.limit }) { query = query.copy(limit = it) } }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(Res.string.page_editor_favourites_only), modifier = Modifier.weight(1f))
-                        Switch(checked = query.favoritesOnly, onCheckedChange = { query = query.copy(favoritesOnly = it) }, modifier = Modifier.labelled(stringResource(Res.string.page_editor_favourites_only)))
+                        ChoiceLine(stringResource(Res.string.page_editor_watched), WatchFilter.entries.map { it to it.label.text() }, query.watched) { query = query.copy(watched = it) }
+                        ChoiceLine(stringResource(Res.string.page_editor_released), listOf<Pair<Int?, String>>(null to stringResource(Res.string.page_editor_any_time)) + DECADES.map { it to stringResource(Res.string.page_editor_decade, it) }, query.yearFrom) { query = query.copy(yearFrom = it, yearTo = it?.plus(9)) }
+                        ChoiceLine(stringResource(Res.string.page_editor_rating), ResolutionFilter.ratingSteps.map { r -> r to (r?.let { "★ ${it.toInt()}+" } ?: any) }, query.minRating) { query = query.copy(minRating = it) }
+                        ChoiceLine(stringResource(Res.string.page_editor_picture), ResolutionFilter.choices.map { it to it.label.text() }, query.resolution) { query = query.copy(resolution = it) }
+                        ChoiceLine(stringResource(Res.string.page_editor_sort_by), QuerySort.entries.map { it to it.label.text() }, query.sort) { query = query.copy(sort = it) }
+                        if (query.sort != QuerySort.RANDOM) ChoiceLine(stringResource(Res.string.page_editor_order), listOf(true to stringResource(Res.string.page_editor_descending), false to stringResource(Res.string.page_editor_ascending)), query.descending) { query = query.copy(descending = it) }
+                        ChoiceLine(stringResource(Res.string.page_editor_items), listOf(12, 24, 48).map { it to "$it" }, query.limit, none = "${query.limit}") { query = query.copy(limit = it) }
+                        SwitchLine(stringResource(Res.string.page_editor_favourites_only), query.favoritesOnly) { query = query.copy(favoritesOnly = it) }
                     }
                 }
                 BuilderTab.COLLECTION -> PickList(collections, picked?.id ?: (initial as? RowSource.Collection)?.id, stringResource(Res.string.page_editor_no_collections)) { picked = it; if (name.isBlank()) name = it.name }
                 BuilderTab.PLAYLIST -> PickList(playlists, picked?.id ?: (initial as? RowSource.Playlist)?.id, stringResource(Res.string.page_editor_no_playlists)) { picked = it; if (name.isBlank()) name = it.name }
-                BuilderTab.APP -> Column(Modifier.weight(1f).fadingScroll().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                BuilderTab.APP -> {
+                    Column(Modifier.weight(1f).fadingScroll().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     dev.nitrate.core.rows.AppRows.ALL.forEach { k ->
                         Row(
                             Modifier.fillMaxWidth().selectable(appKey == k.key, role = Role.RadioButton) { appKey = k.key }.padding(vertical = 6.dp),
@@ -482,10 +463,11 @@ fun RowBuilderDialog(
                             }
                         }
                     }
-                    if (appKind != null && appKind.library != dev.nitrate.core.rows.LibraryUse.NONE) Section(stringResource(Res.string.page_editor_from)) {
-                        val choices = (if (appKind.library == dev.nitrate.core.rows.LibraryUse.OPTIONAL) listOf<Pair<String?, String>>(null to stringResource(Res.string.page_editor_all_libraries)) else emptyList()) +
-                            libraries.map { it.id to it.name }
-                        Chips(choices, selected = { it == appLibrary }) { appLibrary = it }
+                    }
+                    // Under the list, always in sight: some rows can't be saved without it.
+                    if (appKind != null && appKind.library != dev.nitrate.core.rows.LibraryUse.NONE) Column(Modifier.padding(horizontal = ScreenPadding)) {
+                        val all = listOf<Pair<String?, String>>(null to stringResource(Res.string.page_editor_all_libraries)).takeIf { appKind.library == dev.nitrate.core.rows.LibraryUse.OPTIONAL }.orEmpty()
+                        ChoiceLine(stringResource(Res.string.page_editor_from), all + libraries.map { it.id to it.name }, appLibrary, none = stringResource(Res.string.page_editor_not_set)) { appLibrary = it }
                     }
                 }
             }
@@ -498,13 +480,6 @@ private fun Section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         content()
-    }
-}
-
-@Composable
-private fun <T> Chips(options: List<Pair<T, String>>, selected: (T) -> Boolean, onClick: (T) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-        options.forEach { (value, label) -> FilterChip(selected = selected(value), onClick = { onClick(value) }, label = { Text(label) }) }
     }
 }
 

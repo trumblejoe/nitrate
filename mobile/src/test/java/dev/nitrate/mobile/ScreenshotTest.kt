@@ -407,6 +407,11 @@ class ScreenshotTest {
     )
 
     @Test fun storyScenes() = shoot("phone-story-scenes") { dev.nitrate.mobile.ui.ScenesPanel(storyContext()) }
+    /** A scene's progress and who writes it, each a line. */
+    @Test fun storyScene() = shoot("phone-story-scene", wholeScreen = true, act = {
+        compose.onAllNodesWithText("INT. DINER - NIGHT", substring = true).onFirst().performClick(); settle(800)
+        compose.onAllNodesWithText("Progress").onLast().performScrollTo().performClick(); settle(800)
+    }) { dev.nitrate.mobile.ui.ScenesPanel(storyContext()) }
     @Test fun storyLists() = shoot("phone-story-lists") { dev.nitrate.mobile.ui.ListsPanel(storyContext()) }
     private fun toolsContext() = storyContext().let {
         dev.nitrate.android.writing.StoryContext(
@@ -552,6 +557,12 @@ class ScreenshotTest {
         compose.onNodeWithText("Sound descriptions").assertExists()
     }) { SettingsPageScreen(it, SettingsPage.SUBTITLES) }
 
+    /** The typefaces, each named in itself. */
+    @Test fun subtitleTypefaces() = shoot("phone-subtitle-typefaces", wholeScreen = true, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Speaker names"))
+        compose.onAllNodesWithText("Typeface").onFirst().performClick(); settle(800)
+    }) { SettingsPageScreen(it, SettingsPage.SUBTITLES) }
+
     /** Settings → Subtitles: the sample at the top, then the look. */
     @Test fun subtitleSettings() = shoot("phone-subtitle-settings") { SettingsPageScreen(it, SettingsPage.SUBTITLES) }
 
@@ -592,6 +603,19 @@ class ScreenshotTest {
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.ImageGuide.FEATURE
         c.refreshCompanionForTests()
     }) { dev.nitrate.mobile.ui.ImagesOverviewScreen(it) }
+
+    /** What to look at, narrowed from its line. */
+    @Test fun imagesOverviewProblem() = shoot("phone-images-overview-problem", wholeScreen = true, setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.ImageGuide.FEATURE
+        c.refreshCompanionForTests()
+    }, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Kind of picture"))
+        compose.onAllNodesWithText("Problem").onFirst().performClick(); settle(800)
+    }) { dev.nitrate.mobile.ui.ImagesOverviewScreen(it) }
+
+    @Test fun playbackOverviewShowing() = shoot("phone-playback-overview-showing", wholeScreen = true, setup = { c -> c.playbackOverview(null, "All libraries") }, act = {
+        compose.onAllNodesWithText("Showing").onFirst().performClick(); settle(800)
+    }) { dev.nitrate.mobile.ui.PlaybackOverviewScreen(it) }
 
     /** Will's group meets every evening: its next Live Group Session is in two days. */
     private fun comingUpGroup(c: AppContainer) {
@@ -634,8 +658,12 @@ class ScreenshotTest {
             settle(500)
             check(fake.tasksStarted == listOf("t3")) { "started: ${fake.tasksStarted}" }
             compose.onNodeWithText("Add a time…").performClick()
-            compose.onNodeWithText("Every week").performClick()
-            compose.onNodeWithText("Mondays").performClick()
+            fun choose(line: String, answer: String) {
+                compose.onAllNodesWithText(line).onLast().performClick(); settle(800)
+                compose.onAllNodesWithText(answer).onLast().performScrollTo().performClick(); settle(800)
+            }
+            choose("How often", "Every week")
+            choose("Day", "Mondays")
         }) { dev.nitrate.mobile.ui.ScheduledTaskScreen(it, "t3") }
         compose.onNodeWithText("Save").performClick()
         settle(500)
@@ -1048,6 +1076,49 @@ class ScreenshotTest {
 
     @Test fun channelEditor() = shoot("phone-channel-editor") { dev.nitrate.mobile.ui.ChannelEditorScreen(it, "c1") }
 
+    /** A lineup entry's sheet: shuffled there, it stays open and the line says so. */
+    @Test fun channelLineup() = shoot("phone-channel-lineup", wholeScreen = true, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasText("1. ", substring = true)).onFirst().performScrollTo().performClick(); settle(800)
+        compose.onAllNodesWithText("Shuffle").onFirst().performClick(); settle(300)
+        check(saysAny("shuffled")) { "the line says so" }
+        check(saysAny("Move down")) { "the sheet stays open" }
+    }) { dev.nitrate.mobile.ui.ChannelEditorScreen(it, "c1") }
+
+    /** A new time slot opens at once with its own lines; Remove takes it out of the list. */
+    @Test fun channelSlot() = shoot("phone-channel-slot", wholeScreen = true, act = { addSlot() }) { dev.nitrate.mobile.ui.ChannelEditorScreen(it, "c1") }
+
+    @Test fun channelSlotRemoved() = shoot("phone-channel-slot-removed", act = {
+        val before = slotLines()
+        addSlot()
+        check(slotLines() == before + 1) { "added" }
+        compose.onAllNodesWithText("Remove").onFirst().performClick(); settle(600)
+        check(slotLines() == before) { "removed" }
+    }) { dev.nitrate.mobile.ui.ChannelEditorScreen(it, "c1") }
+
+    private fun slotLines() = compose.onAllNodes(androidx.compose.ui.test.hasText(" in lineup", substring = true)).fetchSemanticsNodes().size
+
+    private fun addSlot() {
+        compose.onAllNodesWithText("Add a time slot").onFirst().performScrollTo().performClick(); settle(800)
+    }
+
+    /** Bulk edit as lines: a field ticked to lock leaves the ones to unlock, and setting a rating asks which. */
+    @Test fun bulkEdit() = shoot("phone-bulk-edit", wholeScreen = true, act = {
+        fun open(name: String) { compose.onAllNodesWithText(name).onLast().performScrollTo().performClick(); settle(800) }
+        fun tick(name: String) { compose.onAllNodesWithText(name).onLast().performClick(); settle(300) }
+        fun done() { compose.onAllNodesWithText("Done").onLast().performClick(); settle(800) }
+        open("Fields to lock"); tick("Description"); done()
+        check(saysAny("Description")) { "to lock" }
+        open("Fields to unlock"); tick("Description"); done()
+        check(compose.onAllNodesWithText("Description").fetchSemanticsNodes().size == 1) { "never both" }
+        open("Age rating"); tick("Set a rating"); settle(800)
+        check(saysAny("Set to")) { "asks which" }
+    }) { dev.nitrate.mobile.ui.BulkEditSheet(it, listOf(MediaItem("m1", "Arrival", ItemKind.MOVIE, genres = listOf("Drama")), MediaItem("m2", "Paddington 2", ItemKind.MOVIE, genres = listOf("Comedy"))), emptyList()) {} }
+
+    /** Movie night's mood, opened from its line. */
+    @Test fun movieNightMood() = shoot("phone-movie-night-mood", wholeScreen = true, setup = { c -> c.movieNights.showForTests(nightState()) }, act = {
+        compose.onAllNodesWithText("Mood").onFirst().performScrollTo().performClick(); settle(800)
+    }) { dev.nitrate.mobile.ui.MovieNightScreen(it) }
+
     /** A watch party's reminder as the in-app sheet shows it, and simply in easy mode. */
     @Test fun watchParty() = shoot("phone-watch-party") { actions ->
         Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
@@ -1144,6 +1215,8 @@ class ScreenshotTest {
 
     /** The title picker with a library opened: A–Z and Recently added, the letters, its posters (one picked). */
     @Test fun titlePickerLibrary() = shoot("phone-title-picker-library", setup = { c -> c.refreshCompanionForTests() }, act = {
+        settleUntil("the library's line") { saysAny("Library") }
+        compose.onAllNodesWithText("Library").onFirst().performClick()
         settleUntil("the libraries") { compose.onAllNodes(androidx.compose.ui.test.hasText("Movies")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Movies")).performClick()
         settleUntil("the library's posters") { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Arclight", substring = true)).fetchSemanticsNodes().isNotEmpty() }
@@ -1154,6 +1227,8 @@ class ScreenshotTest {
 
     /** Playlists: square pictures shown whole, and names long enough to tell two orders of one series apart. */
     @Test fun titlePickerPlaylists() = shoot("phone-title-picker-playlists", server = dev.nitrate.testing.SquarePlaylistsServer(), setup = { c -> c.refreshCompanionForTests() }, act = {
+        settleUntil("the library's line") { saysAny("Library") }
+        compose.onAllNodesWithText("Library").onFirst().performClick()
         settleUntil("the libraries") { compose.onAllNodes(androidx.compose.ui.test.hasText("Playlists")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Playlists")).performClick()
         settleUntil("the playlists") { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Booth Saga Release Order", substring = true)).fetchSemanticsNodes().isNotEmpty() }
@@ -1190,6 +1265,32 @@ class ScreenshotTest {
             listOf(dev.nitrate.core.partners.GroupTitle("series-1", "The Night Reel")), people = listOf("user-2", "user-3"), typed = "suzy",
         )
         dev.nitrate.mobile.ui.GroupSetupPages(actions, start) {}
+    }
+
+    /** The release schedule as lines: how often chosen in its sheet, then days ticked in one that stays open, then the time from its two lists. */
+    @Test fun groupSetupPace() = shoot("phone-group-setup-pace", setup = { c -> c.refreshCompanionForTests() }, act = { pickPace() }) { actions -> dev.nitrate.mobile.ui.GroupSetupPages(actions, paceStep) {} }
+
+    @Test fun groupSetupTime() = shoot("phone-group-setup-time", wholeScreen = true, setup = { c -> c.refreshCompanionForTests() }, act = {
+        pickPace()
+        compose.onAllNodesWithText("Time").onFirst().performClick(); settle(800)
+        compose.onAllNodesWithText(":30").onFirst().performClick(); settle(300)
+        check(saysAny(":30\u202FPM")) { "the time says so at once" }
+    }) { actions -> dev.nitrate.mobile.ui.GroupSetupPages(actions, paceStep) {} }
+
+    private val paceStep = dev.nitrate.core.partners.GroupSetup(
+        dev.nitrate.core.partners.GroupSetup.Step.PACE,
+        listOf(dev.nitrate.core.partners.GroupTitle("series-1", "The Night Reel"), dev.nitrate.core.partners.GroupTitle("m1", "Nitrate")), people = listOf("user-2"),
+    )
+
+    private fun pickPace() {
+        compose.onAllNodesWithText("How often").onFirst().performClick(); settle(800)
+        compose.onAllNodesWithText("Weekly").onFirst().performClick(); settle(800)
+        check(saysAny("Weekly") && !saysAny("Monthly")) { "chosen, and its sheet closed" }
+        compose.onAllNodesWithText("Days").onFirst().performClick(); settle(800)
+        compose.onAllNodesWithText("Monday").onFirst().performClick(); settle(300)
+        check(saysAny("Tuesday")) { "the days stay open for more" }
+        compose.onAllNodesWithText("Done").onFirst().performClick(); settle(800)
+        check(saysAny("Mon") && !saysAny("Tuesday")) { "on the line" }
     }
 
     /** Its last step: the Together switch, what it means, what's chosen, and Send the invite. */
@@ -1836,6 +1937,18 @@ class ScreenshotTest {
     @Test
     fun downloadsKept() = shoot("phone-downloads-kept", keptDownloads(), setup = ::followSamples) { DownloadsScreen(it) }
 
+    /** "Shows you are watching": how many episodes and how much room, each a line; another number is saved at once. */
+    @Test
+    fun downloadsOptions() {
+        var app: AppContainer? = null
+        shoot("phone-downloads-options", keptDownloads(), wholeScreen = true, setup = { c -> app = c; followSamples(c) }, act = {
+            compose.onAllNodesWithText("Options", substring = true).onFirst().performClick(); settle(800)
+            compose.onAllNodesWithText("Episodes kept").onLast().performClick(); settle(800)
+            compose.onAllNodesWithText("5").onLast().performClick(); settle(800)
+            check(kotlinx.coroutines.runBlocking { app!!.downloads.settings.first() }.followCount == 5) { "saved" }
+        }) { DownloadsScreen(it) }
+    }
+
     /** Further down the same page: what's here, grouped, each saying why. */
     @Test
     fun downloadsHere() = shoot("phone-downloads-here", keptDownloads(), setup = ::followSamples, act = {
@@ -2369,7 +2482,8 @@ class ScreenshotTest {
     }
     @Test fun playlistsOptions() = playlists("phone-playlists-options", wholeScreen = true, act = {
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("View options")).onFirst().performClick(); settle(600)
-        compose.onAllNodesWithText("Hidden").onFirst().performClick(); settle(600)
+        compose.onAllNodesWithText("Progress").onLast().performClick(); settle(800)
+        compose.onAllNodesWithText("Hidden").onLast().performClick(); settle(800)
         check(!saysAny("3 of 8 watched")) { "Hidden takes effect at once" }
     })
 
@@ -3569,6 +3683,11 @@ class ScreenshotTest {
 
     @Test fun rowBuilder() = shoot("phone-row-builder") { RowBuilderDialog(it, null, initial = null, initialTitle = null, onSave = { _, _ -> }, onDismiss = {}) }
 
+    /** One of the row's filters opened from its line. */
+    @Test fun rowBuilderLines() = shoot("phone-row-builder-lines", wholeScreen = true, act = {
+        compose.onAllNodesWithText("Watched").onFirst().performScrollTo().performClick(); settle(800)
+    }) { RowBuilderDialog(it, null, initial = null, initialTitle = null, onSave = { _, _ -> }, onDismiss = {}) }
+
     /** Display settings in the Archive theme: the Theme choice at the top, the page in the theme's colours and type. */
     @Test fun displaySettingsArchive() = shoot("phone-display-settings-archive", setup = { c ->
         c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.ARCHIVE))
@@ -3923,6 +4042,12 @@ class ScreenshotTest {
 
     @Test fun yourEquipment() = shoot("phone-your-equipment") { SettingsPageScreen(it, SettingsPage.EQUIPMENT) }
 
+    /** Sound chosen from its line. */
+    @Test fun soundLine() = shoot("phone-sound-line", wholeScreen = true, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Music loudness"))
+        compose.onAllNodesWithText("Music loudness").onFirst().performClick(); settle(800)
+    }) { SettingsPageScreen(it, SettingsPage.SOUND) }
+
     @Test fun pictureAndSound() = shoot("phone-picture-and-sound") { SettingsPageScreen(it, SettingsPage.SOUND) }
 
     /** Formats: each sound format's choice and who set it. The test phone reports no sound decoders, so every line reads "The server converts it" (the TV test shows a real device's lines). */
@@ -4088,6 +4213,14 @@ class ScreenshotTest {
         compose.onNodeWithText("Nitrate Metadata DB has: Japanese").assertDoesNotExist()
     }) { ManageItemScreen(it, "m1") }
 
+    /** A library's metadata settings: how often it refreshes, from its line. */
+    @Test fun libraryRefresh() = shoot("phone-library-refresh", wholeScreen = true, act = {
+        compose.onAllNodesWithText("Libraries").onFirst().performScrollTo().performClick(); settle(800)
+        compose.onAllNodesWithText("Movies").onFirst().performClick(); settle(800)
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onLast().performScrollToNode(androidx.compose.ui.test.hasText("Refresh metadata automatically"))
+        compose.onAllNodesWithText("Refresh metadata automatically").onFirst().performClick(); settle(800)
+    }) { ServerAdminScreen(it) }
+
     @Test fun serverAdmin() = shoot("phone-server-admin") { ServerAdminScreen(it) }
 
     /** Manage → Refresh for an admin whose Companion has the credits report: the Credits check in a few words, and Copy report. */
@@ -4151,8 +4284,10 @@ class ScreenshotTest {
         compose.waitForIdle()
         settle(500)
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Delete media")))
-            .onFirst().performScrollToNode(androidx.compose.ui.test.hasText("In these libraries"))
+            .onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Libraries they may edit"))
         compose.waitForIdle()
+        compose.onAllNodesWithText("Libraries they may edit").onFirst().performClick(); settle(800)
+        check(saysAny("Done")) { "its choices" }
     }, wholeScreen = true) { ServerAdminScreen(it) }
 
     /** Manage server → Metadata edits: newest first, Undo where it can be undone. */

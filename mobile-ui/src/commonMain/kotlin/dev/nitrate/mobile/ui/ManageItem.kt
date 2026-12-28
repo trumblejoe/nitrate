@@ -1,8 +1,5 @@
 package dev.nitrate.mobile.ui
 
-import dev.nitrate.android.words.said
-import dev.nitrate.android.words.string
-import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,8 +14,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -31,17 +28,14 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,11 +49,11 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -69,18 +63,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.string
+import dev.nitrate.android.words.text
 import dev.nitrate.core.admin.ImageType
 import dev.nitrate.core.admin.ItemImage
 import dev.nitrate.core.admin.ItemMetadata
@@ -90,10 +86,10 @@ import dev.nitrate.core.admin.RemoteImage
 import dev.nitrate.core.admin.RemoteMatch
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
-import kotlinx.coroutines.launch
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.library_settings_find
 import dev.nitrate.mobile.ui.res.manage_item_add
 import dev.nitrate.mobile.ui.res.manage_item_add_found
 import dev.nitrate.mobile.ui.res.manage_item_add_yours
@@ -102,6 +98,7 @@ import dev.nitrate.mobile.ui.res.manage_item_all_languages
 import dev.nitrate.mobile.ui.res.manage_item_all_providers
 import dev.nitrate.mobile.ui.res.manage_item_apply
 import dev.nitrate.mobile.ui.res.manage_item_apply_failed
+import dev.nitrate.mobile.ui.res.manage_item_as_library
 import dev.nitrate.mobile.ui.res.manage_item_back
 import dev.nitrate.mobile.ui.res.manage_item_best_size
 import dev.nitrate.mobile.ui.res.manage_item_cast_crew
@@ -113,6 +110,14 @@ import dev.nitrate.mobile.ui.res.manage_item_copy_report
 import dev.nitrate.mobile.ui.res.manage_item_could_not_check
 import dev.nitrate.mobile.ui.res.manage_item_credits_check
 import dev.nitrate.mobile.ui.res.manage_item_credits_check_failed
+import dev.nitrate.mobile.ui.res.manage_item_db_differs
+import dev.nitrate.mobile.ui.res.manage_item_db_entry
+import dev.nitrate.mobile.ui.res.manage_item_db_from
+import dev.nitrate.mobile.ui.res.manage_item_db_from_ai
+import dev.nitrate.mobile.ui.res.manage_item_db_from_contributor
+import dev.nitrate.mobile.ui.res.manage_item_db_from_unknown
+import dev.nitrate.mobile.ui.res.manage_item_db_use
+import dev.nitrate.mobile.ui.res.manage_item_db_use_for
 import dev.nitrate.mobile.ui.res.manage_item_delete
 import dev.nitrate.mobile.ui.res.manage_item_delete_failed
 import dev.nitrate.mobile.ui.res.manage_item_done
@@ -124,34 +129,19 @@ import dev.nitrate.mobile.ui.res.manage_item_field_airs_before_season
 import dev.nitrate.mobile.ui.res.manage_item_field_critics
 import dev.nitrate.mobile.ui.res.manage_item_field_ended
 import dev.nitrate.mobile.ui.res.manage_item_field_episode
+import dev.nitrate.mobile.ui.res.manage_item_field_episode_order
 import dev.nitrate.mobile.ui.res.manage_item_field_lock
 import dev.nitrate.mobile.ui.res.manage_item_field_locked
-import dev.nitrate.mobile.ui.res.manage_item_field_status
-import dev.nitrate.mobile.ui.res.manage_item_field_episode_order
-import dev.nitrate.mobile.ui.res.manage_item_order_aired
-import dev.nitrate.mobile.ui.res.manage_item_order_change_action
-import dev.nitrate.mobile.ui.res.manage_item_order_change_body
-import dev.nitrate.mobile.ui.res.manage_item_order_change_title
-import dev.nitrate.mobile.ui.res.manage_item_field_metadata_language
 import dev.nitrate.mobile.ui.res.manage_item_field_metadata_country
-import dev.nitrate.mobile.ui.res.manage_item_as_library
+import dev.nitrate.mobile.ui.res.manage_item_field_metadata_language
 import dev.nitrate.mobile.ui.res.manage_item_field_original_language
 import dev.nitrate.mobile.ui.res.manage_item_field_original_title
-import dev.nitrate.mobile.ui.res.manage_item_language_not_set
-import dev.nitrate.mobile.ui.res.library_settings_find
-import dev.nitrate.mobile.ui.res.manage_item_db_differs
-import dev.nitrate.mobile.ui.res.manage_item_db_entry
-import dev.nitrate.mobile.ui.res.manage_item_db_from
-import dev.nitrate.mobile.ui.res.manage_item_db_from_ai
-import dev.nitrate.mobile.ui.res.manage_item_db_from_contributor
-import dev.nitrate.mobile.ui.res.manage_item_db_from_unknown
-import dev.nitrate.mobile.ui.res.manage_item_db_use
-import dev.nitrate.mobile.ui.res.manage_item_db_use_for
 import dev.nitrate.mobile.ui.res.manage_item_field_overview
 import dev.nitrate.mobile.ui.res.manage_item_field_rating
 import dev.nitrate.mobile.ui.res.manage_item_field_released
 import dev.nitrate.mobile.ui.res.manage_item_field_season
 import dev.nitrate.mobile.ui.res.manage_item_field_sort_title
+import dev.nitrate.mobile.ui.res.manage_item_field_status
 import dev.nitrate.mobile.ui.res.manage_item_field_tagline
 import dev.nitrate.mobile.ui.res.manage_item_field_title
 import dev.nitrate.mobile.ui.res.manage_item_field_year
@@ -176,6 +166,7 @@ import dev.nitrate.mobile.ui.res.manage_item_image_at_address
 import dev.nitrate.mobile.ui.res.manage_item_image_main
 import dev.nitrate.mobile.ui.res.manage_item_image_set
 import dev.nitrate.mobile.ui.res.manage_item_image_small
+import dev.nitrate.mobile.ui.res.manage_item_language_not_set
 import dev.nitrate.mobile.ui.res.manage_item_link
 import dev.nitrate.mobile.ui.res.manage_item_load_images_failed
 import dev.nitrate.mobile.ui.res.manage_item_load_metadata_failed
@@ -196,11 +187,16 @@ import dev.nitrate.mobile.ui.res.manage_item_numbering
 import dev.nitrate.mobile.ui.res.manage_item_on_dark
 import dev.nitrate.mobile.ui.res.manage_item_on_light
 import dev.nitrate.mobile.ui.res.manage_item_open_on
+import dev.nitrate.mobile.ui.res.manage_item_order_aired
+import dev.nitrate.mobile.ui.res.manage_item_order_change_action
+import dev.nitrate.mobile.ui.res.manage_item_order_change_body
+import dev.nitrate.mobile.ui.res.manage_item_order_change_title
 import dev.nitrate.mobile.ui.res.manage_item_person_name
 import dev.nitrate.mobile.ui.res.manage_item_person_role
 import dev.nitrate.mobile.ui.res.manage_item_picked
 import dev.nitrate.mobile.ui.res.manage_item_placement_done
 import dev.nitrate.mobile.ui.res.manage_item_play
+import dev.nitrate.mobile.ui.res.manage_item_provider
 import dev.nitrate.mobile.ui.res.manage_item_reading_it
 import dev.nitrate.mobile.ui.res.manage_item_refresh
 import dev.nitrate.mobile.ui.res.manage_item_refresh_failed
@@ -239,6 +235,7 @@ import dev.nitrate.mobile.ui.res.manage_item_use_it
 import dev.nitrate.mobile.ui.res.manage_item_use_match
 import dev.nitrate.mobile.ui.res.manage_item_use_this
 import dev.nitrate.mobile.ui.res.save_failed
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -953,9 +950,10 @@ private fun RemoteImagesDialog(actions: AppActions, item: MediaItem, type: Image
                 }
                 if (type == ImageType.BACKDROP) TextButton(onClick = onDismiss) { Text(stringResource(Res.string.manage_item_done)) }
             }
+            Column(Modifier.padding(horizontal = ScreenPadding)) {
+                ChoiceLine(stringResource(Res.string.manage_item_provider), listOf<Pair<String?, String>>(null to stringResource(Res.string.manage_item_all_providers)) + providers.map { it to it }, provider) { provider = it }
+            }
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.FilterChip(provider == null, { provider = null }, label = { Text(stringResource(Res.string.manage_item_all_providers)) })
-                providers.forEach { p -> androidx.compose.material3.FilterChip(provider == p, { provider = p }, label = { Text(p) }) }
                 androidx.compose.material3.FilterChip(allLanguages, { allLanguages = !allLanguages }, label = { Text(stringResource(Res.string.manage_item_all_languages)) })
                 androidx.compose.material3.FilterChip(textlessOnly, { textlessOnly = !textlessOnly }, label = { Text(stringResource(Res.string.manage_item_textless_only)) })
                 androidx.compose.material3.FilterChip(hideSmall, { hideSmall = !hideSmall }, label = { Text(stringResource(Res.string.manage_item_hide_small)) })

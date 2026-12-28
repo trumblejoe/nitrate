@@ -1,13 +1,9 @@
 package dev.nitrate.mobile.ui
 
-import dev.nitrate.mobile.ui.res.stats_screen_past_group
-import dev.nitrate.mobile.ui.res.stats_screen_unknown_show
-import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,18 +13,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -37,15 +29,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.nitrate.android.words.text
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.stats.Tally
 import dev.nitrate.core.stats.WatchStats
 import dev.nitrate.core.stats.WatchStatsBuilder
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.stats_screen_all_time
+import dev.nitrate.mobile.ui.res.stats_screen_back
 import dev.nitrate.mobile.ui.res.stats_screen_by_group
+import dev.nitrate.mobile.ui.res.stats_screen_calculating
 import dev.nitrate.mobile.ui.res.stats_screen_episodes_of_shows
 import dev.nitrate.mobile.ui.res.stats_screen_episodes_time
 import dev.nitrate.mobile.ui.res.stats_screen_films
@@ -66,26 +61,26 @@ import dev.nitrate.mobile.ui.res.stats_screen_month_may
 import dev.nitrate.mobile.ui.res.stats_screen_month_nov
 import dev.nitrate.mobile.ui.res.stats_screen_month_oct
 import dev.nitrate.mobile.ui.res.stats_screen_month_sep
+import dev.nitrate.mobile.ui.res.stats_screen_nothing_finished
+import dev.nitrate.mobile.ui.res.stats_screen_past_group
 import dev.nitrate.mobile.ui.res.stats_screen_plays
+import dev.nitrate.mobile.ui.res.stats_screen_screen_time
 import dev.nitrate.mobile.ui.res.stats_screen_songs
 import dev.nitrate.mobile.ui.res.stats_screen_times
 import dev.nitrate.mobile.ui.res.stats_screen_top_artists
 import dev.nitrate.mobile.ui.res.stats_screen_top_genres
 import dev.nitrate.mobile.ui.res.stats_screen_top_shows
+import dev.nitrate.mobile.ui.res.stats_screen_unknown_show
 import dev.nitrate.mobile.ui.res.stats_screen_watched_again
 import dev.nitrate.mobile.ui.res.stats_screen_watched_time
 import dev.nitrate.mobile.ui.res.stats_screen_watching
 import dev.nitrate.mobile.ui.res.stats_screen_with_groups
+import dev.nitrate.mobile.ui.res.stats_screen_with_watch_groups
+import dev.nitrate.mobile.ui.res.stats_screen_year
 import dev.nitrate.mobile.ui.res.stats_screen_your_watching
 import dev.nitrate.mobile.ui.res.stats_screen_your_year
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import dev.nitrate.mobile.ui.res.stats_screen_all_time
-import dev.nitrate.mobile.ui.res.stats_screen_back
-import dev.nitrate.mobile.ui.res.stats_screen_calculating
-import dev.nitrate.mobile.ui.res.stats_screen_nothing_finished
-import dev.nitrate.mobile.ui.res.stats_screen_screen_time
-import dev.nitrate.mobile.ui.res.stats_screen_with_watch_groups
 
 private val MONTHS = listOf(
     Res.string.stats_screen_month_jan, Res.string.stats_screen_month_feb, Res.string.stats_screen_month_mar, Res.string.stats_screen_month_apr, Res.string.stats_screen_month_may, Res.string.stats_screen_month_jun,
@@ -139,10 +134,7 @@ fun StatsScreen(actions: AppActions) {
             history?.isFailure == true -> Text(stringResource(Res.string.stats_screen_history_failed, history?.exceptionOrNull()?.message.toString()), color = MaterialTheme.colorScheme.error)
             stats == null || (stats.isEmpty && years.isEmpty()) -> Text(stringResource(Res.string.stats_screen_nothing_finished), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    years.forEach { y -> FilterChip(selected = year == y, onClick = { year = y }, label = { Text("$y") }) }
-                    FilterChip(selected = year == null, onClick = { year = null }, label = { Text(stringResource(Res.string.stats_screen_all_time)) })
-                }
+                ChoiceLine(stringResource(Res.string.stats_screen_year), years.map<Int, Pair<Int?, String>> { it to "$it" } + (null to stringResource(Res.string.stats_screen_all_time)), year) { year = it }
                 StatsBody(stats)
                 split?.takeIf { it.groups.isNotEmpty() || !it.withGroups.isEmpty }?.let { GroupsBody(it) }
                 watchTime?.let { w ->
