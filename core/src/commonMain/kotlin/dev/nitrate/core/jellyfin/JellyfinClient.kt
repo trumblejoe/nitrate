@@ -1680,7 +1680,7 @@ class JellyfinClient(
 
     override suspend fun groupPlay(itemId: String, groupIds: List<String>, givenBefore: dev.nitrate.core.model.UserState) {
         if (!companionHas("groupplay")) return
-        val before = withRecentPress(itemId, givenBefore)
+        val before = ownBefore(itemId, givenBefore)
         val body = GroupPlayDto(
             dashless(listOf(itemId)), groupIds.map { dashless(listOf(it)) },
             OwnStateDto(before.played, before.positionMs, before.playCount, before.lastPlayedMs),
@@ -3297,7 +3297,7 @@ class JellyfinClient(
     }
 
     override suspend fun keepOwnState(itemId: String, playlistId: String, givenBefore: dev.nitrate.core.model.UserState) {
-        val before = withRecentPress(itemId, givenBefore)
+        val before = ownBefore(itemId, givenBefore)
         // The Companion puts it back (and moves the record on) when the server says it stopped, even
         // with this app closed; else this app does, after its own stop report.
         val byServer = companionHas(PLAYLIST_RECORDS) && runCatching {
@@ -3317,7 +3317,7 @@ class JellyfinClient(
 
     override suspend fun keepChannelState(itemId: String, givenBefore: dev.nitrate.core.model.UserState) {
         if (!companionHas(dev.nitrate.core.channels.ChannelsPlugin.AUTOMATIC)) return
-        val before = withRecentPress(itemId, givenBefore)
+        val before = ownBefore(itemId, givenBefore)
         runCatching {
             val body = ChannelSittingDto(dashless(listOf(itemId)), OwnStateDto(before.played, before.positionMs, before.playCount, before.lastPlayedMs))
             sayApart(itemId) { post<ChannelSittingDto>("Nitrate", "Channels", "Sitting", body = body) }
@@ -3397,6 +3397,21 @@ class JellyfinClient(
     /** Watched/Unwatched pressed here lately (played, when), for a playback counted apart starting meanwhile. */
     private val pressed = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Pair<Boolean, Long>>>(emptyMap())
 
+    /** The user's own state to put back after a playback counted apart, [given] being what the player was handed. */
+    private fun ownBefore(itemId: String, given: dev.nitrate.core.model.UserState): dev.nitrate.core.model.UserState {
+        val now = clock()
+        putBack.update { m -> m.filterValues { now - it.second < PRESS_KEPT_MS } }
+        // Left and started again: [given] may have been read before the user's own state was back, and hold
+        // where the group had got to. What was put back is the user's own.
+        return withRecentPress(itemId, groupPlays.value[itemId] ?: putBack.value[itemId]?.first ?: given)
+    }
+
+    /** The user's own state put back for titles whose playback counted apart has just stopped, and when. */
+    private val putBack = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Pair<dev.nitrate.core.model.UserState, Long>>>(emptyMap())
+
+    /** The last stop still on its way for each title. */
+    private val stopping = kotlinx.coroutines.flow.MutableStateFlow<Map<String, kotlinx.coroutines.Job>>(emptyMap())
+
     /**
      * [before] for a playback counted apart (a group's, a playlist's), with a Watched/Unwatched pressed
      * here in the last minute laid over it: the state read before the press reached the server would
@@ -3425,6 +3440,9 @@ class JellyfinClient(
     private suspend fun sayApart(itemId: String, say: suspend () -> Unit) {
         saidApart.update { it + (itemId to SaidApart(clock(), lost = true, say)) }
         try {
+            // Left and started again at once: the first playback's stop is dealt with before the second is said,
+            // else that stop is taken for the second's and its real end counts as the user's own.
+            kotlinx.coroutines.withTimeoutOrNull(STOP_WAIT_MS) { stopping.value[itemId]?.join() }
             say()
         } catch (e: ClientRequestException) {
             // Refused: saying it again changes nothing.
@@ -3442,7 +3460,7 @@ class JellyfinClient(
      */
     private suspend fun sayApartAgain(itemId: String) {
         val said = saidApart.value[itemId] ?: return
-        if (said.lost || clock() - said.at >= SILENT_MS) runCatching { sayApart(itemId, said.say) }
+        if (clock() - said.at >= (if (said.lost) SAY_AGAIN_MS else SILENT_MS)) runCatching { sayApart(itemId, said.say) }
         else saidApart.update { m -> if (m[itemId] === said) m + (itemId to SaidApart(clock(), lost = false, said.say)) else m }
     }
 
@@ -3453,7 +3471,20 @@ class JellyfinClient(
         val served = serverKept.value[id]?.takeIf { group == null }
         val kept = ownKept.value[id]?.takeIf { group == null && served == null }
         val held = group != null || served != null || kept != null
+        val said = saidApart.value[id]
+        val earlier = stopping.value[id]
+        // Let go of here and now, not once the stop is in: the title may be started again before then.
+        if (!goesOn) {
+            val own = group ?: served ?: kept
+            putBack.update { if (own != null) it + (id to (own to clock())) else it - id }
+            groupPlays.update { it - id }
+            serverKept.update { it - id }
+            ownKept.update { it - id }
+            saidApart.update { it - id }
+        }
         val job = appScope.launch {
+            // One stop of a title at a time, in order.
+            earlier?.join()
             // A group play's or a kept sitting's own state is put back by the Companion just after the
             // server has marked it: listen for that before saying the stop is done.
             // Meanwhile the server's pushes for it (watched, then put back) aren't passed on.
@@ -3466,21 +3497,15 @@ class JellyfinClient(
                         }
                     }
                 }
-                sayApartAgain(id)
+                if (said != null && (said.lost || clock() - said.at >= SILENT_MS)) runCatching { said.say() }
                 // Said first, so the Companion doesn't take this stop for the playback's end.
                 if (goesOn && companionHas("groupplay")) runCatching { post<GoesOnDto>("Nitrate", "Partners", "GroupPlay", "GoesOn", body = GoesOnDto(dashless(listOf(id)))) }
                 val sent = runCatching {
                     post<PlaybackStopDto>("Sessions", "Playing", "Stopped", body = PlaybackStopDto(id, plan.playSessionId, plan.mediaSourceId, positionMs.msToTicks()))
                 }.isSuccess
                 if (!sent) { restored?.cancel(); return@launch }
-                if (!goesOn) {
-                    groupPlays.update { it - id }
-                    serverKept.update { it - id }
-                    saidApart.update { it - id }
-                }
                 restored?.await()
                 if (kept != null) {
-                    if (!goesOn) ownKept.update { it - id }
                     runCatching {
                         post<UpdateUserDataDto>(
                             "UserItems", id, "UserData",
@@ -3495,7 +3520,11 @@ class JellyfinClient(
             watchStateFromServer(listOf(id))
         }
         stops.update { it + job }
-        job.invokeOnCompletion { stops.update { s -> s - job } }
+        stopping.update { it + (id to job) }
+        job.invokeOnCompletion {
+            stops.update { s -> s - job }
+            stopping.update { m -> if (m[id] === job) m - id else m }
+        }
     }
 
     override suspend fun stopsSettled() {
@@ -3582,6 +3611,12 @@ class JellyfinClient(
         /** How long a group play's stop waits for the Companion to put the user's own state back. */
         /** This long without a report (Jellyfin ends a paused playback after five minutes), who a playback is for is said again. */
         private const val SILENT_MS = 4 * 60_000L
+
+        /** One that hasn't arrived after this long is said again with the next report. */
+        private const val SAY_AGAIN_MS = 10_000L
+
+        /** The longest a playback waits for the same title's last stop before it's said who it's for. */
+        private const val STOP_WAIT_MS = 10_000L
         const val GROUP_RESTORE_WAIT_MS = 2_500L
         /** The Companion keeps playlists' own records and sittings (POST /Nitrate/Playlists/Sitting). */
         const val PLAYLIST_RECORDS = "playlistrecords"

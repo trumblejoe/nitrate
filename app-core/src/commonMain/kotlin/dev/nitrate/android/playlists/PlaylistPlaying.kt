@@ -468,6 +468,8 @@ class PlaylistPlaying(
         val entries = runCatching { inOrder(from, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return null
         val at = PlaylistPlaces.placeIndex(entries, item.id).takeIf { it >= 0 } ?: return null
         val id = entries[at].id
+        // Left and started again: the first sitting is over, and the user's own state back, before this one is said.
+        server.stopsSettled()
         if (sittings.value[id] == null) {
             val own = runCatching { server.userData(id) }.getOrNull()
             server.keepOwnState(id, from, own?.let { dev.nitrate.core.model.UserState(played = it.played, positionMs = it.positionMs, lastPlayedMs = it.lastPlayedMs, playCount = it.playCount) } ?: item.user)

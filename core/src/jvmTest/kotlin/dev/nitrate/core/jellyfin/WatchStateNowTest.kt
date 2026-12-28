@@ -282,6 +282,23 @@ class WatchStateNowTest {
         assertEquals(1, synchronized(paths) { paths.count { it.endsWith("/GoesOn") } })
     }
 
+    /** Left and started again at once: said only after the first stop, and with the user's own state, not where the group had got to. */
+    @Test fun aGroupPlayStartedAgainAtOnceIsStillTheGroups() = runBlocking {
+        companion = true
+        features = "\"groupplay\""
+        val c = client()
+        c.groupPlay(id, listOf(playlist), dev.nitrate.core.model.UserState(played = false, positionMs = 0))
+        c.reportStopped(plan, 900_000)
+        c.groupPlay(id, listOf(playlist), dev.nitrate.core.model.UserState(played = false, positionMs = 900_000))
+        val asked = synchronized(paths) { paths.toList() }
+        assertTrue("$asked", asked.indexOf("POST /Sessions/Playing/Stopped") in 0 until asked.lastIndexOf("POST /Nitrate/Partners/GroupPlay"))
+        assertTrue(synchronized(bodies) { bodies["/Nitrate/Partners/GroupPlay"] }.orEmpty().contains("\"PositionMs\":0"))
+        // The second one's stop is the group's too.
+        val told = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(10_000) { c.playStops.first() } }
+        c.reportStopped(plan, 1_500_000)
+        assertEquals(true, told.await().forGroup)
+    }
+
     /** Paused with the device asleep, the server ends the playback: who it's for is said again as it goes on, or as it closes. */
     @Test fun aGroupPlayUnheardForAWhileIsSaidAgain() = runBlocking {
         companion = true
