@@ -10,6 +10,7 @@ using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.Globalization;
 using MediaBrowser.Model.Providers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -37,6 +38,7 @@ public class JellyfinShelf : ICollectionShelf
     private readonly IDbContextFactory<JellyfinDbContext> _database;
     private readonly PartnerHub _partners;
     private readonly SmartCollectionStore _smart;
+    private readonly ILocalizationManager _localization;
 
     /// <summary>Initializes a new instance of the <see cref="JellyfinShelf"/> class.</summary>
     public JellyfinShelf(
@@ -49,6 +51,7 @@ public class JellyfinShelf : ICollectionShelf
         IDbContextFactory<JellyfinDbContext> database,
         PartnerHub partners,
         SmartCollectionStore smart,
+        ILocalizationManager localization,
         ILogger<JellyfinShelf> log)
     {
         _library = library;
@@ -61,6 +64,7 @@ public class JellyfinShelf : ICollectionShelf
         _database = database;
         _partners = partners;
         _smart = smart;
+        _localization = localization;
     }
 
     /// <inheritdoc />
@@ -118,7 +122,9 @@ public class JellyfinShelf : ICollectionShelf
                     s.ProviderIds.GetValueOrDefault(Mark), tmdb,
                     tmdb is not null || s.ProviderIds.ContainsKey(TvdbLists) || s.ProviderIds.ContainsKey(nameof(MetadataProvider.Tvdb)) || titles.OfType<Movie>().Any(m => m.CollectionName == s.Name),
                     used.Contains(s.Id),
-                    s.HasImage(ImageType.Primary));
+                    s.HasImage(ImageType.Primary),
+                    s.OfficialRating,
+                    s.LockedFields.Contains(MetadataField.OfficialRating));
             }).ToList();
     }
 
@@ -170,6 +176,31 @@ public class JellyfinShelf : ICollectionShelf
 
         set.Name = name;
         set.Overview = overview;
+        await set.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, CancellationToken.None).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<TitleRating> Ratings(IEnumerable<Guid> titles) => titles.Select(_library.GetItemById).OfType<BaseItem>().Where(t => !string.IsNullOrEmpty(t.OfficialRating)).Select(t =>
+    {
+        var score = _localization.GetRatingScore(t.OfficialRating, t.GetPreferredMetadataCountryCode());
+        return new TitleRating(t.OfficialRating, score?.Score, score?.SubScore);
+    }).ToList();
+
+    /// <inheritdoc />
+    public async Task RateAsync(Guid collection, string rating)
+    {
+        if (_library.GetItemById(collection) is not BoxSet set)
+        {
+            return;
+        }
+
+        set.OfficialRating = rating;
+        if (!set.LockedFields.Contains(MetadataField.OfficialRating))
+        {
+            // Else the refresh Jellyfin queues after every change puts its lowest one back.
+            set.LockedFields = set.LockedFields.Append(MetadataField.OfficialRating).ToArray();
+        }
+
         await set.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, CancellationToken.None).ConfigureAwait(false);
     }
 

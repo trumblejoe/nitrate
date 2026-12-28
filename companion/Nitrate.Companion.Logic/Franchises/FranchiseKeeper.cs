@@ -13,6 +13,7 @@ namespace Nitrate.Companion.Franchises;
 /// <param name="KeptOut">Titles a person took out: never put back.</param>
 /// <param name="Deleted">A person deleted the collection: not made again until this is turned off and on.</param>
 /// <param name="Plan">The franchise, for the apps' page (its missing titles, film series and orders).</param>
+/// <param name="Rating">The parental rating last written: another one now is a person's, and stays.</param>
 public sealed record KeptFranchise(
     Guid? Collection,
     bool Made,
@@ -21,7 +22,8 @@ public sealed record KeptFranchise(
     IReadOnlyList<Guid> Put,
     IReadOnlyList<Guid> KeptOut,
     bool Deleted,
-    FranchisePlan? Plan);
+    FranchisePlan? Plan,
+    string? Rating = null);
 
 /// <summary>A collection as it is in Jellyfin.</summary>
 /// <param name="Id">Its id.</param>
@@ -33,7 +35,9 @@ public sealed record KeptFranchise(
 /// <param name="Automatic">Whether a tool made it from its titles' metadata (it has a TMDB or TheTVDB number, or a name their metadata gives).</param>
 /// <param name="InUse">Whether a watch group watches it or somebody has it as a favourite.</param>
 /// <param name="Pictured">Whether it has a poster.</param>
-public sealed record ShelfCollection(Guid Id, string Name, string? Overview, IReadOnlySet<Guid> Titles, string? Key = null, string? Tmdb = null, bool Automatic = false, bool InUse = false, bool Pictured = true);
+/// <param name="Rating">Its parental rating.</param>
+/// <param name="RatingLocked">Whether its rating is locked against Jellyfin's own refreshes.</param>
+public sealed record ShelfCollection(Guid Id, string Name, string? Overview, IReadOnlySet<Guid> Titles, string? Key = null, string? Tmdb = null, bool Automatic = false, bool InUse = false, bool Pictured = true, string? Rating = null, bool RatingLocked = false);
 
 /// <summary>Jellyfin's collections and titles (<see cref="JellyfinShelf"/>; a test has its own).</summary>
 public interface ICollectionShelf
@@ -55,6 +59,12 @@ public interface ICollectionShelf
 
     /// <summary>Writes its name and description.</summary>
     Task DescribeAsync(Guid collection, string name, string? overview);
+
+    /// <summary>The parental ratings of those of [titles] that have one.</summary>
+    IReadOnlyList<TitleRating> Ratings(IEnumerable<Guid> titles);
+
+    /// <summary>Gives it [rating] and locks that, so Jellyfin's refreshes leave it.</summary>
+    Task RateAsync(Guid collection, string rating);
 
     /// <summary>Has the server find or make the pictures it lacks.</summary>
     Task PictureAsync(Guid collection);
@@ -305,7 +315,13 @@ public class FranchiseKeeper
 
             var made1 = await _shelf.CreateAsync(plan, titles).ConfigureAwait(false);
             used.Add(made1);
-            _store.Put(plan.Key, new KeptFranchise(made1, true, plan.Name, plan.Overview, titles, keptOut, false, plan));
+            var first = CollectionRating.Middle(_shelf.Ratings(titles));
+            if (first is not null)
+            {
+                await _shelf.RateAsync(made1, first).ConfigureAwait(false);
+            }
+
+            _store.Put(plan.Key, new KeptFranchise(made1, true, plan.Name, plan.Overview, titles, keptOut, false, plan, first));
             return;
         }
 
@@ -319,6 +335,7 @@ public class FranchiseKeeper
             await _shelf.ChangeAsync(now.Id, add, remove).ConfigureAwait(false);
         }
 
+        var rating = await RateAsync(now, was?.Rating, add, remove).ConfigureAwait(false);
         var name = was?.Name ?? plan.Name;
         var overview = was is null ? plan.Overview : was.Overview;
         if (made)
@@ -340,7 +357,37 @@ public class FranchiseKeeper
             }
         }
 
-        _store.Put(plan.Key, new KeptFranchise(now.Id, made, name, overview, put.Where(p => now.Titles.Contains(p)).Except(remove).Union(add).ToList(), keptOut, false, plan));
+        _store.Put(plan.Key, new KeptFranchise(now.Id, made, name, overview, put.Where(p => now.Titles.Contains(p)).Except(remove).Union(add).ToList(), keptOut, false, plan, rating));
+    }
+
+    /// <summary>
+    /// Gives [now] its titles' middle rating, unless a person chose the one it has; theirs is put back when
+    /// [add] or [remove] had Jellyfin work it out again. Returns the rating last written by us ([was] before).
+    /// </summary>
+    private async Task<string?> RateAsync(ShelfCollection now, string? was, IReadOnlyList<Guid> add, IReadOnlyList<Guid> remove)
+    {
+        var ours = was is not null && CollectionRating.Same(now.Rating, was);
+        if (!ours && (now.RatingLocked && was is null || !CollectionRating.IsJellyfins(now.Rating, _shelf.Ratings(now.Titles))))
+        {
+            if (add.Count + remove.Count > 0 && now.Rating is not null)
+            {
+                await _shelf.RateAsync(now.Id, now.Rating).ConfigureAwait(false);
+            }
+
+            return was;
+        }
+
+        if (CollectionRating.Middle(_shelf.Ratings(now.Titles.Except(remove).Union(add))) is not { } rating)
+        {
+            return was;
+        }
+
+        if (add.Count + remove.Count > 0 || !now.RatingLocked || !CollectionRating.Same(now.Rating, rating))
+        {
+            await _shelf.RateAsync(now.Id, rating).ConfigureAwait(false);
+        }
+
+        return rating;
     }
 
     /// <summary>A collection already there for [plan]: ours by its mark, else the same TMDB collection, else the same name with a title in common.</summary>

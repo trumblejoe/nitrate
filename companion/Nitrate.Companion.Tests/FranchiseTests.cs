@@ -118,14 +118,15 @@ public class FranchiseTests
         {
             Writes++;
             var id = Id(1000 + Writes);
-            Sets[id] = new ShelfCollection(id, plan.Name, plan.Overview, titles.ToHashSet(), plan.Key, plan.Tmdb, plan.Tmdb is not null);
+            Sets[id] = new ShelfCollection(id, plan.Name, plan.Overview, titles.ToHashSet(), plan.Key, plan.Tmdb, plan.Tmdb is not null, Rating: Lowest(titles));
             return Task.FromResult(id);
         }
 
         public Task ChangeAsync(Guid collection, IReadOnlyList<Guid> add, IReadOnlyList<Guid> remove)
         {
             Writes++;
-            Sets[collection] = Sets[collection] with { Titles = Sets[collection].Titles.Except(remove).Union(add).ToHashSet() };
+            var titles = Sets[collection].Titles.Except(remove).Union(add).ToHashSet();
+            Sets[collection] = Sets[collection] with { Titles = titles, Rating = Lowest(titles) };
             return Task.CompletedTask;
         }
 
@@ -133,6 +134,20 @@ public class FranchiseTests
         {
             Writes++;
             Sets[collection] = Sets[collection] with { Name = name, Overview = overview };
+            return Task.CompletedTask;
+        }
+
+        public Dictionary<Guid, TitleRating> Rated { get; } = new();
+
+        // As Jellyfin's: whatever changes in one, it takes the lowest.
+        private string? Lowest(IEnumerable<Guid> titles) => Ratings(titles).OrderBy(r => r.Score).FirstOrDefault()?.Rating;
+
+        public IReadOnlyList<TitleRating> Ratings(IEnumerable<Guid> titles) => titles.Where(Rated.ContainsKey).Select(t => Rated[t]).ToList();
+
+        public Task RateAsync(Guid collection, string rating)
+        {
+            Writes++;
+            Sets[collection] = Sets[collection] with { Rating = rating, RatingLocked = true };
             return Task.CompletedTask;
         }
 
@@ -155,6 +170,45 @@ public class FranchiseTests
     private ShelfCollection Only => Assert.Single(_shelf.Sets.Values);
 
     private void Add(ShelfCollection set) => _shelf.Sets[set.Id] = set;
+
+    [Fact]
+    public void ACollectionsRatingIsTheMiddleOne()
+    {
+        TitleRating kids = new("TV-Y7", 7), pg = new("PG", 10), teen = new("PG-13", 13), tv = new("TV-14", 14), odd = new("Not rated", null);
+        Assert.Equal("PG-13", CollectionRating.Middle(new[] { kids, teen, teen, tv, teen }));
+        Assert.Equal("PG-13", CollectionRating.Middle(new[] { pg, teen, odd }));
+        Assert.Null(CollectionRating.Middle(new[] { odd }));
+        Assert.True(CollectionRating.IsJellyfins("tv-y7", new[] { teen, kids }));
+        Assert.True(CollectionRating.IsJellyfins(null, new[] { teen }));
+        Assert.False(CollectionRating.IsJellyfins("PG-13", new[] { teen, kids }));
+        Assert.False(CollectionRating.IsJellyfins("R", new[] { teen, kids }));
+    }
+
+    [Fact]
+    public async Task OneChildrensShowDoesntRateTheWholeCollection()
+    {
+        _shelf.Rated[Id(1)] = new("TV-Y7", 7);
+        _shelf.Rated[Id(2)] = _shelf.Rated[Id(3)] = new("PG-13", 13);
+        await Run();
+        Assert.Equal("PG-13", Only.Rating);
+        var writes = _shelf.Writes;
+        await Run();
+        Assert.Equal(writes, _shelf.Writes);
+
+        // One made before this was looked after: Jellyfin's own choice is put right.
+        var (key, kept) = Assert.Single(_store.All());
+        _store.Put(key, kept with { Rating = null });
+        _shelf.Sets[Only.Id] = Only with { Rating = "TV-Y7", RatingLocked = false };
+        await Run();
+        Assert.Equal("PG-13", Only.Rating);
+
+        // A person's stays, also when a title joins and Jellyfin works it out again.
+        _shelf.Sets[Only.Id] = Only with { Rating = "R" };
+        _shelf.Titles.Add(Film(4, "Lost", new[] { ("tmdb", "99") }));
+        await Run();
+        Assert.Contains(Id(4), Only.Titles);
+        Assert.Equal("R", Only.Rating);
+    }
 
     [Fact]
     public async Task ACollectionIsMadeOnceAndFollowsTheLibrary()
