@@ -432,6 +432,10 @@ class ScreenshotTest {
 
     /** Signing the TV in to Fade In from the phone, with a code no TV is showing. */
     @Test fun writingAccessTvSignIn() = shoot("phone-writing-access-tv", wholeScreen = true, act = {
+        // What a password manager goes by.
+        fun fills(label: String) = compose.onNodeWithText(label).fetchSemanticsNode().config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.ContentType) { null }
+        check(fills("Fade In password") == androidx.compose.ui.autofill.ContentType.Password) { "the password can be filled in" }
+        check(fills("Fade In email") != null && fills("Code shown on the TV") == null) { "so can the email, and not the code" }
         compose.onNodeWithText("Code shown on the TV").performTextInput("7kq2m-x4twd")
         compose.onNodeWithText("Fade In email").performTextInput("joe@example.com")
         compose.onNodeWithText("Fade In password").performTextInput("secret")
