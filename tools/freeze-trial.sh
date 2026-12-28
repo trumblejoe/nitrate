@@ -5,6 +5,12 @@ dir="$RUNNER_TEMP/jellyfin"
 pid=$(pgrep -f "^$dir/jellyfin/jellyfin" | head -1)
 mapfile -d '' -t server < "/proc/$pid/cmdline"
 stop() { pkill -f "^$dir/jellyfin/jellyfin"; while pgrep -f "^$dir/jellyfin/jellyfin" >/dev/null; do sleep 1; done; }
+/usr/local/lib/android/sdk/emulator/emulator -version | head -1 | sed 's/^/TRIAL /'
+# What the emulator was doing as it died, from outside it.
+if [ "$1" = trace ]; then
+  sudo gdb -p "$(pgrep -f qemu-system | head -1)" -batch -ex "set pagination off" -ex "handle all nostop noprint pass" \
+    -ex "handle SIGSEGV SIGABRT SIGBUS SIGILL SIGFPE SIGTRAP stop print pass" -ex "catch syscall exit_group" -ex continue -ex bt -ex "info registers rip" -ex "thread apply all bt 12" > gdb.txt 2>&1 &
+fi
 stop; mkdir "$dir/new"; cp -a "$dir/data" "$dir/config" "$dir/new/"
 for n in 1 2 3; do
   stop; rm -rf "$dir/data" "$dir/config"; cp -a "$dir/new/data" "$dir/new/config" "$dir/"
@@ -15,7 +21,13 @@ for n in 1 2 3; do
   bash tools/device-tests/rehearse-phone.sh > "try-$n.txt" 2>&1; code=$?
   frozen=no; [ -f phone-results/frozen ] && frozen=yes
   echo "TRIAL try $n: exit $code, froze $frozen, last $(grep -o 'check=.*' phone-results/output.txt | tail -1), decoder $(grep -oE 'c2\.(goldfish|android)\.(h264|avc)' phone-results/logcat.txt | sort | uniq -c | tr '\n' ' ')"
-  [ $frozen = yes ] && exit 1
+  if [ $frozen = yes ]; then
+    echo "TRIAL emulator process: $(ps -eo pid,stat,pcpu,etimes,comm | grep qemu || echo gone)"
+    q=$(pgrep -f qemu-system | head -1)
+    [ "$1" != trace ] && [ -n "$q" ] && sudo timeout 60 gdb -p "$q" -batch -ex "thread apply all bt 12" > gdb.txt 2>&1
+    sleep 20; grep -vE "^\[New|^\[Thread .*exited|^warning" gdb.txt | head -400 | sed 's/^/TRACE /'
+    exit 1
+  fi
   [ $code = 0 ] || tail -15 "try-$n.txt" | sed 's/^/TRIAL   /'
 done
 exit 0
