@@ -3,9 +3,11 @@ package dev.nitrate.devicecheck
 import android.app.Instrumentation
 import android.graphics.Point
 import android.graphics.Rect
+import android.hardware.input.InputManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.InputDevice
+import android.view.InputEvent
 import android.view.MotionEvent
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.StaleObjectException
@@ -38,16 +40,27 @@ class Touch(app: String, instrumentation: Instrumentation, folder: File) : Scree
 
     fun tapAt(x: Int, y: Int) { device.click(x, y) }
 
-    /** Two taps close enough together to count as a double tap ([UiDevice.click] waits too long between them). */
+    /**
+     * Two taps close enough together to count as a double tap ([UiDevice.click] waits too long between them). Given to
+     * Android's input itself, all at once and each touch stamped with its own moment just past: UiAutomation's
+     * injectInputEvent first waits for the screen to settle before every press, 400 ms on a slow emulator, and the
+     * taps came too far apart to be one.
+     */
     fun doubleTap(x: Int, y: Int) {
-        repeat(2) {
-            val down = SystemClock.uptimeMillis()
-            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x.toFloat(), y.toFloat(), 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
-                instrumentation.uiAutomation.injectInputEvent(event, true)
+        val input = instrumentation.context.getSystemService(InputManager::class.java)
+        // Hidden, but open to apps by reflection; only the shell may use it.
+        val inject = InputManager::class.java.getMethod("injectInputEvent", InputEvent::class.java, Int::class.javaPrimitiveType)
+        val automation = instrumentation.uiAutomation
+        automation.adoptShellPermissionIdentity("android.permission.INJECT_EVENTS")
+        try {
+            val first = SystemClock.uptimeMillis() - 90
+            for (down in listOf(first, first + 70)) for ((action, at) in listOf(MotionEvent.ACTION_DOWN to down, MotionEvent.ACTION_UP to down + 20)) {
+                val event = MotionEvent.obtain(down, at, action, x.toFloat(), y.toFloat(), 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+                if (inject.invoke(input, event, 0) != true) error("Android didn't take a touch")
                 event.recycle()
             }
-            Thread.sleep(80)
+        } finally {
+            automation.dropShellPermissionIdentity()
         }
     }
 
