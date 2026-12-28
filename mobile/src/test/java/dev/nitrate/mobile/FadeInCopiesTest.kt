@@ -64,9 +64,11 @@ class FadeInCopiesTest {
     private val pages = Pages()
     private lateinit var store: WritingStore
     private lateinit var copies: FadeInCopies
+    private val work = kotlinx.coroutines.SupervisorJob()
 
     private fun device() = WritingStore(File(context.filesDir, UUID.randomUUID().toString()).apply { mkdirs() }.path, server).apply { account = me; author = { "joe" to "joe" } }
     private fun bring() = runBlocking { copies.bringOpen(backup = false) }
+    private suspend fun leave() { copies.left(backup = false); work.children.forEach { it.join() } }
     private fun text(id: String) = runBlocking { Outline.stripMarkers(store.read(id)) }
     private val first = "INT. DINER - NIGHT\n\nSam waits.\n\nEXT. PIER - DAWN\n\nThe boat is gone.\n"
 
@@ -74,7 +76,7 @@ class FadeInCopiesTest {
     @Before fun set() {
         org.jetbrains.compose.resources.setResourceReaderAndroidContext(context)
         store = device()
-        copies = FadeInCopies(store, pages, CoroutineScope(Dispatchers.Unconfined)) { me }
+        copies = FadeInCopies(store, pages, CoroutineScope(work + Dispatchers.Unconfined)) { me }
     }
 
     @Test fun aScriptIsBroughtInOnceThenKeptUpToDate() {
@@ -149,16 +151,16 @@ class FadeInCopiesTest {
         val id = (bring() as FadeInCopies.Outcome.Ready).id
         pages.write("f=1", first.replace("Sam waits.", "Sam sleeps."))
         pages.write("f=2", "INT. ELSEWHERE - DAY\n\nNobody.\n", "Another")
-        copies.left(backup = false)
+        leave()
         assertTrue("Sam sleeps." in text(id))
         assertEquals(1, store.docs.value.size)
         // One that failed is tried again the next time.
         pages.write("f=1", first.replace("Sam waits.", "Sam wakes."))
         pages.answer = FadeInPages.Fetched.Failed
-        copies.left(backup = false)
+        leave()
         assertTrue("f=1" in pages.visits)
         pages.answer = null
-        copies.left(backup = false)
+        leave()
         assertTrue("Sam wakes." in text(id))
     }
 

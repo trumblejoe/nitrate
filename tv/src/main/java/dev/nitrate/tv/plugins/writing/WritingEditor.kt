@@ -618,13 +618,13 @@ fun WritingEditor(
             ) { Text(stringResource(R.string.writing_editor_documents)) }
         }
         if (mode == Mode.ACCESS) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-            accessNote?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, maxLines = 2, modifier = Modifier.weight(1f)) }
             // Never disabled: focus would be left nowhere while it works.
             if (copies != null) OutlinedButton(onClick = { if (!bringing) { accessNote = null; scope.launch { brought(copies.bringOpen(backup)) } } }) {
                 Text(stringResource(if (bringing) R.string.writing_fadein_bringing else R.string.writing_fadein_bring), maxLines = 1)
             }
             places()
         }
+        accessNote?.takeIf { access }?.let { Text(it.text(), style = MaterialTheme.typography.bodyMedium) }
         if (!focusView && mode != Mode.ACCESS) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(Scripts.shownTitle(value.text).text(), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
