@@ -232,6 +232,9 @@ fun WritingScreen(
     var menu by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var showTransfer by remember { mutableStateOf(false) }
+    // Fade In Access in place of the script, and a file downloaded there.
+    var access by remember { mutableStateOf(false) }
+    var fromAccess by remember { mutableStateOf<ByteArray?>(null) }
     val scope = rememberCoroutineScope()
     val platformActions = dev.nitrate.mobile.platform.rememberPlatformActions()
     var sharing by remember { mutableStateOf(false) }
@@ -525,6 +528,21 @@ fun WritingScreen(
     if (showTransfer) {
         TransferDialog(transferState, onToggle = { on -> if (on) transfer?.start() else transfer?.stop() }, onDismiss = { showTransfer = false })
     }
+    fromAccess?.let { bytes ->
+        fun read(then: suspend (String) -> Unit) {
+            fromAccess = null
+            access = false
+            scope.launch {
+                runCatching { then(Scripts.importText(bytes)) }.onFailure { status = getString(Res.string.writing_screen_import_failed, it.said().toString()) }
+            }
+        }
+        FromAccessDialog(
+            openTitle = Scripts.shownTitle(value.text).text(),
+            onUpdate = { read { file -> update = ScriptUpdate(file, latestStory.compareWithFile(file)) } },
+            onNew = { read { file -> open(store.create(file)) } },
+            onSave = { fromAccess = null; pickers.save(Scripts.fileName(runCatching { Scripts.importText(bytes) }.getOrDefault(""), ExportFormat.FADE_IN), ExportFormat.FADE_IN.mime, bytes) },
+        ) { fromAccess = null }
+    }
     fun saveMoment(playing: dev.nitrate.core.model.MediaItem) { savingMoment = Triple(playing.id, playing.spokenTitle, playback?.positionMs ?: 0L) }
     // A phone sideways with its keyboard up: the few lines left are the script's.
     var cramped by remember { mutableStateOf(false) }
@@ -533,6 +551,10 @@ fun WritingScreen(
     Column(Modifier.weight(1f).fillMaxHeight()) {
         picture?.takeIf { !it.beside }?.let { PictureStrip(it, playback, ::saveMoment) }
         if (!pane) Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+        if (access) {
+            FadeInAccessPanel(actions.server.currentAccountKey.orEmpty(), cramped, headerActions, onFile = { fromAccess = it }) { access = false }
+            return@Column
+        }
         if (!focusView && !cramped) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (pane) 4.dp else 0.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             if (onBack != null) IconButton(onClick = onBack) { Icon(if (pane) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack, if (pane) stringResource(Res.string.writing_screen_close_writing) else stringResource(Res.string.writing_screen_back)) }
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
@@ -577,6 +599,10 @@ fun WritingScreen(
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_focus_view)) }, onClick = { menu = false; tab = StoryTab.SCRIPT; showDocs = false; focusView = true })
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_import)) }, onClick = { menu = false; picking = false; pickers.open() })
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_update_menu)) }, onClick = { menu = false; picking = true; pickers.open() })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_access_title)) }, onClick = {
+                    menu = false
+                    if (dev.nitrate.mobile.platform.showsFadeInAccess) { leaving(); access = true } else platformActions.openUrl(dev.nitrate.core.writing.FadeInAccess.URL)
+                })
                 if (transfer != null) DropdownMenuItem(
                     text = { Text(if (transferState.running) stringResource(Res.string.writing_screen_transfer_on) else stringResource(Res.string.writing_screen_transfer)) },
                     onClick = { menu = false; showTransfer = true },

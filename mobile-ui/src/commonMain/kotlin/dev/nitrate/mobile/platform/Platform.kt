@@ -182,6 +182,18 @@ expect val canTestPlay: Boolean
 @androidx.compose.runtime.Composable
 expect fun EpubScreen(book: dev.nitrate.android.comics.OpenedBook.Epub, onExit: () -> Unit)
 
+/** Whether [FadeInAccessPage] is here (Android); elsewhere Fade In Access opens in the browser. */
+expect val showsFadeInAccess: Boolean
+
+/**
+ * Fade In Access, Fade In's own website, as part of the page: the writer signs in there, and Nitrate
+ * never sees or stores what they type into it. It stays open while the app runs, so leaving it costs no
+ * writing. [account] is whose sign-in it is (another Nitrate account starts signed out); [onFile]
+ * gets a file downloaded there.
+ */
+@Composable
+expect fun FadeInAccessPage(account: String, modifier: androidx.compose.ui.Modifier, onFile: (ByteArray) -> Unit)
+
 /** Whether this device can be on mobile data (phones, tablets): Settings shows "Quality on mobile data". */
 expect val hasMobileData: Boolean
 

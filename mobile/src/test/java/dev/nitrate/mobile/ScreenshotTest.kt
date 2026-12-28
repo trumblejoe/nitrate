@@ -403,6 +403,26 @@ class ScreenshotTest {
         settle(1_000)
     }) { actions -> WritingScreen(actions, onBack = {}) }
 
+    /** Fade In Access in the script's place (the page itself is Fade In's: no web here), and back to the script. */
+    @Test fun writingAccess() = shoot("phone-writing-access", act = {
+        compose.onNodeWithContentDescription("More").performClick()
+        settle(500)
+        compose.onNodeWithText("Fade In Access").performScrollTo().performClick()
+        settle(1_000)
+        compose.onNodeWithContentDescription("Back to your script").performClick()
+        settle(500)
+        compose.onNodeWithContentDescription("Documents").assertExists()
+        compose.onNodeWithContentDescription("More").performClick()
+        settle(500)
+        compose.onNodeWithText("Fade In Access").performScrollTo().performClick()
+        settle(1_000)
+    }) { actions -> WritingScreen(actions, onBack = {}) }
+
+    /** A script downloaded in Fade In Access: where it goes. */
+    @Test fun writingAccessFile() = shoot("phone-writing-access-file", wholeScreen = true) {
+        dev.nitrate.mobile.ui.FromAccessDialog("Night Shift", onUpdate = {}, onNew = {}, onSave = {}) {}
+    }
+
     private fun storyContext() = dev.nitrate.android.writing.StoryContext(
         text = dev.nitrate.testing.SampleStory.text, scenes = dev.nitrate.testing.SampleStory.scenes, story = dev.nitrate.testing.SampleStory.story,
         selfId = "user-1", selfName = "joe", people = emptyList(), changeStory = {}, applyText = {}, openInScript = {}, history = null,

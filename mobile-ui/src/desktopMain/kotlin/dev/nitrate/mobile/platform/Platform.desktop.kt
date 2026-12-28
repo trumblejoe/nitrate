@@ -332,3 +332,8 @@ actual fun subtitleFont(font: dev.nitrate.core.playback.SubtitleFont?): androidx
         androidx.compose.ui.text.font.FontFamily(face(files[0], androidx.compose.ui.text.font.FontStyle.Normal), face(files[1], androidx.compose.ui.text.font.FontStyle.Italic))
     }.getOrNull()
 }
+
+actual val showsFadeInAccess: Boolean = false
+
+@Composable
+actual fun FadeInAccessPage(account: String, modifier: androidx.compose.ui.Modifier, onFile: (ByteArray) -> Unit) = Unit

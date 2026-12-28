@@ -106,7 +106,7 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-private enum class Mode { EDIT, DOCUMENTS, HELP, SHARE, SCENES, LISTS, MAP, DRAFTS, REPORTS, ACTIVITY, TABLE_READ, JUMP, BOOKMARK, MOMENT, UPDATE }
+private enum class Mode { EDIT, DOCUMENTS, HELP, SHARE, SCENES, LISTS, MAP, DRAFTS, REPORTS, ACTIVITY, TABLE_READ, JUMP, BOOKMARK, MOMENT, UPDATE, ACCESS }
 
 private val ELEMENT_KEYS = mapOf(
     Key.One to Element.SCENE_HEADING,
@@ -146,6 +146,8 @@ fun WritingEditor(
     /** The device's voices for table reads (null: none), and this user's id for reading together. */
     speech: dev.nitrate.android.writing.Speech? = null,
     userId: String? = null,
+    /** The signed-in Nitrate account, whose sign-in to Fade In Access this is. */
+    accountKey: String = "",
 ) {
     val docs by store.docs.collectAsState()
     val deletedDocs by store.deleted.collectAsState()
@@ -501,12 +503,29 @@ fun WritingEditor(
             stringResource(R.string.writing_editor_tools_document) to listOfNotNull(
                 ScriptTool(stringResource(R.string.writing_editor_documents)) { mode = Mode.DOCUMENTS },
                 ScriptTool(stringResource(R.string.writing_editor_drafts)) { mode = Mode.DRAFTS },
+                ScriptTool(stringResource(R.string.writing_access_title)) { leaving(); mode = Mode.ACCESS },
                 ScriptTool(stringResource(R.string.writing_editor_activity)) { mode = Mode.ACTIVITY }.takeIf { history != null },
                 ScriptTool(stringResource(if (linkedId != null) R.string.writing_editor_sharing else R.string.writing_editor_share)) { mode = Mode.SHARE }.takeIf { sharedOn },
             ),
         )
         // Run once the panel's window has gone, so what it opens can take focus.
         ToolsPanel(at, groups, onDismiss = { tools = false }) { tool -> tools = false; scope.launch { delay(60); tool.run() } }
+    }
+
+    // A script downloaded in Fade In Access: into this one, or a new one.
+    var fromAccess by remember { mutableStateOf<ByteArray?>(null) }
+    fromAccess?.let { bytes ->
+        FromAccessTv(
+            Scripts.shownTitle(value.text).text(),
+            onUpdate = { fromAccess = null; update = null; mode = Mode.UPDATE; compare { Scripts.importText(bytes) } },
+            onNew = {
+                fromAccess = null
+                scope.launch {
+                    val text = runCatching { Scripts.importText(bytes) }.getOrNull()
+                    if (text != null) open(store.create(text)) else status = context.getString(R.string.writing_editor_could_not_read)
+                }
+            },
+        ) { fromAccess = null }
     }
 
     val beside = playback != null
@@ -525,7 +544,7 @@ fun WritingEditor(
     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (!focusView) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(Scripts.shownTitle(value.text).text(), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                Text(if (mode == Mode.ACCESS) stringResource(R.string.writing_access_title) else Scripts.shownTitle(value.text).text(), style = MaterialTheme.typography.titleLarge, maxLines = 1)
                 val sharedNote = when {
                     session == null -> ""
                     sessionStatus == dev.nitrate.core.writing.SharedScriptSession.Status.OFFLINE -> stringResource(R.string.writing_editor_note_offline)
@@ -534,7 +553,8 @@ fun WritingEditor(
                     else -> docs.firstOrNull { it.id == docId }?.let { " · " + it.placeLabel.text() }.orEmpty()
                 }
                 val goalNote = if (goal > 0) stringResource(R.string.writing_editor_note_status, tvGoalProgress(todayWritten, goal, goalUnit)) else ""
-                Text(
+                // The script's counts say nothing of the one open in Fade In.
+                if (mode != Mode.ACCESS) Text(
                     stringResource(R.string.writing_editor_counts, Fountain.wordCount(value.text), Fountain.estimatePages(value.text), goalNote + sharedNote, if (status.isNotEmpty()) stringResource(R.string.writing_editor_note_status, status) else ""),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.onSurfaceVariant,
@@ -546,8 +566,9 @@ fun WritingEditor(
             readerState.offers.firstOrNull()?.takeIf { mode != Mode.TABLE_READ }?.let { o ->
                 OutlinedButton(onClick = { mode = Mode.TABLE_READ }) { Text(stringResource(R.string.writing_editor_table_read_offer, o.name), maxLines = 1) }
             }
-            if (mode != Mode.EDIT) OutlinedButton(onClick = ::toScript) { Text(stringResource(R.string.writing_editor_to_script)) }
-            OutlinedButton(onClick = { tools = true }, modifier = (smallPicture?.let { p -> Modifier.focusRequester(p.beside).focusProperties { right = p.picture } } ?: Modifier).onGloballyPositioned { toolsPlace[0] = it.boundsInRoot() }) { Text(stringResource(R.string.writing_editor_tools)) }
+            // On the Fade In page the arrows are its pointer's, so nothing here could be reached: Back leaves it.
+            if (mode != Mode.EDIT && mode != Mode.ACCESS) OutlinedButton(onClick = ::toScript) { Text(stringResource(R.string.writing_editor_to_script)) }
+            if (mode != Mode.ACCESS) OutlinedButton(onClick = { tools = true }, modifier = (smallPicture?.let { p -> Modifier.focusRequester(p.beside).focusProperties { right = p.picture } } ?: Modifier).onGloballyPositioned { toolsPlace[0] = it.boundsInRoot() }) { Text(stringResource(R.string.writing_editor_tools)) }
         }
 
         when (mode) {
@@ -712,6 +733,10 @@ fun WritingEditor(
                 },
                 onCancel = { mode = Mode.DOCUMENTS },
                 modifier = Modifier.weight(1f),
+            )
+            Mode.ACCESS -> AccessTv(
+                accountKey, onFile = { fromAccess = it },
+                onBack = ::toScript, modifier = Modifier.weight(1f),
             )
             Mode.HELP -> Help(playback != null, typingHelp, Modifier.weight(1f))
             Mode.TABLE_READ -> TableReadTv(

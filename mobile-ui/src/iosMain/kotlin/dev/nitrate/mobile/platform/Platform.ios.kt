@@ -377,3 +377,8 @@ actual fun rememberScreenReaderOn(): Boolean = remember { platform.UIKit.UIAcces
 /** The iPhone app ships no subtitle typefaces of its own: the sample is drawn in the system's. */
 @androidx.compose.runtime.Composable
 actual fun subtitleFont(font: dev.nitrate.core.playback.SubtitleFont?): androidx.compose.ui.text.font.FontFamily? = null
+
+actual val showsFadeInAccess: Boolean = false
+
+@Composable
+actual fun FadeInAccessPage(account: String, modifier: androidx.compose.ui.Modifier, onFile: (ByteArray) -> Unit) = Unit
