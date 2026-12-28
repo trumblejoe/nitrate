@@ -719,7 +719,7 @@ fun WritingScreen(
                     if (roomy) sendButton()
                     headerActions()
                     scripts()
-                    if (!showDocs) {
+                    if (!showDocs) androidx.compose.foundation.layout.Box {
                         IconButton(onClick = { exports = false; menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.writing_screen_more)) }
                         ScriptMenu(menu, onDismiss = { menu = false }) {
                             fun export(format: ExportFormat, print: RevisionPrint = RevisionPrint.MARKED) {

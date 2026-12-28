@@ -729,7 +729,12 @@ fun WritingEditor(
         // The pages beside the one open, as Tools groups them.
         listOf(PLAN, REVIEW).firstOrNull { part -> part.any { it.mode == mode } }?.filter { it.mode != Mode.ACTIVITY || history != null }?.let { part ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                part.forEach { page -> androidx.tv.material3.FilterChip(page.mode == mode, { mode = page.mode }) { Text(stringResource(page.label)) } }
+                part.forEach { page ->
+                    val chip = remember { FocusRequester() }
+                    // The remote is on the open page's chip until the page takes it: one with nothing in it yet never does.
+                    LaunchedEffect(page.mode == mode) { if (page.mode == mode) runCatching { chip.requestFocus() } }
+                    androidx.tv.material3.FilterChip(page.mode == mode, { mode = page.mode }, modifier = Modifier.focusRequester(chip)) { Text(stringResource(page.label)) }
+                }
             }
         }
 
