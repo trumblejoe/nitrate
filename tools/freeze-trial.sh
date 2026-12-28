@@ -12,6 +12,7 @@ if [ "$1" = trace ]; then
     -ex "handle SIGSEGV SIGABRT SIGBUS SIGILL SIGFPE SIGTRAP stop print pass" -ex "catch syscall exit_group" -ex continue -ex bt -ex "info registers rip" -ex "thread apply all bt 12" > gdb.txt 2>&1 &
 fi
 stop; mkdir "$dir/new"; cp -a "$dir/data" "$dir/config" "$dir/new/"
+echo "TRIAL machine: $(lscpu | sed -n 's/^Model name: *//p')"; adb shell getprop ro.boot.hardware.egl | sed 's/^/TRIAL egl /'; sleep 45
 for n in 1 2 3; do
   stop; rm -rf "$dir/data" "$dir/config"; cp -a "$dir/new/data" "$dir/new/config" "$dir/"
   "${server[@]}" > "$dir/log/again.log" 2>&1 &
@@ -28,6 +29,6 @@ for n in 1 2 3; do
     sleep 20; grep -vE "^\[New|^\[Thread .*exited|^warning" gdb.txt | head -400 | sed 's/^/TRACE /'
     exit 1
   fi
-  [ $code = 0 ] || tail -15 "try-$n.txt" | sed 's/^/TRIAL   /'
+  if [ $code != 0 ]; then mv phone-results "failed-$n"; sed -n '/^## Failed/,/^## [^F]/p' "failed-$n/report.md" | head -12 | sed 's/^/TRIAL   /'; fi
 done
 exit 0

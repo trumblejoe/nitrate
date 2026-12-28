@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       max-parallel: 20
       matrix:
-        arm: [trace, emulator36, emulator35, swangle]
-        n: [1, 2, 3, 4, 5]
+        arm: [swangle, swangle-cores]
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     env:
       LIVE_SECONDS: "600"
     steps:
@@ -36,6 +36,12 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          emulator-options: -no-window -gpu ${{ matrix.arm == 'swangle' && 'swangle_indirect' || 'swiftshader_indirect' }} -no-boot-anim -camera-back none
-          emulator-build: ${{ matrix.arm == 'emulator36' && '13701740' || matrix.arm == 'emulator35' && '12038310' || '' }}
+          cores: ${{ matrix.arm == 'swangle-cores' && '4' || '2' }}
+          emulator-options: -no-window -gpu swangle_indirect -no-boot-anim -camera-back none
           script: bash tools/freeze-trial.sh ${{ matrix.arm }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tries-${{ matrix.arm }}-${{ matrix.n }}
+          path: failed-*
+          retention-days: 2
