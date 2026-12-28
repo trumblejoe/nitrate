@@ -27,6 +27,13 @@ class Touch(app: String, instrumentation: Instrumentation, folder: File) : Scree
 
     fun exactly(words: String) = place(words) != null
 
+    /** Where what says exactly [words] is, waited for up to [ms]; null when it didn't show. */
+    fun find(words: String, ms: Long): Point? {
+        var at: Point? = null
+        waitFor(ms) { place(words)?.also { at = it } != null }
+        return at
+    }
+
     /** Taps what says [words] (or more than that, as a card with its year), moving down the page to find it where [scroll]. */
     fun tap(words: String, patience: Long = 15_000, scroll: Boolean = true) {
         var at: Point? = null
