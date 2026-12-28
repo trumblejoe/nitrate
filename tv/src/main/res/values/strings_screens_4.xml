@@ -92,8 +92,6 @@
     <string name="story_tv_tools_goal_words">Words</string>
     <string name="story_tv_tools_goal_pages">Pages</string>
     <string name="writing_editor_key_move_card">Move the selected scene card or scene (Ctrl+Home and Ctrl+End: to the start or the end)</string>
-    <string name="writing_editor_export_pdf_revised_pages">Export revised pages (PDF)</string>
-    <string name="writing_editor_export_pdf_clean">Export PDF without revision marks</string>
     <string name="writing_ui_pdf_paper">PDF paper size</string>
     <string name="writing_ui_pdf_paper_letter">US Letter</string>
     <string name="writing_ui_pdf_paper_a4">A4</string>

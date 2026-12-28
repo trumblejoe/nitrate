@@ -78,7 +78,7 @@ import kotlinx.coroutines.delay
  * for its menus, the video ([playback]) and leaving.
  */
 @Composable
-internal fun AccessTv(account: String, playback: PlaybackControls?, signIn: FadeInSignIn?, onFile: (ByteArray) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AccessTv(account: String, playback: PlaybackControls?, signIn: FadeInSignIn?, onFile: (ByteArray) -> Unit, /** Back on the page: to the buttons over it. */ onBack: () -> Unit, /** To Nitrate's own script (Alt+E without a video). */ onNitrate: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val file by rememberUpdatedState(onFile)
     var noPicker by remember { mutableStateOf(false) }
@@ -94,7 +94,8 @@ internal fun AccessTv(account: String, playback: PlaybackControls?, signIn: Fade
     if (signIn != null) AccessSignInTv(account, signIn)
     val window = AccessPage.window
     val back = { if (AccessPage.window != null) AccessPage.closeWindow() else onBack() }
-    BackHandler(onBack = back)
+    // Back anywhere else (the buttons, a page that failed) leaves Writing as it does from a script.
+    BackHandler(enabled = window != null, onBack = back)
     // How to use it shows over the page for a while, then leaves the room to the page: the remote's way as it opens,
     // the keyboard's at its first key (and again for Ctrl+/).
     var keyboard by remember { mutableStateOf(false) }
@@ -111,7 +112,7 @@ internal fun AccessTv(account: String, playback: PlaybackControls?, signIn: Fade
         val web = window ?: AccessPage.page.takeIf { !AccessPage.failed }
         Box(Modifier.fillMaxWidth().weight(1f)) {
             if (web != null) key(web) {
-                PointedPage(web, playback, back, onLeave = onBack, onKeyboard = { if (!keyboard) { keyboard = true; hint++ } }, onKeys = { keyboard = true; hint++ })
+                PointedPage(web, playback, back, onLeave = onNitrate, onKeyboard = { if (!keyboard) { keyboard = true; hint++ } }, onKeys = { keyboard = true; hint++ })
             }
             else if (AccessPage.failed) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val retry = remember { FocusRequester() }
@@ -365,14 +366,27 @@ private class PageHost(context: Context, private val web: WebView, private val d
 
 /** A script downloaded in Fade In Access: into the script open here (each change shown first), or a new one. */
 @Composable
-internal fun FromAccessTv(openTitle: String, onUpdate: () -> Unit, onNew: () -> Unit, onDismiss: () -> Unit) {
+internal fun FromAccessTv(openTitle: String, onUpdate: () -> Unit, onNew: () -> Unit, title: String = stringResource(R.string.writing_access_file_title), onDismiss: () -> Unit) {
     TvDialog(onDismiss) {
         val first = remember { FocusRequester() }
         TakeFocus(first)
-        Text(stringResource(R.string.writing_access_file_title), style = MaterialTheme.typography.titleLarge)
+        Text(title, style = MaterialTheme.typography.titleLarge)
         OutlinedButton(onClick = onUpdate, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.writing_access_file_update, openTitle)) }
         OutlinedButton(onClick = onNew) { Text(stringResource(R.string.writing_access_file_new)) }
         OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.writing_access_file_cancel)) }
+    }
+}
+
+/** Why a script can't go into its own file in Fade In, and whether to send it as a new one. */
+@Composable
+internal fun SendAsNewTv(why: String, onSend: () -> Unit, onDismiss: () -> Unit) {
+    TvDialog(onDismiss) {
+        val first = remember { FocusRequester() }
+        TakeFocus(first)
+        Text(stringResource(R.string.writing_fadein_as_new_title), style = MaterialTheme.typography.titleLarge)
+        Text(why, style = MaterialTheme.typography.bodyMedium)
+        OutlinedButton(onClick = onSend) { Text(stringResource(R.string.writing_fadein_as_new)) }
+        OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.writing_fadein_as_new_cancel)) }
     }
 }
 

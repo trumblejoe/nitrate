@@ -14,6 +14,10 @@ data class WritingSettings(
     val pdfPaper: ScreenplayPdf.Paper = ScreenplayPdf.Paper.LETTER,
     val pdfSceneNumbers: Boolean = false,
     val pdfContinueds: Boolean = true,
+    /** Writing opens in Fade In Access while signed in there and online, else in Nitrate's own script. */
+    val opensInFadeIn: Boolean = true,
+    /** Leaving Fade In Access brings what changed there into the Nitrate copies of the scripts that have one. */
+    val followsFadeIn: Boolean = true,
 )
 
 /** A Fountain screenplay editor for a keyboard; each app provides the editor screens. */

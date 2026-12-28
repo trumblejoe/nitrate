@@ -11,10 +11,9 @@ import kotlin.uuid.Uuid
  * (`basestyle`, `baseStyleName` or `basestylename`) and `<text>` runs that may be bold,
  * italic or underlined; title page fields are `<titlepage>` paragraphs with a `bookmark`.
  *
- * What that structure has no known place for goes over as plain screenplay text, never as
- * Fountain's marks: dual dialogue as two speeches in turn, and scene numbers left out. Final
- * Draft's format, which Fade In imports, carries both. Centering and page breaks are written as
- * the style attributes `align` and `pagebreakbefore`, not yet tried in Fade In itself.
+ * The style attributes `align`, `pagebreakbefore` and `dualdialogue` are the ones Fade In Access's own page reads and
+ * writes; the last stands on the first of the two names, where Fountain's `^` is on the second. Scene numbers have no
+ * known place and are left out. A file that came from Fade In is changed with [FadeInPatch], never written anew.
  */
 object FadeIn {
     private const val STYLE_SCENE = "Scene Heading"
@@ -28,7 +27,7 @@ object FadeIn {
     private const val CREDIT = ""
 
     /** Fountain title page keys to OSF title page bookmarks. Other keys have no Fade In field and are dropped. */
-    private val TITLE_KEYS = mapOf(
+    internal val TITLE_KEYS = mapOf(
         "title" to "Title",
         "credit" to CREDIT, // no field of its own: a plain line of the title page
         "author" to "Author",
@@ -39,17 +38,42 @@ object FadeIn {
         "copyright" to "Copyright",
     )
 
+    /** Fade In's own part of a file: without it Fade In Access can't save. */
+    internal const val OWN = "  <fadein_settings saved_with=\"Nitrate\"/>\n"
+
+    /**
+     * The styles every script has, as the standard screenplay page sets them (tenths of a millimetre). Fade In Access
+     * opens a file without them but never saves it, so what's written there would be lost.
+     */
+    internal val STYLES = buildString {
+        append("  <styles>\n    <style name=\"Normal Text\" builtin=\"1\" builtin_index=\"0\" font=\"Courier Screenplay\" size=\"12\"/>\n")
+        listOf(
+            STYLE_SCENE to "style_enter=\"Action\" style_tab_after=\"Action\" spacebefore=\"2.0\" keepwithnext=\"1\" allcaps=\"1\"",
+            STYLE_ACTION to "style_enter=\"Action\" style_tab_before=\"Character\" spacebefore=\"1.0\"",
+            STYLE_CHARACTER to "style_enter=\"Dialogue\" style_tab_before=\"Action\" style_tab_after=\"Parenthetical\" spacebefore=\"1.0\" keepwithnext=\"1\" leftindent=\"559\" allcaps=\"1\"",
+            STYLE_PARENTHETICAL to "style_enter=\"Dialogue\" style_tab_before=\"Dialogue\" style_tab_after=\"Dialogue\" keepwithnext=\"1\" leftindent=\"406\" rightindent=\"508\"",
+            STYLE_DIALOGUE to "style_enter=\"Action\" style_tab_before=\"Parenthetical\" style_tab_after=\"Parenthetical\" leftindent=\"254\" rightindent=\"381\"",
+            STYLE_TRANSITION to "style_enter=\"Scene Heading\" style_tab_after=\"Action\" spacebefore=\"1.0\" align=\"right\" allcaps=\"1\"",
+            STYLE_SHOT to "style_enter=\"Action\" style_tab_after=\"Action\" spacebefore=\"1.0\" keepwithnext=\"1\" allcaps=\"1\"",
+        ).forEachIndexed { i, (name, how) -> append("    <style name=\"$name\" builtin=\"1\" builtin_index=\"${i + 1}\" basestyle=\"Normal Text\" size=\"12\" $how/>\n") }
+        append("    <header_style basestyle=\"Normal Text\"/>\n    <footer_style basestyle=\"Normal Text\"/>\n  </styles>\n")
+    }
+
     // ---- Fountain -> .fadein ----
 
-    fun export(fountain: String): ByteArray = Zip.write(listOf("document.xml" to toOsfXml(fountain).encodeToByteArray()))
+    /** The version Fade In Access writes: it stops to ask before opening an older one. A file for any Fade In says 40, which older apps open too. */
+    const val ACCESS_VERSION = 50
 
-    fun toOsfXml(fountain: String): String {
+    fun export(fountain: String, version: Int = 40): ByteArray = Zip.write(listOf("document.xml" to toOsfXml(fountain, version).encodeToByteArray()))
+
+    fun toOsfXml(fountain: String, version: Int = 40): String {
         val lines = fountain.replace("\r\n", "\n").split('\n')
         val elements = Fountain.classify(fountain)
         val titlePage = parseTitlePage(lines, elements)
 
         val paras = StringBuilder()
         var pageBreak = false
+        val dual = firstOfTwo(lines, elements)
         for ((i, e) in elements.withIndex()) {
             if (e == Element.PAGE_BREAK) pageBreak = true
             val style = when (e) {
@@ -62,11 +86,13 @@ object FadeIn {
                 // Notes, sections, synopses and boneyard have no OSF paragraph.
                 else -> null
             } ?: continue
-            val text = plain(ScreenplayPdf.clean(lines[i]).trim(), e)
+            // Fade In draws a parenthetical's brackets itself.
+            val text = plain(ScreenplayPdf.clean(lines[i]).trim(), e).let { if (e == Element.PARENTHETICAL) it.removePrefix("(").removeSuffix(")") else it }
             if (text.isEmpty()) continue
             paras.append("    <para><style basestyle=\"").append(style).append('"')
             if (e == Element.CENTERED) paras.append(" align=\"center\"")
             if (pageBreak) paras.append(" pagebreakbefore=\"1\"")
+            if (i in dual) paras.append(" dualdialogue=\"1\"")
             pageBreak = false
             paras.append("/>")
             appendRuns(paras, text)
@@ -74,11 +100,16 @@ object FadeIn {
         }
 
         val title = StringBuilder()
-        for ((bookmark, value) in titlePage) {
+        fun space(lines: Int) = repeat(lines) { title.append("    <para><style basestyle=\"Action\"/><text></text></para>\n") }
+        // Laid out as Fade In's own: the title and who wrote it in the middle of the page, the rest below.
+        val (middle, below) = titlePage.partition { it.first == "Title" || it.first == "Author" || it.first == CREDIT }
+        for ((n, field) in (middle + below).withIndex()) {
+            val (bookmark, value) = field
+            space(if (n == 0 && middle.isNotEmpty()) 16 else if (n == middle.size) 14 else 1)
             for (line in value.split('\n')) {
                 title.append("    <para")
                 if (bookmark != CREDIT) title.append(" bookmark=\"").append(bookmark).append('"')
-                title.append("><style basestyle=\"Action\"/>")
+                title.append(if (n < middle.size) "><style basestyle=\"Action\" align=\"center\"/>" else "><style basestyle=\"Action\"/>")
                 appendRuns(title, line)
                 title.append("</para>\n")
             }
@@ -87,9 +118,11 @@ object FadeIn {
         val pages = maxOf(1, kotlin.math.ceil(Fountain.estimatePages(fountain)).toInt())
         return buildString {
             append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-            append("<document type=\"Open Screenplay Format document\" version=\"40\">\n")
+            append("<document type=\"Open Screenplay Format document\" version=\"$version\">\n")
             append("  <info uuid=\"").append(Uuid.random()).append("\" pagecount=\"").append(pages).append("\"/>\n")
-            append("  <settings/>\n  <styles/>\n")
+            append("  <settings page_width=\"2159\" page_height=\"2794\" margin_top=\"254\" margin_bottom=\"254\" margin_left=\"381\" margin_right=\"254\" normal_linesperinch=\"6.0\"/>\n")
+            append(OWN)
+            append(STYLES)
             append("  <paragraphs>\n").append(paras).append("  </paragraphs>\n")
             if (title.isEmpty()) append("  <titlepage/>\n") else append("  <titlepage>\n").append(title).append("  </titlepage>\n")
             append("  <lists/>\n")
@@ -97,7 +130,18 @@ object FadeIn {
         }
     }
 
-    private fun parseTitlePage(lines: List<String>, elements: List<Element>): List<Pair<String, String>> {
+    /** The names whose speech stands beside the next one: Fountain marks the second of the two (`^`), Fade In the first. */
+    internal fun firstOfTwo(lines: List<String>, elements: List<Element>): Set<Int> = buildSet {
+        var name = -1
+        for ((i, e) in elements.withIndex()) {
+            if (e == Element.SCENE_HEADING || e == Element.TRANSITION || e == Element.ACTION) name = -1
+            if (e != Element.CHARACTER) continue
+            if (name >= 0 && ScreenplayPdf.clean(dev.nitrate.core.writing.story.Outline.stripMarkers(lines[i])).trimEnd().endsWith("^")) add(name)
+            name = i
+        }
+    }
+
+    internal fun parseTitlePage(lines: List<String>, elements: List<Element>): List<Pair<String, String>> {
         val out = mutableListOf<Pair<String, String>>()
         var key: String? = null
         val value = StringBuilder()
@@ -163,24 +207,43 @@ object FadeIn {
 
     private fun unzipDocument(bytes: ByteArray): ByteArray {
         val entries = Zip.read(bytes)
-        return (entries.firstOrNull { it.first.endsWith("document.xml") } ?: entries.firstOrNull { it.first.endsWith(".xml") })?.second
+        return entries.getOrNull(document(entries))?.second
             ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("fadein_no_screenplay"))
     }
 
-    private class Para(val style: String, val text: String, val bookmark: String?, val centered: Boolean, val newPage: Boolean)
+    /** Which of a file's entries is the screenplay, or -1. */
+    internal fun document(entries: List<Pair<String, ByteArray>>): Int =
+        entries.indexOfFirst { it.first.endsWith("document.xml") }.let { i -> if (i >= 0) i else entries.indexOfFirst { it.first.endsWith(".xml") } }
 
-    fun fromOsfXml(xml: ByteArray): String {
+    private class Para(val at: Int, val style: String, val text: String, val plain: String, val bookmark: String?, val centered: Boolean, val newPage: Boolean, val dual: Boolean)
+
+    /** What a title page Fade In made says until the writer fills it in. */
+    private val PLACEHOLDERS = mapOf("Title" to "TITLE", "Author" to "Author's Name", "Copyright" to "Copyright (c)", "Draft" to "Draft\ninformation", "Contact" to "Contact\ninformation")
+
+    /** The styles Fade In shows in capitals however they were typed. */
+    internal fun capitals(doc: XmlElement): Set<String> =
+        doc.firstElement("styles")?.elements("style").orEmpty().filter { it.attr("allcaps") == "1" }.map { it.attr("name") }.toSet()
+
+    internal fun styleOf(para: XmlElement): String =
+        para.firstElement("style")?.let { st -> listOf("basestyle", "baseStyleName", "basestylename").map(st::attr).firstOrNull { it.isNotEmpty() } }.orEmpty()
+
+    fun fromOsfXml(xml: ByteArray): String = read(xml).first
+
+    /** The script as Fountain, and for each of its lines which of the file's paragraphs it's from (-1 for none). */
+    internal fun read(xml: ByteArray): Pair<String, List<Int>> {
         // DOCTYPEs and external entities are never resolved by this parser.
         val doc = Xml.parse(xml.decodeToString())
         require(doc.name == "document") { "Not an Open Screenplay Format document" }
 
+        val capitals = capitals(doc)
+
         fun paras(container: String): List<Para> {
             val parent = doc.find(container) ?: return emptyList()
-            return parent.elements("para").map { p ->
+            return parent.elements("para").mapIndexed { i, p ->
                 val styleEl = p.firstElement("style")
-                val style = styleEl?.let { st -> listOf("basestyle", "baseStyleName", "basestylename").map(st::attr).firstOrNull { it.isNotEmpty() } }.orEmpty()
-                val text = p.elements("text").joinToString("") { t -> t.toFountainRun() }
-                Para(style, text, p.attr("bookmark").ifEmpty { null }, styleEl?.attr("align") == "center", styleEl?.attr("pagebreakbefore") == "1")
+                val style = styleOf(p)
+                val text = p.elements("text").joinToString("") { t -> t.toFountainRun() }.let { if (style in capitals) it.uppercase() else it }
+                Para(i, style, text, p.elements("text").joinToString("") { it.text }.replace("\r\n", "\n").trim(), p.attr("bookmark").ifEmpty { null }, styleEl?.attr("align") == "center", styleEl?.attr("pagebreakbefore") == "1", styleEl?.attr("dualdialogue") == "1")
             }
         }
 
@@ -195,8 +258,11 @@ object FadeIn {
                 null -> "Credit".takeIf { FinalDraft.CREDIT.matches(p.text.trim()) }
                 else -> null
             } ?: continue
-            if (p.text.isNotBlank()) titleFields.getOrPut(key) { mutableListOf() } += p.text.trim()
+            // The words alone: a title page's underlining is its layout.
+            if (p.text.isBlank() || p.bookmark != null && p.plain == PLACEHOLDERS[p.bookmark]) continue
+            titleFields.getOrPut(key) { mutableListOf() } += p.plain.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
         }
+        if (titleFields.keys == setOf("Credit")) titleFields.clear() // "Written by", and nobody named yet
         if (titleFields.isEmpty()) {
             val info = doc.firstElement("info")
             info?.attr("title")?.takeIf { it.isNotBlank() && it != "Untitled" }?.let { titleFields["Title"] = mutableListOf(it) }
@@ -208,38 +274,62 @@ object FadeIn {
         }
         if (titleFields.isNotEmpty()) out.append('\n')
 
+        val from = MutableList(out.count { it == '\n' }) { -1 }
+        fun put(line: String, para: Int = -1) { out.append(line).append('\n'); from += para }
         var previous: String? = null
+        var beside = false
         for (p in paras("paragraphs")) {
-            val text = p.text.trim()
-            if (text.isEmpty()) continue
-            val inDialogue = p.style in setOf(STYLE_PARENTHETICAL, STYLE_DIALOGUE) &&
-                previous in setOf(STYLE_CHARACTER, STYLE_PARENTHETICAL, STYLE_DIALOGUE)
+            // A paragraph may hold line breaks of its own: each line is one of Fountain's, a gap in action staying one.
+            val lines = p.text.trim().split('\n').map { it.trim() }
+            if (lines.all { it.isEmpty() }) continue
+            val dialogue = p.style == STYLE_PARENTHETICAL || p.style == STYLE_DIALOGUE
+            val inDialogue = dialogue && previous in setOf(STYLE_CHARACTER, STYLE_PARENTHETICAL, STYLE_DIALOGUE)
+            val oneLine = p.style == STYLE_SCENE || p.style == STYLE_CHARACTER || p.style == STYLE_TRANSITION
             // Dialogue blocks stay together; everything else is separated by a blank line.
-            if (p.newPage) out.append(if (previous != null) "\n===\n" else "===\n")
-            if ((previous != null || p.newPage) && !inDialogue) out.append('\n')
-            out.append(if (p.centered && p.style == STYLE_ACTION) ">$text<" else toFountainLine(p.style, text)).append('\n')
+            if (p.newPage) { if (previous != null) put(""); put("===") }
+            if ((previous != null || p.newPage) && !inDialogue) put("")
+            for ((n, text) in lines.withIndex()) {
+                if (text.isEmpty()) { if (!dialogue && !oneLine) put(""); continue }
+                if (n > 0 && oneLine) put("")
+                val said = if (p.centered && p.style == STYLE_ACTION) ">$text<" else toFountainLine(p.style, text)
+                // On the first line "CUT TO:" would be a title page's field.
+                val line = if (out.isEmpty() && TITLE_FIELD.containsMatchIn(said)) (if (p.style == STYLE_TRANSITION) ">$said" else "!$said") else said
+                put(if (beside && p.style == STYLE_CHARACTER) "$line ^" else line, p.at)
+            }
+            if (p.style == STYLE_CHARACTER) beside = p.dual else if (!dialogue) beside = false
             previous = p.style
         }
-        return out.toString().trimEnd() + "\n"
+        return out.toString().trimEnd() + "\n" to from
     }
+
+    private val TITLE_FIELD = Regex("""^[A-Za-z][A-Za-z ]*:""")
+    private val HEADING = Regex("""^(INT|EXT|EST|INT\.?/EXT|I/E)[.\s]""", RegexOption.IGNORE_CASE)
 
     /** Adds Fountain force markers where the line wouldn't otherwise be read as [style]. */
     private fun toFountainLine(style: String, text: String): String {
         val upper = text.any { it.isLetter() } && text.none { it.isLowerCase() }
         return when (style) {
-            STYLE_SCENE -> if (Regex("""^(INT|EXT|EST|INT\.?/EXT|I/E)[.\s]""", RegexOption.IGNORE_CASE).containsMatchIn(text)) text else ".$text"
+            STYLE_SCENE -> if (HEADING.containsMatchIn(text)) text else ".$text"
             STYLE_CHARACTER -> if (upper) text else "@$text"
             STYLE_PARENTHETICAL -> if (text.startsWith("(")) text else "($text)"
             STYLE_TRANSITION -> if (upper && text.endsWith("TO:")) text else ">$text"
             STYLE_SHOT -> "!$text"
+            STYLE_DIALOGUE -> text
             // An all-caps action line would read as a character or transition.
-            else -> if (upper || text.startsWith("!") || text.startsWith(".") || text.startsWith("@")) "!$text" else text
+            else -> if (upper || text.first() in "!.@>~#=" || HEADING.containsMatchIn(text)) "!$text" else text
         }
     }
 
 
     private fun XmlElement.toFountainRun(): String {
-        val raw = text
+        val raw = text.replace("\r\n", "\n").replace("\t", "") // as Fade In reads it
+        if (raw.isBlank()) return raw
+        // Each line carries its own marks, since Fountain's never cross a line.
+        if ('\n' in raw) return raw.split('\n').joinToString("\n") { marked(it) }
+        return marked(raw)
+    }
+
+    private fun XmlElement.marked(raw: String): String {
         if (raw.isBlank()) return raw
         // Keep surrounding spaces outside the markers so emphasis stays valid Fountain.
         val lead = raw.takeWhile { it == ' ' }

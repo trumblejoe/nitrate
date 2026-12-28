@@ -185,6 +185,13 @@ expect fun EpubScreen(book: dev.nitrate.android.comics.OpenedBook.Epub, onExit: 
 /** Whether [FadeInAccessPage] is here (Android); elsewhere Fade In Access opens in the browser. */
 expect val showsFadeInAccess: Boolean
 
+/** Fade In Access on this device: whether [signedIn] there, and whether the device is [online]. */
+class FadeInState(val signedIn: Boolean, val online: Boolean)
+
+/** Asks how things stand with Fade In Access for [account]; always signed out where it isn't shown. */
+@Composable
+expect fun rememberFadeInState(account: String): () -> FadeInState
+
 /**
  * Fade In Access, Fade In's own website, as part of the page: the writer signs in there, and Nitrate
  * never sees or stores what they type into it. It stays open while the app runs, so leaving it costs no

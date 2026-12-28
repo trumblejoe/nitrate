@@ -12,6 +12,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import dev.nitrate.core.plugins.PlaybackControls
+import dev.nitrate.core.plugins.current
 import dev.nitrate.core.plugins.settings
 import dev.nitrate.core.plugins.update
 import dev.nitrate.core.writing.WritingPlugin
@@ -45,6 +46,10 @@ object WritingUi : PlayerPanel, ScreenPlugin {
             userId = context.container.server.userId,
             accountKey = context.container.server.currentAccountKey.orEmpty(),
             fadeInSignIn = context.container.fadeInSignIn,
+            opensInFadeIn = { context.store.current(pluginId, WritingSettings()).opensInFadeIn },
+            onOpensInFadeIn = { on -> scope.launch { context.store.update(pluginId, WritingSettings()) { it.copy(opensInFadeIn = on) } } },
+            copies = context.container.fadeInCopies,
+            onFollowsFadeIn = { on -> scope.launch { context.store.update(pluginId, WritingSettings()) { it.copy(followsFadeIn = on) } } },
         )
     }
 

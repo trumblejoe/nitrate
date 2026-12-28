@@ -81,7 +81,7 @@ internal object Xml {
     }
 
     /** Index of the '>' ending a start tag, skipping quoted attribute values. */
-    private fun tagEnd(s: String, start: Int): Int? {
+    internal fun tagEnd(s: String, start: Int): Int? {
         var quote: Char? = null
         for (j in start + 1 until s.length) {
             val c = s[j]

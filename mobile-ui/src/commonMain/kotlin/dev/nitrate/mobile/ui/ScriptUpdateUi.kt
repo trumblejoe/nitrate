@@ -37,7 +37,7 @@ class ScriptUpdate(val file: String, val merge: FileUpdate.Merge)
  * writer says otherwise.
  */
 @Composable
-fun ScriptUpdateDialog(update: ScriptUpdate, onUpdate: (draftName: String, done: String, choose: (FileUpdate.Change) -> Side) -> Unit, onDismiss: () -> Unit) {
+fun ScriptUpdateDialog(update: ScriptUpdate, onUpdate: (draftName: String, done: String, choose: (FileUpdate.Change) -> Side) -> Unit, title: String = stringResource(Res.string.writing_update_title), onDismiss: () -> Unit) {
     val m = update.merge
     val chosen = remember(update) { mutableStateMapOf<FileUpdate.Change, Side>().apply { m.changes.filter { !it.conflict }.forEach { put(it, Side.FILE) } } }
     val both = m.changes.filter { it.conflict }
@@ -47,7 +47,7 @@ fun ScriptUpdateDialog(update: ScriptUpdate, onUpdate: (draftName: String, done:
     val same = stringResource(Res.string.writing_update_same)
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.writing_update_title)) },
+        title = { Text(title) },
         text = {
             LazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {

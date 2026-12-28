@@ -50,14 +50,14 @@ internal class ScriptTool(val label: String, val on: Boolean = false, val run: (
 
 /** Tools, beside its button: what there is to do with the script, its story and its document. */
 @Composable
-internal fun ToolsPanel(anchor: Rect, groups: List<Pair<String, List<ScriptTool>>>, onDismiss: () -> Unit, onPick: (ScriptTool) -> Unit) {
-    AnchoredPanel(anchor, onDismiss, width = 560) {
+internal fun ToolsPanel(anchor: Rect, groups: List<Pair<String, List<ScriptTool>>>, onDismiss: () -> Unit, columns: Int = 3, onPick: (ScriptTool) -> Unit) {
+    AnchoredPanel(anchor, onDismiss, width = if (columns == 1) 400 else 560) {
         val first = remember { FocusRequester() }
         TakeFocus(first)
         Column(Modifier.verticalScroll(rememberScrollState())) {
             groups.forEachIndexed { g, (heading, tools) ->
                 Text(heading, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp, top = if (g == 0) 0.dp else 10.dp, bottom = 4.dp))
-                tools.chunked(COLUMNS).forEachIndexed { r, row ->
+                tools.chunked(columns).forEachIndexed { r, row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEachIndexed { i, tool ->
                             DenseListItem(
@@ -65,15 +65,13 @@ internal fun ToolsPanel(anchor: Rect, groups: List<Pair<String, List<ScriptTool>
                                 modifier = Modifier.weight(1f).then(if (g == 0 && r == 0 && i == 0) Modifier.focusRequester(first) else Modifier),
                             )
                         }
-                        repeat(COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
         }
     }
 }
-
-private const val COLUMNS = 3
 
 /**
  * Under the player's small picture: what's playing and how far in, Save this moment, and the

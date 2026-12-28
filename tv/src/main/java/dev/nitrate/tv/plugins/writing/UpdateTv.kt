@@ -50,11 +50,12 @@ internal fun UpdateTv(
     onUpdate: (ScriptUpdateTv, (FileUpdate.Change) -> Side) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    title: String = stringResource(R.string.writing_update_tv_title),
 ) {
     val first = remember { FocusRequester() }
     LaunchedEffect(update) { runCatching { first.requestFocus() } }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(stringResource(R.string.writing_update_tv_title), style = MaterialTheme.typography.titleLarge)
+        Text(title, style = MaterialTheme.typography.titleLarge)
         if (update == null) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = onChooseFile, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.writing_update_tv_choose_file)) }

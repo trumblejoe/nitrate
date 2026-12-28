@@ -102,8 +102,8 @@ class TvScreenshotTest {
     @get:Rule
     val slow = dev.nitrate.testing.SlowTestDump()
 
-    private fun shoot(name: String, setup: suspend (AppContainer) -> Unit = {}, act: () -> Unit = {}, settleMs: Long = 1_000, server: dev.nitrate.core.MediaServer = FakeServer(), content: @Composable (AppContainer) -> Unit) {
-        val container = AppContainer(compose.activity, "test", "0", serverOverride = server)
+    private fun shoot(name: String, setup: suspend (AppContainer) -> Unit = {}, act: () -> Unit = {}, settleMs: Long = 1_000, server: dev.nitrate.core.MediaServer = FakeServer(), platform: (dev.nitrate.android.AppPlatform) -> dev.nitrate.android.AppPlatform = { it }, content: @Composable (AppContainer) -> Unit) {
+        val container = AppContainer(platform(dev.nitrate.android.AndroidPlatform(compose.activity, "test", "0")), "test", "0", serverOverride = server)
         runBlocking {
             // Stored settings outlive a test in the same process: start each one clean.
             container.displaySettings.import("user-1", emptyMap())
@@ -2924,7 +2924,7 @@ class TvScreenshotTest {
     @Test fun writingTools() = writingInPlayer("tv-writing-tools") {
         compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(1_000)
-        for (t in listOf("Find", "Jump to", "Bookmark", "Table read", "Focus view", "Keys", "Lists", "Map", "Reports", "Documents", "Drafts")) check(shows(t)) { "Tools offers $t" }
+        for (t in listOf("Find", "Jump to", "Bookmark", "Table read", "Focus view", "Keys", "Lists", "Map", "Reports", "Drafts", "Export", "Update from file")) check(shows(t)) { "Tools offers $t" }
     }
 
     /** The remote gets to the small picture (landing on pause) and back out of it, from beside it and from below. */
@@ -2961,9 +2961,7 @@ class TvScreenshotTest {
     @Test fun writingAccess() = writingInPlayer("tv-writing-access") {
         fun press(k: androidx.compose.ui.input.key.Key) { compose.onNode(androidx.compose.ui.test.isFocused()).performKeyInput { pressKey(k) }; settle(400) }
         fun open() {
-            compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-            settle(1_000)
-            compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Fade In Access")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            compose.onNodeWithText("Fade In").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             settle(1_500)
         }
         fun chord(modifier: androidx.compose.ui.input.key.Key, k: androidx.compose.ui.input.key.Key) {
@@ -2971,7 +2969,7 @@ class TvScreenshotTest {
             settle(600)
         }
         open()
-        check(shows("Back returns to your script")) { "the page is open" }
+        check(shows("Back goes to the buttons at the top")) { "the page is open" }
         // Ctrl+E is Fade In's (centre), so it leaves writing open; Ctrl+/ shows the keyboard's keys; Alt+E closes it.
         chord(androidx.compose.ui.input.key.Key.CtrlLeft, androidx.compose.ui.input.key.Key.E)
         chord(androidx.compose.ui.input.key.Key.CtrlLeft, androidx.compose.ui.input.key.Key.Slash)
@@ -2980,7 +2978,13 @@ class TvScreenshotTest {
         check(!shows("Alt+K plays or pauses the video")) { "the keys leave the page its room" }
         press(androidx.compose.ui.input.key.Key.DirectionRight)
         compose.onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription("Pause")).assertDoesNotExist()
+        // Back is the switch over the page (Down is the page again); Nitrate on it is the script.
         press(androidx.compose.ui.input.key.Key.Back)
+        compose.onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasText("Fade In")).assertExists()
+        check(shows("Save this moment")) { "writing is still open" }
+        press(androidx.compose.ui.input.key.Key.DirectionRight)
+        press(androidx.compose.ui.input.key.Key.DirectionCenter)
+        settle(500)
         compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsFocused()
         open()
         chord(androidx.compose.ui.input.key.Key.CtrlLeft, androidx.compose.ui.input.key.Key.Slash)
@@ -2988,9 +2992,7 @@ class TvScreenshotTest {
 
     /** Alt+E on the Fade In page closes writing, as Ctrl+E does from a script. */
     @Test fun writingAccessLeaves() = writingInPlayer("tv-writing-access-leaves") {
-        compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        settle(1_000)
-        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Fade In Access")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithText("Fade In").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(1_500)
         compose.onNode(androidx.compose.ui.test.isFocused()).performKeyInput { keyDown(androidx.compose.ui.input.key.Key.AltLeft); pressKey(androidx.compose.ui.input.key.Key.E); keyUp(androidx.compose.ui.input.key.Key.AltLeft) }
         settle(600)
@@ -2998,9 +3000,92 @@ class TvScreenshotTest {
     }
 
     @Test fun writingAccessPage() = shoot("tv-writing-access-page", settleMs = 1_500, act = {
-        compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithText("Fade In").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    }) { c -> dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c)) }
+
+    /** Signed in to Fade In here and online: Writing opens in it, and makes no empty script for someone who writes there. */
+    @Test fun writingOpensInFadeIn() = shoot("tv-writing-opens-fade-in", settleMs = 1_500, setup = { c ->
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        c.writing.account = c.server.currentAccountKey
+        c.writing.docs.value.forEach { c.writing.delete(it.id, backup = false) }
+        app.getSharedPreferences("fadein_access", 0).edit().putString("account", c.server.currentAccountKey.orEmpty()).commit()
+        android.webkit.CookieManager.getInstance().setCookie(dev.nitrate.core.writing.FadeInAccess.URL, "fi-sid=abc")
+        val networks = app.getSystemService(android.net.ConnectivityManager::class.java)
+        val network = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
+        org.robolectric.Shadows.shadowOf(network).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        org.robolectric.Shadows.shadowOf(networks).setNetworkCapabilities(networks.activeNetwork, network)
+        check(dev.nitrate.android.writing.AccessPage.signedIn(app, c.server.currentAccountKey.orEmpty())) { "signed in" }
+        check(dev.nitrate.android.writing.AccessPage.online(app)) { "online" }
+    }, act = {
+        check(shows("Back goes to the buttons at the top")) { "Fade In's page is open" }
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertDoesNotExist()
+        android.webkit.CookieManager.getInstance().removeAllCookies(null)
+    }) { c ->
+        dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c))
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { check(c.writing.docs.value.isEmpty()) { "no empty script was made" } } }
+    }
+
+    /** Copies of Fade In's scripts: the choice when both changed the same passage, then how each stands on the Scripts page. */
+    @Test fun writingFadeInCopies() = shoot("tv-writing-fadein-copies", settleMs = 1_500, setup = { c ->
+        c.writing.account = c.server.currentAccountKey
+        c.writing.docs.value.forEach { c.writing.delete(it.id, backup = false) }
+        c.writing.deleted.value.forEach { c.writing.deleteForGood(it.id) }
+        val was = "INT. DINER - NIGHT\n\nSam waits.\n\nEXT. PIER - DAWN\n\nThe boat is gone.\n"
+        fun pair(n: Int) = dev.nitrate.android.writing.FadeInPair("f=$n", "x", 1_766_900_000_000, "$n")
+        suspend fun copy(n: Int, title: String) = c.writing.create("Title: $title\n\n$was").also { c.writing.receive(it, was, pair(n), "Before", backup = false) }
+        copy(1, "Harbour Lights")
+        val changed = copy(2, "Night Shift")
+        c.writing.save(changed, c.writing.read(changed).replace("Sam waits.", "Sam sleeps."))
+        val both = copy(3, "Low Water")
+        c.writing.save(both, c.writing.read(both).replace("Sam waits.", "Sam sleeps."))
+        c.writing.receive(both, was.replace("Sam waits.", "Sam runs."), pair(3), "Before", backup = false)
+    }, act = {
+        settle(1_500)
+        compose.onNodeWithText("Changes from Fade In").assertExists()
+        compose.onNodeWithText("Cancel").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(1_000)
-        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Fade In Access")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithText("Changes from Fade In").assertDoesNotExist()
+        compose.onNodeWithText("Scripts").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    }) { c -> dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c)) }
+
+    private val fadeIn = dev.nitrate.testing.FakeFadeIn()
+
+    /** Sending to Fade In when both changed the same passage: the writer chooses, then it goes by itself, and the remote is never left nowhere. */
+    @Test fun writingFadeInSends() = shoot("tv-writing-fadein-send", settleMs = 1_500, setup = { c ->
+        c.writing.account = c.server.currentAccountKey
+        c.writing.docs.value.forEach { c.writing.delete(it.id, backup = false) }
+        val was = "INT. DINER - NIGHT\n\nSam waits.\n\nEXT. PIER - DAWN\n\nThe boat is gone.\n"
+        val id = c.writing.create("Title: Low Water\n\n$was")
+        c.writing.receive(id, was, dev.nitrate.android.writing.FadeInPair("f=1", "Low Water", 1, "1"), "Before", backup = false)
+        c.writing.save(id, c.writing.read(id).replace("Sam waits.", "Sam sleeps."))
+        fadeIn.write("f=1", was.replace("Sam waits.", "Sam runs."))
+    }, act = {
+        fun press(words: String) = compose.onNodeWithText(words).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settleUntil("sending is offered") { shows("Send to Fade In") }
+        compose.onNodeWithText("Send to Fade In").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        settle(300)
+        press("Send to Fade In")
+        settleUntil("the choice is shown") { shows("Changes from Fade In") }
+        check(fadeIn.uploads == 0) { "nothing is sent before the writer has chosen" }
+        press("Keep Nitrate's")
+        settle(300)
+        press("Update")
+        settleUntil("it is sent once chosen") { fadeIn.uploads == 1 && shows("Sent to Fade In") }
+        settle(500)
+        check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "something has focus" }
+    }, platform = { object : dev.nitrate.android.AppPlatform by it { override fun fadeInPages() = fadeIn } }) { c -> dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c)) }
+
+    @Test fun writingFadeInAsNew() = shoot("tv-writing-fadein-new") {
+        dev.nitrate.tv.plugins.writing.SendAsNewTv("The script this one is connected to is no longer among your Fade In files.", {}) {}
+    }
+
+    /** Bringing a script in from Fade In's page, with none open there: it says so beside the button. */
+    @Test fun writingFadeInBring() = shoot("tv-writing-fadein-bring", settleMs = 1_500, act = {
+        compose.onNodeWithText("Fade In").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(1_000)
+        compose.onNodeWithText("Bring into Nitrate").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(1_000)
+        check(shows("Open a script in Fade In first.")) { "it says what to do" }
     }) { c -> dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c)) }
 
     /** Signing in to Fade In: with the sign-in kept here, and the code for the phone. */
@@ -3013,7 +3098,7 @@ class TvScreenshotTest {
     }
 
     @Test fun writingAccessFile() = shoot("tv-writing-access-file") {
-        dev.nitrate.tv.plugins.writing.FromAccessTv("Night Shift", {}, {}, {})
+        dev.nitrate.tv.plugins.writing.FromAccessTv("Night Shift", {}, {}) {}
     }
 
     /** The next episode counting down over the small picture while writing: Play now and Hide fit on it. */
@@ -3025,6 +3110,32 @@ class TvScreenshotTest {
             )
         }
     }
+
+    /** Tools' pages have the others of their part above them, Export opens its own list, and Back is the script; the remote is never left nowhere. */
+    @Test fun writingParts() = shoot("tv-writing-plan", settleMs = 1_500, setup = { c ->
+        c.writing.account = c.server.currentAccountKey
+        c.writing.docs.value.forEach { c.writing.delete(it.id, backup = false) }
+        c.writing.create("Title: Low Water\n\nINT. DINER - NIGHT\n\nSam waits.\n\nEXT. PIER - DAWN\n\nThe boat is gone.\n")
+    }, act = {
+        fun press(words: String) {
+            compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText(words)).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            settle(1_000)
+            check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "something has focus after $words" }
+        }
+        fun back() { compose.activity.onBackPressedDispatcher.onBackPressed(); settle(1_000) }
+        press("Tools"); press("Export")
+        for (kind in listOf("PDF", "Final Draft (.fdx)", "Fade In (.fadein)", "Fountain (.fountain)")) check(shows(kind)) { "Export has $kind" }
+        androidx.test.espresso.Espresso.pressBack()
+        settle(600)
+        press("Tools"); press("Table read"); press("Drafts"); press("Reports")
+        back()
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsFocused()
+        press("Scripts")
+        check(!shows("Update from file") && !shows("Tools")) { "the list of scripts is only that" }
+        back()
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsFocused()
+        press("Tools"); press("Lists"); press("Map"); press("Scenes")
+    }) { c -> dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c)) }
 
     @Test fun writingPage() = shoot("tv-writing-page", settleMs = 2_000) { c ->
         dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c))
@@ -3049,11 +3160,11 @@ class TvScreenshotTest {
         c.writing.create("Title: Night Shift\n\nINT. DINER - NIGHT")
         c.writing.delete(c.writing.create("Title: Harbour Lights\n\nEXT. PIER - DAWN"), backup = false)
     }, act = {
-        compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithText("Scripts").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(1_000)
-        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Documents")).onFirst()
-            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        settle(1_000)
+        compose.onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasText("New")).assertExists()
+        check(shows("Fade In Access")) { "signing in to Fade In is on the page" }
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Recently deleted"))
         check(shows("Recently deleted")) { "the deleted script is listed" }
     }) { c ->
         dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c))
