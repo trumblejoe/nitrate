@@ -160,6 +160,14 @@
     <string name="channels_screen_edit_this">Edit this channel</string>
     <string name="channels_screen_close">Close</string>
     <string name="channels_screen_edit_which">Edit which channel?</string>
+    <string name="channels_screen_automatic_title">Automatic channels</string>
+    <string name="channels_screen_automatic_on">Automatic channels: On</string>
+    <string name="channels_screen_automatic_off">Automatic channels: Off</string>
+    <string name="channels_screen_automatic_changing">Updating channels…</string>
+    <string name="channels_screen_automatic_on_note">Makes channels from this server\'s collections and playlists and keeps them up to date. Channels you deleted come back.</string>
+    <string name="channels_screen_automatic_off_note">Turning this off removes the automatic channels for everyone. Channels made by hand stay.</string>
+    <string name="channels_screen_automatic_turn_on">Turn on</string>
+    <string name="channels_screen_automatic_turn_off">Turn off</string>
     <string name="channels_screen_off_air">Off air</string>
     <string name="child_time_host_parent_pin">Parent PIN</string>
     <plurals name="child_time_host_bedtime_in">

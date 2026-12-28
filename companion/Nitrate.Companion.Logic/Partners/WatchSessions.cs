@@ -125,14 +125,17 @@ public record SessionChannel(Guid Id, string Name, IReadOnlyList<SessionProgram>
 /// <summary>What sessions ask of the household's channels.</summary>
 public interface ISessionChannels
 {
-    /// <summary>The channel as <paramref name="user"/> tunes in now. Throws a <see cref="PartnerException"/> when they can't.</summary>
-    SessionChannel Tune(Guid channel, Guid user);
+    /// <summary>The channel as <paramref name="user"/> tunes in now for <paramref name="with"/> (their group, themselves included). Throws a <see cref="PartnerException"/> when they can't.</summary>
+    SessionChannel Tune(Guid channel, Guid user, IReadOnlyList<Guid> with);
 
     /// <summary>Whether the channel is there and granted to <paramref name="user"/>.</summary>
     bool CanWatch(Guid channel, Guid user);
 
     /// <summary>Whether <paramref name="user"/> may play the title.</summary>
     bool CanSee(Guid itemId, Guid user);
+
+    /// <summary><paramref name="user"/> watched the title to its end on a channel: their own channel history, nobody's record.</summary>
+    void Watched(Guid itemId, Guid user);
 }
 
 /// <summary>
@@ -314,8 +317,7 @@ public class WatchSessions
         }
 
         // Outside the lock: they read the groups and the library.
-        _partners.SessionMembers(user, groupId);
-        var channel = _channels.Tune(channelId, user);
+        var channel = _channels.Tune(channelId, user, _partners.SessionMembers(user, groupId));
         Guid id;
         lock (_lock)
         {
@@ -472,6 +474,11 @@ public class WatchSessions
             }
 
             m.ReportedAt = now;
+            if (program >= 0 && program <= s.Program)
+            {
+                _channels?.Watched(s.Channel.Programs[program].ItemId, user);
+            }
+
             if (s.Ended is null && program >= s.Program)
             {
                 var here = Present(s, now);

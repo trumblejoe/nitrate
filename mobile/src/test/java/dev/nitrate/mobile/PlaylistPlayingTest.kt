@@ -64,6 +64,25 @@ class PlaylistPlayingTest {
         assertEquals(emptyList<String>(), asked)
     }
 
+    /** On a channel: the Companion is told once as it plays, it's no playlist's, and played from its own page it's the user's own. */
+    @Test
+    fun whatAChannelPlaysIsSaidOnceAndIsNoPlaylists() = runBlocking {
+        val playing = PlaylistPlaying(server, null, nowMs = { now })
+        playing.startedFrom("p1", "s1e1")
+        playing.startedOnChannel(listOf("s1e1", "s1e2", "m1"))
+        assertEquals(null, playing.contextOf(episode(1, 1, null)))
+        assertEquals(null, playing.contextOf(episode(1, 1, null)))
+        assertEquals(listOf("s1e1"), fake.onChannels.map { it.first })
+        playing.playsOnItsOwn("s1e2")
+        playing.contextOf(episode(1, 2, null))
+        assertEquals(listOf("s1e1"), fake.onChannels.map { it.first })
+        // Another channel tuned in to: what the last one had left is dropped.
+        playing.startedOnChannel(listOf("s1e3"))
+        playing.contextOf(MediaItem("m1", "Nitrate", ItemKind.MOVIE))
+        assertEquals(1, fake.onChannels.size)
+        assertEquals(emptyList<String>(), kept)
+    }
+
     @Test
     fun aSittingPutsItsPlaylistInTheRowAndItsCardOpensThePlaylist() = runBlocking {
         val playing = PlaylistPlaying(server, null, nowMs = { now })

@@ -1076,6 +1076,17 @@ class ScreenshotTest {
         }) { dev.nitrate.mobile.ui.ChannelsScreen(it) }
     }
 
+    /** Admins turn the channels made by themselves off (asked first) at the page's foot. */
+    @Test fun channelsAutomatic() {
+        val fake = FakeServer()
+        shoot("phone-channels-automatic", server = fake, setup = { c -> c.refreshAccount() }, act = {
+            compose.onNodeWithText("Automatic channels").performScrollTo().performClick(); settle(600)
+            check(saysAny("Turn off automatic channels?") && fake.automaticChannels == true) { "asked first" }
+            compose.onNodeWithText("Turn off").performClick(); settle(600)
+            check(fake.automaticChannels == false) { "off" }
+        }) { dev.nitrate.mobile.ui.ChannelsScreen(it) }
+    }
+
     @Test fun channelEditor() = shoot("phone-channel-editor") { dev.nitrate.mobile.ui.ChannelEditorScreen(it, "c1") }
 
     /** A lineup entry's sheet: shuffled there, it stays open and the line says so. */

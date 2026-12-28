@@ -409,7 +409,30 @@ class PlaylistPlaying(
     fun playsOnItsOwn(itemId: String) {
         started.update { it - itemId }
         startedInGroup.update { it - itemId }
+        onChannel.update { it - itemId }
     }
+
+    // Titles queued by tuning in to a channel and not played yet: each counts in the user's channel history, not their own marks.
+    private val onChannel = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
+
+    /** [itemIds] are about to play one after another on a channel just tuned in to (whatever an earlier one had left is dropped). */
+    fun startedOnChannel(itemIds: List<String>) {
+        itemIds.forEach(::playsOnItsOwn)
+        onChannel.value = itemIds.toSet()
+    }
+
+    /** Says [item] plays on a channel, once, if it does: the Companion puts the user's own state back when it stops. */
+    private suspend fun saidOnChannel(item: MediaItem): Boolean {
+        if (item.id !in onChannel.value) return false
+        onChannel.update { it - item.id }
+        server.keepChannelState(item.id, ownState(item))
+        return true
+    }
+
+    /** The user's own state for [item] as the server has it now. */
+    private suspend fun ownState(item: MediaItem): dev.nitrate.core.model.UserState =
+        runCatching { server.userData(item.id) }.getOrNull()
+            ?.let { dev.nitrate.core.model.UserState(played = it.played, positionMs = it.positionMs, lastPlayedMs = it.lastPlayedMs, playCount = it.playCount) } ?: item.user
 
     // Titles about to play for a watch group from one of its playlists (title id → playlist and group): the
     // playlist's order says what follows, but the play is the group's, never a sitting in the user's own record.
@@ -428,6 +451,7 @@ class PlaylistPlaying(
      * when it stops, and its stop counts in the playlist's own record.
      */
     suspend fun contextOf(item: MediaItem): PlaylistContext? {
+        if (saidOnChannel(item)) return null
         startedInGroup.value[item.id]?.let { (playlistId, groupId) ->
             val listed = runCatching { entries(playlistId, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return null
             val entries = groups().withId(groupId)?.let { schedule(playlistId, it) }?.arrange(listed) ?: listed

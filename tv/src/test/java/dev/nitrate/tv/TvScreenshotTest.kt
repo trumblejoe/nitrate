@@ -2790,6 +2790,18 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.channels.ChannelsScreen(c.server, admin = true, onPlayQueue = {}, onEdit = {})
     }
 
+    /** Admins turn the channels made by themselves off (asked first) and on at the page's foot. */
+    @Test fun channelsAutomatic() {
+        val fake = FakeServer()
+        shoot("tv-channels-automatic", server = fake, act = {
+            choose("Automatic channels: On"); settle(600)
+            check(shows("Turn off") && fake.automaticChannels == true) { "asked first" }
+            choose("Turn off"); settle(600)
+            check(fake.automaticChannels == false && shows("Automatic channels: Off")) { "off" }
+            choose("Automatic channels: Off"); settle(600)
+        }) { c -> dev.nitrate.tv.ui.channels.ChannelsScreen(c.server, admin = true, onPlayQueue = {}, onEdit = {}) }
+    }
+
     /** With a group chosen in the pill, a channel is tuned in to with them; without, on your own. A group already watching one is a press away. */
     @Test fun channelsWithAGroup() {
         val tuned = mutableListOf<String>()

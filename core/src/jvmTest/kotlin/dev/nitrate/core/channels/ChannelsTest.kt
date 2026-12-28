@@ -24,6 +24,14 @@ class ChannelsTest {
         assertNull(Channels.onNow(programs, 300))
     }
 
+    @Test fun automaticChannelsAreNamedByTheAppUntilRenamed() {
+        assertEquals("1980s", HouseChannel(name = "x", word = "decade:1980").shownName.english())
+        assertEquals("New to You", HouseChannel(name = "x", word = "new").shownName.english())
+        assertEquals("From Your Playlists", HouseChannel(name = "x", word = "yours").shownName.english())
+        assertEquals("Family", HouseChannel(name = "x", word = "family").shownName.english())
+        assertEquals("Science Fiction", HouseChannel(name = "Science Fiction").shownName.english())
+    }
+
     @Test fun lineupsAddOnceAndReorder() {
         val show = MediaItem("s1", "Show", ItemKind.SERIES)
         val movie = MediaItem("m1", "Movie", ItemKind.MOVIE)

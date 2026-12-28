@@ -313,6 +313,12 @@ class AppActions(
         playQueue((if (shuffle) rest.shuffled() else rest).map { it.id })
     }
 
+    /** Plays what tuning in to a channel gave: in the user's channel history, not their own marks. */
+    fun playChannel(ids: List<String>) {
+        container.playlists.startedOnChannel(ids)
+        playQueue(ids)
+    }
+
     /** Plays the first id, queueing the rest; queues start from the beginning and skip plugin checks. */
     fun playQueue(ids: List<String>) {
         val first = ids.firstOrNull() ?: return

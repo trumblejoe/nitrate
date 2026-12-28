@@ -1307,13 +1307,29 @@ interface MediaServer {
     /** Every channel's programs between [fromMs] and [toMs]. */
     suspend fun channelGuide(fromMs: Long, toMs: Long): List<dev.nitrate.core.channels.ChannelGuide> = unsupported()
 
-    /** Tuning in: what's on now (to play from its start) and what follows, in order, skipping what this user can't watch. */
-    suspend fun tuneChannel(channelId: String, count: Int = dev.nitrate.core.channels.Channels.TUNE_COUNT): List<dev.nitrate.core.channels.ChannelProgram> = unsupported()
+    /**
+     * Tuning in: what's on now (or at [fromMs]), to play from its start, and what follows, in order, skipping what this
+     * user can't watch. A show or franchise plays from where they've got to on channels (its beginning at first),
+     * except what they've marked watched, which can come round as a repeat.
+     */
+    suspend fun tuneChannel(channelId: String, count: Int = dev.nitrate.core.channels.Channels.TUNE_COUNT, fromMs: Long? = null): List<dev.nitrate.core.channels.ChannelProgram> = unsupported()
 
     /** Saves a channel (admins); a new one when its id is empty. [startOver]: every show from its beginning. */
     suspend fun saveChannel(channel: dev.nitrate.core.channels.HouseChannel, startOver: Boolean = false): dev.nitrate.core.channels.HouseChannel = unsupported()
 
     suspend fun deleteChannel(channelId: String): Unit = unsupported()
+
+    /** Whether the Companion makes channels from the library's collections and playlists; null where it can't. */
+    suspend fun automaticChannels(): Boolean? = null
+
+    /** Turns that on, making them at once (deleted ones too), or off, removing them (admins). */
+    suspend fun setAutomaticChannels(on: Boolean): Unit = unsupported()
+
+    /**
+     * [itemId] is about to play on a channel: it counts in the user's channel history, kept by the Companion, and
+     * their own state from before ([before]) is put back when it stops. Nothing without a Companion that does.
+     */
+    suspend fun keepChannelState(itemId: String, before: dev.nitrate.core.model.UserState) {}
 
     /**
      * The broadcast schedule of [titleId] (a playlist, collection or show) starting in [startYear], as far

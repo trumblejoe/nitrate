@@ -521,7 +521,9 @@ class JellyfinLiveTest {
             assertTrue(guide.programs.isNotEmpty())
             val tuned = client.tuneChannel(made.id, 5)
             assertTrue(tuned.isNotEmpty())
-            assertEquals(guide.programs.first { it.endMs > now }.itemId, tuned.first().itemId)
+            // The guide names the show, never an episode; tuning in gives one.
+            assertTrue(guide.programs.all { it.itemId == show.id && it.title == show.name && it.subtitle == null })
+            assertEquals(show.id, client.getItem(tuned.first().itemId).seriesId)
             // Each queued title is a real item.
             assertEquals(tuned.first().itemId, client.getItem(tuned.first().itemId).id)
             val renamed = client.saveChannel(made.copy(name = "Renamed"), startOver = true)

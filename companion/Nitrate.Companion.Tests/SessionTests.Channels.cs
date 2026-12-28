@@ -18,11 +18,15 @@ public partial class SessionTests
 
         public HashSet<(Guid Item, Guid User)> Hidden { get; } = new();
 
-        public SessionChannel Tune(Guid channel, Guid user) => new(channel, "Comedy", Programs.ToList());
+        public SessionChannel Tune(Guid channel, Guid user, IReadOnlyList<Guid> with) => new(channel, "Comedy", Programs.ToList());
 
         public bool CanWatch(Guid channel, Guid user) => channel == Comedy && !NotGranted.Contains(user);
 
         public bool CanSee(Guid itemId, Guid user) => !Hidden.Contains((itemId, user));
+
+        public HashSet<(Guid Item, Guid User)> Finished { get; } = new();
+
+        public void Watched(Guid itemId, Guid user) => Finished.Add((itemId, user));
     }
 
     /// <summary>Ep1 on since ten minutes ago, then Ep2 and Late, half an hour each.</summary>
@@ -82,6 +86,8 @@ public partial class SessionTests
         sessions.Join(Sam, id, false);
         var joe = sessions.Next(Joe, id, 0);
         Assert.Equal((Ep2, 1, WatchSessions.Waiting), (joe.Session.ItemId, joe.Session.Program, joe.Session.State));
+        // Joe has watched it on a channel; Sam hasn't finished it.
+        Assert.Equal(new[] { (Ep1, Joe) }, _channels.Finished);
         Assert.Contains(_told, a => a.Event == WatchSessions.EventNext && a.By == Joe && !a.ToGroup);
 
         // Sam, still in the last one, moves nobody's clock and isn't said to have paused this one.

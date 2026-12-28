@@ -135,23 +135,36 @@ public static class ChannelScheduler
 
     private static (ScheduledProgram Program, long RuntimeMs)? Next(Playout p, string lineup, IReadOnlyList<ChannelSource> sources, ChannelMix mix, Func<ChannelSource, IReadOnlyList<PlayItem>> items)
     {
-        var usable = sources.Where(s => items(s).Count > 0).ToList();
-        if (usable.Count == 0)
+        if (sources.Count == 0)
         {
             return null;
         }
 
-        var turn = p.Turns.GetValueOrDefault(lineup);
-        var source = mix == ChannelMix.Shuffle
-            ? usable[new Random(unchecked(p.Seed + (int)Hash(lineup) + turn)).Next(usable.Count)]
-            : usable[turn % usable.Count];
+        // Only the source whose turn it is is read (a lineup can hold hundreds); one with nothing to play passes.
+        var taken = p.Turns.GetValueOrDefault(lineup);
+        var start = mix == ChannelMix.Shuffle ? new Random(unchecked(p.Seed + (int)Hash(lineup) + taken)).Next(sources.Count) : taken % sources.Count;
+        var passed = 0;
+        while (passed < sources.Count && items(sources[(start + passed) % sources.Count]).Count == 0)
+        {
+            passed++;
+        }
+
+        if (passed == sources.Count)
+        {
+            return null;
+        }
+
+        var turn = taken + passed;
+        var source = sources[(start + passed) % sources.Count];
         var list = items(source);
         var cursorKey = lineup + "|" + source.Key;
         var before = p.Cursors.TryGetValue(cursorKey, out var c) ? c.Copy() : null;
         var cursor = c ?? new SourceCursor();
 
         var order = Order(list, source, cursor.Cycle, p.Seed, cursorKey);
-        var pos = cursor.LastId is { } last && order.FindIndex(i => i.Id == last) is var found and >= 0 ? found + 1 : cursor.Index;
+        // By its place while the last one is still there (a playlist can hold a title twice), else wherever that went.
+        var stays = cursor.Index > 0 && cursor.Index <= order.Count && order[cursor.Index - 1].Id == cursor.LastId;
+        var pos = !stays && cursor.LastId is { } last && order.FindIndex(i => i.Id == last) is var found and >= 0 ? found + 1 : cursor.Index;
         if (pos >= order.Count)
         {
             pos = 0;
@@ -172,7 +185,7 @@ public static class ChannelScheduler
             Lineup = lineup,
             Cursor = cursorKey,
             CursorBefore = before,
-            TurnBefore = turn,
+            TurnBefore = taken,
         }, item.RuntimeMs);
     }
 
@@ -193,7 +206,7 @@ public static class ChannelScheduler
     }
 
     /// <summary>A hash that's the same on every run (string.GetHashCode isn't).</summary>
-    private static uint Hash(string s)
+    internal static uint Hash(string s)
     {
         var h = 2166136261u;
         foreach (var ch in s)

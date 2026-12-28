@@ -9,7 +9,9 @@ import dev.nitrate.core.channels.HouseChannel
 import dev.nitrate.core.channels.SourceKind
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.request.delete
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -42,7 +44,13 @@ internal data class ChannelDto(
     val blocks: List<ChannelBlockDto> = emptyList(),
     val everyone: Boolean = true,
     val users: List<String> = emptyList(),
+    val automatic: Boolean = false,
+    val word: String? = null,
+    val personal: Boolean = false,
 )
+
+@Serializable
+internal data class AutomaticChannelsDto(val on: Boolean = false)
 
 @Serializable
 internal data class ChannelEditDto(
@@ -80,8 +88,8 @@ internal class JellyfinChannels(private val client: JellyfinClient) {
         call { client.get("Nitrate", "Channels", "Guide", query = mapOf("fromMs" to fromMs, "toMs" to toMs)) }
             .decode<List<GuideChannelDto>>().map { g -> ChannelGuide(g.channel.toModel(), g.programs.map { it.toModel() }) }
 
-    suspend fun tune(id: String, count: Int): List<ChannelProgram> =
-        call { client.get("Nitrate", "Channels", id, "Tune", query = mapOf("count" to count)) }.decode<List<GuideProgramDto>>().map { it.toModel() }
+    suspend fun tune(id: String, count: Int, fromMs: Long?): List<ChannelProgram> =
+        call { client.get("Nitrate", "Channels", id, "Tune", query = mapOf("count" to count, "fromMs" to fromMs)) }.decode<List<GuideProgramDto>>().map { it.toModel() }
 
     suspend fun save(channel: HouseChannel, startOver: Boolean): HouseChannel {
         val segments = if (channel.id.isEmpty()) arrayOf("Nitrate", "Channels") else arrayOf("Nitrate", "Channels", channel.id)
@@ -96,6 +104,20 @@ internal class JellyfinChannels(private val client: JellyfinClient) {
 
     suspend fun delete(id: String) {
         call { client.http.delete(client.url("Nitrate", "Channels", id)) { with(client) { auth() } } }
+    }
+
+    suspend fun automatic(): Boolean = call { client.get("Nitrate", "Channels", "Automatic") }.decode<AutomaticChannelsDto>().on
+
+    suspend fun setAutomatic(on: Boolean) {
+        call {
+            client.http.put(client.url("Nitrate", "Channels", "Automatic")) {
+                with(client) { auth() }
+                // Turning them on reads the library before it answers.
+                timeout { requestTimeoutMillis = MAKING_MS }
+                contentType(ContentType.Application.Json)
+                setBody(AutomaticChannelsDto(on))
+            }
+        }
     }
 
     private suspend fun call(block: suspend () -> HttpResponse): HttpResponse = try {
@@ -117,10 +139,14 @@ internal class JellyfinChannels(private val client: JellyfinClient) {
 
     private fun ChannelDto.toModel() = HouseChannel(
         normalizeId(id), name, number, sources.map { it.toModel() }, ChannelMix.of(mix), alignMinutes,
-        blocks.map { it.toModel() }, everyone, users.map(::normalizeId),
+        blocks.map { it.toModel() }, everyone, users.map(::normalizeId), automatic, word, personal,
     )
 
     private fun HouseChannel.toEdit() = ChannelEditDto(name.trim(), number, sources.map { it.toDto() }, mix.wire, alignMinutes, blocks.map { it.toDto() }, everyone, users)
 
     private fun GuideProgramDto.toModel() = ChannelProgram(normalizeId(itemId), ms(start), ms(end), title, subtitle, kind, block, available)
+
+    private companion object {
+        const val MAKING_MS = 180_000L
+    }
 }

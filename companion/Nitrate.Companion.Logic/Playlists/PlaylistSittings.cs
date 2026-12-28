@@ -13,10 +13,12 @@ namespace Nitrate.Companion.Playlists;
 /// <param name="Before">Their own state before it started.</param>
 /// <param name="At">When it was said.</param>
 /// <param name="Broadcast">Watched on the playlist's broadcast schedule, rather than at their own pace.</param>
-public record PlaylistSittingState(Guid UserId, Guid ItemId, Guid PlaylistId, OwnState Before, DateTimeOffset At, bool Broadcast = false);
+/// <param name="Channel">Watched on a channel, not from a playlist: it goes in their channel history (<see cref="Nitrate.Companion.Channels.ChannelHistory"/>).</param>
+public record PlaylistSittingState(Guid UserId, Guid ItemId, Guid PlaylistId, OwnState Before, DateTimeOffset At, bool Broadcast = false, bool Channel = false);
 
 /// <summary>
-/// Keeps a playlist sitting out of the person's own watch state and in the playlist's own record.
+/// Keeps a playlist sitting out of the person's own watch state and in the playlist's own record (and,
+/// likewise, what's watched on a channel out of it and in their channel history).
 /// The app says, as a playback starts, that it's a sitting of a playlist (with the person's own state
 /// from before); when Jellyfin says it stopped (whichever app, and even if the app was closed
 /// meanwhile and the server ended the session), the playlist's record moves on (watched, or where it
@@ -34,11 +36,13 @@ public class PlaylistSittings : IHostedService
     private readonly IUserDataManager _userData;
     private readonly PlaylistRecordBook _book;
     private readonly TimeProvider _time;
+    private readonly Nitrate.Companion.Channels.ChannelHistory? _channels;
     private readonly ConcurrentDictionary<(Guid User, Guid Item), PlaylistSittingState> _sittings = new();
 
     /// <summary>Initializes a new instance of the <see cref="PlaylistSittings"/> class.</summary>
-    public PlaylistSittings(ISessionManager sessions, ILibraryManager library, IUserManager users, IUserDataManager userData, PlaylistRecordBook book, TimeProvider time)
+    public PlaylistSittings(ISessionManager sessions, ILibraryManager library, IUserManager users, IUserDataManager userData, PlaylistRecordBook book, TimeProvider time, Nitrate.Companion.Channels.ChannelHistory? channels = null)
     {
+        _channels = channels;
         _sessions = sessions;
         _library = library;
         _users = users;
@@ -71,7 +75,17 @@ public class PlaylistSittings : IHostedService
         _sittings.AddOrUpdate(
             (user, itemId),
             _ => new PlaylistSittingState(user, itemId, playlistId, before, _time.GetUtcNow(), broadcast),
-            (_, old) => old with { PlaylistId = playlistId, Broadcast = broadcast, At = _time.GetUtcNow() });
+            (_, old) => old with { PlaylistId = playlistId, Broadcast = broadcast, Channel = false, At = _time.GetUtcNow() });
+    }
+
+    /// <summary>[user]'s playback of [itemId] is on a channel, their own state before it being [before] (kept from the first time it's said).</summary>
+    public void OnChannel(Guid user, Guid itemId, OwnState before)
+    {
+        Prune();
+        _sittings.AddOrUpdate(
+            (user, itemId),
+            _ => new PlaylistSittingState(user, itemId, Guid.Empty, before, _time.GetUtcNow(), Channel: true),
+            (_, old) => old with { PlaylistId = Guid.Empty, Broadcast = false, Channel = true, At = _time.GetUtcNow() });
     }
 
     /// <summary>[user]'s playback of [itemId] is theirs after all: nothing is put back or recorded.</summary>
@@ -79,7 +93,7 @@ public class PlaylistSittings : IHostedService
 
     /// <summary>The playlist [user]'s playback of [itemId] is a sitting of, if it is.</summary>
     public Guid? For(Guid user, Guid itemId) =>
-        _sittings.TryGetValue((user, itemId), out var s) && _time.GetUtcNow() - s.At < Keep ? s.PlaylistId : null;
+        _sittings.TryGetValue((user, itemId), out var s) && !s.Channel && _time.GetUtcNow() - s.At < Keep ? s.PlaylistId : null;
 
     /// <summary>Everything kept, for the next logic.</summary>
     public IReadOnlyList<PlaylistSittingState> ExportState() => _sittings.Values.ToList();
@@ -107,7 +121,15 @@ public class PlaylistSittings : IHostedService
         var item = _library.GetItemById(itemId);
         var runtime = item?.RunTimeTicks is { } t ? t / TimeSpan.TicksPerMillisecond : (long?)null;
         // The record first: an app waiting for the own state to come back then reads it moved on.
-        _book.Stopped(user, sitting.PlaylistId, itemId, positionMs, runtime, ended, _time.GetUtcNow().ToUnixTimeMilliseconds(), sitting.Broadcast);
+        if (!sitting.Channel)
+        {
+            _book.Stopped(user, sitting.PlaylistId, itemId, positionMs, runtime, ended, _time.GetUtcNow().ToUnixTimeMilliseconds(), sitting.Broadcast);
+        }
+        else if (ended || (runtime is > 0 && positionMs >= runtime.Value * PlaylistRules.WatchedShare))
+        {
+            _channels?.Add(user, itemId);
+        }
+
         if (_users.GetUserById(user) is { } person && item is not null && _userData.GetUserData(person, item) is { } data)
         {
             GroupPlays.Apply(data, sitting.Before);

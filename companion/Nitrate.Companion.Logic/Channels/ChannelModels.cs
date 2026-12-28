@@ -147,6 +147,18 @@ public class StoredChannel
     /// <summary>Gets or sets who else can (when not everyone).</summary>
     public List<Guid> Users { get; set; } = new();
 
+    /// <summary>Gets or sets what an automatic channel is kept under (<see cref="AutoPlan.Key"/>; null: made by hand).</summary>
+    public string? Automatic { get; set; }
+
+    /// <summary>Gets or sets what the apps word its name from (null: the name as it is).</summary>
+    public string? Word { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether an admin gave an automatic channel another name.</summary>
+    public bool Renamed { get; set; }
+
+    /// <summary>Gets or sets the only person who sees it, admins included (null: not a personal channel).</summary>
+    public Guid? Person { get; set; }
+
     /// <summary>Gets or sets who made it.</summary>
     public Guid CreatedBy { get; set; }
 
@@ -160,8 +172,22 @@ public class StoredChannel
 /// <summary>Something a source plays: a title and how long it runs.</summary>
 public record PlayItem(Guid Id, long RuntimeMs);
 
-/// <summary>How a title is shown in the guide.</summary>
-public record ProgramLabel(string Title, string? Subtitle, string Kind);
+/// <summary>What the guide recommends a title as: the show or the film, never which episode.</summary>
+/// <param name="Id">The show or film.</param>
+/// <param name="Title">Its name.</param>
+/// <param name="Subtitle">A film's year.</param>
+/// <param name="Kind">A code: "Series", "Movie", "Franchise", or Jellyfin's own for anything else.</param>
+public record ProgramLabel(Guid Id, string Title, string? Subtitle, string Kind);
+
+/// <summary>What a scheduled title is part of, in watching order: a show's episodes or a franchise's films.</summary>
+public record ChannelRun(Guid Id, string Name, string Kind, IReadOnlyList<Guid> Order)
+{
+    /// <summary>A show.</summary>
+    public const string Series = "Series";
+
+    /// <summary>A franchise.</summary>
+    public const string Franchise = "Franchise";
+}
 
 /// <summary>The library, as channels need it.</summary>
 public interface IChannelLibrary
@@ -172,6 +198,12 @@ public interface IChannelLibrary
     /// <summary>Whether <paramref name="userId"/> may watch the title (it exists and their access and parental controls allow it).</summary>
     bool CanSee(Guid itemId, Guid userId);
 
-    /// <summary>The title's name for the guide (null: gone).</summary>
+    /// <summary>What the guide calls the title (null: gone).</summary>
     ProgramLabel? Describe(Guid itemId);
+
+    /// <summary>The show or franchise the title is part of (null: neither).</summary>
+    ChannelRun? RunOf(Guid itemId) => null;
+
+    /// <summary>Whether <paramref name="userId"/> has marked the title watched.</summary>
+    bool Watched(Guid itemId, Guid userId) => false;
 }

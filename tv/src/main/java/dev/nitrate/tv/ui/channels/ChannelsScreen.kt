@@ -60,7 +60,9 @@ private fun time(ms: Long) = DateFormat.getTimeInstance(DateFormat.SHORT).format
  * what's on) tunes in: what's on plays from its beginning, then the rest of the lineup in order.
  * A later program can be watched from there on. With a watch group chosen in the page's pill
  * (Individual / Will), tuning in joins the channel live with them: where it has got to, in a
- * Live Group Session that goes from program to program. Admins hold OK on a channel to edit it.
+ * Live Group Session that goes from program to program. Programs are shows, films and franchises to
+ * find something in, never named episodes: tuning in gives each person theirs. Admins hold OK on a
+ * channel to edit it, and turn the channels made by themselves on or off at the page's foot.
  */
 @Composable
 fun ChannelsScreen(
@@ -80,6 +82,7 @@ fun ChannelsScreen(
     val scope = rememberCoroutineScope()
     var chosen by remember { mutableStateOf<Pair<ChannelGuide, ChannelProgram>?>(null) }
     var pickingEdit by remember { mutableStateOf(false) }
+    var askingAutomatic by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     val guides = state.guides
     val windowMs = ChannelsViewModel.WINDOW_MS
@@ -112,7 +115,7 @@ fun ChannelsScreen(
                 OutlinedButton(onClick = { vm.shift(slots / 2) }) { Text(stringResource(R.string.channels_screen_later)) }
                 if (admin) OutlinedButton(onClick = { onEdit(null) }) { Text(stringResource(R.string.channels_screen_new)) }
                 // The visible way to what holding OK on a channel does.
-                if (admin && !guides.isNullOrEmpty()) OutlinedButton(onClick = { pickingEdit = true }) { Text(stringResource(R.string.channels_screen_edit_a_channel)) }
+                if (admin && guides.orEmpty().any { !it.channel.personal }) OutlinedButton(onClick = { pickingEdit = true }) { Text(stringResource(R.string.channels_screen_edit_a_channel)) }
                 Text("${time(state.windowStartMs)} – ${time(state.windowStartMs + windowMs)}", style = MaterialTheme.typography.titleMedium)
             }
         }
@@ -150,11 +153,35 @@ fun ChannelsScreen(
                         nowMs = state.nowMs,
                         focus = if (g == guides.first()) first else null,
                         onChannel = { tuneIn(g) },
-                        onEdit = if (admin) ({ onEdit(g.channel.id) }) else null,
+                        onEdit = if (admin && !g.channel.personal) ({ onEdit(g.channel.id) }) else null,
                         onProgram = { p -> if (p.isOn(state.nowMs)) tuneIn(g) else chosen = g to p },
                     )
                 }
             }
+        }
+        // At the foot: for admins, and seldom.
+        val automatic = state.automatic
+        if (admin && automatic != null && guides != null) item {
+            OutlinedButton(onClick = { if (!state.changing) askingAutomatic = true }, modifier = Modifier.padding(horizontal = PagePadding, vertical = 12.dp)) {
+                Text(stringResource(when {
+                    state.changing -> R.string.channels_screen_automatic_changing
+                    automatic -> R.string.channels_screen_automatic_on
+                    else -> R.string.channels_screen_automatic_off
+                }))
+            }
+        }
+    }
+    if (askingAutomatic) {
+        val focus = remember { FocusRequester() }
+        val on = state.automatic == true
+        TvDialog({ askingAutomatic = false }, width = 680) {
+            Text(stringResource(R.string.channels_screen_automatic_title), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(if (on) R.string.channels_screen_automatic_off_note else R.string.channels_screen_automatic_on_note))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = { askingAutomatic = false }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.channels_screen_close)) }
+                Button(onClick = { askingAutomatic = false; vm.setAutomatic(!on) }) { Text(stringResource(if (on) R.string.channels_screen_automatic_turn_off else R.string.channels_screen_automatic_turn_on)) }
+            }
+            TakeFocus(focus)
         }
     }
     LaunchedEffect(guides?.isNotEmpty()) { if (guides?.isNotEmpty() == true) runCatching { first.requestFocus() } }
@@ -165,18 +192,18 @@ fun ChannelsScreen(
         TvDialog({ chosen = null }, width = 680) {
             Text(p.shownTitle.text(), style = MaterialTheme.typography.headlineSmall)
             p.subtitle?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-            Text("${g.channel.name} · ${time(p.startMs)} – ${time(p.endMs)}" + (p.block?.let { " · $it" } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${g.channel.shownName.text()} · ${time(p.startMs)} – ${time(p.endMs)}" + (p.block?.let { " · $it" } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!p.available) Text(stringResource(R.string.channels_screen_not_available), color = MaterialTheme.colorScheme.error)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (p.available && with == null) Button(onClick = {
                     chosen = null
                     // From this program on, in the channel's order.
-                    onPlayQueue(g.programs.filter { it.startMs >= p.startMs && it.available }.map { it.itemId })
+                    scope.launch { vm.tune(g.channel, p.startMs)?.let(onPlayQueue) }
                 }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.channels_screen_watch_from_here)) }
                 OutlinedButton(onClick = { chosen = null; tuneIn(g) }, modifier = if (p.available && with == null) Modifier else Modifier.focusRequester(focus)) {
                     Text(now?.let { stringResource(R.string.channels_screen_tune_in_now, it.shownTitle.text()) } ?: stringResource(R.string.channels_screen_tune_in))
                 }
-                if (admin) OutlinedButton(onClick = { chosen = null; onEdit(g.channel.id) }) { Text(stringResource(R.string.channels_screen_edit_this)) }
+                if (admin && !g.channel.personal) OutlinedButton(onClick = { chosen = null; onEdit(g.channel.id) }) { Text(stringResource(R.string.channels_screen_edit_this)) }
                 OutlinedButton(onClick = { chosen = null }) { Text(stringResource(R.string.channels_screen_close)) }
             }
             TakeFocus(focus)
@@ -186,11 +213,11 @@ fun ChannelsScreen(
         val focus = remember { FocusRequester() }
         TvDialog({ pickingEdit = false }) {
             Text(stringResource(R.string.channels_screen_edit_which), style = MaterialTheme.typography.headlineSmall)
-            guides.orEmpty().forEachIndexed { i, g ->
+            guides.orEmpty().filterNot { it.channel.personal }.forEachIndexed { i, g ->
                 androidx.tv.material3.ListItem(
                     selected = false,
                     onClick = { pickingEdit = false; onEdit(g.channel.id) },
-                    headlineContent = { Text(g.channel.name) },
+                    headlineContent = { Text(g.channel.shownName.text()) },
                     modifier = if (i == 0) Modifier.focusRequester(focus) else Modifier,
                 )
             }
@@ -220,7 +247,7 @@ private fun ChannelRow(
         ) {
             Column(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.Center) {
                 Text(guide.channel.number.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(guide.channel.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(guide.channel.shownName.text(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         BoxWithConstraints(Modifier.padding(start = 8.dp).fillMaxSize()) {

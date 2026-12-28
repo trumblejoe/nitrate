@@ -79,6 +79,8 @@ public class CompanionController : ControllerBase
         }
 
         features.Add("channels");
+        // Channels made from collections and playlists (GET/PUT /Nitrate/Channels/Automatic), and a channel history of each person's own (POST /Nitrate/Channels/Sitting).
+        features.Add("autochannels");
         features.Add("partners");
         // Groups keep their own watched record; "Watching in the same room" (POST /Nitrate/Partners/Groups/{id}/Watched).
         features.Add("grouprecord");

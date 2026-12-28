@@ -61,8 +61,10 @@ data class ChannelBlock(
 
 /**
  * One of the household's channels (Nitrate Companion): an on-demand TV schedule made from the
- * library. [users] (who it's granted to, besides admins) is only filled in for admins. An empty
- * [id] is a channel not saved yet.
+ * library. [sources], [blocks] and [users] (who it's granted to, besides admins) are only filled in
+ * for admins, and not in the guide. An empty [id] is a channel not saved yet. [automatic]: the Companion
+ * makes and keeps it, from collections and playlists; [word] is what its name is worded from, until an
+ * admin renames it. [personal]: only this user sees it, and it isn't edited.
  */
 data class HouseChannel(
     val id: String = "",
@@ -74,9 +76,25 @@ data class HouseChannel(
     val blocks: List<ChannelBlock> = emptyList(),
     val everyone: Boolean = true,
     val users: List<String> = emptyList(),
-)
+    val automatic: Boolean = false,
+    val word: String? = null,
+    val personal: Boolean = false,
+) {
+    /** Its name for the screen. */
+    val shownName: Words
+        get() = when {
+            word == "family" -> words("channel_auto_family")
+            word == "yours" -> words("channel_auto_yours")
+            word == "new" -> words("channel_auto_new")
+            word?.startsWith("decade:") == true -> words("channel_auto_decade", word.substringAfter(':'))
+            else -> Words.plain(name)
+        }
+}
 
-/** A program on a channel. [available]: this viewer may watch it (else it's skipped when tuning in). */
+/**
+ * A program on a channel. In the guide it's what's recommended: a show, a film or a franchise, never which
+ * episode. Tuning in chooses that for whoever watches, and [itemId] is then what plays. [available]: this viewer may watch it (else it's skipped when tuning in).
+ */
 data class ChannelProgram(
     val itemId: String,
     val startMs: Long,
@@ -106,6 +124,9 @@ object ChannelsPlugin : NitratePlugin {
 
     /** The Companion feature it needs. */
     const val FEATURE = "channels"
+
+    /** The Companion makes channels by itself, and keeps what each person watches on channels apart from their own marks. */
+    const val AUTOMATIC = "autochannels"
 }
 
 /** Guide and editor helpers for channels. */
@@ -145,7 +166,7 @@ object Channels {
             endMs = p.endMs,
             episodeTitle = p.subtitle,
             isMovie = p.kind == "Movie",
-            isSeries = p.kind == "Episode",
+            isSeries = p.kind == "Series",
         )
     }
 

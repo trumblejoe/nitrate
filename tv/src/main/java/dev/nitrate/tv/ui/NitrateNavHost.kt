@@ -692,7 +692,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 dev.nitrate.tv.ui.channels.ChannelsScreen(
                     container.server,
                     admin = account?.isAdmin == true,
-                    onPlayQueue = { ids -> nav.playQueue(ids) },
+                    onPlayQueue = { ids -> container.playlists.startedOnChannel(ids); nav.playQueue(ids) },
                     onEdit = { id -> nav.navigate(ChannelEditorRoute(id.orEmpty())) },
                     groups = container.partners.collectAsState().value?.whole.orEmpty(),
                     onTuneTogether = container.groupSessions::tuneIn,

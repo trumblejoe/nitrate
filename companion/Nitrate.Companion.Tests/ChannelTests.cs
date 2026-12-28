@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Nitrate.Companion.Tests;
 
-public class ChannelTests
+public partial class ChannelTests
 {
     private static readonly Guid Admin = Guid.NewGuid();
     private static readonly Guid Kid = Guid.NewGuid();
@@ -53,7 +53,24 @@ public class ChannelTests
 
         public bool CanSee(Guid itemId, Guid userId) => userId != Kid || !HiddenFromKid.Contains(itemId);
 
-        public ProgramLabel? Describe(Guid itemId) => Names.TryGetValue(itemId, out var n) ? new ProgramLabel(n, null, "Episode") : null;
+        public Dictionary<Guid, ChannelRun> Runs { get; } = new();
+
+        public HashSet<(Guid Item, Guid User)> Marked { get; } = new();
+
+        /// <summary>From here on it's one show or franchise, in order: The Wire's episodes are The Wire.</summary>
+        public void Run(Guid id, string name, string kind, IReadOnlyList<Guid> order)
+        {
+            foreach (var item in order)
+            {
+                Runs[item] = new ChannelRun(id, name, kind, order);
+            }
+        }
+
+        public ChannelRun? RunOf(Guid itemId) => Runs.GetValueOrDefault(itemId);
+
+        public bool Watched(Guid itemId, Guid userId) => Marked.Contains((itemId, userId));
+
+        public ProgramLabel? Describe(Guid itemId) => Runs.TryGetValue(itemId, out var run) ? run.Kind == ChannelRun.Series ? new ProgramLabel(run.Id, run.Name, null, run.Kind) : new ProgramLabel(itemId, Names[itemId], null, "Movie") : Names.TryGetValue(itemId, out var n) ? new ProgramLabel(itemId, n, null, "Episode") : null;
     }
 
     private ChannelHub Hub() => new(_storage, _library, _time, TimeZoneInfo.Utc);

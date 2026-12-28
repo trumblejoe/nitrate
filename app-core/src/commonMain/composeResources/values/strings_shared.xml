@@ -4743,6 +4743,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="epub_no_package">This EPUB has no package file.</string>
     <string name="epub_no_chapters">This EPUB has no chapters.</string>
     <!-- Channels: a guide entry whose title has left the library. -->
+    <string name="channel_auto_family">Family</string>
+    <string name="channel_auto_yours">From Your Playlists</string>
+    <string name="channel_auto_new">New to You</string>
+    <string name="channel_auto_decade">%1$ss</string>
+    <string name="channels_automatic_failed">Could not change the automatic channels.</string>
     <string name="channels_gone_from_library">No longer in the library</string>
     <!-- Credits check: the file could not be read. -->
     <string name="creport_unreadable">The file could not be read: %1$s.</string>
@@ -4759,6 +4764,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_channel_no_such_channel">No such channel.</string>
     <string name="srv_channel_only_administrators_change_channels">Only administrators can change channels.</string>
     <string name="srv_channel_programs_start_5_10_15">Programmes can start on 5, 10, 15, 30 or 60-minute marks.</string>
+    <string name="srv_partner_channel_personal">This channel is yours alone. Choose Individual to tune in.</string>
     <string name="srv_channel_slot_needs_days">The time slot "%1$s" needs days and a time of day.</string>
     <string name="srv_chat_message_empty">The message is empty.</string>
     <string name="srv_chat_not_watch_group_title">You are not in a watch group for this title.</string>

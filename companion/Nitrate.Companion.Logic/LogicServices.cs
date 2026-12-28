@@ -78,8 +78,17 @@ public static class LogicServices
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "lines.db")));
         serviceCollection.AddSingleton(sp => new ChannelHub(
             new FileChannelStorage(Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "channels")),
-            new JellyfinChannelLibrary(sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>()),
-            sp.GetRequiredService<TimeProvider>()));
+            new JellyfinChannelLibrary(sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>(), sp.GetRequiredService<IUserDataManager>(), sp.GetRequiredService<ChannelFranchises>()),
+            sp.GetRequiredService<TimeProvider>(),
+            null,
+            sp.GetRequiredService<ChannelHistory>(),
+            sp.GetRequiredService<AutoChannelStore>()));
+        // What each person watched on channels, apart from their own marks; and the channels made from collections and playlists.
+        serviceCollection.AddSingleton(sp => new ChannelHistory(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(), sp.GetRequiredService<TimeProvider>()));
+        serviceCollection.AddSingleton(sp => new AutoChannelStore(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
+        serviceCollection.AddSingleton<ChannelFranchises>();
+        serviceCollection.AddSingleton<ChannelKeeper>();
+        serviceCollection.AddHostedService(sp => sp.GetRequiredService<ChannelKeeper>());
         serviceCollection.AddSingleton<IWatchState>(sp => new JellyfinWatchState(
             sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>(), sp.GetRequiredService<IUserDataManager>()));
         // Playlists' and shows' broadcast dates, worked out as asked for; who follows one is in their record or their group's schedule.
@@ -100,7 +109,7 @@ public static class LogicServices
         // Live Group Sessions: a group watching one part at the same moment, each on their own player.
         serviceCollection.AddSingleton(sp => new WatchSessions(
             sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<TimeProvider>(),
-            new SessionChannels(sp.GetRequiredService<ChannelHub>(), id => sp.GetRequiredService<IUserManager>().GetUserById(id)?.HasPermission(PermissionKind.IsAdministrator) == true)));
+            new SessionChannels(sp.GetRequiredService<ChannelHub>(), id => sp.GetRequiredService<IUserManager>().GetUserById(id)?.HasPermission(PermissionKind.IsAdministrator) == true, sp.GetRequiredService<TimeProvider>())));
         // Asks to watch together: a member asks the group to start a session, someone else hosts it.
         serviceCollection.AddSingleton(sp => new WatchAsks(sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<TimeProvider>()));
         // Movie nights (the apps' Tonight): who's here, three picks, votes and guests, held for one evening.

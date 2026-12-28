@@ -97,6 +97,13 @@ import dev.nitrate.mobile.ui.res.channels_section_lineup
 import dev.nitrate.mobile.ui.res.channels_section_slots
 import dev.nitrate.mobile.ui.res.channels_section_start
 import dev.nitrate.mobile.ui.res.channels_section_turns
+import dev.nitrate.mobile.ui.res.channels_automatic
+import dev.nitrate.mobile.ui.res.channels_automatic_changing
+import dev.nitrate.mobile.ui.res.channels_automatic_note
+import dev.nitrate.mobile.ui.res.channels_automatic_off_text
+import dev.nitrate.mobile.ui.res.channels_automatic_off_title
+import dev.nitrate.mobile.ui.res.channels_automatic_turn_off
+import dev.nitrate.mobile.ui.res.channels_keep_them
 import dev.nitrate.mobile.ui.res.channels_section_who
 import dev.nitrate.mobile.ui.res.channels_shuffle
 import dev.nitrate.mobile.ui.res.channels_slot_ends
@@ -120,7 +127,8 @@ private val ALIGN_CHOICES = listOf(0 to Res.string.channels_align_back_to_back, 
  * The household's channels on the phone: each channel with what's on and what's next. Tune in
  * plays what's on from its beginning, then the channel in order; a later program can be watched
  * from there on. With a watch group chosen in the page's pill (Individual / Will), Tune in joins
- * the channel live with them, where it has got to, in a Live Group Session. Admins can make and change channels.
+ * the channel live with them, where it has got to, in a Live Group Session. Programs are shows, films and
+ * franchises, never named episodes: tuning in gives each person theirs. Admins can make and change channels.
  */
 @Composable
 fun ChannelsScreen(actions: AppActions) {
@@ -130,6 +138,7 @@ fun ChannelsScreen(actions: AppActions) {
     val admin = account?.isAdmin == true
     val scope = rememberCoroutineScope()
     var chosen by remember { mutableStateOf<Pair<ChannelGuide, ChannelProgram>?>(null) }
+    var turningOff by remember { mutableStateOf(false) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
         vm.shown()
         onPauseOrDispose {}
@@ -141,7 +150,7 @@ fun ChannelsScreen(actions: AppActions) {
     fun tuneIn(g: ChannelGuide) {
         when {
             with != null -> scope.launch { vm.say(actions.container.groupSessions.tuneIn(with.id, g.channel.id)) }
-            else -> scope.launch { vm.tune(g.channel)?.let(actions::playQueue) }
+            else -> scope.launch { vm.tune(g.channel)?.let(actions::playChannel) }
         }
     }
     val guides = state.guides
@@ -172,8 +181,26 @@ fun ChannelsScreen(actions: AppActions) {
                 ChannelCard(g, state.nowMs, admin, onTune = { tuneIn(g) }, onEdit = { actions.nav.navigate(ChannelEditorRoute(g.channel.id)) }, onProgram = { chosen = g to it })
             }
         }
+        // At the foot: for admins, and seldom.
+        val automatic = state.automatic
+        if (admin && automatic != null && guides != null) item {
+            Column(Modifier.padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SettingLines { SwitchLine(stringResource(Res.string.channels_automatic), automatic) { on -> if (!state.changing) { if (on) vm.setAutomatic(true) else turningOff = true } } }
+                Text(
+                    stringResource(if (state.changing) Res.string.channels_automatic_changing else Res.string.channels_automatic_note),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         item { Spacer(Modifier.padding(bottom = NavBarClearance)) }
     }
+    if (turningOff) NitrateDialog(
+        onDismissRequest = { turningOff = false },
+        title = { Text(stringResource(Res.string.channels_automatic_off_title)) },
+        text = { Text(stringResource(Res.string.channels_automatic_off_text)) },
+        confirmButton = { TextButton(onClick = { turningOff = false; vm.setAutomatic(false) }) { Text(stringResource(Res.string.channels_automatic_turn_off)) } },
+        dismissButton = { TextButton(onClick = { turningOff = false }) { Text(stringResource(Res.string.channels_keep_them)) } },
+    )
     chosen?.let { (g, p) ->
         NitrateDialog(
             onDismissRequest = { chosen = null },
@@ -181,14 +208,14 @@ fun ChannelsScreen(actions: AppActions) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     p.subtitle?.let { Text(it) }
-                    Text("${g.channel.name} · ${clock(p.startMs)} – ${clock(p.endMs)}" + (p.block?.let { " · $it" } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${g.channel.shownName.text()} · ${clock(p.startMs)} – ${clock(p.endMs)}" + (p.block?.let { " · $it" } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (!p.available) Text(stringResource(Res.string.channels_not_available), color = MaterialTheme.colorScheme.error)
                 }
             },
             confirmButton = {
                 if (p.available && with == null) TextButton(onClick = {
                     chosen = null
-                    actions.playQueue(g.programs.filter { it.startMs >= p.startMs && it.available }.map { it.itemId })
+                    scope.launch { vm.tune(g.channel, p.startMs)?.let(actions::playChannel) }
                 }) { Text(stringResource(Res.string.channels_watch_from_here)) }
             },
             dismissButton = { TextButton(onClick = { chosen = null; tuneIn(g) }) { Text(stringResource(Res.string.channels_tune_in)) } },
@@ -207,8 +234,8 @@ private fun ChannelCard(g: ChannelGuide, nowMs: Long, admin: Boolean, onTune: ()
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${g.channel.number}", style = MaterialTheme.typography.labelLarge, color = accentColor(), modifier = Modifier.width(36.dp))
-                Text(g.channel.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (admin) TextButton(onClick = onEdit) { Text(stringResource(Res.string.channels_edit)) }
+                Text(g.channel.shownName.text(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (admin && !g.channel.personal) TextButton(onClick = onEdit) { Text(stringResource(Res.string.channels_edit)) }
             }
             if (now == null) Text(stringResource(Res.string.channels_off_air), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else {

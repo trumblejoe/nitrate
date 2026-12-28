@@ -402,6 +402,10 @@ internal data class OwnStateDto(val played: Boolean, val positionMs: Long, val p
 @Serializable
 internal data class PlaylistSittingDto(val itemId: String, val playlistId: String?, val before: OwnStateDto?, val broadcast: Boolean = false)
 
+/** A playback on a channel (POST /Nitrate/Channels/Sitting). */
+@Serializable
+internal data class ChannelSittingDto(val itemId: String, val before: OwnStateDto)
+
 /** What the Watch Order Playlists plugin says about a playlist it keeps (GET /WatchOrder/Guides). */
 @Serializable
 internal data class PlaylistGuideDto(val playlistId: String, val recommended: Boolean = false, val breaks: List<PlaylistBreakDto> = emptyList(), val missing: Int = 0) {

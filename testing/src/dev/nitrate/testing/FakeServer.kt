@@ -631,17 +631,22 @@ class FakeServer : MediaServer {
     override suspend fun channelGuide(fromMs: Long, toMs: Long) = houseChannels.mapIndexed { c, ch ->
         val now = System.currentTimeMillis()
         val base = now - now % (30 * 60_000L) - c * 15 * 60_000L
-        val titles = if (c == 0) listOf("The Long Night" to "S1 E3 · Embers", "Northern Lights" to "2019", "The Long Night" to "S1 E4 · Thaw", "Northern Lights" to "2019", "The Long Night" to "S1 E5 · Ice")
+        val titles = if (c == 0) listOf("The Long Night" to null, "Northern Lights" to "2019", "The Long Night" to null, "Northern Lights" to "2019", "The Long Night" to null)
         else listOf("Northern Lights" to "2019", "Harbour" to "2021", "Glass Coast" to "2018")
         val lengths = if (c == 0) listOf(30, 60, 30, 60, 30) else listOf(105, 95, 120)
         var t = base
         dev.nitrate.core.channels.ChannelGuide(ch, titles.mapIndexed { i, (title, sub) ->
             val start = t
             t += lengths[i] * 60_000L
-            dev.nitrate.core.channels.ChannelProgram("ep-$i", start, t, title, sub, if (sub.startsWith("S")) "Episode" else "Movie", null, i != 3)
+            dev.nitrate.core.channels.ChannelProgram("ep-$i", start, t, title, sub, if (sub == null) "Series" else "Movie", null, i != 3)
         })
     }
-    override suspend fun tuneChannel(channelId: String, count: Int) = channelGuide(0, 0).first { it.channel.id == channelId }.programs
+    override suspend fun tuneChannel(channelId: String, count: Int, fromMs: Long?) = channelGuide(0, 0).first { it.channel.id == channelId }.programs.filter { fromMs == null || it.endMs > fromMs }
+    var automaticChannels: Boolean? = true
+    override suspend fun automaticChannels() = automaticChannels
+    override suspend fun setAutomaticChannels(on: Boolean) { automaticChannels = on }
+    val onChannels = mutableListOf<Pair<String, dev.nitrate.core.model.UserState>>()
+    override suspend fun keepChannelState(itemId: String, before: dev.nitrate.core.model.UserState) { onChannels += itemId to before }
     override suspend fun saveChannel(channel: dev.nitrate.core.channels.HouseChannel, startOver: Boolean) = channel
     var partnerInfo = dev.nitrate.core.partners.PartnersInfo(
         groups = listOf(

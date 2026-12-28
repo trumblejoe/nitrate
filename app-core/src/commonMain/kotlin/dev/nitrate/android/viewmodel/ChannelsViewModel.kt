@@ -30,6 +30,10 @@ data class ChannelsState(
     val withGroups: Boolean = false,
     /** Channels the user's groups are watching live now, without them. */
     val live: List<GroupWatchSession> = emptyList(),
+    /** Whether the Companion makes channels by itself (null: not known, or it can't). */
+    val automatic: Boolean? = null,
+    /** They're being made or removed. */
+    val changing: Boolean = false,
 )
 
 /**
@@ -55,6 +59,24 @@ class ChannelsViewModel(private val server: MediaServer, private val now: () -> 
     fun shown() {
         refresh()
         lookForGroups()
+        viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Channels")) {
+            val on = runCatching { server.automaticChannels() }.getOrNull()
+            _state.update { it.copy(automatic = on) }
+        }
+    }
+
+    /** Has the Companion make channels from collections and playlists, or removes those it made (admins). */
+    fun setAutomatic(on: Boolean) {
+        if (_state.value.changing) return
+        _state.update { it.copy(changing = true, message = null) }
+        viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Channels")) {
+            runCatching { server.setAutomaticChannels(on) }
+                .onSuccess { _state.update { it.copy(automatic = on, changing = false) }; refresh() }
+                .onFailure { e ->
+                    val said = e.said() ?: words("channels_automatic_failed").string()
+                    _state.update { it.copy(changing = false, message = said) }
+                }
+        }
     }
 
     fun refresh() {
@@ -86,14 +108,14 @@ class ChannelsViewModel(private val server: MediaServer, private val now: () -> 
     }
 
     /**
-     * Tunes in: the ids to play as a queue (each from its start), or null with a message when
-     * nothing on the channel can be watched now.
+     * Tunes in, now or to the program at [fromMs]: the ids to play as a queue (each from its start), or null
+     * with a message when nothing on the channel can be watched then.
      */
-    suspend fun tune(channel: HouseChannel): List<String>? = runCatching { server.tuneChannel(channel.id) }
+    suspend fun tune(channel: HouseChannel, fromMs: Long? = null): List<String>? = runCatching { server.tuneChannel(channel.id, fromMs = fromMs) }
         .fold(
             onSuccess = { programs ->
                 programs.map { it.itemId }.ifEmpty {
-                    val said = words("channel_nothing_to_watch", channel.name).string()
+                    val said = words("channel_nothing_to_watch", channel.shownName).string()
                     _state.update { it.copy(message = said) }
                     null
                 }

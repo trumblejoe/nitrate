@@ -282,6 +282,13 @@
     <string name="channels_watch_from_here">Watch from here now</string>
     <string name="channels_tune_in">Tune in</string>
     <string name="channels_edit">Edit</string>
+    <string name="channels_automatic">Automatic channels</string>
+    <string name="channels_automatic_note">Made from this server's collections and playlists, and kept up to date.</string>
+    <string name="channels_automatic_changing">Updating channels…</string>
+    <string name="channels_automatic_off_title">Turn off automatic channels?</string>
+    <string name="channels_automatic_off_text">They are removed for everyone. Channels made by hand stay.</string>
+    <string name="channels_automatic_turn_off">Turn off</string>
+    <string name="channels_keep_them">Keep them</string>
     <string name="channels_off_air">Off air</string>
     <string name="channels_now">Now · %1$s</string>
     <string name="channels_next">Next · %1$s · %2$s</string>

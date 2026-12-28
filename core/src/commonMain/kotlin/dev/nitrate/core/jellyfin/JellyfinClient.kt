@@ -2381,7 +2381,9 @@ class JellyfinClient(
 
     override suspend fun houseChannels() = channelsApi.list()
     override suspend fun channelGuide(fromMs: Long, toMs: Long) = channelsApi.guide(fromMs, toMs)
-    override suspend fun tuneChannel(channelId: String, count: Int) = channelsApi.tune(channelId, count)
+    override suspend fun tuneChannel(channelId: String, count: Int, fromMs: Long?) = channelsApi.tune(channelId, count, fromMs)
+    override suspend fun automaticChannels(): Boolean? = if (companionHas(dev.nitrate.core.channels.ChannelsPlugin.AUTOMATIC)) channelsApi.automatic() else null
+    override suspend fun setAutomaticChannels(on: Boolean) = channelsApi.setAutomatic(on)
     override suspend fun saveChannel(channel: dev.nitrate.core.channels.HouseChannel, startOver: Boolean) = channelsApi.save(channel, startOver)
     override suspend fun deleteChannel(channelId: String) = channelsApi.delete(channelId)
     override suspend fun companion() = companionApi.info()
@@ -3311,6 +3313,17 @@ class JellyfinClient(
             ownKept.update { it - itemId }
         } else {
             ownKept.update { it + (itemId to before) }
+        }
+    }
+
+    override suspend fun keepChannelState(itemId: String, givenBefore: dev.nitrate.core.model.UserState) {
+        if (!companionHas(dev.nitrate.core.channels.ChannelsPlugin.AUTOMATIC)) return
+        val before = withRecentPress(itemId, givenBefore)
+        runCatching {
+            post<ChannelSittingDto>("Nitrate", "Channels", "Sitting", body = ChannelSittingDto(dashless(listOf(itemId)), OwnStateDto(before.played, before.positionMs, before.playCount, before.lastPlayedMs)))
+        }.onSuccess {
+            serverKept.update { it + (itemId to before) }
+            ownKept.update { it - itemId }
         }
     }
 

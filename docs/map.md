@@ -76,6 +76,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **A channel live with a group** | The channels page: Individual / the group's name, then the channel; "Join Will on Comedy" there; prompts | The channels page: Individual / the group's name, then Tune in; "Join Will on Comedy" there; prompts |
 | **Conversation** | Group page → "Open the whole conversation"; the player's Chat | Group page → "Open the whole conversation" (Home → Group pages → group → it); the player's Chat; Details "Chat" pill; More "Group notes" |
 | **Channels** | Menu stop (in More; Companion and plugin) | Library tab card; Settings → Plugins → "Channels" |
+| **Automatic channels, on or off** (admins) | Channels, at the foot of the page | Channels, at the foot of the page |
 | **Comic catalogs** | Menu stop "Comic catalogs" (in More); Settings → Your watching → "Comic catalogs" | Library tab card (when the server has catalogs, not in easy mode); Settings → Your watching → "Comic catalogs" |
 | **Downloads** | (TV has none) | Downloads tab; the offline screen. Per title: Details' Download and "Download season"; a show's "Download as you watch" (its smart download rule, also in Downloads → Smart downloads) |
 | **You** (Coming up, Your year, Watch diary, Packing for a trip, Watch groups; the phone adds Downloads) | The account panel's first line, "You" | Home's avatar, top right |
