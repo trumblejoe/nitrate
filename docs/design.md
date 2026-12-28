@@ -96,6 +96,9 @@ between groups, never the same gap everywhere.
   `TicksLine` for several answers, `ClockLine`, `SwitchLine`, `StepLine`). Two answers that are all a dialog asks
   stay in view as ticked lines (`OptionLine`), and Movie night's people stay as chips: several are ticked every
   time. On the phone, iPhone and Windows the same lines (mobile-ui `SettingLines.kt`) open a sheet from the bottom.
+  A page's filters that are changed while reading its results (Free up space, the images and playback overviews,
+  the picture search): a long list, or one that grows with the server (libraries, providers, kinds of picture), is a
+  line; a few short answers and on/off filters stay chips, one press each.
   The form's own buttons are one bright one and quiet ones beside it (`QuietButton`: words only until focused).
 - Places and reveals are quiet links (`QuietLink`), not buttons: plain words, lined up with the text around
   them, taking the glass and a white edge only when focused (an episode's show, season and neighbours;

@@ -58,15 +58,12 @@ import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.words.Words
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.tasks_title
 import dev.nitrate.mobile.ui.res.unwanted_allow
 import dev.nitrate.mobile.ui.res.unwanted_allow_ask
 import dev.nitrate.mobile.ui.res.unwanted_allow_detail
 import dev.nitrate.mobile.ui.res.unwanted_allow_yes
-import dev.nitrate.mobile.ui.res.unwanted_last_check
-import dev.nitrate.mobile.ui.res.unwanted_libraries
-import dev.nitrate.mobile.ui.res.unwanted_modifies
-import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.unwanted_audio
 import dev.nitrate.mobile.ui.res.unwanted_cancel
 import dev.nitrate.mobile.ui.res.unwanted_changed
@@ -79,13 +76,18 @@ import dev.nitrate.mobile.ui.res.unwanted_delete
 import dev.nitrate.mobile.ui.res.unwanted_delete_ask
 import dev.nitrate.mobile.ui.res.unwanted_delete_detail
 import dev.nitrate.mobile.ui.res.unwanted_delete_kept
-import dev.nitrate.mobile.ui.res.unwanted_free
 import dev.nitrate.mobile.ui.res.unwanted_failed
+import dev.nitrate.mobile.ui.res.unwanted_free
 import dev.nitrate.mobile.ui.res.unwanted_keep
 import dev.nitrate.mobile.ui.res.unwanted_kept
 import dev.nitrate.mobile.ui.res.unwanted_kept_days
+import dev.nitrate.mobile.ui.res.unwanted_last_check
 import dev.nitrate.mobile.ui.res.unwanted_left
+import dev.nitrate.mobile.ui.res.unwanted_libraries
+import dev.nitrate.mobile.ui.res.unwanted_libraries_line
+import dev.nitrate.mobile.ui.res.unwanted_libraries_none
 import dev.nitrate.mobile.ui.res.unwanted_looked_at
+import dev.nitrate.mobile.ui.res.unwanted_modifies
 import dev.nitrate.mobile.ui.res.unwanted_no_files
 import dev.nitrate.mobile.ui.res.unwanted_not_kept
 import dev.nitrate.mobile.ui.res.unwanted_open_title
@@ -137,7 +139,7 @@ internal fun UnwantedCheckScreen(actions: AppActions, parts: TaskParts) {
             Panel(stringResource(Res.string.unwanted_libraries)) {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     state.error?.let { Text(it.saidText() ?: stringResource(Res.string.unwanted_failed), color = MaterialTheme.colorScheme.error) }
-                    Choices(libraries, { it.id in state.tasks.libraries }, { it.name }) { model.change(state.tasks.toggle(it.id)) }
+                    TicksLine(stringResource(Res.string.unwanted_libraries_line), libraries.map { it.id to it.name }, state.tasks.libraries, stringResource(Res.string.unwanted_libraries_none)) { model.change(state.tasks.toggle(it)) }
                     Choices(DryRunReach.entries, { it == state.tasks.reach }, { it.label.text() }) { model.change(state.tasks.copy(newest = it.newest)) }
                 }
             }

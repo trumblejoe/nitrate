@@ -1,7 +1,5 @@
 package dev.nitrate.tv.ui.settings
 
-import dev.nitrate.android.words.said
-import dev.nitrate.android.words.text
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,13 +23,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
-import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.android.AppContainer
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.text
 import dev.nitrate.core.admin.ImageFlawKind
 import dev.nitrate.core.admin.ImageGuide
 import dev.nitrate.core.admin.ImageOverviewAsk
@@ -41,10 +40,11 @@ import dev.nitrate.core.admin.RefreshMode
 import dev.nitrate.core.admin.bytesLabel
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
-import kotlinx.coroutines.launch
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.LocalContext
 import dev.nitrate.tv.R
+import dev.nitrate.tv.ui.lists.ChoiceLine
+import dev.nitrate.tv.ui.lists.SettingLines
+import dev.nitrate.tv.ui.theme.OutlinedButton
+import kotlinx.coroutines.launch
 
 private val IMAGE_LIBRARIES = setOf(CollectionKind.MOVIES, CollectionKind.TV_SHOWS, CollectionKind.MIXED, CollectionKind.HOME_VIDEOS, CollectionKind.MUSIC_VIDEOS, CollectionKind.BOX_SETS)
 private val Amber = Color(0xFFFFC266)
@@ -114,10 +114,10 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
                     )
                     return@Column
                 }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { FilterChip(libraryId == null, { libraryId = null }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.images_overview_all_libraries)) } }
-                    items(libraries, key = { it.id }) { l -> FilterChip(libraryId == l.id, { libraryId = l.id }) { Text(l.name) } }
-                }
+                ChoiceLine(
+                    stringResource(R.string.images_overview_library), listOf<Pair<String?, String>>(null to stringResource(R.string.images_overview_all_libraries)) + libraries.map { it.id to it.name },
+                    libraryId, Modifier.focusRequester(first),
+                ) { libraryId = it }
                 if (reading) Text(stringResource(R.string.images_overview_reading), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
@@ -162,13 +162,9 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
         item {
             Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.images_overview_to_look_at), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { FilterChip(only == null, { only = null }) { Text(stringResource(R.string.images_overview_anything)) } }
-                    items(ImageFlawKind.entries) { f -> FilterChip(only == f, { only = f }) { Text(f.label.text()) } }
-                }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { FilterChip(onlyType == null, { onlyType = null }) { Text(stringResource(R.string.images_overview_every_kind)) } }
-                    items(ImageType.entries) { t -> FilterChip(onlyType == t, { onlyType = t }) { Text(t.label.text()) } }
+                SettingLines {
+                    ChoiceLine(stringResource(R.string.images_overview_problem), listOf<Pair<ImageFlawKind?, String>>(null to stringResource(R.string.images_overview_anything)) + ImageFlawKind.entries.map { it to it.label.text() }, only) { only = it }
+                    ChoiceLine(stringResource(R.string.images_overview_picture), listOf<Pair<ImageType?, String>>(null to stringResource(R.string.images_overview_every_kind)) + ImageType.entries.map { it to it.label.text() }, onlyType) { onlyType = it }
                 }
                 if (o.problems.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     // One title after another on Manage → Images, the found pictures it needs open; picking one moves on.
@@ -224,7 +220,8 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
             }
         }
     }
-    LaunchedEffect(available) { runCatching { first.requestFocus() } }
+    // The list places its first line a frame or more later: asked until it takes.
+    LaunchedEffect(available) { hold(first) }
 }
 
 @Composable

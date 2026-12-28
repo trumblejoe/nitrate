@@ -129,6 +129,7 @@
     <string name="manage_item_from_providers">%1$s from providers</string>
     <string name="manage_item_replaces_current">Replaces the current one</string>
     <string name="manage_item_all_providers">All providers</string>
+    <string name="manage_item_provider">Provider</string>
     <string name="manage_item_all_languages">All languages</string>
     <string name="manage_item_textless_only">Textless only</string>
     <string name="manage_item_hide_small">Hide small</string>

@@ -1,6 +1,5 @@
 package dev.nitrate.tv.ui.settings
 
-import dev.nitrate.tv.ui.theme.errorText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,10 +59,12 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.words.Words
 import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.lists.TakeFocus
+import dev.nitrate.tv.ui.lists.TicksLine
 import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.tv.ui.theme.Button
 import dev.nitrate.tv.ui.theme.OutlinedButton
 import dev.nitrate.tv.ui.theme.ThemedSwitch
+import dev.nitrate.tv.ui.theme.errorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -97,7 +98,7 @@ internal fun UnwantedCheckScreen(container: AppContainer, parts: TaskParts, onOp
         item(key = "libraries") {
             Panel(stringResource(R.string.unwanted_libraries)) {
                 state.error?.let { Text(it.saidText() ?: stringResource(R.string.unwanted_failed), color = MaterialTheme.colorScheme.error) }
-                Chips { items(libraries, key = { it.id }) { l -> FilterChip(l.id in state.tasks.libraries, { model.change(state.tasks.toggle(l.id)) }) { Text(l.name) } } }
+                TicksLine(stringResource(R.string.unwanted_libraries_line), libraries.map { it.id to it.name }, state.tasks.libraries, stringResource(R.string.unwanted_libraries_none)) { model.change(state.tasks.toggle(it)) }
                 Chips { items(DryRunReach.entries) { r -> FilterChip(state.tasks.reach == r, { model.change(state.tasks.copy(newest = r.newest)) }) { Text(r.label.text()) } } }
             }
         }

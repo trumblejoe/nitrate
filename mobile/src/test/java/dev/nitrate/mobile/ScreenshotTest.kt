@@ -593,6 +593,19 @@ class ScreenshotTest {
         c.refreshCompanionForTests()
     }) { dev.nitrate.mobile.ui.ImagesOverviewScreen(it) }
 
+    /** What to look at, narrowed from its line. */
+    @Test fun imagesOverviewProblem() = shoot("phone-images-overview-problem", wholeScreen = true, setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.ImageGuide.FEATURE
+        c.refreshCompanionForTests()
+    }, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Kind of picture"))
+        compose.onAllNodesWithText("Problem").onFirst().performClick(); settle(800)
+    }) { dev.nitrate.mobile.ui.ImagesOverviewScreen(it) }
+
+    @Test fun playbackOverviewShowing() = shoot("phone-playback-overview-showing", wholeScreen = true, setup = { c -> c.playbackOverview(null, "All libraries") }, act = {
+        compose.onAllNodesWithText("Showing").onFirst().performClick(); settle(800)
+    }) { dev.nitrate.mobile.ui.PlaybackOverviewScreen(it) }
+
     /** Will's group meets every evening: its next Live Group Session is in two days. */
     private fun comingUpGroup(c: AppContainer) {
         val fake = c.server as dev.nitrate.testing.FakeServer
@@ -4216,8 +4229,10 @@ class ScreenshotTest {
         compose.waitForIdle()
         settle(500)
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Delete media")))
-            .onFirst().performScrollToNode(androidx.compose.ui.test.hasText("In these libraries"))
+            .onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Libraries they may edit"))
         compose.waitForIdle()
+        compose.onAllNodesWithText("Libraries they may edit").onFirst().performClick(); settle(800)
+        check(saysAny("Done")) { "its choices" }
     }, wholeScreen = true) { ServerAdminScreen(it) }
 
     /** Manage server → Metadata edits: newest first, Undo where it can be undone. */

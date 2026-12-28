@@ -1,7 +1,5 @@
 package dev.nitrate.mobile.ui
 
-import dev.nitrate.android.words.said
-import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -37,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,17 +46,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.runtime.collectAsState
-import androidx.compose.material3.FilterChip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.text
 import dev.nitrate.core.admin.ActivityEntry
 import dev.nitrate.core.admin.ServerSession
 import dev.nitrate.core.admin.ServerTask
@@ -482,19 +481,11 @@ private fun UserDialog(
                         }
                     }
                     if (e.isEditor) item(key = "editor-libraries") {
-                        Column(Modifier.padding(top = 4.dp)) {
-                            Text(stringResource(Res.string.server_admin_editor_libraries), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FilterChip(selected = e.allLibraries, onClick = { editorScope = e.copy(allLibraries = true, libraryIds = emptyList()) }, label = { Text(stringResource(Res.string.server_admin_editor_all)) })
-                                libraries.forEach { lib ->
-                                    FilterChip(
-                                        selected = !e.allLibraries && lib.id in e.libraryIds,
-                                        onClick = { editorScope = dev.nitrate.core.admin.MetadataEditors.toggle(e, lib.id) },
-                                        label = { Text(lib.name) },
-                                    )
-                                }
-                            }
-                        }
+                        // Unticking the last one goes back to all of them (MetadataEditors.toggle).
+                        TicksLine(
+                            stringResource(Res.string.server_admin_editor_libraries), libraries.map { it.id to it.name }, if (e.allLibraries) emptyList() else e.libraryIds, stringResource(Res.string.server_admin_editor_all),
+                            onClear = { editorScope = e.copy(allLibraries = true, libraryIds = emptyList()) },
+                        ) { editorScope = dev.nitrate.core.admin.MetadataEditors.toggle(e, it) }
                     }
                 }
                 item {
