@@ -54,7 +54,7 @@ data class RemotePrompt(
 
         fun isOurs(header: String?) = header == PROMPT || header == PROMPT_GONE || header == ANSWER || header == RemoteSessionStart.HEADER ||
             header == RemoteChatState.STATE || header == RemoteChatState.GONE || header == RemoteChatDo.HEADER ||
-            header == RemoteSync.HEADER
+            header == RemoteSync.HEADER || header == RemoteSitting.HEADER
 
         /** The TV's question while a locked title waits for the parent PIN there: its rating only, never its name (the phone words the rest). */
         fun lockedOnTv(id: String, deviceId: String, ratedLabel: String) =

@@ -245,7 +245,13 @@ class AppActions(
      * For a details page opened from playlist [playlistId] (null: opened any other way, this as it is):
      * what plays from it is a sitting of that playlist (its own record and resume points).
      */
-    fun fromPlaylist(playlistId: String?): AppActions = if (playlistId == null) this else tagging { it.copy(playlistId = playlistId) }
+    fun fromPlaylist(playlistId: String?): AppActions = if (playlistId == null) this else tagging {
+        // A rewatch is its show's only: something similar opened from the page isn't part of it.
+        if (dev.nitrate.core.playlists.PlaylistRuns.isRewatch(playlistId) && !dev.nitrate.core.playlists.Rewatches.holds(playlistId, it)) it else it.copy(playlistId = playlistId)
+    }
+
+    /** The rewatch [item] belongs to on this page, for the pages opened from it; null: none. */
+    fun rewatchOf(item: MediaItem): String? = tag(item).playlistId?.takeIf(dev.nitrate.core.playlists.PlaylistRuns::isRewatch)
 
     /** For [collectionId]'s page and those opened from it (null: this as it is): what plays from there is checked against what the user has watched of it. */
     fun fromCollection(collectionId: String?): AppActions = if (collectionId == null) this else tagging { it.copy(collectionId = collectionId) }
@@ -279,7 +285,8 @@ class AppActions(
         val playlistId = item.playlistId
         when {
             // A "Continue your playlists" card: its playlist, at this entry.
-            item.playlistCard && playlistId != null -> nav.navigate(PlaylistRoute(playlistId, group = group, at = item.id))
+            // (A rewatch's opens the episode's own page, in the rewatch.)
+            item.playlistCard && playlistId != null && !item.isRewatch -> nav.navigate(PlaylistRoute(playlistId, group = group, at = item.id))
             item.kind == ItemKind.SEASON && series != null -> nav.navigate(DetailsRoute(series, seasonId = item.id, group = group, playlist = tag(item).playlistId, collection = tag(item).collectionId))
             item.kind == ItemKind.LIBRARY -> nav.navigate(LibraryRoute(item.id))
             item.kind == ItemKind.PLAYLIST -> nav.navigate(PlaylistRoute(item.id, group = group))
@@ -308,7 +315,7 @@ class AppActions(
             !item.playsNow -> open(item)
             item.isPlayable -> play(item, false)
             item.kind == ItemKind.SERIES -> scope.launch {
-                val next = dev.nitrate.core.playback.PlayTargets.episodeFor(server, item)
+                val next = container.episodeToPlay(item)
                 // A watch group's card plays from that group's card.
                 if (next != null) play(next.copy(watchGroupId = item.watchGroupId), false) else open(item)
             }
@@ -397,13 +404,21 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
 
         val cast = dev.nitrate.mobile.platform.rememberCast()
 
+        // Casting: Play sends it to the Chromecast (Jellyfin's receiver plays it from the server).
+        suspend fun casts(target: dev.nitrate.core.model.MediaItem, fromStart: Boolean, startMs: Long? = null): Boolean =
+            cast != null && cast.state.value.connected != null && target.kind != dev.nitrate.core.model.ItemKind.TV_CHANNEL &&
+                castTo(container, cast, null, castPlayFor(container, target, fromStart, startMs))
+
+        // From a place: a playlist's, rewatch's or group's title goes to the Chromecast from where that left it.
+        suspend fun goAt(target: dev.nitrate.core.model.MediaItem, startMs: Long) {
+            if ((target.playlistId != null || target.watchGroupId != null) && casts(target, false, startMs)) return
+            nav.navigate(playerRoute(target.id, false).copy(startMs = startMs), RollingOn.inPlace)
+        }
+
         suspend fun go(target: dev.nitrate.core.model.MediaItem, fromStart: Boolean) {
             // A book opens in the reader, from wherever Play was pressed.
             if (target.kind == dev.nitrate.core.model.ItemKind.BOOK) return nav.navigate(ComicRoute(target.id), RollingOn.inPlace)
-            // Casting: Play sends it to the Chromecast (Jellyfin's receiver plays it from the server).
-            if (cast != null && cast.state.value.connected != null && target.kind != dev.nitrate.core.model.ItemKind.TV_CHANNEL) {
-                if (castTo(container, cast, null, castPlayFor(container, target, fromStart))) return
-            }
+            if (casts(target, fromStart)) return
             // A song plays in the listening player, its album queued around it.
             val listening = container.listening
             // A book carries on where it was left (from the start when asked, or once it was finished).
@@ -447,7 +462,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 return scope.launch {
                     // A show or season: its next episode (else its first) is what plays.
                     val item = if (dev.nitrate.core.playback.PlayTargets.needsEpisode(picked)) {
-                        dev.nitrate.core.playback.PlayTargets.episodeFor(container.server, picked) ?: return@launch
+                        container.episodeToPlay(picked) ?: return@launch
                     } else picked
                     // Locked on this device: the parent PIN first, before any guard asks anything.
                     if (!container.mayPlay(item)) { container.playTurnedDown(item); return@launch }
@@ -487,7 +502,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     @Suppress("NAME_SHADOWING") val fromStart = fromStart || groupStart == 0L
                     @Suppress("NAME_SHADOWING") val startMs = startMs ?: groupStart?.takeIf { it > 0 }
                     when (action) {
-                        GuardAction.PlayAnyway -> if (startMs != null) nav.navigate(playerRoute(item.id, false).copy(startMs = startMs), RollingOn.inPlace) else go(item, fromStart)
+                        GuardAction.PlayAnyway -> if (startMs != null) goAt(item, startMs) else go(item, fromStart)
                         GuardAction.Cancel -> container.playTurnedDown(item)
                         is GuardAction.PlayInstead -> {
                             // From a playlist: a sitting of it, from where that one was left there.
@@ -512,7 +527,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                                 ok.await().also { pending = null }
                                 return@launch
                             }
-                            if (startMs != null) nav.navigate(playerRoute(item.id, false).copy(startMs = startMs), RollingOn.inPlace) else go(item, fromStart)
+                            if (startMs != null) goAt(item, startMs) else go(item, fromStart)
                         }
                     }
                 }

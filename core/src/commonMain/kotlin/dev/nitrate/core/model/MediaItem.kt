@@ -122,6 +122,9 @@ data class MediaItem(
     /** Not from the server: [playlistId]'s name, on its card ([playlistCard]), to tell it from the title's own. */
     val playlistName: String? = null,
 ) {
+    /** Played (or its card opened) as part of a rewatch ([playlistId]: core `Rewatches`), not from a playlist. */
+    val isRewatch: Boolean get() = dev.nitrate.core.playlists.PlaylistRuns.isRewatch(playlistId)
+
     /** What tells this card from others in its row: a title can be there for the user, for a playlist and for a group. */
     val cardId: String get() = listOfNotNull(id, playlistId?.let { "playlist:$it" }, watchGroupId?.let { "group:$it" }).joinToString("@")
 
@@ -180,6 +183,11 @@ data class UserState(
     val lastPlayedMs: Long? = null,
     /** How many times it's been played (the server counts each finish). */
     val playCount: Int = 0,
+    /**
+     * Not from the server: watched by the user, whatever [played] says here (a playlist's or a rewatch's own
+     * record laid over the title replaces it). For spoilers: seen anywhere is seen.
+     */
+    val seen: Boolean = false,
 ) {
     /**
      * As the server leaves it once marked watched ([played]) or unwatched at [nowMs] (Jellyfin's own

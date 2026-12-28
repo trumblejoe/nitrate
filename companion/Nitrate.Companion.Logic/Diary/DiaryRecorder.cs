@@ -80,8 +80,9 @@ public class DiaryRecorder : IHostedService
 
         foreach (var user in e.Users ?? new List<Jellyfin.Database.Implementations.Entities.User>())
         {
-            // Watched for groups: kept as a group watch, apart from the person's own; a playlist sitting says which.
-            _diary.Finished(user.Id, title, _groupPlays.For(user.Id, e.Item.Id), _sittings.For(user.Id, e.Item.Id));
+            // Watched for groups: kept as a group watch, apart from the person's own; a playlist sitting says which; a rewatch is a viewing of their own.
+            var playlist = _sittings.InRewatch(user.Id, e.Item.Id) ? null : _sittings.For(user.Id, e.Item.Id);
+            _diary.Finished(user.Id, title, _groupPlays.For(user.Id, e.Item.Id), playlist);
         }
     }
 }

@@ -69,6 +69,8 @@ class DetailsViewModel(
     private val wants: suspend (dev.nitrate.core.details.DetailsPart) -> Boolean = { true },
     /** Whether spoilers are hidden (only then is each episode's cast asked for, for "Cast so far"). */
     private val spoilersHidden: suspend () -> Boolean = { false },
+    /** The show's next episode where the page opens as its rewatch (from its episodes in watch order), for the season it opens on; null: the user's own. */
+    private val opensOn: (List<MediaItem>) -> MediaItem? = { null },
 ) : ViewModel() {
     private val _state = MutableStateFlow(DetailsState())
     val state: StateFlow<DetailsState> = _state
@@ -218,13 +220,14 @@ class DetailsViewModel(
         // A show's page reads its episodes once, for the next one and for the seasons' counts together.
         val all = if (ownSeason == null) runCatching { repository.allEpisodes(series) }.getOrDefault(emptyList()) else emptyList()
         val nextUp = if (ownSeason == null) dev.nitrate.core.playback.PlayTargets.nextOf(repository, series, all) else null
+        val opening = (if (ownSeason == null) opensOn(dev.nitrate.core.episodes.UpNext.inOrder(all)) else null) ?: nextUp
         val current = _state.value
         // Keep the user's season on reload; otherwise open on the episode's own, the requested or the next-up season.
         val seasonIndex = when {
             current.seasons.isNotEmpty() -> current.selectedSeason
             ownSeason != null -> seasons.indexOfFirst { it.id == ownSeason }
             initialSeasonId != null -> seasons.indexOfFirst { it.id == initialSeasonId }
-            nextUp != null -> dev.nitrate.core.details.ShowPages.seasonIndexOf(seasons, nextUp)
+            opening != null -> dev.nitrate.core.details.ShowPages.seasonIndexOf(seasons, opening)
             else -> 0
         }.coerceIn(0, (seasons.size - 1).coerceAtLeast(0))
         _state.update { it.copy(
@@ -256,12 +259,13 @@ class DetailsViewModel(
     }
 
     /**
-     * Watched/Unwatched shows at once (the title, and the episodes on show when it's a show or a season),
+     * Watched/Unwatched shows at once (the title, and the episodes on show when it's a show or a season; a
+     * season's page marks its season, not the whole show),
      * while the server does it. Once it's saved the page is read again; taken to be saved a moment later
      * (the Companion's queue), what's shown stays. Not done: the page shows what the server has, and why.
      */
     fun togglePlayed() {
-        val item = _state.value.item ?: return
+        val item = _state.value.marks(initialSeasonId != null) ?: return
         val played = !item.user.played
         val now = dev.nitrate.android.nowMs()
         fun inside(e: MediaItem) = e.id == item.id || e.seriesId == item.id || e.seasonId == item.id
@@ -271,7 +275,8 @@ class DetailsViewModel(
         _state.update { s ->
             s.copy(
                 actionError = null,
-                item = s.item?.copy(user = item.user.marked(played, now)),
+                item = s.item?.let { if (it.id == item.id) it.copy(user = item.user.marked(played, now)) else it },
+                seasons = s.seasons.map { if (it.id == item.id) it.copy(user = item.user.marked(played, now)) else it },
                 episodes = s.episodes.map { e -> if (inside(e)) e.copy(user = e.user.marked(played, now)) else e },
                 contents = s.contents.map { e -> if (inside(e)) e.copy(user = e.user.marked(played, now)) else e },
                 allEpisodes = s.allEpisodes.map { e -> if (inside(e)) e.copy(user = e.user.marked(played, now)) else e },
@@ -285,6 +290,23 @@ class DetailsViewModel(
                 _state.update { it.copy(actionError = said) }
             }.getOrNull()
             if (saved != false) refresh()
+        }
+    }
+
+    /**
+     * Watched/Unwatched in the show's rewatch ([mark] saves it, `PlaylistPlaying.markInRewatch`): the user's own
+     * marks stay as they are. Not done: the page says why.
+     */
+    fun toggleInRewatch(played: Boolean, mark: suspend (item: MediaItem, watched: Boolean) -> Unit) {
+        val item = _state.value.marks(initialSeasonId != null) ?: return
+        _state.update { it.copy(actionError = null) }
+        viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Details")) {
+            runCatching { mark(item, !played) }.onFailure { e ->
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                val why = e.said() ?: words("server_no_response").string()
+                val said = (if (played) words("details_mark_unwatched_failed", why) else words("details_mark_watched_failed", why)).string()
+                _state.update { it.copy(actionError = said) }
+            }
         }
     }
 

@@ -215,6 +215,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_viewing_individual">Individual</string>
     <string name="partners_viewing_group">Group</string>
     <string name="partners_on_broadcast">%1$s (broadcast schedule)</string>
+    <string name="partners_on_rewatch">%1$s (rewatch)</string>
     <string name="partners_on_title">%1$s (%2$s)</string>
     <string name="partners_viewing_group_named">Group · %1$s</string>
     <string name="partners_viewing_explained">Group viewing is kept apart from Individual.</string>
@@ -4140,6 +4141,18 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="channel_weekends">Weekends</string>
     <string name="channel_slot_time">%1$s %2$s–%3$s</string>
     <string name="channel_problem_name">Give the channel a name.</string>
+    <string name="rewatch_card">Rewatch</string>
+    <string name="rewatch_start">Start a rewatch</string>
+    <string name="rewatch_again">Start the rewatch again</string>
+    <string name="rewatch_again_title">Start the rewatch again?</string>
+    <string name="rewatch_again_text">Its progress will be cleared, and it will begin with the first episode. Your Watched marks stay as they are.</string>
+    <string name="rewatch_from_here">Rewatch from here</string>
+    <string name="rewatch_from_here_title">Rewatch from here?</string>
+    <string name="rewatch_from_here_text">The rewatch under way will begin here instead. Your Watched marks stay as they are.</string>
+    <string name="rewatch_stop">Stop rewatch</string>
+    <string name="rewatch_stop_title">Stop this rewatch?</string>
+    <string name="rewatch_stop_text">Its progress will be cleared. Your Watched marks stay as they are.</string>
+    <string name="rewatch_nothing">There is nothing to watch here yet.</string>
     <string name="broadcast_follow">Follow the broadcast schedule</string>
     <string name="broadcast_about">Each title comes round on its original weekday and time of year, starting in the year you choose. The schedule has progress of its own, beside watching at your own pace, which carries on as it is.</string>
     <string name="broadcast_title">Schedule</string>

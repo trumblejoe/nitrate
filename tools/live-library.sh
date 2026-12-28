@@ -27,16 +27,18 @@ START=3000
 END=30000
 title=The booth
 EOF
+# yuv420p, as real films are: ffmpeg makes 4:4:4 of its test pattern otherwise, which no phone or TV plays, so the
+# server would convert every one.
 # LIVE_SECONDS: longer files, for the device checks' rehearsal, which plays one for a while.
 video() {
   ffmpeg -loglevel error -y -f lavfi -i testsrc=duration=${LIVE_SECONDS:-30}:size=640x360:rate=24 -f lavfi -i sine=frequency=440:duration=${LIVE_SECONDS:-30} \
-    -i "$chapters" -map 0 -map 1 -map_metadata 2 -map_chapters 2 -c:v libx264 -preset ultrafast -c:a aac -metadata:s:a:0 language=eng "$1"
+    -i "$chapters" -map 0 -map 1 -map_metadata 2 -map_chapters 2 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -metadata:s:a:0 language=eng "$1"
 }
 # Two sound tracks (English, Spanish) for the track-choice test.
 video_two_tracks() {
   ffmpeg -loglevel error -y -f lavfi -i testsrc=duration=${LIVE_SECONDS:-30}:size=640x360:rate=24 -f lavfi -i sine=frequency=440:duration=${LIVE_SECONDS:-30} \
     -f lavfi -i sine=frequency=660:duration=${LIVE_SECONDS:-30} -i "$chapters" -map 0 -map 1 -map 2 -map_metadata 3 -map_chapters 3 \
-    -c:v libx264 -preset ultrafast -c:a aac -metadata:s:a:0 language=eng -metadata:s:a:1 language=spa "$1"
+    -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -metadata:s:a:0 language=eng -metadata:s:a:1 language=spa "$1"
 }
 film() { # folder, title, year, extra NFO
   video "$dir/movies/$1/$1.mkv"

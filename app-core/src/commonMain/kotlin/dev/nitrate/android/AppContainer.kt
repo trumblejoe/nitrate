@@ -120,13 +120,21 @@ class AppContainer(
         /** The Companion's, when it keeps them. */
         private suspend fun onServer(): Boolean = runCatching { server.keepsPlaylistRecords() }.getOrDefault(false)
 
-        override suspend fun get(playlistId: String) = if (onServer()) server.playlistRecord(playlistId) else inSettings.get(playlistId)
+        /** Whether [id]'s is there: a rewatch's only with a Companion that knows them. */
+        private suspend fun onServer(id: String): Boolean =
+            if (dev.nitrate.core.playlists.PlaylistRuns.isRewatch(id)) runCatching { server.keepsRewatches() }.getOrDefault(false) else onServer()
+
+        override suspend fun get(playlistId: String) = if (onServer(playlistId)) server.playlistRecord(playlistId) else inSettings.get(playlistId)
         override suspend fun put(record: dev.nitrate.core.playlists.PlaylistRecord) =
-            if (onServer()) server.putPlaylistRecord(record) else inSettings.put(record)
+            if (onServer(record.playlistId)) server.putPlaylistRecord(record) else inSettings.put(record)
         override suspend fun all(): List<dev.nitrate.core.playlists.PlaylistRecord> {
             inSettings.dropOld()
-            return if (onServer()) server.playlistRecords() else inSettings.all()
+            if (!onServer()) return inSettings.all()
+            // An earlier Companion: playlists' records there, rewatches with the settings.
+            val here = if (runCatching { server.keepsRewatches() }.getOrDefault(true)) emptyList() else inSettings.all().filter { dev.nitrate.core.playlists.PlaylistRuns.isRewatch(it.playlistId) }
+            return server.playlistRecords() + here
         }
+        override suspend fun remove(run: String) = if (onServer(run)) server.removeRewatch(run) else inSettings.remove(run)
     }
 
     /** Playlist records in the user's synced settings (one shared `plrecord:` entry per playlist). */
@@ -142,6 +150,10 @@ class AppContainer(
             val user = server.userId ?: return record
             displaySettings.saveEntry(user, name(record.playlistId), json.encodeToString(dev.nitrate.core.playlists.PlaylistRecord.serializer(), record))
             return record
+        }
+        override suspend fun remove(run: String) {
+            val user = server.userId ?: return
+            displaySettings.saveEntry(user, name(run), null)
         }
         /**
          * Removes the old `plrec:` records (started from the user's own watching, so dropped): read with
@@ -360,16 +372,24 @@ class AppContainer(
      * earlier), and the episodes that played on by themselves since unwatched again.
      */
     suspend fun rewindStillWatching(rewind: dev.nitrate.core.playback.StillWatching.Rewind) {
-        rewind.unwatch.forEach { runCatching { server.setPlayed(it, false) } }
-        runCatching { server.saveUserData(rewind.back.itemId, rewind.back.positionMs, rewind.back.wasPlayed, nowMs()) }
+        // The last stops first: what's put back must not be moved on by them afterwards.
+        server.stopsSettled()
+        val run = runCatching { playlists.rewound(rewind) }.getOrNull()
+        // From a playlist, only its record moved; in a rewatch, what the user hadn't seen before counted for them too.
+        if (run == null || dev.nitrate.core.playlists.PlaylistRuns.isRewatch(run)) rewind.unwatch.forEach { runCatching { server.setPlayed(it, false) } }
+        if (run == null) runCatching { server.saveUserData(rewind.back.itemId, rewind.back.positionMs, rewind.back.wasPlayed, nowMs()) }
         stillWatching.clear()
     }
+
+    /** The title to go back to after [rewindStillWatching], still the sitting it was (a playlist's, a rewatch's). */
+    suspend fun titleAfter(rewind: dev.nitrate.core.playback.StillWatching.Rewind): MediaItem? =
+        runCatching { server.getItem(rewind.back.itemId) }.getOrNull()?.let { item -> playlists.satIn(item.id)?.let { item.copy(playlistId = it) } ?: item }
 
     /** [rewindStillWatching], then [then] with the title to resume (null: nothing to go back to), outliving the player. */
     fun stillWatchingRewind(rewind: dev.nitrate.core.playback.StillWatching.Rewind?, then: (dev.nitrate.core.model.MediaItem?) -> Unit) {
         networkScope.launch {
             rewind?.let { rewindStillWatching(it) }
-            then(rewind?.let { runCatching { server.getItem(it.back.itemId) }.getOrNull() })
+            then(rewind?.let { titleAfter(it) })
         }
     }
 
@@ -378,13 +398,38 @@ class AppContainer(
         dev.nitrate.core.receiver.NetworkReceivers(io.ktor.client.HttpClient(platform.downloadEngine()))
     }
 
-    val remote by lazy {
+    val remote: RemoteControlHub by lazy {
         // A TV or PC can be steered round its pages from a phone (arrows, OK, Back, Home) and chosen for.
         if (platform.steerable) server.acceptCommands(
             dev.nitrate.core.admin.GeneralCommand.NAVIGATION.map { it.wire } + dev.nitrate.core.admin.GeneralCommand.CHOOSING,
         )
-        RemoteControlHub(server, syncPlay, onItemsAdded = { newEpisodes.checkSoon() })
+        RemoteControlHub(server, syncPlay, onItemsAdded = { newEpisodes.checkSoon() }, onPlay = ::askedToPlay)
     }
+
+    /** Plays sent to the user's other devices, counting for the playlist or rewatch they were played from. */
+    val playThere: dev.nitrate.android.remote.PlayThere by lazy { dev.nitrate.android.remote.PlayThere(server, playlists, groupPlaying) { remote } }
+
+    private val groupPlaying = object : dev.nitrate.android.remote.PlayThere.Groups {
+        override fun answered(item: dev.nitrate.core.model.MediaItem) = watchPartners.takeOrigin(plugins.host, item)
+        override fun playingFor(item: dev.nitrate.core.model.MediaItem) = (upNextOrigin(item) as? dev.nitrate.core.partners.PlayOrigin.GroupCard)?.groupId
+        override fun startMs(groupId: String, item: dev.nitrate.core.model.MediaItem) = groupStartMs(dev.nitrate.core.partners.PlayOrigin.GroupCard(groupId), item)
+        override fun holds(groupId: String, item: dev.nitrate.core.model.MediaItem) = detailsOrigin(groupId, item) != null
+        override fun present(groupId: String, item: dev.nitrate.core.model.MediaItem) =
+            titleOf(groupId, item)?.let { watchPartners.roomOn(plugins.host, it) }?.takeIf { it.groupId == groupId }?.present.orEmpty()
+
+        override fun startsFor(item: dev.nitrate.core.model.MediaItem, groupId: String?, present: List<String>) {
+            val origin = groupId?.let { dev.nitrate.core.partners.PlayOrigin.GroupCard(it) }
+            if (groupId != null && present.isNotEmpty()) titleOf(groupId, item)?.let { watchPartners.setRoom(plugins.host, it, dev.nitrate.core.partners.SameRoom(groupId, present)) }
+            watchPartners.noteOrigin(item, plugins.host, origin)
+            // What follows it, from a playlist of the group's.
+            if (origin != null) playStartMs(origin, item)
+        }
+
+        private fun titleOf(groupId: String, item: dev.nitrate.core.model.MediaItem) = dev.nitrate.core.partners.TogetherRow.titleOf(item, groupStandings.value, groupId)
+    }
+
+    private fun askedToPlay(play: dev.nitrate.core.events.ServerEvent.Play, said: dev.nitrate.core.remote.RemoteSitting?) =
+        playThere.asked(play, said, remote.active?.nowPlaying()?.item?.id)
 
     /**
      * Library or watch-state changes, for pages to reload. A library scan sends many changes in a
@@ -681,6 +726,31 @@ class AppContainer(
     suspend fun setRecapPlaylist(playlistId: String, on: Boolean) {
         val user = server.userId ?: return
         displaySettings.updatePrefs(user) { it.copy(recapPlaylists = dev.nitrate.core.playlists.PlaylistRuns.playlist(playlistId).let { id -> if (on) it.recapPlaylists + id else it.recapPlaylists - id }) }
+    }
+
+    /**
+     * What Play on [picked] (a show's or season's card) plays: its episode (core `PlayTargets`). A show watched
+     * already and being watched again carries on with its rewatch.
+     */
+    suspend fun episodeToPlay(picked: MediaItem): MediaItem? {
+        if (picked.kind == dev.nitrate.core.model.ItemKind.SERIES && picked.watchGroupId == null && playlists.rewatchOf(picked.id) != null) {
+            val own = runCatching { dev.nitrate.core.playback.PlayTargets.nextOf(server, picked.id) }
+            if (own.isSuccess && own.getOrNull() == null) playlists.nextInRewatch(picked.id)?.let { return it }
+        }
+        return dev.nitrate.core.playback.PlayTargets.episodeFor(server, picked)
+    }
+
+    /** Does [choice] about [showId]'s rewatch ([fromId]: the episode or season it begins with); why not, in words, when it couldn't. */
+    suspend fun rewatchSaid(choice: dev.nitrate.core.playlists.RewatchChoice, showId: String, fromId: String?): String? = try {
+        when (choice) {
+            dev.nitrate.core.playlists.RewatchChoice.STOP -> { playlists.stopRewatch(showId); null }
+            dev.nitrate.core.playlists.RewatchChoice.FROM_HERE -> if (playlists.startRewatch(showId, fromId)) null else words("rewatch_nothing").string()
+            else -> if (playlists.startRewatch(showId)) null else words("rewatch_nothing").string()
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e.said() ?: words("server_no_response").string()
     }
 
     /** Watching shows with partners (see [dev.nitrate.core.partners.WatchPartnersPlugin]). */
@@ -2817,7 +2887,8 @@ class AppContainer(
         override fun seen(itemId: String) = playlists.seenInPlaylists(itemId)
 
         override suspend fun listOf(item: dev.nitrate.core.model.MediaItem): dev.nitrate.core.episodes.PlayedList? {
-            item.playlistId?.let { run ->
+            // A rewatch isn't a list: the show's own order says what's ahead of the user.
+            item.playlistId?.takeUnless { item.isRewatch }?.let { run ->
                 return dev.nitrate.core.episodes.PlayedList(
                     dev.nitrate.core.playlists.PlaylistRuns.playlist(run), isPlaylist = true,
                     entries = playlists.inOrderOwn(run).map { it.copy(playlistId = run) },

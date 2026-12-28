@@ -19,6 +19,14 @@ class RemotePromptTest {
         assertFalse(RemotePrompt.isOurs("Hello"))
     }
 
+    @Test fun whatASentTitleIsASittingOfTravelsAsText() {
+        val s = RemoteSitting("e1", "show~rewatch")
+        assertEquals(s, RemoteSitting.decode(RemoteSitting.encode(s)))
+        assertEquals(RemoteSitting("e1", alongside = true), RemoteSitting.decode(RemoteSitting.encode(RemoteSitting("e1", alongside = true))))
+        assertNull(RemoteSitting.decode("garbage"))
+        assertTrue(RemotePrompt.isOurs(RemoteSitting.HEADER))
+    }
+
     @Test fun onlyADeviceTakingEveryArrowIsNavigable() {
         val base = ServerSession("s", null, null, null, null, null, null, false, null, null, null, true, true)
         assertFalse(base.navigable)
