@@ -159,6 +159,35 @@ class WatchStateNowTest {
         assertTrue("Jellyfin's own Watched not asked: $asked", asked.none { it.contains("/UserPlayedItems/") })
     }
 
+    /** A press the Companion hasn't saved yet only shows its marks; pages load again once it's saved, found by looking when no push comes. */
+    @Test fun pagesLoadAgainOnlyOnceAPressIsSaved() = runBlocking {
+        companion = true
+        features = "\"watchedqueue\""
+        val c = client()
+        val changes = mutableListOf<ServerEvent.UserDataChanged>()
+        val listening = launch(start = CoroutineStart.UNDISPATCHED) { c.watchChanges().collect { synchronized(changes) { changes += it } } }
+        c.setPlayed(id, true, dev.nitrate.core.model.UserState(played = false))
+        delay(500)
+        assertEquals(listOf(false), synchronized(changes) { changes.map { it.reload } })
+        played = true
+        withTimeout(6_000) { while (synchronized(changes) { changes.size } < 2) delay(20) }
+        assertEquals(listOf(false, true), synchronized(changes) { changes.map { it.reload } })
+        listening.cancel()
+    }
+
+    /** Leaving the page just after pressing Watched: the press still reaches the server. */
+    @Test fun aPressOutlivesItsPage() = runBlocking {
+        val c = client()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        markGate.value = gate
+        val page = launch { c.setPlayed(id, true, dev.nitrate.core.model.UserState(played = false)) }
+        withTimeout(5_000) { while (synchronized(paths) { paths.none { it.startsWith("POST /UserPlayedItems/") } }) delay(5) }
+        page.cancel()
+        gate.complete(Unit)
+        withTimeout(5_000) { while (!played) delay(5) }
+        // Its answer is heard too: pages load again.
+    }
+
     /**
      * Watched pressed, then a playlist sitting of it starts before the press is saved: the state kept to
      * be put back when the sitting stops is the pressed one, not the one read before the press.

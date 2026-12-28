@@ -386,13 +386,14 @@ class AppContainer(
     /**
      * Library or watch-state changes, for pages to reload. A library scan sends many changes in a
      * row, so those wait until it settles; watch state (the server's push, or its own answer just
-     * after a playback stopped or Watched was pressed here) goes through at once.
+     * after a playback stopped or Watched was pressed here) goes through at once, but only once it's
+     * saved: until then a page would read the old state (`UserDataChanged.reload`).
      */
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     val serverChanges: kotlinx.coroutines.flow.Flow<Unit>
         get() = kotlinx.coroutines.flow.merge(
             remote.events.filter { it is ServerEvent.LibraryChanged }.map { }.debounce(LIBRARY_SETTLE_MS),
-            server.watchChanges().map { },
+            server.watchChanges().filter { it.reload }.map { },
             localChanges,
         )
 
@@ -679,6 +680,16 @@ class AppContainer(
     /** Watching shows with partners (see [dev.nitrate.core.partners.WatchPartnersPlugin]). */
     val watchPartners = dev.nitrate.core.partners.WatchPartnersPlugin()
 
+    /** Group marks pressed here and not saved yet: shown at once, and over any read of the groups that doesn't have them. */
+    private class PendingGroupMark(val groupIds: List<String>, val itemIds: List<String>, val watched: Boolean)
+    private val pendingGroupMarks = MutableStateFlow<List<PendingGroupMark>>(emptyList())
+
+    /** One group mark sent at a time, in the order pressed. */
+    private val groupMarkLock = kotlinx.coroutines.sync.Mutex()
+
+    private fun withPendingMarks(info: dev.nitrate.core.partners.PartnersInfo?): dev.nitrate.core.partners.PartnersInfo? =
+        pendingGroupMarks.value.fold(info) { i, m -> i?.marked(m.groupIds, m.itemIds, m.watched) }
+
     private val partnersState = MutableStateFlow<dev.nitrate.core.partners.PartnersInfo?>(null)
 
     /** This user's watch partners and requests (null until known, or without the Companion plugin). */
@@ -686,7 +697,7 @@ class AppContainer(
 
     init {
         // Kept as fresh as Home's row: an invite that arrived since the app opened answers a tap on its card.
-        server.onPartnersLoaded { partnersState.value = it?.copy(live = groupSessions.liveNow.value) }
+        server.onPartnersLoaded { partnersState.value = withPendingMarks(it?.copy(live = groupSessions.liveNow.value)) }
         server.onPlaylistsChanged { playlists.playlistsChanged() }
         server.comingRound = { days -> playlists.comingSoon(days) }
     }
@@ -720,7 +731,7 @@ class AppContainer(
     }
 
     suspend fun refreshPartners() {
-        runCatching { server.partners() }.onSuccess { partnersState.value = it?.copy(live = groupSessions.liveNow.value); partiesChanged(); askOfSessions() }
+        runCatching { server.partners() }.onSuccess { partnersState.value = withPendingMarks(it?.copy(live = groupSessions.liveNow.value)); partiesChanged(); askOfSessions() }
     }
 
     /**
@@ -1244,16 +1255,46 @@ class AppContainer(
 
     /**
      * A page's group mark ([dev.nitrate.core.partners.GroupMarks]): [itemIds] marked watched (or
-     * not) in [groupIds]' own records only, never the user's own watched state; then the groups,
-     * standings and Home are read again.
+     * not) in [groupIds]' own records only, never the user's own watched state. Shown at once; then
+     * sent (whether or not the page it was pressed on is still open), and the groups, standings and
+     * Home are read again. Not saved: the marks go back, and the result says why.
      */
     suspend fun markForGroups(groupIds: List<String>, itemIds: List<String>, watched: Boolean): Result<Unit> {
-        val done = runCatching { server.markForGroups(groupIds, itemIds, watched); Unit }
-        refreshPartners()
-        refreshGroupStandings()
-        pagesChanged()
-        return done
+        val mark = PendingGroupMark(groupIds, itemIds, watched)
+        val before = partnersState.value
+        pendingGroupMarks.update { it + mark }
+        partnersState.value = before?.marked(groupIds, itemIds, watched)
+        return networkScope.async {
+            groupMarkLock.withLock {
+                val done = runCatching { server.markForGroups(groupIds, itemIds, watched); Unit }
+                if (done.isFailure) {
+                    // Put back even when the groups can't be read again just now.
+                    pendingGroupMarks.update { it - mark }
+                    val had = before?.groups.orEmpty().associate { it.id to it.ownRecord }
+                    partnersState.value = withPendingMarks(partnersState.value?.let { info ->
+                        info.copy(groups = info.groups.map { g ->
+                            if (g.id !in had) g else g.copy(ownRecord = had[g.id].let { was ->
+                                val touched = itemIds.toSet()
+                                if (was == null) g.ownRecord?.minus(touched)?.takeIf { it.isNotEmpty() } else g.ownRecord.orEmpty() - touched + (was intersect touched)
+                            })
+                        })
+                    })
+                }
+                refreshPartners()
+                pendingGroupMarks.update { it - mark }
+                refreshGroupStandings()
+                pagesChanged()
+                done
+            }
+        }.await()
     }
+
+    /** [markForGroups] from a page's mark: what to tell the user when it wasn't saved, else null. */
+    suspend fun markForGroupsSaid(groupIds: List<String>, itemIds: List<String>, watched: Boolean): String? =
+        markForGroups(groupIds, itemIds, watched).exceptionOrNull()?.let { e ->
+            val why = e.said() ?: words("server_no_response").string()
+            (if (watched) words("details_mark_watched_failed", why) else words("details_mark_unwatched_failed", why)).string()
+        }
 
     /** The group's title [item] is watched from when that's a list rather than the item itself or its show (which decide by themselves what follows). */
     private fun groupPlaylistOf(groupId: String, item: dev.nitrate.core.model.MediaItem): String? {

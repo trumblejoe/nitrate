@@ -24,6 +24,12 @@ sealed interface ServerEvent {
         val itemIds: List<String>,
         /** Each item's watch state now, as the server sent it (empty from servers that send none). */
         val states: Map<String, dev.nitrate.core.model.UserState> = emptyMap(),
+        /**
+         * Whether pages load again for it. False for marks to show where they are and nothing more: a
+         * press the server hasn't saved yet (a page read now would have the old state), and the server's
+         * push repeating what pages have already loaded again for.
+         */
+        val reload: Boolean = true,
     ) : ServerEvent
 
     /** A SyncPlay command for this device's group. */

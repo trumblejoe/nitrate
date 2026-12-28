@@ -164,4 +164,20 @@ class SharedAnswersTest {
         assertEquals(3, c.queryPage(query, 2, 5).second)
         assertTrue(total >= 0)
     }
+
+    /** An answer asked for before a change isn't kept after it, nor given to whoever asks after it. */
+    @Test fun anAnswerFromBeforeAChangeIsNotKept() = kotlinx.coroutines.runBlocking {
+        val cache = dev.nitrate.core.cache.AnswerCache({ 0L })
+        val kind = dev.nitrate.core.cache.AnswerKind.WATCHING
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val early = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { cache.get("next", kind) { gate.await(); "old" }.first }
+        val since = cache.changesNow()
+        cache.userDataChanged()
+        assertEquals("new", cache.get("next", kind) { "new" }.first)
+        gate.complete(Unit)
+        assertEquals("old", early.await())
+        assertEquals("new", cache.get("next", kind) { "asked again" }.first)
+        cache.put("next", kind, "bundled before", since)
+        assertEquals("new", cache.get("next", kind) { "asked again" }.first)
+    }
 }

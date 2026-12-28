@@ -24,14 +24,20 @@ class HomeLatestTest {
     private var libraries = """[{"Id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","Name":"Movies","Type":"CollectionFolder","CollectionType":"movies"}]"""
 
     private var listsAsked = 0
+    private var features = ""
+    private val homes = mutableListOf<String>()
+    private val asked = mutableListOf<String>()
 
     private val engine = MockEngine { request ->
         val body = when (request.url.encodedPath) {
             "/UserViews" -> { listsAsked++; delay(2_000); """{"Items":$libraries}""" }
             "/Items" -> if (request.url.parameters["parentId"] != null)
                 """{"Items":[{"Id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","Name":"New film","Type":"Movie"}]}""" else """{"Items":[]}"""
+            "/Nitrate/Companion" -> """{"Version":"1","Features":[$features]}"""
+            "/Nitrate/Home" -> { homes += request.url.parameters["resume"] + "/" + request.url.parameters["nextUp"]; """{"Resume":[],"NextUp":[],"Latest":[]}""" }
             else -> """{"Items":[]}"""
         }
+        synchronized(asked) { asked += request.url.encodedPath }
         respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
     }
 
@@ -88,5 +94,17 @@ class HomeLatestTest {
         cache.map.keys.filter { it.startsWith("views-at/") }.forEach { cache.map[it] = "0" }
         val rows = client().also { it.restoreSession() }.homeRowsProgress().first { it.complete }.rows
         assertEquals(emptyList<String>(), rows.filter { it.key.startsWith("home/latest/") }.map { it.key })
+    }
+
+    /** Continue Watching and Next Up kept as one row (nothing changed for it): the Companion isn't asked for either. */
+    @Test fun aKeptRowIsntAskedForInTheBundle() = runBlocking {
+        features = "\"home\""
+        val c = client().also { it.restoreSession() }
+        val kept = setOf(dev.nitrate.core.rows.ContinueAndNext.KEY)
+        c.homeRowsProgress(kept, combineContinueNextUp = true).first { it.complete }
+        assertEquals("only what is new in the libraries", listOf("false/false"), homes)
+        assertTrue("nor Jellyfin: $asked", synchronized(asked) { asked.none { it.endsWith("/NextUp") || it.endsWith("/Resume") } })
+        c.homeRowsProgress(emptySet(), combineContinueNextUp = true).first { it.complete }
+        assertEquals("true/true", homes.last())
     }
 }

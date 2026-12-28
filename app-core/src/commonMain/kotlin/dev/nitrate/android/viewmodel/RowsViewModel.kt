@@ -19,6 +19,7 @@ import dev.nitrate.core.pages.RowSource
 import dev.nitrate.core.rows.MediaRow
 import dev.nitrate.core.rows.RowDisplay
 import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -97,11 +98,19 @@ class RowsViewModel(
     val entries: StateFlow<List<RowEntry>> = combine(layout, builtIn) { l, b -> PageComposer.entries(b?.getOrNull().orEmpty().map { it.key }, l) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val state: StateFlow<RowsState> = combine(builtIn, entries, custom, defaults) { b, e, c, look ->
+    /**
+     * Watch states heard since the rows on screen were read, put on their cards at once (`RowMarks`) while
+     * the page loads again: a press shows here before the server has saved it. [saved]: the server has it,
+     * so rows read from now on have it too.
+     */
+    private class HeardMark(val state: dev.nitrate.core.model.UserState, val saved: Boolean, val atMs: Long)
+    private val heardMarks = MutableStateFlow<Map<String, HeardMark>>(emptyMap())
+
+    val state: StateFlow<RowsState> = combine(builtIn, entries, custom, defaults, heardMarks) { b, e, c, look, heard ->
         when {
             b == null -> RowsState.Loading
             b.isFailure && c.isEmpty() -> RowsState.Error(b.exceptionOrNull()?.said() ?: words("rows_failed_to_load").string())
-            else -> RowsState.Loaded(PageComposer.rows(e, b.getOrNull().orEmpty().map { it.copy(defaultDisplay = look(it).normalized()) }, c))
+            else -> RowsState.Loaded(RowMarks.on(PageComposer.rows(e, b.getOrNull().orEmpty().map { it.copy(defaultDisplay = look(it).normalized()) }, c), heard.mapValues { it.value.state }))
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RowsState.Loading)
 
@@ -128,6 +137,29 @@ class RowsViewModel(
         changes.onEach { lastToken = null }.debounce(LIVE_REFRESH_DEBOUNCE_MS).collect { refresh(checked = true) }
     }
 
+    /** The page's load under way; a newer one takes its place, so an answer from before a change never lands on top of one from after it. */
+    private var loading: kotlinx.coroutines.Job? = null
+    /** A load of every row was asked for and hasn't finished: whatever replaces it loads every row too. */
+    private var wholeDue = false
+
+    private fun loadInPlace(load: suspend () -> Unit) {
+        loading?.cancel()
+        loading = viewModelScope.launch {
+            // What the server already had as this load began is in what it reads.
+            val now = dev.nitrate.android.nowMs()
+            val had = heardMarks.value.filterValues { it.saved || now - it.atMs > UNSAVED_MARK_MS }
+            load()
+            heardMarks.value = heardMarks.value.filter { (id, m) -> had[id] !== m }
+        }
+    }
+
+    private fun hearMarks() = viewModelScope.launch {
+        server.watchChanges().collect { e ->
+            val now = dev.nitrate.android.nowMs()
+            heardMarks.value += e.states.mapValues { HeardMark(it.value, e.reload, now) }
+        }
+    }
+
     init {
         // Last time's rows straight away (read first, so the load knows they're on screen); the
         // fresh page replaces them once it has arrived.
@@ -143,6 +175,7 @@ class RowsViewModel(
             refresh(checked = true)
         }
         watchChanges()
+        hearMarks()
         // Titles per row changed: every row loaded again at the new length (none kept as unchanged).
         viewModelScope.launch {
             rowTitles().drop(1).collect { n ->
@@ -191,20 +224,23 @@ class RowsViewModel(
      * marks read afresh when the user's watch state changed (`RowChanges`).
      */
     private fun refresh(checked: Boolean) {
+        if (!checked) wholeDue = true
         val skipping = loadProgressSkipping
         if (skipping != null) {
-            viewModelScope.launch {
+            loadInPlace {
                 _refreshing.value = true
+                val whole = wholeDue
                 // Back from the player: what the playback did, not what was true before it.
                 server.stopsSettled()
                 val check = runCatching { dev.nitrate.core.diagnostics.withQueryOrigin(origin) { server.changeCheck(stamps) } }.getOrNull()
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 check?.let { checked(it.token) }
                 // One row or two for Continue Watching and Next Up: rows loaded under the other choice are never kept
                 // (they'd stand beside the new ones), so the page loads whole, in its own order.
                 val combine = (userId?.let { id -> runCatching { store.prefs(id).first() }.getOrNull() } ?: dev.nitrate.core.pages.DisplayPrefs()).combineContinueNextUp
                 val before = lastRows.orEmpty()
                 val fits = dev.nitrate.core.rows.ContinueAndNext.fits(before, combine)
-                val kept = if (!checked || !fits || check == null || stamps == null) emptyList() else {
+                val kept = if (whole || !fits || check == null || stamps == null) emptyList() else {
                     val keep = dev.nitrate.core.rows.RowChanges.keepable(before, check.changed, dev.nitrate.android.nowMs())
                     if (keep.isNotEmpty() && dev.nitrate.core.rows.ChangeArea.WATCH in check.changed)
                         dev.nitrate.core.diagnostics.withQueryOrigin(origin) { server.withFreshMarks(keep) } else keep
@@ -221,7 +257,7 @@ class RowsViewModel(
         val progressive: (suspend () -> kotlinx.coroutines.flow.Flow<dev.nitrate.core.rows.RowsProgress>)? =
             loadProgress?.let { lp -> { lp.invoke() } }
         if (progressive != null) {
-            viewModelScope.launch {
+            loadInPlace {
                 _refreshing.value = true
                 server.stopsSettled()
                 load(null, progressive)
@@ -268,20 +304,23 @@ class RowsViewModel(
                 patience.cancel()
             }
         }
+        // Replaced by a newer load: that one shows the page.
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
         // Keep showing old rows if a background refresh fails.
         outcome.exceptionOrNull()?.let { e -> if (builtIn.value?.isSuccess != true) builtIn.value = Result.failure(e) }
         loadCustom(layout.value.entries.filter { it.isCustom })
         val rows = finished
         _refreshing.value = false
-        if (rows != null) { lastRows = rows; stamps = token }
+        if (rows != null) { lastRows = rows; stamps = token; wholeDue = false }
         if (cache != null && rows != null) cache.write(account, pageKey, dev.nitrate.android.storage.CachedPage(rows, custom.value, token, customStamps.toMap()))
     }
 
     private fun refreshAll() {
-        viewModelScope.launch {
+        loadInPlace {
             _refreshing.value = true
             server.stopsSettled()
             val result = runCatching { dev.nitrate.core.diagnostics.withQueryOrigin(origin) { loadBuiltIn() }.map { it.copy(defaultDisplay = it.defaultDisplay.normalized()) } }
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
             result.getOrNull()?.forEach { knownTitles[it.key] = it.title }
             // Keep showing old rows if a background refresh fails.
             if (result.isSuccess || builtIn.value?.isSuccess != true) builtIn.value = result
@@ -344,6 +383,7 @@ class RowsViewModel(
                 items?.let { e.id to MediaRow(e.rowKey, e.title?.takeIf { it.isNotBlank() }?.let(Words::plain) ?: app?.title ?: defaultTitle(e), it, (e.display ?: app?.defaultDisplay ?: PageComposer.defaultDisplay(e.source)).normalized(), more, mixesNext = app?.mixesNext == true, comingUp = app?.comingUp == true) }
             }
         }.awaitAll().filterNotNull().toMap()
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
         if (token != null) (kept.keys + loaded.keys).forEach { id -> entries.firstOrNull { it.id == id }?.let { customStamps[id] = dev.nitrate.core.rows.RowChanges.stampOf(it.source, token) } }
         // A kept row takes its entry's current title and look (only its cards were kept).
         val keptNow = kept.mapNotNull { (id, row) ->
@@ -399,6 +439,9 @@ class RowsViewModel(
 }
 
 private const val LIVE_REFRESH_DEBOUNCE_MS = 300L
+
+/** How long a press the server never said it saved keeps showing over what the server has. */
+private const val UNSAVED_MARK_MS = 35_000L
 
 /** How long the server's change counters, once asked, serve a page's custom rows without asking again. */
 private const val TOKEN_REUSE_MS = 5_000L

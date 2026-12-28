@@ -628,6 +628,14 @@ data class PartnersInfo(
     /** The group with [id]; when it no longer has it (a title was added or removed since), the same people's first. */
     fun group(id: String?): WatchGroup? = groups.withId(id)
 
+    /** With [itemIds] marked watched (or not) in the user's record of each of [groupIds], as the server will have them once it's saved. */
+    fun marked(groupIds: List<String>, itemIds: List<String>, watched: Boolean): PartnersInfo {
+        val ids = groupIds.flatMap(::each).map { it.id }.toSet()
+        return copy(groups = groups.map { g ->
+            if (g.id !in ids) g else g.copy(ownRecord = g.ownRecord.orEmpty().let { if (watched) it + itemIds else it - itemIds.toSet() })
+        })
+    }
+
     /** The whole group [id] is of. */
     fun wholeGroup(id: String?): WatchGroup? = whole.firstOrNull { GroupIds.same(it.id, id) }
 

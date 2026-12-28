@@ -49,7 +49,7 @@ val GroupIcon: ImageVector by lazy {
  * A page entered from watch group [groupId] (its Watching together card, or Watch groups): the
  * group's own marks on the title's parts ([GroupMarks]), apart from the user's own Watched.
  */
-class TvGroupMarks internal constructor(val container: AppContainer, val groupId: String, private val scope: CoroutineScope) {
+class TvGroupMarks internal constructor(val container: AppContainer, val groupId: String, private val scope: CoroutineScope, private val tell: (String) -> Unit) {
     internal var asking by mutableStateOf<Triple<WatchGroup, MediaItem, List<WatchGroup>>?>(null)
 
     /** Toggles [item] in [group]'s record, asking "Just this group / All groups where it's next" only when it's next in other groups too. */
@@ -60,7 +60,7 @@ class TvGroupMarks internal constructor(val container: AppContainer, val groupId
     }
 
     internal fun mark(groupIds: List<String>, item: MediaItem, watched: Boolean) {
-        scope.launch { container.markForGroups(groupIds, listOf(item.id), watched) }
+        scope.launch { container.markForGroupsSaid(groupIds, listOf(item.id), watched)?.let(tell) }
     }
 }
 
@@ -90,7 +90,8 @@ val LocalViewing = staticCompositionLocalOf<TvViewing?> { null }
 @Composable
 fun ProvideGroupMarks(container: AppContainer, groupId: String?, onSwitch: ((String?) -> Unit)? = null, onOpenGroup: ((String, String?) -> Unit)? = null, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
-    val marks = remember(groupId) { groupId?.let { TvGroupMarks(container, it, scope) } }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val marks = remember(groupId) { groupId?.let { TvGroupMarks(container, it, scope) { said -> android.widget.Toast.makeText(context, said, android.widget.Toast.LENGTH_LONG).show() } } }
     val viewing = remember(groupId, onSwitch, onOpenGroup) { TvViewing(container, groupId, onSwitch, onOpenGroup) }
     CompositionLocalProvider(LocalGroupMarks provides marks, LocalViewing provides viewing) { content() }
     marks?.let { GroupMarkQuestion(it) }

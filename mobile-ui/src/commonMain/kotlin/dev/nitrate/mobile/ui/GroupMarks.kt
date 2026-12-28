@@ -43,7 +43,7 @@ fun groupMarkFor(actions: AppActions, item: MediaItem): WatchGroup? {
 }
 
 /** A page's group marks: toggles one, asking "Just this group / All groups where it's next" only when it's next in other groups too. */
-class GroupMarker internal constructor(private val actions: AppActions, private val scope: CoroutineScope) {
+class GroupMarker internal constructor(private val actions: AppActions, private val scope: CoroutineScope, private val tell: (String) -> Unit) {
     internal var asking by mutableStateOf<Triple<WatchGroup, MediaItem, List<WatchGroup>>?>(null)
 
     fun toggle(group: WatchGroup, item: MediaItem) {
@@ -53,7 +53,7 @@ class GroupMarker internal constructor(private val actions: AppActions, private 
     }
 
     internal fun mark(groupIds: List<String>, item: MediaItem, watched: Boolean) {
-        scope.launch { actions.container.markForGroups(groupIds, listOf(item.id), watched) }
+        scope.launch { actions.container.markForGroupsSaid(groupIds, listOf(item.id), watched)?.let(tell) }
     }
 }
 
@@ -61,7 +61,8 @@ class GroupMarker internal constructor(private val actions: AppActions, private 
 @Composable
 fun rememberGroupMarker(actions: AppActions): GroupMarker {
     val scope = rememberCoroutineScope()
-    return remember(actions) { GroupMarker(actions, scope) }
+    val tell = dev.nitrate.mobile.platform.rememberPlatformActions().toast
+    return remember(actions) { GroupMarker(actions, scope, tell) }
 }
 
 /** "Also mark it watched in Group · Kim, where it's next too?": Just this group / All groups where it's next. */

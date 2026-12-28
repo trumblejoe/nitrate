@@ -61,7 +61,19 @@ class AnswerCache(private val nowMs: () -> Long, private val maxEntries: Int = 4
 
     private val lock = Mutex()
     private val kept = LinkedHashMap<String, Kept>()
-    private val waiting = HashMap<String, CompletableDeferred<Any>>()
+    private val waiting = HashMap<String, Asking>()
+
+    /** An answer on its way: whoever asks meanwhile waits for it, unless a change lets it go ([letGo]). */
+    private class Asking(val kind: AnswerKind) { val answer = CompletableDeferred<Any>() }
+
+    /** How many times watch state or the library changed: an answer asked for before the last one may be out of date. */
+    private var changes = 0L
+
+    /**
+     * Answers still on their way that [drop] picks were asked before a change: those waiting get them,
+     * but they're neither kept nor given to anyone asking from now on.
+     */
+    private fun letGo(drop: (key: String, kind: AnswerKind) -> Boolean) { waiting.entries.removeAll { drop(it.key, it.value.kind) } }
 
     /**
      * The answer to [key], fetched with [load] only when nobody has it or is already fetching it.
@@ -70,67 +82,83 @@ class AnswerCache(private val nowMs: () -> Long, private val maxEntries: Int = 4
     @Suppress("UNCHECKED_CAST")
     suspend fun <T : Any> get(key: String, kind: AnswerKind, load: suspend () -> T): Pair<T, AnswerSource> {
         while (true) {
-            var mine: CompletableDeferred<Any>? = null
-            val other: CompletableDeferred<Any>?
+            var mine: Asking? = null
+            val other: Asking?
             lock.withLock {
                 kept[key]?.let { k ->
                     if (nowMs() - k.atMs in 0 until k.kind.keepMs) return k.value as T to AnswerSource.KEPT
                     kept.remove(key)
                 }
                 other = waiting[key]
-                if (other == null) mine = CompletableDeferred<Any>().also { waiting[key] = it }
+                if (other == null) mine = Asking(kind).also { waiting[key] = it }
             }
             if (other != null) {
                 try {
-                    return other.await() as T to AnswerSource.JOINED
+                    return other.answer.await() as T to AnswerSource.JOINED
                 } catch (e: CancellationException) {
                     // The asker fetching it went away: fetch it ourselves, unless we're going too.
                     currentCoroutineContext().ensureActive()
                     continue
                 }
             }
-            val deferred = mine!!
+            val asking = mine!!
             try {
                 val value = load()
                 lock.withLock {
-                    if (waiting[key] === deferred) {
+                    if (waiting[key] === asking) {
                         waiting.remove(key)
                         kept[key] = Kept(value, nowMs(), kind)
                         while (kept.size > maxEntries) kept.remove(kept.keys.first())
                     }
                 }
-                deferred.complete(value)
+                asking.answer.complete(value)
                 return value to AnswerSource.FETCHED
             } catch (e: Throwable) {
-                lock.withLock { if (waiting[key] === deferred) waiting.remove(key) }
-                deferred.completeExceptionally(e)
+                lock.withLock { if (waiting[key] === asking) waiting.remove(key) }
+                asking.answer.completeExceptionally(e)
                 throw e
             }
         }
     }
 
-    /** Keeps [value] as the answer to [key], as if just fetched (an answer that came another way, e.g. in a bundle). */
-    suspend fun put(key: String, kind: AnswerKind, value: Any) = lock.withLock {
+    /** Where the changes stand now, for [put]: taken before asking. */
+    suspend fun changesNow(): Long = lock.withLock { changes }
+
+    /**
+     * Keeps [value] as the answer to [key], as if just fetched (an answer that came another way, e.g. in a
+     * bundle), unless something changed since it was asked for ([since], from [changesNow]).
+     */
+    suspend fun put(key: String, kind: AnswerKind, value: Any, since: Long? = null): Unit = lock.withLock {
+        if (since != null && since != changes) return@withLock
         kept[key] = Kept(value, nowMs(), kind)
         while (kept.size > maxEntries) kept.remove(kept.keys.first())
     }
 
     /** Lets go of the kept answers [drop] picks ([key] is the whole request). */
-    suspend fun forget(drop: (key: String, kind: AnswerKind) -> Boolean) = lock.withLock { kept.entries.removeAll { drop(it.key, it.value.kind) } }
+    suspend fun forget(drop: (key: String, kind: AnswerKind) -> Boolean): Unit = lock.withLock {
+        letGo(drop)
+        kept.entries.removeAll { drop(it.key, it.value.kind) }
+    }
 
     /**
      * Changes kept answers in place ([change] gives the new value, or the same one), keeping when
      * they were fetched: for watch state that changed without changing which titles a list holds.
      */
     suspend fun patch(change: (Any) -> Any) = lock.withLock {
+        changes++
+        letGo { _, kind -> kind.userData }
         kept.entries.forEach { e -> val now = change(e.value.value); if (now !== e.value.value) e.setValue(Kept(now, e.value.atMs, e.value.kind)) }
     }
 
     /** Lets go of answers showing watch state (after it changed here or on another device). */
-    suspend fun userDataChanged() = lock.withLock { kept.entries.removeAll { it.value.kind.userData } }
+    suspend fun userDataChanged(): Unit = lock.withLock {
+        changes++
+        letGo { _, kind -> kind.userData }
+        kept.entries.removeAll { it.value.kind.userData }
+    }
 
     /** Lets go of everything (the library changed, or another account). */
-    suspend fun clear() = lock.withLock { kept.clear() }
+    suspend fun clear() = lock.withLock { changes++; waiting.clear(); kept.clear() }
 
     /** How many answers are kept now. */
     suspend fun size(): Int = lock.withLock { kept.size }

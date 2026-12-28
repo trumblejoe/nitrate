@@ -156,8 +156,9 @@ internal suspend fun JellyfinClient.companionBecause(): List<MediaRow>? {
  */
 internal suspend fun JellyfinClient.homeBundle(skip: Set<String>, combine: Boolean) {
     if (!companionHas("home")) return
-    val wantsResume = combine || "home/continue_watching" !in skip
-    val wantsNextUp = combine || "home/next_up" !in skip
+    // The one row, or the two: hidden, or kept because nothing changed, its titles aren't asked for.
+    val wantsResume = (if (combine) dev.nitrate.core.rows.ContinueAndNext.KEY else "home/continue_watching") !in skip
+    val wantsNextUp = (if (combine) dev.nitrate.core.rows.ContinueAndNext.KEY else "home/next_up") !in skip
     // Continue Reading and Listening come along (each a second's sort by date played when asked alone).
     val books = ("home/continue_reading" !in skip || "home/continue_listening" !in skip) && mayHoldBooks()
     val wantsReading = books && "home/continue_reading" !in skip
@@ -169,6 +170,8 @@ internal suspend fun JellyfinClient.homeBundle(skip: Set<String>, combine: Boole
             else -> null
         }
     }
+    if (!wantsResume && !wantsNextUp && !wantsReading && !wantsListening && libraries.isEmpty()) return
+    val since = answers.changesNow()
     runCatching {
         val bundle = withQueryOriginHere("Home in one request") {
             get(
@@ -180,17 +183,17 @@ internal suspend fun JellyfinClient.homeBundle(skip: Set<String>, combine: Boole
                 ),
             ).decode<HomeBundleDto>()
         }
-        bundle.resume?.let { keepList(arrayOf("UserItems", "Resume"), resumeQuery(null, null), it.map { d -> d.toMediaItem() }) }
-        bundle.nextUp?.let { keepList(arrayOf("Shows", "NextUp"), nextUpQuery(), it.map { d -> d.toMediaItem() }) }
+        bundle.resume?.let { keepList(arrayOf("UserItems", "Resume"), resumeQuery(null, null), it.map { d -> d.toMediaItem() }, since) }
+        bundle.nextUp?.let { keepList(arrayOf("Shows", "NextUp"), nextUpQuery(), it.map { d -> d.toMediaItem() }, since) }
         bundle.latest.forEach { l ->
             val id = normalizeId(l.libraryId)
             val (view, kind) = libraries.firstOrNull { it.first.id == id } ?: return@forEach
-            keepList(arrayOf("Items"), queryParams(view.id, kind, if (kind == "Movie") "DateCreated" else "DateLastContentAdded", "Descending", null, null), l.items.map { d -> d.toMediaItem() })
+            keepList(arrayOf("Items"), queryParams(view.id, kind, if (kind == "Movie") "DateCreated" else "DateLastContentAdded", "Descending", null, null), l.items.map { d -> d.toMediaItem() }, since)
         }
         // An older Companion leaves these out: the rows then ask as usual.
-        bundle.reading?.let { keepList(arrayOf("Items"), booksQuery(null, "IsResumable", rowLimit), it.map { d -> d.toMediaItem() }) }
-        bundle.readingDone?.let { keepList(arrayOf("Items"), booksQuery(null, "IsPlayed", 10), it.map { d -> d.toMediaItem() }) }
-        bundle.listening?.let { keepList(arrayOf("UserItems", "Resume"), listeningQuery(), it.map { d -> d.toMediaItem() }) }
+        bundle.reading?.let { keepList(arrayOf("Items"), booksQuery(null, "IsResumable", rowLimit), it.map { d -> d.toMediaItem() }, since) }
+        bundle.readingDone?.let { keepList(arrayOf("Items"), booksQuery(null, "IsPlayed", 10), it.map { d -> d.toMediaItem() }, since) }
+        bundle.listening?.let { keepList(arrayOf("UserItems", "Resume"), listeningQuery(), it.map { d -> d.toMediaItem() }, since) }
     }
 }
 
@@ -220,7 +223,9 @@ internal fun JellyfinClient.homeJobs(fresh: Boolean = false, skip: Set<String> =
     val bundle = kotlinx.coroutines.sync.Mutex()
     var bundled = false
     val first: suspend () -> Unit = { bundle.withLock { if (!bundled) { bundled = true; homeBundle(skip, combine) } } }
-    return homeJobList(fresh, skip, combine).map { it.after(first) }
+    // The groups' row and "Because you watched" find nothing in it: they start at once beside it.
+    val apart = dev.nitrate.core.rows.BecauseYouWatched.slots().keys + dev.nitrate.core.partners.TogetherRow.KEY
+    return homeJobList(fresh, skip, combine).map { job -> if (job.keys.isNotEmpty() && job.keys.keys.all { it in apart }) job else job.after(first) }
 }
 
 /**

@@ -109,6 +109,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -1023,8 +1024,8 @@ class JellyfinClient(
         (accountKey ?: "$baseUrl|$userId") + "|" + url(*segments, query = listQuery(segments, query))
 
     /** Keeps [items] as the answer to that list request, as if just asked (from the Companion's bundle). */
-    internal suspend fun keepList(segments: Array<out String>, query: Map<String, Any?>, items: List<MediaItem>) =
-        answers.put(answerKey(segments, query), answerKind(segments), items)
+    internal suspend fun keepList(segments: Array<out String>, query: Map<String, Any?>, items: List<MediaItem>, since: Long? = null) =
+        answers.put(answerKey(segments, query), answerKind(segments), items, since)
 
     // ---- The Companion plugin's lighter ways (each falls back to the usual requests) ----
 
@@ -1733,10 +1734,16 @@ class JellyfinClient(
     override suspend fun setPlayed(itemId: String, played: Boolean, before: dev.nitrate.core.model.UserState?, inside: Map<String, dev.nitrate.core.model.UserState>): Boolean {
         // Shown at once, before the server answers (it may take a moment on a busy server); a show's or
         // season's parts with it.
-        if (before != null) say(mapOf(itemId to before.marked(played, clock())) + inside.mapValues { it.value.marked(played, clock()) })
+        if (before != null) say(mapOf(itemId to before.marked(played, clock())) + inside.mapValues { it.value.marked(played, clock()) }, saved = false)
         // A show or season: once the server has the mark, what it now has for every part inside.
         val container = inside.isNotEmpty()
         pressed.update { it + (itemId to (played to clock())) }
+        // Sent whether or not the page it was pressed on is still open.
+        return appScope.async(currentCoroutineContext().minusKey(kotlinx.coroutines.Job)) { sendPlayed(itemId, played, before, container) }.await()
+    }
+
+    /** [setPlayed]'s sending: true once Jellyfin has saved it, false when the Companion saves it a moment later. */
+    private suspend fun sendPlayed(itemId: String, played: Boolean, before: dev.nitrate.core.model.UserState?, container: Boolean): Boolean {
         // A press, with the Companion: kept there at once and saved to Jellyfin a moment later.
         if (before != null && companionHas(WATCHED_QUEUE)) {
             val queued = try {
@@ -1750,8 +1757,11 @@ class JellyfinClient(
                 if (queued.notFound.isEmpty()) {
                     // Saved a moment later: if the server doesn't say so soon, what it has is read and shown.
                     appScope.launch {
-                        val heard = kotlinx.coroutines.withTimeoutOrNull(PRESS_CONFIRM_MS) { pushed.first { itemId in it.itemIds } }
-                        if (heard == null) watchStateFromServer(listOf(itemId))
+                        for ((i, wait) in PRESS_LOOKS_MS.withIndex()) {
+                            if (kotlinx.coroutines.withTimeoutOrNull(wait) { pushed.first { itemId in it.itemIds } } != null) break
+                            val now = runCatching { userStates(listOf(itemId)) }.getOrNull().orEmpty()
+                            if (now[itemId]?.played == played || i == PRESS_LOOKS_MS.lastIndex) { if (now.isNotEmpty()) say(now); break }
+                        }
                         if (container) partsFromServer(itemId)
                     }
                     return false
@@ -2175,7 +2185,14 @@ class JellyfinClient(
             is ServerEvent.LibraryChanged -> { answers.clear(); viewsStale() }
             is ServerEvent.UserDataChanged -> {
                 pushed.tryEmit(it)
-                withoutRestoring(it)?.let { e -> watchStateChanged(e.states); if (!alreadySaid(e)) watchFlow.tryEmit(e) }
+                withoutRestoring(it)?.let { e ->
+                    watchStateChanged(e.states)
+                    when (repeats(e)) {
+                        Repeat.ALL -> Unit
+                        Repeat.WITH_HOLDERS -> watchFlow.tryEmit(e.copy(reload = false))
+                        Repeat.NO -> watchFlow.tryEmit(e)
+                    }
+                }
             }
             else -> Unit
         }
@@ -2242,6 +2259,7 @@ class JellyfinClient(
     private var partnersListener: ((dev.nitrate.core.partners.PartnersInfo) -> Unit)? = null
 
     private val togetherLock = kotlinx.coroutines.sync.Mutex()
+    private val groupsRead = kotlinx.coroutines.sync.Mutex()
     private var togetherKept: Triple<kotlin.time.TimeMark, String?, Pair<Set<String>, dev.nitrate.core.partners.PartnersInfo?>>? = null
 
     /**
@@ -2254,9 +2272,12 @@ class JellyfinClient(
         togetherLock.withLock {
             togetherKept?.takeIf { it.second == accountKey && it.first.elapsedNow().inWholeMilliseconds < TOGETHER_KEPT_MS }?.let { return it.third }
         }
-        val features = cachedFeatures()
-        val info = if (dev.nitrate.core.partners.WatchPartners.FEATURE in features) partners() else null
-        return features to info
+        // Rows asking together wait for one read.
+        return groupsRead.withLock {
+            togetherLock.withLock { togetherKept?.takeIf { it.second == accountKey && it.first.elapsedNow().inWholeMilliseconds < TOGETHER_KEPT_MS } }?.let { return@withLock it.third }
+            val features = cachedFeatures()
+            features to if (dev.nitrate.core.partners.WatchPartners.FEATURE in features) partners() else null
+        }
     }
 
     /** Lets go of the rows' groups (a change was sent). */
@@ -3429,6 +3450,7 @@ class JellyfinClient(
 
     /** Watch states said here from the server's own answer, and when: the server's push repeating one isn't said twice. */
     private val saidStates = mutableMapOf<String, Pair<dev.nitrate.core.model.UserState, Long>>()
+    private enum class Repeat { ALL, WITH_HOLDERS, NO }
     private val saidLock = kotlinx.coroutines.sync.Mutex()
 
     /**
@@ -3440,18 +3462,32 @@ class JellyfinClient(
         say(states)
     }
 
-    /** [states] said as a change here at once (kept answers put right, pages told), and not again when the server's push repeats them. */
-    private suspend fun say(states: Map<String, dev.nitrate.core.model.UserState>) {
-        saidLock.withLock { val now = clock(); states.forEach { (k, v) -> saidStates[k] = v to now } }
+    /**
+     * [states] said as a change here at once (kept answers put right, pages told), and not again when the
+     * server's push repeats them. Not [saved] yet (a press just made): only the marks show, and pages load
+     * again when the server says it's saved.
+     */
+    private suspend fun say(states: Map<String, dev.nitrate.core.model.UserState>, saved: Boolean = true) {
+        saidLock.withLock { val now = clock(); states.forEach { (k, v) -> if (saved) saidStates[k] = v to now else saidStates -= k } }
         watchStateChanged(states)
-        watchFlow.emit(ServerEvent.UserDataChanged(states.keys.toList(), states))
+        watchFlow.emit(ServerEvent.UserDataChanged(states.keys.toList(), states, reload = saved))
     }
 
-    /** Whether the server's push [e] only repeats states said here a moment ago. */
-    private suspend fun alreadySaid(e: ServerEvent.UserDataChanged): Boolean = saidLock.withLock {
+    /**
+     * Whether the server's push [e] only repeats what was said here a moment ago: all of it, or with the
+     * season, show or folder the title is in (the server sends those too; they carry a count of what's unwatched).
+     */
+    private suspend fun repeats(e: ServerEvent.UserDataChanged): Repeat = saidLock.withLock {
         val now = clock()
         saidStates.entries.removeAll { now - it.value.second > SAID_KEPT_MS }
-        e.itemIds.isNotEmpty() && e.itemIds.all { id -> saidStates[id]?.first?.let { s -> e.states[id]?.let { sameMarks(it, s) } } == true }
+        fun said(id: String) = saidStates[id]?.first?.let { s -> e.states[id]?.let { sameMarks(it, s) } } == true
+        val rest = e.itemIds.filterNot(::said)
+        when {
+            e.itemIds.isEmpty() || rest.size == e.itemIds.size -> Repeat.NO
+            rest.isEmpty() -> Repeat.ALL
+            rest.all { e.states[it]?.unplayedCount != null } -> Repeat.WITH_HOLDERS
+            else -> Repeat.NO
+        }
     }
 
     private fun sameMarks(a: dev.nitrate.core.model.UserState, b: dev.nitrate.core.model.UserState) =
@@ -3478,8 +3514,11 @@ class JellyfinClient(
         const val WATCHED_QUEUE = "watchedqueue"
         /** How long a press is laid over the state kept for a playback counted apart. */
         const val PRESS_KEPT_MS = 60_000L
-        /** How long a press kept by the Companion waits for the server to say it's saved before what it has is read. */
-        const val PRESS_CONFIRM_MS = 30_000L
+        /**
+         * How long the server's word that a press was saved is waited for before looking for it, each time:
+         * its push normally comes within a second; without a live connection the first look finds it.
+         */
+        val PRESS_LOOKS_MS = listOf(3_000L, 7_000L, 20_000L)
 
         /** How long a state said here stops the server's push of the same one being said again. */
         const val SAID_KEPT_MS = 5_000L
