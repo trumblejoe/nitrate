@@ -2,6 +2,7 @@
 # Temporary: see .github/workflows/freeze-trial.yml. The whole of the phone's checks, three times, each with the
 # server and the app as new.
 dir="$RUNNER_TEMP/jellyfin"
+adb shell settings put global hide_error_dialogs 1
 pid=$(pgrep -f "^$dir/jellyfin/jellyfin" | head -1)
 mapfile -d '' -t server < "/proc/$pid/cmdline"
 stop() { pkill -f "^$dir/jellyfin/jellyfin"; while pgrep -f "^$dir/jellyfin/jellyfin" >/dev/null; do sleep 1; done; }
@@ -13,7 +14,6 @@ if [ "$1" = trace ]; then
 fi
 stop; mkdir "$dir/new"; cp -a "$dir/data" "$dir/config" "$dir/new/"
 echo "TRIAL machine: $(lscpu | sed -n 's/^Model name: *//p')"; adb shell getprop ro.boot.hardware.egl | sed 's/^/TRIAL egl /'; sleep 45
-[ "$1" = taps-small ] && { adb shell wm size 720x1600; adb shell wm density 280; }
 echo "TRIAL screen: $(adb shell wm size | tr '\n' ' ') $(adb shell wm density | tr '\n' ' ')"
 for n in 1 2 3; do
   stop; rm -rf "$dir/data" "$dir/config"; cp -a "$dir/new/data" "$dir/new/config" "$dir/"

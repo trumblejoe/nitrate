@@ -39,19 +39,16 @@ class Touch(app: String, instrumentation: Instrumentation, folder: File) : Scree
     fun tapAt(x: Int, y: Int) { device.click(x, y) }
 
     /**
-     * Two taps close enough together to count as a double tap ([UiDevice.click] waits too long between them). Sent
-     * without waiting for the app to have dealt with each: while a slow emulator draws a frame, the second would
-     * come too late to be one.
+     * Two taps close enough together to count as a double tap ([UiDevice.click] waits too long between them). Sent all
+     * at once, each touch stamped with its own moment just past, and without waiting for the app to deal with it: on a
+     * slow emulator even a short pause here ran late (350 ms for 80), and the taps came too far apart to be one.
      */
     fun doubleTap(x: Int, y: Int) {
-        repeat(2) {
-            val down = SystemClock.uptimeMillis()
-            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x.toFloat(), y.toFloat(), 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
-                instrumentation.uiAutomation.injectInputEvent(event, false)
-                event.recycle()
-            }
-            Thread.sleep(80)
+        val first = SystemClock.uptimeMillis() - 90
+        for (down in listOf(first, first + 70)) for ((action, at) in listOf(MotionEvent.ACTION_DOWN to down, MotionEvent.ACTION_UP to down + 20)) {
+            val event = MotionEvent.obtain(down, at, action, x.toFloat(), y.toFloat(), 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+            instrumentation.uiAutomation.injectInputEvent(event, false)
+            event.recycle()
         }
     }
 
