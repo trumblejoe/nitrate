@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
 import dev.nitrate.android.update.AppUpdater
 import dev.nitrate.android.update.UpdateState
 import dev.nitrate.core.update.AppRelease
+import dev.nitrate.core.update.VersionChanges
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
@@ -69,7 +70,7 @@ internal fun UpdateDialog(state: UpdateState, onUpdate: (AppRelease) -> Unit, on
     when (state) {
         is UpdateState.Available -> {
             val notesFocus = remember { FocusRequester() }
-            val hasNotes = state.release.notes.isNotEmpty()
+            val hasNotes = state.release.changes.isNotEmpty()
             Panel(
                 stringResource(R.string.update_dialog_available), { onLater(state.release) },
                 listOf(Choice(stringResource(R.string.update_dialog_update_now)) { onUpdate(state.release) }, Choice(stringResource(R.string.update_dialog_later)) { onLater(state.release) }),
@@ -78,7 +79,7 @@ internal fun UpdateDialog(state: UpdateState, onUpdate: (AppRelease) -> Unit, on
                 Text(state.release.title, style = MaterialTheme.typography.titleMedium)
                 if (hasNotes) {
                     Text(stringResource(R.string.update_dialog_whats_new), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
-                    ReleaseNotes(state.release.notes, notesFocus)
+                    ReleaseNotes(state.release.changes, notesFocus)
                 }
             }
         }
@@ -105,18 +106,18 @@ internal fun UpdateDialog(state: UpdateState, onUpdate: (AppRelease) -> Unit, on
 }
 
 /**
- * Every change, in a box of its own height so a long list never pushes the choices off the screen.
+ * Every change, under each version's name when the update skips some, in a box of its own height so a long list never pushes the choices off the screen.
  * It rolls slowly by itself (a pause at the top, down to the end, a pause, back to the top) until
  * someone scrolls it with ▲▼, which works once it has focus (Up from the choices goes straight to it).
  */
 @Composable
-internal fun ReleaseNotes(notes: List<String>, focus: FocusRequester = remember { FocusRequester() }, maxHeight: Int = 260) {
+internal fun ReleaseNotes(changes: List<VersionChanges>, focus: FocusRequester = remember { FocusRequester() }, maxHeight: Int = 260) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     var focused by remember { mutableStateOf(false) }
     var byHand by remember { mutableStateOf(false) }
-    val notesLabel = stringResource(R.string.update_dialog_notes_label, notes.joinToString(". "))
-    LaunchedEffect(notes, byHand) {
+    val notesLabel = stringResource(R.string.update_dialog_notes_label, changes.flatMap { v -> if (changes.size > 1) listOf(v.title) + v.notes else v.notes }.joinToString(". "))
+    LaunchedEffect(changes, byHand) {
         if (byHand) return@LaunchedEffect
         while (true) {
             delay(3_000)
@@ -149,7 +150,10 @@ internal fun ReleaseNotes(notes: List<String>, focus: FocusRequester = remember 
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            notes.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+            changes.forEachIndexed { i, version ->
+                if (changes.size > 1) Text(version.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = if (i == 0) 0.dp else 8.dp))
+                version.notes.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+            }
         }
         if (scroll.maxValue > 0) Text(
             if (focused) stringResource(R.string.update_dialog_scroll_focused) else stringResource(R.string.update_dialog_scroll_hint),
