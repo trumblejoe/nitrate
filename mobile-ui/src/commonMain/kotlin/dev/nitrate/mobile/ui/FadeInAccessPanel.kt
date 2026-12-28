@@ -37,7 +37,8 @@ internal fun PlaceSwitch(fadeIn: Boolean, onFadeIn: () -> Unit, onNitrate: () ->
                 style = MaterialTheme.typography.labelLarge, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium,
                 color = if (chosen) contentOn(accent) else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.clip(pillShape()).background(if (chosen) accent else androidx.compose.ui.graphics.Color.Transparent)
-                    .selectable(chosen, role = Role.Tab) { if (!chosen) go() }.padding(horizontal = 14.dp, vertical = 9.dp),
+                    // The chosen one too: over the Scripts page, Nitrate is back to the script.
+                    .selectable(chosen, role = Role.Tab, onClick = go).padding(horizontal = 14.dp, vertical = 9.dp),
             )
         }
     }

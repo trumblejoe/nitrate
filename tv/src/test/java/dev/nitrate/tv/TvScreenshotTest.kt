@@ -3010,6 +3010,10 @@ class TvScreenshotTest {
         c.writing.docs.value.forEach { c.writing.delete(it.id, backup = false) }
         app.getSharedPreferences("fadein_access", 0).edit().putString("account", c.server.currentAccountKey.orEmpty()).commit()
         android.webkit.CookieManager.getInstance().setCookie(dev.nitrate.core.writing.FadeInAccess.URL, "fi-sid=abc")
+        val networks = app.getSystemService(android.net.ConnectivityManager::class.java)
+        val network = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
+        org.robolectric.Shadows.shadowOf(network).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        org.robolectric.Shadows.shadowOf(networks).setNetworkCapabilities(networks.activeNetwork, network)
         check(dev.nitrate.android.writing.AccessPage.signedIn(app, c.server.currentAccountKey.orEmpty())) { "signed in" }
         check(dev.nitrate.android.writing.AccessPage.online(app)) { "online" }
     }, act = {

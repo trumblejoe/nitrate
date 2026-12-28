@@ -430,6 +430,9 @@ class ScreenshotTest {
         compose.onNodeWithContentDescription("Scripts").performClick()
         settle(500)
         compose.onNodeWithText("Open Writing in Fade In").assertExists()
+        compose.onNodeWithText("Nitrate").performClick()
+        settle(500)
+        compose.onNodeWithText("Open Writing in Fade In").assertDoesNotExist()
         compose.onNodeWithText("Fade In").performClick()
         settle(1_000)
     }) { actions -> WritingScreen(actions, onBack = {}) }
