@@ -30,15 +30,20 @@ data class PlaylistBreak(val id: String, val afterId: String, val amount: Int = 
 }
 
 /**
- * What the Watch Order Playlists plugin says about a playlist it keeps: that it's the one to watch, its breaks, and how many
- * of its titles aren't in the library ([missing]: told to admins only, 0 where they turned the label off) (`GET /WatchOrder/Guides`).
+ * What the Companion, which keeps playlists in watch orders, says about one (the Watch Order Playlists plugin, on a server that still has it): that it's the one to watch, its breaks, and how many
+ * of its titles aren't in the library ([missing]: told to admins only, 0 where they turned the label off) (`GET /Nitrate/WatchOrders/Guides`, or the plugin's `/WatchOrder/Guides`).
  */
-data class PlaylistGuide(val playlistId: String, val recommended: Boolean = false, val breaks: List<PlaylistBreak> = emptyList(), val missing: Int = 0)
+data class PlaylistGuide(val playlistId: String, val recommended: Boolean = false, val breaks: List<PlaylistBreak> = emptyList(), val missing: Int = 0) {
+    companion object {
+        /** The Companion keeps the watch orders. */
+        const val FEATURE = "watchorders"
+    }
+}
 
 /**
  * Who may change a playlist (its titles, their order, its name, deleting it): whoever the server lets, but
- * one the Watch Order Playlists plugin keeps only an admin. Everyone has a copy of their own there, which
- * the server would let them change, and the plugin only puts back what was changed at its next sync.
+ * one kept in a watch order only an admin. Everyone has a copy of their own there, which
+ * the server would let them change, and it only puts back what was changed at its next run.
  */
 object PlaylistEditing {
     fun allowed(fromPlugin: Boolean, isAdmin: Boolean, serverAllows: Boolean): Boolean = serverAllows && (isAdmin || !fromPlugin)

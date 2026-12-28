@@ -141,12 +141,14 @@ public class SmartCollectionJob : IScheduledTask
     private readonly Nitrate.Companion.Franchises.FranchiseKeeper _franchises;
     private readonly Nitrate.Companion.Franchises.ICollectionShelf _shelf;
     private readonly Nitrate.Companion.Channels.ChannelKeeper _channels;
+    private readonly Nitrate.Companion.WatchOrders.WatchOrderKeeper _orders;
     private readonly ILogger<SmartCollectionJob> _log;
 
     /// <summary>Initializes a new instance of the <see cref="SmartCollectionJob"/> class.</summary>
-    public SmartCollectionJob(SmartCollectionStore store, ILibraryManager library, ICollectionManager collections, IMediaSourceManager sources, Nitrate.Companion.Franchises.FranchiseKeeper franchises, Nitrate.Companion.Franchises.ICollectionShelf shelf, Nitrate.Companion.Channels.ChannelKeeper channels, ILogger<SmartCollectionJob> log)
+    public SmartCollectionJob(SmartCollectionStore store, ILibraryManager library, ICollectionManager collections, IMediaSourceManager sources, Nitrate.Companion.Franchises.FranchiseKeeper franchises, Nitrate.Companion.Franchises.ICollectionShelf shelf, Nitrate.Companion.Channels.ChannelKeeper channels, Nitrate.Companion.WatchOrders.WatchOrderKeeper orders, ILogger<SmartCollectionJob> log)
     {
         _channels = channels;
+        _orders = orders;
         _store = store;
         _library = library;
         _collections = collections;
@@ -166,7 +168,7 @@ public class SmartCollectionJob : IScheduledTask
     public const string TaskKey = "NitrateUpdateSmartCollections";
 
     /// <inheritdoc />
-    public string Description => "Keeps the Nitrate Companion's collections up to date: one for each franchise, when that's on, and those made from rules. Then the channels made from them.";
+    public string Description => "Keeps the Nitrate Companion's collections up to date: one for each franchise, when that's on, and those made from rules. Then the playlists in watch orders, and the channels made from them.";
 
     /// <inheritdoc />
     public string Category => "Nitrate Companion";
@@ -189,7 +191,19 @@ public class SmartCollectionJob : IScheduledTask
                 await _franchises.RunAsync(progress, cancellationToken).ConfigureAwait(false);
             }
 
-            // From the collections as they now are.
+            if (_orders.Due)
+            {
+                try
+                {
+                    await _orders.RunAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    _log.LogWarning(e, "The watch orders couldn't be updated.");
+                }
+            }
+
+            // From the collections and playlists as they now are.
             _channels.Run(cancellationToken);
 
             progress.Report(100);
@@ -324,12 +338,14 @@ public sealed class SmartCollectionWatcher : IHostedService, IDisposable
     private readonly ITaskManager _tasks;
     private readonly Nitrate.Companion.Franchises.FranchiseStore _franchises;
     private readonly Nitrate.Companion.Channels.ChannelKeeper _channels;
+    private readonly Nitrate.Companion.WatchOrders.WatchOrderKeeper _orders;
     private Timer? _timer;
 
     /// <summary>Initializes a new instance of the <see cref="SmartCollectionWatcher"/> class.</summary>
-    public SmartCollectionWatcher(ILibraryManager library, ITaskManager tasks, Nitrate.Companion.Franchises.FranchiseStore franchises, Nitrate.Companion.Channels.ChannelKeeper channels)
+    public SmartCollectionWatcher(ILibraryManager library, ITaskManager tasks, Nitrate.Companion.Franchises.FranchiseStore franchises, Nitrate.Companion.Channels.ChannelKeeper channels, Nitrate.Companion.WatchOrders.WatchOrderKeeper orders)
     {
         _channels = channels;
+        _orders = orders;
         _franchises = franchises;
         _library = library;
         _tasks = tasks;
@@ -375,7 +391,7 @@ public sealed class SmartCollectionWatcher : IHostedService, IDisposable
             return;
         }
 
-        if ((Plugin.Instance?.Configuration.SmartCollections?.Length ?? 0) == 0 && !_franchises.Settings.On && !_channels.On)
+        if ((Plugin.Instance?.Configuration.SmartCollections?.Length ?? 0) == 0 && !_franchises.Settings.On && !_channels.On && !_orders.Working)
         {
             return;
         }

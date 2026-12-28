@@ -57,6 +57,9 @@ public class SettingsController : ControllerBase
     /// <summary>"Metadata editors" (users who may edit titles; ticked here: every library).</summary>
     public const string MetadataEditors = "Metadata.Editors";
 
+    /// <summary>"Keep playlists in watch orders".</summary>
+    public const string WatchOrdersOn = "WatchOrders.On";
+
     /// <summary>"Make a collection for each franchise".</summary>
     public const string FranchisesOn = "Franchises.On";
 
@@ -78,10 +81,12 @@ public class SettingsController : ControllerBase
     private readonly Nitrate.Companion.Metadata.MetadataEditorStore _editors;
     private readonly Nitrate.Companion.Franchises.FranchiseStore _franchises;
     private readonly MediaBrowser.Model.Tasks.ITaskManager _tasks;
+    private readonly Nitrate.Companion.WatchOrders.WatchOrderStore _orders;
 
     /// <summary>Initializes a new instance of the <see cref="SettingsController"/> class.</summary>
-    public SettingsController(IUserManager users, ChatKeeping chats, Nitrate.Companion.Metadata.MetadataEditorStore editors, Nitrate.Companion.Franchises.FranchiseStore franchises, MediaBrowser.Model.Tasks.ITaskManager tasks)
+    public SettingsController(IUserManager users, ChatKeeping chats, Nitrate.Companion.Metadata.MetadataEditorStore editors, Nitrate.Companion.Franchises.FranchiseStore franchises, MediaBrowser.Model.Tasks.ITaskManager tasks, Nitrate.Companion.WatchOrders.WatchOrderStore orders)
     {
+        _orders = orders;
         _editors = editors;
         _franchises = franchises;
         _tasks = tasks;
@@ -93,7 +98,7 @@ public class SettingsController : ControllerBase
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public ActionResult<LogicSettingsPage> Get() => Admin() is { } refused ? refused : Page(_chats.Settings, _editors.Editors(), ChatIsOn, NamesListed, _franchises.Settings);
+    public ActionResult<LogicSettingsPage> Get() => Admin() is { } refused ? refused : Page(_chats.Settings, _editors.Editors(), ChatIsOn, NamesListed, _franchises.Settings, _orders.Settings.On);
 
     /// <summary>Saves changed settings (unknown keys are ignored); answers with them as saved.</summary>
     [HttpPost]
@@ -110,7 +115,7 @@ public class SettingsController : ControllerBase
         var settings = _chats.Settings;
         var franchises = _franchises.Settings;
         List<Guid>? editors = null;
-        bool? chatOn = null, names = null;
+        bool? chatOn = null, names = null, orders = null;
         try
         {
             if (post.Values.TryGetValue(ChatDays, out var days))
@@ -131,6 +136,11 @@ public class SettingsController : ControllerBase
             if (post.Values.TryGetValue(ScriptNames, out var listed))
             {
                 names = listed.GetBoolean();
+            }
+
+            if (post.Values.TryGetValue(WatchOrdersOn, out var ordered))
+            {
+                orders = ordered.GetBoolean();
             }
 
             franchises = franchises with
@@ -159,14 +169,25 @@ public class SettingsController : ControllerBase
         }
 
         SavePlugin(chatOn, names);
-        if (franchises != _franchises.Settings)
+        var changed = franchises != _franchises.Settings;
+        if (changed)
         {
             _franchises.Settings = franchises;
+        }
+
+        if (orders is { } wanted && wanted != _orders.Settings.On)
+        {
+            _orders.Settings = _orders.Settings with { On = wanted };
+            changed = true;
+        }
+
+        if (changed)
+        {
             // Made (or deleted) now rather than tonight.
             Nitrate.Companion.SmartCollections.SmartCollectionWatcher.RunNow(_tasks);
         }
 
-        return Page(_chats.Settings, _editors.Editors(), ChatIsOn, NamesListed, _franchises.Settings);
+        return Page(_chats.Settings, _editors.Editors(), ChatIsOn, NamesListed, _franchises.Settings, _orders.Settings.On);
     }
 
     private static int Whole(JsonElement value) => value.ValueKind switch
@@ -194,7 +215,7 @@ public class SettingsController : ControllerBase
     }
 
     /// <summary>The settings page: chat, writing and metadata editors.</summary>
-    public static LogicSettingsPage Page(ChatKeepingSettings chats, IReadOnlyList<Nitrate.Companion.Metadata.EditorScope> editors, bool chatOn = true, bool namesListed = true, Nitrate.Companion.Franchises.FranchiseSettings? franchises = null) => new(new[]
+    public static LogicSettingsPage Page(ChatKeepingSettings chats, IReadOnlyList<Nitrate.Companion.Metadata.EditorScope> editors, bool chatOn = true, bool namesListed = true, Nitrate.Companion.Franchises.FranchiseSettings? franchises = null, bool watchOrders = false) => new(new[]
     {
         new LogicSettingsSection(
             "Chat",
@@ -224,6 +245,14 @@ public class SettingsController : ControllerBase
             "Franchise collections",
             "An ordinary Jellyfin collection for each franchise in your libraries, films and shows together, such as every Star Wars film and series. They come from the Nitrate Metadata DB plugin; a title it has in no collection goes by the TMDB or TheTVDB collection in its own metadata. Your changes stay: a title you take out isn't put back, one you add stays, and a collection you rename or delete is left that way. They are updated every night and ten minutes after titles are added or removed.",
             Franchise(franchises ?? new Nitrate.Companion.Franchises.FranchiseSettings()),
+            "collections"),
+        new LogicSettingsSection(
+            "Watch orders",
+            "Playlists that put a franchise's films and episodes in the order to watch them, such as Star Wars by release or by story. The orders come from the Watch Order Playlists project on GitHub, checked for updates once a day. They hold no episode titles or summaries. If the Watch Order Playlists plugin is installed, uninstall it and restart Jellyfin: its playlists and settings are taken over, and everyone keeps their place.",
+            new[]
+            {
+                new LogicSetting(WatchOrdersOn, "Keep playlists in watch orders", "Each person chooses which orders to follow and gets a private playlist of each. Turning this off leaves the playlists as they are.", "check", JsonSerializer.SerializeToElement(watchOrders)),
+            },
             "collections"),
     });
 

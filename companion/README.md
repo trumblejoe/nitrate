@@ -71,6 +71,7 @@ like Jellyfin's own.
 | `POST /Nitrate/Devices/Report` | `{DeviceId, DeviceName, Summary}`: the caller's playback summary for one of their devices (the app's own JSON, up to 512 KB), replacing its last. Feature `devices`. |
 | `GET /Nitrate/Devices` · `DELETE /Nitrate/Devices/{userId}/{deviceId}` | Every device's latest summary, newest first (admins only); forgetting one (admins, or its owner). Kept in `nitrate-companion/devices.json`, at most 200. |
 | `GET /Nitrate/Credits/{itemId}` | `{Skips:[{CreditsStartMs, SceneStartMs, AfterCredits}], Checked}`: scenes in the title's credits as the nightly "Find scenes in the credits" task found them (404: not checked yet). Feature `credits`. |
+| `GET /Nitrate/WatchOrders` | `[{Name, Description, Titles, Here, Recommended, Following, PlaylistId}]`: the watch orders the caller could follow (`?collectionId=`: that collection's). `PUT …/Following` `{Name, On}`, `PUT …/Playlists` `{StartAtNext}`, `GET …/Guides` (breaks, Recommended). Feature `watchorders`. |
 | `GET /Nitrate/Mix/{itemId}` | `{TitleLufs, DialogueLufs, SpreadDb, OthersLouder, VoiceDb, BodyDb, ThinShare, SpeechFromSubtitles, Channels, Points:[[atMs, dialogueLufs, othersLufs, bodyDb]]}`: how the title's dialogue sits in its mix, measured by the nightly "Find scenes in the credits" task (404: not measured yet, or too little speech to say). Feature `mix`. |
 | `POST /Nitrate/Together/Invites` | `{UserIds, GroupId, ItemId?, ItemName?}`: invites people (up to 20) to the caller's watch-together (SyncPlay) group. Always 204: invites to private or unknown accounts are dropped without saying so. Feature `together`. |
 | `GET /Nitrate/Together/Invites` · `DELETE /Nitrate/Together/Invites/{id}` | The caller's open invites, newest first (kept in memory for 3 hours; a newer one to the same group replaces the older); dismissing one (joined or turned down). |
@@ -162,6 +163,11 @@ only this folder; the Nitrate apps talk to it over HTTP.
 It ships, or downloads once on first use, these others' works, all under the MIT licence:
 Whisper.net and whisper.cpp's tiny model (OpenAI Whisper) and the Silero speech detector, to
 listen when making subtitle tracks; SharpCompress, to read comics.
+
+The watch orders came from the [Watch Order Playlists plugin](https://github.com/trumblejoe/Jellyfin-MCU-Arrowverse-Plugin)
+(GPL-3.0), whose repository keeps the lists; matching by database id and keeping covers through Jellyfin's refreshes
+follow ideas from the [Doomsday plugin](https://github.com/tjklint/jellyfin-doomsday) by tjklint (GPL-3.0). The orders
+credit their sources in their descriptions.
 
 ## Franchise collections
 

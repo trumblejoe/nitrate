@@ -51,7 +51,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Versions of a playlist** | Playlists library → a stacked tile | The same |
 | **What's watched in a playlist** | The playlist's page → the "watched" line above its titles | The same |
 | **Reset a playlist's watched status** | The playlist's page → More → Reset watched status | The same |
-| **Recommended, breaks in a playlist** | Set in Jellyfin: the Watch Order Playlists plugin's settings. A break's details: OK on its line, or on "Break: 6 days left" | The same; a tap on either |
+| **Recommended, breaks in a playlist** | Come with the watch orders (turned on in Jellyfin: Nitrate Companion's page, Collections). A break's details: OK on its line, or on "Break: 6 days left" | The same; a tap on either |
 | **Go between a playlist's own pace and its broadcast schedule** | The playlist's page → its viewing pill, which also has your groups; each has a card on Home | The same |
 | **Follow a playlist's broadcast schedule** | The playlist's page → Schedule, beside its viewing pill (only where it has one to follow); the coming weeks' "Change the schedule" | The same |
 | **Which title the next live session plays** (a group with several) | The group page of that title → Play this in the live session; the group page → Schedule → Titles for titles in turn or a session each | The same |

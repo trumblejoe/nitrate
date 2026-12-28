@@ -3409,6 +3409,8 @@ class JellyfinClient(
 
     override suspend fun playlistGuides(): List<dev.nitrate.core.playlists.PlaylistGuide> {
         val account = accountKey
+        // The Companion keeps the watch orders itself, unless the plugin that used to is still installed.
+        if (companionHas(dev.nitrate.core.playlists.PlaylistGuide.FEATURE)) return get("Nitrate", "WatchOrders", "Guides").decode<List<PlaylistGuideDto>>().map { it.toGuide() }
         if (noGuidesUntil?.let { it.first == account && !it.second.hasPassedNow() } == true) return emptyList()
         return try {
             get("WatchOrder", "Guides").decode<List<PlaylistGuideDto>>().map { it.toGuide() }

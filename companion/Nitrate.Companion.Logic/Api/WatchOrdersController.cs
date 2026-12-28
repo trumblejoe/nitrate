@@ -1,0 +1,88 @@
+using System.Net.Mime;
+using Jellyfin.Database.Implementations.Entities;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Library;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Nitrate.Companion.WatchOrders;
+
+namespace Nitrate.Companion.Api;
+
+/// <summary>Following a watch order, or stopping (which deletes the caller's playlist of it).</summary>
+/// <param name="Name">The order's name.</param>
+/// <param name="On">Whether to follow it.</param>
+public record FollowPost(string Name, bool On = true);
+
+/// <summary>How the caller's playlists begin.</summary>
+/// <param name="StartAtNext">At their next unwatched title, rather than whole.</param>
+public record OrderPlaylistsPost(bool StartAtNext);
+
+/// <summary>Watch orders: which there are, who follows them, and what Jellyfin's playlists can't hold (<see cref="WatchOrderKeeper"/>).</summary>
+[ApiController]
+[Authorize]
+[Route("Nitrate/WatchOrders")]
+[Produces(MediaTypeNames.Application.Json)]
+public class WatchOrdersController : ControllerBase
+{
+    private readonly IUserManager _users;
+    private readonly ILibraryManager _library;
+    private readonly WatchOrderKeeper _keeper;
+
+    /// <summary>Initializes a new instance of the <see cref="WatchOrdersController"/> class.</summary>
+    public WatchOrdersController(IUserManager users, ILibraryManager library, WatchOrderKeeper keeper)
+    {
+        _users = users;
+        _library = library;
+        _keeper = keeper;
+    }
+
+    /// <summary>The orders the caller could follow; with [collectionId], those of that collection's titles.</summary>
+    [HttpGet]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult<IReadOnlyList<OrderOut>> Orders([FromQuery] Guid? collectionId = null)
+    {
+        if (Me() is not { } user)
+        {
+            return Unauthorized();
+        }
+
+        if (collectionId is not { } id)
+        {
+            return Ok(_keeper.Orders(user.Id));
+        }
+
+        return _library.GetItemById<BoxSet>(id, user) is { } set ? Ok(_keeper.Orders(user.Id, set.GetLinkedChildren().Select(c => c.Id).ToHashSet())) : NotFound();
+    }
+
+    /// <summary>Follows an order, or stops.</summary>
+    [HttpPut("Following")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<OrderOut>> Follow([FromBody] FollowPost post, CancellationToken cancellationToken) =>
+        Me() is not { } user ? Unauthorized()
+        : await _keeper.FollowAsync(user.Id, post.Name ?? string.Empty, post.On, cancellationToken).ConfigureAwait(false) is { } order ? order : NotFound();
+
+    /// <summary>How the caller's playlists begin.</summary>
+    [HttpPut("Playlists")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<ActionResult> Playlists([FromBody] OrderPlaylistsPost post, CancellationToken cancellationToken)
+    {
+        if (Me() is not { } user)
+        {
+            return Unauthorized();
+        }
+
+        await _keeper.StartAtNextAsync(user.Id, post.StartAtNext, cancellationToken).ConfigureAwait(false);
+        return NoContent();
+    }
+
+    /// <summary>Which of the caller's playlists are Recommended, the breaks in them and, for admins, how many titles they lack.</summary>
+    [HttpGet("Guides")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult<IReadOnlyList<PlaylistGuide>> Guides() =>
+        Me() is { } user ? Ok(_keeper.Guides(user.Id, User.IsInRole("Administrator"))) : Unauthorized();
+
+    private User? Me() => Guid.TryParse(User.FindFirst("Jellyfin-UserId")?.Value, out var id) ? _users.GetUserById(id) : null;
+}
