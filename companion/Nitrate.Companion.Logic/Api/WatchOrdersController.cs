@@ -28,13 +28,15 @@ public class WatchOrdersController : ControllerBase
     private readonly IUserManager _users;
     private readonly ILibraryManager _library;
     private readonly WatchOrderKeeper _keeper;
+    private readonly OrderLists _lists;
 
     /// <summary>Initializes a new instance of the <see cref="WatchOrdersController"/> class.</summary>
-    public WatchOrdersController(IUserManager users, ILibraryManager library, WatchOrderKeeper keeper)
+    public WatchOrdersController(IUserManager users, ILibraryManager library, WatchOrderKeeper keeper, OrderLists lists)
     {
         _users = users;
         _library = library;
         _keeper = keeper;
+        _lists = lists;
     }
 
     /// <summary>The orders the caller could follow; with [collectionId], those of that collection's titles.</summary>
@@ -65,6 +67,27 @@ public class WatchOrdersController : ControllerBase
         : await _keeper.FollowAsync(user.Id, post.Name ?? string.Empty, post.On, cancellationToken).ConfigureAwait(false) is { } order ? order : NotFound();
 
     /// <summary>How the caller's playlists begin.</summary>
+    [HttpGet("Playlists")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult<OrderPlaylistsPost> Playlists() => Me() is { } user ? new OrderPlaylistsPost(_keeper.StartsAtNext(user.Id)) : Unauthorized();
+
+    /// <summary>The cover that comes with an order (text and shapes, no artwork). Pictures are asked for without an account, as Jellyfin's are.</summary>
+    [HttpGet("Cover")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult Cover([FromQuery] string? name)
+    {
+        if (_lists.Cover(name ?? string.Empty) is not { } path)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = "public, max-age=86400";
+        return PhysicalFile(path, "image/jpeg");
+    }
+
+    /// <summary>How the caller's playlists begin, from now on.</summary>
     [HttpPut("Playlists")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<ActionResult> Playlists([FromBody] OrderPlaylistsPost post, CancellationToken cancellationToken)

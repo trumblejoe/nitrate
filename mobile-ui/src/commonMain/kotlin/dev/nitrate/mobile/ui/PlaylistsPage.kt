@@ -59,6 +59,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.nitrate.android.playlists.PauseReader
 import dev.nitrate.android.playlists.followPauses
+import dev.nitrate.android.playlists.rememberWatchOrders
 import dev.nitrate.android.viewmodel.GridState
 import dev.nitrate.android.viewmodel.LibraryGridViewModel
 import dev.nitrate.android.words.text
@@ -158,6 +159,10 @@ internal fun PlaylistsPage(actions: AppActions, library: MediaItem, options: Boo
     val state by vm.state.collectAsStateWithLifecycle()
     // Stacking needs every playlist, not just the first page (again after a new sort).
     LaunchedEffect(state.sort) { vm.loadAll() }
+    val changes by actions.container.playlists.changes.collectAsState()
+    LaunchedEffect(changes) { vm.changed(changes) }
+    val easy = LocalDisplayPrefs.current.easyMode
+    val orders = rememberWatchOrders(actions.server, actions.container.playlists, on = !easy)
     val view = playlistsView(actions, library.id)
     val stacks = playlistStacks(actions, library.id, state, view)
     val pauses = followPauses(actions.container.playlists)
@@ -169,6 +174,7 @@ internal fun PlaylistsPage(actions: AppActions, library: MediaItem, options: Boo
     var scrolled by remember { mutableStateOf(placed) }
     LaunchedEffect(grid) { snapshotFlow { grid.isScrollInProgress }.first { it }; scrolled = true }
     LaunchedEffect(under.isNotEmpty()) { if (under.isNotEmpty() && !scrolled) grid.scrollToItem(0) }
+    val followed = orders.orders.orEmpty().count { it.following }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 150.dp),
         state = grid,
@@ -178,6 +184,10 @@ internal fun PlaylistsPage(actions: AppActions, library: MediaItem, options: Boo
         modifier = Modifier.fillMaxSize(),
     ) {
         if (under.isNotEmpty()) item(key = "carry-on", span = { GridItemSpan(maxLineSpan) }) { CarryOnRow(actions, under, view.progress, pauses) }
+        // Following an order is what makes some of these playlists: its page is one tap away.
+        if (!orders.orders.isNullOrEmpty()) item(key = "orders", span = { GridItemSpan(maxLineSpan) }) {
+            PlainLine(stringResource(Res.string.orders_yours_title), if (followed > 0) stringResource(Res.string.playlists_page_orders_followed, followed.toString()) else "") { actions.nav.navigate(WatchOrdersRoute()) }
+        }
         items(stacks, key = { it.versions.minOf { v -> v.playlist.id } }) { stack ->
             StackTile(actions.server, stack, view.progress, !stack.several && pauses.recommended(stack.front.playlist.id), pauses.missing(stack)) {
                 if (stack.several) actions.nav.navigate(PlaylistVersionsRoute(library.id, stack.front.playlist.id)) else actions.open(stack.front.playlist)

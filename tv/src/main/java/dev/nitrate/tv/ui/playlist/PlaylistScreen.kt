@@ -282,6 +282,10 @@ fun PlaylistScreen(
     val missing = reader.missing(id)
     // One the plugin keeps is watched in its order: playing from the start and Shuffle are in More.
     val tucked = video && reader.kept(id)
+    // Made by following a watch order: stopped in More, and the others found there.
+    val ofOrder = reader.kept(id) && !dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.easyMode
+    val orders = dev.nitrate.android.playlists.rememberWatchOrders(repository, playlists, on = ofOrder)
+    val order = orders.orders?.firstOrNull { it.following && it.playlistId == dev.nitrate.core.playlists.PlaylistRuns.playlist(id) }
     val tvContainer = dev.nitrate.tv.ui.pages.LocalTvContainer.current
     val schedules = tvContainer?.companion?.collectAsState()?.value?.features?.contains(dev.nitrate.core.playlists.BroadcastSchedule.FEATURE) == true
     // Changing it is its maker's; one the Watch Order Playlists plugin keeps, an admin's.
@@ -512,6 +516,7 @@ fun PlaylistScreen(
     if (more) {
         val first = remember { FocusRequester() }
         // Few and each its own job: watching first, then the playlist itself (what's in it and where it appears one step in).
+        val openOrders = LocalOpenWatchOrders.current
         val choices = buildList<Pair<String, () -> Unit>> {
             // Pictures from what was last watched here, before carrying on.
             if (onCatchUp != null && next != null && dev.nitrate.core.recap.CatchUps.lastWatched(all, next) != null) add(stringResource(R.string.catch_up) to { onCatchUp(sitting, next) })
@@ -519,6 +524,7 @@ fun PlaylistScreen(
                 if (canContinue) add(stringResource(R.string.playlist_screen_play_from_start) to fromStart)
                 add(stringResource(R.string.playlist_screen_shuffle) to shuffle)
             }
+            if (ofOrder && openOrders != null) add(stringResource(R.string.orders_title) to openOrders)
             if (pinning != null) add(stringResource(R.string.playlist_screen_appears) to { placing = true })
             if (mayEdit) add(stringResource(R.string.playlist_screen_edit_playlist) to { changing = true })
             // From the beginning again: only once something in it was watched, by the record the page shows.
@@ -528,6 +534,12 @@ fun PlaylistScreen(
             Text(pl.name.orEmpty(), style = MaterialTheme.typography.headlineSmall)
             choices.forEachIndexed { i, (label, act) ->
                 ListItem(selected = false, onClick = { more = false; act() }, headlineContent = { Text(label) }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier)
+            }
+            order?.let { o ->
+                ListItem(
+                    selected = false, onClick = { more = false; orders.follow(o, false) { onDeleted() } },
+                    headlineContent = { Text(stringResource(R.string.orders_stop)) }, supportingContent = { Text(stringResource(R.string.orders_stop_note)) },
+                )
             }
             // Music: carries on from the first track not played yet, not the top.
             if (onStoryOrder != null && !video) Switchable(stringResource(R.string.playlist_screen_carry_on), inOrder) { onStoryOrder(pl.id, !inOrder) }

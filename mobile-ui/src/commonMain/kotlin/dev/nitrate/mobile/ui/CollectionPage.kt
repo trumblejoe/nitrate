@@ -155,6 +155,7 @@ internal fun CollectionPage(actions: AppActions, collection: MediaItem, contents
                         val shuffle = CollectionPages.shuffleable(ordered)
                         if (shuffle.size > 1) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.collection_page_shuffle), iconOnly = true, onClick = { actions.playItems(shuffle, shuffle = true) })
                         RoundAction(if (collection.user.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(Res.string.collection_page_favourite), iconOnly = true, onClick = vm::toggleFavorite, active = collection.user.isFavorite)
+                        WatchOrdersButton(actions, collection.id)
                         var more by remember { mutableStateOf(false) }
                         RoundAction(Icons.Default.MoreVert, stringResource(Res.string.collection_page_more), iconOnly = true, onClick = { more = true })
                         val canManage by produceState(account?.isAdmin == true, collection.id, account) { value = actions.container.canManageMetadata(collection.id) }
@@ -245,6 +246,7 @@ private fun CollectionLook(
                                         if (editing) stringResource(Res.string.collection_page_done) else stringResource(Res.string.collection_page_edit),
                                         onClick = { onEditing(!editing) }, active = editing,
                                     )
+                                    WatchOrdersButton(actions, collection.id)
                                     var more by remember { mutableStateOf(false) }
                                     RoundAction(Icons.Default.MoreVert, stringResource(Res.string.collection_page_more), iconOnly = true, onClick = { more = true })
                                     val canManage by produceState(account?.isAdmin == true, collection.id, account) { value = actions.container.canManageMetadata(collection.id) }

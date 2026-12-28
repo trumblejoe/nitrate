@@ -75,6 +75,17 @@ class LibraryGridViewModel(
         }
     }
 
+    private var listedAt: Int? = null
+
+    /** What's listed changed [times] times so far (a playlist made or deleted here): read again when that's more than it was. */
+    fun changed(times: Int) {
+        val before = listedAt
+        listedAt = times
+        if (before == null || before == times || kept == null) return
+        val was = loading
+        loading = viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Library grid")) { was?.join(); loadWhole(kept, _state.value.sort) }
+    }
+
     /** The library as kept (at once), then as the server has it now, put in place whole. */
     private suspend fun loadWhole(cache: DataCache, sort: LibrarySort) {
         val account = repository.currentAccountKey

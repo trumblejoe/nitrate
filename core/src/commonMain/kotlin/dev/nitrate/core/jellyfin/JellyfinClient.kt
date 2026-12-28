@@ -3421,6 +3421,33 @@ class JellyfinClient(
         }
     }
 
+    private val orders by lazy { JellyfinWatchOrders(this) }
+
+    override suspend fun watchOrders(collectionId: String?) = orders.watchOrders(collectionId)
+    override suspend fun followOrder(name: String, on: Boolean) = orders.followOrder(name, on)
+    override suspend fun ordersStartAtNext() = orders.ordersStartAtNext()
+    override suspend fun setOrdersStartAtNext(on: Boolean) = orders.setOrdersStartAtNext(on)
+    override suspend fun watchOrderAdmin() = orders.watchOrderAdmin()
+    override suspend fun setWatchOrdersOn(on: Boolean) = orders.setWatchOrdersOn(on)
+    override suspend fun markOrder(name: String, recommended: Boolean?, showMissing: Boolean?) = orders.markOrder(name, recommended, showMissing)
+    override suspend fun watchOrderDetail(name: String) = orders.watchOrderDetail(name)
+    override suspend fun nameListedShow(listed: String, here: String?) = orders.nameListedShow(listed, here)
+    override suspend fun ownList(name: String) = orders.ownList(name)
+    override suspend fun saveOwnList(list: dev.nitrate.core.playlists.OwnList, made: Boolean) = orders.saveOwnList(list, made)
+    override suspend fun deleteOwnList(name: String) = orders.deleteOwnList(name)
+    override suspend fun listTitles(term: String) = orders.listTitles(term)
+    override suspend fun listFromPlaylist(playlistId: String) = orders.listFromPlaylist(playlistId)
+
+    /** The Companion made, changed or deleted playlists of the user's ([id]: only that one). */
+    internal suspend fun playlistsChanged(id: String?) {
+        listChanged(id ?: "includeItemTypes=Playlist")
+        if (id == null) answers.forget { key, _ -> key.contains("Playlists", ignoreCase = true) }
+        listsListener?.invoke()
+    }
+
+    /** What the Companion offers may have changed: asked again. */
+    internal fun companionChanged() { companionFeatures = null }
+
     override val playStops: kotlinx.coroutines.flow.Flow<dev.nitrate.core.model.PlayStop> get() = stopped
 
     private val stopped = kotlinx.coroutines.flow.MutableSharedFlow<dev.nitrate.core.model.PlayStop>(extraBufferCapacity = 16)

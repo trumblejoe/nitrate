@@ -1475,6 +1475,117 @@ class ScreenshotTest {
         page.performScrollToNode(androidx.compose.ui.test.hasText("Changeover: A Booth Story")); settle(300)
     }) { DetailsScreen(it, "c-booth", null) }
 
+    private fun tapSaid(name: String) { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription(name)).onFirst().performClick(); settle(800) }
+    private fun tapText(name: String) { compose.onAllNodes(androidx.compose.ui.test.hasText(name)).onFirst().performClick(); settle(800) }
+
+    /** A franchise's watch orders, from its page: the recommended one first; Follow makes the playlist. */
+    @Test fun watchOrdersSheet() {
+        val server = dev.nitrate.testing.WatchOrdersServer(dev.nitrate.testing.CollectionsServer())
+        shoot("phone-watch-orders-sheet", server = server, wholeScreen = true, act = {
+            settleUntil("the button") { saysAny("Watch orders") }
+            tapText("Watch orders")
+            check(saysAny("The Booth Release") && saysAny("412 in your library") && saysAny("Best for a first watch.")) { "the orders" }
+        }) { DetailsScreen(it, "c-booth", null) }
+        tapSaid("Follow The Booth Machete")
+        check(server.followed == listOf("The Booth Machete" to true)) { "followed: ${server.followed}" }
+    }
+
+    /** Easy mode leaves the button out. */
+    @Test fun watchOrdersEasy() = shoot("phone-watch-orders-easy", server = dev.nitrate.testing.WatchOrdersServer(dev.nitrate.testing.CollectionsServer()), setup = { c ->
+        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(easyMode = true))
+    }, act = { settle(1_500); check(!saysAny("Watch orders")) { "no extra button in Easy mode" } }) { DetailsScreen(it, "c-booth", null) }
+
+    /** Your watch orders: followed, followed before with its place kept, and how other apps' playlists begin. */
+    @Test fun watchOrdersYours() {
+        val server = dev.nitrate.testing.WatchOrdersServer(FakeServer())
+        shoot("phone-watch-orders-yours", server = server, act = {
+            settleUntil("the orders") { saysAny("3 of 19 watched") }
+            check(saysAny("Your place is kept: 61 watched") && saysAny("All watch orders")) { "what was followed before, and the rest" }
+            tapText("Start at the next unwatched title")
+            check(server.startsAtNext) { "the switch is kept on the server" }
+        }) { dev.nitrate.mobile.ui.WatchOrdersScreen(it) }
+        tapSaid("Follow Cue Dots Release")
+        check(server.followed == listOf("Cue Dots Release" to true)) { "followed again: ${server.followed}" }
+    }
+
+    @Test fun watchOrdersAll() = shoot("phone-watch-orders-all", server = dev.nitrate.testing.WatchOrdersServer(FakeServer()), act = {
+        settleUntil("the orders") { saysAny("The Booth Release") }
+    }) { dev.nitrate.mobile.ui.WatchOrdersScreen(it, all = true) }
+
+    /** A playlist of a watch order: More has the others, and stopping, which says what it does. */
+    @Test fun watchOrderPlaylist() {
+        val server = dev.nitrate.testing.WatchOrdersServer(dev.nitrate.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10") })
+        kotlinx.coroutines.runBlocking { server.followOrder("The Booth Release", true) }
+        shoot("phone-watch-order-playlist", server = server, wholeScreen = true, setup = { c -> c.refreshCompanionForTests() }, act = {
+            settleUntil("the page") { saysAny("Booth") }
+            settle(1_000); tapSaid("More")
+            check(saysAny("Stop following") && saysAny("for you only")) { "stopping, and what it does" }
+        }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "booth-timeline") }
+        tapText("Stop following")
+        check(server.followed.last() == ("The Booth Release" to false)) { "stopped: ${server.followed}" }
+    }
+
+    /** Settings, for admins: the switch, names, own lists, and each list; one of them; a name matched; a list put together. */
+    @Test fun watchOrderSettings() = shoot("phone-watch-order-settings", server = dev.nitrate.testing.WatchOrdersServer(FakeServer()), act = {
+        settleUntil("the settings") { saysAny("412 of 414 in your library") }
+        check(saysAny("Keep watch orders") && saysAny("Names that do not match") && saysAny("Your own lists")) { "the lines" }
+    }) { dev.nitrate.mobile.ui.WatchOrderSettingsScreen(it) }
+
+    @Test fun watchOrderList() {
+        val server = dev.nitrate.testing.WatchOrdersServer(FakeServer())
+        shoot("phone-watch-order-list", server = server, act = {
+            settleUntil("what's missing") { saysAny("S07E11-E12") }
+            check(saysAny("2 titles missing") && saysAny("8 recommended breaks.")) { "counts and numbers only" }
+        }) { dev.nitrate.mobile.ui.WatchOrderListScreen(it, "The Booth Release") }
+        tapText("Recommended")
+        check(!server.admin.orders.first { it.name == "The Booth Release" }.recommended) { "no longer recommended" }
+    }
+
+    @Test fun watchOrderNames() {
+        val server = dev.nitrate.testing.WatchOrdersServer(FakeServer())
+        shoot("phone-watch-order-names", server = server, wholeScreen = true, act = {
+            settleUntil("the names") { saysAny("Harbor Lights") }
+            tapText("Harbor Lights")
+            check(saysAny("Choose the show it is in your library")) { "the search" }
+            compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextReplacement("Night"); settle(1_500)
+            check(saysAny("The Night Reel")) { "the show found" }
+        }) { dev.nitrate.mobile.ui.WatchOrderNamesScreen(it) }
+        compose.onAllNodes(androidx.compose.ui.test.hasText("The Night Reel", substring = true)).onFirst().performClick(); settle(800)
+        check(dev.nitrate.core.playlists.ListedShow("Harbor Lights", "The Night Reel (2021)") in server.admin.names) { "named: ${server.admin.names}" }
+    }
+
+    @Test fun ownWatchOrder() {
+        val server = dev.nitrate.testing.WatchOrdersServer(FakeServer())
+        shoot("phone-own-watch-order", server = server, act = {
+            settleUntil("the list") { saysAny("The Last Reel") }
+            check(saysAny("Season 1, episodes 1 to 12") && saysAny("In this order")) { "its steps" }
+            // Its handle dragged down one line: the first step becomes the second.
+            val rows = compose.onAllNodes(androidx.compose.ui.test.hasText("Season 1, episodes 1 to 12"))
+            rows.onFirst().performTouchInput { down(centerRight - androidx.compose.ui.geometry.Offset(30f, 0f)); repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(0f, height / 10f)) }; up() }
+            settle(600)
+        }) { dev.nitrate.mobile.ui.OwnListScreen(it, "Quiet Nights") }
+        tapText("Save")
+        val steps = server.ownLists.getValue("Quiet Nights").steps
+        check(steps[0] is dev.nitrate.core.playlists.ListStep.Pause && (steps[1] as dev.nitrate.core.playlists.ListStep.Episodes).season == 1) { "moved and saved: $steps" }
+    }
+
+    /** A new list: a show's season and a film added from the search, a break, and Save only once it has a name. */
+    @Test fun newWatchOrder() {
+        val server = dev.nitrate.testing.WatchOrdersServer(FakeServer())
+        shoot("phone-new-watch-order", server = server, wholeScreen = true, act = {
+            settle(500); tapText("Add titles")
+            compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onLast().performTextReplacement("Reel"); settle(1_500)
+            tapText("The Night Reel  ·  2021"); tapText("Season 2")
+            check(saysAny("Season 2, episodes 1 to 12")) { "the season added" }
+            tapText("Add a break")
+            check(saysAny("Length")) { "the break's own sheet" }
+        }) { dev.nitrate.mobile.ui.OwnListScreen(it, null) }
+        tapText("Done")
+        compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextReplacement("Late Nights"); settle(400)
+        tapText("Save")
+        check(server.ownLists["Late Nights"]?.steps?.size == 2) { "saved: ${server.ownLists.keys}" }
+    }
+
     private fun fakeWithPictures(c: AppContainer) = (c.server as dev.nitrate.testing.FakeServer).apply { catchUpPictures = true }
 
     /** What's said in the picture in front of Catch up. */

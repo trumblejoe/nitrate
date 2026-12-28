@@ -51,7 +51,7 @@ enum class LibrarySort(val label: dev.nitrate.core.words.Words) {
  * Everything the apps need from a media server, in Nitrate's own types. Screens talk only to
  * this. [dev.nitrate.core.jellyfin.JellyfinClient] implements it for every platform.
  */
-interface MediaServer {
+interface MediaServer : dev.nitrate.core.playlists.WatchOrderServer {
     /** Signed-in user's id; scopes per-user settings. */
     val userId: String?
 

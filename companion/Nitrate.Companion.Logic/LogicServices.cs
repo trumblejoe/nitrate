@@ -212,6 +212,7 @@ public static class LogicServices
             sp.GetRequiredService<Nitrate.Companion.WatchOrders.OldPlugin>(),
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "watch-orders", "pictures")));
         serviceCollection.AddSingleton<Nitrate.Companion.WatchOrders.WatchOrderKeeper>();
+        serviceCollection.AddSingleton<Nitrate.Companion.WatchOrders.WatchOrderDesk>();
         serviceCollection.AddHostedService<Nitrate.Companion.WatchOrders.WatchOrderWatcher>();
         serviceCollection.AddHostedService<Nitrate.Companion.SmartCollections.SmartCollectionWatcher>();
         // Watched/Unwatched answered at once and saved to Jellyfin a moment later (kept in the database meanwhile).

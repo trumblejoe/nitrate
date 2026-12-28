@@ -18,7 +18,15 @@ public sealed record PlaylistGuide(Guid PlaylistId, bool Recommended, IReadOnlyL
 /// <param name="Recommended">Whether it's the one to watch.</param>
 /// <param name="Following">Whether the caller follows it.</param>
 /// <param name="PlaylistId">Their playlist of it, once made.</param>
-public sealed record OrderOut(string Name, string? Description, int Titles, int Here, bool Recommended, bool Following, Guid? PlaylistId);
+/// <param name="Watched">How many of its titles they watched in it: also once they stopped following it, as it waits for them there; null when they never followed it.</param>
+/// <param name="Cover">It comes with a cover.</param>
+public sealed record OrderOut(string Name, string? Description, int Titles, int Here, bool Recommended, bool Following, Guid? PlaylistId, int? Watched = null, bool Cover = false);
+
+/// <summary>A list against the whole library.</summary>
+/// <param name="Titles">How many titles it has.</param>
+/// <param name="Here">How many are here.</param>
+/// <param name="NotFound">Its shows that aren't, by name.</param>
+public sealed record OrderCount(int Titles, int Here, IReadOnlyList<string> NotFound);
 
 /// <summary>
 /// Keeps a playlist of each watch order for everyone who follows it, in the list's order, with its
@@ -34,6 +42,9 @@ public class WatchOrderKeeper
     /// <summary>More playlists than this gone at once, and over half of them, is something wrong with the server, not people deleting them.</summary>
     private const int MostDeleted = 3;
 
+    /// <summary>How long what someone may see of the lists is remembered: finding it reads the whole library.</summary>
+    private static readonly TimeSpan Remembered = TimeSpan.FromMinutes(10);
+
     private readonly WatchOrderStore _store;
     private readonly OrderLists _lists;
     private readonly IOrderShelf _shelf;
@@ -42,6 +53,7 @@ public class WatchOrderKeeper
     private readonly ILogger _log;
     private readonly SemaphoreSlim _running = new(1, 1);
     private readonly object _lock = new();
+    private readonly Dictionary<Guid, (long At, Dictionary<string, List<Guid>> Items)> _theirs = new();
     private Dictionary<string, Found>? _found;
 
     /// <summary>Initializes a new instance of the <see cref="WatchOrderKeeper"/> class.</summary>
@@ -57,6 +69,53 @@ public class WatchOrderKeeper
 
     /// <summary>Whether watch orders are kept here: turned on, and the old plugin is gone.</summary>
     public bool Working => _store.Settings.On && !_old.Running;
+
+    /// <summary>The plugin that used to do this is still here, so nothing is done.</summary>
+    public bool OldPluginRuns => _old.Running;
+
+    /// <summary>Whether [person]'s playlists start at their next unwatched title.</summary>
+    public bool StartsAtNext(Guid person) => _store.Of(person).StartAtNext;
+
+    /// <summary>Every list with how much of it is here.</summary>
+    public IReadOnlyList<(WatchOrderList List, OrderCount Count)> Counted()
+    {
+        var lists = _lists.All();
+        var found = Look(lists, again: false);
+        return lists.Where(l => found.ContainsKey(l.PlaylistName)).Select(l => (l, found[l.PlaylistName])).Select(l => (l.l, new OrderCount(l.Item2.Entries, l.Item2.Entries - l.Item2.Missing, l.Item2.NotFound))).ToList();
+    }
+
+    /// <summary>[list]'s entries, those of them not in the library, and whether an episode's show is.</summary>
+    public (IReadOnlyList<WatchOrderEntry> Entries, IReadOnlyList<WatchOrderEntry> Missing, Func<WatchOrderEntry, bool> HasShow) Missing(WatchOrderList list)
+    {
+        var library = _shelf.Library(null, _store.Settings.Aliases, _lists.Ids());
+        var entries = library.Resolve(list).Entries;
+        return (entries, entries.Where(e => library.Match(e) is null).ToList(), library.HasSeries);
+    }
+
+    /// <summary>The lists or the names changed: they're looked for again, now for the counts and in the next run for the playlists.</summary>
+    public void LookAgain()
+    {
+        _lists.ReadAgain();
+        lock (_lock)
+        {
+            _found = null;
+            _theirs.Clear();
+        }
+    }
+
+    /// <summary>The list called [name] is gone: the playlists made from it are left as they are, their owners'.</summary>
+    public void Release(string name)
+    {
+        foreach (var (id, _) in _store.Playlists().Where(p => Same(p.Value.List, name)))
+        {
+            _store.Forget(id);
+        }
+
+        foreach (var (person, _) in _store.Everyone().Where(p => Has(p.Value.Lists, name)))
+        {
+            _store.Follow(person, f => f with { Lists = f.Lists.Where(l => !Same(l, name)).ToList() });
+        }
+    }
 
     /// <summary>Whether a run would do anything: they're kept here, or the old plugin's work waits to be taken over.</summary>
     public bool Due => !_old.Running && (_store.Settings.On || (!_store.Settings.TookOver && _old.Read() is not null));
@@ -242,11 +301,13 @@ public class WatchOrderKeeper
         var settings = _store.Settings;
         var following = _store.Of(person);
         var mine = _store.Playlists().Where(p => p.Value.Owner == person).ToLookup(p => p.Value.List, p => p.Key, StringComparer.OrdinalIgnoreCase);
-        var library = _shelf.Library(person, settings.Aliases, _lists.Ids());
+        var theirs = Theirs(person, lists.Where(l => found.TryGetValue(l.PlaylistName, out var f) && f.Items.Count > 0));
         return about.Select(l =>
         {
-            var here = PlacedBreak.Place(library.Resolve(l).Entries, library.Match).Items.Count;
+            var items = theirs.GetValueOrDefault(l.PlaylistName) ?? [];
+            var here = items.Count;
             var all = found[l.PlaylistName];
+            var playlist = mine[l.PlaylistName].Select(id => (Guid?)id).FirstOrDefault();
             return new OrderOut(
                 l.PlaylistName,
                 l.Description,
@@ -255,8 +316,45 @@ public class WatchOrderKeeper
                 here,
                 Has(settings.Recommended, l.PlaylistName),
                 Has(following.Lists, l.PlaylistName),
-                mine[l.PlaylistName].Select(id => (Guid?)id).FirstOrDefault());
+                playlist,
+                Progress(person, playlist, following, l.PlaylistName, items),
+                _lists.Cover(l.PlaylistName) is not null);
         }).Where(o => o.Here > 0).ToList();
+    }
+
+    /// <summary>What each of [lists] has in the library as [person] may see it.</summary>
+    private Dictionary<string, List<Guid>> Theirs(Guid person, IEnumerable<WatchOrderList> lists)
+    {
+        lock (_lock)
+        {
+            if (_theirs.TryGetValue(person, out var known) && Environment.TickCount64 - known.At < Remembered.TotalMilliseconds)
+            {
+                return known.Items;
+            }
+
+            var library = _shelf.Library(person, _store.Settings.Aliases, _lists.Ids());
+            var items = lists.ToDictionary(l => l.PlaylistName, l => PlacedBreak.Place(library.Resolve(l).Entries, library.Match).Items, StringComparer.OrdinalIgnoreCase);
+            _theirs[person] = (Environment.TickCount64, items);
+            return items;
+        }
+    }
+
+    /// <summary>How many of [items] [person] watched in the order [name]: in their playlist of it, or in the last one they had.</summary>
+    private int? Progress(Guid person, Guid? playlist, Following following, string name, List<Guid> items)
+    {
+        if (playlist is null && !(following.Left?.Any(l => Same(l.Key, name)) == true))
+        {
+            return null;
+        }
+
+        // One that starts at the next unwatched title goes by what's marked watched.
+        if (playlist is not null && following.StartAtNext)
+        {
+            return _shelf.Watched(person, items).Count;
+        }
+
+        var record = _records.Get(person, playlist ?? following.Left!.First(l => Same(l.Key, name)).Value);
+        return record is null ? 0 : items.Count(record.Watched.ToHashSet().Contains);
     }
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
@@ -318,9 +416,11 @@ public class WatchOrderKeeper
                         entries.Count,
                         matched.Count(m => m.Item is null),
                         matched.Select(m => m.Item).OfType<Guid>().ToHashSet(),
-                        matched.Where(m => m.Item is not null).Select(m => library.TitleOf(m.Entry) ?? m.Item!.Value).ToHashSet());
+                        matched.Where(m => m.Item is not null).Select(m => library.TitleOf(m.Entry) ?? m.Item!.Value).ToHashSet(),
+                        entries.Where(e => e.IsEpisode).DistinctBy(e => (e.SeriesName, e.SeriesYear)).Where(e => !library.HasSeries(e)).Select(e => e.SeriesName!).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
                 },
                 StringComparer.OrdinalIgnoreCase);
+            _theirs.Clear();
             _store.Missing = _found.ToDictionary(f => f.Key, f => f.Value.Missing);
             return _found;
         }
@@ -500,5 +600,6 @@ public class WatchOrderKeeper
     /// <param name="Missing">How many aren't here.</param>
     /// <param name="Items">Its films and episodes here.</param>
     /// <param name="Titles">Its films and shows here.</param>
-    private sealed record Found(int Entries, int Missing, IReadOnlySet<Guid> Items, IReadOnlySet<Guid> Titles);
+    /// <param name="NotFound">Its shows that aren't here.</param>
+    private sealed record Found(int Entries, int Missing, IReadOnlySet<Guid> Items, IReadOnlySet<Guid> Titles, IReadOnlyList<string> NotFound);
 }

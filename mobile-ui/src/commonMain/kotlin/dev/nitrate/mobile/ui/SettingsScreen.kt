@@ -72,6 +72,8 @@ import dev.nitrate.core.plugins.update
 import dev.nitrate.core.writing.WritingPlugin
 import dev.nitrate.core.writing.WritingSettings
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.orders_settings_detail
+import dev.nitrate.mobile.ui.res.orders_title
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.settings_screen_companion_update_waiting
 import dev.nitrate.mobile.ui.res.settings_screen_copy_log
@@ -262,6 +264,9 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         if (account?.isAdmin == true) {
             item { Link(stringResource(Res.string.settings_screen_household_devices), null) { actions.nav.navigate(HouseholdDevicesRoute) } }
             if (companion?.features?.contains(dev.nitrate.core.diagnostics.ProblemReport.FEATURE) == true) item { ReportsLink(actions) }
+            if (companion?.features?.contains(dev.nitrate.core.playlists.WatchOrderAdmin.FEATURE) == true) item {
+                Link(stringResource(Res.string.orders_title), stringResource(Res.string.orders_settings_detail)) { actions.nav.navigate(WatchOrderSettingsRoute) }
+            }
             item { Link(stringResource(Res.string.settings_screen_library_health), stringResource(Res.string.settings_screen_library_health_detail)) { actions.nav.navigate(LibraryHealthRoute) } }
             if (companion?.features?.contains(dev.nitrate.core.admin.ImageGuide.FEATURE) == true) item {
                 Link(stringResource(Res.string.settings_screen_images_overview), null) { actions.nav.navigate(ImagesOverviewRoute) }
@@ -339,6 +344,7 @@ internal fun openPlace(actions: AppActions, place: dev.nitrate.core.settings.Set
         dev.nitrate.core.settings.SettingsPlace.PHONE_CHECK -> actions.nav.navigate(PhoneCheckRoute())
         dev.nitrate.core.settings.SettingsPlace.QUERY_ANALYZER -> actions.nav.navigate(QueryAnalyzerRoute)
         dev.nitrate.core.settings.SettingsPlace.HOUSEHOLD -> actions.nav.navigate(HouseholdDevicesRoute)
+        dev.nitrate.core.settings.SettingsPlace.WATCH_ORDERS -> actions.nav.navigate(WatchOrderSettingsRoute)
         dev.nitrate.core.settings.SettingsPlace.HEALTH -> actions.nav.navigate(LibraryHealthRoute)
         dev.nitrate.core.settings.SettingsPlace.IMAGES -> actions.nav.navigate(ImagesOverviewRoute)
         dev.nitrate.core.settings.SettingsPlace.SERVER_STATS -> actions.nav.navigate(ServerStatsRoute)

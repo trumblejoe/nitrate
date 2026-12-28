@@ -130,6 +130,8 @@ public class CompanionController : ControllerBase
         features.Add("credits");
         // The Collections page: every collection with the caller's place in it, and a franchise's missing titles, film series and orders (GET /Nitrate/Collections, /{collectionId}).
         features.Add("collections");
+        // Admins' settings for watch orders, answered while they're off too (GET /Nitrate/WatchOrders/Admin).
+        features.Add("watchordersadmin");
         if (_orders?.Working == true)
         {
             // Playlists in watch orders, kept by the plugin: which there are, following them, and their breaks (GET /Nitrate/WatchOrders, /Guides, PUT /Following).

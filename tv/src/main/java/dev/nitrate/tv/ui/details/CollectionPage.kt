@@ -194,6 +194,7 @@ private fun CollectionPageHere(
                 if (going != null) OutlinedButton(onClick = { first?.let { onPlay(it, true) } }, enabled = first != null) { Text(stringResource(R.string.collection_page_play_in_order)) }
                 val shuffle = CollectionPages.shuffleable(ordered)
                 if (shuffle.size > 1) dev.nitrate.tv.ui.components.RoundAction(dev.nitrate.tv.ui.components.ShuffleIcon, stringResource(R.string.collection_page_shuffle), onHint = { hint = it }) { onPlayQueue(shuffle.shuffled()) }
+                dev.nitrate.tv.ui.playlist.WatchOrdersButton(collection.id, glass = false, onOpen)
                 dev.nitrate.tv.ui.components.RoundAction(Icons.Filled.MoreVert, stringResource(R.string.collection_page_more), onHint = { hint = it }) { more = true }
             }
             Box(Modifier.padding(start = PagePadding)) { dev.nitrate.tv.ui.components.ActionHint(hint) }
@@ -320,6 +321,7 @@ private fun CollectionLook(
                                         if (collection.user.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                                         stringResource(R.string.details_header_favourite), active = collection.user.isFavorite, onClick = vm::toggleFavorite,
                                     )
+                                    dev.nitrate.tv.ui.playlist.WatchOrdersButton(collection.id, glass = true, onOpen)
                                     RoundAction(Icons.Filled.MoreVert, stringResource(R.string.collection_page_more), onClick = onMore)
                                 }
                             }

@@ -323,7 +323,7 @@ public sealed class WatchOrderTests : IDisposable
         }
     }
 
-    private sealed class Shelf : IOrderShelf
+    internal sealed class Shelf : IOrderShelf
     {
         private readonly Series _show = new() { Id = Guid.NewGuid(), Name = "Island", ProductionYear = 2010 };
         private readonly List<Episode> _episodes;
