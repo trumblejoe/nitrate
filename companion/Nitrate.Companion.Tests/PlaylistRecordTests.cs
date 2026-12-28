@@ -66,6 +66,49 @@ public class PlaylistRecordTests
     }
 
     [Fact]
+    public void ARewatchIsThereOnlyWhileItsUnderWay()
+    {
+        using var db = new CompanionDb(":memory:");
+        var book = new PlaylistRecordBook(db);
+
+        // Never started: a stop doesn't make one.
+        Assert.Null(book.Stopped(Sam, Playlist, One, 1_200_000, 1_200_000, ended: true, atMs: 10, rewatch: true));
+        Assert.Empty(book.All(Sam));
+
+        // Started beside a playlist's record of the same id: each its own.
+        book.Put(Sam, new PlaylistRecord(Playlist, [Two], new Dictionary<Guid, long>(), Two, 5));
+        book.Put(Sam, new PlaylistRecord(Playlist, [], new Dictionary<Guid, long>(), One, 20, Rewatch: true));
+        book.Stopped(Sam, Playlist, One, 1_200_000, 1_200_000, ended: true, atMs: 30, rewatch: true);
+        Assert.Equal([One], book.Get(Sam, Playlist, rewatch: true)!.Watched);
+        Assert.Equal([Two], book.Get(Sam, Playlist)!.Watched);
+
+        // Stopped by its owner only, and a playback still going doesn't bring it back.
+        Assert.False(book.EndRewatch(Alex, Playlist));
+        Assert.True(book.EndRewatch(Sam, Playlist));
+        Assert.False(book.EndRewatch(Sam, Playlist));
+        Assert.Null(book.Stopped(Sam, Playlist, Two, 1_200_000, 1_200_000, ended: true, atMs: 40, rewatch: true));
+        Assert.Equal([Two], Assert.Single(book.All(Sam)).Watched);
+    }
+
+    [Fact]
+    public void OnlyAnEpisodeNewToThemCountsAsTheirOwnInARewatch()
+    {
+        var at = DateTimeOffset.UnixEpoch;
+        var seen = new OwnState(true, 0, 2, 20);
+        var fresh = new OwnState(false, 0, 0, null);
+        Assert.False(PlaylistSittings.CountsAsOwn(new PlaylistSittingState(Sam, One, Playlist, seen, at, Rewatch: true)));
+        Assert.True(PlaylistSittings.CountsAsOwn(new PlaylistSittingState(Sam, One, Playlist, fresh, at, Rewatch: true)));
+        Assert.False(PlaylistSittings.CountsAsOwn(new PlaylistSittingState(Sam, One, Playlist, fresh, at)));
+
+        // A viewing of their own in the diary, unlike a playlist's.
+        var sittings = new PlaylistSittings(null!, null!, null!, null!, null!, new FakeTimeProvider(at));
+        sittings.Playing(Sam, One, Playlist, seen, rewatch: true);
+        sittings.Playing(Sam, Two, Playlist, seen);
+        Assert.True(sittings.InRewatch(Sam, One));
+        Assert.False(sittings.InRewatch(Sam, Two));
+    }
+
+    [Fact]
     public void TheOldRecordsAreDropped()
     {
         // The old records started from each person's own watching: none is read, and they're gone.

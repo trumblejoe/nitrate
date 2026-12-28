@@ -7,6 +7,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import dev.nitrate.android.words.saidText
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.DateRange
@@ -115,6 +116,9 @@ internal fun MorePanel(
     places: List<Triple<String, String, () -> Unit>> = emptyList(),
     /** Plays the title's trailer (null: it has none). */
     onTrailer: (() -> Unit)? = null,
+    /** Watching the show again (core `Rewatches.choices`), and what does it. */
+    rewatches: List<dev.nitrate.core.playlists.RewatchChoice> = emptyList(),
+    onRewatch: (dev.nitrate.core.playlists.RewatchChoice) -> Unit = {},
     /** The More button it opened from (its bounds in the window): the list opens beside it, else in the side panel. */
     anchor: androidx.compose.ui.geometry.Rect? = null,
     onDismiss: () -> Unit,
@@ -160,6 +164,7 @@ internal fun MorePanel(
                     val openCatchUp = dev.nitrate.tv.ui.player.LocalOpenCatchUp.current
                     add(MoreChoice(dev.nitrate.core.details.MoreEntry.CATCH_UP, Icons.Filled.PlayArrow, stringResource(R.string.catch_up), null, { onDismiss(); openCatchUp?.invoke(next) }))
                 }
+                rewatches.forEach { r -> add(MoreChoice(dev.nitrate.core.details.MoreEntry.REWATCH, Icons.Filled.Refresh, r.label.text(), null, { onDismiss(); onRewatch(r) })) }
                 if (item.isPlayable) add(MoreChoice(dev.nitrate.core.details.MoreEntry.HOW_IT_PLAYS, Icons.Filled.Info, stringResource(R.string.details_more_how_it_plays), null, { open = "plays" }))
                 if (video && ("notes" in features || "moments" in features)) add(MoreChoice(dev.nitrate.core.details.MoreEntry.GROUP_NOTES, Icons.Filled.Create, stringResource(R.string.details_more_group_notes), null, { open = "moments" }))
                 if (together) add(MoreChoice(dev.nitrate.core.details.MoreEntry.WATCH_GROUP, dev.nitrate.tv.ui.partners.GroupIcon, stringResource(R.string.details_more_watch_group), null, { open = "together" }))

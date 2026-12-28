@@ -114,7 +114,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         if (steps.isEmpty()) nav.navigate(PlayerRoute(item.id, fromStart), RollingOn.inPlace)
         else { dev.nitrate.tv.ui.preroll.PrerollPlan.steps = steps; nav.navigate(PrerollRoute(item.id, fromStart), RollingOn.inPlace) }
     }
-    val gate = rememberPlaybackGate(container.plugins, container::playStartMs, container::playTurnedDown, unlock = { container.mayPlay(it) }) { item, fromStart, startMs ->
+    val gate = rememberPlaybackGate(container.plugins, container::playStartMs, container::playTurnedDown, unlock = { container.mayPlay(it) }, episodeOf = { container.episodeToPlay(it) }) { item, fromStart, startMs ->
         // A book opens in the reader, from wherever Play was pressed.
         if (item.kind == dev.nitrate.core.model.ItemKind.BOOK) nav.navigate(ComicRoute(item.id), RollingOn.inPlace)
         // A book carries on where it was left in the listening player.
@@ -390,14 +390,19 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 value = container.canManageMetadata(route.itemId)
             }
             // Group (entered from a watch group, or picked in the page's pill) or Individual: the page's marks and plays follow it.
-            var viewing by androidx.compose.runtime.saveable.rememberSaveable(route.itemId) { androidx.compose.runtime.mutableStateOf(route.group) }
-            dev.nitrate.tv.ui.partners.ProvideGroupMarks(container, viewing, onSwitch = { viewing = it }, onOpenGroup = { g, t -> nav.navigate(GroupRoute(g, t)) }) {
+            var viewing by androidx.compose.runtime.saveable.rememberSaveable(route.itemId) { androidx.compose.runtime.mutableStateOf(container.playlists.viewingOf(route.itemId, route.group, route.playlist)) }
+            // A show being watched again: its rewatch, or the user's own marks.
+            val records by container.playlists.recordsNow.collectAsState()
+            val rewatch = container.playlists.rewatchShown(records, viewing)
+            val inGroup = viewing?.takeUnless(dev.nitrate.core.playlists.PlaylistRuns::isRewatch)
+            val from = rewatch?.playlistId ?: route.playlist?.takeUnless(dev.nitrate.core.playlists.PlaylistRuns::isRewatch)
+            dev.nitrate.tv.ui.partners.ProvideGroupMarks(container, inGroup, onSwitch = { viewing = it }, onOpenGroup = { g, t -> nav.navigate(GroupRoute(g, t)) }, rewatch = rewatch) {
             // The cast's faces and cards open each person's page, as Search's people do.
             androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.details.LocalOpenPerson provides { p -> nav.navigate(PersonRoute(p.id, p.name)) },
                 // Its Play counts as this page's does (the group, the playlist it was opened from).
                 dev.nitrate.tv.ui.player.LocalOpenCatchUp provides { next ->
-                    val group = (container.detailsOrigin(viewing, next) as? dev.nitrate.core.partners.PlayOrigin.GroupCard)?.groupId
-                    container.openingCatchUp(next.openedFrom(route).copy(watchGroupId = group), route.playlist)
+                    val group = (container.detailsOrigin(inGroup, next) as? dev.nitrate.core.partners.PlayOrigin.GroupCard)?.groupId
+                    container.openingCatchUp(next.openedFrom(from, route.collection).copy(watchGroupId = group), from)
                     nav.navigate(CatchUpRoute)
                 }) {
             DetailsScreen(
@@ -406,9 +411,9 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 seasonId = route.seasonId,
                 // Opened from a watch group's card: its title's parts play (and open) from that card.
                 // Opened from a playlist: what plays from here is a sitting of that playlist.
-                onPlay = { item, fromStart -> gate.play(item.openedFrom(route), fromStart, origin = container.detailsOrigin(viewing, item)) },
-                onPlayFrom = { item, at -> gate.play(item.openedFrom(route), startMs = at, origin = container.detailsOrigin(viewing, item)) },
-                onOpen = { item -> nav.openItem(item.openedFrom(route), (container.detailsOrigin(viewing, item) as? dev.nitrate.core.partners.PlayOrigin.GroupCard)?.groupId) },
+                onPlay = { item, fromStart -> gate.play(item.openedFrom(from, route.collection), fromStart, origin = container.detailsOrigin(inGroup, item)) },
+                onPlayFrom = { item, at -> gate.play(item.openedFrom(from, route.collection), startMs = at, origin = container.detailsOrigin(inGroup, item)) },
+                onOpen = { item -> nav.openItem(item.openedFrom(from, route.collection), (container.detailsOrigin(inGroup, item) as? dev.nitrate.core.partners.PlayOrigin.GroupCard)?.groupId) },
                 onManage = if (canManage) { id -> nav.navigate(ManageItemRoute(id)) } else null,
                 canCollect = account?.canManageCollections == true,
                 onPlayQueue = { items ->
@@ -423,7 +428,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onArtColor = container::noteShowAccent,
                 applyPlaybackFix = { item, fix -> container.applyPlaybackFix(item.id, fix) },
                 watchPartners = partnersOn,
-                chat = container.detailsChat(viewing),
+                chat = container.detailsChat(inGroup),
             )
             }
             }
@@ -1194,7 +1199,8 @@ fun NavController.openItem(item: MediaItem, group: String? = item.watchGroupId) 
     when {
         dev.nitrate.core.comingup.ComingUp.isCalendar(item) -> navigate(ComingUpRoute)
         // A "Continue your playlists" card: its playlist, at this entry.
-        item.playlistCard && playlistId != null -> navigate(PlaylistRoute(playlistId, group = group, at = item.id))
+        // (A rewatch's opens the episode's own page, in the rewatch.)
+        item.playlistCard && playlistId != null && !item.isRewatch -> navigate(PlaylistRoute(playlistId, group = group, at = item.id))
         item.kind == ItemKind.SEASON && seriesId != null ->
             navigate(DetailsRoute(seriesId, seasonId = item.id, group = group, playlist = item.playlistId, collection = item.collectionId))
         item.kind == ItemKind.LIBRARY ->
@@ -1205,8 +1211,14 @@ fun NavController.openItem(item: MediaItem, group: String? = item.watchGroupId) 
     }
 }
 
-/** [this] as played from the page [route] opened: a sitting of the playlist, or from the collection, it was opened from (neither: as it is). */
-private fun MediaItem.openedFrom(route: DetailsRoute): MediaItem = copy(playlistId = route.playlist ?: playlistId, collectionId = route.collection ?: collectionId)
+/**
+ * [this] as played from a details page: a sitting of the [playlist], or from the [collection], the page was opened
+ * from (neither: as it is). A page viewed as its show's rewatch: only that show's parts are of it.
+ */
+private fun MediaItem.openedFrom(playlist: String?, collection: String?): MediaItem = copy(
+    playlistId = playlist?.takeUnless { dev.nitrate.core.playlists.PlaylistRuns.isRewatch(it) && !dev.nitrate.core.playlists.Rewatches.holds(it, this) } ?: playlistId,
+    collectionId = collection ?: collectionId,
+)
 
 /** Plays the first id, queueing the rest. Queue items always start from the beginning. */
 fun NavController.playQueue(ids: List<String>) {

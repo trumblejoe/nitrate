@@ -1599,6 +1599,9 @@ interface MediaServer {
      * Companion (feature `playlistrecords`) the server does that and moves the playlist's record on, even
      * if the app is closed meanwhile (the stop is then told with [dev.nitrate.core.model.PlayStop.recordedByServer]);
      * without it, this app puts back their watched mark and resume point after its own stop report.
+     *
+     * An episode the user hasn't watched yet, played in a rewatch (`PlaylistRuns.isRewatch`), counts for both:
+     * the record moves on and nothing is put back.
      */
     suspend fun keepOwnState(itemId: String, playlistId: String, before: dev.nitrate.core.model.UserState) {}
 
@@ -1619,6 +1622,12 @@ interface MediaServer {
 
     /** Every one of the user's playlist records the server keeps (only when [keepsPlaylistRecords]). */
     suspend fun playlistRecords(): List<dev.nitrate.core.playlists.PlaylistRecord> = unsupported()
+
+    /** Whether the server keeps rewatches' records too (the Companion, feature [dev.nitrate.core.playlists.Rewatches.FEATURE]). */
+    suspend fun keepsRewatches(): Boolean = false
+
+    /** Lets go of the user's rewatch [run]'s record (`PlaylistRuns.rewatch`; only when [keepsRewatches]). */
+    suspend fun removeRewatch(run: String) { unsupported() }
 
     /** The user's record of [playlistId] the server keeps; null: none yet (only when [keepsPlaylistRecords]). */
     suspend fun playlistRecord(playlistId: String): dev.nitrate.core.playlists.PlaylistRecord? = unsupported()

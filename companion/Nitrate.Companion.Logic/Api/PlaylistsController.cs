@@ -27,7 +27,8 @@ public record BroadcastOut(bool Suits, IReadOnlyList<BroadcastPartOut> Parts);
 /// <param name="PlaylistId">The playlist it's played from; null: the caller's own after all.</param>
 /// <param name="Before">The caller's own state for it from before.</param>
 /// <param name="Broadcast">Watched on the playlist's broadcast schedule, rather than at their own pace.</param>
-public record PlaylistSittingPost(Guid ItemId, Guid? PlaylistId, OwnState? Before, bool Broadcast = false);
+/// <param name="Rewatch">Watched in the caller's rewatch of a show: <paramref name="PlaylistId"/> is the show.</param>
+public record PlaylistSittingPost(Guid ItemId, Guid? PlaylistId, OwnState? Before, bool Broadcast = false, bool Rewatch = false);
 
 /// <summary>
 /// Each person's playlist records (see <see cref="PlaylistRecordBook"/>) and their playlist sittings
@@ -64,18 +65,18 @@ public class PlaylistsController : ControllerBase
     [HttpGet("Records")]
     public ActionResult<IReadOnlyList<PlaylistRecord>> Records() => Me() is { } me ? Ok(_book.All(me)) : Unauthorized();
 
-    /// <summary>The caller's record of one playlist: at their own pace, or (<paramref name="broadcast"/>) on its broadcast schedule.</summary>
+    /// <summary>The caller's record of one playlist: at their own pace, or (<paramref name="broadcast"/>) on its broadcast schedule; or of their <paramref name="rewatch"/> of a show.</summary>
     [HttpGet("Records/{id}")]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public ActionResult<PlaylistRecord> Record([FromRoute] Guid id, [FromQuery] bool broadcast = false) =>
-        Me() is not { } me ? Unauthorized() : _book.Get(me, id, broadcast) is { } r ? r : NotFound();
+    public ActionResult<PlaylistRecord> Record([FromRoute] Guid id, [FromQuery] bool broadcast = false, [FromQuery] bool rewatch = false) =>
+        Me() is not { } me ? Unauthorized() : _book.Get(me, id, broadcast, rewatch) is { } r ? r : NotFound();
 
     /// <summary>
-    /// Keeps the caller's record of one playlist (at their own pace, or on its broadcast schedule), and gives back what's kept.
+    /// Keeps the caller's record of one playlist (at their own pace, or on its broadcast schedule), or of their rewatch of a show (its first starts it), and gives back what's kept.
     /// </summary>
     [HttpPut("Records/{id}")]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public ActionResult<PlaylistRecord> Put([FromRoute] Guid id, [FromBody] PlaylistRecordPut body, [FromQuery] bool broadcast = false)
+    public ActionResult<PlaylistRecord> Put([FromRoute] Guid id, [FromBody] PlaylistRecordPut body, [FromQuery] bool broadcast = false, [FromQuery] bool rewatch = false)
     {
         if (Me() is not { } me)
         {
@@ -84,7 +85,7 @@ public class PlaylistsController : ControllerBase
 
         try
         {
-            var kept = _book.Put(me, new PlaylistRecord(id, body.Watched ?? Array.Empty<Guid>(), body.Resume ?? new Dictionary<Guid, long>(), body.LastId, body.LastAtMs, body.StartYear, broadcast));
+            var kept = _book.Put(me, new PlaylistRecord(id, body.Watched ?? Array.Empty<Guid>(), body.Resume ?? new Dictionary<Guid, long>(), body.LastId, body.LastAtMs, body.StartYear, broadcast && !rewatch, rewatch));
 
             // Jellyfin's own watch state didn't change, but "Continue your playlists" has to be made again, on every device.
             _changes.WatchChanged(me);
@@ -94,6 +95,27 @@ public class PlaylistsController : ControllerBase
         {
             return BadRequest(Said.It("request_not_valid", "The request is not valid: " + e.Message, e.Message).Body);
         }
+    }
+
+    /// <summary>Stops the caller's rewatch of a show: its progress goes, their own watched state was never part of it.</summary>
+    [HttpDelete("Records/{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult EndRewatch([FromRoute] Guid id, [FromQuery] bool rewatch = false)
+    {
+        if (Me() is not { } me)
+        {
+            return Unauthorized();
+        }
+
+        // Only a rewatch ends; a playlist's record is always there.
+        if (!rewatch || !_book.EndRewatch(me, id))
+        {
+            return NotFound();
+        }
+
+        _changes.WatchChanged(me);
+        return NoContent();
     }
 
     /// <summary>The broadcast schedule of a playlist, collection or show as the caller can watch it, starting in <paramref name="year"/>.</summary>
@@ -139,7 +161,7 @@ public class PlaylistsController : ControllerBase
 
         // A Watched/Unwatched still waiting is saved first, and is what's put back afterwards.
         var before = _watched.SaveNow(me, body.ItemId) is { } pressed ? pressed.Over(body.Before, _time.GetUtcNow().ToUnixTimeMilliseconds()) : body.Before;
-        _sittings.Playing(me, body.ItemId, playlist, before, body.Broadcast);
+        _sittings.Playing(me, body.ItemId, playlist, before, body.Broadcast && !body.Rewatch, body.Rewatch);
         return NoContent();
     }
 

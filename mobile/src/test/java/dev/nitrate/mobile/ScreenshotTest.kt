@@ -1444,6 +1444,30 @@ class ScreenshotTest {
     }) { DetailsScreen(it, "series-1", null) }
 
     /** A collection's page: its artwork, how many are watched, Continue with the one under way, its titles in release order. */
+    /** A show being watched again: its own marks and next episode, Stop rewatch beside the pill (asked first), and back to the user's own by the pill. */
+    @Test fun showRewatch() = shoot("phone-show-rewatch", setup = { c -> check(c.playlists.startRewatch("series-1")) }, act = {
+        fun shows(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+        fun tap(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text) and androidx.compose.ui.test.hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        check(shows("Play S1:E1")) { "the rewatch begins with the first episode" }
+        tap("Individual (rewatch)  ▾"); settle(600)
+        check(shows("Play S2:E4") && !shows("Stop rewatch")) { "the pill goes back to the user's own marks" }
+        tap("Individual  ▾"); settle(600)
+        tap("Stop rewatch"); settle(600)
+        check(shows("Stop this rewatch?")) { "asked first" }
+        tap("Cancel"); settle(600)
+        check(shows("Play S1:E1")) { "nothing stopped" }
+    }) { DetailsScreen(it, "series-1", null) }
+
+    /** A show watched to its end offers a rewatch by its pill; a season's page has "Rewatch from here" under More. */
+    @Test fun showFinishedOffersRewatch() = shoot("phone-show-rewatch-offer", server = object : dev.nitrate.core.MediaServer by FakeServer() {
+        private val fake = FakeServer()
+        override suspend fun allEpisodes(seriesId: String) = fake.allEpisodes(seriesId).map { it.copy(user = it.user.copy(played = true, positionMs = 0)) }
+    }, act = {
+        compose.onNode(androidx.compose.ui.test.hasText("Start a rewatch") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(1_000)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Stop rewatch")).fetchSemanticsNodes().isNotEmpty()) { "started, and the page shows it" }
+    }) { DetailsScreen(it, "series-1", null) }
+
     @Test fun collectionPage() = shoot("phone-collection") { DetailsScreen(it, "c1", null) }
 
     private fun collections(name: String, section: String? = null, server: dev.nitrate.core.MediaServer = dev.nitrate.testing.CollectionsServer(), wholeScreen: Boolean = false, act: () -> Unit = {}) =

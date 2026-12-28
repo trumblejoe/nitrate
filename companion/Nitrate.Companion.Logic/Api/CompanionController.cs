@@ -191,6 +191,8 @@ public class CompanionController : ControllerBase
         // kept out of the person's own state, the record moved on as they stop (POST /Nitrate/Playlists/Sitting;
         // diary entries carry PlaylistId).
         features.Add("playlistrecords");
+        // A show watched again beside the person's own marks: a record of its own (`rewatch` on the same calls, DELETE stops it).
+        features.Add("rewatches");
         // Timing Watched/Unwatched and each watch-state listener for an admin (/Nitrate/WatchTiming).
         features.Add("watchtiming");
         // What changed the caller's own watched marks, and when (GET /Nitrate/WatchLog).

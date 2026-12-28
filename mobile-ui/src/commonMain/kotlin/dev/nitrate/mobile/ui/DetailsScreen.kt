@@ -99,6 +99,7 @@ import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.details_parts_chapters
 import androidx.compose.foundation.layout.navigationBars
 import dev.nitrate.android.viewmodel.DetailsState
+import dev.nitrate.android.viewmodel.inRewatch
 import dev.nitrate.mobile.ui.res.make_tracks_entry_season
 import dev.nitrate.mobile.ui.res.make_tracks_entry_show
 import dev.nitrate.mobile.ui.res.details_screen_add_to_list
@@ -165,9 +166,15 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun DetailsScreen(actions: AppActions, itemId: String, seasonId: String?, artKey: String? = null, group: String? = null, playlist: String? = null, collection: String? = null) {
     // Group (entered from a watch group, or picked in the page's pill) or Individual: the page's marks and plays follow it.
-    var viewing by androidx.compose.runtime.saveable.rememberSaveable(itemId) { mutableStateOf(group) }
-    val here = remember(actions, viewing, playlist, collection) { actions.fromGroup(viewing).fromPlaylist(playlist).fromCollection(collection) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalViewing provides Viewing(viewing) { viewing = it }) {
+    // A show being watched again: its rewatch ([dev.nitrate.core.playlists.Rewatches]), or the user's own marks.
+    val playlists = actions.container.playlists
+    var viewing by androidx.compose.runtime.saveable.rememberSaveable(itemId) { mutableStateOf(playlists.viewingOf(itemId, group, playlist)) }
+    val records by playlists.recordsNow.collectAsState()
+    val rewatch = playlists.rewatchShown(records, viewing)
+    val inGroup = viewing?.takeUnless(dev.nitrate.core.playlists.PlaylistRuns::isRewatch)
+    val from = rewatch?.playlistId ?: playlist?.takeUnless(dev.nitrate.core.playlists.PlaylistRuns::isRewatch)
+    val here = remember(actions, inGroup, from, collection) { actions.fromGroup(inGroup).fromPlaylist(from).fromCollection(collection) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalViewing provides Viewing(inGroup, { viewing = it }, rewatch)) {
         // Over the title's artwork: dark in a light system too, so its words stay readable.
         AlwaysDark { DetailsPage(here, itemId, seasonId, artKey) }
     }
@@ -179,12 +186,17 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
     val similarOn = LocalDisplayPrefs.current.similar
     // What the page's parts need is asked for only when they show (Display → Details pages).
     val shownParts = androidx.compose.runtime.rememberUpdatedState(LocalDisplayPrefs.current)
+    val rewatch = LocalViewing.current?.rewatch
+    val shownRewatch = androidx.compose.runtime.rememberUpdatedState(rewatch)
     val vm = viewModel(key = "details-$itemId") {
-        DetailsViewModel(actions.server, itemId, seasonId, actions.container.dataCache, wantsSimilar = { similarOn }, wants = { shownParts.value.shows(it) }, spoilersHidden = { shownParts.value.hideSpoilers })
+        DetailsViewModel(actions.server, itemId, seasonId, actions.container.dataCache, wantsSimilar = { similarOn }, wants = { shownParts.value.shows(it) }, spoilersHidden = { shownParts.value.hideSpoilers },
+            opensOn = { episodes -> shownRewatch.value?.let { dev.nitrate.core.playlists.Rewatches.next(it, episodes) } })
     }
     // A part turned on (or spoilers hidden) after the page opened: what it needs is asked for then.
     androidx.compose.runtime.LaunchedEffect(shownParts.value.detailsOff, shownParts.value.hideSpoilers) { vm.partsChanged() }
-    val state by vm.state.collectAsStateWithLifecycle()
+    val own by vm.state.collectAsStateWithLifecycle()
+    // Watched as the show's rewatch: its marks, resume points and next episode in place of the user's own.
+    val state = remember(own, rewatch) { rewatch?.let(own::inRewatch) ?: own }
     // Entered from a watch group: its own marks beside the user's (GroupMarks), one question at most.
     val marker = rememberGroupMarker(actions)
     GroupMarkQuestion(marker)
@@ -305,7 +317,15 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                 { if (trailer != null) actions.play(trailer, true) else runCatching { uri.openUri(item.remoteTrailers.first().url) } }
             }
             // Individual: the check (the user's own Watched); Group: the people mark (the group's), never both.
-            if (!music && LocalViewing.current?.groupId == null) RoundAction(Icons.Default.Check, stringResource(Res.string.details_screen_watched), onClick = vm::togglePlayed, active = item.user.played, iconOnly = true)
+            // In a rewatch the check is the rewatch's; a season's page marks that season.
+            val marked = season ?: item
+            if (!music && LocalViewing.current?.groupId == null) RoundAction(
+                Icons.Default.Check, stringResource(Res.string.details_screen_watched), active = marked.user.played, iconOnly = true,
+                onClick = {
+                    if (rewatch == null || showId == null) vm.togglePlayed()
+                    else vm.toggleInRewatch(marked.user.played) { it, watched -> actions.container.playlists.markInRewatch(showId, it, watched) }
+                },
+            )
             if (!music) GroupMarkAction(actions, item, marker)
             RoundAction(if (item.user.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(Res.string.details_screen_favourite), onClick = vm::toggleFavorite, active = item.user.isFavorite, iconOnly = true)
             if (item.isPlayable) DownloadAction(actions, item, iconOnly = true)
@@ -315,10 +335,15 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             if (sendable != null) RoundAction(NitrateIcons.Tv, stringResource(Res.string.details_screen_play_on), iconOnly = true, onClick = { playingOn = true })
             if (playingOn && sendable != null) PlayOnDialog(actions, sendable, sendable.user.positionMs, onDismiss = { playingOn = false })
             var more by remember { mutableStateOf(false) }
+            // Watching the show again, on the user's own page (never a group's).
+            val underWay = actions.container.playlists.rewatchIn(actions.container.playlists.recordsNow.collectAsState().value, showId) != null
+            val rewatches = if (LocalViewing.current?.groupId != null) emptyList()
+                else dev.nitrate.core.playlists.Rewatches.choices(item, season, if (season != null) seasonEpisodes else state.allEpisodes, underWay, prefs.easyMode)
+            val rewatchControl = rememberRewatchControl(actions, showId, (season ?: item).id, underWay)
             RoundAction(Icons.Default.MoreVert, stringResource(Res.string.details_screen_more), iconOnly = true, onClick = { more = true })
             // Manage: admins, and metadata editors for titles in their libraries (the Companion says).
             val canManage by produceState(account?.isAdmin == true, item.id, account) { value = actions.container.canManageMetadata(item.id) }
-            if (more) DetailsMoreSheet(actions, item, canManage = canManage, music = music, places = placesOf(actions, item, season, state.seasons), playTarget = playTarget, onTrailer = onTrailer) { more = false }
+            if (more) DetailsMoreSheet(actions, item, canManage = canManage, music = music, places = placesOf(actions, item, season, state.seasons), playTarget = playTarget, onTrailer = onTrailer, rewatches = rewatches, onRewatch = rewatchControl::choose) { more = false }
         }
         // A page in a look: the words, Play and everything to do in the look's arrangement.
         val lookHeader: @Composable (dev.nitrate.core.details.DetailsStyle, Boolean) -> Unit = { style, wide ->
@@ -367,7 +392,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                 },
                 actions = {
                     // Group or Individual, and where the others are.
-                    ViewingPill(actions, item)
+                    ViewingPill(actions, item, finished = dev.nitrate.core.playlists.Rewatches.finished(item, state.allEpisodes))
                     val enteredGroup = LocalViewing.current?.groupId
                     val notStarted = stringResource(Res.string.details_screen_not_started)
                     partnerProgress.filter { enteredGroup == null || it.groupId == enteredGroup }.groupBy { it.groupId }.values.forEach { group ->
@@ -470,7 +495,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                         )
                     }
                     // Group or Individual: the page's pill (a title in one of the user's groups), and where the others are.
-                    ViewingPill(actions, item)
+                    ViewingPill(actions, item, finished = dev.nitrate.core.playlists.Rewatches.finished(item, state.allEpisodes))
                     val enteredGroup = LocalViewing.current?.groupId
                     val notStarted = stringResource(Res.string.details_screen_not_started)
                     partnerProgress.filter { enteredGroup == null || it.groupId == enteredGroup }.groupBy { it.groupId }.values.forEach { group ->
@@ -557,7 +582,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                                 val seasonNumbered = stringResource(Res.string.details_screen_season_number, s.indexNumber.toString())
                                 MediaCard(
                                     dev.nitrate.core.details.ShowPages.seasonCard(s, withProgress = progress), server.cardImage(s, CardShape.POSTER) ?: server.cardImage(item, CardShape.POSTER), CardShape.POSTER,
-                                    onClick = { actions.nav.navigate(DetailsRoute(item.id, seasonId = s.id, group = actions.groupOf(item))) }, width = 116.dp,
+                                    onClick = { actions.nav.navigate(DetailsRoute(item.id, seasonId = s.id, group = actions.groupOf(item), playlist = actions.rewatchOf(item))) }, width = 116.dp,
                                     title = s.name.ifBlank { seasonNumbered },
                                     subtitle = (if (progress) dev.nitrate.core.details.ShowPages.seasonLine(s) else dev.nitrate.core.details.ShowPages.seasonSize(s)).text().ifEmpty { null },
                                     onPlay = actions.cardPlay(s),
@@ -1082,18 +1107,18 @@ internal fun FactsLine(item: MediaItem, align: androidx.compose.ui.text.style.Te
 @Composable
 private fun placesOf(actions: AppActions, item: MediaItem, season: MediaItem?, seasons: List<MediaItem>): List<Triple<String, String, () -> Unit>> {
     val group = actions.groupOf(item)
-    if (season != null) return listOf(Triple(stringResource(Res.string.details_screen_go_to_show), item.displayTitle, { actions.nav.navigate(DetailsRoute(item.id, group = group)) }))
+    if (season != null) return listOf(Triple(stringResource(Res.string.details_screen_go_to_show), item.displayTitle, { actions.nav.navigate(DetailsRoute(item.id, group = group, playlist = actions.rewatchOf(item))) }))
     val seriesId = item.seriesId?.takeIf { item.kind == ItemKind.EPISODE } ?: return emptyList()
     val seasonName = seasons.firstOrNull { it.id == item.seasonId }?.name ?: item.seasonNumber?.let { stringResource(Res.string.details_screen_season_number, it) }
     return listOfNotNull(
-        Triple(stringResource(Res.string.details_screen_go_to_show), item.seriesName.orEmpty(), { actions.nav.navigate(DetailsRoute(seriesId, group = group)) }),
-        seasonName?.let { Triple(stringResource(Res.string.details_screen_go_to_season), it, { actions.nav.navigate(DetailsRoute(seriesId, seasonId = item.seasonId, group = group)) }) },
+        Triple(stringResource(Res.string.details_screen_go_to_show), item.seriesName.orEmpty(), { actions.nav.navigate(DetailsRoute(seriesId, group = group, playlist = actions.rewatchOf(item))) }),
+        seasonName?.let { Triple(stringResource(Res.string.details_screen_go_to_season), it, { actions.nav.navigate(DetailsRoute(seriesId, seasonId = item.seasonId, group = group, playlist = actions.rewatchOf(item))) }) },
     )
 }
 
 /** Everything the action row leaves out: how it plays, moments, chat, lists, more like it, managing. */
 @Composable
-internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Boolean, music: Boolean, places: List<Triple<String, String, () -> Unit>> = emptyList(), playTarget: MediaItem? = null, onTrailer: (() -> Unit)? = null, onDismiss: () -> Unit) {
+internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Boolean, music: Boolean, places: List<Triple<String, String, () -> Unit>> = emptyList(), playTarget: MediaItem? = null, onTrailer: (() -> Unit)? = null, rewatches: List<dev.nitrate.core.playlists.RewatchChoice> = emptyList(), onRewatch: (dev.nitrate.core.playlists.RewatchChoice) -> Unit = {}, onDismiss: () -> Unit) {
     var open by remember { mutableStateOf<String?>(null) }
     val container = actions.container
     val video = item.isPlayable && !music
@@ -1124,6 +1149,7 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
                     actions.nav.navigate(CatchUpRoute)
                 })
             }
+            rewatches.forEach { r -> add(dev.nitrate.core.details.MoreEntry.REWATCH to SheetChoice(Icons.Default.Refresh, r.label.text()) { onDismiss(); onRewatch(r) }) }
             if (video) add(dev.nitrate.core.details.MoreEntry.HOW_IT_PLAYS to SheetChoice(Icons.Default.Info, stringResource(Res.string.details_screen_how_it_plays)) { open = "plays" })
             if (video && (container.companionOffers("notes") || container.companionOffers("moments"))) add(dev.nitrate.core.details.MoreEntry.GROUP_NOTES to SheetChoice(Icons.Default.Create, stringResource(Res.string.details_screen_group_notes)) { open = "moments" })
             // In one of the user's watch groups: the same choices as a long press on its Watching together card.
@@ -1180,7 +1206,7 @@ fun wideDetails(): Boolean = dev.nitrate.mobile.platform.windowSizeDp().width >=
 /** "The Night Reel": a season page's show, a quiet link above the season's name opening the show's own page. */
 @Composable
 private fun ShowCrumb(actions: AppActions, show: MediaItem) {
-    QuietLink(show.displayTitle) { actions.nav.navigate(DetailsRoute(show.id, group = actions.groupOf(show))) }
+    QuietLink(show.displayTitle) { actions.nav.navigate(DetailsRoute(show.id, group = actions.groupOf(show), playlist = actions.rewatchOf(show))) }
 }
 
 /** Play from a details page: the page's chat pick (Off unless chosen) goes to that one playback. */

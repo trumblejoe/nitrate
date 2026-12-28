@@ -8,7 +8,8 @@ namespace Nitrate.Companion.Playlists;
 /// watched in it, where each started one left off, and the entry last played from it (where it
 /// carries on from). Watching an entry on its own never touches it, and a sitting of the playlist
 /// never touches the person's own Watched marks or resume points. A playlist can be watched at one's
-/// own pace and on its broadcast schedule at once: each has a record of its own.
+/// own pace and on its broadcast schedule at once: each has a record of its own. A show watched again
+/// beside the person's own marks (a rewatch) keeps one the same way, there only while it's under way.
 /// </summary>
 /// <param name="PlaylistId">The playlist.</param>
 /// <param name="Watched">Entries watched in it.</param>
@@ -17,7 +18,8 @@ namespace Nitrate.Companion.Playlists;
 /// <param name="LastAtMs">When, epoch ms.</param>
 /// <param name="StartYear">The year its broadcast schedule starts in for them (<see cref="BroadcastSchedules"/>); null: not followed (any more), and always at their own pace.</param>
 /// <param name="Broadcast">The record of its broadcast schedule, rather than of their own pace.</param>
-public record PlaylistRecord(Guid PlaylistId, IReadOnlyList<Guid> Watched, IReadOnlyDictionary<Guid, long> Resume, Guid? LastId, long LastAtMs, int? StartYear = null, bool Broadcast = false)
+/// <param name="Rewatch">The record of a show being watched again: <paramref name="PlaylistId"/> is the show.</param>
+public record PlaylistRecord(Guid PlaylistId, IReadOnlyList<Guid> Watched, IReadOnlyDictionary<Guid, long> Resume, Guid? LastId, long LastAtMs, int? StartYear = null, bool Broadcast = false, bool Rewatch = false)
 {
     /// <summary>A playlist nothing was watched in yet.</summary>
     public static PlaylistRecord Empty(Guid playlistId, bool broadcast = false) => new(playlistId, Array.Empty<Guid>(), new Dictionary<Guid, long>(), null, 0, Broadcast: broadcast);
@@ -83,9 +85,9 @@ public class PlaylistRecordBook
     public IReadOnlyList<PlaylistRecord> All(Guid user) =>
         _db.Records(Kind, user.ToString("N")).Select(r => Read(r.Value)).OfType<PlaylistRecord>().ToList();
 
-    /// <summary>[user]'s record of [playlistId] at their own pace, or on its broadcast schedule; or null.</summary>
-    public PlaylistRecord? Get(Guid user, Guid playlistId, bool broadcast = false) =>
-        _db.Record(Kind, user.ToString("N"), Key(playlistId, broadcast)) is { } json ? Read(json) : null;
+    /// <summary>[user]'s record of [playlistId] at their own pace, or on its broadcast schedule, or of the [rewatch] of that show; or null.</summary>
+    public PlaylistRecord? Get(Guid user, Guid playlistId, bool broadcast = false, bool rewatch = false) =>
+        _db.Record(Kind, user.ToString("N"), Key(playlistId, broadcast, rewatch)) is { } json ? Read(json) : null;
 
     /// <summary>
     /// Keeps [record] as [user]'s for its playlist and gives back what's kept.
@@ -110,21 +112,42 @@ public class PlaylistRecordBook
         }
     }
 
-    /// <summary>[user]'s sitting of [itemId] in [playlistId] stopped: the record moves on (<see cref="PlaylistRules.Stopped"/>).</summary>
-    public PlaylistRecord Stopped(Guid user, Guid playlistId, Guid itemId, long positionMs, long? runtimeMs, bool ended, long atMs, bool broadcast = false)
+    /// <summary>[user]'s sitting of [itemId] in [playlistId] stopped: the record moves on (<see cref="PlaylistRules.Stopped"/>). A [rewatch] stopped meanwhile stays stopped (null).</summary>
+    public PlaylistRecord? Stopped(Guid user, Guid playlistId, Guid itemId, long positionMs, long? runtimeMs, bool ended, long atMs, bool broadcast = false, bool rewatch = false)
     {
         lock (_lock)
         {
-            var record = PlaylistRules.Stopped(Get(user, playlistId, broadcast) ?? PlaylistRecord.Empty(playlistId, broadcast), itemId, positionMs, runtimeMs, ended, atMs);
+            var kept = Get(user, playlistId, broadcast, rewatch);
+            if (kept is null && rewatch)
+            {
+                return null;
+            }
+
+            var record = PlaylistRules.Stopped(kept ?? PlaylistRecord.Empty(playlistId, broadcast), itemId, positionMs, runtimeMs, ended, atMs);
             Write(user, record);
             return record;
         }
     }
 
-    private static string Key(Guid playlistId, bool broadcast) => playlistId.ToString("N") + (broadcast ? "~broadcast" : string.Empty);
+    /// <summary>Lets go of [user]'s rewatch of [show] and its progress; false when there was none.</summary>
+    public bool EndRewatch(Guid user, Guid show)
+    {
+        lock (_lock)
+        {
+            if (Get(user, show, rewatch: true) is null)
+            {
+                return false;
+            }
+
+            _db.DeleteRecord(Kind, user.ToString("N"), Key(show, false, true));
+            return true;
+        }
+    }
+
+    private static string Key(Guid playlistId, bool broadcast, bool rewatch) => playlistId.ToString("N") + (rewatch ? "~rewatch" : broadcast ? "~broadcast" : string.Empty);
 
     private void Write(Guid user, PlaylistRecord record) =>
-        _db.PutRecord(Kind, user.ToString("N"), Key(record.PlaylistId, record.Broadcast), JsonSerializer.Serialize(record), record.LastAtMs);
+        _db.PutRecord(Kind, user.ToString("N"), Key(record.PlaylistId, record.Broadcast, record.Rewatch), JsonSerializer.Serialize(record), record.LastAtMs);
 
     private static PlaylistRecord? Read(string json)
     {

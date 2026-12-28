@@ -237,7 +237,13 @@ class AppActions(
      * For a details page opened from playlist [playlistId] (null: opened any other way, this as it is):
      * what plays from it is a sitting of that playlist (its own record and resume points).
      */
-    fun fromPlaylist(playlistId: String?): AppActions = if (playlistId == null) this else tagging { it.copy(playlistId = playlistId) }
+    fun fromPlaylist(playlistId: String?): AppActions = if (playlistId == null) this else tagging {
+        // A rewatch is its show's only: something similar opened from the page isn't part of it.
+        if (dev.nitrate.core.playlists.PlaylistRuns.isRewatch(playlistId) && !dev.nitrate.core.playlists.Rewatches.holds(playlistId, it)) it else it.copy(playlistId = playlistId)
+    }
+
+    /** The rewatch [item] belongs to on this page, for the pages opened from it; null: none. */
+    fun rewatchOf(item: MediaItem): String? = tag(item).playlistId?.takeIf(dev.nitrate.core.playlists.PlaylistRuns::isRewatch)
 
     /** For [collectionId]'s page and those opened from it (null: this as it is): what plays from there is checked against what the user has watched of it. */
     fun fromCollection(collectionId: String?): AppActions = if (collectionId == null) this else tagging { it.copy(collectionId = collectionId) }
@@ -271,7 +277,8 @@ class AppActions(
         val playlistId = item.playlistId
         when {
             // A "Continue your playlists" card: its playlist, at this entry.
-            item.playlistCard && playlistId != null -> nav.navigate(PlaylistRoute(playlistId, group = group, at = item.id))
+            // (A rewatch's opens the episode's own page, in the rewatch.)
+            item.playlistCard && playlistId != null && !item.isRewatch -> nav.navigate(PlaylistRoute(playlistId, group = group, at = item.id))
             item.kind == ItemKind.SEASON && series != null -> nav.navigate(DetailsRoute(series, seasonId = item.id, group = group, playlist = tag(item).playlistId, collection = tag(item).collectionId))
             item.kind == ItemKind.LIBRARY -> nav.navigate(LibraryRoute(item.id))
             item.kind == ItemKind.PLAYLIST -> nav.navigate(PlaylistRoute(item.id, group = group))
@@ -300,7 +307,7 @@ class AppActions(
             !item.playsNow -> open(item)
             item.isPlayable -> play(item, false)
             item.kind == ItemKind.SERIES -> scope.launch {
-                val next = dev.nitrate.core.playback.PlayTargets.episodeFor(server, item)
+                val next = container.episodeToPlay(item)
                 // A watch group's card plays from that group's card.
                 if (next != null) play(next.copy(watchGroupId = item.watchGroupId), false) else open(item)
             }
@@ -439,7 +446,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 return scope.launch {
                     // A show or season: its next episode (else its first) is what plays.
                     val item = if (dev.nitrate.core.playback.PlayTargets.needsEpisode(picked)) {
-                        dev.nitrate.core.playback.PlayTargets.episodeFor(container.server, picked) ?: return@launch
+                        container.episodeToPlay(picked) ?: return@launch
                     } else picked
                     // Locked on this device: the parent PIN first, before any guard asks anything.
                     if (!container.mayPlay(item)) { container.playTurnedDown(item); return@launch }

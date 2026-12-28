@@ -233,7 +233,8 @@ class PlaylistPlaying(
     private suspend fun recordFor(playlistId: String, raw: List<MediaItem>?, fresh: Boolean = false): dev.nitrate.core.playlists.PlaylistRecord? {
         if (!fresh) known.value[knownKey(playlistId)]?.let { return it }
         val stored = runCatching { records.get(playlistId) }.getOrNull()
-            ?: raw?.let { dev.nitrate.core.playlists.PlaylistRecord(playlistId) }
+            // A rewatch is there only once it's started ([startRewatch]), and gone once it's stopped.
+            ?: raw?.takeUnless { PlaylistRuns.isRewatch(playlistId) }?.let { dev.nitrate.core.playlists.PlaylistRecord(playlistId) }
             ?: return null
         known.update { it + (knownKey(playlistId) to stored) }
         return stored
@@ -246,8 +247,12 @@ class PlaylistPlaying(
 
     /** Every record of the signed-in user's, read into memory (at sign-in: spoilers and resume points need them at once). */
     suspend fun loadRecords(): List<dev.nitrate.core.playlists.PlaylistRecord> {
-        val all = runCatching { records.all() }.getOrDefault(emptyList())
-        known.update { k -> k + all.associateBy { knownKey(it.playlistId) } }
+        val before = known.value.keys
+        val all = try { records.all() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return emptyList() }
+        // A rewatch stopped on another device is gone here too (not one started here since this was asked).
+        val there = all.map { knownKey(it.playlistId) }.toSet()
+        val account = knownKey("")
+        known.update { k -> k.filterKeys { it !in before || !it.startsWith(account) || !PlaylistRuns.isRewatch(it) || it in there } + all.associateBy { knownKey(it.playlistId) } }
         return all
     }
 
@@ -324,7 +329,7 @@ class PlaylistPlaying(
             lock.withLock { kept[playlistId] = Kept(disk.atMs, disk.entries, disk.version) }
             return disk.entries
         }
-        val (entries, whole) = load(playlistId)
+        val (entries, whole) = load(run)
         val at = nowMs()
         val from = version.takeIf { !whole }
         lock.withLock { kept[playlistId] = Kept(at, entries, from) }
@@ -335,7 +340,10 @@ class PlaylistPlaying(
     private fun cacheKey(playlistId: String) = "playlist-kept/$playlistId"
 
     /** What's in it, and whether whole shows or seasons are. */
-    private suspend fun load(playlistId: String): Pair<List<MediaItem>, Boolean> = coroutineScope {
+    private suspend fun load(run: String): Pair<List<MediaItem>, Boolean> = coroutineScope {
+        // A show watched again: its episodes in watch order.
+        if (PlaylistRuns.isRewatch(run)) return@coroutineScope dev.nitrate.core.episodes.UpNext.inOrder(server.allEpisodes(PlaylistRuns.playlist(run))) to true
+        val playlistId = PlaylistRuns.playlist(run)
         val items = server.playlistItems(playlistId)
         val shows = PlaylistPlaces.wholeShows(items).map { id -> async { id to runCatching { server.allEpisodes(id) }.getOrDefault(emptyList()) } }
         val seasons = PlaylistPlaces.wholeSeasons(items).map { s -> async { s.id to runCatching { server.episodes(s.seriesId ?: s.parentId.orEmpty(), s.id) }.getOrDefault(emptyList()) } }
@@ -414,6 +422,7 @@ class PlaylistPlaying(
     /** [itemId] plays on its own after all (started elsewhere since): not a playlist sitting. */
     fun playsOnItsOwn(itemId: String) {
         started.update { it - itemId }
+        sat.update { it - itemId }
         startedInGroup.update { it - itemId }
         onChannel.update { it - itemId }
     }
@@ -465,9 +474,12 @@ class PlaylistPlaying(
             return remember(playlistId, entries, at, groupId)
         }
         val from = started.value[item.id] ?: return null
+        // The rewatch was stopped meanwhile: the user's own play.
+        if (PlaylistRuns.isRewatch(from) && recordFor(from, null) == null) return null
         val entries = runCatching { inOrder(from, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return null
-        val at = PlaylistPlaces.placeIndex(entries, item.id).takeIf { it >= 0 } ?: return null
-        val id = entries[at].id
+        // A special with no place in the show's order can still be part of its rewatch: nothing follows it.
+        val at = PlaylistPlaces.placeIndex(entries, item.id).takeIf { it >= 0 || PlaylistRuns.isRewatch(from) } ?: return null
+        val id = entries.getOrNull(at)?.id ?: item.id
         // Left and started again: the first sitting is over, and the user's own state back, before this one is said.
         server.stopsSettled()
         if (sittings.value[id] == null) {
@@ -475,6 +487,8 @@ class PlaylistPlaying(
             server.keepOwnState(id, from, own?.let { dev.nitrate.core.model.UserState(played = it.played, positionMs = it.positionMs, lastPlayedMs = it.lastPlayedMs, playCount = it.playCount) } ?: item.user)
             sittings.update { it + (id to from) }
         }
+        sat.update { m -> (m - id + (id to from)).let { if (it.size > MAX_SAT) it.entries.drop(it.size - MAX_SAT).associate { e -> e.key to e.value } else it } }
+        if (at < 0) return null
         return remember(from, entries, at)
     }
 
@@ -485,7 +499,9 @@ class PlaylistPlaying(
         // On a broadcast schedule it stops at a title whose day hasn't come.
         if (entries.getOrNull(at + 1)?.let { next -> schedule(playlistId, group)?.dayOf(next.id) }?.let { it > today() } == true) return PlaylistContext(playlistId, at, entries.size, null, nameOf(playlistId))
         // Entries from the Companion's facts are ids and watch state only: the next one is read whole.
-        val next = entries.getOrNull(at + 1)?.let { n -> if (n.name.isNotEmpty()) n else runCatching { server.getItem(n.id) }.getOrDefault(n) }
+        // A rewatch goes past what's marked watched in it.
+        val following = if (PlaylistRuns.isRewatch(playlistId)) entries.drop(at + 1).firstOrNull { !it.user.played } else entries.getOrNull(at + 1)
+        val next = following?.let { n -> if (n.name.isNotEmpty()) n else runCatching { server.getItem(n.id) }.getOrDefault(n) }
             ?.copy(playlistId = playlistId, watchGroupId = groupId)
         // The next one rolls on as a sitting of this playlist too (a group's is said as it starts, `playStartMs`).
         if (next != null && groupId == null) startedFrom(playlistId, next.id)
@@ -494,8 +510,9 @@ class PlaylistPlaying(
 
     private val names = HashMap<String, String>()
 
-    /** A playlist's name, for "Next in …" (from the list kept, else asked once). */
+    /** A playlist's name, for "Next in …" (from the list kept, else asked once); none for a rewatch, which goes on episode by episode. */
     private suspend fun nameOf(run: String): String? {
+        if (PlaylistRuns.isRewatch(run)) return null
         val playlistId = PlaylistRuns.playlist(run)
         lock.withLock { names[playlistId] }?.let { return it }
         val name = runCatching { server.getItem(playlistId).name }.getOrNull() ?: return null
@@ -515,21 +532,131 @@ class PlaylistPlaying(
             if (stop.recordedByServer) {
                 // The Companion moved the record on as the server heard the stop: read it as it is now.
                 runCatching { records.get(from) }.getOrNull()?.let { r -> known.update { it + (knownKey(from) to r) } }
+                endIfOver(from)
                 return@collect
             }
             val raw = runCatching { rawEntries(from, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return@collect
             val record = recordFor(from, raw) ?: return@collect
             val runtime = raw.firstOrNull { it.id == stop.itemId }?.runtimeMs
             save(dev.nitrate.core.playlists.PlaylistRecords.stopped(record, stop.itemId, stop.positionMs, runtime, ended = false, atMs = nowMs()))
+            endIfOver(from)
         }
+    }
+
+    // What was played as a sitting lately (title id → playlist or rewatch), for putting back what played on by itself.
+    private val sat = kotlinx.coroutines.flow.MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /**
+     * "Still watching?" went unanswered ([rewind]) and what was playing were sittings: their own record goes back to
+     * where the last press was, the user's own marks being back already. Says which it was; null: the user's own plays.
+     */
+    suspend fun rewound(rewind: dev.nitrate.core.playback.StillWatching.Rewind): String? {
+        val run = sat.value[rewind.back.itemId] ?: return null
+        val record = recordFor(run, null, fresh = true) ?: return run
+        val again = rewind.rolled.toSet() + rewind.back.itemId
+        save(record.copy(
+            watched = record.watched - again,
+            resume = record.resume - again + (rewind.back.itemId to rewind.back.positionMs),
+            lastId = rewind.back.itemId, lastAtMs = nowMs(),
+        ))
+        onMarked()
+        return run
+    }
+
+    /** What [itemId] was last played as a sitting of, this run. */
+    fun satIn(itemId: String): String? = sat.value[itemId]
+
+    // ---- Rewatches: a show watched again, beside the user's own Watched marks (core Rewatches) ----
+
+    /** [showId]'s rewatch while there is one, as known this run. */
+    fun rewatchOf(showId: String?): dev.nitrate.core.playlists.PlaylistRecord? = showId?.let { known.value[knownKey(PlaylistRuns.rewatch(it))] }
+
+    /** [rewatchOf] in [records] ([recordsNow] as a page follows it). */
+    fun rewatchIn(records: Map<String, dev.nitrate.core.playlists.PlaylistRecord>, showId: String?): dev.nitrate.core.playlists.PlaylistRecord? =
+        showId?.let { records[knownKey(PlaylistRuns.rewatch(it))] }
+
+    // How a show's page was last looked at, where the user chose (show id → as its rewatch).
+    private val shownAs = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Boolean>>(emptyMap())
+
+    /** The page of show [showId] was switched to its rewatch ([rewatch]), or away from it. */
+    fun showAs(showId: String, rewatch: Boolean) = shownAs.update { it + (knownKey(showId) to rewatch) }
+
+    /** The rewatch a show's page opens on where nothing says which way: the one under way, unless the user last looked at their own marks. */
+    fun rewatchToShow(showId: String): String? = rewatchOf(showId)?.playlistId?.takeIf { shownAs.value[knownKey(showId)] != false }
+
+    /**
+     * How a details page opens (what its pill switches): the [group] or rewatch it was opened from ([playlist]), a
+     * show's as its rewatch while one is under way ([rewatchToShow]); null: Individual. A group's id or a rewatch's.
+     */
+    fun viewingOf(itemId: String, group: String?, playlist: String?): String? =
+        group ?: playlist?.takeIf(PlaylistRuns::isRewatch) ?: if (playlist == null) rewatchToShow(itemId) else null
+
+    /** The rewatch a page viewed as [viewing] ([viewingOf]) shows, by [records]; null: a group's, Individual, or a rewatch that's over. */
+    fun rewatchShown(records: Map<String, dev.nitrate.core.playlists.PlaylistRecord>, viewing: String?): dev.nitrate.core.playlists.PlaylistRecord? =
+        viewing?.takeIf(PlaylistRuns::isRewatch)?.let { rewatchIn(records, PlaylistRuns.playlist(it)) }
+
+    /**
+     * Starts watching [showId] again, from [fromId] on (an episode, or a season's id; null: the beginning), or over
+     * again from there where a rewatch is under way. The user's own marks stay as they are. Throws when it can't
+     * be saved, changing nothing. False: the show has nothing to watch.
+     */
+    suspend fun startRewatch(showId: String, fromId: String? = null): Boolean {
+        val run = PlaylistRuns.rewatch(showId)
+        val started = dev.nitrate.core.playlists.Rewatches.start(showId, rawEntries(run), fromId, nowMs()) ?: return false
+        val now = records.put(started)
+        showAs(showId, true)
+        known.update { it + (knownKey(run) to now) }
+        onMarked()
+        return true
+    }
+
+    /** Ends [showId]'s rewatch and its progress; the user's own marks were never touched. Throws when it can't be saved, changing nothing. */
+    suspend fun stopRewatch(showId: String) {
+        val run = PlaylistRuns.rewatch(showId)
+        records.remove(run)
+        known.update { it - knownKey(run) }
+        shownAs.update { it - knownKey(showId) }
+        onMarked()
+    }
+
+    /**
+     * [item] (an episode, a season or the show) marked [watched] in [showId]'s rewatch, or not: the user's own
+     * marks stay as they are. Marked to its end, the rewatch is over. Throws when it can't be saved, changing nothing.
+     */
+    suspend fun markInRewatch(showId: String, item: MediaItem, watched: Boolean) {
+        val run = PlaylistRuns.rewatch(showId)
+        val entries = rawEntries(run, fresherThanMs = STRUCTURE_MS)
+        // Read as kept now (a sitting elsewhere may have moved it on since).
+        val record = recordFor(run, null, fresh = true) ?: return
+        val ids = entries.filter { it.id == item.id || it.seasonId == item.id || it.seriesId == item.id }.map { it.id }.toSet().ifEmpty { setOf(item.id) }
+        val now = records.put(dev.nitrate.core.playlists.Rewatches.mark(record, entries, ids, watched, nowMs()))
+        known.update { it + (knownKey(run) to now) }
+        endIfOver(run)
+        onMarked()
+    }
+
+    /** What Play on show [showId]'s card plays while it's being watched again and nothing in it is new to the user: the rewatch's next episode. */
+    suspend fun nextInRewatch(showId: String): MediaItem? {
+        val record = rewatchOf(showId) ?: return null
+        val entries = runCatching { entries(record.playlistId) }.getOrNull() ?: return null
+        return dev.nitrate.core.playlists.Rewatches.next(record, entries)?.copy(playlistId = record.playlistId)
+    }
+
+    /** A rewatch watched to its last episode ends by itself (nothing for a playlist). Its episodes are read afresh first: one may have been added. */
+    private suspend fun endIfOver(run: String) {
+        if (!PlaylistRuns.isRewatch(run)) return
+        val record = known.value[knownKey(run)] ?: return
+        fun over(entries: List<MediaItem>?) = entries != null && dev.nitrate.core.playlists.Rewatches.over(record, entries)
+        if (!over(runCatching { rawEntries(run, STRUCTURE_MS) }.getOrNull()) || !over(runCatching { rawEntries(run, 0) }.getOrNull())) return
+        runCatching { stopRewatch(PlaylistRuns.playlist(run)) }
     }
 
     /** Playlists sat in since [sinceMs] (their own records), the most recent first: what "Shows you're watching" follows. */
     suspend fun satInSince(sinceMs: Long): List<dev.nitrate.core.playlists.PlaylistRecord> =
         loadRecords().filter { it.lastAtMs >= sinceMs && it.lastId != null }.sortedByDescending { it.lastAtMs }
 
-    /** A playlist's name, for the Downloads page. */
-    suspend fun name(playlistId: String): String? = nameOf(playlistId)
+    /** A playlist's name, for the Downloads page; a rewatch's is its show's. */
+    suspend fun name(playlistId: String): String? = nameOf(PlaylistRuns.playlist(playlistId))
 
     /**
      * A sitting played on this device without a connection, sent now: into the playlist's own
@@ -537,10 +664,17 @@ class PlaylistPlaying(
      */
     suspend fun stoppedOffline(playlistId: String, itemId: String, positionMs: Long, runtimeMs: Long?, played: Boolean) {
         val raw = rawEntries(playlistId, fresherThanMs = STRUCTURE_MS)
-        val record = recordFor(playlistId, raw, fresh = true) ?: error("No record for $playlistId")
+        // A rewatch stopped meanwhile: nothing to count it in.
+        val record = recordFor(playlistId, raw, fresh = true) ?: if (PlaylistRuns.isRewatch(playlistId)) return else error("No record for $playlistId")
         val next = dev.nitrate.core.playlists.PlaylistRecords.stopped(record, itemId, positionMs, runtimeMs, ended = played, atMs = nowMs())
         records.put(next)
         known.update { it + (knownKey(playlistId) to next) }
+        if (PlaylistRuns.isRewatch(playlistId)) {
+            // Seen for the first time: the user's own too.
+            val own = server.userData(itemId)
+            if (!own.played) server.saveUserData(itemId, if (played) 0 else positionMs, played, nowMs())
+            endIfOver(playlistId)
+        }
     }
 
     /** What's left to watch in [playlistId] from where it was left (by its own record), for packing a trip. */
@@ -566,6 +700,8 @@ class PlaylistPlaying(
         // Good until the user's day turns (something comes round), or a break ends before that.
         var until = (today() + 1) * DAY_MS - utcOffsetMs()
         val due = dueOnSchedules().map { on -> dev.nitrate.core.rows.PlaylistPlace(scheduleCard(on), known.value[knownKey(on.first)]?.lastAtMs ?: 0L, due = true) }
+        // One finished while the app was closed goes now.
+        active.forEach { endIfOver(it.playlistId) }
         val places = due + active.mapNotNull { r ->
             val entries = runCatching { entries(r.playlistId, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return@mapNotNull null
             val place = entries.indexOfFirst { it.id == r.lastId }.takeIf { it >= 0 } ?: return@mapNotNull null
@@ -577,7 +713,7 @@ class PlaylistPlaying(
             PlaylistPlaces.continueFrom(entries, place)?.let { dev.nitrate.core.rows.PlaylistPlace(it.copy(playlistId = r.playlistId, playlistCard = true), r.lastAtMs) }
         }
         val shown = places.distinctBy { it.card.cardId }.take(max)
-        val names = namesOf(shown.mapNotNull { it.card.playlistId })
+        val names = namesOf(shown.mapNotNull { it.card.playlistId }.filterNot(PlaylistRuns::isRewatch))
         return dev.nitrate.core.rows.PlaylistsUnderWay(shown.map { p -> p.copy(card = p.card.copy(playlistName = names[PlaylistRuns.playlist(p.card.playlistId!!)])) }, until)
     }
 
@@ -680,7 +816,8 @@ class PlaylistPlaying(
             val next = pace.next!!.copy(playlistId = id)
             dev.nitrate.core.nights.PlaylistUnderWay(nameOf(id) ?: return@mapNotNull null, next, pace.ahead)
         }
-        return due + active.mapNotNull { r ->
+        // A rewatch is the user's own, not something for the evening.
+        return due + active.filterNot { PlaylistRuns.isRewatch(it.playlistId) }.mapNotNull { r ->
             val entries = runCatching { entries(r.playlistId, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return@mapNotNull null
             val place = entries.indexOfFirst { it.id == r.lastId }.takeIf { it >= 0 } ?: return@mapNotNull null
             if (rested(r, guides[r.playlistId], entries, place, since)) return@mapNotNull null
@@ -736,5 +873,7 @@ class PlaylistPlaying(
         const val AT_ONCE = 3
         /** Titles remembered as about to play from a playlist (a queue started from one can be long). */
         const val MAX_STARTED = 1000
+        /** Sittings remembered for "Still watching?". */
+        const val MAX_SAT = 50
     }
 }

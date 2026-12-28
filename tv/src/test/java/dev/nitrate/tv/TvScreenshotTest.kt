@@ -7848,6 +7848,47 @@ class TvScreenshotTest {
     }
     }
 
+    /** A show's page as the app's own routes give it: the group, or the rewatch, it's viewed as. */
+    @Composable private fun RewatchedShow(c: AppContainer, seasonId: String? = null) {
+        var viewing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(c.playlists.viewingOf("series-1", null, null)) }
+        val records by c.playlists.recordsNow.collectAsState()
+        dev.nitrate.tv.ui.partners.ProvideGroupMarks(c, null, onSwitch = { viewing = it }, rewatch = c.playlists.rewatchShown(records, viewing)) {
+            dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", seasonId, onPlay = { _, _ -> }, onOpen = {})
+        }
+    }
+
+    /** A show being watched again: its own next episode, the pill back to the user's own marks, and Stop rewatch, asked first and leaving something focused. */
+    @Test fun showRewatch() {
+        fun tap(text: String) { compose.onAllNodes(androidx.compose.ui.test.hasText(text) and androidx.compose.ui.test.hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(800) }
+        shoot("tv-show-rewatch", setup = { c -> check(c.playlists.startRewatch("series-1")) }, act = {
+            check(shows("S1:E1")) { "the rewatch begins with the first episode" }
+            check(!shows("Last watched")) { "started isn't watched" }
+            tap("Individual (rewatch)  ▾")
+            check(shows("S2:E4") && !shows("Stop rewatch")) { "the pill goes back to the user's own marks" }
+            tap("Individual  ▾")
+            check(shows("Stop rewatch")) { "and to the rewatch" }
+        }) { c -> RewatchedShow(c) }
+        tap("Stop rewatch")
+        check(shows("Stop this rewatch?") && somethingFocused()) { "asked first, with Cancel focused" }
+        compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { it[it.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-show-rewatch-stop.png")
+        tap("Stop rewatch")
+        settleUntil("stopped: the page is the user's own again") { !shows("Stop rewatch") && shows("S2:E4") }
+        settle(800)
+        check(somethingFocused()) { "the button pressed is gone: Play has focus" }
+    }
+
+    /** A season's page: its check is that season's, not the whole show's. */
+    @Test fun seasonCheckMarksTheSeason() {
+        val marked = mutableListOf<Pair<String, Boolean>>()
+        val fake = FakeServer()
+        shoot("tv-season-check", server = object : dev.nitrate.core.MediaServer by fake {
+            override suspend fun setPlayed(itemId: String, played: Boolean, before: dev.nitrate.core.model.UserState?, inside: Map<String, dev.nitrate.core.model.UserState>): Boolean { marked += itemId to played; return true }
+        }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Mark watched")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(600)
+        check(marked == listOf("season-2" to true)) { "$marked" }
+    }
+
     @Test fun episodeDetails() = shoot("tv-episode-details") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s1e2", null, onPlay = { _, _ -> }, onOpen = {}, onManage = {}) }
 
     @Test fun movieDetails() = shoot("tv-movie-details") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "m1", null, onPlay = { _, _ -> }, onOpen = {}, onManage = {}) }

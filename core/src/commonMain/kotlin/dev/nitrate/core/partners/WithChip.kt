@@ -188,12 +188,14 @@ object Viewing {
     }
 
     /**
-     * What a playlist's one pill chooses between: Individual (with [scheduled], also on its broadcast
+     * What a page's one pill chooses between: Individual (with [scheduled], also on its broadcast
      * schedule, a record of its own) and each of its [groups]. In no group, the user's two ways by
-     * themselves; empty where there's nothing to choose.
+     * themselves; empty where there's nothing to choose. A show with a [rewatch] under way has that beside Individual.
      */
-    fun choices(groups: List<WatchGroup>, scheduled: Boolean = false): List<ViewingWay> {
+    fun choices(groups: List<WatchGroup>, scheduled: Boolean = false, rewatch: Boolean = false): List<ViewingWay> {
         val own = when {
+            // A show being watched again: the user's own marks, and the rewatch's.
+            rewatch -> listOf(ViewingWay(null, false, INDIVIDUAL), ViewingWay(null, false, words("partners_on_rewatch", INDIVIDUAL), rewatch = true))
             groups.isEmpty() && !scheduled -> return emptyList()
             groups.isEmpty() -> listOf(ViewingWay(null, false, BroadcastWords.runOwnPace), ViewingWay(null, true, BroadcastWords.runSchedule))
             else -> listOfNotNull(ViewingWay(null, false, INDIVIDUAL), if (scheduled) ViewingWay(null, true, words("partners_on_broadcast", INDIVIDUAL)) else null)
@@ -201,9 +203,10 @@ object Viewing {
         return own + names(groups).mapIndexed { i, name -> ViewingWay(groups[i], false, name) }
     }
 
-    /** The one of [choices] a page shows: [group]'s, else Individual, at one's own pace or on the [broadcast] schedule. */
-    fun current(choices: List<ViewingWay>, group: WatchGroup?, broadcast: Boolean = false): ViewingWay? =
+    /** The one of [choices] a page shows: [group]'s, else Individual, at one's own pace, on the [broadcast] schedule or as the [rewatch]. */
+    fun current(choices: List<ViewingWay>, group: WatchGroup?, broadcast: Boolean = false, rewatch: Boolean = false): ViewingWay? =
         if (group != null) choices.firstOrNull { it.group?.id == group.id }
+        else if (rewatch) choices.firstOrNull { it.rewatch }
         else choices.firstOrNull { it.group == null && it.broadcast == broadcast } ?: choices.firstOrNull { it.group == null }
 
     /** "Group · Will", where a sentence names it. */
@@ -241,8 +244,8 @@ object Viewing {
         item.watchGroupId == null && !TogetherRow.isStart(item) && groupsOn(item, info, standings).isNotEmpty()
 }
 
-/** One choice of a page's viewing pill: a [group], or Individual (null), there also on the playlist's [broadcast] schedule. */
-data class ViewingWay(val group: WatchGroup?, val broadcast: Boolean, val name: Words)
+/** One choice of a page's viewing pill: a [group], or Individual (null), there also on the playlist's [broadcast] schedule, or a show's [rewatch]. */
+data class ViewingWay(val group: WatchGroup?, val broadcast: Boolean, val name: Words, val rewatch: Boolean = false)
 
 /** Where the item playing had got to, sampled as it plays (with where it counts as watched). */
 data class PlaySample(val itemId: String, val positionMs: Long, val durationMs: Long, val watchedAtMs: Long?) {

@@ -263,6 +263,40 @@ class WatchStateNowTest {
         assertEquals(playlist, kept.playlistId)
     }
 
+    /** An episode new to the user, played in a rewatch: theirs as well, so nothing is put back, by the Companion or by this app. */
+    @Test fun aNewEpisodeInARewatchCountsForBoth() = runBlocking {
+        val fresh = dev.nitrate.core.model.UserState(played = false, positionMs = 0)
+        val run = dev.nitrate.core.playlists.PlaylistRuns.rewatch(playlist)
+        fun putBack() = synchronized(paths) { paths.count { it.startsWith("POST /UserItems/") } }
+        // Without the Companion's rewatches: the app moves the rewatch on.
+        val c = client()
+        val told = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(8_000) { c.playStops.first() } }
+        c.keepOwnState(id, run, fresh)
+        c.reportStopped(plan, 1_500_000)
+        c.stopsSettled()
+        assertEquals(false, told.await().recordedByServer)
+        assertEquals(0, putBack())
+        // Watched before: put back, as after any sitting.
+        c.keepOwnState(id, run, fresh.copy(played = true))
+        c.reportStopped(plan, 1_500_000)
+        c.stopsSettled()
+        assertEquals(1, putBack())
+        // With them: the server moves it on, and the stop waits for no state coming back.
+        companion = true
+        features = "\"playlistrecords\",\"rewatches\""
+        val s = client()
+        assertTrue(s.keepsRewatches())
+        val byServer = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(8_000) { s.playStops.first() } }
+        s.keepOwnState(id, run, fresh)
+        val sent = synchronized(bodies) { bodies["/Nitrate/Playlists/Sitting"] }.orEmpty()
+        assertTrue(sent, sent.contains("\"Rewatch\":true") && sent.contains(playlist.replace("-", "")))
+        s.reportStopped(plan, 1_500_000)
+        assertEquals(true, byServer.await().recordedByServer)
+        assertEquals(1, putBack())
+        s.removeRewatch(run)
+        assertTrue("DELETE /Nitrate/Playlists/Records/${playlist.replace("-", "")}" in synchronized(paths) { paths.toList() })
+    }
+
     /** A track change restarts the stream: said to the Companion before that stop, and the playback is still the group's until its end. */
     @Test fun aRestartedGroupPlayIsStillTheGroups() = runBlocking {
         companion = true
