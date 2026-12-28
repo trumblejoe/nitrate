@@ -58,7 +58,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.nitrate.android.writing.AccessPage
+import dev.nitrate.android.writing.FadeInSignIn
 import dev.nitrate.core.plugins.PlaybackControls
 import dev.nitrate.core.writing.RemoteOrKeyboard
 import dev.nitrate.core.writing.RemotePointer
@@ -75,7 +78,7 @@ import kotlinx.coroutines.delay
  * for its menus, the video ([playback]) and leaving.
  */
 @Composable
-internal fun AccessTv(account: String, playback: PlaybackControls?, onFile: (ByteArray) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AccessTv(account: String, playback: PlaybackControls?, signIn: FadeInSignIn?, onFile: (ByteArray) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val file by rememberUpdatedState(onFile)
     var noPicker by remember { mutableStateOf(false) }
@@ -86,6 +89,9 @@ internal fun AccessTv(account: String, playback: PlaybackControls?, onFile: (Byt
         AccessPage.show(context, account, wide = true)
         onDispose { AccessPage.hide(context) }
     }
+    // The app may be closed at any time once it's out of sight.
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { AccessPage.save() }
+    if (signIn != null) AccessSignInTv(account, signIn)
     val window = AccessPage.window
     val back = { if (AccessPage.window != null) AccessPage.closeWindow() else onBack() }
     BackHandler(onBack = back)

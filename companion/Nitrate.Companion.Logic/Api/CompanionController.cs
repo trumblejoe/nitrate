@@ -61,6 +61,8 @@ public class CompanionController : ControllerBase
         features.Add("devices");
         // Devices that lost their sign-in prove who they are and come back, approved or by themselves (/Nitrate/Trusted).
         features.Add("trusted");
+        // A sign-in to another service passed from someone's phone to their TV, locked so only the TV can open it (/Nitrate/Handover).
+        features.Add("handover");
         // Problem reports for admins, with the server's log from those minutes (POST/GET /Nitrate/Reports).
         features.Add("reports");
         // What the server's conversion of the caller's own playback does with each part (GET /Nitrate/Playback/Conversion).

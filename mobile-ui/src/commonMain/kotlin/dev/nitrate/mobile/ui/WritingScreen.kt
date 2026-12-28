@@ -232,6 +232,11 @@ fun WritingScreen(
     var menu by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var showTransfer by remember { mutableStateOf(false) }
+    // Signing the TV in to Fade In from here, where this phone and the server can.
+    val fadeInSignIn = LocalAppContainer.current?.fadeInSignIn
+    var tvSignIn by remember { mutableStateOf(false) }
+    val tvSignInOffered by androidx.compose.runtime.produceState(false, fadeInSignIn) { this.value = fadeInSignIn?.available() == true }
+    if (tvSignIn && fadeInSignIn != null) FadeInTvSignInDialog(fadeInSignIn::send) { tvSignIn = false }
     // Fade In Access in place of the script, and a file downloaded there.
     var access by remember { mutableStateOf(false) }
     var fromAccess by remember { mutableStateOf<ByteArray?>(null) }
@@ -603,6 +608,7 @@ fun WritingScreen(
                     menu = false
                     if (dev.nitrate.mobile.platform.showsFadeInAccess) { leaving(); access = true } else platformActions.openUrl(dev.nitrate.core.writing.FadeInAccess.URL)
                 })
+                if (tvSignInOffered) DropdownMenuItem(text = { Text(stringResource(Res.string.writing_access_tv_title)) }, onClick = { menu = false; tvSignIn = true })
                 if (transfer != null) DropdownMenuItem(
                     text = { Text(if (transferState.running) stringResource(Res.string.writing_screen_transfer_on) else stringResource(Res.string.writing_screen_transfer)) },
                     onClick = { menu = false; showTransfer = true },

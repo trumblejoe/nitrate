@@ -87,6 +87,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Remote** | (TV is the controlled device) | Remote tab ("Remote for…"); Settings search "Remote"; Details "Play on…"; player More "Play on another device…"; the "Playing on" and "Casting to" bars |
 | **Writing** | Settings → Your watching → Writing; the offline screen; the player's "Write" | Writing tab; the player's "Write beside the video"; the offline screen |
 | **Fade In Access** (Android and TV; the browser on iPhone, iPad and Windows) | Writing → Tools → "Fade In Access" | Writing → ＋ → "Fade In Access" |
+| **Sign in to Fade In on the TV from the phone** (Android; needs the Companion) | On Fade In's sign-in page → "Use your phone" | Writing → ＋ → "Sign in to Fade In on your TV" |
 | **Switch user** | Menu stop "Switch user"; the account panel (Switch user, and each other user in one press); Settings "Switch user"; hold OK on Switch user → quick switch (a shortcut) | Settings "Switch user"; startup "Who's watching?" |
 | **Server addresses** | Settings "Server addresses"; offline screen "Server addresses" | Settings "Server addresses"; offline screen "Server addresses" |
 | **Picture & Sound** | Settings; Checkup's audio output lines | Settings |

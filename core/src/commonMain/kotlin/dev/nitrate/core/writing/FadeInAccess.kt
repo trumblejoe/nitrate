@@ -14,6 +14,41 @@ object FadeInAccess {
     /** Whether [url] is Access itself, the only page Nitrate's keyboard help is for. */
     fun isAccess(url: String): Boolean = url.startsWith(URL)
 
+    /** Access's own sign-in page, the only one a kept sign-in is ever filled in on. */
+    fun isSignIn(url: String): Boolean = url.startsWith(URL + "signin")
+
+    /**
+     * Saves the open script with the page's own Ctrl+S, if it says there's something unsaved (as it would tell a
+     * browser closing it): its Save writes to Fade In every time, changed or not. Answers 1 when it saved.
+     */
+    const val SAVE = "(function(){" + SEEN +
+        "var p=document.querySelector('.ProseMirror');if(!seen(p))return 0;" +
+        "if(window.dispatchEvent(new Event('beforeunload',{cancelable:true})))return 0;" +
+        "p.focus();p.dispatchEvent(new KeyboardEvent('keydown',{key:'s',code:'KeyS',ctrlKey:true,bubbles:true,cancelable:true}));return 1})()"
+
+    /** Where the sign-in page is, as [signInStep] answers. */
+    enum class SignInStep { WAIT, PASSWORD, SENT, REFUSED, GONE }
+
+    /**
+     * One step of signing in with email on [isSignIn]'s page, answering a [SignInStep]. The [password] is given only
+     * once the page asked for it (PASSWORD), and the script itself checks where it's running before using either.
+     */
+    fun signInStep(email: String, password: String?): String = "(function(E,P){" + SEEN +
+        "if(location.origin!=='https://www.fadeinpro.com'||location.pathname.indexOf('/access/signin')!==0)return 'GONE';" +
+        "function one(s){return [].filter.call(document.querySelectorAll(s),seen)[0]}" +
+        "function put(e,v){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,v);" +
+        "['input','change'].forEach(function(n){e.dispatchEvent(new Event(n,{bubbles:true}))})}" +
+        "if(one('.firebaseui-error:not(.firebaseui-hidden)')||one('.firebaseui-id-new-password'))return 'REFUSED';" +
+        "var p=one('input.firebaseui-id-password'),go=one('.firebaseui-id-submit');" +
+        "if(p){if(P===null)return 'PASSWORD';put(p,P);go.click();return 'SENT'}" +
+        "var e=one('input.firebaseui-id-email');if(e){if(e.value!==E){put(e,E);go.click()}return 'WAIT'}" +
+        "var b=one('[data-provider-id=password]');if(b)b.click();return 'WAIT'})(" + js(email) + "," + (password?.let(::js) ?: "null") + ")"
+
+    fun signInStepOf(answer: String?): SignInStep = SignInStep.entries.firstOrNull { "\"${it.name}\"" == answer } ?: SignInStep.WAIT
+
+    /** [text] as a JavaScript string: everything but plain letters and digits escaped, so nothing in it can end it. */
+    private fun js(text: String): String = text.map { c -> if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9') c.toString() else "\\u" + c.code.toString(16).padStart(4, '0') }.joinToString("", "\"", "\"")
+
     /**
      * Gives the keys to the page's main part (the open script, else the list of files), which answers the arrows and
      * Enter itself; only when nothing has them, as when a page has just opened. Answers 1 when it did. Like

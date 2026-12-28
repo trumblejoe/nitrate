@@ -684,6 +684,14 @@ class JellyfinClient(
     }
 
     override suspend fun trustThisDevice() { trusted?.trust() }
+
+    private val handover by lazy { JellyfinHandover(this, identity) }
+    override suspend fun canHandOver() = companionHas(dev.nitrate.core.account.SignInAsk.FEATURE)
+    override suspend fun askForSignIn(publicKey: ByteArray) = handover.ask(publicKey)
+    override suspend fun sentSignIn() = handover.sent()
+    override suspend fun stopAskingForSignIn() = handover.stop()
+    override suspend fun signInAsks() = handover.asks()
+    override suspend fun sendSignIn(deviceId: String, sealed: ByteArray) = handover.send(deviceId, sealed)
     override suspend fun comeBack(key: String) = trustedAdmin.comeBack(key)
     override suspend fun trustedDevices() = if (companionHas(dev.nitrate.core.account.TrustedDevice.FEATURE)) trustedAdmin.all() else emptyList()
     override suspend fun setTrustedAuto(userId: String, deviceId: String, on: Boolean) = trustedAdmin.setAuto(userId, deviceId, on)

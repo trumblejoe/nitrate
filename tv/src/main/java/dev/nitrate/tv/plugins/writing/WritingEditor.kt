@@ -148,6 +148,8 @@ fun WritingEditor(
     userId: String? = null,
     /** The signed-in Nitrate account, whose sign-in to Fade In Access this is. */
     accountKey: String = "",
+    /** Signing in to it from the phone. */
+    fadeInSignIn: dev.nitrate.android.writing.FadeInSignIn? = null,
 ) {
     val docs by store.docs.collectAsState()
     val deletedDocs by store.deleted.collectAsState()
@@ -734,7 +736,7 @@ fun WritingEditor(
                 modifier = Modifier.weight(1f),
             )
             Mode.ACCESS -> AccessTv(
-                accountKey, playback, onFile = { fromAccess = it },
+                accountKey, playback, fadeInSignIn, onFile = { fromAccess = it },
                 onBack = ::toScript, modifier = Modifier.weight(1f),
             )
             Mode.HELP -> Help(playback != null, typingHelp, Modifier.weight(1f))

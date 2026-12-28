@@ -44,6 +44,7 @@ object WritingUi : PlayerPanel, ScreenPlugin {
             speech = context.container.speech,
             userId = context.container.server.userId,
             accountKey = context.container.server.currentAccountKey.orEmpty(),
+            fadeInSignIn = context.container.fadeInSignIn,
         )
     }
 

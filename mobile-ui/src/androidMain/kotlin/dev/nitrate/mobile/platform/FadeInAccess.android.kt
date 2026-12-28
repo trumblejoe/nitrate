@@ -49,6 +49,8 @@ actual fun FadeInAccessPage(account: String, modifier: Modifier, onFile: (ByteAr
         AccessPage.onChoose = { runCatching { chooser.launch(arrayOf("*/*")) }.isSuccess }
         onDispose { AccessPage.hide(context) }
     }
+    // The app may be closed at any time once it's out of sight.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { AccessPage.save() }
     val actions = rememberPlatformActions()
     Box(modifier) {
         val window = AccessPage.window

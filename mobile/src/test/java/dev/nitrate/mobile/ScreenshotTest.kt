@@ -430,6 +430,18 @@ class ScreenshotTest {
         settle(1_000)
     }) { actions -> WritingScreen(actions, onBack = {}) }
 
+    /** Signing the TV in to Fade In from the phone, with a code no TV is showing. */
+    @Test fun writingAccessTvSignIn() = shoot("phone-writing-access-tv", wholeScreen = true, act = {
+        compose.onNodeWithText("Code shown on the TV").performTextInput("7kq2m-x4twd")
+        compose.onNodeWithText("Fade In email").performTextInput("joe@example.com")
+        compose.onNodeWithText("Fade In password").performTextInput("secret")
+        compose.onNodeWithText("Send").performClick()
+        settle(800)
+        compose.onNodeWithText("No TV signed in", substring = true).assertExists()
+    }) {
+        dev.nitrate.mobile.ui.FadeInTvSignInDialog({ _, _ -> dev.nitrate.android.writing.FadeInSignIn.Sent.WRONG_CODE }) {}
+    }
+
     /** A script downloaded in Fade In Access: where it goes. */
     @Test fun writingAccessFile() = shoot("phone-writing-access-file", wholeScreen = true) {
         dev.nitrate.mobile.ui.FromAccessDialog("Night Shift", onUpdate = {}, onNew = {}, onSave = {}) {}

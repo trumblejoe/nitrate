@@ -96,6 +96,23 @@ interface MediaServer {
     /** Leaves this device's key with the server (Companion `trusted`), to come back with if its sign-in is ever lost. */
     suspend fun trustThisDevice() = Unit
 
+    /** Whether a sign-in can be passed between the user's devices here (Companion `handover`). */
+    suspend fun canHandOver(): Boolean = false
+
+    /** This device waits for a sign-in locked with [publicKey]. */
+    suspend fun askForSignIn(publicKey: ByteArray): Unit = unsupported()
+
+    /** What was sent to this device, once; null while there's nothing. */
+    suspend fun sentSignIn(): ByteArray? = null
+
+    suspend fun stopAskingForSignIn() = Unit
+
+    /** The user's own devices waiting for one. */
+    suspend fun signInAsks(): List<dev.nitrate.core.account.SignInAsk> = emptyList()
+
+    /** Sends a [sealed] sign-in to one of them; false when it no longer waits. */
+    suspend fun sendSignIn(deviceId: String, sealed: ByteArray): Boolean = unsupported()
+
     /** Called when the server answers a request of the open account's with 401: its sign-in may be gone. */
     var refusedListener: (() -> Unit)?
         get() = null

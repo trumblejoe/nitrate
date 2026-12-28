@@ -4880,6 +4880,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_credits_too_little_text">too little text in it</string>
     <string name="srv_creport_reading_now">Reading the end of the title now</string>
     <string name="srv_creport_too_short">Too short (or no file) to have credits worth reading</string>
+    <string name="srv_handover_too_many">Too many devices are waiting for a sign-in. Try again in a few minutes.</string>
+    <string name="srv_handover_unreadable">The sign-in cannot be sent.</string>
     <string name="srv_trusted_bad_key">The device's key cannot be read.</string>
     <string name="srv_trusted_admin_asks">An administrator's device always needs approval.</string>
     <string name="srv_device_device_id_required">A device id is required.</string>

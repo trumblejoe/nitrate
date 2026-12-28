@@ -3003,6 +3003,15 @@ class TvScreenshotTest {
         compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Fade In Access")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
     }) { c -> dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c)) }
 
+    /** Signing in to Fade In: with the sign-in kept here, and the code for the phone. */
+    @Test fun writingAccessSignIn() = shoot("tv-writing-access-sign-in") {
+        dev.nitrate.tv.plugins.writing.AccessSignInDialog(dev.nitrate.tv.plugins.writing.AccessSignIn.Ways("joe@example.com", refused = true), {}, {}, {}, {})
+    }
+
+    @Test fun writingAccessCode() = shoot("tv-writing-access-code") {
+        dev.nitrate.tv.plugins.writing.AccessSignInDialog(dev.nitrate.tv.plugins.writing.AccessSignIn.Code("7KQ2MX4TWD"), {}, {}, {}, {})
+    }
+
     @Test fun writingAccessFile() = shoot("tv-writing-access-file") {
         dev.nitrate.tv.plugins.writing.FromAccessTv("Night Shift", {}, {}, {})
     }

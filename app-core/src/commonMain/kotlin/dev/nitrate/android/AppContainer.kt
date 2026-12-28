@@ -90,6 +90,9 @@ class AppContainer(
     val listening: dev.nitrate.core.music.Listening? by listeningLazy
 
     /** Probed once: decoder lists don't change while the app runs. */
+    /** Signing the TV in to Fade In Access from the phone. */
+    val fadeInSignIn: dev.nitrate.android.writing.FadeInSignIn by lazy { dev.nitrate.android.writing.FadeInSignIn(server, platform.secretStore()) }
+
     val capabilities: DeviceCapabilities by lazy { platform.probeCapabilities() }
 
     /** Each page's rows as last loaded, so pages open with them while fresh ones load. */
@@ -2723,7 +2726,7 @@ class AppContainer(
     /** Signs out of the current account and forgets it here. */
     suspend fun signOut() {
         leaveSession()
-        server.currentAccountKey?.let { profiles.forget(it); dataCache.forget(it); searchHistory.forget(it) }
+        server.currentAccountKey?.let { profiles.forget(it); dataCache.forget(it); searchHistory.forget(it); fadeInSignIn.forget(it) }
         server.logout()
     }
 
@@ -2732,6 +2735,7 @@ class AppContainer(
         profiles.forget(key)
         dataCache.forget(key)
         searchHistory.forget(key)
+        fadeInSignIn.forget(key)
         server.forgetAccount(key)
     }
 

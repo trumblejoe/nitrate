@@ -16,6 +16,20 @@ class FadeInAccessTest {
     }
 
     @Test
+    fun aSignInIsFilledInOnTheSignInPageOnly() {
+        assertEquals(true, FadeInAccess.isSignIn("https://www.fadeinpro.com/access/signin?t=1"))
+        for (other in listOf("https://www.fadeinpro.com/access/", "https://www.fadeinpro.com.example.net/access/signin", "http://www.fadeinpro.com/access/signin")) assertEquals(false, FadeInAccess.isSignIn(other), other)
+        assertEquals(FadeInAccess.SignInStep.PASSWORD, FadeInAccess.signInStepOf("\"PASSWORD\""))
+        assertEquals(FadeInAccess.SignInStep.WAIT, FadeInAccess.signInStepOf(null))
+    }
+
+    @Test
+    fun aPasswordCannotEndItsOwnString() {
+        val script = FadeInAccess.signInStep("a@b.c", "p\"\\'\n</script>\u2028é")
+        assertEquals("(\"a\\u0040b\\u002ec\",\"p\\u0022\\u005c\\u0027\\u000a\\u003c\\u002fscript\\u003e\\u2028\\u00e9\")", script.substring(script.lastIndexOf('(')))
+    }
+
+    @Test
     fun keyboardHelpIsForAccessOnly() {
         assertEquals(true, FadeInAccess.isAccess("https://www.fadeinpro.com/access/#x"))
         assertEquals(false, FadeInAccess.isAccess("https://accounts.google.com/?u=https://www.fadeinpro.com/access/"))
