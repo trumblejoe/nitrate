@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -19,10 +18,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.nitrate.android.AppContainer
@@ -100,14 +96,7 @@ private fun rememberBroadcast(container: AppContainer, titleId: String, year: In
 @Composable
 private fun YearLine(container: AppContainer, year: Int, preview: BroadcastSchedule?, onYear: (Int) -> Unit) {
     val years = BroadcastSchedule.years(Day.fromEpochDay(container.playlists.today()).year)
-    val earlier = BroadcastWords.earlier.text()
-    val later = BroadcastWords.later.text()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(Res.string.broadcast_starts_in), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        TextButton(onClick = { onYear(year - 1) }, enabled = year > years.first, modifier = Modifier.semantics { contentDescription = earlier }) { Text("−") }
-        Text(year.toString(), style = MaterialTheme.typography.titleMedium)
-        TextButton(onClick = { onYear(year + 1) }, enabled = year < years.last, modifier = Modifier.semantics { contentDescription = later }) { Text("+") }
-    }
+    StepLine(stringResource(Res.string.broadcast_starts_in), year.toString(), BroadcastWords.earlier.text(), BroadcastWords.later.text(), year > years.first, year < years.last) { onYear(year + it) }
     preview?.let { p ->
         if (!p.suits) Text(BroadcastWords.notSuited.text(), color = MaterialTheme.colorScheme.error)
         else BroadcastWords.dates(p)?.let { Text(it.text(), color = MaterialTheme.colorScheme.onSurfaceVariant) }

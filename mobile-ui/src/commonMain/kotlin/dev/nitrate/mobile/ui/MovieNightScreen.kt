@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
@@ -55,15 +54,12 @@ import dev.nitrate.core.nights.Votes
 import dev.nitrate.mobile.platform.PlatformBackHandler
 import kotlinx.coroutines.launch
 import dev.nitrate.mobile.ui.res.Res
-import dev.nitrate.mobile.ui.res.movie_night_age_limit
-import dev.nitrate.mobile.ui.res.movie_night_any_age
 import dev.nitrate.mobile.ui.res.movie_night_deal_again
 import dev.nitrate.mobile.ui.res.movie_night_browse_more
 import dev.nitrate.mobile.ui.res.movie_night_deal_three
 import dev.nitrate.mobile.ui.res.movie_night_dealing
 import dev.nitrate.mobile.ui.res.movie_night_guest_line
 import dev.nitrate.mobile.ui.res.movie_night_guests_can_join
-import dev.nitrate.mobile.ui.res.movie_night_guests_cannot_join
 import dev.nitrate.mobile.ui.res.movie_night_hosts_not_dealt
 import dev.nitrate.mobile.ui.res.movie_night_hosts_tap
 import dev.nitrate.mobile.ui.res.movie_night_person_waiting
@@ -154,38 +150,17 @@ fun MovieNightScreen(actions: AppActions) {
                             FilterChip(p.id in state.here || p.kind == NightPerson.Kind.WAITING, onClick = { nights.toggle(p.id) }, label = { Text(label) })
                         }
                     }
-                    // From: the libraries the deal draws from, and guests add from (the last one stays ticked).
-                    if (state.libraries.size > 1) {
-                        Text(stringResource(Res.string.movie_night_from), style = MaterialTheme.typography.titleSmall)
-                        FlowRow(horizontalArrangement = gap) {
-                            state.libraries.forEach { (id, name) -> FilterChip(id in state.from, onClick = { nights.toggleLibrary(id) }, label = { Text(name) }) }
+                    SettingLines {
+                        // From: the libraries the deal draws from, and guests add from (the last one stays ticked).
+                        if (state.libraries.size > 1) TicksLine(stringResource(Res.string.movie_night_from), state.libraries.toList(), state.from, none = "", onToggle = nights::toggleLibrary)
+                        ChoiceLine(stringResource(Res.string.movie_night_how_long), NightTime.entries.map { it to it.label.text() }, state.time, onPick = nights::setTime)
+                        if (!easy) {
+                            ChoiceLine(stringResource(Res.string.movie_night_mood), Mood.entries.map { it to it.label.text() }, state.mood, onPick = nights::setMood)
+                            // Watched before, for everyone here: one heavy watcher can't empty the deal unless it's Unwatched only.
+                            ChoiceLine(dev.nitrate.core.nights.WatchedBefore.heading.text(), dev.nitrate.core.nights.WatchedBefore.entries.map { it to it.label.text() }, state.watched, onPick = nights::setWatched)
                         }
-                    }
-                    Text(stringResource(Res.string.movie_night_how_long), style = MaterialTheme.typography.titleSmall)
-                    FlowRow(horizontalArrangement = gap) {
-                        NightTime.entries.forEach { t -> FilterChip(state.time == t, onClick = { nights.setTime(t) }, label = { Text(t.label.text()) }) }
-                    }
-                    if (!easy) {
-                        Text(stringResource(Res.string.movie_night_mood), style = MaterialTheme.typography.titleSmall)
-                        FlowRow(horizontalArrangement = gap) {
-                            Mood.entries.forEach { m -> FilterChip(state.mood == m, onClick = { nights.setMood(m) }, label = { Text(m.label.text()) }) }
-                        }
-                    }
-                    if (!easy) {
-                        // Watched before, for everyone here: one heavy watcher can't empty the deal unless it's Unwatched only.
-                        Text(dev.nitrate.core.nights.WatchedBefore.heading.text(), style = MaterialTheme.typography.titleSmall)
-                        FlowRow(horizontalArrangement = gap) {
-                            dev.nitrate.core.nights.WatchedBefore.entries.forEach { w -> FilterChip(state.watched == w, onClick = { nights.setWatched(w) }, label = { Text(w.label.text()) }) }
-                        }
-                    }
-                    // Guests or not: the oldest age a pick may be rated for.
-                    Text(stringResource(Res.string.movie_night_age), style = MaterialTheme.typography.titleSmall)
-                    FlowRow(horizontalArrangement = gap) {
-                        dev.nitrate.core.nights.AgeLimit.entries.forEach { a ->
-                            val ageDescription = if (a == dev.nitrate.core.nights.AgeLimit.ANY) stringResource(Res.string.movie_night_any_age) else stringResource(Res.string.movie_night_age_limit, a.label.text())
-                            FilterChip(state.age == a, onClick = { nights.setAge(a) }, label = { Text(a.label.text()) },
-                                modifier = Modifier.semantics { contentDescription = ageDescription })
-                        }
+                        // Guests or not: the oldest age a pick may be rated for.
+                        ChoiceLine(stringResource(Res.string.movie_night_age), dev.nitrate.core.nights.AgeLimit.entries.map { it to it.label.text() }, state.age, onPick = nights::setAge)
                     }
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     Button(onClick = nights::deal, enabled = !state.dealing, modifier = Modifier.fillMaxWidth()) { Text(if (state.dealing) stringResource(Res.string.movie_night_dealing) else stringResource(Res.string.movie_night_deal_three)) }
@@ -203,10 +178,8 @@ fun MovieNightScreen(actions: AppActions) {
                     Text(NightWords.rules(night.rules, state.libraries, night.guests.size).text(), style = MaterialTheme.typography.bodySmall)
                     // Guests add from the same libraries and age as the deal: their only setting is whether they may join.
                     val open = night.rules?.open != false
-                    FlowRow(horizontalArrangement = gap) {
-                        OutlinedButton(onClick = { platform.copy(url, "Movie night link") }) { Text(stringResource(Res.string.movie_night_copy_link)) }
-                        FilterChip(open, onClick = { nights.setGuestsOpen(!open) }, label = { Text(if (open) stringResource(Res.string.movie_night_guests_can_join) else stringResource(Res.string.movie_night_guests_cannot_join)) })
-                    }
+                    SwitchLine(stringResource(Res.string.movie_night_guests_can_join), open) { nights.setGuestsOpen(it) }
+                    OutlinedButton(onClick = { platform.copy(url, "Movie night link") }) { Text(stringResource(Res.string.movie_night_copy_link)) }
                 }
             }
         } else {

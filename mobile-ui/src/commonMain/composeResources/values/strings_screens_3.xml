@@ -257,10 +257,13 @@
     <string name="page_editor_decade">%1$ds</string>
     <string name="page_editor_any_time">Any time</string>
     <string name="page_editor_rating">Rating</string>
-    <string name="page_editor_any_rating">Any</string>
     <string name="page_editor_picture">Picture</string>
     <string name="page_editor_sort_by">Sort by</string>
     <string name="page_editor_descending">Highest or newest first</string>
+    <string name="page_editor_any">Any</string>
+    <string name="page_editor_order">Order</string>
+    <string name="page_editor_ascending">Ascending</string>
+    <string name="page_editor_not_set">Not set</string>
     <string name="page_editor_items">Items</string>
     <string name="page_editor_favourites_only">Favourites only</string>
     <string name="page_editor_no_collections">You have no collections yet.</string>

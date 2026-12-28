@@ -1048,6 +1048,49 @@ class ScreenshotTest {
 
     @Test fun channelEditor() = shoot("phone-channel-editor") { dev.nitrate.mobile.ui.ChannelEditorScreen(it, "c1") }
 
+    /** A lineup entry's sheet: shuffled there, it stays open and the line says so. */
+    @Test fun channelLineup() = shoot("phone-channel-lineup", wholeScreen = true, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasText("1. ", substring = true)).onFirst().performScrollTo().performClick(); settle(800)
+        compose.onAllNodesWithText("Shuffle").onFirst().performClick(); settle(300)
+        check(saysAny("shuffled")) { "the line says so" }
+        check(saysAny("Move down")) { "the sheet stays open" }
+    }) { dev.nitrate.mobile.ui.ChannelEditorScreen(it, "c1") }
+
+    /** A new time slot opens at once with its own lines; Remove takes it out of the list. */
+    @Test fun channelSlot() = shoot("phone-channel-slot", wholeScreen = true, act = { addSlot() }) { dev.nitrate.mobile.ui.ChannelEditorScreen(it, "c1") }
+
+    @Test fun channelSlotRemoved() = shoot("phone-channel-slot-removed", act = {
+        val before = slotLines()
+        addSlot()
+        check(slotLines() == before + 1) { "added" }
+        compose.onAllNodesWithText("Remove").onFirst().performClick(); settle(600)
+        check(slotLines() == before) { "removed" }
+    }) { dev.nitrate.mobile.ui.ChannelEditorScreen(it, "c1") }
+
+    private fun slotLines() = compose.onAllNodes(androidx.compose.ui.test.hasText(" in lineup", substring = true)).fetchSemanticsNodes().size
+
+    private fun addSlot() {
+        compose.onAllNodesWithText("Add a time slot").onFirst().performScrollTo().performClick(); settle(800)
+    }
+
+    /** Bulk edit as lines: a field ticked to lock leaves the ones to unlock, and setting a rating asks which. */
+    @Test fun bulkEdit() = shoot("phone-bulk-edit", wholeScreen = true, act = {
+        fun open(name: String) { compose.onAllNodesWithText(name).onLast().performScrollTo().performClick(); settle(800) }
+        fun tick(name: String) { compose.onAllNodesWithText(name).onLast().performClick(); settle(300) }
+        fun done() { compose.onAllNodesWithText("Done").onLast().performClick(); settle(800) }
+        open("Fields to lock"); tick("Description"); done()
+        check(saysAny("Description")) { "to lock" }
+        open("Fields to unlock"); tick("Description"); done()
+        check(compose.onAllNodesWithText("Description").fetchSemanticsNodes().size == 1) { "never both" }
+        open("Age rating"); tick("Set a rating"); settle(800)
+        check(saysAny("Set to")) { "asks which" }
+    }) { dev.nitrate.mobile.ui.BulkEditSheet(it, listOf(MediaItem("m1", "Arrival", ItemKind.MOVIE, genres = listOf("Drama")), MediaItem("m2", "Paddington 2", ItemKind.MOVIE, genres = listOf("Comedy"))), emptyList()) {} }
+
+    /** Movie night's mood, opened from its line. */
+    @Test fun movieNightMood() = shoot("phone-movie-night-mood", wholeScreen = true, setup = { c -> c.movieNights.showForTests(nightState()) }, act = {
+        compose.onAllNodesWithText("Mood").onFirst().performScrollTo().performClick(); settle(800)
+    }) { dev.nitrate.mobile.ui.MovieNightScreen(it) }
+
     /** A watch party's reminder as the in-app sheet shows it, and simply in easy mode. */
     @Test fun watchParty() = shoot("phone-watch-party") { actions ->
         Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
@@ -3585,6 +3628,11 @@ class ScreenshotTest {
     }
 
     @Test fun rowBuilder() = shoot("phone-row-builder") { RowBuilderDialog(it, null, initial = null, initialTitle = null, onSave = { _, _ -> }, onDismiss = {}) }
+
+    /** One of the row's filters opened from its line. */
+    @Test fun rowBuilderLines() = shoot("phone-row-builder-lines", wholeScreen = true, act = {
+        compose.onAllNodesWithText("Watched").onFirst().performScrollTo().performClick(); settle(800)
+    }) { RowBuilderDialog(it, null, initial = null, initialTitle = null, onSave = { _, _ -> }, onDismiss = {}) }
 
     /** Display settings in the Archive theme: the Theme choice at the top, the page in the theme's colours and type. */
     @Test fun displaySettingsArchive() = shoot("phone-display-settings-archive", setup = { c ->

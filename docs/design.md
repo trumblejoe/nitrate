@@ -90,7 +90,7 @@ between groups, never the same gap everywhere.
   buttons ("Audio English · 5.1   Subtitles Off": the name faint, the choice plain, glass only when focused),
   so the buttons stay the page's actions; elsewhere (downloads, the remote) each is a button showing its name
   over what's chosen.
-- A form's settings (a watch group's schedule, a guided setup, a row's filter, a channel, Movie night) are quiet lines, never a row of chips showing
+- A form's settings (a watch group's schedule, a guided setup, a row's filter, a channel, Movie night, bulk edit) are quiet lines, never a row of chips showing
   every answer to every question: the setting's name, what's chosen at the far end with "›", only the focused
   line lit, its choices and what they mean opening beside it (TV `lists/SettingLines.kt`: `ChoiceLine`, `SettingLine`,
   `TicksLine` for several answers, `ClockLine`, `SwitchLine`, `StepLine`). Two answers that are all a dialog asks

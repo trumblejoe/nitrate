@@ -290,7 +290,7 @@
     <string name="channels_new_slot_name">Time slot</string>
     <string name="channels_edit_title">Edit channel</string>
     <string name="channels_name">Channel name</string>
-    <string name="channels_number">Channel %1$d</string>
+    <string name="channels_number">Channel number</string>
     <string name="channels_section_lineup">Lineup</string>
     <string name="channels_section_turns">Taking turns</string>
     <string name="channels_section_start">Programmes start</string>
@@ -299,7 +299,7 @@
     <string name="channels_remove">Remove</string>
     <string name="channels_add_slot">Add a time slot</string>
     <string name="channels_section_who">Who can watch</string>
-    <string name="channels_everyone">Everyone</string>
+    <string name="channels_everyone">Everyone can watch</string>
     <string name="channels_saving">Saving…</string>
     <string name="channels_save">Save</string>
     <string name="channels_save_start_over">Save and start every show over</string>
@@ -315,9 +315,13 @@
     <string name="channels_done">Done</string>
     <string name="channels_lineup_empty">The lineup is empty. Find something below.</string>
     <string name="channels_shuffle">Shuffle</string>
-    <string name="channels_move_up">Move %1$s up</string>
-    <string name="channels_move_down">Move %1$s down</string>
-    <string name="channels_remove_source">Remove %1$s</string>
+    <string name="channels_number_lower">One lower</string>
+    <string name="channels_number_higher">One higher</string>
+    <string name="channels_nobody">Nobody</string>
+    <string name="channels_none">None</string>
+    <string name="channels_kind_shuffled">%1$s · shuffled</string>
+    <string name="channels_move_up">Move up</string>
+    <string name="channels_move_down">Move down</string>
     <string name="channels_find">Find a show, movie or collection</string>
     <string name="channels_libraries_playlists">Whole libraries and playlists</string>
 

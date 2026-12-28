@@ -34,7 +34,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,9 +79,13 @@ fun PlainLine(label: String, value: String?, onClick: () -> Unit) = Row(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(label, style = MaterialTheme.typography.bodyLarge)
-    Text(
-        value.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    // Up to 60% of the line; the name has all that's left.
+    if (!value.isNullOrEmpty()) Text(
+        value, Modifier.layout { words, limits ->
+            val placed = words.measure(limits.copy(maxWidth = limits.maxWidth * 3 / 5))
+            layout(placed.width, placed.height) { placed.place(0, 0) }
+        }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.End, maxLines = 2, overflow = TextOverflow.Ellipsis,
     )
     Text("›", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -141,6 +149,13 @@ private fun Ticked(name: String, on: Boolean, press: Modifier) = Row(
     if (on) Icon(Icons.Default.Check, contentDescription = null, tint = accentColor(), modifier = Modifier.size(20.dp))
 }
 
+/** Something a sheet does, among its choices. */
+@Composable
+fun ActionLine(name: String, enabled: Boolean = true, onClick: () -> Unit) = Text(
+    name, Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(vertical = 12.dp),
+    style = MaterialTheme.typography.bodyLarge, color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+)
+
 /** A setting that is on or off: the whole line switches it. */
 @Composable
 fun SwitchLine(label: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
@@ -149,6 +164,15 @@ fun SwitchLine(label: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
 ) {
     Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
     Switch(on, onCheckedChange = null)
+}
+
+/** A number stepped down or up in place ([back] and [on] name the steps for a screen reader). */
+@Composable
+fun StepLine(label: String, value: String, back: String, on: String, canGoBack: Boolean = true, canGoOn: Boolean = true, onStep: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    TextButton(onClick = { onStep(-1) }, enabled = canGoBack, modifier = Modifier.semantics { contentDescription = back }) { Text("−") }
+    Text(value, style = MaterialTheme.typography.titleMedium)
+    TextButton(onClick = { onStep(1) }, enabled = canGoOn, modifier = Modifier.semantics { contentDescription = on }) { Text("+") }
 }
 
 /** What a line's choices mean, above them. */

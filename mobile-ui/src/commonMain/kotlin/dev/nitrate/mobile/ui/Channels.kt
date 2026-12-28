@@ -3,16 +3,10 @@ package dev.nitrate.mobile.ui
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import dev.nitrate.android.words.string
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,13 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -37,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -61,6 +53,11 @@ import dev.nitrate.core.channels.Channels
 import dev.nitrate.core.channels.HouseChannel
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.channels_kind_shuffled
+import dev.nitrate.mobile.ui.res.channels_nobody
+import dev.nitrate.mobile.ui.res.channels_none
+import dev.nitrate.mobile.ui.res.channels_number_higher
+import dev.nitrate.mobile.ui.res.channels_number_lower
 import dev.nitrate.mobile.ui.res.channels_add_slot
 import dev.nitrate.mobile.ui.res.channels_align_back_to_back
 import dev.nitrate.mobile.ui.res.channels_align_half
@@ -92,7 +89,6 @@ import dev.nitrate.mobile.ui.res.channels_now
 import dev.nitrate.mobile.ui.res.channels_number
 import dev.nitrate.mobile.ui.res.channels_off_air
 import dev.nitrate.mobile.ui.res.channels_remove
-import dev.nitrate.mobile.ui.res.channels_remove_source
 import dev.nitrate.mobile.ui.res.channels_save
 import dev.nitrate.mobile.ui.res.channels_save_failed
 import dev.nitrate.mobile.ui.res.channels_save_start_over
@@ -236,7 +232,6 @@ private fun ChannelCard(g: ChannelGuide, nowMs: Long, admin: Boolean, onTune: ()
 }
 
 /** Makes or changes a channel (admins). */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
     val server = actions.server
@@ -272,38 +267,22 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
             return@Column
         }
         OutlinedTextField(c.name, { channel = c.copy(name = it) }, label = { Text(stringResource(Res.string.channels_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { channel = c.copy(number = (c.number - 1).coerceAtLeast(1)) }) { Text("−") }
-            Text(stringResource(Res.string.channels_number, c.number), style = MaterialTheme.typography.titleMedium)
-            OutlinedButton(onClick = { channel = c.copy(number = c.number + 1) }) { Text("+") }
+        SettingLines {
+            StepLine(stringResource(Res.string.channels_number), "${c.number}", stringResource(Res.string.channels_number_lower), stringResource(Res.string.channels_number_higher), canGoBack = c.number > 1) { channel = c.copy(number = (c.number + it).coerceAtLeast(1)) }
+            MixLine(c.mix) { channel = c.copy(mix = it) }
+            ChoiceLine(stringResource(Res.string.channels_section_start), ALIGN_CHOICES.map { (m, l) -> m to stringResource(l) }, c.alignMinutes) { channel = c.copy(alignMinutes = it) }
+            SwitchLine(stringResource(Res.string.channels_everyone), c.everyone) { channel = c.copy(everyone = it) }
+            // Not until the users are known: "Nobody" would be untrue.
+            if (!c.everyone && users.isNotEmpty()) TicksLine(stringResource(Res.string.channels_section_who), users.map { it.id to it.name }, c.users, stringResource(Res.string.channels_nobody)) { id -> channel = c.copy(users = if (id in c.users) c.users - id else c.users + id) }
         }
         SectionTitle(stringResource(Res.string.channels_section_lineup))
         Lineup(server, c.sources) { channel = c.copy(sources = it) }
-        SectionTitle(stringResource(Res.string.channels_section_turns))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { ChannelMix.entries.forEach { m -> FilterChip(c.mix == m, { channel = c.copy(mix = m) }, label = { Text(m.label.text()) }) } }
-        SectionTitle(stringResource(Res.string.channels_section_start))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { ALIGN_CHOICES.forEach { (m, l) -> FilterChip(c.alignMinutes == m, { channel = c.copy(alignMinutes = m) }, label = { Text(stringResource(l)) }) } }
         SectionTitle(stringResource(Res.string.channels_section_slots))
-        c.blocks.forEachIndexed { i, b ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(b.name, style = MaterialTheme.typography.bodyLarge)
-                    Text(stringResource(Res.string.channels_slot_summary, Channels.describe(b).text(), b.sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = { editingBlock = i }) { Text(stringResource(Res.string.channels_edit)) }
-                TextButton(onClick = { channel = c.copy(blocks = c.blocks.filterIndexed { j, _ -> j != i }) }) { Text(stringResource(Res.string.channels_remove)) }
-            }
-        }
-        OutlinedButton(onClick = {
-            channel = c.copy(blocks = c.blocks + ChannelBlock(newSlotName, listOf(6), 8 * 60, 10 * 60, emptyList()))
-            editingBlock = c.blocks.size
-        }) { Text(stringResource(Res.string.channels_add_slot)) }
-        SectionTitle(stringResource(Res.string.channels_section_who))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(c.everyone, { channel = c.copy(everyone = !c.everyone) }, label = { Text(stringResource(Res.string.channels_everyone)) })
-            if (!c.everyone) users.forEach { u ->
-                val on = u.id in c.users
-                FilterChip(on, { channel = c.copy(users = if (on) c.users - u.id else c.users + u.id) }, label = { Text(u.name) })
+        SettingLines {
+            c.blocks.forEachIndexed { i, b -> PlainLine(b.name, stringResource(Res.string.channels_slot_summary, Channels.describe(b).text(), b.sources.size)) { editingBlock = i } }
+            PlainLine(stringResource(Res.string.channels_add_slot), null) {
+                channel = c.copy(blocks = c.blocks + ChannelBlock(newSlotName, listOf(6), 8 * 60, 10 * 60, emptyList()))
+                editingBlock = c.blocks.size
             }
         }
         Button(onClick = { save(false) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) stringResource(Res.string.channels_saving) else stringResource(Res.string.channels_save)) }
@@ -315,7 +294,10 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
     }
     val i = editingBlock
     if (c != null && i != null && i in c.blocks.indices) {
-        BlockSheet(server, c.blocks[i], { b -> channel = c.copy(blocks = c.blocks.mapIndexed { j, x -> if (j == i) b else x }) }) { editingBlock = null }
+        BlockSheet(server, c.blocks[i], { b -> channel = c.copy(blocks = c.blocks.mapIndexed { j, x -> if (j == i) b else x }) }, onRemove = {
+            editingBlock = null
+            channel = c.copy(blocks = c.blocks.filterIndexed { j, _ -> j != i })
+        }) { editingBlock = null }
     }
     if (confirmDelete && c != null) NitrateDialog(
         onDismissRequest = { confirmDelete = false },
@@ -334,43 +316,47 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
 @Composable
 private fun SectionTitle(text: String) = Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BlockSheet(server: MediaServer, block: ChannelBlock, onChange: (ChannelBlock) -> Unit, onDone: () -> Unit) {
+private fun BlockSheet(server: MediaServer, block: ChannelBlock, onChange: (ChannelBlock) -> Unit, onRemove: () -> Unit, onDone: () -> Unit) {
     NitrateDialog(
         onDismissRequest = onDone,
         title = { Text(stringResource(Res.string.channels_slot_title)) },
         text = {
             Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(block.name, { onChange(block.copy(name = it)) }, label = { Text(stringResource(Res.string.channels_slot_name)) }, singleLine = true)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    (0..6).forEach { d ->
-                        val on = d in block.days
-                        FilterChip(on, { onChange(block.copy(days = if (on) block.days - d else (block.days + d).sorted())) }, label = { Text(Channels.dayName(d).text()) })
-                    }
+                OutlinedTextField(block.name, { onChange(block.copy(name = it)) }, label = { Text(stringResource(Res.string.channels_slot_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                SettingLines {
+                    DaysLine(block.days, onClear = null) { d -> onChange(block.copy(days = if (d in block.days) block.days - d else (block.days + d).sorted())) }
+                    SlotTime(stringResource(Res.string.channels_slot_starts), block.startMinute) { onChange(block.copy(startMinute = it)) }
+                    SlotTime(stringResource(Res.string.channels_slot_ends), block.endMinute) { onChange(block.copy(endMinute = it)) }
+                    MixLine(block.mix) { onChange(block.copy(mix = it)) }
                 }
-                TimeStepper(stringResource(Res.string.channels_slot_starts), block.startMinute) { onChange(block.copy(startMinute = it)) }
-                TimeStepper(stringResource(Res.string.channels_slot_ends), block.endMinute) { onChange(block.copy(endMinute = it)) }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { ChannelMix.entries.forEach { m -> FilterChip(block.mix == m, { onChange(block.copy(mix = m)) }, label = { Text(m.label.text()) }) } }
+                Text(stringResource(Res.string.channels_section_lineup), style = MaterialTheme.typography.titleSmall)
                 Lineup(server, block.sources) { onChange(block.copy(sources = it)) }
             }
         },
         confirmButton = { TextButton(onClick = onDone) { Text(stringResource(Res.string.channels_done)) } },
+        dismissButton = { TextButton(onClick = onRemove) { Text(stringResource(Res.string.channels_remove)) } },
     )
 }
 
+/** How the lineup's entries take turns. */
 @Composable
-private fun TimeStepper(label: String, minute: Int, onChange: (Int) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, modifier = Modifier.width(56.dp))
-        OutlinedButton(onClick = { onChange((minute + 1410) % 1440) }) { Text("−30m") }
-        Text(Channels.time(minute), style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(56.dp))
-        OutlinedButton(onClick = { onChange((minute + 30) % 1440) }) { Text("+30m") }
-    }
+private fun MixLine(mix: ChannelMix, onPick: (ChannelMix) -> Unit) =
+    ChoiceLine(stringResource(Res.string.channels_section_turns), ChannelMix.entries.map { it to it.label.text() }, mix, onPick = onPick)
+
+/** When a slot starts or ends, in the guide's own clock. */
+@Composable
+private fun SlotTime(label: String, at: Int, onChange: (Int) -> Unit) {
+    val hour = at / 60
+    val minute = at % 60
+    ClockLine(
+        label, Channels.time(at), (0..23).map { it to Channels.time(it * 60) }, hour,
+        (listOf(0, 15, 30, 45) + minute).distinct().sorted().map { it to ":" + it.toString().padStart(2, '0') }, minute,
+        onHour = { onChange(it * 60 + minute) }, onMinute = { onChange(hour * 60 + it) },
+    )
 }
 
-/** A lineup: entries with move, shuffle and remove; find things to add, or pick a library or playlist. */
-@OptIn(ExperimentalLayoutApi::class)
+/** A lineup: each entry a line whose sheet moves, shuffles or removes it; then find things to add, or tick whole libraries and playlists. */
 @Composable
 private fun Lineup(server: MediaServer, sources: List<ChannelSource>, onChange: (List<ChannelSource>) -> Unit) {
     var query by remember { mutableStateOf("") }
@@ -382,36 +368,28 @@ private fun Lineup(server: MediaServer, sources: List<ChannelSource>, onChange: 
         delay(400)
         found = runCatching { ChannelsViewModel.findSources(server, query) }.getOrDefault(emptyList()).take(12)
     }
+    fun toggle(item: MediaItem) = onChange(if (sources.any { it.id == item.id }) sources.filter { it.id != item.id } else Channels.add(sources, item))
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (sources.isEmpty()) Text(stringResource(Res.string.channels_lineup_empty), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        sources.forEachIndexed { i, s ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("${i + 1}. ${s.name}", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(s.kind.label.text(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                // Compact: the title keeps the room. Shuffle is a state (chosen or not), the rest one-tap icons.
-                androidx.compose.material3.FilterChip(s.shuffle, { onChange(sources.mapIndexed { j, x -> if (j == i) x.copy(shuffle = !x.shuffle) else x }) }, label = { Text(stringResource(Res.string.channels_shuffle)) })
-                androidx.compose.material3.IconButton(onClick = { onChange(Channels.move(sources, i, -1)) }, enabled = i > 0, modifier = Modifier.size(40.dp)) {
-                    androidx.compose.material3.Icon(Icons.Default.KeyboardArrowUp, stringResource(Res.string.channels_move_up, s.name))
-                }
-                androidx.compose.material3.IconButton(onClick = { onChange(Channels.move(sources, i, 1)) }, enabled = i < sources.lastIndex, modifier = Modifier.size(40.dp)) {
-                    androidx.compose.material3.Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.channels_move_down, s.name))
-                }
-                androidx.compose.material3.IconButton(onClick = { onChange(sources.filterIndexed { j, _ -> j != i }) }, modifier = Modifier.size(40.dp)) {
-                    androidx.compose.material3.Icon(Icons.Default.Close, stringResource(Res.string.channels_remove_source, s.name))
+        SettingLines {
+            sources.forEachIndexed { i, s ->
+                // By its id, so its open sheet stays with it as it moves.
+                key(s.id) {
+                    val kind = s.kind.label.text()
+                    SettingLine("${i + 1}. ${s.name}", if (s.shuffle) stringResource(Res.string.channels_kind_shuffled, kind) else kind) { close ->
+                        SwitchLine(stringResource(Res.string.channels_shuffle), s.shuffle) { on -> onChange(sources.map { if (it.id == s.id) it.copy(shuffle = on) else it }) }
+                        ActionLine(stringResource(Res.string.channels_move_up), enabled = i > 0) { onChange(Channels.move(sources, i, -1)) }
+                        ActionLine(stringResource(Res.string.channels_move_down), enabled = i < sources.lastIndex) { onChange(Channels.move(sources, i, 1)) }
+                        ActionLine(stringResource(Res.string.channels_remove)) { close(); onChange(sources.filter { it.id != s.id }) }
+                        PanelDone(close)
+                    }
                 }
             }
         }
         OutlinedTextField(query, { query = it }, label = { Text(stringResource(Res.string.channels_find)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        if (found.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            found.forEach { item -> FilterChip(sources.any { it.id == item.id }, { onChange(Channels.add(sources, item)) }, label = { Text(item.name + (item.productionYear?.let { " ($it)" } ?: "")) }) }
-        }
-        if (more.isNotEmpty()) {
-            Text(stringResource(Res.string.channels_libraries_playlists), style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                more.forEach { item -> FilterChip(sources.any { it.id == item.id }, { onChange(Channels.add(sources, item)) }, label = { Text(item.name) }) }
-            }
+        SettingLines {
+            found.forEach { item -> TickLine(item.name + (item.productionYear?.let { " ($it)" } ?: ""), sources.any { it.id == item.id }) { toggle(item) } }
+            if (more.isNotEmpty()) TicksLine(stringResource(Res.string.channels_libraries_playlists), more.map { it to it.name }, more.filter { m -> sources.any { it.id == m.id } }, stringResource(Res.string.channels_none), onToggle = ::toggle)
         }
     }
 }
