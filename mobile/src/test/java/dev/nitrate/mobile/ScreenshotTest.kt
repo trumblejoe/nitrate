@@ -1,5 +1,7 @@
 package dev.nitrate.mobile
 
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.assertIsFocused
@@ -435,8 +437,18 @@ class ScreenshotTest {
         // What a password manager goes by.
         fun fills(label: String) = compose.onNodeWithText(label).fetchSemanticsNode().config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.ContentType) { null }
         check(fills("Fade In password") == androidx.compose.ui.autofill.ContentType.Password) { "the password can be filled in" }
-        check(fills("Fade In email") != null && fills("Code shown on the TV") == null) { "so can the email, and not the code" }
-        compose.onNodeWithText("Code shown on the TV").performTextInput("7kq2m-x4twd")
+        check(fills("Fade In email") != null) { "so can the email" }
+        // Typed a sign at a time, no dash; full, it goes on to the email.
+        val code = compose.onNodeWithContentDescription("Code shown on the TV")
+        code.performClick()
+        for (c in "7kq2mx4tw") code.performTextInput(c.toString())
+        code.assert(hasText("7KQ2MX4TW"))
+        code.performTextInput("d")
+        settle(300)
+        compose.onNodeWithText("Fade In email").assertIsFocused()
+        // Pasted with its dash, it's the same.
+        code.performTextReplacement("7kq2m-x4twd")
+        code.assert(hasText("7KQ2MX4TWD"))
         compose.onNodeWithText("Fade In email").performTextInput("joe@example.com")
         compose.onNodeWithText("Fade In password").performTextInput("secret")
         compose.onNodeWithText("Send").performClick()
