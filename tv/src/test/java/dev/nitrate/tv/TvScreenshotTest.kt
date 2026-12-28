@@ -2924,7 +2924,7 @@ class TvScreenshotTest {
     @Test fun writingTools() = writingInPlayer("tv-writing-tools") {
         compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(1_000)
-        for (t in listOf("Find", "Jump to", "Bookmark", "Table read", "Focus view", "Keys", "Lists", "Map", "Reports", "Documents", "Drafts")) check(shows(t)) { "Tools offers $t" }
+        for (t in listOf("Find", "Jump to", "Bookmark", "Table read", "Focus view", "Keys", "Lists", "Map", "Reports", "Drafts")) check(shows(t)) { "Tools offers $t" }
     }
 
     /** The remote gets to the small picture (landing on pause) and back out of it, from beside it and from below. */
@@ -2961,9 +2961,7 @@ class TvScreenshotTest {
     @Test fun writingAccess() = writingInPlayer("tv-writing-access") {
         fun press(k: androidx.compose.ui.input.key.Key) { compose.onNode(androidx.compose.ui.test.isFocused()).performKeyInput { pressKey(k) }; settle(400) }
         fun open() {
-            compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-            settle(1_000)
-            compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Fade In Access")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            compose.onNodeWithText("Fade In").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             settle(1_500)
         }
         fun chord(modifier: androidx.compose.ui.input.key.Key, k: androidx.compose.ui.input.key.Key) {
@@ -2971,7 +2969,7 @@ class TvScreenshotTest {
             settle(600)
         }
         open()
-        check(shows("Back returns to your script")) { "the page is open" }
+        check(shows("Back goes to the buttons at the top")) { "the page is open" }
         // Ctrl+E is Fade In's (centre), so it leaves writing open; Ctrl+/ shows the keyboard's keys; Alt+E closes it.
         chord(androidx.compose.ui.input.key.Key.CtrlLeft, androidx.compose.ui.input.key.Key.E)
         chord(androidx.compose.ui.input.key.Key.CtrlLeft, androidx.compose.ui.input.key.Key.Slash)
@@ -2980,7 +2978,13 @@ class TvScreenshotTest {
         check(!shows("Alt+K plays or pauses the video")) { "the keys leave the page its room" }
         press(androidx.compose.ui.input.key.Key.DirectionRight)
         compose.onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription("Pause")).assertDoesNotExist()
+        // Back is the switch over the page (Down is the page again); Nitrate on it is the script.
         press(androidx.compose.ui.input.key.Key.Back)
+        compose.onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasText("Fade In")).assertExists()
+        check(shows("Save this moment")) { "writing is still open" }
+        press(androidx.compose.ui.input.key.Key.DirectionRight)
+        press(androidx.compose.ui.input.key.Key.DirectionCenter)
+        settle(500)
         compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsFocused()
         open()
         chord(androidx.compose.ui.input.key.Key.CtrlLeft, androidx.compose.ui.input.key.Key.Slash)
@@ -2988,9 +2992,7 @@ class TvScreenshotTest {
 
     /** Alt+E on the Fade In page closes writing, as Ctrl+E does from a script. */
     @Test fun writingAccessLeaves() = writingInPlayer("tv-writing-access-leaves") {
-        compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        settle(1_000)
-        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Fade In Access")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithText("Fade In").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(1_500)
         compose.onNode(androidx.compose.ui.test.isFocused()).performKeyInput { keyDown(androidx.compose.ui.input.key.Key.AltLeft); pressKey(androidx.compose.ui.input.key.Key.E); keyUp(androidx.compose.ui.input.key.Key.AltLeft) }
         settle(600)
@@ -2998,10 +3000,26 @@ class TvScreenshotTest {
     }
 
     @Test fun writingAccessPage() = shoot("tv-writing-access-page", settleMs = 1_500, act = {
-        compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        settle(1_000)
-        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Fade In Access")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithText("Fade In").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
     }) { c -> dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c)) }
+
+    /** Signed in to Fade In here and online: Writing opens in it, and makes no empty script for someone who writes there. */
+    @Test fun writingOpensInFadeIn() = shoot("tv-writing-opens-fade-in", settleMs = 1_500, setup = { c ->
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        c.writing.account = c.server.currentAccountKey
+        c.writing.docs.value.forEach { c.writing.delete(it.id, backup = false) }
+        app.getSharedPreferences("fadein_access", 0).edit().putString("account", c.server.currentAccountKey.orEmpty()).commit()
+        android.webkit.CookieManager.getInstance().setCookie(dev.nitrate.core.writing.FadeInAccess.URL, "fi-sid=abc")
+        check(dev.nitrate.android.writing.AccessPage.signedIn(app, c.server.currentAccountKey.orEmpty())) { "signed in" }
+        check(dev.nitrate.android.writing.AccessPage.online(app)) { "online" }
+    }, act = {
+        check(shows("Back goes to the buttons at the top")) { "Fade In's page is open" }
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertDoesNotExist()
+        android.webkit.CookieManager.getInstance().removeAllCookies(null)
+    }) { c ->
+        dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c))
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { check(c.writing.docs.value.isEmpty()) { "no empty script was made" } } }
+    }
 
     /** Signing in to Fade In: with the sign-in kept here, and the code for the phone. */
     @Test fun writingAccessSignIn() = shoot("tv-writing-access-sign-in") {
@@ -3049,11 +3067,11 @@ class TvScreenshotTest {
         c.writing.create("Title: Night Shift\n\nINT. DINER - NIGHT")
         c.writing.delete(c.writing.create("Title: Harbour Lights\n\nEXT. PIER - DAWN"), backup = false)
     }, act = {
-        compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithText("Scripts").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(1_000)
-        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Documents")).onFirst()
-            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        settle(1_000)
+        compose.onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasText("New")).assertExists()
+        check(shows("Fade In Access")) { "signing in to Fade In is on the page" }
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Recently deleted"))
         check(shows("Recently deleted")) { "the deleted script is listed" }
     }) { c ->
         dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c))

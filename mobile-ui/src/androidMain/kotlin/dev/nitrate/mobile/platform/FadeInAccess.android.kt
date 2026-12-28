@@ -38,6 +38,12 @@ import org.jetbrains.compose.resources.stringResource
 actual val showsFadeInAccess: Boolean = true
 
 @Composable
+actual fun rememberFadeInState(account: String): () -> FadeInState {
+    val context = LocalContext.current
+    return androidx.compose.runtime.remember(context, account) { { FadeInState(AccessPage.signedIn(context, account), AccessPage.online(context)) } }
+}
+
+@Composable
 actual fun FadeInAccessPage(account: String, modifier: Modifier, onFile: (ByteArray) -> Unit) {
     val context = LocalContext.current
     val file by rememberUpdatedState(onFile)
@@ -51,6 +57,7 @@ actual fun FadeInAccessPage(account: String, modifier: Modifier, onFile: (ByteAr
     }
     // The app may be closed at any time once it's out of sight.
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { AccessPage.save() }
+    PlatformBackHandler(enabled = AccessPage.window != null) { AccessPage.closeWindow() }
     val actions = rememberPlatformActions()
     Box(modifier) {
         val window = AccessPage.window

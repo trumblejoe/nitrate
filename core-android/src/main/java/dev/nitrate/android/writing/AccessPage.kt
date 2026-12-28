@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.MutableContextWrapper
 import android.graphics.Bitmap
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Message
 import android.view.ViewGroup
@@ -60,14 +62,14 @@ object AccessPage {
     fun show(context: Context, account: String, wide: Boolean = false) {
         this.wide = wide
         shownIn = context
-        val kept = context.getSharedPreferences("fadein_access", Context.MODE_PRIVATE)
+        val kept = kept(context)
         val before = kept.getString("account", null)
         if (before != null && before != account) {
             // Another Nitrate account: the last one's sign-in to Fade In goes, before anything loads.
             drop()
             WebStorage.getInstance().deleteAllData()
             CookieManager.getInstance().removeAllCookies {
-                kept.edit().putString("account", account).apply()
+                kept.edit().clear().putString("account", account).apply()
                 CookieManager.getInstance().flush()
                 if (shownIn === context) open(context)
             }
@@ -91,13 +93,28 @@ object AccessPage {
     private fun open(context: Context) {
         listOfNotNull(page, window).forEach { (it.context as MutableContextWrapper).baseContext = context }
         // Some TVs have no web view at all, or are updating it: that says so on the page too.
-        if (page == null) page = runCatching { create(context, main = true) }.onFailure { failed = true }.getOrNull()?.also { it.loadUrl(FadeInAccess.URL) }
+        if (page == null) page = runCatching { create(context, main = true) }.onFailure { failed = true }.getOrNull()?.also { it.loadUrl(start(context)) }
+        // Signed out there since, and not in the middle of signing in: that comes first.
+        else page?.let { web -> if (window == null && isAccess(web) && !FadeInAccess.isSignIn(web.url.orEmpty()) && !cookie()) web.loadUrl(FadeInAccess.SIGN_IN) }
     }
+
+    /** Whether someone is signed in to Fade In here, for [account]. */
+    fun signedIn(context: Context, account: String): Boolean = kept(context).getString("account", null) == account && cookie()
+
+    /** Whether the device has a network at all (one that can't reach Fade In says so on the page). */
+    fun online(context: Context): Boolean = runCatching {
+        val networks = context.getSystemService(ConnectivityManager::class.java)
+        networks.getNetworkCapabilities(networks.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }.getOrDefault(false)
+
+    private fun kept(context: Context) = context.getSharedPreferences("fadein_access", Context.MODE_PRIVATE)
+    private fun cookie() = runCatching { FadeInAccess.signedIn(CookieManager.getInstance().getCookie(FadeInAccess.URL)) }.getOrDefault(false)
+    private fun start(context: Context) = FadeInAccess.start(cookie(), kept(context).getString("script", null))
 
     fun retry(context: Context) {
         failed = false
         val web = page
-        if (web == null) open(context) else web.loadUrl(FadeInAccess.URL)
+        if (web == null) open(context) else web.loadUrl(start(context))
     }
 
     fun chosen(uri: Uri?) {
@@ -118,7 +135,10 @@ object AccessPage {
      */
     fun save() {
         val web = page ?: return
-        if (isAccess(web)) web.evaluateJavascript(FadeInAccess.SAVE, null)
+        if (!isAccess(web)) return
+        // Where to begin the next time, if Android closes Nitrate before then.
+        kept(web.context).edit().putString("script", FadeInAccess.script(web.url.orEmpty())).apply()
+        web.evaluateJavascript(FadeInAccess.SAVE, null)
     }
 
     /** Signs in on Fade In's own sign-in page with email; false when it refused them, true once done or left to the user. */

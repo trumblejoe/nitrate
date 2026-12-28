@@ -14,6 +14,22 @@ object FadeInAccess {
     /** Whether [url] is Access itself, the only page Nitrate's keyboard help is for. */
     fun isAccess(url: String): Boolean = url.startsWith(URL)
 
+    /** Goes straight to Access's sign-in page when nobody is signed in; without it, its page about itself comes first. */
+    const val SIGN_IN = URL + "?fileMode=open"
+
+    /** The cookie Access keeps for thirty days while someone is signed in; only whether it's there matters. */
+    fun signedIn(cookies: String?): Boolean = cookies.orEmpty().split(';').any { it.trim().startsWith("fi-sid=") && it.trim().length > "fi-sid=".length }
+
+    /** The address of the script open at [url], to open it again; null when it's the list of files or anything else. */
+    fun script(url: String): String? {
+        val address = url.substringBefore('#')
+        val asked = address.takeIf { it.startsWith("$URL?") }?.substringAfter('?')?.split('&') ?: return null
+        return address.takeIf { "content=editor" in asked && asked.any { (it.startsWith("f=") && it.length > 2) || (it.startsWith("sh=") && it.length > 3) } }
+    }
+
+    /** Where to begin: the script last open there, else the list of files, or signing in. */
+    fun start(signedIn: Boolean, last: String?): String = if (!signedIn) SIGN_IN else last?.let(::script) ?: URL
+
     /** Access's own sign-in page, the only one a kept sign-in is ever filled in on. */
     fun isSignIn(url: String): Boolean = url.startsWith(URL + "signin")
 

@@ -86,9 +86,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
+import dev.nitrate.android.writing.AccessPage
 import dev.nitrate.android.writing.WritingStore
 import dev.nitrate.core.plugins.PlaybackControls
 import dev.nitrate.core.writing.Element
@@ -150,6 +152,9 @@ fun WritingEditor(
     accountKey: String = "",
     /** Signing in to it from the phone. */
     fadeInSignIn: dev.nitrate.android.writing.FadeInSignIn? = null,
+    /** Whether Writing opens in Fade In Access while signed in there and online; and changing that. */
+    opensInFadeIn: suspend () -> Boolean = { false },
+    onOpensInFadeIn: (Boolean) -> Unit = {},
 ) {
     val docs by store.docs.collectAsState()
     val deletedDocs by store.deleted.collectAsState()
@@ -172,16 +177,22 @@ fun WritingEditor(
     LaunchedEffect(Unit) {
         // Focus is the script's from the start, however long the server takes (nothing can be typed until it's open).
         runCatching { editorFocus.requestFocus() }
+        // Fade In first, where the writer is signed in to it (or can be, with the sign-in kept here); without a network, Nitrate's own script.
+        if (opensInFadeIn() && (AccessPage.signedIn(context, accountKey) || runCatching { fadeInSignIn?.kept(accountKey) }.getOrNull() != null)) {
+            if (AccessPage.online(context)) mode = Mode.ACCESS else status = context.getString(R.string.writing_editor_offline)
+        }
         if (backup) {
             store.flushPending()
             store.restore().takeIf { it > 0 }?.let { status = context.getString(R.string.writing_editor_restored, it) }
         }
-        val id = store.docs.value.firstOrNull()?.id ?: store.create()
-        val text = store.read(id)
-        docId = id
-        savedText = text
-        // Beside a video, on where the script ends: writing carries on at once.
-        value = TextFieldValue(text, if (playback != null) TextRange(text.length) else TextRange.Zero)
+        // Nothing is made here for someone who writes in Fade In.
+        store.docs.value.firstOrNull()?.id?.let { id ->
+            val text = store.read(id)
+            docId = id
+            savedText = text
+            // Beside a video, on where the script ends: writing carries on at once.
+            value = TextFieldValue(text, if (playback != null) TextRange(text.length) else TextRange.Zero)
+        }
         loaded = true
         runCatching { editorFocus.requestFocus() }
     }
@@ -218,6 +229,9 @@ fun WritingEditor(
             focusScript()
         }
     }
+
+    // The script itself is wanted and there is none yet: a new one.
+    LaunchedEffect(loaded, mode, docId) { if (loaded && docId == null && mode != Mode.ACCESS && mode != Mode.DOCUMENTS) open(store.create()) }
 
     // A shared script (Companion plugin): everyone's changes merge as they type.
     val sharedOn by (shared?.available ?: kotlinx.coroutines.flow.flowOf(false)).collectAsState(false)
@@ -485,6 +499,9 @@ fun WritingEditor(
     var tools by remember { mutableStateOf(false) }
     val toolsPlace = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
     fun toScript() { mode = Mode.EDIT; focusScript() }
+    fun toFadeIn() { leaving(); mode = Mode.ACCESS }
+    // The switch's own focus, where Back goes from Fade In's page.
+    val placeFocus = remember { FocusRequester() }
     if (tools) toolsPlace[0]?.let { at ->
         val groups = listOf(
             stringResource(R.string.writing_editor_tools_script) to listOfNotNull(
@@ -503,9 +520,7 @@ fun WritingEditor(
                 ScriptTool(stringResource(R.string.writing_editor_reports)) { mode = Mode.REPORTS },
             ),
             stringResource(R.string.writing_editor_tools_document) to listOfNotNull(
-                ScriptTool(stringResource(R.string.writing_editor_documents)) { mode = Mode.DOCUMENTS },
                 ScriptTool(stringResource(R.string.writing_editor_drafts)) { mode = Mode.DRAFTS },
-                ScriptTool(stringResource(R.string.writing_access_title)) { leaving(); mode = Mode.ACCESS },
                 ScriptTool(stringResource(R.string.writing_editor_activity)) { mode = Mode.ACTIVITY }.takeIf { history != null },
                 ScriptTool(stringResource(if (linkedId != null) R.string.writing_editor_sharing else R.string.writing_editor_share)) { mode = Mode.SHARE }.takeIf { sharedOn },
             ),
@@ -536,7 +551,7 @@ fun WritingEditor(
         modifier.background(colors.surface)
             // Beside the video, Back steps back to the script before it closes writing.
             .onKeyEvent { event ->
-                if (!beside || (event.key != Key.Back && event.key != Key.Escape) || (mode == Mode.EDIT && !focusView && !finding)) return@onKeyEvent false
+                if (!beside || (event.key != Key.Back && event.key != Key.Escape) || (mode == Mode.EDIT && !focusView && !finding) || mode == Mode.ACCESS) return@onKeyEvent false
                 if (event.type == KeyEventType.KeyUp) { focusView = false; finding = false; toScript() }
                 true
             }
@@ -544,10 +559,18 @@ fun WritingEditor(
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // The Fade In page has the whole height.
+        // The switch between Fade In and Nitrate, and the scripts, in the same place on both.
+        val places: @Composable () -> Unit = {
+            PlaceSwitchTv(mode == Mode.ACCESS, placeFocus, onFadeIn = ::toFadeIn, onNitrate = ::toScript)
+            OutlinedButton(
+                onClick = { mode = Mode.DOCUMENTS },
+                modifier = smallPicture?.takeIf { mode == Mode.ACCESS }?.let { p -> Modifier.focusProperties { right = p.picture } } ?: Modifier,
+            ) { Text(stringResource(R.string.writing_editor_documents)) }
+        }
+        if (mode == Mode.ACCESS) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) { places() }
         if (!focusView && mode != Mode.ACCESS) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(Scripts.shownTitle(value.text).text(), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                Text(Scripts.shownTitle(value.text).text(), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 val sharedNote = when {
                     session == null -> ""
                     sessionStatus == dev.nitrate.core.writing.SharedScriptSession.Status.OFFLINE -> stringResource(R.string.writing_editor_note_offline)
@@ -568,7 +591,7 @@ fun WritingEditor(
             readerState.offers.firstOrNull()?.takeIf { mode != Mode.TABLE_READ }?.let { o ->
                 OutlinedButton(onClick = { mode = Mode.TABLE_READ }) { Text(stringResource(R.string.writing_editor_table_read_offer, o.name), maxLines = 1) }
             }
-            if (mode != Mode.EDIT) OutlinedButton(onClick = ::toScript) { Text(stringResource(R.string.writing_editor_to_script)) }
+            if (mode == Mode.EDIT) places() else OutlinedButton(onClick = ::toScript) { Text(stringResource(R.string.writing_editor_to_script)) }
             OutlinedButton(onClick = { tools = true }, modifier = (smallPicture?.let { p -> Modifier.focusRequester(p.beside).focusProperties { right = p.picture } } ?: Modifier).onGloballyPositioned { toolsPlace[0] = it.boundsInRoot() }) { Text(stringResource(R.string.writing_editor_tools)) }
         }
 
@@ -703,7 +726,9 @@ fun WritingEditor(
                     }
                 },
                 moveTargets = { runCatching { shared?.syncOptions() }.getOrNull().orEmpty().filter { it.account.key != shared?.accountKey } },
+                title = Scripts.shownTitle(value.text).text(),
                 onExport = { format, print -> exportNow(format, print = print) },
+                fadeIn = { FadeInItems(accountKey, fadeInSignIn, opensInFadeIn, onOpensInFadeIn, onOpen = ::toFadeIn) },
                 revising = story.revision() != null,
                 onImport = ::importNow,
                 onUpdate = { update = null; mode = Mode.UPDATE },
@@ -737,7 +762,7 @@ fun WritingEditor(
             )
             Mode.ACCESS -> AccessTv(
                 accountKey, playback, fadeInSignIn, onFile = { fromAccess = it },
-                onBack = ::toScript, modifier = Modifier.weight(1f),
+                onBack = { runCatching { placeFocus.requestFocus() } }, onNitrate = ::toScript, modifier = Modifier.weight(1f),
             )
             Mode.HELP -> Help(playback != null, typingHelp, Modifier.weight(1f))
             Mode.TABLE_READ -> TableReadTv(
@@ -800,7 +825,11 @@ private fun Documents(
     /** Moves a script to another account's server, or (null) keeps it on this TV only. */
     onMove: (String, String?) -> Unit = { _, _ -> },
     moveTargets: suspend () -> List<dev.nitrate.android.writing.SharedWriting.SyncOption> = { emptyList() },
+    /** The open script's name, on the export's list. */
+    title: String,
     onExport: (ExportFormat, RevisionPrint) -> Unit,
+    /** Fade In's part of the page: signing in, and whether Writing opens there. */
+    fadeIn: @Composable () -> Unit = {},
     /** A revision is being marked: offer its revised pages, and a PDF without the marks. */
     revising: Boolean = false,
     onImport: () -> Unit,
@@ -816,34 +845,34 @@ private fun Documents(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Wraps when the editor shares the screen with a video.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onNew) { Text(stringResource(R.string.writing_editor_new)) }
-            OutlinedButton(onClick = { onExport(ExportFormat.PDF, RevisionPrint.MARKED) }) { Text(stringResource(R.string.writing_editor_export_pdf)) }
-            if (revising) {
-                OutlinedButton(onClick = { onExport(ExportFormat.PDF, RevisionPrint.REVISED_PAGES) }) { Text(stringResource(R.string.writing_editor_export_pdf_revised_pages)) }
-                OutlinedButton(onClick = { onExport(ExportFormat.PDF, RevisionPrint.CLEAN) }) { Text(stringResource(R.string.writing_editor_export_pdf_clean)) }
-            }
-            OutlinedButton(onClick = { onExport(ExportFormat.FINAL_DRAFT, RevisionPrint.MARKED) }) { Text(stringResource(R.string.writing_editor_export_fdx)) }
-            OutlinedButton(onClick = { onExport(ExportFormat.FADE_IN, RevisionPrint.MARKED) }) { Text(stringResource(R.string.writing_editor_export_fadein)) }
-            OutlinedButton(onClick = { onExport(ExportFormat.FOUNTAIN, RevisionPrint.MARKED) }) { Text(stringResource(R.string.writing_editor_export_fountain)) }
+            // The button that opened this page has gone: the first one here takes focus.
+            val first = remember { FocusRequester() }
+            TakeFocus(first)
+            OutlinedButton(onClick = onNew, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.writing_editor_new)) }
             OutlinedButton(onClick = onImport) { Text(stringResource(R.string.writing_editor_import)) }
-            OutlinedButton(onClick = onUpdate) { Text(stringResource(R.string.writing_update_tv_menu)) }
+            // What's done with the open script, once there is one.
+            if (current != null) {
+                OutlinedButton(onClick = onUpdate) { Text(stringResource(R.string.writing_update_tv_menu)) }
+                var exporting by remember { mutableStateOf(false) }
+                val place = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
+                OutlinedButton(onClick = { exporting = true }, modifier = Modifier.onGloballyPositioned { place[0] = it.boundsInRoot() }) { Text(stringResource(R.string.writing_editor_export)) }
+                if (exporting) place[0]?.let { at ->
+                    ToolsPanel(
+                        at, columns = 1, onDismiss = { exporting = false }, onPick = { exporting = false; it.run() },
+                        groups = listOf(
+                            title to listOfNotNull(
+                                ScriptTool(stringResource(R.string.writing_editor_export_pdf)) { onExport(ExportFormat.PDF, RevisionPrint.MARKED) },
+                                ScriptTool(stringResource(R.string.writing_editor_export_pdf_revised_pages)) { onExport(ExportFormat.PDF, RevisionPrint.REVISED_PAGES) }.takeIf { revising },
+                                ScriptTool(stringResource(R.string.writing_editor_export_pdf_clean)) { onExport(ExportFormat.PDF, RevisionPrint.CLEAN) }.takeIf { revising },
+                                ScriptTool(stringResource(R.string.writing_editor_export_fdx)) { onExport(ExportFormat.FINAL_DRAFT, RevisionPrint.MARKED) },
+                                ScriptTool(stringResource(R.string.writing_editor_export_fadein)) { onExport(ExportFormat.FADE_IN, RevisionPrint.MARKED) },
+                                ScriptTool(stringResource(R.string.writing_editor_export_fountain)) { onExport(ExportFormat.FOUNTAIN, RevisionPrint.MARKED) },
+                            ),
+                        ),
+                    )
+                }
+            }
         }
-        ListItem(
-            selected = false,
-            onClick = { onTransfer(!transfer.running) },
-            headlineContent = { Text(stringResource(R.string.writing_editor_transfer)) },
-            supportingContent = {
-                Text(
-                    when {
-                        transfer.running && transfer.address != null ->
-                            stringResource(R.string.writing_editor_transfer_on, transfer.address.toString(), transfer.pin.toString())
-                        transfer.running -> stringResource(R.string.writing_editor_transfer_no_address, transfer.pin.toString())
-                        else -> transfer.note?.text() ?: stringResource(R.string.writing_editor_transfer_off)
-                    },
-                )
-            },
-            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = transfer.running, onCheckedChange = null) },
-        )
         val targets by produceState(emptyList<dev.nitrate.android.writing.SharedWriting.SyncOption>(), confirmDelete) { this.value = moveTargets() }
         LazyColumn(Modifier.fillMaxSize()) {
             sharedWithYou?.let { content -> item(key = "shared-with-you") { Column { content() } } }
@@ -890,6 +919,25 @@ private fun Documents(
                     )
                     ListItem(selected = false, onClick = { confirmDelete = null }, headlineContent = { Text(stringResource(R.string.writing_editor_cancel)) }, modifier = Modifier.padding(start = 24.dp))
                 }
+            }
+            item(key = "fade-in") { Column(Modifier.padding(top = 20.dp)) { fadeIn() } }
+            item(key = "transfer") {
+                ListItem(
+                    selected = false,
+                    onClick = { onTransfer(!transfer.running) },
+                    headlineContent = { Text(stringResource(R.string.writing_editor_transfer)) },
+                    supportingContent = {
+                        Text(
+                            when {
+                                transfer.running && transfer.address != null ->
+                                    stringResource(R.string.writing_editor_transfer_on, transfer.address.toString(), transfer.pin.toString())
+                                transfer.running -> stringResource(R.string.writing_editor_transfer_no_address, transfer.pin.toString())
+                                else -> transfer.note?.text() ?: stringResource(R.string.writing_editor_transfer_off)
+                            },
+                        )
+                    },
+                    trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = transfer.running, onCheckedChange = null) },
+                )
             }
             if (deleted.isNotEmpty()) item(key = "deleted-heading") {
                 Column(Modifier.padding(start = 16.dp, top = 20.dp, bottom = 6.dp)) {

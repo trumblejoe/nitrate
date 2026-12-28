@@ -237,7 +237,7 @@
     <string name="writing_screen_with_others">With %1$s</string>
     <string name="writing_screen_sending">Sending…</string>
     <string name="writing_screen_words_pages">%1$d words · ~%2$s pages</string>
-    <string name="writing_screen_documents">Documents</string>
+    <string name="writing_screen_documents">Scripts</string>
     <string name="writing_screen_more">More</string>
     <string name="writing_screen_new_script">New script</string>
     <string name="writing_screen_sharing">Sharing…</string>
@@ -249,7 +249,18 @@
     <string name="writing_screen_import">Import .fadein or .fountain</string>
     <string name="writing_screen_transfer_on">Transfer to a computer (on)</string>
     <string name="writing_access_title">Fade In Access</string>
-    <string name="writing_access_back">Back to your script</string>
+    <string name="writing_place_fade_in">Fade In</string>
+    <string name="writing_place_nitrate">Nitrate</string>
+    <string name="writing_screen_offline">Offline: showing Nitrate instead of Fade In</string>
+    <string name="writing_scripts_from_file">Import a file</string>
+    <string name="writing_scripts_from_computer">Transfer from a computer</string>
+    <string name="writing_access_signed_in">Signed in on this device</string>
+    <string name="writing_access_signed_out">Not signed in on this device</string>
+    <string name="writing_access_open">Open</string>
+    <string name="writing_access_sign_in">Sign in</string>
+    <string name="writing_access_open_browser">Open in the browser</string>
+    <string name="writing_access_first">Open Writing in Fade In</string>
+    <string name="writing_access_first_note">When you are signed in and online. Otherwise, Writing opens your scripts in Nitrate.</string>
     <string name="writing_access_file_title">Downloaded from Fade In Access</string>
     <string name="writing_access_file_update">Update "%1$s"</string>
     <string name="writing_access_file_new">Add as a new script</string>
@@ -911,7 +922,7 @@
     <!-- DesktopSyncHost.kt (Windows): the phone's sync check -->
     <string name="desktop_sync_host_this_computer">This computer</string>
     <string name="writing_screen_save_failed">Could not save. Free up some space on this device; your text is still open here.</string>
-    <string name="writing_screen_copy_kept">Another device changed this script too. Both versions are in Documents.</string>
+    <string name="writing_screen_copy_kept">Another device changed this script too. Both versions are in Scripts.</string>
     <string name="writing_screen_deleted_heading">Recently deleted</string>
     <string name="writing_screen_deleted_note">Kept on this device for %1$s days.</string>
     <string name="writing_screen_deleted_restore">Restore</string>

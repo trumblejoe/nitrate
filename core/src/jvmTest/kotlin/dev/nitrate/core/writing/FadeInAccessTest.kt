@@ -35,6 +35,19 @@ class FadeInAccessTest {
         assertEquals(false, FadeInAccess.isAccess("https://accounts.google.com/?u=https://www.fadeinpro.com/access/"))
     }
 
+    /** It opens where it was left; signed out, at its sign-in page. */
+    @Test
+    fun itStartsAtTheScriptLastOpen() {
+        val script = "https://www.fadeinpro.com/access/?content=editor&f=12"
+        assertEquals(script, FadeInAccess.start(true, script))
+        assertEquals("https://www.fadeinpro.com/access/?content=editor&sh=a1", FadeInAccess.script("https://www.fadeinpro.com/access/?content=editor&sh=a1#top"))
+        for (other in listOf(null, FadeInAccess.URL, "https://www.fadeinpro.com/access/?content=editor", "https://www.fadeinpro.com/access/?content=viewer&f=12", "https://example.com/access/?content=editor&f=12"))
+            assertEquals(FadeInAccess.URL, FadeInAccess.start(true, other), other)
+        assertEquals(FadeInAccess.SIGN_IN, FadeInAccess.start(false, script))
+        assertTrue(FadeInAccess.signedIn("fi-dev=x; fi-sid=abc"))
+        for (none in listOf(null, "", "fi-dev=x", "fi-sid=", "not-fi-sid=1")) assertFalse(FadeInAccess.signedIn(none), none)
+    }
+
     @Test fun aDownloadIsTheScript() {
         val file = FadeIn.export("INT. DINER - NIGHT\n\nSam waits.\n")
         val base64 = Base64.getEncoder().encodeToString(file)

@@ -86,6 +86,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.nitrate.core.plugins.current
 import dev.nitrate.core.plugins.settings
 import dev.nitrate.core.writing.Element
 import dev.nitrate.core.writing.ExportFormat
@@ -237,8 +238,10 @@ fun WritingScreen(
     var tvSignIn by remember { mutableStateOf(false) }
     val tvSignInOffered by androidx.compose.runtime.produceState(false, fadeInSignIn) { this.value = fadeInSignIn?.available() == true }
     if (tvSignIn && fadeInSignIn != null) FadeInTvSignInDialog(fadeInSignIn::send) { tvSignIn = false }
-    // Fade In Access in place of the script, and a file downloaded there.
-    var access by remember { mutableStateOf(false) }
+    // Fade In Access in place of the script, and a file downloaded there. Null until it's known which of the two opens.
+    var place by remember { mutableStateOf<WritingPlace?>(null) }
+    val access = place == WritingPlace.FADE_IN
+    val fadeInState = dev.nitrate.mobile.platform.rememberFadeInState(actions.server.currentAccountKey.orEmpty())
     var fromAccess by remember { mutableStateOf<ByteArray?>(null) }
     val scope = rememberCoroutineScope()
     val platformActions = dev.nitrate.mobile.platform.rememberPlatformActions()
@@ -455,15 +458,26 @@ fun WritingScreen(
         onResult = { status = it },
     )
 
+    var started by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (settings.backupToServer) {
+        // Fade In first, where the writer is signed in to it; without a network, Nitrate's own script.
+        val first = actions.container.plugins.host.store.current(WritingPlugin.id, WritingSettings())
+        val there = fadeInState()
+        val fadeIn = dev.nitrate.mobile.platform.showsFadeInAccess && first.opensInFadeIn && there.signedIn
+        place = if (fadeIn && there.online) WritingPlace.FADE_IN else WritingPlace.NITRATE
+        if (fadeIn && !there.online) status = getString(Res.string.writing_screen_offline)
+        if (first.backupToServer) {
             store.flushPending()
             store.restore().takeIf { it > 0 }?.let { status = getString(Res.string.writing_screen_restored, it) }
         }
-        openNow(store.docs.value.firstOrNull()?.id ?: store.create())
+        // Nothing is made here for someone who writes in Fade In.
+        store.docs.value.firstOrNull()?.id?.let { openNow(it) }
+        started = true
         // Opened beside a video to write: the script has focus.
-        if (playback != null) { androidx.compose.runtime.withFrameNanos { }; runCatching { editorFocus.requestFocus() } }
+        if (playback != null && place == WritingPlace.NITRATE) { androidx.compose.runtime.withFrameNanos { }; runCatching { editorFocus.requestFocus() } }
     }
+    // The script itself is on screen and there is none yet: a new one.
+    LaunchedEffect(started, place, showDocs, docId) { if (started && place == WritingPlace.NITRATE && !showDocs && docId == null) openNow(store.create()) }
     // Today's writing, counted on every device the writer uses (each device's days synced), and the goal, synced too.
     val writingSync = actions.container.writingSync
     val userId = actions.server.userId
@@ -536,7 +550,7 @@ fun WritingScreen(
     fromAccess?.let { bytes ->
         fun read(then: suspend (String) -> Unit) {
             fromAccess = null
-            access = false
+            place = WritingPlace.NITRATE
             scope.launch {
                 runCatching { then(Scripts.importText(bytes)) }.onFailure { status = getString(Res.string.writing_screen_import_failed, it.said().toString()) }
             }
@@ -556,13 +570,34 @@ fun WritingScreen(
     Column(Modifier.weight(1f).fillMaxHeight()) {
         picture?.takeIf { !it.beside }?.let { PictureStrip(it, playback, ::saveMoment) }
         if (!pane) Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+        /** Leaves the script for Fade In, or opens it in the browser where it can't be shown here. */
+        fun toFadeIn() {
+            if (dev.nitrate.mobile.platform.showsFadeInAccess) { leaving(); showDocs = false; place = WritingPlace.FADE_IN } else platformActions.openUrl(dev.nitrate.core.writing.FadeInAccess.URL)
+        }
+        val switch: @Composable () -> Unit = {
+            PlaceSwitch(access, onFadeIn = ::toFadeIn, onNitrate = { showDocs = false; place = WritingPlace.NITRATE })
+        }
+        val scripts: @Composable () -> Unit = {
+            IconButton(onClick = { showDocs = access || !showDocs; place = WritingPlace.NITRATE }) { Icon(Icons.AutoMirrored.Filled.List, stringResource(Res.string.writing_screen_documents)) }
+        }
+        val leave: @Composable () -> Unit = {
+            if (onBack != null) IconButton(onClick = onBack) { Icon(if (pane) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack, if (pane) stringResource(Res.string.writing_screen_close_writing) else stringResource(Res.string.writing_screen_back)) }
+        }
+        if (place == null) return@Column
         if (access) {
-            FadeInAccessPanel(actions.server.currentAccountKey.orEmpty(), cramped, headerActions, onFile = { fromAccess = it }) { access = false }
+            if (!cramped) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                leave()
+                switch()
+                Spacer(Modifier.weight(1f))
+                headerActions()
+                scripts()
+            }
+            dev.nitrate.mobile.platform.FadeInAccessPage(actions.server.currentAccountKey.orEmpty(), Modifier.weight(1f).fillMaxWidth()) { fromAccess = it }
             return@Column
         }
-        if (!focusView && !cramped) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (pane) 4.dp else 0.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            if (onBack != null) IconButton(onClick = onBack) { Icon(if (pane) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack, if (pane) stringResource(Res.string.writing_screen_close_writing) else stringResource(Res.string.writing_screen_back)) }
-            Column(Modifier.weight(1f).padding(start = 8.dp)) {
+        // The script's name and state: beside the switch where there's room, else under it.
+        val about: @Composable (Modifier) -> Unit = { at ->
+            Column(at) {
                 Text(Scripts.shownTitle(value.text).text(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val sharedNote = when {
                     session == null -> ""
@@ -577,42 +612,49 @@ fun WritingScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            headerActions()
-            IconButton(onClick = { showDocs = !showDocs }) { Icon(Icons.AutoMirrored.Filled.List, stringResource(Res.string.writing_screen_documents)) }
-            IconButton(onClick = { menu = true }) { Icon(Icons.Default.Add, stringResource(Res.string.writing_screen_more)) }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_new_script)) }, onClick = { menu = false; scope.launch { open(store.create()) } })
-                if (sharedOn) DropdownMenuItem(text = { Text(if (linkedId != null) stringResource(Res.string.writing_screen_sharing) else stringResource(Res.string.writing_screen_share_with_people)) }, onClick = { menu = false; sharing = true })
-                fun export(format: ExportFormat, print: RevisionPrint = RevisionPrint.MARKED) {
-                    menu = false
-                    val text = value.text
-                    if (format != ExportFormat.PDF) storyCtx.noteExported(text)
-                    scope.launch { pickers.save(Scripts.fileName(text, format), format.mime, ScriptExports.bytes(format, text, settings, story, print)) }
+        }
+        if (!focusView && !cramped) androidx.compose.foundation.layout.BoxWithConstraints {
+            val roomy = maxWidth >= ROOMY
+            Column {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (pane) 4.dp else 0.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    leave()
+                    switch()
+                    if (roomy) about(Modifier.weight(1f).padding(start = 16.dp)) else Spacer(Modifier.weight(1f))
+                    headerActions()
+                    scripts()
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.Add, stringResource(Res.string.writing_screen_more)) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_new_script)) }, onClick = { menu = false; scope.launch { open(store.create()) } })
+                        if (sharedOn) DropdownMenuItem(text = { Text(if (linkedId != null) stringResource(Res.string.writing_screen_sharing) else stringResource(Res.string.writing_screen_share_with_people)) }, onClick = { menu = false; sharing = true })
+                        fun export(format: ExportFormat, print: RevisionPrint = RevisionPrint.MARKED) {
+                            menu = false
+                            val text = value.text
+                            if (format != ExportFormat.PDF) storyCtx.noteExported(text)
+                            scope.launch { pickers.save(Scripts.fileName(text, format), format.mime, ScriptExports.bytes(format, text, settings, story, print)) }
+                        }
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf)) }, onClick = { export(ExportFormat.PDF) })
+                        if (story.revision() != null) {
+                            DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf_revised_pages)) }, onClick = { export(ExportFormat.PDF, RevisionPrint.REVISED_PAGES) })
+                            DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf_clean)) }, onClick = { export(ExportFormat.PDF, RevisionPrint.CLEAN) })
+                        }
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fdx)) }, onClick = { export(ExportFormat.FINAL_DRAFT) })
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fadein)) }, onClick = { export(ExportFormat.FADE_IN) })
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fountain)) }, onClick = { export(ExportFormat.FOUNTAIN) })
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_find)) }, onClick = { menu = false; tab = StoryTab.SCRIPT; showDocs = false; finding = true })
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_jump)) }, onClick = { menu = false; jumping = true })
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_focus_view)) }, onClick = { menu = false; tab = StoryTab.SCRIPT; showDocs = false; focusView = true })
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_import)) }, onClick = { menu = false; picking = false; pickers.open() })
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_update_menu)) }, onClick = { menu = false; picking = true; pickers.open() })
+                        if (transfer != null) DropdownMenuItem(
+                            text = { Text(if (transferState.running) stringResource(Res.string.writing_screen_transfer_on) else stringResource(Res.string.writing_screen_transfer)) },
+                            onClick = { menu = false; showTransfer = true },
+                        )
+                    }
                 }
-                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf)) }, onClick = { export(ExportFormat.PDF) })
-                if (story.revision() != null) {
-                    DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf_revised_pages)) }, onClick = { export(ExportFormat.PDF, RevisionPrint.REVISED_PAGES) })
-                    DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf_clean)) }, onClick = { export(ExportFormat.PDF, RevisionPrint.CLEAN) })
-                }
-                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fdx)) }, onClick = { export(ExportFormat.FINAL_DRAFT) })
-                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fadein)) }, onClick = { export(ExportFormat.FADE_IN) })
-                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fountain)) }, onClick = { export(ExportFormat.FOUNTAIN) })
-                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_find)) }, onClick = { menu = false; tab = StoryTab.SCRIPT; showDocs = false; finding = true })
-                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_jump)) }, onClick = { menu = false; jumping = true })
-                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_focus_view)) }, onClick = { menu = false; tab = StoryTab.SCRIPT; showDocs = false; focusView = true })
-                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_import)) }, onClick = { menu = false; picking = false; pickers.open() })
-                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_update_menu)) }, onClick = { menu = false; picking = true; pickers.open() })
-                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_access_title)) }, onClick = {
-                    menu = false
-                    if (dev.nitrate.mobile.platform.showsFadeInAccess) { leaving(); access = true } else platformActions.openUrl(dev.nitrate.core.writing.FadeInAccess.URL)
-                })
-                if (tvSignInOffered) DropdownMenuItem(text = { Text(stringResource(Res.string.writing_access_tv_title)) }, onClick = { menu = false; tvSignIn = true })
-                if (transfer != null) DropdownMenuItem(
-                    text = { Text(if (transferState.running) stringResource(Res.string.writing_screen_transfer_on) else stringResource(Res.string.writing_screen_transfer)) },
-                    onClick = { menu = false; showTransfer = true },
-                )
+                if (!roomy) about(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 4.dp))
             }
         }
 
@@ -622,6 +664,13 @@ fun WritingScreen(
         }
         if (showDocs) {
             LazyColumn(Modifier.weight(1f)) {
+                item(key = "begin") {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item { AssistChip(onClick = { scope.launch { open(store.create()) } }, label = { Text(stringResource(Res.string.writing_screen_new_script)) }) }
+                        item { AssistChip(onClick = { picking = false; pickers.open() }, label = { Text(stringResource(Res.string.writing_scripts_from_file)) }) }
+                        if (transfer != null) item { AssistChip(onClick = { showTransfer = true }, label = { Text(stringResource(Res.string.writing_scripts_from_computer)) }) }
+                    }
+                }
                 if (sharedOn) item(key = "shared-with-you") {
                     SharedWithYou(shared, docs.mapNotNull { it.sharedId }.toSet()) { s ->
                         scope.launch { runCatching { open(shared.open(s.id)) }.onFailure { status = getString(Res.string.writing_screen_open_failed, it.said().toString()) } }
@@ -651,6 +700,13 @@ fun WritingScreen(
                                 }
                             }
                         },
+                    )
+                }
+                item(key = "fade-in") {
+                    FadeInSection(
+                        signedIn = remember { fadeInState() }.signedIn, opensFirst = settings.opensInFadeIn, onOpen = ::toFadeIn,
+                        onOpensFirst = { on -> scope.launch { actions.container.plugins.host.store.update(WritingPlugin.id, WritingSettings()) { it.copy(opensInFadeIn = on) } } },
+                        onTvSignIn = { tvSignIn = true }.takeIf { tvSignInOffered },
                     )
                 }
                 if (deleted.isNotEmpty()) item(key = "deleted-heading") {
@@ -836,13 +892,16 @@ fun WritingScreen(
         }
     }
     picture?.takeIf { it.beside }?.let { spot ->
-        PictureColumn(spot, playback, scenes, value.selection.start, ::saveMoment) { scene -> showDocs = false; showScene(scene); runCatching { editorFocus.requestFocus() } }
+        PictureColumn(spot, playback, scenes, value.selection.start, ::saveMoment) { scene -> showDocs = false; place = WritingPlace.NITRATE; showScene(scene); runCatching { editorFocus.requestFocus() } }
     }
     }
 }
 
 /** Shorter than this, the header and tabs make way for the script. */
 private val CRAMPED = 300.dp
+
+/** From this width, the script's name fits beside the switch between Fade In and Nitrate. */
+private val ROOMY = 600.dp
 
 /**
  * A script's actions in the documents list: move it to another account's server (it's then that

@@ -1,6 +1,9 @@
 package dev.nitrate.tv.plugins.writing
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,9 +16,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.FilterChip
+import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.nitrate.android.writing.AccessPage
@@ -116,4 +122,47 @@ internal fun AccessSignInDialog(at: AccessSignIn, onKept: () -> Unit, onPhone: (
             }
         }
     }
+}
+
+/** The switch between Fade In Access and Nitrate's own scripts; [chosen] has the focus Back gives it. */
+@Composable
+internal fun PlaceSwitchTv(fadeIn: Boolean, chosen: FocusRequester, onFadeIn: () -> Unit, onNitrate: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(Triple(R.string.writing_place_fade_in, fadeIn, onFadeIn), Triple(R.string.writing_place_nitrate, !fadeIn, onNitrate)).forEach { (label, on, go) ->
+            FilterChip(selected = on, onClick = { if (!on) go() }, modifier = if (on) Modifier.focusRequester(chosen) else Modifier) { Text(stringResource(label), maxLines = 1) }
+        }
+    }
+}
+
+/** Fade In on the Scripts page: whether it's signed in on this TV, the sign-in kept here, and whether Writing opens in it. */
+@Composable
+internal fun FadeInItems(account: String, helper: FadeInSignIn?, opensFirst: suspend () -> Boolean, onOpensFirst: (Boolean) -> Unit, onOpen: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val signedIn = remember(account) { AccessPage.signedIn(context, account) }
+    var kept by remember { mutableStateOf<String?>(null) }
+    var first by remember { mutableStateOf(true) }
+    LaunchedEffect(account) {
+        first = opensFirst()
+        kept = runCatching { helper?.kept(account) }.getOrNull()?.email
+    }
+    Text(stringResource(R.string.writing_access_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, bottom = 6.dp))
+    ListItem(
+        selected = false, onClick = onOpen,
+        headlineContent = { Text(stringResource(if (signedIn) R.string.writing_access_open else R.string.writing_access_sign_in_title)) },
+        supportingContent = { Text(stringResource(if (signedIn) R.string.writing_access_signed_in else R.string.writing_access_signed_out)) },
+    )
+    kept?.let { email ->
+        ListItem(
+            selected = false, onClick = { scope.launch { helper?.forget(account); kept = null } },
+            headlineContent = { Text(stringResource(R.string.writing_access_sign_in_forget)) },
+            supportingContent = { Text(email) },
+        )
+    }
+    ListItem(
+        selected = false, onClick = { first = !first; onOpensFirst(first) },
+        headlineContent = { Text(stringResource(R.string.writing_access_first)) },
+        supportingContent = { Text(stringResource(R.string.writing_access_first_note)) },
+        trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = first, onCheckedChange = null) },
+    )
 }

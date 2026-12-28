@@ -381,4 +381,7 @@ actual fun subtitleFont(font: dev.nitrate.core.playback.SubtitleFont?): androidx
 actual val showsFadeInAccess: Boolean = false
 
 @Composable
+actual fun rememberFadeInState(account: String): () -> FadeInState = { FadeInState(signedIn = false, online = false) }
+
+@Composable
 actual fun FadeInAccessPage(account: String, modifier: androidx.compose.ui.Modifier, onFile: (ByteArray) -> Unit) = Unit

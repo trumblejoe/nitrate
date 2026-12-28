@@ -413,24 +413,28 @@ class ScreenshotTest {
         c.writing.create("Title: Night Shift\n\nINT. DINER - NIGHT")
         c.writing.delete(c.writing.create("Title: Harbour Lights\n\nEXT. PIER - DAWN"), backup = false)
     }, act = {
-        compose.onNodeWithContentDescription("Documents").performClick()
+        compose.onNodeWithContentDescription("Scripts").performClick()
         settle(1_000)
     }) { actions -> WritingScreen(actions, onBack = {}) }
 
-    /** Fade In Access in the script's place (the page itself is Fade In's: no web here), and back to the script. */
+    /** Fade In Access and Nitrate's own script (the page itself is Fade In's: no web here), a tap apart, with the scripts beside both. */
     @Test fun writingAccess() = shoot("phone-writing-access", act = {
-        compose.onNodeWithContentDescription("More").performClick()
-        settle(500)
-        compose.onNodeWithText("Fade In Access").performScrollTo().performClick()
+        compose.onNodeWithText("Fade In").performClick()
         settle(1_000)
-        compose.onNodeWithContentDescription("Back to your script").performClick()
+        compose.onNodeWithContentDescription("More").assertDoesNotExist()
+        compose.onNodeWithText("Nitrate").performClick()
         settle(500)
-        compose.onNodeWithContentDescription("Documents").assertExists()
-        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithContentDescription("More").assertExists()
+        compose.onNodeWithText("Fade In").performClick()
         settle(500)
-        compose.onNodeWithText("Fade In Access").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Scripts").performClick()
+        settle(500)
+        compose.onNodeWithText("Open Writing in Fade In").assertExists()
+        compose.onNodeWithText("Fade In").performClick()
         settle(1_000)
     }) { actions -> WritingScreen(actions, onBack = {}) }
+
+    @Test fun writingScript() = shoot("phone-writing-script") { actions -> WritingScreen(actions, onBack = {}) }
 
     /** Signing the TV in to Fade In from the phone, with a code no TV is showing. */
     @Test fun writingAccessTvSignIn() = shoot("phone-writing-access-tv", wholeScreen = true, act = {
