@@ -1,3 +1,4 @@
+using MediaBrowser.Controller.Entities.Movies;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nitrate.Companion.Franchises;
 using Xunit;
@@ -339,5 +340,29 @@ public class FranchiseTests
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public void AShowIsWatchedOnceEveryEpisodeIs()
+    {
+        var at = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc);
+        var marks = new Dictionary<Guid, PlayMark> { [Id(1)] = new(true, 0, at), [Id(2)] = new(false, 5, at.AddDays(1)) };
+        var ms = new DateTimeOffset(at.AddDays(1)).ToUnixTimeMilliseconds();
+        Assert.Equal((false, 2, ms), CollectionReader.ShowOf(new[] { Id(1), Id(2), Id(3) }, marks));
+        Assert.True(CollectionReader.ShowOf(new[] { Id(1) }, marks).Played);
+        // Nothing to watch isn't watched, and never played has no date.
+        Assert.Equal((false, 0, null), CollectionReader.ShowOf(Array.Empty<Guid>(), marks));
+        Assert.Equal((false, 1, null), CollectionReader.ShowOf(new[] { Id(9) }, marks));
+    }
+
+    [Fact]
+    public void EachCollectionSaysWhatSortItIs()
+    {
+        var plan = FranchisePlanner.Plan(Feed, Space, On).Single();
+        BoxSet Set(params (string, string)[] ids) => new() { Id = Id(1), ProviderIds = ids.ToDictionary(i => i.Item1, i => i.Item2) };
+        Assert.Equal("franchise", CollectionReader.KindOf(Set(), plan, new HashSet<Guid>()));
+        Assert.Equal("series", CollectionReader.KindOf(Set(("Tmdb", "10")), null, new HashSet<Guid>()));
+        Assert.Equal("smart", CollectionReader.KindOf(Set(), null, new HashSet<Guid> { Id(1) }));
+        Assert.Equal("own", CollectionReader.KindOf(Set(), null, new HashSet<Guid>()));
     }
 }

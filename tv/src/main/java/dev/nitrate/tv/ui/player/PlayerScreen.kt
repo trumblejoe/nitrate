@@ -526,7 +526,7 @@ fun PlayerScreen(
                     if (series == null || season == null) emptyList() else repository.episodes(series, season).filter { !it.isMissing }
                 }
                 i.kind == dev.nitrate.core.model.ItemKind.MOVIE ->
-                    dev.nitrate.core.playback.NextInCollection.saga(i, repository.collectionsOf(i.id).take(5).map { repository.collectionItems(it.id) })
+                    dev.nitrate.core.playback.NextInCollection.saga(i, repository.sagasOf(i.id))
                 else -> emptyList()
             }
         }.getOrDefault(emptyList())

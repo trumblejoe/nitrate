@@ -6048,10 +6048,101 @@ class TvScreenshotTest {
             dev.nitrate.tv.ui.details.DetailsScreen(c.server, "c1", null, onPlay = { _, _ -> }, onOpen = {})
         }
         compose.onAllNodesWithText("Reel Classics", substring = true).onFirst().assertExists()
-        compose.onAllNodesWithText("3 titles", substring = true).onFirst().assertExists()
-        compose.onAllNodesWithText("Continue: Nitrate").onFirst().assertExists()
+        compose.onAllNodesWithText("3 films", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Continue Nitrate").onFirst().assertExists()
         compose.onAllNodesWithText("NEXT").onFirst().assertExists()
     }
+
+    private val boxSets = dev.nitrate.core.pages.Styles.pick(rowsHome, dev.nitrate.core.pages.AppStyle.STEADY)
+
+    /** Focus is on a card or button saying [text] (or whose picture is described so). */
+    private fun focusedOn(text: String): Boolean {
+        val says = androidx.compose.ui.test.hasText(text, substring = true) or androidx.compose.ui.test.hasContentDescription(text, substring = true)
+        return compose.onAllNodes(androidx.compose.ui.test.isFocused() and (says or androidx.compose.ui.test.hasAnyDescendant(says))).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun collections(name: String, server: dev.nitrate.testing.CollectionsServer = dev.nitrate.testing.CollectionsServer(), played: MutableList<String> = mutableListOf(), opened: MutableList<String> = mutableListOf(), act: () -> Unit) =
+        shoot("tv-collections-$name", server = server, settleMs = 1_500, setup = { c -> c.displaySettings.savePrefs("user-1", boxSets) }, act = act) { c ->
+            WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-boxsets", onOpen = { opened += it.id }, onPlay = { played += it.id }) }
+        }
+
+    /** The Collections library opens on what's being watched, the last played in front, over its artwork; OK opens it. */
+    @Test fun collectionsUnderWay() {
+        val opened = mutableListOf<String>()
+        collections("under-way", opened = opened) {
+            settle(1_500)
+            check(focusedOn("The Booth") && shows("Up next: The Night Reel, season") && shows("All collections")) { "opens on the last played, saying what's next" }
+            press("ok")
+            check(opened == listOf("c-booth")) { "OK opens it: $opened" }
+        }
+    }
+
+    /** ▼: all of them, in sections, the one in front told down the left; ▲ from the sections and Back both come back. */
+    @Test fun collectionsAll() = collections("all") {
+        settle(1_000); press("down"); settle(1_000)
+        check(shows("Franchises 3") && shows("Film series 8") && shows("Under way first") && shows("5 of 8 watched")) { "the sections and the one in front" }
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }; settle(1_000)
+        check(shows("Up next:")) { "Back: what's being watched" }
+        press("down"); settle(1_000); press("up"); settle(400)
+        check(focusedOn("Everything")) { "▲ from the first row: the sections" }
+        press("up"); settle(1_000)
+        check(shows("Up next:") && somethingFocused()) { "▲ again: what's being watched" }
+        press("down"); settle(1_000); press("up", "right", "ok"); settle(1_000)
+        check(!shows("Silver Screen") && shows("Cinema of Tomorrow")) { "only franchises" }
+        press("down"); settle(400); press("right"); settle(400)
+        check(shows("Play continues with Widescreen 6")) { "the words follow the one in front" }
+    }
+
+    /** With nothing being watched it opens on all of them. */
+    @Test fun collectionsNothingUnderWay() = collections("nothing-under-way", dev.nitrate.testing.CollectionsServer(watched = false)) {
+        settle(1_000)
+        check(somethingFocused() && shows("Everything 14") && !shows("Up next:")) { "straight to all of them" }
+    }
+
+    private fun franchise(name: String, prefs: DisplayPrefs = boxSets, act: () -> Unit) =
+        shoot("tv-franchise-$name", server = dev.nitrate.testing.CollectionsServer(), settleMs = 1_500, setup = { c -> c.displaySettings.savePrefs("user-1", prefs) }, act = act) { c ->
+            WithMenu(c) { dev.nitrate.tv.ui.details.DetailsScreen(c.server, "c-booth", null, onPlay = { _, _ -> }, onOpen = {}) }
+        }
+
+    /** A franchise's page: Continue with the show's next episode, what to choose, its titles in a row with what's next marked. */
+    @Test fun franchisePage() = franchise("page") {
+        settle(1_000)
+        check(shows("Continue The Night Reel S") && shows("6 films") && !shows("Changeover")) { "what's next, and nothing missing until asked" }
+        press("down"); settle(300)
+        choose("Not in your library"); settle(800)
+        check(shows("Changeover: A Booth Story") && shows("Shown")) { "the missing one, marked" }
+        press("down"); settle(500)
+        check(focusedOn("The Night Reel")) { "into the row at what's next" }
+        press("left"); settle(300)
+        check(somethingFocused()) { "the missing one can be stood on" }
+    }
+
+    /** Order opens its choices beside it, and what's chosen stays. */
+    @Test fun franchiseOrder() = franchise("order") {
+        settle(800); choose("Order"); settle(600); choose("Story"); settle(1_000)
+        check(focusedOn("Order")) { "focus back on it" }
+        choose("Film series"); settle(600)
+    }
+    @Test fun franchiseClassic() = franchise("classic", boxSets.copy(detailsStyle = dev.nitrate.core.details.DetailsStyle(top = dev.nitrate.core.details.DetailsTop.CLASSIC))) { settle(500) }
+
+    /** In a look that leaves the row below the fold, ▼ still goes from the buttons through the choices into it, at what's next. */
+    private fun franchiseReached(top: dev.nitrate.core.details.DetailsTop) = franchise("reached-${top.name.lowercase()}", boxSets.copy(detailsStyle = dev.nitrate.core.details.DetailsStyle(top = top))) {
+        settle(800)
+        check(focusedOn("Continue")) { "$top: opens on Continue" }
+        val onAChoice = { listOf("Order", "Show", "Film series", "Not in your library").any(::focusedOn) }
+        press("down"); settle(600)
+        check(onAChoice()) { "$top: ▼ from the buttons to the choices" }
+        repeat(3) { if (!focusedOn("The Night Reel") || focusedOn("Continue")) { press("down"); settle(600) } }
+        check(focusedOn("The Night Reel") && !focusedOn("Continue")) { "$top: ▼ reaches the row, at what's next" }
+        press("up"); settle(600)
+        check(onAChoice()) { "$top: ▲ back to the choices" }
+    }
+    @Test fun franchiseReachedLetterbox() = franchiseReached(dev.nitrate.core.details.DetailsTop.LETTERBOX)
+    @Test fun franchiseReachedPoster() = franchiseReached(dev.nitrate.core.details.DetailsTop.POSTER)
+    @Test fun franchiseReachedArtwork() = franchiseReached(dev.nitrate.core.details.DetailsTop.ARTWORK)
+    @Test fun franchiseReachedSidePanel() = franchiseReached(dev.nitrate.core.details.DetailsTop.SIDE_PANEL)
+    @Test fun franchiseReachedFullFrame() = franchiseReached(dev.nitrate.core.details.DetailsTop.FULL_FRAME)
+    @Test fun franchiseReachedSteady() = franchiseReached(dev.nitrate.core.details.DetailsTop.STEADY)
 
     /** Opened from a "Continue your playlists" card: at that title's entry, scrolled to and focused (OK plays from there). */
     @Test fun videoPlaylistOpenedAtAnEntry() {

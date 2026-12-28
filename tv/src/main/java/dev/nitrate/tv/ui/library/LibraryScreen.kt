@@ -100,6 +100,11 @@ fun LibraryScreen(
         return
     }
 
+    if (lib.collection == CollectionKind.BOX_SETS) {
+        CollectionsLibrary(repository, displaySettings, lib, onOpen, onPlay, changes, dataCache)
+        return
+    }
+
     val (hasRecommended, music) = dev.nitrate.tv.ui.home.libraryKinds(lib)
     val stop = dev.nitrate.core.pages.MenuStops.library(lib.id)
     // The sections as arranged in Settings → Display → Pages (Recommended and All until then): the

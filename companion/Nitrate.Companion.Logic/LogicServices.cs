@@ -180,6 +180,7 @@ public static class LogicServices
         serviceCollection.AddSingleton<Nitrate.Companion.Franchises.IFranchiseSource, Nitrate.Companion.Franchises.PluginFranchiseSource>();
         serviceCollection.AddSingleton<Nitrate.Companion.Franchises.ICollectionShelf, Nitrate.Companion.Franchises.JellyfinShelf>();
         serviceCollection.AddSingleton<Nitrate.Companion.Franchises.FranchiseKeeper>();
+        serviceCollection.AddSingleton<Nitrate.Companion.Franchises.CollectionReader>();
         serviceCollection.AddHostedService<Nitrate.Companion.SmartCollections.SmartCollectionWatcher>();
         // Watched/Unwatched answered at once and saved to Jellyfin a moment later (kept in the database meanwhile).
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Watched.WatchedQueue(

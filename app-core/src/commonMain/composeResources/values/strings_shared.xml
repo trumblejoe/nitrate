@@ -5537,4 +5537,55 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="story_colour_green">Green</string>
     <string name="story_colour_blue">Blue</string>
     <string name="story_colour_purple">Purple</string>
+    <!-- The Collections page and a collection's own page (core `collections`). -->
+    <string name="coll_franchises">Franchises</string>
+    <string name="coll_franchise">Franchise</string>
+    <string name="coll_series">Film series</string>
+    <string name="coll_series_one">Film series</string>
+    <string name="coll_lists">Studios and lists</string>
+    <string name="coll_list_one">List</string>
+    <string name="coll_smart">Smart</string>
+    <string name="coll_smart_one">Smart collection</string>
+    <string name="coll_own">Yours</string>
+    <string name="coll_own_one">Collection</string>
+    <string name="coll_sort_under_way">Under way first</string>
+    <string name="coll_sort_name">Name</string>
+    <string name="coll_sort_newest">Newest title first</string>
+    <string name="coll_sort_size">Most titles first</string>
+    <string name="coll_seen_of">%1$d of %2$d</string>
+    <string name="coll_years">%1$d–%2$d</string>
+    <plurals name="coll_films">
+        <item quantity="one">%1$d film</item>
+        <item quantity="other">%1$d films</item>
+    </plurals>
+    <plurals name="coll_shows">
+        <item quantity="one">%1$d show</item>
+        <item quantity="other">%1$d shows</item>
+    </plurals>
+    <plurals name="coll_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <plurals name="coll_others">
+        <item quantity="one">%1$d other title</item>
+        <item quantity="other">%1$d other titles</item>
+    </plurals>
+    <string name="coll_film">Film</string>
+    <string name="coll_show">Show</string>
+    <string name="coll_missing">Not in your library</string>
+    <string name="coll_episode">%1$s S%2$d:E%3$d</string>
+    <string name="coll_episode_long">%1$s, season %2$d, episode %3$d</string>
+    <plurals name="coll_up_next">
+        <item quantity="one">Up next: %1$s, the last one left to watch.</item>
+        <item quantity="other">Up next: %1$s. %2$d titles left to watch.</item>
+    </plurals>
+    <string name="coll_choice_order">Order</string>
+    <string name="coll_order_release">Release</string>
+    <string name="coll_choice_kind">Show</string>
+    <string name="coll_kind_all">Films and shows</string>
+    <string name="coll_kind_films">Films</string>
+    <string name="coll_kind_shows">Shows</string>
+    <string name="coll_missing_shown">Shown</string>
+    <string name="coll_missing_hidden">Hidden</string>
+    <string name="coll_part_all">All</string>
 </resources>

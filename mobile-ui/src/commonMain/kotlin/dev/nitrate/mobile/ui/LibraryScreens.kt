@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Close
 import dev.nitrate.mobile.ui.res.catch_up_screen_name
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.collections_page_options
 import dev.nitrate.mobile.ui.res.library_screens_items
 import org.jetbrains.compose.resources.pluralStringResource
 import dev.nitrate.mobile.ui.res.cancel
@@ -208,8 +209,8 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
     val saved by remember(user, libraryId) {
         user?.let { actions.container.displaySettings.libraryTabs(it, libraryId) } ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(emptyList())
-    // Live TV and the playlists library are pages of their own, without sections.
-    val sectioned = lib != null && lib.collection != CollectionKind.LIVE_TV && lib.collection != CollectionKind.PLAYLISTS
+    // Live TV, the playlists library and the collections are pages of their own, without sections.
+    val sectioned = lib != null && lib.collection != CollectionKind.LIVE_TV && lib.collection != CollectionKind.PLAYLISTS && lib.collection != CollectionKind.BOX_SETS
     val sections = if (sectioned) dev.nitrate.core.pages.PageSections.forLibrary(saved, hasRecommended, music) else emptyList()
     var sectionId by rememberSaveable(libraryId) { mutableStateOf(startSection) }
     val section = dev.nitrate.core.pages.PageSections.showing(sections, sectionId)
@@ -240,7 +241,7 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.library_screens_back), tint = onPage()) }
-                Box(Modifier.weight(1f).padding(start = 4.dp)) { SectionTitle(lib?.name ?: "", section?.label?.text()?.takeIf { sections.size > 1 }, choose, quiet = tab?.kind == dev.nitrate.core.pages.LibraryTabKind.ALL) }
+                Box(Modifier.weight(1f).padding(start = 4.dp)) { SectionTitle(if (lib?.collection == CollectionKind.BOX_SETS) collectionsTitle(lib, startSection) else lib?.name ?: "", section?.label?.text()?.takeIf { sections.size > 1 }, choose, quiet = tab?.kind == dev.nitrate.core.pages.LibraryTabKind.ALL) }
                 // Search is a page of the main screen's, reached from here as from Home.
                 IconButton(onClick = { RemoteTabs.ask.value = RemoteTabs.Ask(search = true); actions.nav.popBackStack(MainRoute, inclusive = false) }) {
                     Icon(Icons.Default.Search, stringResource(Res.string.home_screen_search), tint = onPage())
@@ -250,7 +251,8 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
                     IconButton(onClick = { controls.filtering = true }, modifier = if (controls.filtered) Modifier.semantics { stateDescription = filtered } else Modifier) {
                         Icon(NitrateIcons.Tune, stringResource(Res.string.library_screens_list_options), tint = if (controls.filtered) accentTextColor() else onPage())
                     }
-                } else if (lib?.collection == CollectionKind.PLAYLISTS) IconButton(onClick = { customizing = true }) { Icon(NitrateIcons.Tune, stringResource(Res.string.playlists_page_options), tint = onPage()) }
+                } else if (lib?.collection == CollectionKind.BOX_SETS) IconButton(onClick = { customizing = true }) { Icon(NitrateIcons.Tune, stringResource(Res.string.collections_page_options), tint = onPage()) }
+                else if (lib?.collection == CollectionKind.PLAYLISTS) IconButton(onClick = { customizing = true }) { Icon(NitrateIcons.Tune, stringResource(Res.string.playlists_page_options), tint = onPage()) }
                 else if (rowsShown) IconButton(onClick = { customizing = true }) { Icon(NitrateIcons.Tune, stringResource(Res.string.library_screens_customize), tint = onPage()) }
             } }
             if (choosing && section != null) SectionSheet(
@@ -262,6 +264,7 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
                 lib == null -> ErrorMessage(library?.exceptionOrNull()?.saidText() ?: stringResource(Res.string.library_screens_load_failed))
                 lib.collection == CollectionKind.LIVE_TV -> Box(Modifier.fillMaxSize()) { LiveTvScreen(actions) }
                 lib.collection == CollectionKind.PLAYLISTS -> PlaylistsPage(actions, lib, options = customizing, onOptions = { customizing = it })
+                lib.collection == CollectionKind.BOX_SETS -> CollectionsPage(actions, lib, startSection, options = customizing, onOptions = { customizing = it })
                 section == null || tab == null -> Loading()
                 else -> Row(Modifier.fillMaxSize()) {
                     if (wide && sections.size > 1) SectionColumn(sections, section.id, onChoose = { sectionId = it }, onEdit = if (easy) null else ({ editingSections = true }))
