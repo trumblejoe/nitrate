@@ -11,10 +11,10 @@ public partial class ChannelTests
     private static AutoTitle Film(int n, string genre, int year = 1984, int? age = 13, double hours = 2) =>
         new(new Guid(n, 0, 0, new byte[8]), false, "Film " + n, year, new[] { genre }, age, (long)(hours * 3_600_000));
 
-    private static AutoLibrary Lists(IEnumerable<AutoTitle> titles, IEnumerable<Guid>? shared = null, IReadOnlyList<AutoFranchise>? franchises = null, params AutoPerson[] people)
+    private static AutoLibrary Lists(IEnumerable<AutoTitle> titles, IEnumerable<Guid>? listed = null, IReadOnlyList<AutoFranchise>? franchises = null, params AutoPerson[] people)
     {
         var all = titles.ToDictionary(t => t.Id);
-        return new AutoLibrary(all, (shared ?? all.Keys).ToHashSet(), franchises ?? Array.Empty<AutoFranchise>(), people);
+        return new AutoLibrary(all, (listed ?? Array.Empty<Guid>()).ToHashSet(), franchises ?? Array.Empty<AutoFranchise>(), people);
     }
 
     private static IReadOnlyList<AutoPlan> Plan(AutoLibrary library, params string[] kept) => AutoChannels.Plan(library, kept.ToHashSet());
@@ -140,7 +140,7 @@ public partial class ChannelTests
     }
 
     [Fact]
-    public void ChannelsComeFromWhatTheListsHold()
+    public void ChannelsComeFromTheWholeLibrary()
     {
         var titles = Enumerable.Range(1, 30).Select(n => Film(n, "Science Fiction"))
             .Concat(Enumerable.Range(101, 26).Select(n => Film(n, "Animation", 2015, 0)))
@@ -175,14 +175,27 @@ public partial class ChannelTests
     }
 
     [Fact]
-    public void SomeonesOwnPlaylistNeverReachesTheSharedGuide()
+    public void WhatsInCollectionsComesFirstWhenNotEverythingFits()
     {
-        var titles = Enumerable.Range(1, 40).Select(n => Film(n, "Romance")).ToList();
-        var secret = titles.Select(t => t.Id).ToHashSet();
-        var plans = Plan(Lists(titles, Array.Empty<Guid>(), null,
+        var titles = Enumerable.Range(1, 500).Select(n => Film(n, "Drama")).Append(Film(501, "Drama", hours: 0)).ToList();
+        var listed = titles.Skip(400).Select(t => t.Id).ToList();
+        var drama = Plan(Lists(titles, listed)).First();
+        Assert.Equal(300, drama.Sources.Count);
+        Assert.Equal(100, drama.Sources.Count(s => listed.Contains(s.Id)));
+        // Mixed in with the rest, not all at the start.
+        Assert.Contains(drama.Sources.Take(100), s => !listed.Contains(s.Id));
+    }
+
+    [Fact]
+    public void SomeonesOwnPlaylistChangesNothingInTheSharedGuide()
+    {
+        var titles = Enumerable.Range(1, 400).Select(n => Film(n, "Romance")).ToList();
+        var secret = titles.Take(40).Select(t => t.Id).ToHashSet();
+        var plans = Plan(Lists(titles, null, null,
             new AutoPerson(Kid, secret, secret, titles.Take(10).Select(t => t.Id).ToHashSet()),
             new AutoPerson(Guest, new HashSet<Guid>(), new HashSet<Guid>(), new HashSet<Guid>())));
-        Assert.Equal(new[] { ("yours", (Guid?)Kid, 40), ("new", (Guid?)Kid, 30) }, plans.Select(p => (p.Word!, p.Person, p.Sources.Count)));
+        Assert.Equal(new[] { ("yours", (Guid?)Kid, 40), ("new", (Guid?)Kid, 30) }, plans.Where(p => p.Person != null).Select(p => (p.Word!, p.Person, p.Sources.Count)));
+        Assert.Equal(Plan(Lists(titles)).SelectMany(p => p.Sources), plans.Where(p => p.Person == null).SelectMany(p => p.Sources));
     }
 
     private AutoPlan Auto(string key, Guid show, Guid? person = null) => new(key, "Science Fiction", null, person, new[] { new ChannelSource(SourceKind.Series, show, "Show") });

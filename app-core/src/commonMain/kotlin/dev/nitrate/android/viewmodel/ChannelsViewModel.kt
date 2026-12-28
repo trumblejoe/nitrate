@@ -65,7 +65,7 @@ class ChannelsViewModel(private val server: MediaServer, private val now: () -> 
         }
     }
 
-    /** Has the Companion make channels from collections and playlists, or removes those it made (admins). */
+    /** Has the Companion make channels from the library, or removes those it made (admins). */
     fun setAutomatic(on: Boolean) {
         if (_state.value.changing) return
         _state.update { it.copy(changing = true, message = null) }

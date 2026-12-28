@@ -16,7 +16,7 @@ namespace Nitrate.Companion.Api;
 /// <param name="Personal">The caller's own: nobody else sees it, and it isn't edited.</param>
 public record ChannelOut(Guid Id, string Name, int Number, IReadOnlyList<ChannelSource> Sources, ChannelMix Mix, int AlignMinutes, IReadOnlyList<ChannelBlock> Blocks, bool Everyone, IReadOnlyList<Guid> Users, DateTimeOffset UpdatedAt, bool Automatic = false, string? Word = null, bool Personal = false);
 
-/// <summary>Whether channels are made from the library's collections and playlists.</summary>
+/// <summary>Whether channels are made from the library.</summary>
 public record AutomaticChannels(bool On);
 
 /// <summary>A playback on a channel, said as it starts.</summary>
@@ -72,7 +72,7 @@ public class ChannelsController : ControllerBase
     public ActionResult<IReadOnlyList<GuideProgram>> Tune([FromRoute] Guid id, [FromQuery] int count = 20, [FromQuery] long? fromMs = null) =>
         Run((me, admin) => _channels.Tune(id, me, admin, count, fromMs is { } f ? DateTimeOffset.FromUnixTimeMilliseconds(f) : null));
 
-    /// <summary>Whether channels are made from the library's collections and playlists.</summary>
+    /// <summary>Whether channels are made from the library.</summary>
     [HttpGet("Automatic")]
     public ActionResult<AutomaticChannels> Automatic() => Run((_, _) => new AutomaticChannels(_keeper.On));
 

@@ -129,7 +129,7 @@ public class SmartCollectionStore
 /// real Jellyfin collection for each franchise (<see cref="Nitrate.Companion.Franchises.FranchiseKeeper"/>) and per rule (the plugin's settings), adding titles that now match and
 /// removing ones that no longer do. A collection deleted by hand is made again; a rule removed
 /// leaves its collection as it is (an ordinary collection from then on). The channels made from
-/// collections and playlists follow (<see cref="Nitrate.Companion.Channels.ChannelKeeper"/>).
+/// the library follow (<see cref="Nitrate.Companion.Channels.ChannelKeeper"/>).
 /// </summary>
 public class SmartCollectionJob : IScheduledTask
 {

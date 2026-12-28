@@ -10,7 +10,7 @@ namespace Nitrate.Companion.Channels;
 /// <param name="Year">When it came out.</param>
 /// <param name="Genres">Its genres, as the library gives them.</param>
 /// <param name="Age">The age its parental rating is for (null: not known).</param>
-/// <param name="RuntimeMs">How long it runs, all episodes together.</param>
+/// <param name="RuntimeMs">How long it runs; a show, its episodes together (a long one's first ones).</param>
 public record AutoTitle(Guid Id, bool Show, string Name, int? Year, IReadOnlyList<string> Genres, int? Age, long RuntimeMs);
 
 /// <summary>A franchise's films, in order.</summary>
@@ -19,16 +19,16 @@ public record AutoFranchise(string Key, string Name, IReadOnlyList<Guid> Films);
 /// <summary>A person, for the channels only they see.</summary>
 /// <param name="Id">Who.</param>
 /// <param name="Playlists">What's in the playlists only they (or some people) can open.</param>
-/// <param name="Visible">Every title of those and the shared lists they may watch.</param>
+/// <param name="Visible">Every title they may watch.</param>
 /// <param name="Started">Films they've watched and shows they've watched any of.</param>
 public record AutoPerson(Guid Id, IReadOnlySet<Guid> Playlists, IReadOnlySet<Guid> Visible, IReadOnlySet<Guid> Started);
 
 /// <summary>What automatic channels are made from.</summary>
-/// <param name="Titles">Every title in a collection or playlist.</param>
-/// <param name="Shared">Those in a collection or a playlist open to everyone.</param>
+/// <param name="Titles">Every film and show.</param>
+/// <param name="Listed">Those in a collection or a playlist open to everyone: chosen first when a channel has more than it can hold.</param>
 /// <param name="Franchises">The library's franchises.</param>
 /// <param name="People">Everyone with an account.</param>
-public record AutoLibrary(IReadOnlyDictionary<Guid, AutoTitle> Titles, IReadOnlySet<Guid> Shared, IReadOnlyList<AutoFranchise> Franchises, IReadOnlyList<AutoPerson> People);
+public record AutoLibrary(IReadOnlyDictionary<Guid, AutoTitle> Titles, IReadOnlySet<Guid> Listed, IReadOnlyList<AutoFranchise> Franchises, IReadOnlyList<AutoPerson> People);
 
 /// <summary>A channel to keep.</summary>
 /// <param name="Key">What it's kept under, the same every night.</param>
@@ -39,9 +39,10 @@ public record AutoLibrary(IReadOnlyDictionary<Guid, AutoTitle> Titles, IReadOnly
 public record AutoPlan(string Key, string Name, string? Word, Guid? Person, IReadOnlyList<ChannelSource> Sources);
 
 /// <summary>
-/// Which channels a library gets by itself, from what's in its collections and playlists: the shared
-/// guide by genre, decade, family and franchise, made only from lists everyone can open; and up to two
-/// for each person, from their own playlists and what they haven't started. A channel made before is
+/// Which channels a library gets by itself, from all its films and shows: the shared guide by genre,
+/// decade, family and franchise; and up to two for each person, from their own playlists and what they
+/// haven't started. What's in collections and public playlists comes first where not everything fits (what's
+/// in someone's own playlists is never given away by it). A channel made before is
 /// kept while it still has half of what a new one needs, so the guide doesn't change from night to night.
 /// </summary>
 public static class AutoChannels
@@ -83,23 +84,23 @@ public static class AutoChannels
     public static IReadOnlyList<AutoPlan> Plan(AutoLibrary library, IReadOnlySet<string> kept)
     {
         var plans = new List<AutoPlan>();
-        var shared = library.Shared.Where(library.Titles.ContainsKey).Select(id => library.Titles[id]).OrderBy(t => t.Id).ToList();
+        var shared = library.Titles.Values.Where(t => t.RuntimeMs > 0).OrderBy(t => t.Id).ToList();
 
         var family = shared.Where(t => t.Age <= FamilyAge && Genres(t).Any(FamilyGenres.Contains)).ToList();
         var genres = shared.SelectMany(t => Genres(t).Select(g => (Genre: g, Title: t))).GroupBy(x => x.Genre, x => x.Title, StringComparer.OrdinalIgnoreCase)
             // Animation that's nearly all for families would be the family channel twice.
             .Where(g => !NoGenre.Contains(g.Key) && !(FamilyGenres.Contains(g.Key) && g.Count(family.Contains) >= g.Count() * TooAlike))
             .Select(g => (Key: "genre:" + g.Key.ToLowerInvariant(), Name: g.Key, Word: (string?)null, Titles: g.ToList()));
-        plans.AddRange(Choose(genres, kept, MostGenres));
+        plans.AddRange(Choose(genres, library.Listed, kept, MostGenres));
 
         var decades = shared.Where(t => t is { Show: false, Year: > 1900 }).GroupBy(t => t.Year!.Value / 10 * 10)
             .Select(g => (Key: "decade:" + g.Key, Name: g.Key + "s", Word: (string?)("decade:" + g.Key), Titles: g.ToList()));
-        plans.AddRange(Choose(decades, kept, MostDecades));
+        plans.AddRange(Choose(decades, library.Listed, kept, MostDecades));
 
-        plans.AddRange(Choose(new[] { (Key: "family", Name: "Family", Word: (string?)"family", Titles: family) }, kept, 1));
+        plans.AddRange(Choose(new[] { (Key: "family", Name: "Family", Word: (string?)"family", Titles: family) }, library.Listed, kept, 1));
 
         plans.AddRange(library.Franchises
-            .Select(f => (Franchise: f, Films: f.Films.Where(library.Shared.Contains).Where(library.Titles.ContainsKey).Select(id => library.Titles[id]).ToList(), Key: "franchise:" + f.Key))
+            .Select(f => (Franchise: f, Films: f.Films.Where(library.Titles.ContainsKey).Select(id => library.Titles[id]).ToList(), Key: "franchise:" + f.Key))
             .Where(f => f.Films.Count >= (kept.Contains(f.Key) ? LeastFilms / 2 : LeastFilms))
             .OrderByDescending(f => kept.Contains(f.Key)).ThenByDescending(f => f.Films.Count).ThenBy(f => f.Key, StringComparer.Ordinal)
             .Take(MostFranchises)
@@ -115,10 +116,10 @@ public static class AutoChannels
             })
             {
                 var key = $"{what}:{person.Id:N}";
-                var mine = titles.Where(library.Titles.ContainsKey).Select(id => library.Titles[id]).ToList();
+                var mine = titles.Where(library.Titles.ContainsKey).Select(id => library.Titles[id]).Where(t => t.RuntimeMs > 0).ToList();
                 if (Enough(mine, kept.Contains(key), LeastOwnTitles, LeastOwnHours))
                 {
-                    plans.Add(new AutoPlan(key, name, what, person.Id, Mixed(key, mine)));
+                    plans.Add(new AutoPlan(key, name, what, person.Id, Mixed(key, mine, library.Listed)));
                 }
             }
         }
@@ -126,7 +127,7 @@ public static class AutoChannels
         return plans;
     }
 
-    private static IEnumerable<AutoPlan> Choose(IEnumerable<(string Key, string Name, string? Word, List<AutoTitle> Titles)> candidates, IReadOnlySet<string> kept, int most)
+    private static IEnumerable<AutoPlan> Choose(IEnumerable<(string Key, string Name, string? Word, List<AutoTitle> Titles)> candidates, IReadOnlySet<Guid> listed, IReadOnlySet<string> kept, int most)
     {
         var chosen = new List<HashSet<Guid>>();
         foreach (var c in candidates.Where(c => Enough(c.Titles, kept.Contains(c.Key), LeastTitles, LeastHours))
@@ -144,7 +145,7 @@ public static class AutoChannels
             }
 
             chosen.Add(ids);
-            yield return new AutoPlan(c.Key, c.Name, c.Word, null, Mixed(c.Key, c.Titles));
+            yield return new AutoPlan(c.Key, c.Name, c.Word, null, Mixed(c.Key, c.Titles, listed));
         }
     }
 
@@ -155,8 +156,12 @@ public static class AutoChannels
     }
 
     /// <summary>In an order of the channel's own that a title coming or going leaves as it was.</summary>
-    private static List<ChannelSource> Mixed(string key, IEnumerable<AutoTitle> titles) =>
-        titles.OrderBy(t => ChannelScheduler.Hash(t.Id.ToString("N") + key)).ThenBy(t => t.Id).Take(MostTitles).Select(Source).ToList();
+    private static List<ChannelSource> Mixed(string key, IEnumerable<AutoTitle> titles, IReadOnlySet<Guid> listed)
+    {
+        var mixed = titles.OrderBy(t => ChannelScheduler.Hash(t.Id.ToString("N") + key)).ThenBy(t => t.Id).ToList();
+        var fit = mixed.OrderByDescending(t => listed.Contains(t.Id)).Take(MostTitles).ToHashSet();
+        return mixed.Where(fit.Contains).Select(Source).ToList();
+    }
 
     private static ChannelSource Source(AutoTitle t) => new(t.Show ? SourceKind.Series : SourceKind.Item, t.Id, t.Name);
 

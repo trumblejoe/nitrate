@@ -83,7 +83,7 @@ public static class LogicServices
             null,
             sp.GetRequiredService<ChannelHistory>(),
             sp.GetRequiredService<AutoChannelStore>()));
-        // What each person watched on channels, apart from their own marks; and the channels made from collections and playlists.
+        // What each person watched on channels, apart from their own marks; and the channels made from the library.
         serviceCollection.AddSingleton(sp => new ChannelHistory(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(), sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddSingleton(sp => new AutoChannelStore(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton<ChannelFranchises>();

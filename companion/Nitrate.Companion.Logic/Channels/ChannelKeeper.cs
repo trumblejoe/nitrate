@@ -100,6 +100,9 @@ public sealed class ChannelKeeper : IHostedService, IDisposable
 {
     private static readonly TimeSpan AfterStart = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan Stale = TimeSpan.FromHours(26);
+
+    /// <summary>A show's episodes read to know how long it runs: enough to tell there's plenty, without reading every one in the library.</summary>
+    private const int EpisodesTimed = 60;
     private readonly ChannelHub _hub;
     private readonly AutoChannelStore _store;
     private readonly ChannelFranchises _franchises;
@@ -175,24 +178,25 @@ public sealed class ChannelKeeper : IHostedService, IDisposable
     private AutoLibrary Read(IReadOnlyList<AutoFranchise> franchises, CancellationToken cancellationToken)
     {
         var titles = new Dictionary<Guid, AutoTitle>();
-        var shared = new HashSet<Guid>();
+        foreach (var t in _library.GetItemList(Titles(new InternalItemsQuery())))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            titles[t.Id] = Facts(t);
+        }
+
+        var listed = new HashSet<Guid>();
         var own = new List<(Playlist List, HashSet<Guid> Titles)>();
         foreach (var list in _library.GetItemList(new InternalItemsQuery { IncludeItemTypes = new[] { BaseItemKind.BoxSet, BaseItemKind.Playlist }, Recursive = true, CollapseBoxSetItems = false }).OfType<Folder>())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var ids = list.GetLinkedChildren().Select(TitleOf).OfType<BaseItem>().DistinctBy(t => t.Id).ToList();
-            foreach (var t in ids.Where(t => !titles.ContainsKey(t.Id)))
-            {
-                titles[t.Id] = Facts(t);
-            }
-
+            var ids = list.GetLinkedChildren().Select(TitleOf).OfType<Guid>().Where(titles.ContainsKey).ToHashSet();
             if (list is Playlist { OpenAccess: false } p)
             {
-                own.Add((p, ids.Select(t => t.Id).ToHashSet()));
+                own.Add((p, ids));
             }
             else
             {
-                shared.UnionWith(ids.Select(t => t.Id));
+                listed.UnionWith(ids);
             }
         }
 
@@ -202,28 +206,37 @@ public sealed class ChannelKeeper : IHostedService, IDisposable
             cancellationToken.ThrowIfCancellationRequested();
             // Their own playlists and those shared with them by name; never another person's.
             var mine = own.Where(l => l.List.OwnerUserId == user.Id || l.List.Shares.Any(s => s.UserId == user.Id)).SelectMany(l => l.Titles).ToHashSet();
-            var visible = shared.Union(mine).Where(id => _library.GetItemById(id)?.IsVisibleStandalone(user) == true).ToHashSet();
+            var visible = _library.GetItemIds(Titles(new InternalItemsQuery(user))).ToHashSet();
             var started = _library.GetItemList(new InternalItemsQuery(user) { IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Episode }, Recursive = true, IsPlayed = true, IsVirtualItem = false })
                 .Select(i => i is Episode e ? e.SeriesId : i.Id).ToHashSet();
             people.Add(new AutoPerson(user.Id, mine, visible, started));
         }
 
-        return new AutoLibrary(titles, shared, franchises, people);
+        return new AutoLibrary(titles, listed, franchises, people);
     }
 
     /// <summary>The film or show an entry of a list stands for (music and the rest: none).</summary>
-    private BaseItem? TitleOf(BaseItem entry) => entry switch
+    private static Guid? TitleOf(BaseItem entry) => entry switch
     {
-        Movie or Series => entry,
-        Season s => _library.GetItemById(s.SeriesId),
-        Episode e => _library.GetItemById(e.SeriesId),
+        Movie or Series => entry.Id,
+        Season s => s.SeriesId,
+        Episode e => e.SeriesId,
         _ => null,
     };
+
+    private static InternalItemsQuery Titles(InternalItemsQuery query)
+    {
+        query.IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Series };
+        query.Recursive = true;
+        query.IsVirtualItem = false;
+        query.CollapseBoxSetItems = false;
+        return query;
+    }
 
     private AutoTitle Facts(BaseItem t)
     {
         var ticks = t is Series
-            ? _library.GetItemList(new InternalItemsQuery { AncestorIds = new[] { t.Id }, IncludeItemTypes = new[] { BaseItemKind.Episode }, Recursive = true, IsVirtualItem = false }).Sum(e => e.RunTimeTicks ?? 0)
+            ? _library.GetItemList(new InternalItemsQuery { AncestorIds = new[] { t.Id }, IncludeItemTypes = new[] { BaseItemKind.Episode }, Recursive = true, IsVirtualItem = false, Limit = EpisodesTimed }).Sum(e => e.RunTimeTicks ?? 0)
             : t.RunTimeTicks ?? 0;
         return new AutoTitle(t.Id, t is Series, t.Name, t.ProductionYear, t.Genres ?? Array.Empty<string>(), t.InheritedParentalRatingValue, ticks / TimeSpan.TicksPerMillisecond);
     }

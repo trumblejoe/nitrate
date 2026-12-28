@@ -63,7 +63,7 @@ data class ChannelBlock(
  * One of the household's channels (Nitrate Companion): an on-demand TV schedule made from the
  * library. [sources], [blocks] and [users] (who it's granted to, besides admins) are only filled in
  * for admins, and not in the guide. An empty [id] is a channel not saved yet. [automatic]: the Companion
- * makes and keeps it, from collections and playlists; [word] is what its name is worded from, until an
+ * makes and keeps it, from the library; [word] is what its name is worded from, until an
  * admin renames it. [personal]: only this user sees it, and it isn't edited.
  */
 data class HouseChannel(

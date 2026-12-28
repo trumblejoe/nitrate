@@ -1319,7 +1319,7 @@ interface MediaServer {
 
     suspend fun deleteChannel(channelId: String): Unit = unsupported()
 
-    /** Whether the Companion makes channels from the library's collections and playlists; null where it can't. */
+    /** Whether the Companion makes channels from the library; null where it can't. */
     suspend fun automaticChannels(): Boolean? = null
 
     /** Turns that on, making them at once (deleted ones too), or off, removing them (admins). */
