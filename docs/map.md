@@ -87,6 +87,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Remote** | (TV is the controlled device) | Remote tab ("Remote for…"); Settings search "Remote"; Details "Play on…"; player More "Play on another device…"; the "Playing on" and "Casting to" bars |
 | **Writing** | Settings → Your watching → Writing; the offline screen; the player's "Write" | Writing tab; the player's "Write beside the video"; the offline screen |
 | **Fade In Access** (Android and TV; the browser on iPhone, iPad and Windows) | Writing (opens there when signed in); the switch "Fade In" over a script; Writing → Scripts → "Fade In Access" | The same: Writing, its switch, or Scripts |
+| **Bring a Fade In script into Nitrate** (Android and TV) | Fade In's page → "Bring into Nitrate" at the top; Writing → Scripts for the switch | Fade In's page → "Bring in" at the top; its copies follow by themselves (Writing → Scripts → "Keep Nitrate's copies up to date") |
 | **Sign in to Fade In on the TV from the phone** (Android; needs the Companion) | On Fade In's sign-in page → "Use your phone" | Writing → Scripts → "Sign in to Fade In on your TV" |
 | **Switch user** | Menu stop "Switch user"; the account panel (Switch user, and each other user in one press); Settings "Switch user"; hold OK on Switch user → quick switch (a shortcut) | Settings "Switch user"; startup "Who's watching?" |
 | **Server addresses** | Settings "Server addresses"; offline screen "Server addresses" | Settings "Server addresses"; offline screen "Server addresses" |

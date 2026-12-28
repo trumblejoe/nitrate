@@ -49,6 +49,7 @@ object AccessPage {
     var signIn by mutableIntStateOf(0)
         private set
     private var signIns = 0
+    private var pressedSave = -SAVE_AGAIN_MS
     var onFile: (ByteArray) -> Unit = {}
     var onChoose: () -> Boolean = { false }
     private var choosing: ValueCallback<Array<Uri>>? = null
@@ -138,7 +139,79 @@ object AccessPage {
         if (!isAccess(web)) return
         // Where to begin the next time, if Android closes Nitrate before then.
         kept(web.context).edit().putString("script", FadeInAccess.script(web.url.orEmpty())).apply()
+        pressedSave = android.os.SystemClock.elapsedRealtime()
         web.evaluateJavascript(FadeInAccess.SAVE, null)
+    }
+
+    /** The script open on the page (core `FadeInAccess.key`). */
+    val open: String? get() = page?.url?.let(FadeInAccess::key)
+
+    /** Scripts opened here that may have changed since each was last [seen], kept in case Android closes Nitrate first. */
+    fun visited(context: Context): Set<String> = kept(context).getStringSet("visited", null).orEmpty().toSet()
+
+    /** [key] is brought over as it is now; one still open may go on changing. */
+    fun seen(context: Context, key: String) {
+        if (key != open) kept(context).edit().putStringSet("visited", visited(context) - key).apply()
+    }
+
+    /**
+     * Downloads [key] with Access's own Download, on a second page that is never shown, so the script being written
+     * in stays open. What's unsaved in it is saved by Fade In first; nothing comes when it's still as [known] says.
+     */
+    suspend fun fetch(context: Context, account: String, key: String, known: String?): FadeInPages.Fetched {
+        if (!signedIn(context, account)) return FadeInPages.Fetched.SignedOut
+        if (key == open && !saved()) return FadeInPages.Fetched.Unsaved
+        val came = kotlinx.coroutines.CompletableDeferred<ByteArray?>()
+        val list = runCatching { WebView(context.applicationContext) }.getOrNull() ?: return FadeInPages.Fetched.Failed
+        try {
+            settle(list)
+            list.setDownloadListener { url, _, _, _, _ -> came.complete(FadeInAccess.download(url)) }
+            list.webViewClient = object : WebViewClient() {
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    if (request.isForMainFrame) came.complete(null)
+                }
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean { came.complete(null); return true }
+            }
+            // Laid out as a page would be, though nobody sees it.
+            val (w, h) = FETCH_WIDTH to FETCH_HEIGHT
+            list.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY))
+            list.layout(0, 0, w, h)
+            list.loadUrl(FadeInAccess.URL)
+            repeat(FETCH_STEPS) {
+                delay(FETCH_STEP_MS)
+                if (came.isCompleted) return FadeInPages.Fetched.Failed
+                when (val step = FadeInAccess.fetchStepOf(ask(list, FadeInAccess.fetchStep(key, known)))) {
+                    FadeInAccess.FetchStep.Wait -> Unit
+                    FadeInAccess.FetchStep.SignedOut -> return FadeInPages.Fetched.SignedOut
+                    FadeInAccess.FetchStep.Missing -> return FadeInPages.Fetched.Missing
+                    FadeInAccess.FetchStep.Same -> return FadeInPages.Fetched.Same
+                    is FadeInAccess.FetchStep.Pressed -> {
+                        val bytes = kotlinx.coroutines.withTimeoutOrNull(FETCH_FILE_MS) { came.await() } ?: return FadeInPages.Fetched.Failed
+                        return FadeInPages.Fetched.File(step.name, step.stamp, bytes)
+                    }
+                }
+            }
+            return FadeInPages.Fetched.Failed
+        } finally {
+            list.destroy()
+        }
+    }
+
+    /** Has Fade In save the open script and waits until it says it has; true with nothing to save. */
+    private suspend fun saved(): Boolean {
+        repeat(SAVE_STEPS) {
+            val web = page?.takeIf(::isAccess) ?: return true
+            if (ask(web, FadeInAccess.UNSAVED) == "0") return true
+            // One on its way already (the page was just left) is waited for: two at once look like a conflict to Fade In.
+            if (android.os.SystemClock.elapsedRealtime() - pressedSave > SAVE_AGAIN_MS) save()
+            delay(FETCH_STEP_MS)
+        }
+        return false
+    }
+
+    /** What [script] answers; null when the page went away or never did. */
+    private suspend fun ask(web: WebView, script: String): String? = kotlinx.coroutines.withTimeoutOrNull(ASK_MS) {
+        suspendCancellableCoroutine { c -> web.evaluateJavascript(script) { a -> if (c.isActive) c.resume(a) } }
     }
 
     /** Signs in on Fade In's own sign-in page with email; false when it refused them, true once done or left to the user. */
@@ -184,13 +257,17 @@ object AccessPage {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
+    private fun settle(web: WebView) = web.settings.run {
+        javaScriptEnabled = true
+        domStorageEnabled = true
+        if (wide) userAgentString += " Tablet"
+        allowFileAccess = false
+    }
+
     private fun create(context: Context, main: Boolean): WebView = WebView(MutableContextWrapper(context)).apply {
-        settings.javaScriptEnabled = true
-        settings.domStorageEnabled = true
-        if (wide) settings.userAgentString += " Tablet"
+        settle(this)
         settings.setSupportMultipleWindows(true)
         settings.javaScriptCanOpenWindowsAutomatically = true
-        settings.allowFileAccess = false
         // The sign-in window answers through a frame from Fade In's sign-in service, another site.
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
         settings.allowContentAccess = true // The file chosen to upload arrives as a content address.
@@ -200,6 +277,7 @@ object AccessPage {
         webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 if (view === window) google = FadeInAccess.isGoogleSignIn(url)
+                if (main) FadeInAccess.key(url)?.let { key -> kept(view.context).edit().putStringSet("visited", visited(view.context) + key).apply() }
                 if (main) signIn = if (FadeInAccess.isSignIn(url)) ++signIns else 0
             }
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -232,6 +310,23 @@ object AccessPage {
         }
     }
 
+    private const val FETCH_WIDTH = 1000
+    private const val FETCH_HEIGHT = 800
+    private const val FETCH_STEPS = 60
+    private const val FETCH_STEP_MS = 500L
+    private const val FETCH_FILE_MS = 30_000L
+    private const val SAVE_STEPS = 30
+    private const val SAVE_AGAIN_MS = 6_000L
+    private const val ASK_MS = 5_000L
     private const val SIGN_IN_STEPS = 60
     private const val SIGN_IN_STEP_MS = 500L
+}
+
+/** [AccessPage] for the shared code, which knows no Android; the page is the main thread's. */
+class AndroidFadeInPages(private val context: Context) : FadeInPages {
+    override val open: String? get() = AccessPage.open
+    override fun visited(account: String): Set<String> = if (AccessPage.signedIn(context, account)) AccessPage.visited(context) else emptySet()
+    override fun seen(account: String, key: String) = AccessPage.seen(context, key)
+    override suspend fun fetch(account: String, key: String, known: String?): FadeInPages.Fetched =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { AccessPage.fetch(context, account, key, known) }
 }

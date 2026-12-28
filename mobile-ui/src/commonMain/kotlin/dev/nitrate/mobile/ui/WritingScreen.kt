@@ -4,6 +4,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.fillMaxHeight
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
+import dev.nitrate.android.words.string
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -243,6 +246,13 @@ fun WritingScreen(
     val access = place == WritingPlace.FADE_IN
     val fadeInState = dev.nitrate.mobile.platform.rememberFadeInState(actions.server.currentAccountKey.orEmpty())
     var fromAccess by remember { mutableStateOf<ByteArray?>(null) }
+    // Bringing Fade In's scripts into Nitrate; [accessNote] says how it went over Fade In's page.
+    val copies = actions.container.fadeInCopies
+    val bringing by (copies?.working ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) }).collectAsState()
+    val pairs by store.pairs.collectAsState()
+    val waiting by store.waiting.collectAsState()
+    var accessNote by remember { mutableStateOf<dev.nitrate.core.words.Words?>(null) }
+    var which by remember { mutableStateOf<dev.nitrate.android.writing.FadeInCopies.Outcome.Which?>(null) }
     val scope = rememberCoroutineScope()
     val platformActions = dev.nitrate.mobile.platform.rememberPlatformActions()
     var sharing by remember { mutableStateOf(false) }
@@ -431,11 +441,16 @@ fun WritingScreen(
             }.isSuccess
     }
 
+    // Fade In's version being chosen from, rather than a file; and one put off until the script is next opened.
+    var fromFadeIn by remember(docId) { mutableStateOf(false) }
+    var putOff by remember(docId) { mutableStateOf<String?>(null) }
+
     suspend fun openNow(id: String) {
         // What was just typed in the script being left is saved first (unless it was just deleted or moved).
         docId?.takeIf { value.text != saved }?.let { if (!saveNow(it)) return }
-        val text = store.read(id)
+        val text = store.openEditing(id)
         docId = id
+        putOff = null
         saved = text
         // Beside a video, on where the script ends: writing carries on at once.
         value = TextFieldValue(text, if (playback != null) TextRange(text.length) else TextRange.Zero)
@@ -459,6 +474,34 @@ fun WritingScreen(
     )
 
     var started by remember { mutableStateOf(false) }
+    // Fade In has something new of this script: in at once when only it changed, else the writer chooses.
+    val arrived = docId?.let { waiting[it] }
+    val inScript = place == WritingPlace.NITRATE && !showDocs
+    LaunchedEffect(arrived, inScript, docId, putOff) {
+        val id = docId ?: return@LaunchedEffect
+        if (arrived == null || arrived == putOff) return@LaunchedEffect
+        scriptStory?.ready()
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        val choose = dev.nitrate.android.writing.bringFromFadeIn(arrived) { latestStory }
+        if (choose == null) {
+            if (saveNow(id)) store.received(id, arrived)
+            status = dev.nitrate.core.words.words("writing_fadein_updated").string()
+        } else if (inScript) { fromFadeIn = true; update = ScriptUpdate(arrived, choose) }
+    }
+    /** How bringing a script in went: on to the copy, or what's in the way. */
+    suspend fun brought(outcome: dev.nitrate.android.writing.FadeInCopies.Outcome) {
+        val said = copies?.said(outcome)
+        when (outcome) {
+            is dev.nitrate.android.writing.FadeInCopies.Outcome.Which -> which = outcome
+            is dev.nitrate.android.writing.FadeInCopies.Outcome.Failed -> accessNote = said
+            is dev.nitrate.android.writing.FadeInCopies.Outcome.Ready -> { openNow(outcome.id); place = WritingPlace.NITRATE; said?.let { status = it.string() } }
+            is dev.nitrate.android.writing.FadeInCopies.Outcome.Waiting -> { putOff = null; if (outcome.id != docId) openNow(outcome.id); place = WritingPlace.NITRATE }
+        }
+    }
+    which?.let { w ->
+        fun finish(new: Boolean) { which = null; scope.launch { copies?.finish(w, new, settings.backupToServer)?.let { brought(it) } } }
+        FromAccessDialog(w.title.text(), onUpdate = { finish(false) }, onNew = { finish(true) }, onSave = null, title = stringResource(Res.string.writing_fadein_which)) { which = null }
+    }
     LaunchedEffect(Unit) {
         // Fade In first, where the writer is signed in to it; without a network, Nitrate's own script.
         val first = actions.container.plugins.host.store.current(WritingPlugin.id, WritingSettings())
@@ -505,8 +548,13 @@ fun WritingScreen(
     val leaving by rememberUpdatedState {
         docId?.let { id -> if (value.text != saved || store.pendingCount > 0) store.saveLater(id, value.text, settings.backupToServer, live = session != null) }
     }
-    DisposableEffect(Unit) { onDispose { leaving() } }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { leaving() }
+    // Fade In left, for Nitrate or altogether: the copies here catch up with it.
+    val follow by rememberUpdatedState { if (settings.followsFadeIn) copies?.left(settings.backupToServer) }
+    val inFadeIn by rememberUpdatedState(access)
+    val openId by rememberUpdatedState(docId)
+    LaunchedEffect(started, access) { if (started && !access) { follow(); accessNote = null } }
+    DisposableEffect(Unit) { onDispose { leaving(); store.closeEditing(openId); if (inFadeIn) follow() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { leaving(); if (inFadeIn) follow() }
 
     // Downloaded on a computer from the transfer page: another app has this version now.
     LaunchedEffect(Unit) {
@@ -534,11 +582,15 @@ fun WritingScreen(
     if (sharing) docId?.let { id -> ShareScriptDialog(shared, id, onMessage = { status = it }) { sharing = false } }
     if (commenting) LineCommentDialog(storyCtx, value.selection.start) { commenting = false }
     update?.let { u ->
-        ScriptUpdateDialog(u, onUpdate = { draftName, done, choose ->
-            storyCtx.updateFromFile(u.merge, u.file, draftName, choose)
+        ScriptUpdateDialog(u, title = stringResource(if (fromFadeIn) Res.string.writing_fadein_review else Res.string.writing_update_title), onUpdate = { draftName, done, choose ->
+            storyCtx.updateFromFile(u.merge, u.file, draftName, choose = choose)
             update = null
             status = done
-        }) { update = null }
+            if (fromFadeIn) {
+                fromFadeIn = false; putOff = u.file
+                docId?.let { id -> scope.launch { if (saveNow(id)) store.received(id, u.file) } }
+            }
+        }) { if (fromFadeIn) putOff = u.file; fromFadeIn = false; update = null }
     }
     if (jumping) JumpDialog(storyCtx, onGo = { at -> jumping = false; tab = StoryTab.SCRIPT; showDocs = false; value = value.copy(selection = TextRange(at)); runCatching { editorFocus.requestFocus() } }) { jumping = false }
     if (bookmarking) BookmarkDialog(storyCtx, value.selection.start) { bookmarking = false }
@@ -575,7 +627,11 @@ fun WritingScreen(
             if (dev.nitrate.mobile.platform.showsFadeInAccess) { leaving(); showDocs = false; place = WritingPlace.FADE_IN } else platformActions.openUrl(dev.nitrate.core.writing.FadeInAccess.URL)
         }
         val switch: @Composable () -> Unit = {
-            PlaceSwitch(access, onFadeIn = ::toFadeIn, onNitrate = { showDocs = false; place = WritingPlace.NITRATE })
+            PlaceSwitch(access, onFadeIn = ::toFadeIn, onNitrate = {
+                // From a script in Fade In to its own copy, where it has one.
+                val copy = copies?.takeIf { access }?.copyOfOpen()?.takeIf { it != docId }
+                if (copy == null) { showDocs = false; place = WritingPlace.NITRATE } else scope.launch { openNow(copy); place = WritingPlace.NITRATE }
+            })
         }
         val scripts: @Composable () -> Unit = {
             IconButton(onClick = { showDocs = access || !showDocs; place = WritingPlace.NITRATE }) { Icon(Icons.AutoMirrored.Filled.List, stringResource(Res.string.writing_screen_documents)) }
@@ -590,8 +646,15 @@ fun WritingScreen(
                 switch()
                 Spacer(Modifier.weight(1f))
                 headerActions()
+                if (copies != null) {
+                    val whole = stringResource(Res.string.writing_fadein_bring)
+                    TextButton(enabled = !bringing, onClick = { accessNote = null; scope.launch { brought(copies.bringOpen(settings.backupToServer)) } }, modifier = Modifier.semantics { contentDescription = whole }) {
+                        Text(stringResource(if (bringing) Res.string.writing_fadein_bringing else Res.string.writing_fadein_bring_short), maxLines = 1)
+                    }
+                }
                 scripts()
             }
+            accessNote?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp)) }
             dev.nitrate.mobile.platform.FadeInAccessPage(actions.server.currentAccountKey.orEmpty(), Modifier.weight(1f).fillMaxWidth()) { fromAccess = it }
             return@Column
         }
@@ -679,11 +742,16 @@ fun WritingScreen(
                 items(docs, key = { it.id }) { doc ->
                     var confirm by remember { mutableStateOf(false) }
                     var actions by remember { mutableStateOf(false) }
+                    val pair = pairs[doc.id]
+                    val changedHere by produceState(false, doc.id, doc.modifiedMs, pair) { this.value = pair != null && store.changedHere(doc.id) }
                     ListItem(
                         modifier = Modifier.clickable { open(doc.id) },
                         headlineContent = { Text(doc.shownTitle.text()) },
                         supportingContent = {
-                            Text(stringResource(Res.string.writing_screen_place_when, doc.placeLabel.text(), dev.nitrate.mobile.platform.formatDateTime(doc.modifiedMs)))
+                            Column {
+                                Text(stringResource(Res.string.writing_screen_place_when, doc.placeLabel.text(), dev.nitrate.mobile.platform.formatDateTime(doc.modifiedMs)))
+                                if (pair != null) Text(dev.nitrate.android.writing.FadeInCopies.note(doc.id in waiting, changedHere, dev.nitrate.mobile.platform.formatDateTime(pair.broughtMs)).text(), color = if (doc.id in waiting) accentColor() else Color.Unspecified)
+                            }
                         },
                         trailingContent = {
                             if (confirm) {
@@ -706,6 +774,8 @@ fun WritingScreen(
                     FadeInSection(
                         signedIn = remember { fadeInState() }.signedIn, opensFirst = settings.opensInFadeIn, onOpen = ::toFadeIn,
                         onOpensFirst = { on -> scope.launch { actions.container.plugins.host.store.update(WritingPlugin.id, WritingSettings()) { it.copy(opensInFadeIn = on) } } },
+                        follows = settings.followsFadeIn,
+                        onFollows = { on -> scope.launch { actions.container.plugins.host.store.update(WritingPlugin.id, WritingSettings()) { it.copy(followsFadeIn = on) } } },
                         onTvSignIn = { tvSignIn = true }.takeIf { tvSignInOffered },
                     )
                 }

@@ -3025,6 +3025,38 @@ class TvScreenshotTest {
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { check(c.writing.docs.value.isEmpty()) { "no empty script was made" } } }
     }
 
+    /** Copies of Fade In's scripts: the choice when both changed the same passage, then how each stands on the Scripts page. */
+    @Test fun writingFadeInCopies() = shoot("tv-writing-fadein-copies", settleMs = 1_500, setup = { c ->
+        c.writing.account = c.server.currentAccountKey
+        c.writing.docs.value.forEach { c.writing.delete(it.id, backup = false) }
+        c.writing.deleted.value.forEach { c.writing.deleteForGood(it.id) }
+        val was = "INT. DINER - NIGHT\n\nSam waits.\n\nEXT. PIER - DAWN\n\nThe boat is gone.\n"
+        fun pair(n: Int) = dev.nitrate.android.writing.FadeInPair("f=$n", "x", 1_766_900_000_000, "$n")
+        suspend fun copy(n: Int, title: String) = c.writing.create("Title: $title\n\n$was").also { c.writing.receive(it, was, pair(n), "Before", backup = false) }
+        copy(1, "Harbour Lights")
+        val changed = copy(2, "Night Shift")
+        c.writing.save(changed, c.writing.read(changed).replace("Sam waits.", "Sam sleeps."))
+        val both = copy(3, "Low Water")
+        c.writing.save(both, c.writing.read(both).replace("Sam waits.", "Sam sleeps."))
+        c.writing.receive(both, was.replace("Sam waits.", "Sam runs."), pair(3), "Before", backup = false)
+    }, act = {
+        settle(1_500)
+        compose.onNodeWithText("Changes from Fade In").assertExists()
+        compose.onNodeWithText("Cancel").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(1_000)
+        compose.onNodeWithText("Changes from Fade In").assertDoesNotExist()
+        compose.onNodeWithText("Scripts").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    }) { c -> dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c)) }
+
+    /** Bringing a script in from Fade In's page, with none open there: it says so beside the button. */
+    @Test fun writingFadeInBring() = shoot("tv-writing-fadein-bring", settleMs = 1_500, act = {
+        compose.onNodeWithText("Fade In").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(1_000)
+        compose.onNodeWithText("Bring into Nitrate").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(1_000)
+        check(shows("Open a script in Fade In first.")) { "it says what to do" }
+    }) { c -> dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c)) }
+
     /** Signing in to Fade In: with the sign-in kept here, and the code for the phone. */
     @Test fun writingAccessSignIn() = shoot("tv-writing-access-sign-in") {
         dev.nitrate.tv.plugins.writing.AccessSignInDialog(dev.nitrate.tv.plugins.writing.AccessSignIn.Ways("joe@example.com", refused = true), {}, {}, {}, {})
@@ -3035,7 +3067,7 @@ class TvScreenshotTest {
     }
 
     @Test fun writingAccessFile() = shoot("tv-writing-access-file") {
-        dev.nitrate.tv.plugins.writing.FromAccessTv("Night Shift", {}, {}, {})
+        dev.nitrate.tv.plugins.writing.FromAccessTv("Night Shift", {}, {}) {}
     }
 
     /** The next episode counting down over the small picture while writing: Play now and Hide fit on it. */

@@ -48,6 +48,8 @@ object WritingUi : PlayerPanel, ScreenPlugin {
             fadeInSignIn = context.container.fadeInSignIn,
             opensInFadeIn = { context.store.current(pluginId, WritingSettings()).opensInFadeIn },
             onOpensInFadeIn = { on -> scope.launch { context.store.update(pluginId, WritingSettings()) { it.copy(opensInFadeIn = on) } } },
+            copies = context.container.fadeInCopies,
+            onFollowsFadeIn = { on -> scope.launch { context.store.update(pluginId, WritingSettings()) { it.copy(followsFadeIn = on) } } },
         )
     }
 

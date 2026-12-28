@@ -20,7 +20,14 @@ import dev.nitrate.android.files.File
 import okio.ByteString.Companion.encodeUtf8
 
 @Serializable
-private data class BackupEntry(val text: String, val modifiedMs: Long, val story: Map<String, dev.nitrate.core.writing.story.StoryRecord>? = null)
+private data class BackupEntry(val text: String, val modifiedMs: Long, val story: Map<String, dev.nitrate.core.writing.story.StoryRecord>? = null, val fadeIn: FadeInPair? = null)
+
+/**
+ * The script in Fade In Access this one is a copy of: its [key] there (core `FadeInAccess.key`) and name,
+ * when the two were last brought together, and what its file looked like then ([stamp]).
+ */
+@Serializable
+data class FadeInPair(val key: String, val name: String, val broughtMs: Long, val stamp: String? = null)
 
 /**
  * A script here that is also a shared script: which one, on which account ("serverUrl|userId"),
@@ -53,6 +60,21 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
     val docs: StateFlow<List<WritingDoc>> = _docs
 
     private fun file(id: String) = File(dir, "$id.fountain")
+
+    // ---- Copies of scripts in Fade In Access ----
+
+    private val fadeInDir = File(dir, "fadein").apply { mkdirs() }
+    private fun pairFile(id: String) = File(fadeInDir, "$id.json")
+    private fun waitingFile(id: String) = File(fadeInDir, "$id.txt")
+    private fun pair(id: String): FadeInPair? = runCatching { json.decodeFromString<FadeInPair>(pairFile(id).readText()) }.getOrNull()
+
+    private val _pairs = MutableStateFlow<Map<String, FadeInPair>>(emptyMap())
+    /** The signed-in account's scripts that are copies of one in Fade In Access. */
+    val pairs: StateFlow<Map<String, FadeInPair>> = _pairs
+
+    private val _waiting = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** What Fade In has of a script that isn't in it yet: its editor has it open, or both changed and the writer chooses. */
+    val waiting: StateFlow<Map<String, String>> = _waiting
 
     /** Each script's story data (scene details, lists, links, comments), kept with it. */
     private val storyDir = File(dir, "story").apply { mkdirs() }
@@ -274,7 +296,9 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
         _docs.value = scan()
     }
 
-    private fun scan(): List<WritingDoc> {
+    private fun scan(): List<WritingDoc> = scanDocs().also { scanFadeIn(it) }
+
+    private fun scanDocs(): List<WritingDoc> {
         val links = links()
         val current = account
         val owned = synchronized(lock) { owners.toMap() }
@@ -320,6 +344,74 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
         _docs.value = scan()
     }
 
+    private fun scanFadeIn(docs: List<WritingDoc>) {
+        val ids = docs.map { it.id }
+        _pairs.value = ids.mapNotNull { id -> pair(id)?.let { id to it } }.toMap()
+        _waiting.value = ids.mapNotNull { id -> waitingFile(id).takeIf { it.exists() }?.let { id to it.readText() } }.toMap()
+    }
+
+    /** The script an editor has open: what arrives for it from Fade In is that editor's to bring in. */
+    @kotlin.concurrent.Volatile private var editing: String? = null
+
+    /** [read] for an editor, which has the script from then on until [closeEditing]. */
+    suspend fun openEditing(id: String): String = locked {
+        editing = id
+        file(id).takeIf { it.exists() }?.readText().orEmpty()
+    }
+
+    fun closeEditing(id: String?) { if (editing == id) editing = null }
+
+    enum class Received { SAME, UPDATED, WAITING, REVIEW }
+
+    /**
+     * Brings Fade In's version of a script, [file], into its copy here. Straight in when only Fade In's changed
+     * (the script as it was kept as the draft called [draftName]); else it waits in [waiting].
+     */
+    suspend fun receive(id: String, file: String, pair: FadeInPair, draftName: String, backup: Boolean): Received {
+        val done = locked {
+            val text = file(id).takeIf { it.exists() }?.readText() ?: return@locked Received.SAME
+            val merge = dev.nitrate.core.writing.FileUpdate.compare(text, file, dev.nitrate.core.writing.Exchanges.bases(storyOf(id)))
+            val outcome = when {
+                merge.changes.isEmpty() -> Received.SAME
+                editing == id -> Received.WAITING
+                merge.unrelated || merge.changes.any { it.conflict } -> Received.REVIEW
+                else -> Received.UPDATED
+            }
+            if (outcome == Received.WAITING || outcome == Received.REVIEW) {
+                waitingFile(id).writeSafely(file)
+                // Not together yet: only what its file looks like is new.
+                pairFile(id).writeSafely(json.encodeToString(pair.copy(broughtMs = pair(id)?.broughtMs ?: 0)))
+            } else {
+                if (outcome == Received.UPDATED) {
+                    changeStoryOf(id) { listOf(dev.nitrate.core.writing.story.Drafts.save(FADE_IN_DRAFT, draftName, text)) }
+                    saveText(id, merge.apply { dev.nitrate.core.writing.FileUpdate.Side.FILE }.apply(text), backup, live = false)
+                }
+                changeStoryOf(id) { dev.nitrate.core.writing.Exchanges.add(it, file, kotlin.uuid.Uuid.random().toString()) }
+                waitingFile(id).delete()
+                pairFile(id).writeSafely(json.encodeToString(pair))
+                if (backup) updatePending { it.copy(upload = it.upload + id) }
+            }
+            _docs.value = scan()
+            outcome
+        }
+        if (backup && done != Received.WAITING && done != Received.REVIEW) flushPending()
+        return done
+    }
+
+    /** What was [waiting] is in the script now: its editor brought it in, as the writer chose. */
+    suspend fun received(id: String, file: String) = locked {
+        // A newer version that came meanwhile still waits.
+        if (_waiting.value[id] == file) waitingFile(id).delete()
+        pair(id)?.let { pairFile(id).writeSafely(json.encodeToString(it.copy(broughtMs = dev.nitrate.android.nowMs()))) }
+        _docs.value = scan()
+    }
+
+    /** Whether a copy has changes made here that Fade In doesn't have. */
+    suspend fun changedHere(id: String): Boolean = withContext(Dispatchers.IO) {
+        val last = dev.nitrate.core.writing.Exchanges.texts(storyOf(id)).firstOrNull() ?: return@withContext false
+        !dev.nitrate.core.writing.FileUpdate.same(read(id), last)
+    }
+
     private val _downloads = kotlinx.coroutines.flow.MutableSharedFlow<Pair<String, String>>(extraBufferCapacity = 16)
 
     /** Scripts (id, text) downloaded from the transfer page for another app, for the open editor to keep as exported. */
@@ -329,21 +421,28 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
 
     /** Keeps [text] as the version of a script that isn't open another app was given. */
     suspend fun noteExported(id: String, text: String) = locked {
+        changeStoryOf(id) { dev.nitrate.core.writing.Exchanges.add(it, text, kotlin.uuid.Uuid.random().toString()) }
+    }
+
+    /** A script's story as it stands here, with what its session still has to send. */
+    private suspend fun storyOf(id: String): dev.nitrate.core.writing.story.Story {
+        val link = link(id) ?: return dev.nitrate.core.writing.story.Story(readStory(id))
+        val (userId, userName) = author()
+        return link.state.pendingRecords.flatMap { it.changes }.fold(dev.nitrate.core.writing.story.Story(link.state.records)) { s, c -> s.apply(c, userId, userName, dev.nitrate.android.nowMs()) }
+    }
+
+    /** Changes the story of a script that isn't open; a synced one's change waits for its session. */
+    private suspend fun changeStoryOf(id: String, make: (dev.nitrate.core.writing.story.Story) -> List<dev.nitrate.core.writing.story.RecordChange>) {
         val link = link(id)
-        if (!file(id).exists()) return@locked
+        if (!file(id).exists()) return
         val now = dev.nitrate.android.nowMs()
         val (userId, userName) = author()
-        fun story(records: Map<String, dev.nitrate.core.writing.story.StoryRecord>) = dev.nitrate.core.writing.story.Story(records)
+        val seen = storyOf(id)
+        val changes = make(seen).ifEmpty { return }
         if (link != null) {
-            val seen = link.state.pendingRecords.flatMap { it.changes }.fold(story(link.state.records)) { s, c -> s.apply(c, userId, userName, now) }
-            val changes = dev.nitrate.core.writing.Exchanges.add(seen, text, kotlin.uuid.Uuid.random().toString()).ifEmpty { return@locked }
             val waiting = dev.nitrate.core.writing.PendingRecords(kotlin.uuid.Uuid.random().toString(), changes)
             linkFile(id).writeSafely(json.encodeToString(link.copy(state = link.state.copy(pendingRecords = link.state.pendingRecords + waiting))))
-        } else {
-            val seen = story(readStory(id))
-            val changes = dev.nitrate.core.writing.Exchanges.add(seen, text, kotlin.uuid.Uuid.random().toString()).ifEmpty { return@locked }
-            saveStory(id, changes.fold(seen) { s, c -> s.apply(c, userId, userName, now) }.records)
-        }
+        } else saveStory(id, changes.fold(seen) { s, c -> s.apply(c, userId, userName, now) }.records)
     }
 
     /** Runs a change to the scripts' files to its end, one at a time, even when the screen that asked for it has gone. */
@@ -379,15 +478,19 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
      * link, so the session sends it once the server is back.
      */
     suspend fun save(id: String, text: String, backup: Boolean = false, live: Boolean = false) = locked {
+        saveText(id, text, backup, live)
+        _docs.value = scan()
+    }
+
+    private suspend fun saveText(id: String, text: String, backup: Boolean, live: Boolean) {
         // Deleted meanwhile: never brought back by a save still on its way.
-        val before = file(id).takeIf { it.exists() }?.readText() ?: return@locked
+        val before = file(id).takeIf { it.exists() }?.readText() ?: return
         if (before != text) {
             file(id).writeSafely(text)
             if (!live) link(id)?.let { l -> linkFile(id).writeSafely(json.encodeToString(l.copy(state = l.state.copy(text = text)))) }
             if (backup) updatePending { it.copy(upload = it.upload + id) }
             record(id, before, text, emptyList())
         }
-        _docs.value = scan()
     }
 
     /** [save] from somewhere that can't wait (an editor closing, the app going to the background), then what's queued is sent. */
@@ -407,6 +510,7 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
         val deletedMs: Long,
         val story: Map<String, dev.nitrate.core.writing.story.StoryRecord> = emptyMap(),
         val link: SharedLink? = null,
+        val fadeIn: FadeInPair? = null,
     )
 
     private val deletedDir = File(dir, "deleted").apply { mkdirs() }
@@ -445,10 +549,10 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
             val f = file(id)
             if (f.exists()) {
                 val link = link(id)
-                keepDeleted(id, DeletedEntry(f.readText(), ownerOf(id), dev.nitrate.android.nowMs(), link?.state?.records ?: readStory(id), link))
+                keepDeleted(id, DeletedEntry(f.readText(), ownerOf(id), dev.nitrate.android.nowMs(), link?.state?.records ?: readStory(id), link, pair(id)))
                 if (deletedFile(id).exists()) { logFile(id).renameTo(deletedLog(id)); startFile(id).renameTo(deletedStart(id)) }
             }
-            f.delete(); linkFile(id).delete(); storyFile(id).delete(); logFile(id).delete(); startFile(id).delete()
+            f.delete(); linkFile(id).delete(); storyFile(id).delete(); logFile(id).delete(); startFile(id).delete(); pairFile(id).delete(); waitingFile(id).delete()
             synchronized(lock) { if (owners.remove(id) != null) saveOwners() }
             updateAgreed(mapOf(id to null))
             if (backup) updatePending { it.copy(upload = it.upload - id, delete = it.delete + id) }
@@ -467,6 +571,7 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
             val newId = again?.key?.takeIf { file(it).readText() == e.text } ?: add(e.text).also { added ->
                 if (e.link != null && again == null) linkFile(added).writeSafely(json.encodeToString(e.link.copy(state = e.link.state.copy(text = e.text))))
                 else if (e.story.isNotEmpty()) storyFile(added).writeSafely(json.encodeToString(e.story))
+                e.fadeIn?.takeIf { p -> _pairs.value.values.none { it.key == p.key } }?.let { pairFile(added).writeSafely(json.encodeToString(it)) }
                 deletedLog(id).renameTo(logFile(added)); deletedStart(id).renameTo(startFile(added))
                 if (backup) updatePending { it.copy(upload = it.upload + added) }
             }
@@ -521,7 +626,7 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
                         }
                         // A shared script's story is backed up as it stands here, like its text.
                         val story = link(id)?.state?.records ?: readStory(id)
-                        id to BackupEntry(text, f.lastModified(), story.takeIf { it.isNotEmpty() })
+                        id to BackupEntry(text, f.lastModified(), story.takeIf { it.isNotEmpty() }, pair(id))
                     }
                 }.toMap()
             }
@@ -561,7 +666,10 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
                 val here = local.takeIf { it.exists() }?.readText()
                 // A synced script here is brought up to date by its session, never by a backup.
                 if (here != null && link(id) != null) continue
+                // Together with Fade In later on another device: so is this copy, once it has the same text.
+                fun pairToo() { entry.fadeIn?.takeIf { p -> p.broughtMs > (pair(id)?.broughtMs ?: -1) }?.let { pairFile(id).writeSafely(json.encodeToString(it)) } }
                 if (here == entry.text) {
+                    pairToo()
                     nowAgreed[id] = entry.text
                     continue
                 }
@@ -574,6 +682,7 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
                     account?.let { a -> synchronized(lock) { owners[id] = a; saveOwners() } }
                     local.writeSafely(entry.text)
                     local.setLastModified(entry.modifiedMs)
+                    pairToo()
                     // Its history here goes on from the version brought in.
                     if (here != null) record(id, here, entry.text, emptyList())
                     entry.story?.let { if (link(id) == null) saveStory(id, it) }
@@ -590,6 +699,8 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
 
     companion object {
         const val PREFS_ID = "nitrate-writing"
+        /** The draft a script as it was before Fade In's changes is kept as: the last time's only. */
+        const val FADE_IN_DRAFT = "before-fade-in"
         /** Changes kept in a device's history of one script before the oldest are folded in. */
         const val MAX_LOCAL_EDITS = 20_000
         /** Days of writing kept for goals and streaks. */

@@ -46,7 +46,7 @@ internal fun PlaceSwitch(fadeIn: Boolean, onFadeIn: () -> Unit, onNitrate: () ->
 
 /** Fade In on the Scripts page: whether it's signed in here, whether Writing opens in it, and signing the TV in. */
 @Composable
-internal fun FadeInSection(signedIn: Boolean, opensFirst: Boolean, onOpen: () -> Unit, onOpensFirst: (Boolean) -> Unit, onTvSignIn: (() -> Unit)?) {
+internal fun FadeInSection(signedIn: Boolean, opensFirst: Boolean, onOpen: () -> Unit, onOpensFirst: (Boolean) -> Unit, follows: Boolean, onFollows: (Boolean) -> Unit, onTvSignIn: (() -> Unit)?) {
     Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(stringResource(Res.string.writing_access_title), style = MaterialTheme.typography.labelLarge, color = accentColor(), modifier = Modifier.padding(horizontal = 16.dp))
         if (showsFadeInAccess) {
@@ -60,22 +60,28 @@ internal fun FadeInSection(signedIn: Boolean, opensFirst: Boolean, onOpen: () ->
                 supportingContent = { Text(stringResource(Res.string.writing_access_first_note)) },
                 trailingContent = { Switch(opensFirst, onCheckedChange = null) },
             )
+            ListItem(
+                modifier = Modifier.toggleable(follows, role = Role.Switch, onValueChange = onFollows),
+                headlineContent = { Text(stringResource(Res.string.writing_fadein_follow)) },
+                supportingContent = { Text(stringResource(Res.string.writing_fadein_follow_note)) },
+                trailingContent = { Switch(follows, onCheckedChange = null) },
+            )
         } else TextButton(onClick = onOpen, modifier = Modifier.padding(start = 4.dp)) { Text(stringResource(Res.string.writing_access_open_browser)) }
         if (onTvSignIn != null) TextButton(onClick = onTvSignIn, modifier = Modifier.padding(start = 4.dp)) { Text(stringResource(Res.string.writing_access_tv_title)) }
     }
 }
 
-/** A script downloaded in Fade In Access: into the script open here (each change shown first), a new one, or a file. */
+/** A script from Fade In Access: into the script called [openTitle] (each change shown first), a new one, or a file. */
 @Composable
-fun FromAccessDialog(openTitle: String, onUpdate: () -> Unit, onNew: () -> Unit, onSave: () -> Unit, onDismiss: () -> Unit) {
+fun FromAccessDialog(openTitle: String, onUpdate: () -> Unit, onNew: () -> Unit, onSave: (() -> Unit)?, title: String = stringResource(Res.string.writing_access_file_title), onDismiss: () -> Unit) {
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.writing_access_file_title)) },
+        title = { Text(title) },
         text = {
             Column {
                 TextButton(onClick = onUpdate) { Text(stringResource(Res.string.writing_access_file_update, openTitle)) }
                 TextButton(onClick = onNew) { Text(stringResource(Res.string.writing_access_file_new)) }
-                TextButton(onClick = onSave) { Text(stringResource(Res.string.writing_access_file_save)) }
+                if (onSave != null) TextButton(onClick = onSave) { Text(stringResource(Res.string.writing_access_file_save)) }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.writing_access_file_cancel)) } },

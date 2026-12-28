@@ -437,6 +437,49 @@ class ScreenshotTest {
         settle(1_000)
     }) { actions -> WritingScreen(actions, onBack = {}) }
 
+    /** Copies of Fade In's scripts on the Scripts page, and the choice when both changed the same passage. */
+    @Test fun writingFadeInCopies() = shoot("phone-writing-fadein-copies", setup = { c ->
+        c.writing.account = c.server.currentAccountKey
+        c.writing.docs.value.forEach { c.writing.delete(it.id, backup = false) }
+        c.writing.deleted.value.forEach { c.writing.deleteForGood(it.id) }
+        val was = "INT. DINER - NIGHT\n\nSam waits.\n\nEXT. PIER - DAWN\n\nThe boat is gone.\n"
+        fun pair(n: Int) = dev.nitrate.android.writing.FadeInPair("f=$n", "x", 1_766_900_000_000, "$n")
+        suspend fun copy(n: Int, title: String) = c.writing.create("Title: $title\n\n$was").also { c.writing.receive(it, was, pair(n), "Before", backup = false) }
+        copy(1, "Harbour Lights")
+        val changed = copy(2, "Night Shift")
+        c.writing.save(changed, c.writing.read(changed).replace("Sam waits.", "Sam sleeps."))
+        val both = copy(3, "Low Water")
+        c.writing.save(both, c.writing.read(both).replace("Sam waits.", "Sam sleeps."))
+        c.writing.receive(both, was.replace("Sam waits.", "Sam runs."), pair(3), "Before", backup = false)
+    }, act = {
+        compose.onNodeWithText("Changes from Fade In").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        settle(800)
+        compose.onNodeWithText("Changes from Fade In").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Scripts").performClick()
+        settle(1_500)
+        compose.onAllNodesWithText("Changed in Nitrate since", substring = true).assertCountEquals(1)
+    }) { actions -> WritingScreen(actions, onBack = {}) }
+
+    /** Fade In's version arriving for the script on screen goes in by itself when only it changed; asking with nothing open says so. */
+    @Test fun writingFadeInArrives() = shoot("phone-writing-fadein-bring", setup = { c ->
+        c.writing.account = c.server.currentAccountKey
+        c.writing.docs.value.forEach { c.writing.delete(it.id, backup = false) }
+        val was = "INT. DINER - NIGHT\n\nSam waits.\n"
+        val id = c.writing.create("Title: Low Water\n\n$was")
+        val pair = dev.nitrate.android.writing.FadeInPair("f=1", "Low Water", 1, "1")
+        c.writing.receive(id, was, pair, "Before", backup = false)
+        c.writing.openEditing(id)
+        check(c.writing.receive(id, was.replace("waits", "sleeps"), pair, "Before", backup = false) == dev.nitrate.android.writing.WritingStore.Received.WAITING)
+    }, act = {
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction() and hasText("Sam sleeps.", substring = true)).assertExists()
+        compose.onNodeWithText("Fade In").performClick()
+        settle(800)
+        compose.onNodeWithContentDescription("Bring into Nitrate").performClick()
+        settle(800)
+        compose.onNodeWithText("Open a script in Fade In first.").assertExists()
+    }) { actions -> WritingScreen(actions, onBack = {}) }
+
     @Test fun writingScript() = shoot("phone-writing-script") { actions -> WritingScreen(actions, onBack = {}) }
 
     /** Signing the TV in to Fade In from the phone, with a code no TV is showing. */

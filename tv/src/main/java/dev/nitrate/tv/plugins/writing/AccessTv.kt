@@ -366,11 +366,11 @@ private class PageHost(context: Context, private val web: WebView, private val d
 
 /** A script downloaded in Fade In Access: into the script open here (each change shown first), or a new one. */
 @Composable
-internal fun FromAccessTv(openTitle: String, onUpdate: () -> Unit, onNew: () -> Unit, onDismiss: () -> Unit) {
+internal fun FromAccessTv(openTitle: String, onUpdate: () -> Unit, onNew: () -> Unit, title: String = stringResource(R.string.writing_access_file_title), onDismiss: () -> Unit) {
     TvDialog(onDismiss) {
         val first = remember { FocusRequester() }
         TakeFocus(first)
-        Text(stringResource(R.string.writing_access_file_title), style = MaterialTheme.typography.titleLarge)
+        Text(title, style = MaterialTheme.typography.titleLarge)
         OutlinedButton(onClick = onUpdate, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.writing_access_file_update, openTitle)) }
         OutlinedButton(onClick = onNew) { Text(stringResource(R.string.writing_access_file_new)) }
         OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.writing_access_file_cancel)) }

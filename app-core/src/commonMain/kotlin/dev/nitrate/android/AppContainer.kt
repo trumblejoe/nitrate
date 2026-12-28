@@ -201,6 +201,11 @@ class AppContainer(
         }
     }
 
+    /** Nitrate's copies of scripts in Fade In Access; null where Access opens in the browser. */
+    val fadeInCopies: dev.nitrate.android.writing.FadeInCopies? by lazy {
+        platform.fadeInPages()?.let { pages -> dev.nitrate.android.writing.FadeInCopies(writing, pages, networkScope) { server.currentAccountKey } }
+    }
+
     /** Shared screenplays (Companion plugin): links scripts here to shared ones, per account. */
     /** The writing goal, spelling words and days of writing, synced to the writer's other devices. */
     val writingSync by lazy { dev.nitrate.android.writing.WritingSync(displaySettings, writing, platform.identity.deviceId) }

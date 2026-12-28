@@ -97,6 +97,9 @@ interface AppPlatform {
     /** Text-to-speech for screenplay table reads; null where the device has none. */
     fun speech(): dev.nitrate.android.writing.Speech? = null
 
+    /** Fade In Access's page in the app, for bringing its scripts into Nitrate; null where it opens in the browser. */
+    fun fadeInPages(): dev.nitrate.android.writing.FadeInPages? = null
+
     /** Draws PDF pages for the comic reader; null where the device can't. */
     fun pdfPages(): dev.nitrate.android.comics.PdfPages? = null
 

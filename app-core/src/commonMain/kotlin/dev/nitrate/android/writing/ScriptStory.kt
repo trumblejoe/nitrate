@@ -12,6 +12,8 @@ import kotlinx.coroutines.launch
 interface ScriptStory {
     val story: StateFlow<Story>
     fun change(changes: List<RecordChange>)
+    /** Returns once [story] holds what's kept. */
+    suspend fun ready() = Unit
 }
 
 /** A shared script's story: the live session's. */
@@ -31,9 +33,8 @@ class LocalStory(
     private val state = MutableStateFlow(Story())
     override val story: StateFlow<Story> = state
 
-    init {
-        scope.launch { state.value = Story(store.readStory(localId)) }
-    }
+    private val reading = scope.launch { state.value = Story(store.readStory(localId)) }
+    override suspend fun ready() = reading.join()
 
     override fun change(changes: List<RecordChange>) {
         var s = state.value

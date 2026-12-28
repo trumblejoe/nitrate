@@ -136,7 +136,7 @@ internal fun PlaceSwitchTv(fadeIn: Boolean, chosen: FocusRequester, onFadeIn: ()
 
 /** Fade In on the Scripts page: whether it's signed in on this TV, the sign-in kept here, and whether Writing opens in it. */
 @Composable
-internal fun FadeInItems(account: String, helper: FadeInSignIn?, opensFirst: suspend () -> Boolean, onOpensFirst: (Boolean) -> Unit, onOpen: () -> Unit) {
+internal fun FadeInItems(account: String, helper: FadeInSignIn?, opensFirst: suspend () -> Boolean, onOpensFirst: (Boolean) -> Unit, follows: Boolean, onFollows: (Boolean) -> Unit, onOpen: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val signedIn = remember(account) { AccessPage.signedIn(context, account) }
@@ -164,5 +164,11 @@ internal fun FadeInItems(account: String, helper: FadeInSignIn?, opensFirst: sus
         headlineContent = { Text(stringResource(R.string.writing_access_first)) },
         supportingContent = { Text(stringResource(R.string.writing_access_first_note)) },
         trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = first, onCheckedChange = null) },
+    )
+    ListItem(
+        selected = false, onClick = { onFollows(!follows) },
+        headlineContent = { Text(stringResource(R.string.writing_fadein_follow)) },
+        supportingContent = { Text(stringResource(R.string.writing_fadein_follow_note)) },
+        trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = follows, onCheckedChange = null) },
     )
 }

@@ -155,7 +155,16 @@ fun WritingEditor(
     /** Whether Writing opens in Fade In Access while signed in there and online; and changing that. */
     opensInFadeIn: suspend () -> Boolean = { false },
     onOpensInFadeIn: (Boolean) -> Unit = {},
+    /** Nitrate's copies of Fade In's scripts; and changing whether they follow Fade In by themselves. */
+    copies: dev.nitrate.android.writing.FadeInCopies? = null,
+    onFollowsFadeIn: (Boolean) -> Unit = {},
 ) {
+    val bringing by (copies?.working ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) }).collectAsState()
+    val pairs by store.pairs.collectAsState()
+    val waiting by store.waiting.collectAsState()
+    // How bringing a script in went, over Fade In's page; and a question about which script it is.
+    var accessNote by remember { mutableStateOf<dev.nitrate.core.words.Words?>(null) }
+    var which by remember { mutableStateOf<dev.nitrate.android.writing.FadeInCopies.Outcome.Which?>(null) }
     val docs by store.docs.collectAsState()
     val deletedDocs by store.deleted.collectAsState()
     var docId by remember { mutableStateOf<String?>(null) }
@@ -187,7 +196,7 @@ fun WritingEditor(
         }
         // Nothing is made here for someone who writes in Fade In.
         store.docs.value.firstOrNull()?.id?.let { id ->
-            val text = store.read(id)
+            val text = store.openEditing(id)
             docId = id
             savedText = text
             // Beside a video, on where the script ends: writing carries on at once.
@@ -217,18 +226,22 @@ fun WritingEditor(
         scope.launch { repeat(10) { androidx.compose.runtime.withFrameNanos { }; if (runCatching { editorFocus.requestFocus() }.getOrDefault(false)) return@launch } }
     }
 
-    fun open(id: String) {
-        scope.launch {
-            // What was just typed in the script being left is saved first.
-            docId?.takeIf { loaded && value.text != savedText }?.let { if (!saveNow(it)) return@launch }
-            val text = store.read(id)
-            docId = id
-            savedText = text
-            value = TextFieldValue(text)
-            mode = Mode.EDIT
-            focusScript()
-        }
+    // Fade In's version being chosen from, rather than a file; and one put off until the script is next opened.
+    var fromFadeIn by remember(docId) { mutableStateOf(false) }
+    var putOff by remember(docId) { mutableStateOf<String?>(null) }
+
+    suspend fun openNow(id: String) {
+        // What was just typed in the script being left is saved first.
+        docId?.takeIf { loaded && value.text != savedText }?.let { if (!saveNow(it)) return }
+        val text = store.openEditing(id)
+        docId = id
+        savedText = text
+        value = TextFieldValue(text)
+        putOff = null
+        mode = Mode.EDIT
+        focusScript()
     }
+    fun open(id: String) { scope.launch { openNow(id) } }
 
     // The script itself is wanted and there is none yet: a new one.
     LaunchedEffect(loaded, mode, docId) { if (loaded && docId == null && mode != Mode.ACCESS && mode != Mode.DOCUMENTS) open(store.create()) }
@@ -392,8 +405,14 @@ fun WritingEditor(
     val leaving by rememberUpdatedState {
         docId?.let { id -> if (loaded && (value.text != savedText || store.pendingCount > 0)) store.saveLater(id, value.text, backup, live = live.value) }
     }
-    DisposableEffect(Unit) { onDispose { leaving() } }
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { leaving() }
+    // Fade In left, for Nitrate or altogether: the copies here catch up with it.
+    val access = mode == Mode.ACCESS
+    val follow by rememberUpdatedState { if (settings.followsFadeIn) copies?.left(backup) }
+    val inFadeIn by rememberUpdatedState(access)
+    val openId by rememberUpdatedState(docId)
+    LaunchedEffect(loaded, access) { if (loaded && !access) { follow(); accessNote = null } }
+    DisposableEffect(Unit) { onDispose { leaving(); store.closeEditing(openId); if (inFadeIn) follow() } }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { leaving(); if (inFadeIn) follow() }
 
     // Two devices changed the same script: say that both versions are here.
     val copiesKept by store.copiesKept.collectAsState()
@@ -433,6 +452,33 @@ fun WritingEditor(
     // Update from file: the file picked, or another script here, is compared with this one.
     var update by remember(docId) { mutableStateOf<ScriptUpdateTv?>(null) }
     val latestStory by rememberUpdatedState(storyCtx)
+    // Fade In has something new of this script: in at once when only it changed, else the writer chooses.
+    val arrived = docId?.let { waiting[it] }
+    LaunchedEffect(arrived, mode == Mode.EDIT, docId, putOff) {
+        val id = docId ?: return@LaunchedEffect
+        if (arrived == null || arrived == putOff) return@LaunchedEffect
+        scriptStory?.ready()
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        val choose = dev.nitrate.android.writing.bringFromFadeIn(arrived) { latestStory }
+        if (choose == null) {
+            if (saveNow(id)) store.received(id, arrived)
+            status = dev.nitrate.core.words.words("writing_fadein_updated").string()
+        } else if (mode == Mode.EDIT) { fromFadeIn = true; update = ScriptUpdateTv(arrived, choose); mode = Mode.UPDATE }
+    }
+    /** How bringing a script in went: on to the copy, or what's in the way. */
+    suspend fun brought(outcome: dev.nitrate.android.writing.FadeInCopies.Outcome) {
+        val said = copies?.said(outcome)
+        when (outcome) {
+            is dev.nitrate.android.writing.FadeInCopies.Outcome.Which -> which = outcome
+            is dev.nitrate.android.writing.FadeInCopies.Outcome.Failed -> accessNote = said
+            is dev.nitrate.android.writing.FadeInCopies.Outcome.Ready -> { openNow(outcome.id); said?.let { status = it.string() } }
+            is dev.nitrate.android.writing.FadeInCopies.Outcome.Waiting -> openNow(outcome.id)
+        }
+    }
+    which?.let { w ->
+        fun finish(new: Boolean) { which = null; scope.launch { copies?.finish(w, new, backup)?.let { brought(it) } } }
+        FromAccessTv(w.title.text(), onUpdate = { finish(false) }, onNew = { finish(true) }, title = stringResource(R.string.writing_fadein_which)) { which = null }
+    }
     fun compare(read: suspend () -> String?) {
         scope.launch {
             val file = runCatching { read() }.getOrNull()
@@ -561,13 +607,24 @@ fun WritingEditor(
     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // The switch between Fade In and Nitrate, and the scripts, in the same place on both.
         val places: @Composable () -> Unit = {
-            PlaceSwitchTv(mode == Mode.ACCESS, placeFocus, onFadeIn = ::toFadeIn, onNitrate = ::toScript)
+            PlaceSwitchTv(mode == Mode.ACCESS, placeFocus, onFadeIn = ::toFadeIn, onNitrate = {
+                // From a script in Fade In to its own copy, where it has one.
+                val copy = copies?.takeIf { access }?.copyOfOpen()?.takeIf { it != docId }
+                if (copy == null) toScript() else open(copy)
+            })
             OutlinedButton(
                 onClick = { mode = Mode.DOCUMENTS },
                 modifier = smallPicture?.takeIf { mode == Mode.ACCESS }?.let { p -> Modifier.focusProperties { right = p.picture } } ?: Modifier,
             ) { Text(stringResource(R.string.writing_editor_documents)) }
         }
-        if (mode == Mode.ACCESS) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) { places() }
+        if (mode == Mode.ACCESS) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+            accessNote?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, maxLines = 2, modifier = Modifier.weight(1f)) }
+            // Never disabled: focus would be left nowhere while it works.
+            if (copies != null) OutlinedButton(onClick = { if (!bringing) { accessNote = null; scope.launch { brought(copies.bringOpen(backup)) } } }) {
+                Text(stringResource(if (bringing) R.string.writing_fadein_bringing else R.string.writing_fadein_bring), maxLines = 1)
+            }
+            places()
+        }
         if (!focusView && mode != Mode.ACCESS) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(Scripts.shownTitle(value.text).text(), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -728,10 +785,11 @@ fun WritingEditor(
                 moveTargets = { runCatching { shared?.syncOptions() }.getOrNull().orEmpty().filter { it.account.key != shared?.accountKey } },
                 title = Scripts.shownTitle(value.text).text(),
                 onExport = { format, print -> exportNow(format, print = print) },
-                fadeIn = { FadeInItems(accountKey, fadeInSignIn, opensInFadeIn, onOpensInFadeIn, onOpen = ::toFadeIn) },
+                fadeIn = { FadeInItems(accountKey, fadeInSignIn, opensInFadeIn, onOpensInFadeIn, settings.followsFadeIn, onFollowsFadeIn, onOpen = ::toFadeIn) },
+                fadeInNote = { doc -> pairs[doc.id]?.let { pair -> FadeInNote(store, doc, pair, doc.id in waiting) } },
                 revising = story.revision() != null,
                 onImport = ::importNow,
-                onUpdate = { update = null; mode = Mode.UPDATE },
+                onUpdate = { update = null; fromFadeIn = false; mode = Mode.UPDATE },
                 transfer = transferState,
                 onTransfer = { on -> if (on) transfer.start(lanAddress(context)) else transfer.stop() },
                 modifier = Modifier.weight(1f),
@@ -752,13 +810,18 @@ fun WritingEditor(
                 },
                 onChooseScript = { id -> compare { store.read(id) } },
                 onUpdate = { u, choose ->
-                    storyCtx.updateFromFile(u.merge, u.file, context.getString(R.string.writing_update_tv_draft_name), choose)
+                    storyCtx.updateFromFile(u.merge, u.file, context.getString(R.string.writing_update_tv_draft_name), choose = choose)
+                    if (fromFadeIn) {
+                        fromFadeIn = false; putOff = u.file
+                        docId?.let { id -> scope.launch { if (saveNow(id)) store.received(id, u.file) } }
+                    }
                     status = context.getString(if (u.merge.changes.isEmpty()) R.string.writing_update_tv_same else R.string.writing_update_tv_done)
                     mode = Mode.EDIT
                     runCatching { editorFocus.requestFocus() }
                 },
-                onCancel = { mode = Mode.DOCUMENTS },
+                onCancel = { if (fromFadeIn) { fromFadeIn = false; putOff = update?.file; toScript() } else mode = Mode.DOCUMENTS },
                 modifier = Modifier.weight(1f),
+                title = stringResource(if (fromFadeIn) R.string.writing_fadein_review else R.string.writing_update_tv_title),
             )
             Mode.ACCESS -> AccessTv(
                 accountKey, playback, fadeInSignIn, onFile = { fromAccess = it },
@@ -812,6 +875,13 @@ fun WritingEditor(
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
+private fun FadeInNote(store: WritingStore, doc: WritingDoc, pair: dev.nitrate.android.writing.FadeInPair, waiting: Boolean) {
+    val changedHere by produceState(false, doc.modifiedMs, pair) { this.value = store.changedHere(doc.id) }
+    val at = remember(pair) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(pair.broughtMs)) }
+    Text(dev.nitrate.android.writing.FadeInCopies.note(waiting, changedHere, at).text(), color = if (waiting) MaterialTheme.colorScheme.primary else Color.Unspecified)
+}
+
+@Composable
 private fun Documents(
     docs: List<WritingDoc>,
     current: String?,
@@ -830,6 +900,8 @@ private fun Documents(
     onExport: (ExportFormat, RevisionPrint) -> Unit,
     /** Fade In's part of the page: signing in, and whether Writing opens there. */
     fadeIn: @Composable () -> Unit = {},
+    /** Where a copy of one of Fade In's scripts stands. */
+    fadeInNote: @Composable (WritingDoc) -> Unit = {},
     /** A revision is being marked: offer its revised pages, and a PDF without the marks. */
     revising: Boolean = false,
     onImport: () -> Unit,
@@ -884,7 +956,7 @@ private fun Documents(
                         onClick = { onOpen(doc.id) },
                         onLongClick = { confirmDelete = doc.id },
                         headlineContent = { Text(doc.shownTitle.text()) },
-                        supportingContent = { Text(stringResource(R.string.writing_editor_place_when, doc.placeLabel.text(), format.format(Date(doc.modifiedMs)))) },
+                        supportingContent = { Column { Text(stringResource(R.string.writing_editor_place_when, doc.placeLabel.text(), format.format(Date(doc.modifiedMs)))); fadeInNote(doc) } },
                         modifier = Modifier.weight(1f),
                     )
                     // The visible way to what holding OK on a document does.

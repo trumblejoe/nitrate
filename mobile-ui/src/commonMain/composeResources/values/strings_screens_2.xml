@@ -261,6 +261,13 @@
     <string name="writing_access_open_browser">Open in the browser</string>
     <string name="writing_access_first">Open Writing in Fade In</string>
     <string name="writing_access_first_note">When you are signed in and online. Otherwise, Writing opens your scripts in Nitrate.</string>
+    <string name="writing_fadein_bring">Bring into Nitrate</string>
+    <string name="writing_fadein_bring_short">Bring in</string>
+    <string name="writing_fadein_bringing">Bringing in…</string>
+    <string name="writing_fadein_which">Is this the same script?</string>
+    <string name="writing_fadein_review">Changes from Fade In</string>
+    <string name="writing_fadein_follow">Keep Nitrate’s copies up to date</string>
+    <string name="writing_fadein_follow_note">When you leave Fade In, for scripts you have brought into Nitrate. If both have changed, you choose what to keep.</string>
     <string name="writing_access_file_title">Downloaded from Fade In Access</string>
     <string name="writing_access_file_update">Update "%1$s"</string>
     <string name="writing_access_file_new">Add as a new script</string>

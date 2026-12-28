@@ -1,5 +1,6 @@
 package dev.nitrate.android.writing
 
+import dev.nitrate.android.words.string
 import dev.nitrate.core.writing.ScriptEdit
 import dev.nitrate.core.writing.TextOperation
 import dev.nitrate.core.writing.UserRef
@@ -54,12 +55,24 @@ suspend fun StoryContext.compareWithFile(file: String): dev.nitrate.core.writing
  * [draftName] first, and the file's version kept to count the next changes from. What others
  * wrote in a shared script while the writer was choosing stays.
  */
-fun StoryContext.updateFromFile(merge: dev.nitrate.core.writing.FileUpdate.Merge, file: String, draftName: String, choose: (dev.nitrate.core.writing.FileUpdate.Change) -> dev.nitrate.core.writing.FileUpdate.Side) {
+fun StoryContext.updateFromFile(merge: dev.nitrate.core.writing.FileUpdate.Merge, file: String, draftName: String, draftId: String = kotlin.uuid.Uuid.random().toString(), choose: (dev.nitrate.core.writing.FileUpdate.Change) -> dev.nitrate.core.writing.FileUpdate.Side) {
     val op = merge.apply(choose)
     val now = if (text == merge.text) op else TextOperation.transform(op, TextOperation.diff(merge.text, text)).first
-    val draft = if (now.isNoop) emptyList() else listOf(dev.nitrate.core.writing.story.Drafts.save(kotlin.uuid.Uuid.random().toString(), draftName, text))
+    val draft = if (now.isNoop) emptyList() else listOf(dev.nitrate.core.writing.story.Drafts.save(draftId, draftName, text))
     changeStory(draft + dev.nitrate.core.writing.Exchanges.add(story, file, kotlin.uuid.Uuid.random().toString()))
     if (!now.isNoop) applyText(now)
+}
+
+/**
+ * Brings Fade In's version of the open script in, as [FadeInCopies] does for one that isn't open: straight away when
+ * only Fade In's changed, else what to choose from comes back. [latest] is the script as it stands each time it's asked.
+ */
+suspend fun bringFromFadeIn(file: String, latest: () -> StoryContext): dev.nitrate.core.writing.FileUpdate.Merge? {
+    val merge = latest().compareWithFile(file)
+    if (merge.unrelated || merge.changes.any { it.conflict }) return merge
+    val name = dev.nitrate.core.words.words("writing_fadein_draft").string()
+    latest().updateFromFile(merge, file, name, WritingStore.FADE_IN_DRAFT) { dev.nitrate.core.writing.FileUpdate.Side.FILE }
+    return null
 }
 
 /** Keeps [text] as the version another app was given, to tell later what changed there and here. */

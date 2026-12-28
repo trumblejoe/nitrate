@@ -63,6 +63,19 @@ class FadeInAccessTest {
         assertNull(FadeInAccess.download("data:;base64,"))
     }
 
+    @Test fun aScriptIsFetchedByWhichOneIsOpen() {
+        assertEquals("f=ab12", FadeInAccess.key(FadeInAccess.URL + "?content=editor&f=ab12#x"))
+        assertEquals("sh=9", FadeInAccess.key(FadeInAccess.URL + "?content=editor&sh=9"))
+        assertNull(FadeInAccess.key(FadeInAccess.URL))
+        assertEquals("f=ab12", FadeInAccess.key(FadeInAccess.address("f=ab12")))
+        // Nothing in a key or stamp can end the script's own string.
+        assertFalse("\");alert" in FadeInAccess.fetchStep("f=\");alert(1)", "\");alert"))
+        assertEquals(FadeInAccess.FetchStep.Wait, FadeInAccess.fetchStepOf(null))
+        assertEquals(FadeInAccess.FetchStep.Wait, FadeInAccess.fetchStepOf("[\"WAIT\"]"))
+        assertEquals(FadeInAccess.FetchStep.Missing, FadeInAccess.fetchStepOf("[\"MISSING\"]"))
+        assertEquals(FadeInAccess.FetchStep.Pressed("Low \"Water\"", "17.1200.3"), FadeInAccess.fetchStepOf("""["PRESSED","Low \"Water\"","17.1200.3"]"""))
+    }
+
     @Test fun googlesSignInIsKnown() {
         assertTrue(FadeInAccess.isGoogleSignIn("https://accounts.google.com/o/oauth2/auth?x=1"))
         assertFalse(FadeInAccess.isGoogleSignIn("https://login.microsoftonline.com/?next=accounts.google.com"))

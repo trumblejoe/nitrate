@@ -1,5 +1,8 @@
 package dev.nitrate.core.writing
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -41,6 +44,63 @@ object FadeInAccess {
         "var p=document.querySelector('.ProseMirror');if(!seen(p))return 0;" +
         "if(window.dispatchEvent(new Event('beforeunload',{cancelable:true})))return 0;" +
         "p.focus();p.dispatchEvent(new KeyboardEvent('keydown',{key:'s',code:'KeyS',ctrlKey:true,bubbles:true,cancelable:true}));return 1})()"
+
+    /** Which script an address opens: "f=…" for one of the user's files, "sh=…" for a shared one; null when none is open. */
+    fun key(url: String): String? = script(url)?.substringAfter('?')?.split('&')?.firstOrNull { it.startsWith("f=") || it.startsWith("sh=") }
+
+    /** The address [key] opens at. */
+    fun address(key: String): String = "$URL?content=editor&$key"
+
+    /** Whether the open script still has something [SAVE] hasn't finished sending: 1 while it does. */
+    const val UNSAVED = "(function(){" + SEEN +
+        "return seen(document.querySelector('.ProseMirror'))&&!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))?1:0})()"
+
+    /** Where fetching a script from the list of files is, as [fetchStep] answers. */
+    sealed interface FetchStep {
+        data object Wait : FetchStep
+        data object SignedOut : FetchStep
+        /** Not among the user's own files: deleted there, or shared by someone else (Access downloads only the user's own). */
+        data object Missing : FetchStep
+        /** As it was when [stamp][Pressed.stamp] was last seen: nothing to download. */
+        data object Same : FetchStep
+        /** Its Download was pressed: the file comes as a download. */
+        data class Pressed(val name: String, val stamp: String) : FetchStep
+    }
+
+    /**
+     * One step of downloading [key] in Access's list of files, by its own menus: opens the folders it's in, then its
+     * menu, then presses Download. It finds the script among what the page already lists (names may repeat), sends
+     * nothing itself, and stops short of downloading when the file is as [known] says.
+     */
+    fun fetchStep(key: String, known: String?): String = "(function(K,S){" +
+        "if(location.origin!=='https://www.fadeinpro.com'||location.pathname.indexOf('/access/')!==0)return ['WAIT'];" +
+        "if(location.pathname.indexOf('/access/signin')===0)return ['SIGNED_OUT'];" +
+        "var rows=[].slice.call(document.querySelectorAll('.tree-node[data-nodeid]'));if(!rows.length)return ['WAIT'];" +
+        "var f=rows[0][Object.keys(rows[0]).filter(function(k){return k.indexOf('__reactFiber$')===0})[0]],tree=null;" +
+        "while(f&&!tree){var p=f.memoizedProps;if(p&&Array.isArray(p.tree))tree=p.tree;f=f.return}if(!tree)return ['WAIT'];" +
+        "var at=K.indexOf('='),kind=K.slice(0,at)==='sh'?'shid':'fid',id=K.slice(at+1);" +
+        "function node(i){return tree.filter(function(n){return n.id===i})[0]}" +
+        "function row(n){return rows.filter(function(r){return r.getAttribute('data-nodeid')===String(n.id)})[0]}" +
+        "var n=tree.filter(function(n){return n.isFile&&n.data&&String(n.data[kind])===id})[0],up=n;" +
+        "while(up&&up.parent>0)up=node(up.parent);if(!n||!up||up.parent!==0)return ['MISSING'];" +
+        "var stamp=[n.data.modified,n.data.size,n.data.current].join('.');if(stamp===S)return ['SAME'];" +
+        "var r=row(n);if(r){" +
+        "var go=[].filter.call(document.querySelectorAll('.MuiMenu-root li,[role=menu] li'),function(l){return l.textContent.trim()==='Download'})[0];" +
+        "if(go){go.click();return ['PRESSED',String(n.text||''),stamp]}" +
+        "var b=r.getBoundingClientRect();r.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:b.left+5,clientY:b.top+5}));return ['WAIT']}" +
+        "for(up=node(n.parent);up;up=node(up.parent)){r=row(up);if(r){(r.querySelector('.expandIconWrapper:not(.isOpen)>div')||r).click();break}}" +
+        "return ['WAIT']})(" + js(key) + "," + (known?.let(::js) ?: "null") + ")"
+
+    fun fetchStepOf(answer: String?): FetchStep {
+        val parts = runCatching { Json.parseToJsonElement(answer.orEmpty()).jsonArray.map { it.jsonPrimitive.content } }.getOrNull()
+        return when (parts?.firstOrNull()) {
+            "SIGNED_OUT" -> FetchStep.SignedOut
+            "MISSING" -> FetchStep.Missing
+            "SAME" -> FetchStep.Same
+            "PRESSED" -> if (parts.size == 3) FetchStep.Pressed(parts[1], parts[2]) else FetchStep.Wait
+            else -> FetchStep.Wait
+        }
+    }
 
     /** Where the sign-in page is, as [signInStep] answers. */
     enum class SignInStep { WAIT, PASSWORD, SENT, REFUSED, GONE }

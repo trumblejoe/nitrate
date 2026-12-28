@@ -161,6 +161,16 @@ object FileUpdate {
         )
     }
 
+    /** Whether the two say the same, however each app writes it down. */
+    fun same(a: String, b: String): Boolean = parse(a).units.map { it.key } == parse(b).units.map { it.key }
+
+    /** How much of the shorter of two scripts is in the other too, from 0 to 1. */
+    fun likeness(a: String, b: String): Float {
+        val x = parse(a).units.map { it.key }
+        val y = parse(b).units.map { it.key }
+        return if (x.isEmpty() || y.isEmpty()) 0f else LineDiff.align(x, y).count { it >= 0 } / minOf(x.size, y.size).toFloat()
+    }
+
     private fun shown(line: String) = Outline.stripMarkers(line).trim()
 
     private fun write(m: Merge, choose: (Change) -> Side): TextOperation {
