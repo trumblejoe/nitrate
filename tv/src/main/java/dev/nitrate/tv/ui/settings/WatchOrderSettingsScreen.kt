@@ -154,7 +154,7 @@ private fun MainPage(state: WatchOrderAdminState, list: androidx.compose.foundat
             }
         }
         if (!now.on) return@Lines
-        item { Line(stringResource(R.string.orders_names), now.notFound.size.toString(), focus.line(NAMES)) { onPage(NAMES) } }
+        item { Line(stringResource(R.string.orders_names), stringResource(R.string.orders_names_count, now.notFound.size), focus.line(NAMES)) { onPage(NAMES) } }
         item { Line(stringResource(R.string.orders_own), now.own.size.toString(), focus.line(OWN)) { onPage(OWN) } }
         if (now.orders.isEmpty()) {
             if (!now.oldPlugin) item { Text(stringResource(R.string.orders_not_here_yet), Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -304,6 +304,15 @@ private fun EditPage(container: AppContainer, name: String?, onDone: () -> Unit)
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).then(if (state.made) Modifier else Modifier.focusRequester(first)),
             )
         }
+        // Above the steps, so saving a long list isn't a walk to its end.
+        item {
+            Row(Modifier.padding(start = 12.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = { adding = true }) { Text(stringResource(R.string.orders_own_add)) }
+                OutlinedButton(onClick = { state.add(listOf(ListStep.Pause(1, BreakUnit.WEEK))); step = state.list.steps.lastIndex }) { Text(stringResource(R.string.orders_own_break)) }
+                if (state.made && state.list.steps.isEmpty()) OutlinedButton(onClick = { beginning = true }) { Text(stringResource(R.string.orders_own_from)) }
+                else Button(onClick = { state.save(onDone) }, enabled = state.canSave) { Text(stringResource(R.string.orders_own_save)) }
+            }
+        }
         item { OrderHeading(stringResource(R.string.orders_own_steps)) }
         if (state.list.steps.isEmpty()) item { Text(stringResource(R.string.orders_own_empty), Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         itemsIndexed(state.list.steps) { i, s ->
@@ -312,14 +321,6 @@ private fun EditPage(container: AppContainer, name: String?, onDone: () -> Unit)
                 leadingContent = { Text((i + 1).toString(), Modifier.width(32.dp)) },
                 headlineContent = { Text(s.title.text()) }, supportingContent = s.detail?.let { { Text(it.text()) } },
             )
-        }
-        item {
-            Row(Modifier.padding(start = 12.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { adding = true }) { Text(stringResource(R.string.orders_own_add)) }
-                OutlinedButton(onClick = { state.add(listOf(ListStep.Pause(1, BreakUnit.WEEK))); step = state.list.steps.lastIndex }) { Text(stringResource(R.string.orders_own_break)) }
-                if (state.made && state.list.steps.isEmpty()) OutlinedButton(onClick = { beginning = true }) { Text(stringResource(R.string.orders_own_from)) }
-                else Button(onClick = { state.save(onDone) }, enabled = state.canSave) { Text(stringResource(R.string.orders_own_save)) }
-            }
         }
     }
     if (state.ready) TakeFocus(first)

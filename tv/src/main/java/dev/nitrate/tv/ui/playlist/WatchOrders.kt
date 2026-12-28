@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -97,8 +98,10 @@ internal fun WatchOrdersButton(collectionId: String, glass: Boolean, onOpen: (Me
     val own = remember { FocusRequester() }
     OutlinedButton(
         onClick = { open = true },
-        modifier = Modifier.focusRequester(own).onFocusChanged { focused = it.isFocused }.onGloballyPositionedBounds { anchor = it },
+        modifier = Modifier.focusRequester(own).onFocusChanged { focused = it.isFocused }.onGloballyPositionedBounds { anchor = it }
+            .then(if (glass) Modifier.height(dev.nitrate.tv.ui.details.ButtonHeight) else Modifier),
         colors = if (glass) OutlinedButtonDefaults.colors(containerColor = LookColours.ButtonGlass, contentColor = Color.White) else OutlinedButtonDefaults.colors(),
+        border = if (glass) dev.nitrate.tv.ui.theme.glassEdge() else dev.nitrate.tv.ui.theme.themedOutline(),
     ) {
         Icon(OrderedIcon, null, Modifier.size(20.dp))
         Text(stringResource(R.string.orders_title), Modifier.padding(start = 8.dp))

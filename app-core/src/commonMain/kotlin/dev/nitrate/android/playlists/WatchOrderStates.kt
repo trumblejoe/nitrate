@@ -51,6 +51,9 @@ class WatchOrdersState(private val server: MediaServer, private val playlists: P
         }
     }
 
+    /** Nothing to show (Easy mode came on). */
+    fun clear() { orders = null }
+
     /** Follows [order] or stops; [then] once its playlist is there, or gone. */
     fun follow(order: WatchOrder, on: Boolean, then: (WatchOrder) -> Unit = {}) {
         if (working != null) return
@@ -98,7 +101,7 @@ class WatchOrdersState(private val server: MediaServer, private val playlists: P
 fun rememberWatchOrders(server: MediaServer, playlists: PlaylistPlaying?, collectionId: String? = null, on: Boolean = true): WatchOrdersState {
     val scope = rememberCoroutineScope()
     val state = remember(server, playlists, collectionId) { WatchOrdersState(server, playlists, scope, collectionId) }
-    LaunchedEffect(state, on) { if (on) state.load() }
+    LaunchedEffect(state, on) { if (on) state.load() else state.clear() }
     return state
 }
 

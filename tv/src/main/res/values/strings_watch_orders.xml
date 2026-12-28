@@ -22,7 +22,8 @@
     <string name="orders_old_plugin">The Watch Order Playlists plugin is still installed and keeps these playlists. Uninstall it and restart Jellyfin: Nitrate Companion then takes over its playlists and settings, and everyone keeps their place.</string>
     <string name="orders_not_here_yet">No lists match your library yet. They are downloaded from GitHub once a day, so the server must be able to reach it.</string>
     <string name="orders_names">Names that do not match</string>
-    <string name="orders_names_note">Shows filed under another name here</string>
+    <string name="orders_names_note">If a show is in your library under another name, choose it here. The rest are not in your library.</string>
+    <string name="orders_names_count">%1$d not found</string>
     <string name="orders_names_none">Every show in the lists was found under its own name, or is not in your library.</string>
     <string name="orders_names_here">Named here</string>
     <string name="orders_names_here_as">In your library as %1$s</string>

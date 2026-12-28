@@ -94,7 +94,7 @@ fun WatchOrderSettingsScreen(actions: AppActions) {
                 )
             }
             if (!now.on) return@LazyColumn
-            item { PlainLine(stringResource(Res.string.orders_names), now.notFound.size.toString()) { actions.nav.navigate(WatchOrderNamesRoute) } }
+            item { PlainLine(stringResource(Res.string.orders_names), stringResource(Res.string.orders_names_count, now.notFound.size.toString())) { actions.nav.navigate(WatchOrderNamesRoute) } }
             item { PlainLine(stringResource(Res.string.orders_own), now.own.size.toString()) { actions.nav.navigate(OwnListsRoute) } }
             if (now.orders.isEmpty()) {
                 if (!now.oldPlugin) item { Text(stringResource(Res.string.orders_not_here_yet), Modifier.padding(top = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
