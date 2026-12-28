@@ -1598,12 +1598,17 @@ class AppContainer(
         val choice = runCatching { trackMemory.get(key) }.getOrNull()
         // Each server ask waits a few seconds at most (a download may be playing with no network).
         suspend fun <T> soon(block: suspend () -> T): T? = if (offline) null else kotlinx.coroutines.withTimeoutOrNull(TRACK_ASK_MS) { block() }
-        // Unknown to Jellyfin: the language of the audio the file marks default, where it has several (encoders mark the original so).
-        val originalLanguage = original ?: soon { originalLanguage(item) } ?: dev.nitrate.core.playback.TrackKinds.originalFromDefault(source)
         // Another version of the title (another file) has its own tracks, so its own readings.
         val readingsId = source.id?.takeIf { it.replace("-", "").lowercase() != item.id.replace("-", "").lowercase() } ?: item.id
-        val readings = facts ?: soon { runCatching { server.trackFacts(readingsId, read = usingFile) }.getOrNull() }
-        val languages = soon { accountLanguages() } ?: languagesKept?.second ?: dev.nitrate.core.playback.AccountLanguages()
+        // Asked together: a play waits for all three.
+        val (askedLanguage, readings, languages) = kotlinx.coroutines.coroutineScope {
+            val spoken = async { original ?: soon { originalLanguage(item) } }
+            val read = async { facts ?: soon { runCatching { server.trackFacts(readingsId, read = usingFile) }.getOrNull() } }
+            val account = async { soon { accountLanguages() } ?: languagesKept?.second ?: dev.nitrate.core.playback.AccountLanguages() }
+            Triple(spoken.await(), read.await(), account.await())
+        }
+        // Unknown to Jellyfin: the language of the audio the file marks default, where it has several (encoders mark the original so).
+        val originalLanguage = askedLanguage ?: dev.nitrate.core.playback.TrackKinds.originalFromDefault(source)
         val inputs = dev.nitrate.core.playback.TrackInputs(
             source = source,
             choice = choice,
@@ -1741,9 +1746,9 @@ class AppContainer(
 
     fun trackNote(itemId: String): String? = trackNotes[itemId]
 
-    /** The audio and subtitles [item] will start with, with its file, for a details page or download dialog; [usingFile] for a player or the track maker (see [decideTracks]). */
-    suspend fun trackSetup(item: MediaItem, usingFile: Boolean = false): dev.nitrate.core.playback.TrackSetup =
-        decideTracks(item, server.mediaSource(item.id), usingFile = usingFile)
+    /** The audio and subtitles [item] will start with, with its file ([source] when it's at hand), for a details page or download dialog; [usingFile] for a player or the track maker (see [decideTracks]). */
+    suspend fun trackSetup(item: MediaItem, usingFile: Boolean = false, source: dev.nitrate.core.model.MediaSource? = null): dev.nitrate.core.playback.TrackSetup =
+        decideTracks(item, source ?: server.mediaSource(item.id), usingFile = usingFile)
 
     /** The user picked a track for [item] before playing: remembered for its show (or itself), as in the player. */
     suspend fun pickTrack(item: MediaItem, setup: dev.nitrate.core.playback.TrackSetup, kind: dev.nitrate.core.model.StreamKind, index: Int): dev.nitrate.core.playback.TrackSetup {

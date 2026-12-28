@@ -350,12 +350,15 @@ class DesktopPlayerSession(
     fun load(itemId: String, fromStart: Boolean, startMs: Long?) {
         scope.launch {
             runCatching {
-                val item = server.getItem(itemId)
+                // Asked alongside the title, and kept for [play].
+                val quality = launch { travel.maxBitrateFor(itemId) }
+                val (item, file) = server.itemToPlay(itemId)
                 _item.value = item
                 askForBars(item.id)
                 PlayingMarker.titled(item.spokenTitle)
                 val start = startMs ?: if (fromStart) 0L else item.user.positionMs
-                tracks = runCatching { container.trackSetup(item, usingFile = true) }.getOrNull()
+                tracks = runCatching { container.trackSetup(item, usingFile = true, source = file) }.getOrNull()
+                quality.join()
                 play(itemId, start, tracks?.audioIndex, tracks?.subtitleIndex)
                 launch { _trickplay.value = runCatching { server.trickplay(itemId, _plan.value?.mediaSourceId) }.getOrNull() }
                 launch {

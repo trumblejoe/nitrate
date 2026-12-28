@@ -108,7 +108,7 @@ object PreviousEpisodePlugin : PlaybackGuard {
         val s = host.store.current(id, PreviousEpisodeSettings())
         if (s.skipWhenResuming && item.user.positionMs > 0L) return GuardDecision.Allow
 
-        val episodes = host.server.allEpisodes(seriesId)
+        val episodes = host.server.episodesForPlay(seriesId)
         val byId = episodes.associateBy { it.id }
         val check = EpisodeOrder.check(episodes.map { it.toRef() }, item.id, s.scope, s.includeSpecials, s.detectGaps)
         if (check.clear) return GuardDecision.Allow

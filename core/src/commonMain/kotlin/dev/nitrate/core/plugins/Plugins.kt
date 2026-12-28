@@ -2,6 +2,8 @@ package dev.nitrate.core.plugins
 
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.MediaItem
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -148,7 +150,8 @@ class PluginRegistry(val all: List<NitratePlugin>, val host: PluginHost) {
 
     /**
      * Runs enabled guards before [item] plays. [ask] shows a guard's question and returns the
-     * user's choice; the first guard that asks decides. A failing guard never blocks playback.
+     * user's choice; the first guard that asks decides. A failing guard never blocks playback. They
+     * look at the title together, as each may ask the server something and the play waits for them all.
      */
     suspend fun checkBeforePlay(
         item: MediaItem,
@@ -158,11 +161,11 @@ class PluginRegistry(val all: List<NitratePlugin>, val host: PluginHost) {
     ): GuardAction {
         val guards = enabledNow().filterIsInstance<PlaybackGuard>()
         guards.forEach { g -> runCatching { g.noteOrigin(item, host, origin) } }
-        for (guard in guards) {
-            val decision = runCatching { guard.beforePlay(item, host, origin) }.getOrDefault(GuardDecision.Allow)
-            if (decision is GuardDecision.Ask) return ask(decision).also { if (it == GuardAction.Cancel) guards.forEach { g -> g.cancelled(item, host) } }
-        }
-        return GuardAction.PlayAnyway
+        val question = coroutineScope {
+            val looking = guards.map { g -> async { runCatching { g.beforePlay(item, host, origin) }.getOrDefault(GuardDecision.Allow) } }
+            looking.firstNotNullOfOrNull { it.await() as? GuardDecision.Ask }.also { looking.forEach { l -> l.cancel() } }
+        } ?: return GuardAction.PlayAnyway
+        return ask(question).also { if (it == GuardAction.Cancel) guards.forEach { g -> g.cancelled(item, host) } }
     }
 
     /** The guards' say on a playlist or collection about to be shuffled: what to queue, or null for nothing. A failing guard never blocks playback. */

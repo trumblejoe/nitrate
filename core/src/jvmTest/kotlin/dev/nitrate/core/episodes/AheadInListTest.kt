@@ -44,7 +44,8 @@ class AheadInListTest {
         throw UnsupportedOperationException(m.name)
     } as MediaServer
     private val server = object : MediaServer by none {
-        override suspend fun allEpisodes(seriesId: String) = (1..5).map { if (seriesId == "wire") wire(it) else office(it) }.map { it.copy(user = UserState(played = it.id in watched)) }
+        override suspend fun episodesForPlay(seriesId: String) = allEpisodes(seriesId)
+        override suspend fun allEpisodes(seriesId: String): List<MediaItem> = (1..5).map { if (seriesId == "wire") wire(it) else office(it) }.map { it.copy(user = UserState(played = it.id in watched)) }
         override suspend fun userStates(ids: List<String>) = ids.associateWith { UserState(played = it in watched) }
         override suspend fun collectionShelf() = CollectionShelf(sets, detailed)
     }

@@ -31,7 +31,8 @@ class PlayTargetsTest {
     private fun showServer(episodes: List<MediaItem>, nextUp: MediaItem? = null): dev.nitrate.core.MediaServer {
         val unused = java.lang.reflect.Proxy.newProxyInstance(dev.nitrate.core.MediaServer::class.java.classLoader, arrayOf(dev.nitrate.core.MediaServer::class.java)) { _, m, _ -> error("not used: ${m.name}") } as dev.nitrate.core.MediaServer
         return object : dev.nitrate.core.MediaServer by unused {
-            override suspend fun allEpisodes(seriesId: String) = episodes
+            override suspend fun episodesForPlay(seriesId: String) = allEpisodes(seriesId)
+            override suspend fun allEpisodes(seriesId: String): List<MediaItem> = episodes
             override suspend fun nextUpFor(seriesId: String) = nextUp
         }
     }

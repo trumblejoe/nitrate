@@ -43,6 +43,7 @@ class ScheduleLockTest {
         java.lang.reflect.Proxy.newProxyInstance(dev.nitrate.core.MediaServer::class.java.classLoader, arrayOf(dev.nitrate.core.MediaServer::class.java)) { _, m, _ ->
             when (m.name) {
                 "companion" -> dev.nitrate.core.companion.CompanionInfo("1", setOf("partners"))
+                "companionOffers" -> true
                 "partners" -> PartnersInfo(groups.toList(), emptyList(), emptyList())
                 "titleItems" -> eps
                 "getUserId" -> "me"

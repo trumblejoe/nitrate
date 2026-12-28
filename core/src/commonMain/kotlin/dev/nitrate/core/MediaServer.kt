@@ -384,11 +384,22 @@ interface MediaServer {
      */
     suspend fun libraryPage(library: MediaItem, sort: LibrarySort, startIndex: Int, limit: Int, includeTags: Boolean = false): Pair<List<MediaItem>, Int>
     suspend fun getItem(id: String): MediaItem
+
+    /** [id] and its first file (null when it can't be had), for starting to play it: one request where the server's answer holds both. */
+    suspend fun itemToPlay(id: String): Pair<MediaItem, MediaSource?> =
+        getItem(id) to runCatching { mediaSource(id) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
+
     suspend fun seasons(seriesId: String): List<MediaItem>
     suspend fun episodes(seriesId: String, seasonId: String): List<MediaItem>
 
     /** Every episode the library has, specials included, without placeholder "missing" items. */
     suspend fun allEpisodes(seriesId: String): List<MediaItem>
+
+    /**
+     * [allEpisodes] for a play being started: what plays, the check for missed episodes and Catch up
+     * each need the list within moments, so one asking serves them all.
+     */
+    suspend fun episodesForPlay(seriesId: String): List<MediaItem> = allEpisodes(seriesId)
     suspend fun nextUpFor(seriesId: String): MediaItem?
 
     /** A show's next episode still to air (the earliest unaired one the server knows of), for its page's airing line. */
@@ -996,6 +1007,9 @@ interface MediaServer {
 
     /** The Nitrate Companion plugin on this server, or null when it isn't installed. */
     suspend fun companion(): dev.nitrate.core.companion.CompanionInfo? = null
+
+    /** Whether the Companion is there with [feature], from what's known already where it was asked a few minutes ago at most. */
+    suspend fun companionOffers(feature: String): Boolean = companion()?.features?.contains(feature) == true
 
     /** Where the Companion plugin's own updates stand (admins; feature `updates`). */
     suspend fun companionUpdates(): dev.nitrate.core.companion.CompanionUpdates = unsupported()

@@ -196,7 +196,7 @@ object CatchUps {
         val seriesId = next.seriesId?.takeIf { next.kind == ItemKind.EPISODE }
             // A film has nothing before it, but may be partly watched.
             ?: return partOf(next)?.let { CatchUp(words("catch_up_with", next.name), listOf(it), 0, next, next.user.lastPlayedMs) }
-        return forSeries(next.seriesName.orEmpty(), server.allEpisodes(seriesId), next)
+        return forSeries(next.seriesName.orEmpty(), server.episodesForPlay(seriesId), next)
     }
 
     // ---- The pictures ----
