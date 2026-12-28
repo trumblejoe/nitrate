@@ -2,7 +2,7 @@
 
 Ordinary tests use a pretend server and no real decoder, remote or television. These work the whole TV app with the remote's keys, in two places, and the phone app by touch on an emulator ("The phone app" below):
 
-- **On an emulator, every night main has changed** (`.github/workflows/device-tests.yml`, 05:23 UTC): a fresh install signed in to `tools/live-server.sh`'s Jellyfin. It finds crashes, lost focus, pages that don't open and searches that find nothing. Nothing is needed from anyone.
+- **On an emulator, every night main has changed** (`.github/workflows/device-tests.yml`, 05:23 UTC): a fresh install signed in to `tools/live-server.sh`'s Jellyfin. It finds crashes, lost focus, pages that don't open and searches that find nothing. Nothing is needed from anyone. The test server (`tools/live-server.sh`, the live check's and the baseline profiles' too) runs without the internet: a look-up at MusicBrainz or TMDb that never answered held its scan for 100 seconds and lost a title, so each is refused at once.
 - **On the owner's Fire TV, only when they start it** from the Windows PC on the same network: what an emulator can't say (the real decoders, HDR, sound through the receiver, dropped frames, speed). It uses the Nitrate already installed and signed in there: no other app, account or password.
 
 GitHub never reaches the PC. A self-hosted runner isn't used on purpose: the repository is public, so a pull request could run its author's code on the PC.
