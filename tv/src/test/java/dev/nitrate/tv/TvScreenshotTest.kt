@@ -6205,6 +6205,20 @@ class TvScreenshotTest {
         androidx.compose.runtime.LaunchedEffect(Unit) { first.requestFocus() }
     }
 
+    /** A live session's time is set by the hour and the minutes, as the release time is. */
+    @Test fun sessionTime() = shoot("tv-party-time", act = {
+        settle(400)
+        press("down"); settle(200); press("ok"); settle(600)
+        press("right"); settle(200)
+        press("down"); settle(200); press("right"); settle(200)
+        check(shows("9:15 PM")) { "an hour and a quarter on; focused: ${focusedNodes()}" }
+    }) { _ ->
+        var schedule by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(dev.nitrate.core.partners.GroupSchedule(party = dev.nitrate.core.partners.PartyTime(listOf(4)))) }
+        val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+        androidx.compose.foundation.layout.Column(Modifier.padding(48.dp)) { dev.nitrate.tv.ui.partners.PartyTimePicker(schedule, { schedule = it }, Modifier.focusRequester(first)) }
+        androidx.compose.runtime.LaunchedEffect(Unit) { first.requestFocus() }
+    }
+
     @Test fun sessionJoinPrompt() = shoot("tv-session-join", act = {
         settle(400)
         check(focusedHasText("Join at 2:00")) { "Join is focused; focused: ${focusedNodes()}" }

@@ -372,9 +372,6 @@ data class GroupSchedule(
         return if (next.isEmpty()) this else copy(weekdays = next.sorted(), day = next.min())
     }
 
-    /** The release time an hour on or back (round the clock). */
-    fun hourStep(delta: Int): GroupSchedule = copy(hour = ((hour + delta) % 24 + 24) % 24)
-
     /** [titles] in the order a [sequential] schedule plays them ([titleOrder] first, the rest as they are). */
     fun ordered(titles: List<GroupTitle>): List<GroupTitle> =
         titleOrder.mapNotNull { id -> titles.firstOrNull { it.id == id } } + titles.filter { it.id !in titleOrder }
@@ -497,9 +494,6 @@ data class GroupSchedule(
 
         /** The Companion feature that keeps [locked]; older plugins drop it, so the choice isn't offered there. */
         const val LOCK_FEATURE = "schedulelock"
-
-        /** The times offered. */
-        val HOURS = listOf(12, 17, 18, 19, 20, 21, 22)
 
         /** [hour]:[minute] as the user's language writes a time of day. */
         fun clockOf(hour: Int, minute: Int): Words = Words("", listOf(Clock(hour, minute)))

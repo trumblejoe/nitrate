@@ -65,7 +65,7 @@ fun PartyTimePicker(schedule: GroupSchedule, titles: List<dev.nitrate.core.partn
     schedule.partyLabel?.let { Text(it.text(), style = MaterialTheme.typography.titleSmall) }
 }
 
-/** A session's days (none: no session) and, with any, its hour. */
+/** A session's days (none: no session) and, with any, its time. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DaysAndTime(time: PartyTime, onChange: (PartyTime) -> Unit) {
@@ -76,11 +76,7 @@ private fun DaysAndTime(time: PartyTime, onChange: (PartyTime) -> Unit) {
             FilterChip(on, { onChange(time.copy(days = (if (on) time.days - i else time.days + i).sorted())) }, label = { Text(Words("", listOf(d.copy(short = true))).text()) })
         }
     }
-    if (time.days.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        GroupSchedule.HOURS.forEach { h ->
-            FilterChip(time.hour == h && time.minute == 0, { onChange(time.copy(hour = h, minute = 0)) }, label = { Text(GroupSchedule.clockOf(h, 0).text()) })
-        }
-    }
+    if (time.days.isNotEmpty()) TimeOfDay(time.hour, time.minute) { h, m -> onChange(time.copy(hour = h, minute = m)) }
 }
 
 /**

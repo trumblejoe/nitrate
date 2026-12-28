@@ -76,10 +76,7 @@ fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit, 
             LinesHeading(t.name)
             SettingLines {
                 DaysLine(time.days, none = { set(time.copy(days = emptyList())) }) { i -> set(time.copy(days = (if (i in time.days) time.days - i else time.days + i).sorted())) }
-                if (time.days.isNotEmpty()) ChoiceLine(
-                    stringResource(R.string.watch_partners_time), GroupSchedule.HOURS.map { it to GroupSchedule.clockOf(it, 0).text() }, time.hour.takeIf { time.minute == 0 },
-                    none = GroupSchedule.clockOf(time.hour, time.minute).text(),
-                ) { set(time.copy(hour = it, minute = 0)) }
+                if (time.days.isNotEmpty()) TimeLine(time.hour, time.minute) { h, m -> set(time.copy(hour = h, minute = m)) }
             }
         }
         return
@@ -90,10 +87,7 @@ fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit, 
             val days = (if (i in now) now - i else now + i).sorted()
             onChange(schedule.copy(party = if (days.isEmpty()) null else (party ?: PartyTime(emptyList())).copy(days = days)))
         }
-        if (party != null) ChoiceLine(
-            stringResource(R.string.watch_partners_time), GroupSchedule.HOURS.map { it to GroupSchedule.clockOf(it, 0).text() }, party.hour.takeIf { party.minute == 0 },
-            none = GroupSchedule.clockOf(party.hour, party.minute).text(),
-        ) { onChange(schedule.copy(party = party.copy(hour = it, minute = 0))) }
+        if (party != null) TimeLine(party.hour, party.minute) { h, m -> onChange(schedule.copy(party = party.copy(hour = h, minute = m))) }
     }
 }
 

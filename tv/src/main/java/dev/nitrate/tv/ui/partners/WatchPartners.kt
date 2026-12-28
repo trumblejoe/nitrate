@@ -337,7 +337,7 @@ private fun PaceChoices(
             }
             g.MONTHLY -> ChoiceLine(stringResource(R.string.watch_partners_month_day), (1..28).map { it to it.toString() }, schedule.monthDay) { onChange(schedule.copy(monthDay = it)) }
         }
-        TimeLine(schedule, onChange)
+        TimeLine(schedule.hour, schedule.minute) { h, m -> onChange(schedule.copy(hour = h, minute = m)) }
         ChoiceLine(stringResource(R.string.watch_partners_each_release), g.PER_RELEASE.map { (n, name) -> n to name.text() }, schedule.perRelease) { onChange(schedule.copy(perRelease = it)) }
         ChoiceLine(stringResource(R.string.watch_partners_first_part), g.FIRST_CHOICES.map { (on, name) -> on to name.text() }, schedule.firstLocked) { onChange(schedule.copy(firstLocked = it)) }
         if (titles.size > 1) {
@@ -364,11 +364,11 @@ internal fun DaysLine(days: List<Int>, none: (() -> Unit)?, modifier: Modifier =
     }
 }
 
-/** The time new parts open. */
+/** A schedule's time of day (new parts opening, a live session): any hour, in 15-minute steps. */
 @Composable
-private fun TimeLine(schedule: dev.nitrate.core.partners.GroupSchedule, onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) = dev.nitrate.tv.ui.lists.ClockLine(
-    stringResource(R.string.watch_partners_time), schedule.hour * 60 + schedule.minute, { schedule.copy(hour = it / 60, minute = it % 60).clock.text() }, minutes = dev.nitrate.core.partners.GroupSchedule.MINUTES,
-) { onChange(schedule.copy(hour = it / 60, minute = it % 60)) }
+internal fun TimeLine(hour: Int, minute: Int, onChange: (hour: Int, minute: Int) -> Unit) = dev.nitrate.tv.ui.lists.ClockLine(
+    stringResource(R.string.watch_partners_time), hour * 60 + minute, { dev.nitrate.core.partners.GroupSchedule.clockOf(it / 60, it % 60).text() }, minutes = dev.nitrate.core.partners.GroupSchedule.MINUTES,
+) { onChange(it / 60, it % 60) }
 
 /** The order the titles go in, one after another: each moved up or down in its panel. */
 @Composable

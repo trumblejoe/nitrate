@@ -38,9 +38,6 @@ class SchedulePaceTest {
         assertEquals(listOf(4), weekly.days)
         assertEquals(listOf(1, 4), weekly.toggleDay(1).days)
         assertEquals(listOf(4), weekly.toggleDay(4).days)
-        // Round the clock an hour at a time.
-        assertEquals(0, GroupSchedule(hour = 23).hourStep(1).hour)
-        assertEquals(23, GroupSchedule(hour = 0).hourStep(-1).hour)
     }
 
     /** Where a title follows its broadcast schedule, the invite says which title goes which way. */

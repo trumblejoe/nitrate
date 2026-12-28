@@ -396,6 +396,24 @@ fun PacePicker(schedule: dev.nitrate.core.partners.GroupSchedule, titles: List<d
     BroadcastPicker(schedule, titles, started, onChange)
 }
 
+/** A schedule's time of day (new parts opening, a live session): an hour back or on, and the minutes. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TimeOfDay(hour: Int, minute: Int, onChange: (hour: Int, minute: Int) -> Unit) {
+    val g = dev.nitrate.core.partners.GroupSchedule
+    val hourEarlier = stringResource(Res.string.watch_partners_hour_earlier)
+    val hourLater = stringResource(Res.string.watch_partners_hour_later)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(Res.string.watch_partners_time_at), Modifier.padding(end = 8.dp))
+        TextButton(onClick = { onChange((hour - 1).mod(24), minute) }, modifier = Modifier.semantics { contentDescription = hourEarlier }) { Text("−") }
+        Text(g.clockOf(hour, minute).text(), style = MaterialTheme.typography.titleMedium)
+        TextButton(onClick = { onChange((hour + 1).mod(24), minute) }, modifier = Modifier.semantics { contentDescription = hourLater }) { Text("+") }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        g.MINUTES.forEach { m -> FilterChip(minute == m, { onChange(hour, m) }, label = { Text(":" + m.toString().padStart(2, '0')) }) }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PaceChoices(schedule: dev.nitrate.core.partners.GroupSchedule, titles: List<dev.nitrate.core.partners.GroupTitle>, onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
@@ -428,18 +446,7 @@ private fun PaceChoices(schedule: dev.nitrate.core.partners.GroupSchedule, title
             TextButton(onClick = { onChange(schedule.copy(monthDay = schedule.monthDay % 28 + 1)) }) { Text("+") }
         }
     }
-    // The time: an hour back or on, and the minutes.
-    val hourEarlier = stringResource(Res.string.watch_partners_hour_earlier)
-    val hourLater = stringResource(Res.string.watch_partners_hour_later)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(Res.string.watch_partners_time_at), Modifier.padding(end = 8.dp))
-        TextButton(onClick = { onChange(schedule.hourStep(-1)) }, modifier = Modifier.semantics { contentDescription = hourEarlier }) { Text("−") }
-        Text(schedule.clock.text(), style = MaterialTheme.typography.titleMedium)
-        TextButton(onClick = { onChange(schedule.hourStep(1)) }, modifier = Modifier.semantics { contentDescription = hourLater }) { Text("+") }
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        g.MINUTES.forEach { m -> FilterChip(schedule.minute == m, { onChange(schedule.copy(minute = m)) }, label = { Text(":" + m.toString().padStart(2, '0')) }) }
-    }
+    TimeOfDay(schedule.hour, schedule.minute) { h, m -> onChange(schedule.copy(hour = h, minute = m)) }
     label(stringResource(Res.string.watch_partners_each_release))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         g.PER_RELEASE.forEach { (n, name) -> FilterChip(schedule.perRelease == n, { onChange(schedule.copy(perRelease = n)) }, label = { Text(name.text()) }) }
