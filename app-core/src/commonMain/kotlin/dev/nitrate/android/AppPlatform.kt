@@ -112,6 +112,9 @@ interface AppPlatform {
     /** This device's own keys, to come back with if its sign-in is lost; null where there are none yet (iOS, desktop). */
     fun deviceKeys(): dev.nitrate.core.account.DeviceKeys? = null
 
+    /** This device's secure storage for other services' sign-ins; null where there is none yet (iOS, desktop). */
+    fun secretStore(): dev.nitrate.core.account.SecretStore? = null
+
     /** The app's own log files where it keeps them (the desktop); Settings → About offers them. Null elsewhere. */
     fun appLog(): AppLog? = null
 

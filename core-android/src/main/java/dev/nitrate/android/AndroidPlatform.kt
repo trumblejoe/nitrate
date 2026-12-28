@@ -113,6 +113,8 @@ class AndroidPlatform(context: Context, clientName: String, version: String) : A
 
     override fun deviceKeys(): dev.nitrate.core.account.DeviceKeys = AndroidDeviceKeys()
 
+    override fun secretStore(): dev.nitrate.core.account.SecretStore = AndroidSecretStore(appContext)
+
     override fun updater() = AndroidUpdater(appContext, appKind).also { AndroidUpdater.current = it }
 
     override fun watchNetwork(onChange: () -> Unit) {

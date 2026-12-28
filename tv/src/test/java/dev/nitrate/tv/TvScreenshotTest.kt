@@ -2966,13 +2966,35 @@ class TvScreenshotTest {
             compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Fade In Access")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             settle(1_500)
         }
+        fun chord(modifier: androidx.compose.ui.input.key.Key, k: androidx.compose.ui.input.key.Key) {
+            compose.onNode(androidx.compose.ui.test.isFocused()).performKeyInput { keyDown(modifier); pressKey(k); keyUp(modifier) }
+            settle(600)
+        }
         open()
         check(shows("Back returns to your script")) { "the page is open" }
+        // Ctrl+E is Fade In's (centre), so it leaves writing open; Ctrl+/ shows the keyboard's keys; Alt+E closes it.
+        chord(androidx.compose.ui.input.key.Key.CtrlLeft, androidx.compose.ui.input.key.Key.E)
+        chord(androidx.compose.ui.input.key.Key.CtrlLeft, androidx.compose.ui.input.key.Key.Slash)
+        check(shows("Alt+K plays or pauses the video")) { "the keys are shown, writing still open" }
+        settle(13_000)
+        check(!shows("Alt+K plays or pauses the video")) { "the keys leave the page its room" }
         press(androidx.compose.ui.input.key.Key.DirectionRight)
         compose.onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription("Pause")).assertDoesNotExist()
         press(androidx.compose.ui.input.key.Key.Back)
         compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsFocused()
         open()
+        chord(androidx.compose.ui.input.key.Key.CtrlLeft, androidx.compose.ui.input.key.Key.Slash)
+    }
+
+    /** Alt+E on the Fade In page closes writing, as Ctrl+E does from a script. */
+    @Test fun writingAccessLeaves() = writingInPlayer("tv-writing-access-leaves") {
+        compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(1_000)
+        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Fade In Access")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(1_500)
+        compose.onNode(androidx.compose.ui.test.isFocused()).performKeyInput { keyDown(androidx.compose.ui.input.key.Key.AltLeft); pressKey(androidx.compose.ui.input.key.Key.E); keyUp(androidx.compose.ui.input.key.Key.AltLeft) }
+        settle(600)
+        check(!shows("Save this moment")) { "Alt+E closes writing" }
     }
 
     @Test fun writingAccessPage() = shoot("tv-writing-access-page", settleMs = 1_500, act = {
@@ -2980,6 +3002,15 @@ class TvScreenshotTest {
         settle(1_000)
         compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Fade In Access")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
     }) { c -> dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c)) }
+
+    /** Signing in to Fade In: with the sign-in kept here, and the code for the phone. */
+    @Test fun writingAccessSignIn() = shoot("tv-writing-access-sign-in") {
+        dev.nitrate.tv.plugins.writing.AccessSignInDialog(dev.nitrate.tv.plugins.writing.AccessSignIn.Ways("joe@example.com", refused = true), {}, {}, {}, {})
+    }
+
+    @Test fun writingAccessCode() = shoot("tv-writing-access-code") {
+        dev.nitrate.tv.plugins.writing.AccessSignInDialog(dev.nitrate.tv.plugins.writing.AccessSignIn.Code("7KQ2MX4TWD"), {}, {}, {}, {})
+    }
 
     @Test fun writingAccessFile() = shoot("tv-writing-access-file") {
         dev.nitrate.tv.plugins.writing.FromAccessTv("Night Shift", {}, {}, {})

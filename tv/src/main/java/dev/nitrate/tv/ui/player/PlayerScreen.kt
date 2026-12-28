@@ -498,6 +498,7 @@ fun PlayerScreen(
             openPanel = target
         }
     }
+    pictureFocus.close = { openPanel?.let(::togglePanel) }
     // The panel closed (Back, its key): focus goes back to the controls, on the button it was opened from.
     var hadPanel by remember { mutableStateOf(false) }
     LaunchedEffect(openPanel) {
@@ -724,6 +725,7 @@ fun PlayerScreen(
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) return@onPreviewKeyEvent false
                 val target = panels.firstOrNull { it.shortcut == event.key } ?: return@onPreviewKeyEvent false
+                if (openPanel == target && pictureFocus.keepsShortcut) return@onPreviewKeyEvent false
                 togglePanel(target)
                 true
             },

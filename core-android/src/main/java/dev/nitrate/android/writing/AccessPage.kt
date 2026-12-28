@@ -17,11 +17,15 @@ import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import dev.nitrate.core.writing.FadeInAccess
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 /**
  * The one Fade In Access page, kept while the app runs: its editor saves every half minute and on its own
@@ -38,6 +42,11 @@ object AccessPage {
         private set
     var failed by mutableStateOf(false)
         private set
+
+    /** Counts arrivals at Fade In's sign-in page; 0 while the page is anywhere else. */
+    var signIn by mutableIntStateOf(0)
+        private set
+    private var signIns = 0
     var onFile: (ByteArray) -> Unit = {}
     var onChoose: () -> Boolean = { false }
     private var choosing: ValueCallback<Array<Uri>>? = null
@@ -71,6 +80,7 @@ object AccessPage {
     fun hide(context: Context) {
         if (shownIn !== context) return
         shownIn = null
+        save()
         onFile = {}
         onChoose = { false }
         chosen(null)
@@ -102,7 +112,46 @@ object AccessPage {
         discard(gone)
     }
 
+    /**
+     * Has Fade In save the open script, if it has anything unsaved: on leaving the page or the app, since what its
+     * own half-minute save hasn't reached would go if Android closed Nitrate.
+     */
+    fun save() {
+        val web = page ?: return
+        if (isAccess(web)) web.evaluateJavascript(FadeInAccess.SAVE, null)
+    }
+
+    /** Signs in on Fade In's own sign-in page with email; false when it refused them, true once done or left to the user. */
+    suspend fun signIn(email: String, password: String): Boolean {
+        var sent = false
+        repeat(SIGN_IN_STEPS) {
+            val web = page ?: return true
+            suspend fun step(p: String?) = FadeInAccess.signInStepOf(suspendCancellableCoroutine { c -> web.evaluateJavascript(FadeInAccess.signInStep(email, p)) { a -> if (c.isActive) c.resume(a) } })
+            when (step(null)) {
+                FadeInAccess.SignInStep.GONE -> return true
+                FadeInAccess.SignInStep.REFUSED -> return false
+                FadeInAccess.SignInStep.PASSWORD -> if (!sent) sent = step(password) == FadeInAccess.SignInStep.SENT
+                else -> Unit
+            }
+            delay(SIGN_IN_STEP_MS)
+        }
+        return true
+    }
+
+    /** Gives the page's main part the keys when nothing on it has them; [taken] when that was needed. */
+    fun takeKeys(web: WebView, taken: () -> Unit) {
+        if (isAccess(web)) web.evaluateJavascript(FadeInAccess.TAKE_KEYS) { if (it == "1") taken() }
+    }
+
+    /** Opens the page's menus, or says where to touch for the chosen file's (parts of the page's width and height). */
+    fun openMenu(web: WebView, touch: (Float, Float) -> Unit) {
+        if (isAccess(web)) web.evaluateJavascript(FadeInAccess.OPEN_MENU) { a -> FadeInAccess.place(a)?.let { (x, y) -> touch(x, y) } }
+    }
+
+    private fun isAccess(web: WebView) = web === page && FadeInAccess.isAccess(web.url.orEmpty())
+
     private fun drop() {
+        signIn = 0
         closeWindow()
         page?.let(::discard)
         page = null
@@ -131,6 +180,7 @@ object AccessPage {
         webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 if (view === window) google = FadeInAccess.isGoogleSignIn(url)
+                if (main) signIn = if (FadeInAccess.isSignIn(url)) ++signIns else 0
             }
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (main && request.isForMainFrame) failed = true
@@ -161,4 +211,7 @@ object AccessPage {
             }
         }
     }
+
+    private const val SIGN_IN_STEPS = 60
+    private const val SIGN_IN_STEP_MS = 500L
 }

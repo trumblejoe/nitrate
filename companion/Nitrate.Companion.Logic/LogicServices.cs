@@ -178,6 +178,8 @@ public static class LogicServices
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
             new Nitrate.Companion.Trusted.JellyfinTrustedAccounts(sp.GetRequiredService<IUserManager>(), sp.GetRequiredService<IDeviceManager>(), sp.GetRequiredService<ISessionManager>()),
             sp.GetRequiredService<TimeProvider>()));
+        // Sign-ins to other services passed from a phone to a TV, locked, in memory only.
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Handover.SignInHandover(sp.GetRequiredService<TimeProvider>()));
         // Problem reports from the household's devices, with the server's own log lines from those minutes.
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Reports.ReportHub(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
