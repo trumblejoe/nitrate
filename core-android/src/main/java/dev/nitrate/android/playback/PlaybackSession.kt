@@ -52,6 +52,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1572,13 +1573,16 @@ class PlaybackSession(
         forgetItemState()
         startJob?.cancel()
         startJob = scope.launch {
-            runCatching { server.getItem(itemId) }
-                .onSuccess {
+            // Asked alongside the title: nothing about it is needed for this.
+            val quality = if (qualityItem != itemId) async { askQuality() } else null
+            runCatching { server.itemToPlay(itemId) }
+                .onSuccess { (it, file) ->
                     _item.value = it
                     val asked = requestedTracks.also { requestedTracks = null }
                     start(
                         startMs ?: if (fromStart) 0L else it.user.positionMs, forceTranscode = false,
                         audioIndex = asked?.first, subtitleIndex = asked?.second, useMemory = asked == null,
+                        file = file, quality = quality,
                     )
                     loadExtras(it.id)
                     if (!nextPart && (it.partCount ?: 1) > 1) {
@@ -2348,9 +2352,15 @@ class PlaybackSession(
         _error.value = null
     }
 
+    /** The quality for where the device is now ([qualityFor]); null when it can't be told. */
+    private suspend fun askQuality(): dev.nitrate.core.playback.QualityDecision? =
+        runCatching { qualityFor() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
+
     private suspend fun start(
         startMs: Long, forceTranscode: Boolean, audioIndex: Int? = null, subtitleIndex: Int? = null, useMemory: Boolean = false,
         sourceId: String? = null, convert: Set<String>? = null,
+        /** The title's file and the quality, when [load] has asked for them already. */
+        file: dev.nitrate.core.model.MediaSource? = null, quality: kotlinx.coroutines.Deferred<dev.nitrate.core.playback.QualityDecision?>? = null,
     ) {
         val current = _item.value ?: return
         // Nothing learned from earlier failures any more (a failure converts that play only, and the
@@ -2369,19 +2379,6 @@ class PlaybackSession(
         val sound = convert ?: kept
         converted = sound
         forcedTranscode = forceTranscode
-        // Where the device is and the quality for it, once per title (Auto's speed test is kept a while).
-        if (qualityItem != current.id) {
-            qualityItem = current.id
-            _lowerQualityOffer.value = null
-            // Repackaging was for that title.
-            repackaged = false
-            _skipOffer.value = false
-            stallCounter.reset()
-            _quality.value = runCatching { qualityFor() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
-            _quality.value?.let { q -> log(q.describe()) { "Quality: $it" } }
-        }
-        // At home (not lowered) the settings' own limit, so a change made while playing counts.
-        val maxBitrate = _quality.value?.takeIf { it.place != dev.nitrate.core.playback.NetworkPlace.HOME || it.lowered }?.limitBps
         // What the user picked for this show (matched to this episode's streams) or this title.
         var audio = audioIndex
         var subtitle = subtitleIndex
@@ -2389,7 +2386,7 @@ class PlaybackSession(
         if (useMemory && audio == null && subtitle == null && decider != null) {
             // The order of choice: the show's way of watching or picks, the starting way, the file's
             // trusted tags, the server's picks (logged with the step that chose each).
-            runCatching { server.mediaSource(current.id) }.getOrNull()?.let { src ->
+            (file ?: runCatching { server.mediaSource(current.id) }.getOrNull())?.let { src ->
                 runCatching { decider.decide(current, src) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()?.let { setup ->
                     audio = setup.audioIndex
                     subtitle = setup.subtitleIndex
@@ -2402,7 +2399,7 @@ class PlaybackSession(
             val wantDescribed = runCatching { describedAudio() }.getOrDefault(false)
             // The file's tracks are only needed for a remembered pick or the audio-description choice
             // (which also steers away from a described track the server would start with).
-            runCatching { server.mediaSource(current.id) }.getOrNull()?.let { src ->
+            (file ?: runCatching { server.mediaSource(current.id) }.getOrNull())?.let { src ->
                 if (choice != null) {
                     val (a, sub) = TrackMemory.pick(src.streams, choice)
                     audio = a
@@ -2415,6 +2412,19 @@ class PlaybackSession(
                 }
             }
         }
+        // Where the device is and the quality for it, once per title (Auto's speed test is kept a while).
+        if (qualityItem != current.id) {
+            qualityItem = current.id
+            _lowerQualityOffer.value = null
+            // Repackaging was for that title.
+            repackaged = false
+            _skipOffer.value = false
+            stallCounter.reset()
+            _quality.value = if (quality != null) quality.await() else askQuality()
+            _quality.value?.let { q -> log(q.describe()) { "Quality: $it" } }
+        }
+        // At home (not lowered) the settings' own limit, so a change made while playing counts.
+        val maxBitrate = _quality.value?.takeIf { it.place != dev.nitrate.core.playback.NetworkPlace.HOME || it.lowered }?.limitBps
         val audioIndex = audio
         val subtitleIndex = subtitle
         log("Ask the server how to play ${current.id} from ${startMs}ms (forceTranscode=$forceTranscode, audio=$audioIndex, subtitle=$subtitleIndex" + (if (sound.isNotEmpty()) ", converted: ${sound.joinToString()}" else "") + (if (plainConversion) ", plain 8-bit H.264 conversion" else "") + ")")

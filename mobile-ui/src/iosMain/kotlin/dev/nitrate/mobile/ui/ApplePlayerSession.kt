@@ -329,11 +329,14 @@ class ApplePlayerSession(private val container: AppContainer, private val report
     fun load(itemId: String, fromStart: Boolean, startMs: Long?) {
         scope.launch {
             runCatching {
-                val item = server.getItem(itemId)
+                // Asked alongside the title, and kept for [play].
+                val quality = launch { travel.maxBitrateFor(itemId) }
+                val (item, file) = server.itemToPlay(itemId)
                 _item.value = item
                 askForBars(item.id)
                 val start = startMs ?: if (fromStart) 0L else item.user.positionMs
-                tracks = runCatching { container.trackSetup(item, usingFile = true) }.getOrNull()
+                tracks = runCatching { container.trackSetup(item, usingFile = true, source = file) }.getOrNull()
+                quality.join()
                 play(itemId, start, tracks?.audioIndex, tracks?.subtitleIndex)
                 launch {
                     _segments.value = runCatching { server.mediaSegments(itemId) }.getOrDefault(emptyList())

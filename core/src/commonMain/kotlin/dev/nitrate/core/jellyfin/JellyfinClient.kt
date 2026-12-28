@@ -1566,6 +1566,19 @@ class JellyfinClient(
         }
     }
 
+    // The title's own answer lists its files: asked for once, not again for the file.
+    override suspend fun itemToPlay(id: String): Pair<MediaItem, MediaSource?> {
+        if (refused("item", id)) return super.itemToPlay(id)
+        val dto = try {
+            get("Items", id).decode<ItemDto>()
+        } catch (e: ClientRequestException) {
+            // A shared playlist, or a title that's gone: as [getItem] has it.
+            if (e.response.status != HttpStatusCode.NotFound) throw e
+            return super.itemToPlay(id)
+        }
+        return dto.toMediaItem() to dto.mediaSources?.firstOrNull()?.toMediaSource()
+    }
+
     // Lookups the server answered 404 to, for this account (kind:id → when), so each page load
     // doesn't ask again: a shared playlist's single lookup and its items (Jellyfin checks only the
     // owner there), or a title that's gone. Forgotten after [REFUSED_MS].
@@ -1595,16 +1608,20 @@ class JellyfinClient(
     override suspend fun episodes(seriesId: String, seasonId: String) =
         items("Shows", seriesId, "Episodes", query = mapOf("seasonId" to seasonId, "fields" to "Overview,PrimaryImageAspectRatio,SpecialEpisodeNumbers"))
 
-    override suspend fun allEpisodes(seriesId: String): List<MediaItem> {
-        // Specials' "airs before/after" come only when asked for (SpecialEpisodeNumbers): viewing order needs them.
-        val all = get("Shows", seriesId, "Episodes", query = mapOf("enableUserData" to true, "fields" to "SpecialEpisodeNumbers")).decode<QueryResultDto<ItemDto>>().items
-        // Some servers list season 0 only when asked for it directly.
-        val specials = runCatching {
-            get("Shows", seriesId, "Episodes", query = mapOf("season" to 0, "enableUserData" to true, "fields" to "SpecialEpisodeNumbers")).decode<QueryResultDto<ItemDto>>().items
-        }.getOrDefault(emptyList())
+    override suspend fun allEpisodes(seriesId: String): List<MediaItem> = kotlinx.coroutines.coroutineScope {
+        val path = arrayOf("Shows", seriesId, "Episodes")
+        // Some servers list season 0 only when asked for it directly: asked alongside.
+        val specials = async {
+            runCatching { get(*path, query = ALL_EPISODES + ("season" to 0)).decode<QueryResultDto<ItemDto>>().items }.getOrDefault(emptyList())
+        }
+        val all = get(*path, query = ALL_EPISODES).decode<QueryResultDto<ItemDto>>().items
         // Placeholder "missing" episodes are excluded even if the server creates them.
-        return (all + specials).distinctBy { it.id }.filter { it.locationType != "Virtual" }.map { it.toMediaItem() }
+        (all + specials.await()).distinctBy { it.id }.filter { it.locationType != "Virtual" }.map { it.toMediaItem() }
     }
+
+    // Kept half a minute at most, and let go as soon as anything watched changes.
+    override suspend fun episodesForPlay(seriesId: String): List<MediaItem> =
+        shared(dev.nitrate.core.cache.AnswerKind.WATCHING, arrayOf("Shows", seriesId, "Episodes"), ALL_EPISODES) { allEpisodes(seriesId) }
 
     override suspend fun nextAiring(seriesId: String): MediaItem? =
         items("Items", query = mapOf(
@@ -2394,6 +2411,7 @@ class JellyfinClient(
     override suspend fun saveChannel(channel: dev.nitrate.core.channels.HouseChannel, startOver: Boolean) = channelsApi.save(channel, startOver)
     override suspend fun deleteChannel(channelId: String) = channelsApi.delete(channelId)
     override suspend fun companion() = companionApi.info()
+    override suspend fun companionOffers(feature: String) = companionHas(feature)
     override suspend fun companionUpdates() =
         shared(dev.nitrate.core.cache.AnswerKind.COMPANION, arrayOf("Nitrate", "Updates")) { companionApi.updates() }
     override suspend fun checkCompanionUpdates() = companionApi.checkUpdates()
@@ -3659,6 +3677,9 @@ class JellyfinClient(
 
         /** How long the Companion plugin's feature list is trusted. */
         const val COMPANION_FEATURES_MS = 5 * 60_000L
+
+        /** Specials' "airs before/after" come only when asked for (SpecialEpisodeNumbers): viewing order needs them. */
+        val ALL_EPISODES = mapOf("enableUserData" to true, "fields" to "SpecialEpisodeNumbers")
 
         /** Lists that count every match unless told not to. */
         val COUNTING_LISTS = setOf("Items", "UserItems/Resume", "Shows/NextUp")

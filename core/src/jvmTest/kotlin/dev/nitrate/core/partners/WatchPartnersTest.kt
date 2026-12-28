@@ -371,6 +371,7 @@ class WatchPartnersTest {
             java.lang.reflect.Proxy.newProxyInstance(dev.nitrate.core.MediaServer::class.java.classLoader, arrayOf(dev.nitrate.core.MediaServer::class.java)) { _, m, _ ->
                 when (m.name) {
                     "companion" -> dev.nitrate.core.companion.CompanionInfo("1", setOf("partners"))
+                    "companionOffers" -> true
                     "partners" -> PartnersInfo(listOf(WatchGroup("g1", "bear", "Bear", listOf(dev.nitrate.core.writing.UserRef("sam", "Sam")), 0, weekly.copy(softLock = soft), lockedFromId = "e1-3", opensDay = 4)), emptyList(), emptyList())
                     "titleItems" -> eps
                     else -> throw UnsupportedOperationException(m.name)
@@ -452,6 +453,7 @@ class WatchPartnersTest {
         java.lang.reflect.Proxy.newProxyInstance(dev.nitrate.core.MediaServer::class.java.classLoader, arrayOf(dev.nitrate.core.MediaServer::class.java)) { _, m, _ ->
             when (m.name) {
                 "companion" -> dev.nitrate.core.companion.CompanionInfo("1", setOf("partners"))
+                "companionOffers" -> true
                 "partners" -> PartnersInfo(listOf(group), emptyList(), emptyList())
                 "titleItems" -> eps
                 else -> throw UnsupportedOperationException(m.name)

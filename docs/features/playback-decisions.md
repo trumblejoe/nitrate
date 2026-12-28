@@ -28,6 +28,17 @@ For each part of a file (picture, sound), the first of these that can take it pl
 
 Each step costs more than the one before it: a conversion loads the server and can lose quality. Nitrate always aims for the earliest step that plays smoothly.
 
+## From Play to the first picture
+
+Every answer the player waits for in turn is a trip to the server the viewer sits through, so what can be asked together is, and nothing is asked twice:
+
+1. **Before the player opens**: the guards (`PluginRegistry.checkBeforePlay`) look at the title side by side; the first in order with a question still decides. The show's episodes, which picking what plays, the missed-episode check and Catch up all need, come from one asking (`MediaServer.episodesForPlay`: kept half a minute at most, let go as soon as anything watched changes; everything else reads `allEpisodes` afresh). Whether the Companion is there comes from what's known (`companionOffers`, five minutes).
+2. **The title**, with its file from the same answer (`itemToPlay`), and alongside it where the device is and the quality for that (`qualityFor`).
+3. **What the tracks are chosen by**, together: the show's original language, the Companion's subtitle readings and the account's languages (`AppContainer.decideTracks`, 3 seconds each at most).
+4. **How to play it** (`resolvePlayback`), then the TV's refresh-rate switch (only with Match frame rate at Always), then the file itself.
+
+`PlayStartTest` fails when a new question joins the queue instead of going alongside.
+
 ## Stage 1: what the device reports
 
 `DeviceProbe.probe` (Android) reads `MediaCodecList` once per app run and builds `DeviceCapabilities`. For each video codec (`VideoCodecCaps`) it records:

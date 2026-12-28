@@ -48,6 +48,7 @@ class PlayingServer(
     override suspend fun lyrics(itemId: String) = songLyrics[itemId]
     /** A title with lyrics plays as a song. */
     override suspend fun getItem(id: String) = fake.getItem(id).let { if (id in songLyrics) it.copy(mediaKind = dev.nitrate.core.model.MediaKind.AUDIO) else it }
+    override suspend fun itemToPlay(id: String) = getItem(id) to fake.mediaSource(id)
 
     companion object {
         val INTRO = MediaSegment(SegmentKind.INTRO, 60_000, 120_000)

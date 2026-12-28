@@ -16,7 +16,7 @@ object PlayTargets {
 
     suspend fun episodeFor(server: MediaServer, item: MediaItem): MediaItem? = when (item.kind) {
         ItemKind.SERIES -> {
-            val episodes = runCatching { server.allEpisodes(item.id) }.getOrDefault(emptyList())
+            val episodes = runCatching { server.episodesForPlay(item.id) }.getOrDefault(emptyList())
             if (episodes.isNotEmpty()) UpNext.fromNext(episodes).firstOrNull() ?: UpNext.inOrder(episodes).firstOrNull()
             // The episodes couldn't be read: the server's Next Up, else the first numbered season's first.
             else runCatching { server.nextUpFor(item.id) }.getOrNull()

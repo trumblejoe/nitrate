@@ -36,6 +36,7 @@ class DetailsAnswersTest {
             path == "/Items" && request.url.parameters["ids"] != null -> "marks"
             path.endsWith("/Seasons") -> "seasons"
             path.endsWith("/Episodes") -> "episodes"
+            path == "/Items/$film" -> "title"
             else -> path
         }
         synchronized(asked) { asked += shape }
@@ -44,6 +45,7 @@ class DetailsAnswersTest {
             "collection-items" -> """{"Items":[{"Id":"$film","Name":"One","Type":"Movie","ProductionYear":2001},{"Id":"dddddddddddddddddddddddddddddddd","Name":"Two","Type":"Movie","ProductionYear":2003}]}"""
             "seasons" -> """{"Items":[{"Id":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","Name":"Season 1","Type":"Season","IndexNumber":1}]}"""
             "episodes" -> """{"Items":[{"Id":"ffffffffffffffffffffffffffffffff","Name":"Pilot","Type":"Episode","IndexNumber":1}]}"""
+            "title" -> """{"Id":"$film","Name":"One","Type":"Movie","MediaSources":[{"Id":"$film","Container":"mkv","MediaStreams":[{"Index":0,"Type":"Video","Codec":"hevc"}]}]}"""
             else -> """{"Items":[{"Id":"$film","Name":"One","Type":"Movie","UserData":{"Played":true}}]}"""
         }
         respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
@@ -92,5 +94,24 @@ class DetailsAnswersTest {
         // Coming back from the player: the marks, asked straight each time (never kept).
         repeat(2) { c.userStates(listOf("ffffffff-ffff-ffff-ffff-ffffffffffff")) }
         assertEquals(listOf("seasons", "episodes", "marks", "marks"), asked.toList())
+    }
+
+    /** Play on an episode reads its show for missed episodes, Catch up and what to play: one ask serves them, until something is watched. */
+    @Test fun aPlayReadsItsShowOnce() = runBlocking {
+        val c = client()
+        repeat(3) { assertEquals(1, c.episodesForPlay(show).size) }
+        // The list, and season 0 asked for directly.
+        assertEquals(listOf("episodes", "episodes"), asked.toList())
+        c.setPlayed(film, true)
+        synchronized(asked) { asked.clear() }
+        c.episodesForPlay(show)
+        assertEquals(listOf("episodes", "episodes"), asked.toList())
+    }
+
+    @Test fun aTitleToPlayComesWithItsFileInOneAnswer() = runBlocking {
+        val (item, file) = client().itemToPlay(film)
+        assertEquals("One", item.name)
+        assertEquals("hevc", file?.streams?.single()?.codec)
+        assertEquals(listOf("title"), asked.toList())
     }
 }

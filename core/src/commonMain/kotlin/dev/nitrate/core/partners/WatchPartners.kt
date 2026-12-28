@@ -1198,7 +1198,7 @@ class WatchPartnersPlugin : PlaybackGuard {
      */
     suspend fun refusedInSession(host: PluginHost, groupId: String, item: MediaItem): Words? {
         if (item.user.played) return null
-        if (host.server.companion()?.features?.contains(WatchPartners.FEATURE) != true) return null
+        if (!host.server.companionOffers(WatchPartners.FEATURE)) return null
         val each = runCatching { host.server.partners() }.getOrNull()?.each(groupId).orEmpty()
         // Out in one of the group's titles that holds it is enough, when it wasn't said which it's for.
         var why: Words? = null
@@ -1236,7 +1236,7 @@ class WatchPartnersPlugin : PlaybackGuard {
         // Handed to the player ([takeOrigin]); an answer to the question below takes its place.
         if (origin != null) answer(host, item, origin) else cancelled(item, host)
         if (!item.isPlayable) return GuardDecision.Allow
-        if (host.server.companion()?.features?.contains(WatchPartners.FEATURE) != true) return GuardDecision.Allow
+        if (!host.server.companionOffers(WatchPartners.FEATURE)) return GuardDecision.Allow
         val info = runCatching { host.server.partners() }.getOrNull() ?: return GuardDecision.Allow
         val card = (origin as? PlayOrigin.GroupCard)?.groupId
         val mine = origin == PlayOrigin.ForMyself

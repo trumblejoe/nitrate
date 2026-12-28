@@ -77,4 +77,25 @@ class CheckBeforeSendingTest {
         registry.checkBeforePlay(episode, dev.nitrate.core.partners.PlayOrigin.GroupCard("g")) { GuardAction.PlayAnyway }
         assertEquals(listOf("e3 GroupCard(groupId=g)"), heard)
     }
+
+    private fun slow(name: String, decision: GuardDecision) = object : PlaybackGuard {
+        override val id = name
+        override val name = Words.plain(name)
+        override val description = Words.NONE
+        override val enabledByDefault = true
+        override suspend fun beforePlay(item: MediaItem, host: PluginHost): GuardDecision { kotlinx.coroutines.delay(1_000); return decision }
+    }
+
+    @Test fun guardsLookTogetherSoAPlayWaitsForTheSlowestNotForAllOfThem() = runTest {
+        val clear = PluginRegistry(listOf(slow("a", GuardDecision.Allow), slow("b", GuardDecision.Allow), slow("c", GuardDecision.Allow)), PluginHost(server, store))
+        assertEquals(GuardAction.PlayAnyway, clear.checkBeforePlay(episode) { GuardAction.Cancel })
+        assertEquals(1_000L, testScheduler.currentTime)
+        // Two with a question: only the first one's is asked, as before.
+        val first = asking(GuardAction.Cancel)
+        val asked = mutableListOf<GuardDecision.Ask>()
+        val both = PluginRegistry(listOf(slow("a", first), slow("b", asking(GuardAction.PlayAnyway))), PluginHost(server, store))
+        both.checkBeforePlay(episode) { asked += it; GuardAction.PlayAnyway }
+        assertEquals(1, asked.size)
+        assertEquals(true, asked.single() === first)
+    }
 }

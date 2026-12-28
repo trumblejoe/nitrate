@@ -163,6 +163,7 @@ class GroupRecordTest {
         java.lang.reflect.Proxy.newProxyInstance(dev.nitrate.core.MediaServer::class.java.classLoader, arrayOf(dev.nitrate.core.MediaServer::class.java)) { _, m, _ ->
             when (m.name) {
                 "companion" -> dev.nitrate.core.companion.CompanionInfo("1", setOf("partners", "grouprecord", "groupwatch"))
+                "companionOffers" -> true
                 "partners" -> partners
                 "titleItems" -> eps
                 "getUserId" -> "me"
