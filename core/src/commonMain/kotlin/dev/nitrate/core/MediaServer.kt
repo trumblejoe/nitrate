@@ -1382,11 +1382,21 @@ interface MediaServer {
      */
     suspend fun userStates(ids: List<String>): Map<String, dev.nitrate.core.model.UserState> = emptyMap()
 
+    /**
+     * What each collection [filmId] is in holds, for the film's saga (`NextInCollection`). A franchise of
+     * films and shows stands as the film series inside it that has the film.
+     */
+    suspend fun sagasOf(filmId: String): List<List<MediaItem>> = collectionsOf(filmId).take(5).map { set ->
+        val titles = collectionItems(set.id)
+        val series = if (titles.any { it.kind != dev.nitrate.core.model.ItemKind.MOVIE } || titles.size > dev.nitrate.core.playback.NextInCollection.MAX_SIZE)
+            runCatching { collectionDetail(set.id) }.getOrNull()?.seriesOf(filmId)?.titles?.toSet() else null
+        if (series == null) titles else titles.filter { it.id in series }
+    }
+
     /** The film after [current] in its saga ("Next in collection"), if any. */
     suspend fun nextInCollection(current: MediaItem): MediaItem? {
         if (current.kind != dev.nitrate.core.model.ItemKind.MOVIE) return null
-        val sagas = collectionsOf(current.id).take(5).map { collectionItems(it.id) }
-        return dev.nitrate.core.playback.NextInCollection.next(current, sagas)
+        return dev.nitrate.core.playback.NextInCollection.next(current, sagasOf(current.id))
     }
 
     /** Genres in a library (or all libraries), for building rows. */
@@ -1397,6 +1407,13 @@ interface MediaServer {
 
     /** All collections, for building rows. */
     suspend fun collections(): List<MediaItem> = unsupported()
+
+    /** Every collection with what it holds and how far the user is in it (names and pictures only without the Companion). */
+    suspend fun collectionShelf(): dev.nitrate.core.collections.CollectionShelf =
+        dev.nitrate.core.collections.CollectionShelf(collections().map { dev.nitrate.core.collections.ShelfCollection(it) })
+
+    /** What the Companion knows of a collection beyond its titles; null without it. */
+    suspend fun collectionDetail(collectionId: String): dev.nitrate.core.collections.CollectionDetail? = null
 
     /** All playlists, for building rows. */
     suspend fun playlists(): List<MediaItem> = unsupported()

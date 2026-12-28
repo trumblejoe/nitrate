@@ -27,7 +27,7 @@
                     <button type="button" role="tab" class="nitrateTab" data-tab="updates">Updates</button>
                     <button type="button" role="tab" class="nitrateTab" data-tab="watching">Watching and reading</button>
                     <button type="button" role="tab" class="nitrateTab" data-tab="together">Together</button>
-                    <button type="button" role="tab" class="nitrateTab" data-tab="collections">Smart collections</button>
+                    <button type="button" role="tab" class="nitrateTab" data-tab="collections">Collections</button>
                     <button type="button" role="tab" class="nitrateTab" data-tab="people">People and sign-in</button>
                     <button type="button" role="tab" class="nitrateTab" data-tab="tracks">Unwanted tracks</button>
                     <button type="button" role="tab" class="nitrateTab" data-tab="activity">Activity</button>
@@ -107,6 +107,9 @@
 
                 </div>
                 <div class="nitratePanel" data-panel="collections">
+                <!-- Franchise collections: the logic's own settings, as under Together. -->
+                <div id="LogicSettings-collections" class="logicSettingsBox"></div>
+
                 <h3>Smart collections</h3>
                 <div class="fieldDescription" style="margin-bottom:1em">
                     Ordinary Jellyfin collections that keep themselves up to date from rules: every condition you fill in must

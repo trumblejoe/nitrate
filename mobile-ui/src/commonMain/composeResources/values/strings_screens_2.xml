@@ -441,7 +441,24 @@
     <string name="customize_sheet_title">Customize</string>
     <string name="customize_sheet_this_section">This section</string>
     <string name="customize_sheet_this_page">This page</string>
-    <string name="collection_page_continue">Continue: %1$s</string>
+    <string name="collection_page_behind">%1$s to %2$s</string>
+    <string name="collection_page_behind_seen">%1$d watched</string>
+    <string name="collection_page_behind_missing">%1$d not in your library</string>
+    <string name="collection_page_show_behind">Show the titles before these</string>
+    <string name="collection_page_hide_behind">Hide the titles before these</string>
+    <string name="collections_page_options">Collection options</string>
+    <string name="collections_page_sort">Sort</string>
+    <string name="collections_page_missing">Show missing titles</string>
+    <string name="collections_page_missing_note">On a franchise’s page, the titles that aren’t in your library.</string>
+    <string name="collections_page_continue">Continue</string>
+    <string name="collections_page_see_all">See all %1$d</string>
+    <string name="collections_page_more">More collections</string>
+    <plurals name="collections_page_such_as">
+        <item quantity="one">%1$d collection, %2$s</item>
+        <item quantity="other">%1$d collections, such as %2$s</item>
+    </plurals>
+    <string name="collections_page_empty">There are no collections yet.</string>
+    <string name="collection_page_continue">Continue %1$s</string>
     <string name="collection_page_play_in_order">Play in order</string>
     <string name="collection_page_from_start">Start over</string>
     <string name="collection_page_shuffle">Shuffle</string>
@@ -451,12 +468,7 @@
     <string name="collection_page_done">Done</string>
     <string name="collection_page_next_badge">NEXT</string>
     <string name="collection_page_watched">Watched</string>
-    <string name="collection_page_play_title">Play %1$s</string>
     <string name="collection_page_remove_title">Remove %1$s from this collection</string>
-    <plurals name="collection_page_titles">
-        <item quantity="one">%1$d title</item>
-        <item quantity="other">%1$d titles</item>
-    </plurals>
     <string name="customize_sheet_title_theme">Title theme</string>
     <string name="customize_sheet_title_theme_detail">In a row shown full screen, the title's own cutout artwork stands in its picture.</string>
     <string name="customize_sheet_every_page">Every page  ›</string>

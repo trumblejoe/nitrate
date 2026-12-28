@@ -70,34 +70,32 @@ import dev.nitrate.mobile.ui.res.collection_page_from_start
 import dev.nitrate.mobile.ui.res.collection_page_more
 import dev.nitrate.mobile.ui.res.collection_page_next_badge
 import dev.nitrate.mobile.ui.res.collection_page_play_in_order
-import dev.nitrate.mobile.ui.res.collection_page_play_title
 import dev.nitrate.mobile.ui.res.collection_page_remove_title
 import dev.nitrate.mobile.ui.res.collection_page_shuffle
-import dev.nitrate.mobile.ui.res.collection_page_titles
 import dev.nitrate.mobile.ui.res.collection_page_watched
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * A collection's page, shaped like a playlist's: the artwork with the cutout of what's NEXT (title
- * themes), how many are watched, Continue, Play in order, Shuffle and More, then its titles in release
- * order (a tap opens one, its play button plays it; Edit removes, for those who may change collections).
+ * themes), how many are watched, Continue (a show's next episode), Play in order, Shuffle and More, then
+ * its titles ([collectionTitles]; Edit removes, for those who may change collections).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CollectionPage(actions: AppActions, collection: MediaItem, contents: List<MediaItem>, vm: DetailsViewModel) {
+internal fun CollectionPage(actions: AppActions, collection: MediaItem, contents: List<MediaItem>, detail: dev.nitrate.core.collections.CollectionDetail?, vm: DetailsViewModel) {
     val server = actions.server
     val prefs = LocalDisplayPrefs.current
     val account by actions.container.account.collectAsState()
-    val ordered = remember(contents) { CollectionPages.inOrder(contents) }
-    val status = CollectionPages.status(ordered)
-    val next = status.next
-    val canContinue = CollectionPages.canContinue(ordered, status)
+    val page = dev.nitrate.android.viewmodel.rememberCollectionPage(server, actions.container.displaySettings, collection.id, contents, detail)
+    val ordered = page.view.titles
+    val status = page.view.status
+    val next = page.continues
+    val canContinue = page.view.canContinue
     val first = ordered.firstOrNull { !it.isMissing }
     var editing by remember { mutableStateOf(false) }
     // Display → Details pages → Look: the collection drawn as its titles are (core `LookPages`), Classic as before.
     prefs.detailsStyle.takeIf { dev.nitrate.core.details.LookPages.draws(it, dev.nitrate.core.details.LookPage.COLLECTION) }?.let { look ->
-        CollectionLook(actions, look, collection, ordered, status, canContinue, editing, { editing = it }, vm)
+        CollectionLook(actions, look, collection, page, detail?.section, editing, { editing = it }, vm)
         return
     }
     BackScaffold(
@@ -109,11 +107,12 @@ internal fun CollectionPage(actions: AppActions, collection: MediaItem, contents
             }
         },
     ) { padding ->
+        var unfolded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
         val safeList = spoilerSafe(ordered)
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item(key = "hero") {
-                val themed = (next ?: first)?.takeIf { it.kind in TitleThemes.WITH_ART && TitleThemes.on(prefs, PageKeys.COLLECTIONS) }
-                val backdrop = server.backdropUrl(collection) ?: (next ?: first)?.let(server::backdropUrl)
+                val themed = (status.next ?: first)?.takeIf { it.kind in TitleThemes.WITH_ART && TitleThemes.on(prefs, PageKeys.COLLECTIONS) }
+                val backdrop = server.backdropUrl(collection) ?: (status.next ?: first)?.let(server::backdropUrl)
                 Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
                     if (backdrop != null) AsyncImage(backdrop, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to MaterialTheme.colorScheme.background)))
@@ -132,9 +131,8 @@ internal fun CollectionPage(actions: AppActions, collection: MediaItem, contents
             item(key = "header") {
                 Column(Modifier.padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(collection.name, style = MaterialTheme.typography.headlineSmall)
-                    val runtime = ordered.sumOf { it.runtimeMs ?: 0L }
                     Text(
-                        listOfNotNull(pluralStringResource(Res.plurals.collection_page_titles, ordered.size, ordered.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString(" · "),
+                        listOfNotNull(detail?.section?.one?.text(), page.view.facts?.text()).joinToString("  ·  "),
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     // Group or Individual: the collection's pill (in one of the user's groups).
@@ -147,7 +145,7 @@ internal fun CollectionPage(actions: AppActions, collection: MediaItem, contents
                         Text(status.line.text(), style = MaterialTheme.typography.labelLarge)
                     }
                     if (canContinue && next != null) {
-                        PillButton(stringResource(Res.string.collection_page_continue, dev.nitrate.core.recap.CatchUps.label(next).text()), Icons.Default.PlayArrow, primary = true,
+                        PillButton(stringResource(Res.string.collection_page_continue, dev.nitrate.core.collections.CollectionFacts.next(next).text()), Icons.Default.PlayArrow, primary = true,
                             onClick = { actions.play(next, false) }, modifier = Modifier.fillMaxWidth())
                     } else if (first != null) {
                         PillButton(stringResource(Res.string.collection_page_play_in_order), Icons.Default.PlayArrow, primary = true, onClick = { actions.play(first, true) }, modifier = Modifier.fillMaxWidth())
@@ -165,45 +163,9 @@ internal fun CollectionPage(actions: AppActions, collection: MediaItem, contents
                     collection.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
-            itemsIndexed(safeList, key = { _, it -> it.id }) { _, item -> CollectionEntry(actions, collection, item, editing, canContinue && item.id == next?.id, vm) }
+            collectionTitles(actions, collection, page, safeList, prefs.easyMode, editing, unfolded, { unfolded = it }, vm)
         }
     }
-}
-
-/** One of a collection's titles: its picture, name and year, NEXT, Watched, its length and Play (Edit: remove it). */
-@Composable
-private fun CollectionEntry(actions: AppActions, collection: MediaItem, item: MediaItem, editing: Boolean, isNext: Boolean, vm: DetailsViewModel) {
-    val server = actions.server
-    val prefs = LocalDisplayPrefs.current
-        val thumb = server.cardImage(item, CardShape.WIDE, 160)
-        ListItem(
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.clickable(enabled = !editing) { actions.open(item, "collection-${collection.id}-${item.id}") },
-            leadingContent = {
-                Box(Modifier.height(48.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small)) {
-                    if (thumb != null) AsyncImage(thumb, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
-                }
-            },
-            headlineContent = { Text(item.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            supportingContent = { Text(item.productionYear?.toString().orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            trailingContent = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (editing) {
-                        IconButton(onClick = { vm.removeFromCollection(item) }) { Icon(Icons.Default.Close, stringResource(Res.string.collection_page_remove_title, item.spokenTitle)) }
-                    } else {
-                        if (isNext) Text(
-                            stringResource(Res.string.collection_page_next_badge), style = MaterialTheme.typography.labelSmall, color = Color.Black,
-                            modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color.White).padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                        if (item.user.played && prefs.watchedMarks) Icon(Icons.Default.Check, stringResource(Res.string.collection_page_watched), tint = MaterialTheme.colorScheme.primary)
-                        item.runtimeMs?.takeIf { prefs.runtime }?.let { Text(formatRuntime(it).text(), style = MaterialTheme.typography.labelMedium) }
-                        if (item.isPlayable || item.kind == dev.nitrate.core.model.ItemKind.SERIES) IconButton(onClick = { actions.play(item, false) }) {
-                            Icon(Icons.Default.PlayArrow, stringResource(Res.string.collection_page_play_title, item.spokenTitle))
-                        }
-                    }
-                }
-            },
-        )
 }
 
 /**
@@ -217,27 +179,31 @@ private fun CollectionLook(
     actions: AppActions,
     look: dev.nitrate.core.details.DetailsStyle,
     collection: MediaItem,
-    ordered: List<MediaItem>,
-    status: dev.nitrate.core.playlists.PlaylistStatus,
-    canContinue: Boolean,
+    page: dev.nitrate.android.viewmodel.CollectionPageState,
+    section: dev.nitrate.core.collections.CollectionSection?,
     editing: Boolean,
     onEditing: (Boolean) -> Unit,
     vm: DetailsViewModel,
 ) {
     val server = actions.server
     val account by actions.container.account.collectAsState()
-    val next = status.next
+    val ordered = page.view.titles
+    val status = page.view.status
+    val canContinue = page.view.canContinue
+    val next = page.continues
     val present = ordered.filter { !it.isMissing }
     val first = present.firstOrNull()
-    val art = dev.nitrate.core.details.LookPages.listArt(collection, present, next) { server.backdropUrl(it) != null }
-    val poster = dev.nitrate.core.details.LookPages.listPoster(collection, present, next)
+    val art = dev.nitrate.core.details.LookPages.listArt(collection, present, status.next) { server.backdropUrl(it) != null }
+    val poster = dev.nitrate.core.details.LookPages.listPoster(collection, present, status.next)
     val tint by rememberArtworkColor(server.backdropUrl(art))
     dev.nitrate.showviews.look.DrenchFrom(tint)
     val letterbox = look.top == dev.nitrate.core.details.DetailsTop.LETTERBOX
     AlwaysDark {
         LookTint(tint) {
             LookBackdrop(look, art, server, tint) {
+        var unfolded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
                 val safeList = spoilerSafe(ordered)
+                val easy = LocalDisplayPrefs.current.easyMode
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset(24.dp))) {
                     item(key = "header") {
                         val title: @Composable () -> Unit = { LookTitle(collection, collection.name, look.title, server.logoUrl(collection).takeIf { LocalDisplayPrefs.current.logos }, null, null, centred = letterbox) }
@@ -245,9 +211,8 @@ private fun CollectionLook(
                             look, poster = poster, art = art, server = server, wide = wideDetails(), title = title,
                             words = { inBand ->
                                 if (!inBand) title()
-                                val runtime = ordered.sumOf { it.runtimeMs ?: 0L }
                                 Text(
-                                    listOfNotNull(pluralStringResource(Res.plurals.collection_page_titles, ordered.size, ordered.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString("  ·  "),
+                                    listOfNotNull(section?.one?.text(), page.view.facts?.text()).joinToString("  ·  "),
                                     style = LocalLookType.current?.fact ?: MaterialTheme.typography.titleSmall, color = LocalLookType.current?.quiet ?: Color.White.copy(alpha = 0.72f),
                                 )
                                 if (status.total > 0) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -262,7 +227,7 @@ private fun CollectionLook(
                                 // Group or Individual: the collection's pill (in one of the user's groups).
                                 ViewingPill(actions, collection)
                                 if (canContinue && next != null) LookPlayButton(
-                                    stringResource(Res.string.collection_page_continue, dev.nitrate.core.recap.CatchUps.label(next).text()),
+                                    stringResource(Res.string.collection_page_continue, dev.nitrate.core.collections.CollectionFacts.next(next).text()),
                                     dev.nitrate.core.details.LookPages.left(next, next.user.positionMs)?.text(), dev.nitrate.core.details.LookPages.progress(next),
                                 ) { actions.play(next, false) }
                                 else LookPlayButton(stringResource(Res.string.collection_page_play_in_order), null, null, enabled = first != null) { first?.let { actions.play(it, true) } }
@@ -289,7 +254,7 @@ private fun CollectionLook(
                         )
                     }
                     item(key = "gap") { Spacer(Modifier.height(12.dp)) }
-                    itemsIndexed(safeList, key = { _, it -> it.id }) { _, item -> CollectionEntry(actions, collection, item, editing, canContinue && item.id == next?.id, vm) }
+                    collectionTitles(actions, collection, page, safeList, easy, editing, unfolded, { unfolded = it }, vm)
                 }
                 LookBack(actions)
             }

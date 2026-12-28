@@ -1,5 +1,7 @@
 package dev.nitrate.mobile
 
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.assertIsFocused
 import dev.nitrate.core.words.Words
 
@@ -1372,6 +1374,35 @@ class ScreenshotTest {
 
     /** A collection's page: its artwork, how many are watched, Continue with the one under way, its titles in release order. */
     @Test fun collectionPage() = shoot("phone-collection") { DetailsScreen(it, "c1", null) }
+
+    private fun collections(name: String, section: String? = null, server: dev.nitrate.core.MediaServer = dev.nitrate.testing.CollectionsServer(), wholeScreen: Boolean = false, act: () -> Unit = {}) =
+        shoot("phone-collections-$name", server = server, act = act, wholeScreen = wholeScreen) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-boxsets", startSection = section) }
+
+    /** The Collections library: the one last played large with its play button, the others being watched, then a row for each sort. */
+    @Test fun collectionsPage() = collections("page") {
+        settle(1_000)
+        check(saysAny("The Night Reel S") && saysAny("5 of 8 watched") && saysAny("See all 3") && saysAny("5 of 11")) { "the one last played, and the rows" }
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("See all 3"))).performScrollToNode(androidx.compose.ui.test.hasText("More collections"))
+        settle(400)
+        check(saysAny("such as") || saysAny("1 collection, Lumen Pictures")) { "the other sorts as lines" }
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("More collections"))).performScrollToIndex(0)
+        settle(400)
+    }
+    @Test fun collectionsSeries() = collections("series", "SERIES") { settle(500); check(saysAny("Film series") && saysAny("Dye Transfer") && !saysAny("Lumen Pictures")) { "one sort only" } }
+    @Test fun collectionsOptions() = collections("options", wholeScreen = true) {
+        settle(500); compose.onNodeWithContentDescription("Collection options").performClick(); settle(800)
+        compose.onNodeWithText("Show missing titles").assertIsOff()
+    }
+
+    /** A franchise: what's behind the user folded away, its missing titles only once asked for, in the order chosen. */
+    @Test fun franchisePage() = shoot("phone-franchise", server = dev.nitrate.testing.CollectionsServer(), act = {
+        settle(800)
+        val page = compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Continue The Night Reel S", substring = true)))
+        page.performScrollToNode(androidx.compose.ui.test.hasText("4 watched")); settle(300)
+        check(!saysAny("Changeover") && !saysAny("Strikes Back") && saysAny("1977 to 1999")) { "the watched ones folded, nothing missing" }
+        compose.onNodeWithText("Not in your library").performClick(); settle(800)
+        page.performScrollToNode(androidx.compose.ui.test.hasText("Changeover: A Booth Story")); settle(300)
+    }) { DetailsScreen(it, "c-booth", null) }
 
     private fun fakeWithPictures(c: AppContainer) = (c.server as dev.nitrate.testing.FakeServer).apply { catchUpPictures = true }
 

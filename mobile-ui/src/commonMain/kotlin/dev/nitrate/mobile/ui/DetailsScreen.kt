@@ -203,7 +203,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
     }
     // A collection has a page of its own, shaped like a playlist's.
     if (item.kind == ItemKind.BOX_SET) {
-        CollectionPage(actions, item, state.contents, vm)
+        CollectionPage(actions, item, state.contents, state.inCollection, vm)
         return
     }
     val server = actions.server

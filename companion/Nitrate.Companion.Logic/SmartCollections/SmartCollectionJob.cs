@@ -94,7 +94,7 @@ public class SmartCollectionStore
 
 /// <summary>
 /// "Update smart collections" (nightly, and ten minutes after the library stops changing): keeps a
-/// real Jellyfin collection per rule (the plugin's settings), adding titles that now match and
+/// real Jellyfin collection for each franchise (<see cref="Nitrate.Companion.Franchises.FranchiseKeeper"/>) and per rule (the plugin's settings), adding titles that now match and
 /// removing ones that no longer do. A collection deleted by hand is made again; a rule removed
 /// leaves its collection as it is (an ordinary collection from then on).
 /// </summary>
@@ -105,15 +105,17 @@ public class SmartCollectionJob : IScheduledTask
     private readonly ILibraryManager _library;
     private readonly ICollectionManager _collections;
     private readonly IMediaSourceManager _sources;
+    private readonly Nitrate.Companion.Franchises.FranchiseKeeper _franchises;
     private readonly ILogger<SmartCollectionJob> _log;
 
     /// <summary>Initializes a new instance of the <see cref="SmartCollectionJob"/> class.</summary>
-    public SmartCollectionJob(SmartCollectionStore store, ILibraryManager library, ICollectionManager collections, IMediaSourceManager sources, ILogger<SmartCollectionJob> log)
+    public SmartCollectionJob(SmartCollectionStore store, ILibraryManager library, ICollectionManager collections, IMediaSourceManager sources, Nitrate.Companion.Franchises.FranchiseKeeper franchises, ILogger<SmartCollectionJob> log)
     {
         _store = store;
         _library = library;
         _collections = collections;
         _sources = sources;
+        _franchises = franchises;
         _log = log;
     }
 
@@ -127,7 +129,7 @@ public class SmartCollectionJob : IScheduledTask
     public const string TaskKey = "NitrateUpdateSmartCollections";
 
     /// <inheritdoc />
-    public string Description => "Keeps the Nitrate Companion's rule-based collections up to date.";
+    public string Description => "Keeps the Nitrate Companion's collections up to date: one for each franchise, when that's on, and those made from rules.";
 
     /// <inheritdoc />
     public string Category => "Nitrate Companion";
@@ -144,39 +146,10 @@ public class SmartCollectionJob : IScheduledTask
         await Running.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var rules = (Plugin.Instance?.Configuration.SmartCollections ?? Array.Empty<SmartRule>()).Where(r => r.Enabled && !string.IsNullOrWhiteSpace(r.Name)).ToList();
-            foreach (var gone in _store.Rules().Where(id => rules.All(r => r.Id != id)))
+            await UpdateRulesAsync(progress, cancellationToken).ConfigureAwait(false);
+            if (_franchises.Due)
             {
-                _store.Remove(gone);
-            }
-
-            if (rules.Count == 0)
-            {
-                return;
-            }
-
-            var streams = rules.Any(r => r.NeedsStreams);
-            var items = _library.GetItemList(new InternalItemsQuery
-            {
-                IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Series },
-                Recursive = true,
-                IsVirtualItem = false,
-            });
-            var facts = items.Select(i => Facts(i, streams)).ToList();
-            var now = DateTimeOffset.UtcNow;
-            var done = 0;
-            foreach (var rule in rules)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                progress.Report(100.0 * done++ / rules.Count);
-                try
-                {
-                    await UpdateAsync(rule, rule.Select(facts, now)).ConfigureAwait(false);
-                }
-                catch (Exception e) when (e is not OperationCanceledException)
-                {
-                    _log.LogWarning("Smart collection {Name}: {Message}", rule.Name, e.Message);
-                }
+                await _franchises.RunAsync(progress, cancellationToken).ConfigureAwait(false);
             }
 
             progress.Report(100);
@@ -184,6 +157,44 @@ public class SmartCollectionJob : IScheduledTask
         finally
         {
             Running.Release();
+        }
+    }
+
+    private async Task UpdateRulesAsync(IProgress<double> progress, CancellationToken cancellationToken)
+    {
+        var rules = (Plugin.Instance?.Configuration.SmartCollections ?? Array.Empty<SmartRule>()).Where(r => r.Enabled && !string.IsNullOrWhiteSpace(r.Name)).ToList();
+        foreach (var gone in _store.Rules().Where(id => rules.All(r => r.Id != id)))
+        {
+            _store.Remove(gone);
+        }
+
+        if (rules.Count == 0)
+        {
+            return;
+        }
+
+        var streams = rules.Any(r => r.NeedsStreams);
+        var items = _library.GetItemList(new InternalItemsQuery
+        {
+            IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Series },
+            Recursive = true,
+            IsVirtualItem = false,
+        });
+        var facts = items.Select(i => Facts(i, streams)).ToList();
+        var now = DateTimeOffset.UtcNow;
+        var done = 0;
+        foreach (var rule in rules)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            progress.Report(100.0 * done++ / rules.Count);
+            try
+            {
+                await UpdateAsync(rule, rule.Select(facts, now)).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                _log.LogWarning("Smart collection {Name}: {Message}", rule.Name, e.Message);
+            }
         }
     }
 
@@ -267,11 +278,13 @@ public sealed class SmartCollectionWatcher : IHostedService, IDisposable
     private static readonly TimeSpan Quiet = TimeSpan.FromMinutes(10);
     private readonly ILibraryManager _library;
     private readonly ITaskManager _tasks;
+    private readonly Nitrate.Companion.Franchises.FranchiseStore _franchises;
     private Timer? _timer;
 
     /// <summary>Initializes a new instance of the <see cref="SmartCollectionWatcher"/> class.</summary>
-    public SmartCollectionWatcher(ILibraryManager library, ITaskManager tasks)
+    public SmartCollectionWatcher(ILibraryManager library, ITaskManager tasks, Nitrate.Companion.Franchises.FranchiseStore franchises)
     {
+        _franchises = franchises;
         _library = library;
         _tasks = tasks;
     }
@@ -316,7 +329,7 @@ public sealed class SmartCollectionWatcher : IHostedService, IDisposable
             return;
         }
 
-        if ((Plugin.Instance?.Configuration.SmartCollections?.Length ?? 0) == 0)
+        if ((Plugin.Instance?.Configuration.SmartCollections?.Length ?? 0) == 0 && !_franchises.Settings.On)
         {
             return;
         }

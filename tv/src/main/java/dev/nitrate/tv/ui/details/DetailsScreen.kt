@@ -168,7 +168,8 @@ fun DetailsScreen(
     val playFocus = remember { FocusRequester() }
     // Play takes focus as the page opens: the header is laid out a frame or two after this runs (it's the
     // list's first row), so ask again each frame until it's there.
-    LaunchedEffect(item.id, state.tracks.isEmpty()) {
+    // Again when the user's own look replaces the one drawn before their settings were read: its button is a new one.
+    LaunchedEffect(item.id, state.tracks.isEmpty(), LocalDisplayPrefs.current.detailsStyle?.top) {
         repeat(30) {
             if (runCatching { playFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
             androidx.compose.runtime.withFrameNanos { }
@@ -176,7 +177,7 @@ fun DetailsScreen(
     }
     // A collection has a page of its own, shaped like a playlist's.
     if (item.kind == ItemKind.BOX_SET) {
-        CollectionPage(item, state.contents, repository, vm, playFocus, onPlay, onOpen, onPlayQueue, onManage, canCollect)
+        CollectionPage(item, state.contents, state.inCollection, repository, vm, playFocus, onPlay, onOpen, onPlayQueue, onManage, canCollect)
         return
     }
 

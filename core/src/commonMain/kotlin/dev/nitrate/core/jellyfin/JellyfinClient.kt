@@ -2218,6 +2218,7 @@ class JellyfinClient(
     private val channelsApi = JellyfinChannels(this)
     private val partnersApi = JellyfinPartners(this)
     private val diaryApi = JellyfinDiary(this)
+    private val collectionsApi = JellyfinCollections(this)
 
     override suspend fun diary(fromMs: Long?, toMs: Long?) = diaryApi.diary(fromMs, toMs)
     override suspend fun ownWatches(itemId: String) = if (companionHas(dev.nitrate.core.diary.Diary.WATCHES)) diaryApi.watches(itemId) else null
@@ -2654,7 +2655,7 @@ class JellyfinClient(
 
     override suspend fun collectionItems(collectionId: String): List<MediaItem> = items(
         "Items",
-        query = mapOf("parentId" to collectionId, "sortBy" to "ProductionYear,SortName", "sortOrder" to "Ascending,Ascending", "fields" to ROW_FIELDS, "limit" to 100),
+        query = mapOf("parentId" to collectionId, "sortBy" to "ProductionYear,SortName", "sortOrder" to "Ascending,Ascending", "fields" to ROW_FIELDS, "limit" to 500),
         kind = dev.nitrate.core.cache.AnswerKind.STRUCTURE,
     )
 
@@ -2683,20 +2684,33 @@ class JellyfinClient(
 
     override suspend fun collections(): List<MediaItem> = listOfType("BoxSet")
 
+    override suspend fun collectionShelf(): dev.nitrate.core.collections.CollectionShelf = coroutineScope {
+        val sets = async { listOfType("BoxSet", "PrimaryImageAspectRatio,SortName,Overview", images = "Primary,Backdrop,Logo") }
+        val shelf = if (companionHas(JellyfinCollections.FEATURE)) runCatching { collectionsApi.shelf() }.getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e else null } else null
+        shelf?.on(sets.await()) ?: dev.nitrate.core.collections.CollectionShelf(sets.await().map { dev.nitrate.core.collections.ShelfCollection(it) })
+    }
+
+    override suspend fun collectionDetail(collectionId: String) = if (companionHas(JellyfinCollections.FEATURE)) collectionsApi.detail(collectionId) else null
+
     // With each one's etag (made from when it was last saved): its contents kept on the device stay good until it changes.
     override suspend fun playlists(): List<MediaItem> = listOfType("Playlist", "PrimaryImageAspectRatio,Etag")
 
-    private suspend fun listOfType(type: String, fields: String = "PrimaryImageAspectRatio") =
+    private suspend fun listOfType(type: String, fields: String = "PrimaryImageAspectRatio", images: String = "Primary"): List<MediaItem> {
         // Names and pictures only: no total count and no watch data, which the server would
         // otherwise work out for every list.
-        items(
+        suspend fun page(from: Int) = items(
             "Items",
             query = mapOf(
                 "includeItemTypes" to type, "recursive" to true, "sortBy" to "SortName", "sortOrder" to "Ascending",
-                "fields" to fields, "limit" to 500,
-                "enableTotalRecordCount" to false, "enableUserData" to false, "imageTypeLimit" to 1, "enableImageTypes" to "Primary",
+                "fields" to fields, "startIndex" to from.takeIf { it > 0 }, "limit" to LIST_PAGE,
+                "enableTotalRecordCount" to false, "enableUserData" to false, "imageTypeLimit" to 1, "enableImageTypes" to images,
             ),
         )
+        // All of them, a part at a time.
+        val all = page(0).toMutableList()
+        while (all.isNotEmpty() && all.size % LIST_PAGE == 0) all += page(all.size).ifEmpty { break }
+        return all.distinctBy { it.id }
+    }
 
     // ---- Speed check ----
 
@@ -3543,6 +3557,7 @@ class JellyfinClient(
 
         /** Each request's tag, so the Companion plugin can time it under the app's own name. */
         const val QUERY_TAG_HEADER = "X-Nitrate-Query"
+        const val LIST_PAGE = 500
         const val ROW_FIELDS = "Overview,PrimaryImageAspectRatio,Genres"
         const val PROBE_TIMEOUT_MS = 5_000L
         /** How long "Because you watched" is reused before it's worked out again. */

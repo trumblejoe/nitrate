@@ -35,6 +35,10 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Up next** | What plays after this one: the card at the end of an episode, the listening queue | Next Up (that's the row) | `UpNext`, `PlaybackMoments.upNextAtMs` |
 | **Watch order** | The order a show's episodes and placed specials play in | Viewing order | `EpisodeOrder` |
 | **Catch up** | Pictures and lines from what was last watched, flipped through before carrying on | Recap, Last time (a **recap** is the part of an episode Skip recap skips) | `CatchUps`, `CatchUpRoute` |
+| **Franchise** | A collection of films and shows that share a world | Universe, Saga | `CollectionSection.FRANCHISE` |
+| **Film series** | Films that follow one another; also a run of films inside a franchise | Box set, Saga | `CollectionSection.SERIES`, `parts` |
+| **Under way** | Of a collection: some of it watched, not all | Started, In progress | `ShelfCollection.underWay` |
+| **Not in your library** | A collection's title the server doesn't have | Missing (except the "Show missing titles" switch), Unavailable | `isMissing` |
 
 ## Watching with other people
 

@@ -94,6 +94,8 @@ class DetailsCacheTest {
             override suspend fun getItem(id: String): MediaItem { asked += "item"; return fake.getItem(id) }
             override suspend fun collectionsOf(itemId: String): List<MediaItem> { asked += "collections"; return fake.collectionsOf(itemId) }
             override suspend fun collectionItems(collectionId: String): List<MediaItem> { asked += "collection-items"; return fake.collectionItems(collectionId) }
+            // Through this server's own calls above (delegated, it would be the fake's, uncounted).
+            override suspend fun sagasOf(filmId: String): List<List<MediaItem>> = collectionsOf(filmId).map { collectionItems(it.id) }
             override suspend fun similar(itemId: String): List<MediaItem> { asked += "similar"; return fake.similar(itemId) }
             override suspend fun userStates(ids: List<String>): Map<String, dev.nitrate.core.model.UserState> { asked += "marks"; return emptyMap() }
         }

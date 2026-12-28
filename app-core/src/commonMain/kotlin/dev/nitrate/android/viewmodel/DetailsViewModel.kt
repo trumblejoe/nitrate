@@ -10,6 +10,7 @@ import dev.nitrate.core.MediaServer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.ItemKind
@@ -26,6 +27,8 @@ data class DetailsState(
     val nextUp: MediaItem? = null,
     /** What a collection (box set) holds. */
     val contents: List<MediaItem> = emptyList(),
+    /** What the Companion adds about a collection: its missing titles, film series and orders. */
+    val inCollection: dev.nitrate.core.collections.CollectionDetail? = null,
     /** An album's tracks. */
     val tracks: List<MediaItem> = emptyList(),
     /** An artist's albums. */
@@ -96,7 +99,7 @@ class DetailsViewModel(
             if (item.kind == ItemKind.EPISODE) item.seriesId?.let { loadSeries(it, item.seasonId) }
             if (item.kind == ItemKind.MOVIE) {
                 // The same requests as the player's Next in collection, so the kept answers serve both.
-                val sagas = runCatching { repository.collectionsOf(item.id).take(5).map { repository.collectionItems(it.id) } }.getOrDefault(emptyList())
+                val sagas = runCatching { repository.sagasOf(item.id) }.getOrDefault(emptyList())
                 val saga = if (sagas.isEmpty()) emptyList() else dev.nitrate.core.playback.NextInCollection.saga(item, sagas)
                 _state.update { it.copy(collection = saga.takeIf { l -> l.size > 1 }.orEmpty()) }
             }
@@ -106,7 +109,11 @@ class DetailsViewModel(
                 _state.update { it.copy(issues = runCatching { repository.seriesIssues(item) }.getOrDefault(emptyList()).takeIf { l -> l.size > 1 }.orEmpty()) }
             }
             if (item.kind == ItemKind.BOX_SET) {
-                _state.update { it.copy(contents = runCatching { repository.collectionItems(itemId) }.getOrDefault(emptyList())) }
+                val asked = async { runCatching { repository.collectionDetail(itemId) } }
+                val contents = runCatching { repository.collectionItems(itemId) }.getOrDefault(emptyList())
+                // Couldn't be read this time: what the page showed last time stays.
+                val detail = asked.await().getOrElse { _state.value.inCollection }
+                _state.update { it.copy(contents = detail?.onto(contents) ?: contents, inCollection = detail) }
             }
             if (item.localTrailerCount + item.specialFeatureCount > 0) {
                 _state.update { it.copy(extras = runCatching { repository.extras(itemId) }.getOrDefault(it.extras)) }
@@ -134,12 +141,13 @@ class DetailsViewModel(
             val states = if (ids.isEmpty()) emptyMap() else runCatching { repository.userStates(ids) }.getOrDefault(emptyMap())
             fun List<MediaItem>.fresh() = map { e -> states[e.id]?.let { e.copy(user = it) } ?: e }
             launch { loadWatches(item) }
+            val detail = if (item.kind == ItemKind.BOX_SET) runCatching { repository.collectionDetail(itemId) }.getOrDefault(shown.inCollection) else null
             // A show's next episode may have moved on.
             val nextUp = if (item.kind == ItemKind.SERIES) dev.nitrate.core.playback.PlayTargets.nextOf(repository, item.id) ?: shown.nextUp else shown.nextUp
             _state.update {
                 it.copy(
                     item = item, error = null, nextUp = nextUp,
-                    episodes = it.episodes.fresh(), collection = it.collection.fresh(), contents = it.contents.fresh(),
+                    episodes = it.episodes.fresh(), collection = it.collection.fresh(), contents = it.contents.fresh().let { l -> detail?.onto(l) ?: l }, inCollection = detail,
                     issues = it.issues.fresh(), similar = it.similar.fresh(), allEpisodes = it.allEpisodes.fresh(),
                 ).seasonsCounted()
             }
