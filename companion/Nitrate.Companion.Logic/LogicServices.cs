@@ -175,6 +175,11 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.SmartCollections.SmartCollectionStore(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "smart-collections.json")));
+        // A collection for each franchise, from the Nitrate Metadata DB's records (the smart collections' task keeps them too).
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Franchises.FranchiseStore(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
+        serviceCollection.AddSingleton<Nitrate.Companion.Franchises.IFranchiseSource, Nitrate.Companion.Franchises.PluginFranchiseSource>();
+        serviceCollection.AddSingleton<Nitrate.Companion.Franchises.ICollectionShelf, Nitrate.Companion.Franchises.JellyfinShelf>();
+        serviceCollection.AddSingleton<Nitrate.Companion.Franchises.FranchiseKeeper>();
         serviceCollection.AddHostedService<Nitrate.Companion.SmartCollections.SmartCollectionWatcher>();
         // Watched/Unwatched answered at once and saved to Jellyfin a moment later (kept in the database meanwhile).
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Watched.WatchedQueue(

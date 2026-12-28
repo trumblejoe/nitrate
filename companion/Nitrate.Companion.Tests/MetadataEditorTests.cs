@@ -452,7 +452,7 @@ public sealed class MetadataEditorTests : IDisposable
     {
         var book = new TimelineNoteBook(_db, _time);
         var keeping = new ChatKeeping(_db, book, new ThreadBook(_db, book, _time));
-        var settings = new SettingsController(Users(), keeping, _store) { ControllerContext = Context(_admin) };
+        var settings = new SettingsController(Users(), keeping, _store, new Nitrate.Companion.Franchises.FranchiseStore(null), SmartCollectionTriggerTests.Fake.Of<MediaBrowser.Model.Tasks.ITaskManager>(_ => { })) { ControllerContext = Context(_admin) };
         var section = settings.Get().Value!.Sections.Single(s => s.Title == "Metadata editors");
         var field = Assert.Single(section.Fields);
         Assert.Equal("users", field.Type);

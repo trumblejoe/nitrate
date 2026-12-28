@@ -57,15 +57,34 @@ public class SettingsController : ControllerBase
     /// <summary>"Metadata editors" (users who may edit titles; ticked here: every library).</summary>
     public const string MetadataEditors = "Metadata.Editors";
 
+    /// <summary>"Make a collection for each franchise".</summary>
+    public const string FranchisesOn = "Franchises.On";
+
+    /// <summary>"At least this many titles".</summary>
+    public const string FranchisesLeast = "Franchises.Least";
+
+    /// <summary>"Studios' films and other lists too".</summary>
+    public const string FranchisesLists = "Franchises.Lists";
+
+    /// <summary>"Replace other tools' collections".</summary>
+    public const string FranchisesReplace = "Franchises.Replace";
+
+    /// <summary>"Delete them when this is turned off".</summary>
+    public const string FranchisesDelete = "Franchises.DeleteWhenOff";
+
     private const string UserIdClaim = "Jellyfin-UserId";
     private readonly IUserManager _users;
     private readonly ChatKeeping _chats;
     private readonly Nitrate.Companion.Metadata.MetadataEditorStore _editors;
+    private readonly Nitrate.Companion.Franchises.FranchiseStore _franchises;
+    private readonly MediaBrowser.Model.Tasks.ITaskManager _tasks;
 
     /// <summary>Initializes a new instance of the <see cref="SettingsController"/> class.</summary>
-    public SettingsController(IUserManager users, ChatKeeping chats, Nitrate.Companion.Metadata.MetadataEditorStore editors)
+    public SettingsController(IUserManager users, ChatKeeping chats, Nitrate.Companion.Metadata.MetadataEditorStore editors, Nitrate.Companion.Franchises.FranchiseStore franchises, MediaBrowser.Model.Tasks.ITaskManager tasks)
     {
         _editors = editors;
+        _franchises = franchises;
+        _tasks = tasks;
         _users = users;
         _chats = chats;
     }
@@ -74,7 +93,7 @@ public class SettingsController : ControllerBase
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public ActionResult<LogicSettingsPage> Get() => Admin() is { } refused ? refused : Page(_chats.Settings, _editors.Editors(), ChatIsOn, NamesListed);
+    public ActionResult<LogicSettingsPage> Get() => Admin() is { } refused ? refused : Page(_chats.Settings, _editors.Editors(), ChatIsOn, NamesListed, _franchises.Settings);
 
     /// <summary>Saves changed settings (unknown keys are ignored); answers with them as saved.</summary>
     [HttpPost]
@@ -89,13 +108,14 @@ public class SettingsController : ControllerBase
         }
 
         var settings = _chats.Settings;
+        var franchises = _franchises.Settings;
         List<Guid>? editors = null;
         bool? chatOn = null, names = null;
         try
         {
             if (post.Values.TryGetValue(ChatDays, out var days))
             {
-                settings = settings with { DeleteAfterDays = days.ValueKind == JsonValueKind.String ? (int.TryParse(days.GetString(), out var d) ? d : 0) : days.ValueKind == JsonValueKind.Number ? days.GetInt32() : 0 };
+                settings = settings with { DeleteAfterDays = Whole(days) };
             }
 
             if (post.Values.TryGetValue(ChatKeepFrom, out var people))
@@ -112,6 +132,15 @@ public class SettingsController : ControllerBase
             {
                 names = listed.GetBoolean();
             }
+
+            franchises = franchises with
+            {
+                On = post.Values.TryGetValue(FranchisesOn, out var made) ? made.GetBoolean() : franchises.On,
+                Least = post.Values.TryGetValue(FranchisesLeast, out var least) ? Math.Clamp(Whole(least), 2, 50) : franchises.Least,
+                Lists = post.Values.TryGetValue(FranchisesLists, out var lists) ? lists.GetBoolean() : franchises.Lists,
+                Replace = post.Values.TryGetValue(FranchisesReplace, out var replace) ? replace.GetBoolean() : franchises.Replace,
+                DeleteWhenOff = post.Values.TryGetValue(FranchisesDelete, out var delete) ? delete.GetBoolean() : franchises.DeleteWhenOff,
+            };
 
             if (post.Values.TryGetValue(MetadataEditors, out var chosen))
             {
@@ -130,8 +159,22 @@ public class SettingsController : ControllerBase
         }
 
         SavePlugin(chatOn, names);
-        return Page(_chats.Settings, _editors.Editors(), ChatIsOn, NamesListed);
+        if (franchises != _franchises.Settings)
+        {
+            _franchises.Settings = franchises;
+            // Made (or deleted) now rather than tonight.
+            Nitrate.Companion.SmartCollections.SmartCollectionWatcher.RunNow(_tasks);
+        }
+
+        return Page(_chats.Settings, _editors.Editors(), ChatIsOn, NamesListed, _franchises.Settings);
     }
+
+    private static int Whole(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.String => int.TryParse(value.GetString(), out var n) ? n : 0,
+        JsonValueKind.Number => value.GetInt32(),
+        _ => 0,
+    };
 
     private static bool ChatIsOn => Plugin.Instance?.Configuration.EnableChat ?? true;
 
@@ -151,7 +194,7 @@ public class SettingsController : ControllerBase
     }
 
     /// <summary>The settings page: chat, writing and metadata editors.</summary>
-    public static LogicSettingsPage Page(ChatKeepingSettings chats, IReadOnlyList<Nitrate.Companion.Metadata.EditorScope> editors, bool chatOn = true, bool namesListed = true) => new(new[]
+    public static LogicSettingsPage Page(ChatKeepingSettings chats, IReadOnlyList<Nitrate.Companion.Metadata.EditorScope> editors, bool chatOn = true, bool namesListed = true, Nitrate.Companion.Franchises.FranchiseSettings? franchises = null) => new(new[]
     {
         new LogicSettingsSection(
             "Chat",
@@ -177,7 +220,21 @@ public class SettingsController : ControllerBase
                 new LogicSetting(MetadataEditors, "Metadata editors", "Someone ticked here can edit every library; to limit someone to certain libraries, choose them in a Nitrate app (Settings, Metadata editors).", "users", JsonSerializer.SerializeToElement(editors.Select(e => e.UserId.ToString("D")).ToList())),
             },
             "people"),
+        new LogicSettingsSection(
+            "Franchise collections",
+            "An ordinary Jellyfin collection for each franchise in your libraries, films and shows together, such as every Star Wars film and series. They come from the Nitrate Metadata DB plugin; a title it has in no collection goes by the TMDB or TheTVDB collection in its own metadata. Your changes stay: a title you take out isn't put back, one you add stays, and a collection you rename or delete is left that way. They are updated every night and ten minutes after titles are added or removed.",
+            Franchise(franchises ?? new Nitrate.Companion.Franchises.FranchiseSettings()),
+            "collections"),
     });
+
+    private static LogicSetting[] Franchise(Nitrate.Companion.Franchises.FranchiseSettings f) => new[]
+    {
+        new LogicSetting(FranchisesOn, "Make a collection for each franchise", "The first ones are made as soon as you save. Turning this off and on again also brings back collections and titles you removed.", "check", JsonSerializer.SerializeToElement(f.On)),
+        new LogicSetting(FranchisesLeast, "Fewest titles in a collection", "A franchise gets a collection once your libraries have this many of its titles. The default is 2, which is also the fewest.", "number", JsonSerializer.SerializeToElement(f.Least)),
+        new LogicSetting(FranchisesLists, "Include studio lists", "Also makes collections of a studio's films and similar lists, such as Pixar films.", "check", JsonSerializer.SerializeToElement(f.Lists)),
+        new LogicSetting(FranchisesReplace, "Replace collections made by other tools", "Deletes a collection that Jellyfin or another plugin made from TMDB or TheTVDB when a franchise collection has everything in it. Collections you made yourself, someone's favourites and those a watch group uses are kept, and no film or show is ever deleted. Turn those tools off as well (in each library, \"Automatically add to collection\"), or they will make theirs again.", "check", JsonSerializer.SerializeToElement(f.Replace)),
+        new LogicSetting(FranchisesDelete, "Delete them when this is turned off", "Otherwise they stay as ordinary collections. Any you added a title to yourself are kept.", "check", JsonSerializer.SerializeToElement(f.DeleteWhenOff)),
+    };
 
     // Ticked: an editor (a new one edits every library; one already an editor keeps their libraries). Unticked: not an editor.
     private void SaveEditors(IReadOnlyCollection<Guid> chosen)

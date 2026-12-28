@@ -119,6 +119,8 @@ public class CompanionController : ControllerBase
         features.Add("updates");
         features.Add("together");
         features.Add("credits");
+        // Franchise collections: kinds, missing titles, film series and orders (GET /Nitrate/Franchises, /{collectionId}).
+        features.Add("franchises");
         // Admins' Credits check: GET /Nitrate/Credits/{itemId}/Report (frame by frame, for tuning).
         features.Add("creditsreport");
         // The black bars inside a title's video: GET /Nitrate/Credits/{itemId}/Bars.

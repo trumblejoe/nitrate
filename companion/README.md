@@ -163,6 +163,13 @@ It ships, or downloads once on first use, these others' works, all under the MIT
 Whisper.net and whisper.cpp's tiny model (OpenAI Whisper) and the Silero speech detector, to
 listen when making subtitle tracks; SharpCompress, to read comics.
 
+## Franchise collections
+
+Off until an admin turns them on (Dashboard → Plugins → Nitrate Companion → Collections). Each franchise in the libraries
+gets an ordinary Jellyfin collection, films and shows together, from the Nitrate Metadata DB plugin where it is installed,
+else from the TMDB or TheTVDB collection in a title's own metadata. Changes people make to them stay. They are updated by
+the same task as the smart collections.
+
 ## Smart collections
 
 Admins add rules on the plugin's settings page (Dashboard → Plugins → Nitrate Companion). Each rule keeps an ordinary
