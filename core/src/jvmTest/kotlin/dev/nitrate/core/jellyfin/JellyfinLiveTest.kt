@@ -1065,6 +1065,78 @@ class JellyfinLiveTest {
         }
     }
 
+    /**
+     * Home's row of what's watched with groups in the Companion's one answer (`/Nitrate/Home/Together`), against
+     * the same titles asked for one by one: a show, a film, a playlist holding the show, and a collection list
+     * the same parts in the same order, with the user's own marks, each group's next and where everyone is.
+     */
+    @Test
+    fun `the groups' row in one answer says what each title says on its own`() = runBlocking<Unit> {
+        assumeTrue("Set JELLYFIN_URL to run", url != null)
+        assumeTrue("Needs the Companion", System.getenv("NITRATE_COMPANION") != null)
+        fun device(id: String) = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", id, id), MemorySessionStorage(), { caps() }, settings)
+        val user = System.getenv("JELLYFIN_USER") ?: "nitrate"
+        val me = device("nitrate-live-row").also { it.login(url!!, user, System.getenv("JELLYFIN_PASSWORD").orEmpty()) }
+        assertTrue(me.companion()!!.features.contains(dev.nitrate.core.partners.WatchPartners.STANDINGS_FEATURE))
+        fun titles(kind: dev.nitrate.core.model.ItemKind) = dev.nitrate.core.pages.ItemQuery(types = listOf(kind))
+        val show = me.queryItems(titles(dev.nitrate.core.model.ItemKind.SERIES)).first()
+        val films = me.queryItems(titles(dev.nitrate.core.model.ItemKind.MOVIE))
+        val episodes = me.titleItems(show.id)
+        assertTrue("a placed special and two seasons", episodes.any { it.seasonNumber == 0 } && episodes.size >= 3)
+        val list = me.createPlaylist("Nitrate groups list", listOf(films[1].id, show.id, films[0].id))
+        val set = me.createCollection("Nitrate groups set", films.take(2).map { it.id })
+        val other = me.createUser("nitrate-live-row-other", "pw-123")
+        // The user's own mark on the second part: never taken for the group's.
+        val mine = episodes[1]
+        try {
+            me.setPlayed(mine.id, true)
+            val theirs = device("nitrate-live-row-other").also { it.login(url!!, "nitrate-live-row-other", "pw-123") }
+            val shared = listOf(show.id to show.name, films[2].id to films[2].name, list to "Nitrate groups list", set to "Nitrate groups set")
+                .map { (id, name) -> dev.nitrate.core.partners.GroupTitle(id, name) }
+            me.askPartner(other.id, null, show.id, show.name, titles = shared)
+            theirs.acceptPartner(theirs.partners().incoming.single().id)
+            fun List<dev.nitrate.core.partners.WatchGroup>.of(title: String) = single { g -> g.others.any { it.id == other.id } && g.holds(title) }.id
+            val groups = me.partners().groups
+            // The user is one part into the show with the group, the other person two; the film is seen by the user alone.
+            me.markForGroups(listOf(groups.of(show.id)), listOf(episodes[0].id))
+            theirs.markForGroups(listOf(groups.of(show.id)), episodes.take(2).map { it.id })
+            me.markForGroups(listOf(groups.of(films[2].id)), listOf(films[2].id))
+            // Everything afresh, the server having saved the user's own mark (it keeps a press a moment first).
+            kotlinx.coroutines.withTimeout(30_000) {
+                while (!me.getItem(mine.id).user.played) { kotlinx.coroutines.delay(500); me.forgetAnswers() }
+            }
+            me.forgetAnswers()
+
+            val answer = me.groupTitles()!!
+            val standings = me.groupStandings()
+            for (t in shared) {
+                val alone = dev.nitrate.core.partners.KeepUp.of(t.id, me.titleItems(t.id), me.partnerProgress(t.id), me.partners().groups)
+                println("${t.name}: ${standings[t.id]}")
+                assertTrue(t.name, alone.order.isNotEmpty())
+                assertEquals(t.name, alone, standings[t.id])
+            }
+            assertEquals(setOf(mine.id), standings.getValue(show.id).mine)
+
+            val cards = me.togetherCards().cards.filter { c -> shared.any { it.id == c.titleId } }.associate { it.titleId to it }
+            println("Cards: ${cards.mapValues { it.value.item.name to it.value.turn }}")
+            assertEquals("the show's next with the group", episodes[1].id, cards.getValue(show.id).item.id)
+            assertEquals(dev.nitrate.core.partners.Turn.CATCH_UP, cards.getValue(show.id).turn)
+            assertEquals("the film, waiting on the other person", films[2].id, cards.getValue(films[2].id).item.id)
+            assertEquals(dev.nitrate.core.partners.Turn.WAITING, cards.getValue(films[2].id).turn)
+            assertEquals("the playlist's first", films[1].id, cards.getValue(list).item.id)
+            // What the cards show came along, with its picture's details, as asked for itself.
+            val came = answer.cards.associateBy { it.id }
+            cards.values.forEach { c -> assertTrue("${c.item.name} came along", c.item.id in came) }
+            assertEquals(me.cardsFor(listOf(episodes[1].id)).single().let { it.name to it.images }, came.getValue(episodes[1].id).let { it.name to it.images })
+        } finally {
+            me.setPlayed(mine.id, false)
+            runCatching { me.partners().groups.filter { g -> g.others.any { it.id == other.id } }.map { it.wholeId }.distinct().forEach { me.leaveGroup(it) } }
+            me.deleteUser(other.id)
+            me.deleteList(list)
+            me.deleteList(set)
+        }
+    }
+
     @Test
     fun `makes and edits playlists and collections`() = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)
