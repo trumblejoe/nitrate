@@ -141,6 +141,7 @@ internal fun SubtitleSearch(server: MediaServer, itemId: String?, onDone: (Strin
 @Composable
 internal fun PlayOnDevices(actions: AppActions, item: MediaItem?, positionMs: () -> Long, plan: () -> PlaybackPlan?, onPlayed: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val there = actions.container.playThere
     val targets = rememberRemoteDevices(actions)
     val list = targets?.getOrNull()
     when {
@@ -156,9 +157,24 @@ internal fun PlayOnDevices(actions: AppActions, item: MediaItem?, positionMs: ()
                         // The guards first, asked here: nothing is sent unless they allow it.
                         val send = actions.checkBeforeSending(current) ?: return@launch
                         val same = send.id == current.id
+                        // A playlist's or a rewatch's sitting goes on as one there. This player closes first, so its
+                        // stop isn't taken for the other device's; it opens again here when that can't be reached.
+                        val run = actions.container.playlists.sittingNow(current.id)
+                        if (same && run != null) {
+                            actions.scope.launch {
+                                there.handOver(current, onPlayed)
+                                runCatching { there.play(t.id, current.copy(playlistId = run, watchGroupId = null), at, p?.audioIndex, p?.subtitleIndex, p?.mediaSourceId) }
+                                    .onSuccess { actions.nav.navigate(RemoteRoute(t.id)) }
+                                    .onFailure {
+                                        actions.container.playlists.startedFrom(run, current.id)
+                                        actions.nav.navigate(PlayerRoute(current.id, startMs = at))
+                                    }
+                            }
+                            return@launch
+                        }
                         runCatching {
-                            if (same) actions.server.playOn(t.id, listOf(send.id), at, p?.audioIndex, p?.subtitleIndex, p?.mediaSourceId)
-                            else actions.server.playOn(t.id, listOf(send.id), send.user.positionMs, null, null, null)
+                            if (same) there.play(t.id, send, at, p?.audioIndex, p?.subtitleIndex, p?.mediaSourceId)
+                            else there.play(t.id, send, there.startMs(send))
                         }.onSuccess { onPlayed(); actions.nav.navigate(RemoteRoute(t.id)) }
                     }
                 }

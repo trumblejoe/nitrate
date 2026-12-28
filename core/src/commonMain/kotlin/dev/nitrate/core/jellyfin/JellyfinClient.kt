@@ -3329,11 +3329,8 @@ class JellyfinClient(
         val rewatch = dev.nitrate.core.playlists.PlaylistRuns.isRewatch(playlistId)
         // Seen for the first time, in a rewatch: the user's own too, so there's nothing to put back.
         val counts = rewatch && !before.played
-        val byServer = companionHas(if (rewatch) dev.nitrate.core.playlists.Rewatches.FEATURE else PLAYLIST_RECORDS) && runCatching {
-            val body = PlaylistSittingDto(
-                dashless(listOf(itemId)), dashless(listOf(dev.nitrate.core.playlists.PlaylistRuns.playlist(playlistId))),
-                OwnStateDto(before.played, before.positionMs, before.playCount, before.lastPlayedMs), dev.nitrate.core.playlists.PlaylistRuns.isBroadcast(playlistId), rewatch,
-            )
+        val byServer = countsSittings(playlistId) && runCatching {
+            val body = sittingBody(itemId, playlistId, before)
             sayApart(itemId) { post<PlaylistSittingDto>("Nitrate", "Playlists", "Sitting", body = body) }
         }.isSuccess
         countsForBoth.update { if (byServer && counts) it + itemId else it - itemId }
@@ -3346,6 +3343,22 @@ class JellyfinClient(
         } else {
             ownKept.update { it + (itemId to before) }
         }
+    }
+
+    /** Whether the Companion counts sittings of [run] itself. */
+    private suspend fun countsSittings(run: String) =
+        companionHas(if (dev.nitrate.core.playlists.PlaylistRuns.isRewatch(run)) dev.nitrate.core.playlists.Rewatches.FEATURE else PLAYLIST_RECORDS)
+
+    private fun sittingBody(itemId: String, run: String, before: dev.nitrate.core.model.UserState) = PlaylistSittingDto(
+        dashless(listOf(itemId)), dashless(listOf(dev.nitrate.core.playlists.PlaylistRuns.playlist(run))),
+        OwnStateDto(before.played, before.positionMs, before.playCount, before.lastPlayedMs),
+        dev.nitrate.core.playlists.PlaylistRuns.isBroadcast(run), dev.nitrate.core.playlists.PlaylistRuns.isRewatch(run),
+    )
+
+    override suspend fun sittingElsewhere(itemId: String, playlistId: String, before: dev.nitrate.core.model.UserState): Boolean {
+        if (!countsSittings(playlistId)) return false
+        post<PlaylistSittingDto>("Nitrate", "Playlists", "Sitting", body = sittingBody(itemId, playlistId, before))
+        return true
     }
 
     override suspend fun keepChannelState(itemId: String, givenBefore: dev.nitrate.core.model.UserState) {

@@ -105,7 +105,8 @@ class SessionTarget(
     override suspend fun play(item: MediaItem, startMs: Long) {
         val send = beforeSending(item) ?: return
         val tracks = runCatching { container.trackSetup(send) }.getOrNull()
-        server.playOn(sessionId, listOf(send.id), if (send.id == item.id) startMs else send.user.positionMs, audioIndex = tracks?.audioIndex, subtitleIndex = tracks?.subtitleIndex, mediaSourceId = null)
+        // Chosen while something plays there: part of the same playlist or rewatch, if that is.
+        container.playThere.play(sessionId, send, if (send.id == item.id) startMs else container.playThere.startMs(send), audioIndex = tracks?.audioIndex, subtitleIndex = tracks?.subtitleIndex, alongside = true)
     }
 }
 
@@ -148,6 +149,6 @@ class CastTarget(private val container: AppContainer, private val cast: CastCont
     )
 
     override suspend fun play(item: MediaItem, startMs: Long) {
-        castTo(container, cast, null, castPlayFor(container, item, fromStart = false, startMs = startMs))
+        castTo(container, cast, null, castPlayFor(container, item, fromStart = false, startMs = startMs), nowId = this.item?.id)
     }
 }

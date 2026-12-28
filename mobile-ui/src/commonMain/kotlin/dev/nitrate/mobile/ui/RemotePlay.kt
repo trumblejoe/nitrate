@@ -119,8 +119,9 @@ fun PlayOnDialog(actions: AppActions, item: MediaItem, startMs: Long, onDismiss:
                                     }
                                     runCatching {
                                         val tracks = runCatching { actions.container.trackSetup(send) }.getOrNull()
-                                        actions.server.playOn(
-                                            d.id, listOf(send.id), if (send.id == item.id) startMs else send.user.positionMs,
+                                        // From a playlist or a rewatch, where that left it.
+                                        actions.container.playThere.play(
+                                            d.id, send, if (send.id == item.id && send.playlistId == null) startMs else actions.container.playThere.startMs(send),
                                             audioIndex = tracks?.audioIndex, subtitleIndex = tracks?.subtitleIndex,
                                             mediaSourceId = dev.nitrate.android.playback.VersionChoices[send.id],
                                         )
@@ -152,7 +153,8 @@ fun PlayOnDialog(actions: AppActions, item: MediaItem, startMs: Long, onDismiss:
                     sending = d.id
                     failed = null
                     scope.launch {
-                        val ok = runCatching { castTo(actions.container, cast, d, castPlayFor(actions.container, item, fromStart = false, startMs = startMs)) }.getOrDefault(false)
+                        val sent = actions.fromHere(item)
+                        val ok = runCatching { castTo(actions.container, cast, d, castPlayFor(actions.container, sent, fromStart = false, startMs = if (sent.playlistId == null) startMs else actions.container.playThere.startMs(sent))) }.getOrDefault(false)
                         sending = null
                         if (ok) { onSent(); onDismiss(); actions.nav.navigate(RemoteRoute(CAST_REMOTE)) } else failed = getString(Res.string.remote_play_cast_failed, d.name)
                     }

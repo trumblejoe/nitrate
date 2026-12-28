@@ -297,6 +297,22 @@ class WatchStateNowTest {
         assertTrue("DELETE /Nitrate/Playlists/Records/${playlist.replace("-", "")}" in synchronized(paths) { paths.toList() })
     }
 
+    /** Sent to Jellyfin's own app or a Chromecast: the Companion alone is told, and nothing is kept for a playback here. */
+    @Test fun aSittingOnAnotherDeviceIsSaidToTheCompanionOnly() = runBlocking {
+        val run = dev.nitrate.core.playlists.PlaylistRuns.rewatch(playlist)
+        val own = dev.nitrate.core.model.UserState(played = true, positionMs = 0, playCount = 2)
+        assertEquals(false, client().sittingElsewhere(id, run, own))
+        companion = true
+        features = "\"playlistrecords\",\"rewatches\""
+        val c = client()
+        assertTrue(c.sittingElsewhere(id, run, own))
+        val sent = synchronized(bodies) { bodies["/Nitrate/Playlists/Sitting"] }.orEmpty()
+        assertTrue(sent, sent.contains("\"Rewatch\":true") && sent.contains("\"Played\":true"))
+        c.reportStopped(plan, 60_000)
+        c.stopsSettled()
+        assertEquals(0, synchronized(paths) { paths.count { it.startsWith("POST /UserItems/") } })
+    }
+
     /** A track change restarts the stream: said to the Companion before that stop, and the playback is still the group's until its end. */
     @Test fun aRestartedGroupPlayIsStillTheGroups() = runBlocking {
         companion = true

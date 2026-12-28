@@ -398,13 +398,19 @@ class AppContainer(
         dev.nitrate.core.receiver.NetworkReceivers(io.ktor.client.HttpClient(platform.downloadEngine()))
     }
 
-    val remote by lazy {
+    val remote: RemoteControlHub by lazy {
         // A TV or PC can be steered round its pages from a phone (arrows, OK, Back, Home) and chosen for.
         if (platform.steerable) server.acceptCommands(
             dev.nitrate.core.admin.GeneralCommand.NAVIGATION.map { it.wire } + dev.nitrate.core.admin.GeneralCommand.CHOOSING,
         )
-        RemoteControlHub(server, syncPlay, onItemsAdded = { newEpisodes.checkSoon() })
+        RemoteControlHub(server, syncPlay, onItemsAdded = { newEpisodes.checkSoon() }, onPlay = ::askedToPlay)
     }
+
+    /** Plays sent to the user's other devices, counting for the playlist or rewatch they were played from. */
+    val playThere: dev.nitrate.android.remote.PlayThere by lazy { dev.nitrate.android.remote.PlayThere(server, playlists) { remote } }
+
+    private fun askedToPlay(play: dev.nitrate.core.events.ServerEvent.Play, said: dev.nitrate.core.remote.RemoteSitting?) =
+        playThere.asked(play, said, remote.active?.nowPlaying()?.item?.id)
 
     /**
      * Library or watch-state changes, for pages to reload. A library scan sends many changes in a

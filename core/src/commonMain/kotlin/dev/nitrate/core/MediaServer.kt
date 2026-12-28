@@ -1605,6 +1605,12 @@ interface MediaServer {
      */
     suspend fun keepOwnState(itemId: String, playlistId: String, before: dev.nitrate.core.model.UserState) {}
 
+    /**
+     * [keepOwnState] for a playback on a device that isn't Nitrate (Jellyfin's own apps, a Chromecast), just sent
+     * there from here: only the Companion can count it for [playlistId], as it stops. False without one that can.
+     */
+    suspend fun sittingElsewhere(itemId: String, playlistId: String, before: dev.nitrate.core.model.UserState): Boolean = false
+
     /** Starts timing the admin's own Watched/Unwatched for [minutes] (Companion `watchtiming`). */
     suspend fun startWatchTiming(minutes: Int): dev.nitrate.core.diagnostics.WatchTimingReport = unsupported()
 

@@ -563,6 +563,14 @@ class PlaylistPlaying(
         return run
     }
 
+    /** What [itemId], playing here now, is a sitting of; null: the user's own play (or a group's). */
+    fun sittingNow(itemId: String): String? = sittings.value[itemId]
+
+    /** Whether [item] belongs to [run]: an episode of the rewatched show, or a title of the playlist. */
+    suspend fun inRun(run: String, item: MediaItem): Boolean =
+        if (PlaylistRuns.isRewatch(run)) dev.nitrate.core.playlists.Rewatches.holds(run, item)
+        else runCatching { rawEntries(run, fresherThanMs = STRUCTURE_MS) }.getOrNull().orEmpty().any { it.id == item.id }
+
     /** What [itemId] was last played as a sitting of, this run. */
     fun satIn(itemId: String): String? = sat.value[itemId]
 
