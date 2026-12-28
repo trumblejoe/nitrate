@@ -78,7 +78,7 @@
     <string name="partners_pace_note_binge">Everything is available now. Everyone watches when they like.</string>
     <string name="partners_pace_note_paced">New parts become available to the group on this schedule. Everyone watches them when they like from then on.</string>
     <string name="partners_invite_terms_meet_each">Live Group Sessions: %1$s. The group meets then to watch each title's next part together.</string>
-    <string name="partners_session_note">A regular time to watch live together. Everyone is reminded 15 minutes before.</string>
+    <string name="partners_session_note">A regular time to watch live together. Everyone is reminded 15 minutes before, and asked to start when it's time.</string>
     <string name="partners_how_off">Keep pace off</string>
     <string name="partners_how_on">Keep pace</string>
     <string name="partners_play_ahead">If someone plays ahead</string>
