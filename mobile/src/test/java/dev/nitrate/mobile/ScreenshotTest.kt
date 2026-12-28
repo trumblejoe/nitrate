@@ -391,6 +391,18 @@ class ScreenshotTest {
         dev.nitrate.mobile.ui.ScriptUpdateDialog(dev.nitrate.mobile.ui.ScriptUpdate(file, merge), onUpdate = { _, _, _ -> }) {}
     }
 
+    /** An update that skips versions: each one's changes under its own name, in a box that scrolls. */
+    @Test fun updateOfferSkippingVersions() = shoot("update-offer-versions", wholeScreen = true) { _ ->
+        val all = (117..120).map { n ->
+            dev.nitrate.core.update.AppRelease(
+                "v0.1.$n", "Nitrate 0.1.$n", 1000 + n, false, "nitrate-mobile-0.1.$n.apk", "https://example.invalid/a.apk", null,
+                listOf("Something better about watching in $n", "Something better about browsing in $n"),
+            )
+        }
+        val release = dev.nitrate.core.update.Releases.newest(all, 1100, dev.nitrate.core.update.UpdateChannel.STABLE)!!
+        dev.nitrate.mobile.ui.UpdateDialog(dev.nitrate.android.update.UpdateState.Available(release), onUpdate = {}, onLater = {}, onDismiss = {})
+    }
+
     /** Writing's documents, with a script deleted not long ago to bring back. */
     @Test fun writingDocuments() = shoot("phone-writing-documents", setup = { c ->
         c.writing.account = c.server.currentAccountKey

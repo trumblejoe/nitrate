@@ -6093,6 +6093,22 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.components.UpdateDialog(dev.nitrate.android.update.UpdateState.Available(release), onUpdate = {}, onLater = {}, onDismiss = {})
     }
 
+    /** An update that skips versions: each one's changes under its own name. */
+    @Test fun updateOfferSkippingVersions() {
+        shoot("tv-update-offer-versions", act = { focusOn("Update now") }) { _ ->
+            val all = (117..120).map { n ->
+                dev.nitrate.core.update.AppRelease(
+                    "v0.1.$n", "Nitrate 0.1.$n", 1000 + n, false, "nitrate-tv-0.1.$n.apk", "https://example.invalid/a.apk", null,
+                    listOf("Something better about watching in $n", "Something better about browsing in $n"),
+                )
+            }
+            val release = dev.nitrate.core.update.Releases.newest(all, 1100, dev.nitrate.core.update.UpdateChannel.STABLE)!!
+            dev.nitrate.tv.ui.components.UpdateDialog(dev.nitrate.android.update.UpdateState.Available(release), onUpdate = {}, onLater = {}, onDismiss = {})
+        }
+        compose.onAllNodesWithText("Nitrate 0.1.118").assertCountEquals(1)
+        compose.onAllNodesWithText("Nitrate 0.1.117").assertCountEquals(0)
+    }
+
     /** A video playlist's page: how much is watched, Continue from where it was left, the entry you're up to marked NEXT. */
     @Test fun videoPlaylist() {
         shoot("tv-playlist", settleMs = 2_000) { c ->
