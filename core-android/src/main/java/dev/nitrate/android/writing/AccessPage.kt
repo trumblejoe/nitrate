@@ -162,15 +162,55 @@ object AccessPage {
         if (!signedIn(context, account)) return FadeInPages.Fetched.SignedOut
         if (key == open && !saved()) return FadeInPages.Fetched.Unsaved
         val came = kotlinx.coroutines.CompletableDeferred<ByteArray?>()
-        val list = runCatching { WebView(context.applicationContext) }.getOrNull() ?: return FadeInPages.Fetched.Failed
+        return hidden(context, FadeInPages.Fetched.Failed, onDownload = { came.complete(it) }) { list ->
+            when (val step = FadeInAccess.fetchStepOf(ask(list, FadeInAccess.fetchStep(key, known)))) {
+                FadeInAccess.FetchStep.Wait -> null
+                FadeInAccess.FetchStep.SignedOut -> FadeInPages.Fetched.SignedOut
+                FadeInAccess.FetchStep.Missing -> FadeInPages.Fetched.Missing
+                FadeInAccess.FetchStep.Same -> FadeInPages.Fetched.Same
+                is FadeInAccess.FetchStep.Pressed ->
+                    kotlinx.coroutines.withTimeoutOrNull(FETCH_FILE_MS) { came.await() }?.let { FadeInPages.Fetched.File(step.name, step.stamp, it) } ?: FadeInPages.Fetched.Failed
+            }
+        }
+    }
+
+    /**
+     * Uploads [file] with Access's own Upload, on a page that is never shown: over [key] while it's still as [known]
+     * says, or as a new script called [name]. The page being written in opens it again, since what it holds is old.
+     */
+    suspend fun send(context: Context, account: String, key: String?, known: String?, name: String, file: ByteArray): FadeInPages.Sent {
+        if (!signedIn(context, account)) return FadeInPages.Sent.SignedOut
+        var ready = 0
+        var dropped = false
+        val sent = hidden(context, null) { list ->
+            when (val step = FadeInAccess.sendStepOf(ask(list, FadeInAccess.sendStep(key, known, name)))) {
+                FadeInAccess.SendStep.Wait -> null
+                FadeInAccess.SendStep.SignedOut -> FadeInPages.Sent.SignedOut
+                FadeInAccess.SendStep.Missing -> FadeInPages.Sent.Missing
+                FadeInAccess.SendStep.Changed -> FadeInPages.Sent.Changed
+                FadeInAccess.SendStep.Locked -> FadeInPages.Sent.Locked
+                // Seen twice: the page learns whether there's a subscription, which uploading needs, just after the list.
+                is FadeInAccess.SendStep.Ready -> { if (++ready == READY_TIMES) dropped = ask(list, FadeInAccess.dropFile(step.name, file)) != "0"; null }
+                is FadeInAccess.SendStep.Sent -> FadeInPages.Sent.Done(step.key, step.name, step.stamp)
+                is FadeInAccess.SendStep.Refused -> FadeInPages.Sent.Refused(step.why)
+            }
+        } ?: if (dropped) FadeInPages.Sent.Unsure else FadeInPages.Sent.Failed
+        if (key != null && key == open && (sent is FadeInPages.Sent.Done || sent == FadeInPages.Sent.Unsure)) page?.takeIf(::isAccess)?.loadUrl(FadeInAccess.address(key))
+        return sent
+    }
+
+    /** Has [step] take Access's list of files, on a page nobody sees, one step at a time until it answers; else [failed]. */
+    private suspend fun <T> hidden(context: Context, failed: T, onDownload: (ByteArray?) -> Unit = {}, step: suspend (WebView) -> T?): T {
+        val list = runCatching { WebView(context.applicationContext) }.getOrNull() ?: return failed
+        var gone = false
         try {
             settle(list)
-            list.setDownloadListener { url, _, _, _, _ -> came.complete(FadeInAccess.download(url)) }
+            list.setDownloadListener { url, _, _, _, _ -> onDownload(FadeInAccess.download(url)) }
             list.webViewClient = object : WebViewClient() {
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                    if (request.isForMainFrame) came.complete(null)
+                    if (request.isForMainFrame) gone = true
                 }
-                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean { came.complete(null); return true }
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean { gone = true; onDownload(null); return true }
             }
             // Laid out as a page would be, though nobody sees it.
             val (w, h) = FETCH_WIDTH to FETCH_HEIGHT
@@ -179,19 +219,10 @@ object AccessPage {
             list.loadUrl(FadeInAccess.URL)
             repeat(FETCH_STEPS) {
                 delay(FETCH_STEP_MS)
-                if (came.isCompleted) return FadeInPages.Fetched.Failed
-                when (val step = FadeInAccess.fetchStepOf(ask(list, FadeInAccess.fetchStep(key, known)))) {
-                    FadeInAccess.FetchStep.Wait -> Unit
-                    FadeInAccess.FetchStep.SignedOut -> return FadeInPages.Fetched.SignedOut
-                    FadeInAccess.FetchStep.Missing -> return FadeInPages.Fetched.Missing
-                    FadeInAccess.FetchStep.Same -> return FadeInPages.Fetched.Same
-                    is FadeInAccess.FetchStep.Pressed -> {
-                        val bytes = kotlinx.coroutines.withTimeoutOrNull(FETCH_FILE_MS) { came.await() } ?: return FadeInPages.Fetched.Failed
-                        return FadeInPages.Fetched.File(step.name, step.stamp, bytes)
-                    }
-                }
+                if (gone) return failed
+                step(list)?.let { return it }
             }
-            return FadeInPages.Fetched.Failed
+            return failed
         } finally {
             list.destroy()
         }
@@ -315,6 +346,7 @@ object AccessPage {
     private const val FETCH_STEPS = 60
     private const val FETCH_STEP_MS = 500L
     private const val FETCH_FILE_MS = 30_000L
+    private const val READY_TIMES = 3
     private const val SAVE_STEPS = 30
     private const val SAVE_AGAIN_MS = 6_000L
     private const val ASK_MS = 5_000L
@@ -329,4 +361,6 @@ class AndroidFadeInPages(private val context: Context) : FadeInPages {
     override fun seen(account: String, key: String) = AccessPage.seen(context, key)
     override suspend fun fetch(account: String, key: String, known: String?): FadeInPages.Fetched =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { AccessPage.fetch(context, account, key, known) }
+    override suspend fun send(account: String, key: String?, known: String?, name: String, file: ByteArray): FadeInPages.Sent =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { AccessPage.send(context, account, key, known, name, file) }
 }

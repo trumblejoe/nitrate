@@ -452,6 +452,36 @@ fun WritingEditor(
     // Update from file: the file picked, or another script here, is compared with this one.
     var update by remember(docId) { mutableStateOf<ScriptUpdateTv?>(null) }
     val latestStory by rememberUpdatedState(storyCtx)
+    // Sending to Fade In; [sendAfter] goes once what's new there is in the script, [sendNote] says how it went.
+    val sending by (copies?.sending ?: remember { kotlinx.coroutines.flow.MutableStateFlow<String?>(null) }).collectAsState()
+    var sendAfter by remember { mutableStateOf<String?>(null) }
+    var sendNote by remember { mutableStateOf<dev.nitrate.core.words.Words?>(null) }
+    var asNew by remember { mutableStateOf<dev.nitrate.android.writing.FadeInCopies.Outcome.AsNew?>(null) }
+    suspend fun sendNow(id: String, new: Boolean = false) {
+        if (copies == null) return
+        sendAfter = null
+        sendNote = null
+        if (id == docId && value.text != savedText && !saveNow(id)) return
+        when (val sent = copies.send(id, backup, new)) {
+            is dev.nitrate.android.writing.FadeInCopies.Outcome.AsNew -> asNew = sent
+            is dev.nitrate.android.writing.FadeInCopies.Outcome.Waiting -> { 
+                sendAfter = id
+                // The choice may be on screen already: what arrived for the open script opens it.
+                if (id != docId) openNow(id) else { putOff = null; if (mode != Mode.UPDATE) { mode = Mode.EDIT; focusScript() } }
+            }
+            is dev.nitrate.android.writing.FadeInCopies.Outcome.Failed -> sendNote = copies.said(sent)
+            else -> {
+                // Its own line for a moment: saving, just after typing, would write over the status.
+                val said = copies.said(sent)
+                sendNote = said
+                delay(SENT_NOTE_MS)
+                if (sendNote == said) sendNote = null
+            }
+        }
+    }
+    LaunchedEffect(docId, mode) { sendNote = null }
+    fun send(id: String, new: Boolean = false) { if (sending == null) scope.launch { sendNow(id, new) } }
+    asNew?.let { w -> SendAsNewTv(w.why.text(), onSend = { asNew = null; send(w.id, new = true) }) { asNew = null } }
     // Fade In has something new of this script: in at once when only it changed, else the writer chooses.
     val arrived = docId?.let { waiting[it] }
     LaunchedEffect(arrived, mode == Mode.EDIT, docId, putOff) {
@@ -461,7 +491,8 @@ fun WritingEditor(
         repeat(2) { androidx.compose.runtime.withFrameNanos { } }
         val choose = dev.nitrate.android.writing.bringFromFadeIn(arrived) { latestStory }
         if (choose == null) {
-            if (saveNow(id)) store.received(id, arrived)
+            // Not this effect's own: what waits is gone once it's received, which ends the effect.
+            scope.launch { if (saveNow(id)) { store.received(id, arrived); if (sendAfter == id) sendNow(id) } }
             status = dev.nitrate.core.words.words("writing_fadein_updated").string()
         } else if (mode == Mode.EDIT) { fromFadeIn = true; update = ScriptUpdateTv(arrived, choose); mode = Mode.UPDATE }
     }
@@ -472,6 +503,7 @@ fun WritingEditor(
             is dev.nitrate.android.writing.FadeInCopies.Outcome.Which -> which = outcome
             is dev.nitrate.android.writing.FadeInCopies.Outcome.Failed -> accessNote = said
             is dev.nitrate.android.writing.FadeInCopies.Outcome.Ready -> { openNow(outcome.id); said?.let { status = it.string() } }
+            is dev.nitrate.android.writing.FadeInCopies.Outcome.AsNew, is dev.nitrate.android.writing.FadeInCopies.Outcome.Sent -> Unit // Sending's own answers.
             is dev.nitrate.android.writing.FadeInCopies.Outcome.Waiting -> openNow(outcome.id)
         }
     }
@@ -555,6 +587,7 @@ fun WritingEditor(
                 ScriptTool(stringResource(R.string.writing_editor_jump)) { mode = Mode.JUMP },
                 ScriptTool(stringResource(R.string.writing_editor_bookmark)) { mode = Mode.BOOKMARK },
                 ScriptTool(stringResource(R.string.writing_editor_table_read)) { mode = Mode.TABLE_READ },
+                ScriptTool(stringResource(R.string.writing_fadein_send)) { toScript(); docId?.let { send(it) } }.takeIf { copies != null },
                 ScriptTool(stringResource(R.string.writing_editor_focus_view)) { finding = false; focusView = true; toScript() },
                 ScriptTool(stringResource(R.string.writing_editor_who_wrote), on = whoWrote) { whoWrote = !whoWrote }.takeIf { history != null },
                 ScriptTool(stringResource(R.string.writing_editor_keys)) { mode = Mode.HELP },
@@ -648,9 +681,19 @@ fun WritingEditor(
             readerState.offers.firstOrNull()?.takeIf { mode != Mode.TABLE_READ }?.let { o ->
                 OutlinedButton(onClick = { mode = Mode.TABLE_READ }) { Text(stringResource(R.string.writing_editor_table_read_offer, o.name), maxLines = 1) }
             }
+            // What's written here isn't in Fade In yet: sending it is a press away. It stays while the remote is on it.
+            val changedHere by produceState(false, story, savedText, docId, pairs) { this.value = docId in pairs && dev.nitrate.android.writing.changedSinceFadeIn(story, savedText) }
+            var onSend by remember { mutableStateOf(false) }
+            if (copies != null && mode == Mode.EDIT && (changedHere || onSend || (sending != null && sending == docId))) {
+                OutlinedButton(onClick = { docId?.let { send(it) } }, modifier = Modifier.onFocusChanged { onSend = it.isFocused }) {
+                    Text(stringResource(if (sending != null && sending == docId) R.string.writing_fadein_sending else R.string.writing_fadein_send), maxLines = 1)
+                }
+            }
             if (mode == Mode.EDIT) places() else OutlinedButton(onClick = ::toScript) { Text(stringResource(R.string.writing_editor_to_script)) }
             OutlinedButton(onClick = { tools = true }, modifier = (smallPicture?.let { p -> Modifier.focusRequester(p.beside).focusProperties { right = p.picture } } ?: Modifier).onGloballyPositioned { toolsPlace[0] = it.boundsInRoot() }) { Text(stringResource(R.string.writing_editor_tools)) }
         }
+
+        sendNote?.takeIf { !focusView && mode != Mode.ACCESS }?.let { Text(it.text(), style = MaterialTheme.typography.bodyMedium) }
 
         when (mode) {
             Mode.EDIT -> Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -775,6 +818,7 @@ fun WritingEditor(
                 deleted = deletedDocs,
                 onRestore = { id -> scope.launch { store.undelete(id, backup)?.let(::open) } },
                 onDeleteForGood = { id -> scope.launch { store.deleteForGood(id) } },
+                onSend = if (copies != null) ({ send(it) }) else null,
                 onMove = { id, to ->
                     scope.launch {
                         runCatching { shared?.move(id, to) }
@@ -786,7 +830,7 @@ fun WritingEditor(
                 title = Scripts.shownTitle(value.text).text(),
                 onExport = { format, print -> exportNow(format, print = print) },
                 fadeIn = { FadeInItems(accountKey, fadeInSignIn, opensInFadeIn, onOpensInFadeIn, settings.followsFadeIn, onFollowsFadeIn, onOpen = ::toFadeIn) },
-                fadeInNote = { doc -> pairs[doc.id]?.let { pair -> FadeInNote(store, doc, pair, doc.id in waiting) } },
+                fadeInNote = { doc -> pairs[doc.id]?.let { pair -> FadeInNote(doc, pair, doc.id in waiting, story) { if (doc.id == docId) dev.nitrate.android.writing.changedSinceFadeIn(story, savedText) else store.changedHere(doc.id) } } },
                 revising = story.revision() != null,
                 onImport = ::importNow,
                 onUpdate = { update = null; fromFadeIn = false; mode = Mode.UPDATE },
@@ -813,13 +857,12 @@ fun WritingEditor(
                     storyCtx.updateFromFile(u.merge, u.file, context.getString(R.string.writing_update_tv_draft_name), choose = choose)
                     if (fromFadeIn) {
                         fromFadeIn = false; putOff = u.file
-                        docId?.let { id -> scope.launch { if (saveNow(id)) store.received(id, u.file) } }
+                        docId?.let { id -> scope.launch { if (saveNow(id)) { store.received(id, u.file); if (sendAfter == id) sendNow(id) } } }
                     }
                     status = context.getString(if (u.merge.changes.isEmpty()) R.string.writing_update_tv_same else R.string.writing_update_tv_done)
-                    mode = Mode.EDIT
-                    runCatching { editorFocus.requestFocus() }
+                    toScript()
                 },
-                onCancel = { if (fromFadeIn) { fromFadeIn = false; putOff = update?.file; toScript() } else mode = Mode.DOCUMENTS },
+                onCancel = { if (fromFadeIn) { fromFadeIn = false; putOff = update?.file; sendAfter = null; toScript() } else mode = Mode.DOCUMENTS },
                 modifier = Modifier.weight(1f),
                 title = stringResource(if (fromFadeIn) R.string.writing_fadein_review else R.string.writing_update_tv_title),
             )
@@ -840,10 +883,10 @@ fun WritingEditor(
                     readerState.lines.indices.filter { i -> dev.nitrate.core.writing.story.Marks.lineAt(value.text, readerState.lines[i].start, scenes)?.second in quotes }.toSet()
                 },
             )
-            Mode.JUMP -> JumpTv(storyCtx, onGo = { at -> mode = Mode.EDIT; value = value.copy(selection = TextRange(at)); runCatching { editorFocus.requestFocus() } }, onCancel = { mode = Mode.EDIT; runCatching { editorFocus.requestFocus() } }, modifier = Modifier.weight(1f))
-            Mode.BOOKMARK -> BookmarkTv(storyCtx, value.selection.start, onDone = { mode = Mode.EDIT; runCatching { editorFocus.requestFocus() } }, modifier = Modifier.weight(1f))
+            Mode.JUMP -> JumpTv(storyCtx, onGo = { at -> value = value.copy(selection = TextRange(at)); toScript() }, onCancel = { toScript() }, modifier = Modifier.weight(1f))
+            Mode.BOOKMARK -> BookmarkTv(storyCtx, value.selection.start, onDone = { toScript() }, modifier = Modifier.weight(1f))
             Mode.MOMENT -> moment?.let { (item, title, at) ->
-                MomentTv(storyCtx, item, title, at, value.selection.start, onDone = { moment = null; mode = Mode.EDIT; runCatching { editorFocus.requestFocus() } }, modifier = Modifier.weight(1f))
+                MomentTv(storyCtx, item, title, at, value.selection.start, onDone = { moment = null; toScript() }, modifier = Modifier.weight(1f))
             }
             Mode.SCENES, Mode.LISTS, Mode.MAP, Mode.DRAFTS, Mode.REPORTS, Mode.ACTIVITY -> StoryTvPanel(
                 storyCtx,
@@ -860,7 +903,7 @@ fun WritingEditor(
                 onExport = { text, format -> exportNow(format, text) },
             )
             Mode.SHARE -> if (shared != null && docId != null) SharePanel(
-                shared, docId!!, onMessage = { status = it }, onDone = { mode = Mode.EDIT; runCatching { editorFocus.requestFocus() } },
+                shared, docId!!, onMessage = { status = it }, onDone = { toScript() },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -875,8 +918,8 @@ fun WritingEditor(
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun FadeInNote(store: WritingStore, doc: WritingDoc, pair: dev.nitrate.android.writing.FadeInPair, waiting: Boolean) {
-    val changedHere by produceState(false, doc.modifiedMs, pair) { this.value = store.changedHere(doc.id) }
+private fun FadeInNote(doc: WritingDoc, pair: dev.nitrate.android.writing.FadeInPair, waiting: Boolean, story: Any, changed: suspend () -> Boolean) {
+    val changedHere by produceState(false, doc.modifiedMs, pair, story) { this.value = changed() }
     val at = remember(pair) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(pair.broughtMs)) }
     Text(dev.nitrate.android.writing.FadeInCopies.note(waiting, changedHere, at).text(), color = if (waiting) MaterialTheme.colorScheme.primary else Color.Unspecified)
 }
@@ -892,6 +935,8 @@ private fun Documents(
     deleted: List<dev.nitrate.core.writing.DeletedScript> = emptyList(),
     onRestore: (String) -> Unit = {},
     onDeleteForGood: (String) -> Unit = {},
+    /** Sends a script to Fade In; null where that isn't possible. */
+    onSend: ((String) -> Unit)? = null,
     /** Moves a script to another account's server, or (null) keeps it on this TV only. */
     onMove: (String, String?) -> Unit = { _, _ -> },
     moveTargets: suspend () -> List<dev.nitrate.android.writing.SharedWriting.SyncOption> = { emptyList() },
@@ -969,6 +1014,12 @@ private fun Documents(
                     selected = false,
                     onClick = { if (reallyDelete) { onDelete(doc.id); confirmDelete = null; reallyDelete = false } else reallyDelete = true },
                     headlineContent = { Text(if (reallyDelete) stringResource(R.string.writing_editor_delete_confirm, doc.shownTitle.text()) else stringResource(R.string.writing_editor_delete)) },
+                    modifier = Modifier.padding(start = 24.dp),
+                )
+                if (confirming && onSend != null) ListItem(
+                    selected = false,
+                    onClick = { confirmDelete = null; onSend(doc.id) },
+                    headlineContent = { Text(stringResource(R.string.writing_fadein_send)) },
                     modifier = Modifier.padding(start = 24.dp),
                 )
                 // Options open: where else it can go (someone else's script stays theirs).
@@ -1245,3 +1296,6 @@ private fun FocusEditorTv(
         }
     }
 }
+
+/** How long "Sent to Fade In" stays. */
+private const val SENT_NOTE_MS = 6_000L

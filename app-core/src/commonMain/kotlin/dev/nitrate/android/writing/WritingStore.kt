@@ -412,6 +412,23 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
         !dev.nitrate.core.writing.FileUpdate.same(read(id), last)
     }
 
+    /** A copy as it and Fade In's were when they last matched. */
+    suspend fun lastExchanged(id: String): String? = withContext(Dispatchers.IO) { dev.nitrate.core.writing.Exchanges.texts(storyOf(id)).firstOrNull() }
+
+    /** Fade In has [text] of a script now, as [pair] says: what's changed there or here is counted from it. */
+    suspend fun sent(id: String, text: String, pair: FadeInPair, backup: Boolean) {
+        locked {
+            if (!file(id).exists()) return@locked
+            // The open script's story is its editor's to change.
+            if (editing == id) downloaded(id, text)
+            else changeStoryOf(id) { dev.nitrate.core.writing.Exchanges.add(it, text, kotlin.uuid.Uuid.random().toString()) }
+            pairFile(id).writeSafely(json.encodeToString(pair))
+            if (backup) updatePending { it.copy(upload = it.upload + id) }
+            _docs.value = scan()
+        }
+        if (backup) flushPending()
+    }
+
     private val _downloads = kotlinx.coroutines.flow.MutableSharedFlow<Pair<String, String>>(extraBufferCapacity = 16)
 
     /** Scripts (id, text) downloaded from the transfer page for another app, for the open editor to keep as exported. */

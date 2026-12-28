@@ -30,7 +30,8 @@ class FadeInTest {
 
     @Test
     fun `fountain survives a round trip through fadein`() {
-        assertEquals(script, FadeIn.import(FadeIn.export(script)))
+        // Fade In shows names in capitals, however they were typed.
+        assertEquals(script.replace("@McCLANE", "MCCLANE"), FadeIn.import(FadeIn.export(script)))
     }
 
     @Test
@@ -50,7 +51,8 @@ class FadeInTest {
         assertTrue(xml.contains("""<text bold="1">Smoke</text>"""))
         assertTrue(xml.contains("""<text italic="1">lamp house</text>"""))
         assertTrue(xml.contains("""<text>Yippee &amp; co.</text>"""))
-        assertTrue(xml.contains("""<para bookmark="Title"><style basestyle="Action"/><text>The Projectionist</text></para>"""))
+        assertTrue(xml.contains("""<style name="Dialogue"""")) // Fade In Access never saves a file without its styles
+        assertTrue(xml.contains("""<para bookmark="Title"><style basestyle="Action" align="center"/><text>The Projectionist</text></para>"""))
     }
 
     @Test

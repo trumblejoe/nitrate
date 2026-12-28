@@ -75,6 +75,11 @@ suspend fun bringFromFadeIn(file: String, latest: () -> StoryContext): dev.nitra
     return null
 }
 
+/** [WritingStore.changedHere] for the open script, [text] as it's being written. */
+suspend fun changedSinceFadeIn(story: dev.nitrate.core.writing.story.Story, text: String): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+    dev.nitrate.core.writing.Exchanges.texts(story).firstOrNull()?.let { !dev.nitrate.core.writing.FileUpdate.same(text, it) } ?: false
+}
+
 /** Keeps [text] as the version another app was given, to tell later what changed there and here. */
 fun StoryContext.noteExported(text: String) {
     dev.nitrate.core.writing.Exchanges.add(story, text, kotlin.uuid.Uuid.random().toString()).takeIf { it.isNotEmpty() }?.let(changeStory)

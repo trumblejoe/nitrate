@@ -8,10 +8,10 @@ import dev.nitrate.android.writing.FadeInCopies
 import dev.nitrate.android.writing.FadeInPages
 import dev.nitrate.android.writing.WritingStore
 import dev.nitrate.core.MediaServer
-import dev.nitrate.core.writing.FadeIn
 import dev.nitrate.core.writing.story.Outline
 import dev.nitrate.core.writing.story.Story
 import dev.nitrate.core.writing.story.drafts
+import dev.nitrate.testing.FakeFadeIn
 import dev.nitrate.testing.FakeServer
 import dev.nitrate.testing.en
 import kotlinx.coroutines.CoroutineScope
@@ -35,25 +35,6 @@ class FadeInCopiesTest {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val me = "http://home|joe"
 
-    /** Fade In's own files, by key, each with how often it has been saved. */
-    private class Pages : FadeInPages {
-        val files = mutableMapOf<String, Triple<String, String, Int>>()
-        val visits = mutableSetOf<String>()
-        var downloads = 0
-        var answer: FadeInPages.Fetched? = null
-        override var open: String? = null
-        fun write(key: String, text: String, name: String = "Low Water") { files[key] = Triple(name, text, (files[key]?.third ?: 0) + 1); open = key; visits += key }
-        override fun visited(account: String) = visits.toSet()
-        override fun seen(account: String, key: String) { visits -= key }
-        override suspend fun fetch(account: String, key: String, known: String?): FadeInPages.Fetched {
-            answer?.let { return it }
-            val (name, text, saves) = files[key] ?: return FadeInPages.Fetched.Missing
-            if (known == "$saves") return FadeInPages.Fetched.Same
-            downloads++
-            return FadeInPages.Fetched.File(name, "$saves", FadeIn.export(text))
-        }
-    }
-
     private val server = object : MediaServer by FakeServer() {
         override val currentAccountKey get() = me
         override val userId get() = "joe"
@@ -61,7 +42,7 @@ class FadeInCopiesTest {
         override suspend fun loadCustomPrefs(id: String, fresh: Boolean) = prefs
         override suspend fun saveCustomPrefs(prefs: Map<String, String>, id: String) { this.prefs = prefs }
     }
-    private val pages = Pages()
+    private val pages = FakeFadeIn()
     private lateinit var store: WritingStore
     private lateinit var copies: FadeInCopies
     private val work = kotlinx.coroutines.SupervisorJob()
@@ -144,6 +125,82 @@ class FadeInCopiesTest {
         assertEquals("f=1", store.pairs.value.getValue(here).key)
         assertEquals(2, store.docs.value.size)
         assertTrue("Rain." in text(here))
+    }
+
+    private fun send(id: String, asNew: Boolean = false) = runBlocking { copies.send(id, backup = false, asNew = asNew) }
+
+    @Test fun whatWasWrittenHereIsSentIntoTheSameScript() = runBlocking {
+        pages.write("f=1", first)
+        val id = (bring() as FadeInCopies.Outcome.Ready).id
+        // Nothing written here: nothing is sent.
+        assertEquals(FadeInCopies.Outcome.Sent(same = true), send(id))
+        assertEquals(0, pages.uploads)
+        store.save(id, store.read(id).replace("The boat is gone.", "The boat is sinking."))
+        // Fade In has something new elsewhere: both end up in both.
+        pages.write("f=1", first.replace("Sam waits.", "Sam sleeps."))
+        assertEquals(FadeInCopies.Outcome.Sent(), send(id))
+        assertEquals(1, pages.uploads)
+        val there = pages.files.getValue("f=1").second
+        assertTrue("Sam sleeps." in there && "The boat is sinking." in there)
+        assertTrue("Sam sleeps." in text(id))
+        assertFalse(store.changedHere(id))
+        assertNull(copies.sending.value)
+        // What's sent isn't something new to bring in.
+        assertEquals(FadeInCopies.Outcome.Ready(id), bring())
+        pages.write("f=1", there.replace("Sam sleeps.", "Sam wakes."))
+        assertEquals(FadeInCopies.Outcome.Ready(id, updated = true), bring())
+        assertFalse(store.changedHere(id))
+    }
+
+    @Test fun nothingInFadeInIsEverSentOver() = runBlocking {
+        pages.write("f=1", first)
+        val id = (bring() as FadeInCopies.Outcome.Ready).id
+        store.save(id, store.read(id).replace("The boat is gone.", "The boat is sinking."))
+        // The same passage in both: the writer chooses first.
+        pages.write("f=1", first.replace("The boat is gone.", "The boat burns."))
+        assertEquals(FadeInCopies.Outcome.Waiting(id), send(id))
+        assertEquals(FadeInCopies.Outcome.Waiting(id), send(id))
+        assertEquals(0, pages.uploads)
+        assertTrue("The boat burns." in pages.files.getValue("f=1").second)
+        // Written in there while it was on its way: fetched again, and both are there.
+        store.noteExported(id, store.waiting.value.getValue(id))
+        store.received(id, store.waiting.value.getValue(id))
+        pages.meanwhile = { pages.meanwhile = {}; pages.write("f=1", first.replace("The boat is gone.", "The boat burns.").replace("Sam waits.", "Sam runs.")) }
+        assertEquals(FadeInCopies.Outcome.Sent(), send(id))
+        assertEquals(1, pages.uploads)
+        val there = pages.files.getValue("f=1").second
+        assertTrue("Sam runs." in there && "The boat is sinking." in there)
+    }
+
+    @Test fun aScriptWithoutOneInFadeInIsSentAsNewOnlyWhenAsked() = runBlocking {
+        val id = store.create("Title: Night: Shift\n\n$first")
+        assertTrue("Bring into Nitrate" in (send(id) as FadeInCopies.Outcome.AsNew).why.en())
+        assertTrue(pages.files.isEmpty())
+        assertEquals(FadeInCopies.Outcome.Sent(), send(id, asNew = true))
+        assertEquals("Night Shift", pages.files.getValue("f=new").first)
+        assertEquals("f=new", store.pairs.value.getValue(id).key)
+        assertFalse(store.changedHere(id))
+        // An empty one is never sent, over a script least of all.
+        store.save(id, "")
+        assertTrue("empty" in copies.said(send(id))!!.en())
+        assertEquals(1, pages.uploads)
+    }
+
+    @Test fun whatStopsSendingIsSaid() = runBlocking {
+        pages.write("f=1", first)
+        val id = (bring() as FadeInCopies.Outcome.Ready).id
+        store.save(id, store.read(id).replace("The boat is gone.", "The boat is sinking."))
+        pages.refuses = FadeInPages.Sent.Refused("You need a subscription.")
+        assertEquals("Fade In did not accept the script: “You need a subscription.”", copies.said(send(id))!!.en())
+        pages.refuses = FadeInPages.Sent.Locked
+        assertTrue("locked" in (send(id) as FadeInCopies.Outcome.AsNew).why.en())
+        pages.refuses = FadeInPages.Sent.Unsure
+        assertTrue("not confirmed" in copies.said(send(id))!!.en())
+        assertTrue(store.changedHere(id))
+        pages.refuses = null
+        pages.files.clear()
+        assertTrue("no longer" in (send(id) as FadeInCopies.Outcome.AsNew).why.en())
+        assertEquals(0, pages.uploads)
     }
 
     @Test fun leavingBringsOnlyCopiesUpToDate() = runBlocking {

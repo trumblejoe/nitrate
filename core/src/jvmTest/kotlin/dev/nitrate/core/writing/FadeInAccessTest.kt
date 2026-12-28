@@ -81,4 +81,22 @@ class FadeInAccessTest {
         assertFalse(FadeInAccess.isGoogleSignIn("https://login.microsoftonline.com/?next=accounts.google.com"))
         assertFalse(FadeInAccess.isGoogleSignIn("https://accounts.google.com.example.org/"))
     }
+
+    @Test fun sendingAnswersAreRead() {
+        assertEquals(FadeInAccess.SendStep.Ready("Low Water.fadein"), FadeInAccess.sendStepOf("""["READY","Low Water.fadein"]"""))
+        assertEquals(FadeInAccess.SendStep.Sent("f=7", "Low Water", "2.10.1"), FadeInAccess.sendStepOf("""["SENT","f=7","Low Water","2.10.1"]"""))
+        assertEquals(FadeInAccess.SendStep.Refused("No."), FadeInAccess.sendStepOf("""["REFUSED","No."]"""))
+        for ((word, step) in listOf("CHANGED" to FadeInAccess.SendStep.Changed, "LOCKED" to FadeInAccess.SendStep.Locked, "MISSING" to FadeInAccess.SendStep.Missing, "SIGNED_OUT" to FadeInAccess.SendStep.SignedOut))
+            assertEquals(step, FadeInAccess.sendStepOf("""["$word"]"""))
+        // Anything else, a page still loading included, is asked again.
+        for (odd in listOf(null, "null", "", """["READY"]""", """["SENT","f=7"]""")) assertEquals(FadeInAccess.SendStep.Wait, FadeInAccess.sendStepOf(odd))
+    }
+
+    @Test fun aNameNeverEndsTheScriptItIsIn() {
+        val step = FadeInAccess.sendStep(null, null, "A \"quoted\" </script> name\n")
+        assertTrue("quoted\"" !in step && "</script>" !in step && '\n' !in step, step.takeLast(80))
+        assertEquals("Night Shift", FadeInAccess.fileName("Night: Shift"))
+        assertEquals("夜の海", FadeInAccess.fileName(" ..夜の海? "))
+        assertEquals("Untitled", FadeInAccess.fileName("..."))
+    }
 }

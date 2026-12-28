@@ -71,6 +71,18 @@ internal fun FadeInSection(signedIn: Boolean, opensFirst: Boolean, onOpen: () ->
     }
 }
 
+/** [why] a script can't go into its own file in Fade In, and whether to send it as a new one. */
+@Composable
+fun SendAsNewDialog(why: String, onSend: () -> Unit, onDismiss: () -> Unit) {
+    NitrateDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.writing_fadein_as_new_title)) },
+        text = { Text(why) },
+        confirmButton = { TextButton(onClick = onSend) { Text(stringResource(Res.string.writing_fadein_as_new)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.writing_fadein_as_new_cancel)) } },
+    )
+}
+
 /** A script from Fade In Access: into the script called [openTitle] (each change shown first), a new one, or a file. */
 @Composable
 fun FromAccessDialog(openTitle: String, onUpdate: () -> Unit, onNew: () -> Unit, onSave: (() -> Unit)?, title: String = stringResource(Res.string.writing_access_file_title), onDismiss: () -> Unit) {

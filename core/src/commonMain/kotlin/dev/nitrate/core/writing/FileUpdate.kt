@@ -59,7 +59,7 @@ object FileUpdate {
     private val INLINE_NOTE = Regex("""\[\[(?!scene:).*?]]""")
 
     /** What a line says and is, the same however an app writes it down. */
-    private fun key(line: String, e: Element): String {
+    internal fun key(line: String, e: Element): String {
         val plain = FadeIn.plain(ScreenplayPdf.clean(Outline.stripMarkers(line)).trim(), e)
         val styled = StringBuilder()
         for (c in ScreenplayPdf.emphasis(plain)) {
@@ -83,7 +83,7 @@ object FileUpdate {
         }
     }
 
-    private val WRITTEN = setOf(
+    internal val WRITTEN = setOf(
         Element.SCENE_HEADING, Element.ACTION, Element.CENTERED, Element.CHARACTER, Element.PARENTHETICAL,
         Element.DIALOGUE, Element.LYRIC, Element.TRANSITION,
     )
@@ -162,7 +162,10 @@ object FileUpdate {
     }
 
     /** Whether the two say the same, however each app writes it down. */
-    fun same(a: String, b: String): Boolean = parse(a).units.map { it.key } == parse(b).units.map { it.key }
+    fun same(a: String, b: String, ignoreCase: Boolean = false): Boolean {
+        fun said(text: String) = parse(text).units.map { if (ignoreCase) it.key.uppercase() else it.key }
+        return said(a) == said(b)
+    }
 
     /** How much of the shorter of two scripts is in the other too, from 0 to 1. */
     fun likeness(a: String, b: String): Float {

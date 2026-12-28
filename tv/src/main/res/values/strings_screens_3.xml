@@ -1078,6 +1078,11 @@
     <string name="writing_access_sign_in_failed">Your server could not be reached.</string>
     <string name="writing_fadein_bring">Bring into Nitrate</string>
     <string name="writing_fadein_bringing">Bringing in…</string>
+    <string name="writing_fadein_send">Send to Fade In</string>
+    <string name="writing_fadein_sending">Sending…</string>
+    <string name="writing_fadein_as_new_title">Send as a new script?</string>
+    <string name="writing_fadein_as_new">Send as new</string>
+    <string name="writing_fadein_as_new_cancel">Cancel</string>
     <string name="writing_fadein_which">Is this the same script?</string>
     <string name="writing_fadein_review">Changes from Fade In</string>
     <string name="writing_fadein_follow">Keep Nitrate\'s copies up to date</string>

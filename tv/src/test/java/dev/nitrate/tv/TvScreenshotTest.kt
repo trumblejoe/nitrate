@@ -102,8 +102,8 @@ class TvScreenshotTest {
     @get:Rule
     val slow = dev.nitrate.testing.SlowTestDump()
 
-    private fun shoot(name: String, setup: suspend (AppContainer) -> Unit = {}, act: () -> Unit = {}, settleMs: Long = 1_000, server: dev.nitrate.core.MediaServer = FakeServer(), content: @Composable (AppContainer) -> Unit) {
-        val container = AppContainer(compose.activity, "test", "0", serverOverride = server)
+    private fun shoot(name: String, setup: suspend (AppContainer) -> Unit = {}, act: () -> Unit = {}, settleMs: Long = 1_000, server: dev.nitrate.core.MediaServer = FakeServer(), platform: (dev.nitrate.android.AppPlatform) -> dev.nitrate.android.AppPlatform = { it }, content: @Composable (AppContainer) -> Unit) {
+        val container = AppContainer(platform(dev.nitrate.android.AndroidPlatform(compose.activity, "test", "0")), "test", "0", serverOverride = server)
         runBlocking {
             // Stored settings outlive a test in the same process: start each one clean.
             container.displaySettings.import("user-1", emptyMap())
@@ -3047,6 +3047,37 @@ class TvScreenshotTest {
         compose.onNodeWithText("Changes from Fade In").assertDoesNotExist()
         compose.onNodeWithText("Scripts").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
     }) { c -> dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c)) }
+
+    private val fadeIn = dev.nitrate.testing.FakeFadeIn()
+
+    /** Sending to Fade In when both changed the same passage: the writer chooses, then it goes by itself, and the remote is never left nowhere. */
+    @Test fun writingFadeInSends() = shoot("tv-writing-fadein-send", settleMs = 1_500, setup = { c ->
+        c.writing.account = c.server.currentAccountKey
+        c.writing.docs.value.forEach { c.writing.delete(it.id, backup = false) }
+        val was = "INT. DINER - NIGHT\n\nSam waits.\n\nEXT. PIER - DAWN\n\nThe boat is gone.\n"
+        val id = c.writing.create("Title: Low Water\n\n$was")
+        c.writing.receive(id, was, dev.nitrate.android.writing.FadeInPair("f=1", "Low Water", 1, "1"), "Before", backup = false)
+        c.writing.save(id, c.writing.read(id).replace("Sam waits.", "Sam sleeps."))
+        fadeIn.write("f=1", was.replace("Sam waits.", "Sam runs."))
+    }, act = {
+        fun press(words: String) = compose.onNodeWithText(words).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settleUntil("sending is offered") { shows("Send to Fade In") }
+        compose.onNodeWithText("Send to Fade In").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        settle(300)
+        press("Send to Fade In")
+        settleUntil("the choice is shown") { shows("Changes from Fade In") }
+        check(fadeIn.uploads == 0) { "nothing is sent before the writer has chosen" }
+        press("Keep Nitrate's")
+        settle(300)
+        press("Update")
+        settleUntil("it is sent once chosen") { fadeIn.uploads == 1 && shows("Sent to Fade In") }
+        settle(500)
+        check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "something has focus" }
+    }, platform = { object : dev.nitrate.android.AppPlatform by it { override fun fadeInPages() = fadeIn } }) { c -> dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c)) }
+
+    @Test fun writingFadeInAsNew() = shoot("tv-writing-fadein-new") {
+        dev.nitrate.tv.plugins.writing.SendAsNewTv("The script this one is connected to is no longer among your Fade In files.", {}) {}
+    }
 
     /** Bringing a script in from Fade In's page, with none open there: it says so beside the button. */
     @Test fun writingFadeInBring() = shoot("tv-writing-fadein-bring", settleMs = 1_500, act = {

@@ -377,6 +377,19 @@ internal fun FromAccessTv(openTitle: String, onUpdate: () -> Unit, onNew: () -> 
     }
 }
 
+/** Why a script can't go into its own file in Fade In, and whether to send it as a new one. */
+@Composable
+internal fun SendAsNewTv(why: String, onSend: () -> Unit, onDismiss: () -> Unit) {
+    TvDialog(onDismiss) {
+        val first = remember { FocusRequester() }
+        TakeFocus(first)
+        Text(stringResource(R.string.writing_fadein_as_new_title), style = MaterialTheme.typography.titleLarge)
+        Text(why, style = MaterialTheme.typography.bodyMedium)
+        OutlinedButton(onClick = onSend) { Text(stringResource(R.string.writing_fadein_as_new)) }
+        OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.writing_fadein_as_new_cancel)) }
+    }
+}
+
 private fun arrow(d: Float) = Path().apply {
     moveTo(0f, 0f); lineTo(0f, 20 * d); lineTo(5 * d, 15.5f * d); lineTo(8.5f * d, 23 * d); lineTo(12 * d, 21.5f * d); lineTo(8.5f * d, 14 * d); lineTo(15 * d, 14 * d); close()
 }
