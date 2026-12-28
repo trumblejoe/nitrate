@@ -55,12 +55,10 @@ internal fun LazyListScope.subtitleSettings(settings: PlaybackSettings, update: 
     }
     item(key = "subtitle-look") {
         Group {
-            Heading(Res.string.subtitle_settings_look)
-            Chips(looks, { it.first == style.look }, { stringResource(it.second) }) { (look) -> change { it.copy(look = look) } }
+            ChoiceLine(stringResource(Res.string.subtitle_settings_look), looks.map { it.first to stringResource(it.second) }, style.look) { look -> change { it.copy(look = look) } }
             Note(looks.first { it.first == style.look }.third)
             Note(Res.string.subtitle_settings_look_note)
-            Heading(Res.string.settings_pages_subtitle_styled)
-            Chips(StyledSubtitles.entries, { it == settings.styledFiles }, { it.label.text() }) { choice -> update { it.withStyledFiles(choice) } }
+            ChoiceLine(stringResource(Res.string.settings_pages_subtitle_styled), StyledSubtitles.entries.map { it to it.label.text() }, settings.styledFiles) { choice -> update { it.withStyledFiles(choice) } }
             // My style only covers styled files by itself; the choice is then for shows given another look in the player.
             val covered = style.look == SubtitleLook.MINE && settings.styledFiles != StyledSubtitles.EXACT
             Note(if (covered) Res.string.subtitle_settings_styled_covered else Res.string.subtitle_settings_styled_note)
@@ -70,10 +68,10 @@ internal fun LazyListScope.subtitleSettings(settings: PlaybackSettings, update: 
         Group {
             Section(Res.string.subtitle_settings_text)
             SizeAndColour(style, ::change)
-            Heading(Res.string.settings_pages_subtitle_background)
-            Chips(SubtitleBackground.entries, { it == style.background }, { it.label.text() }) { b -> change { it.copy(background = b) } }
-            Heading(Res.string.settings_pages_subtitle_edges)
-            Chips(SubtitleEdge.entries, { it == style.edge }, { it.label.text() }) { e -> change { it.copy(edge = e) } }
+            SettingLines {
+                ChoiceLine(stringResource(Res.string.settings_pages_subtitle_background), SubtitleBackground.entries.map { it to it.label.text() }, style.background) { b -> change { it.copy(background = b) } }
+                ChoiceLine(stringResource(Res.string.settings_pages_subtitle_edges), SubtitleEdge.entries.map { it to it.label.text() }, style.edge) { e -> change { it.copy(edge = e) } }
+            }
         }
     }
     item(key = "subtitle-position") {
@@ -88,14 +86,13 @@ internal fun LazyListScope.subtitleSettings(settings: PlaybackSettings, update: 
         Group {
             Section(Res.string.subtitle_look_smart)
             Note(Res.string.subtitle_settings_smart_note)
-            Heading(Res.string.subtitle_settings_font)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                fonts.forEach { (font, name) ->
-                    FilterChip(selected = style.font == font, onClick = { change { it.copy(font = font) } }, label = { Text(stringResource(name), fontFamily = subtitleFont(font)) })
+            SettingLines {
+                // Each typeface's name in itself.
+                SettingLine(stringResource(Res.string.subtitle_settings_font), stringResource(fonts.first { it.first == style.font }.second)) { close ->
+                    fonts.forEach { (font, name) -> OptionLine(stringResource(name), style.font == font, subtitleFont(font)) { change { it.copy(font = font) }; close() } }
                 }
+                ChoiceLine(stringResource(Res.string.subtitle_settings_sounds), sounds.map { it.first to stringResource(it.second) }, style.sounds) { v -> change { it.copy(sounds = v) } }
             }
-            Heading(Res.string.subtitle_settings_sounds)
-            Chips(sounds, { it.first == style.sounds }, { stringResource(it.second) }) { (v) -> change { it.copy(sounds = v) } }
         }
         Toggle(stringResource(Res.string.subtitle_settings_speakers), null, style.speakers != SpeakerNames.HIDE) { v ->
             change { it.copy(speakers = if (v) SpeakerNames.SHOW else SpeakerNames.HIDE) }
@@ -107,16 +104,14 @@ internal fun LazyListScope.subtitleSettings(settings: PlaybackSettings, update: 
 @Composable
 internal fun SubtitleBasics(style: SubtitleStyle, change: ((SubtitleStyle) -> SubtitleStyle) -> Unit) {
     SubtitleSampleView(style, subtitleFont(style.sample().font), Modifier.widthIn(max = 420.dp).clip(MaterialTheme.shapes.medium))
-    Heading(Res.string.subtitle_settings_look)
-    Chips(looks, { it.first == style.look }, { stringResource(it.second) }) { (look) -> change { it.copy(look = look) } }
+    ChoiceLine(stringResource(Res.string.subtitle_settings_look), looks.map { it.first to stringResource(it.second) }, style.look) { look -> change { it.copy(look = look) } }
     Note(looks.first { it.first == style.look }.third)
     SizeAndColour(style, change)
 }
 
 @Composable
 private fun SizeAndColour(style: SubtitleStyle, change: ((SubtitleStyle) -> SubtitleStyle) -> Unit) {
-    Heading(Res.string.settings_pages_subtitle_size)
-    Chips(SubtitleStyle.SCALES, { it == style.scale }, { "${(it * 100).toInt()}%" }) { sc -> change { it.copy(scale = sc) } }
+    ChoiceLine(stringResource(Res.string.settings_pages_subtitle_size), SubtitleStyle.SCALES.map { it to "${(it * 100).toInt()}%" }, style.scale, none = "${(style.scale * 100).toInt()}%") { sc -> change { it.copy(scale = sc) } }
     Heading(Res.string.settings_pages_subtitle_colour)
     Chips(
         SubtitleStyle.COLORS, { it.first == style.textColor }, { it.second.text() },

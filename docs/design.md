@@ -99,6 +99,7 @@ between groups, never the same gap everywhere.
   A page's filters that are changed while reading its results (Free up space, the images and playback overviews,
   the picture search): a long list, or one that grows with the server (libraries, providers, kinds of picture), is a
   line; a few short answers and on/off filters stay chips, one press each.
+  So do tabs, colours and themes (chosen by eye), Customize and the player's More.
   The form's own buttons are one bright one and quiet ones beside it (`QuietButton`: words only until focused).
 - Places and reveals are quiet links (`QuietLink`), not buttons: plain words, lined up with the text around
   them, taking the glass and a white edge only when focused (an episode's show, season and neighbours;

@@ -678,6 +678,7 @@
     <string name="stats_screen_calculating">Calculating…</string>
     <string name="stats_screen_nothing_finished">Nothing finished yet</string>
     <string name="stats_screen_all_time">All time</string>
+    <string name="stats_screen_year">Year</string>
     <string name="stats_screen_screen_time">Time in front of the screen</string>
     <string name="stats_screen_with_watch_groups">With your watch groups</string>
 

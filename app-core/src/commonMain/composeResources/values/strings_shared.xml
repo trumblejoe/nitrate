@@ -5516,4 +5516,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="group_stats_finished">Finished by everyone</string>
     <string name="group_stats_everyone">Everyone has watched %1$d of %2$d</string>
     <string name="group_stats_some">%1$d more watched by some of you</string>
+    <string name="story_colour_none">None</string>
+    <string name="story_colour_red">Red</string>
+    <string name="story_colour_orange">Orange</string>
+    <string name="story_colour_yellow">Yellow</string>
+    <string name="story_colour_green">Green</string>
+    <string name="story_colour_blue">Blue</string>
+    <string name="story_colour_purple">Purple</string>
 </resources>

@@ -1,23 +1,18 @@
 package dev.nitrate.mobile.ui
 
-import dev.nitrate.android.words.said
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -25,7 +20,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -37,11 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.nitrate.android.words.said
 import dev.nitrate.core.admin.LibraryFetcher
 import dev.nitrate.core.admin.LibraryMetadata
 import dev.nitrate.core.admin.LibraryMetadataSettings
 import dev.nitrate.core.admin.MetadataPlace
-import kotlinx.coroutines.launch
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.library_settings_artwork_local
@@ -81,9 +75,10 @@ import dev.nitrate.mobile.ui.res.library_settings_type_video
 import dev.nitrate.mobile.ui.res.library_settings_write_nfo
 import dev.nitrate.mobile.ui.res.library_settings_write_nfo_note
 import dev.nitrate.mobile.ui.res.save_failed
-import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.pluralStringResource
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** The words Jellyfin's item kinds go by in a library's settings. */
 @Composable
@@ -170,12 +165,10 @@ private fun LibraryEditor(actions: AppActions, start: LibraryMetadataSettings, o
         }
         s.nfo?.let { nfo -> item { SwitchLine(stringResource(Res.string.library_settings_write_nfo), stringResource(Res.string.library_settings_write_nfo_note), nfo) { s = s.copy(nfo = it) } } }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(Res.string.library_settings_refresh_auto), style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LibraryMetadataSettings.REFRESH_DAYS.forEach { d -> FilterChip(s.refreshDays == d, { s = s.copy(refreshDays = d) }, label = { Text(if (d == 0) stringResource(Res.string.library_settings_never) else pluralStringResource(Res.plurals.library_settings_every_days, d, d)) }) }
-                }
-            }
+            ChoiceLine(
+                stringResource(Res.string.library_settings_refresh_auto),
+                LibraryMetadataSettings.REFRESH_DAYS.map { d -> d to if (d == 0) stringResource(Res.string.library_settings_never) else pluralStringResource(Res.plurals.library_settings_every_days, d, d) }, s.refreshDays,
+            ) { s = s.copy(refreshDays = it) }
         }
         s.types.forEachIndexed { ti, t ->
             item(key = "type-${t.type}") {

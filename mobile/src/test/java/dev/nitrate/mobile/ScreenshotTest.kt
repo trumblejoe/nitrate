@@ -407,6 +407,11 @@ class ScreenshotTest {
     )
 
     @Test fun storyScenes() = shoot("phone-story-scenes") { dev.nitrate.mobile.ui.ScenesPanel(storyContext()) }
+    /** A scene's progress and who writes it, each a line. */
+    @Test fun storyScene() = shoot("phone-story-scene", wholeScreen = true, act = {
+        compose.onAllNodesWithText("INT. DINER - NIGHT", substring = true).onFirst().performClick(); settle(800)
+        compose.onAllNodesWithText("Progress").onLast().performScrollTo().performClick(); settle(800)
+    }) { dev.nitrate.mobile.ui.ScenesPanel(storyContext()) }
     @Test fun storyLists() = shoot("phone-story-lists") { dev.nitrate.mobile.ui.ListsPanel(storyContext()) }
     private fun toolsContext() = storyContext().let {
         dev.nitrate.android.writing.StoryContext(
@@ -552,6 +557,12 @@ class ScreenshotTest {
         compose.onNodeWithText("Sound descriptions").assertExists()
     }) { SettingsPageScreen(it, SettingsPage.SUBTITLES) }
 
+    /** The typefaces, each named in itself. */
+    @Test fun subtitleTypefaces() = shoot("phone-subtitle-typefaces", wholeScreen = true, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Speaker names"))
+        compose.onAllNodesWithText("Typeface").onFirst().performClick(); settle(800)
+    }) { SettingsPageScreen(it, SettingsPage.SUBTITLES) }
+
     /** Settings → Subtitles: the sample at the top, then the look. */
     @Test fun subtitleSettings() = shoot("phone-subtitle-settings") { SettingsPageScreen(it, SettingsPage.SUBTITLES) }
 
@@ -647,8 +658,12 @@ class ScreenshotTest {
             settle(500)
             check(fake.tasksStarted == listOf("t3")) { "started: ${fake.tasksStarted}" }
             compose.onNodeWithText("Add a time…").performClick()
-            compose.onNodeWithText("Every week").performClick()
-            compose.onNodeWithText("Mondays").performClick()
+            fun choose(line: String, answer: String) {
+                compose.onAllNodesWithText(line).onLast().performClick(); settle(800)
+                compose.onAllNodesWithText(answer).onLast().performScrollTo().performClick(); settle(800)
+            }
+            choose("How often", "Every week")
+            choose("Day", "Mondays")
         }) { dev.nitrate.mobile.ui.ScheduledTaskScreen(it, "t3") }
         compose.onNodeWithText("Save").performClick()
         settle(500)
@@ -1909,6 +1924,18 @@ class ScreenshotTest {
     @Test
     fun downloadsKept() = shoot("phone-downloads-kept", keptDownloads(), setup = ::followSamples) { DownloadsScreen(it) }
 
+    /** "Shows you are watching": how many episodes and how much room, each a line; another number is saved at once. */
+    @Test
+    fun downloadsOptions() {
+        var app: AppContainer? = null
+        shoot("phone-downloads-options", keptDownloads(), wholeScreen = true, setup = { c -> app = c; followSamples(c) }, act = {
+            compose.onAllNodesWithText("Options", substring = true).onFirst().performClick(); settle(800)
+            compose.onAllNodesWithText("Episodes kept").onLast().performClick(); settle(800)
+            compose.onAllNodesWithText("5").onLast().performClick(); settle(800)
+            check(kotlinx.coroutines.runBlocking { app!!.downloads.settings.first() }.followCount == 5) { "saved" }
+        }) { DownloadsScreen(it) }
+    }
+
     /** Further down the same page: what's here, grouped, each saying why. */
     @Test
     fun downloadsHere() = shoot("phone-downloads-here", keptDownloads(), setup = ::followSamples, act = {
@@ -2442,7 +2469,8 @@ class ScreenshotTest {
     }
     @Test fun playlistsOptions() = playlists("phone-playlists-options", wholeScreen = true, act = {
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("View options")).onFirst().performClick(); settle(600)
-        compose.onAllNodesWithText("Hidden").onFirst().performClick(); settle(600)
+        compose.onAllNodesWithText("Progress").onLast().performClick(); settle(800)
+        compose.onAllNodesWithText("Hidden").onLast().performClick(); settle(800)
         check(!saysAny("3 of 8 watched")) { "Hidden takes effect at once" }
     })
 
@@ -4001,6 +4029,12 @@ class ScreenshotTest {
 
     @Test fun yourEquipment() = shoot("phone-your-equipment") { SettingsPageScreen(it, SettingsPage.EQUIPMENT) }
 
+    /** Sound chosen from its line. */
+    @Test fun soundLine() = shoot("phone-sound-line", wholeScreen = true, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Music loudness"))
+        compose.onAllNodesWithText("Music loudness").onFirst().performClick(); settle(800)
+    }) { SettingsPageScreen(it, SettingsPage.SOUND) }
+
     @Test fun pictureAndSound() = shoot("phone-picture-and-sound") { SettingsPageScreen(it, SettingsPage.SOUND) }
 
     /** Formats: each sound format's choice and who set it. The test phone reports no sound decoders, so every line reads "The server converts it" (the TV test shows a real device's lines). */
@@ -4165,6 +4199,14 @@ class ScreenshotTest {
         compose.onNodeWithText("Japanese").assertExists()
         compose.onNodeWithText("Nitrate Metadata DB has: Japanese").assertDoesNotExist()
     }) { ManageItemScreen(it, "m1") }
+
+    /** A library's metadata settings: how often it refreshes, from its line. */
+    @Test fun libraryRefresh() = shoot("phone-library-refresh", wholeScreen = true, act = {
+        compose.onAllNodesWithText("Libraries").onFirst().performScrollTo().performClick(); settle(800)
+        compose.onAllNodesWithText("Movies").onFirst().performClick(); settle(800)
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onLast().performScrollToNode(androidx.compose.ui.test.hasText("Refresh metadata automatically"))
+        compose.onAllNodesWithText("Refresh metadata automatically").onFirst().performClick(); settle(800)
+    }) { ServerAdminScreen(it) }
 
     @Test fun serverAdmin() = shoot("phone-server-admin") { ServerAdminScreen(it) }
 

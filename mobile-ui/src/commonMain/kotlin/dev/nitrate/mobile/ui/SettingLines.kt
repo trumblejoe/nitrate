@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -132,20 +133,20 @@ private fun TimeList(options: List<Pair<Int, String>>, chosen: Int, modifier: Mo
     LazyColumn(modifier.fadingEdges(state).selectableGroup(), state = state) { items(options, key = { it.first }) { (id, name) -> OptionLine(name, id == chosen) { onPick(id) } } }
 }
 
-/** One of several answers: ticked when [on]. */
+/** One of several answers: ticked when [on]; [font]: its name in the typeface it chooses. */
 @Composable
-fun OptionLine(name: String, on: Boolean, onClick: () -> Unit) = Ticked(name, on, Modifier.selectable(on, role = Role.RadioButton, onClick = onClick))
+fun OptionLine(name: String, on: Boolean, font: FontFamily? = null, onClick: () -> Unit) = Ticked(name, on, font, Modifier.selectable(on, role = Role.RadioButton, onClick = onClick))
 
 /** One of any number of answers: ticked when [on]. */
 @Composable
-fun TickLine(name: String, on: Boolean, onToggle: () -> Unit) = Ticked(name, on, Modifier.toggleable(on, role = Role.Checkbox) { onToggle() })
+fun TickLine(name: String, on: Boolean, onToggle: () -> Unit) = Ticked(name, on, null, Modifier.toggleable(on, role = Role.Checkbox) { onToggle() })
 
 @Composable
-private fun Ticked(name: String, on: Boolean, press: Modifier) = Row(
+private fun Ticked(name: String, on: Boolean, font: FontFamily?, press: Modifier) = Row(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).then(press).heightIn(min = 48.dp).padding(vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = if (on) FontWeight.SemiBold else null)
+    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = if (on) FontWeight.SemiBold else null, fontFamily = font)
     if (on) Icon(Icons.Default.Check, contentDescription = null, tint = accentColor(), modifier = Modifier.size(20.dp))
 }
 

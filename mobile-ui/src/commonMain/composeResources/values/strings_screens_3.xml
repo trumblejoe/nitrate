@@ -133,9 +133,7 @@
     <string name="story_panels_colour">Colour</string>
     <string name="story_panels_progress">Progress</string>
     <string name="story_panels_not_set">Not set</string>
-    <string name="story_panels_writing_it">Writing it: %1$s</string>
-    <string name="story_panels_no_one_writing">no one</string>
-    <string name="story_panels_assign">Assign</string>
+    <string name="story_panels_writing_it">Who is writing it</string>
     <string name="story_panels_no_one">No one</string>
     <string name="story_panels_speaking">Speaking: %1$s</string>
     <string name="story_panels_where">Where: %1$s</string>

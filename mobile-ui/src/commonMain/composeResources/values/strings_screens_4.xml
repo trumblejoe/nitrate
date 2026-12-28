@@ -45,8 +45,8 @@
     <string name="downloads_why_past_trip">past trip</string>
     <string name="downloads_why_kept">Kept</string>
     <string name="downloads_why_you">You downloaded</string>
-    <string name="downloads_options_episodes">Episodes kept · %1$d</string>
-    <string name="downloads_options_room">Room · %1$s</string>
+    <string name="downloads_options_episodes">Episodes kept</string>
+    <string name="downloads_options_room">Room</string>
     <string name="downloads_options_playlists">Playlists you are part-way through</string>
     <string name="downloads_options_groups">Your watch groups' titles</string>
     <string name="downloads_options_groups_detail">Counted for the group</string>
@@ -675,7 +675,8 @@
     <!-- Library health -->
     <string name="library_health_read_failed">Could not read the library</string>
     <string name="library_health_title">Library health</string>
-    <string name="library_health_all">All</string>
+    <string name="library_health_all">All libraries</string>
+    <string name="library_health_library">Library</string>
     <string name="library_health_check">Check</string>
     <string name="library_health_check_again">Check again</string>
     <string name="library_health_reading">Reading the library…</string>
@@ -946,12 +947,10 @@
     <string name="tasks_run_now">Run now</string>
     <string name="tasks_schedule">Schedule</string>
     <string name="tasks_add_schedule">Add a time…</string>
-    <string name="tasks_hour">Hour (server time)</string>
-    <string name="tasks_minutes">Minutes past the hour</string>
-    <plurals name="tasks_minutes_past">
-        <item quantity="one">%1$d minute</item>
-        <item quantity="other">%1$d minutes</item>
-    </plurals>
+    <string name="tasks_how_often">How often</string>
+    <string name="tasks_day">Day</string>
+    <string name="tasks_time">Time (server time)</string>
+    <string name="tasks_interval">Interval</string>
     <string name="tasks_save">Save</string>
     <!-- Server stats (Settings, Tools; admins) -->
     <string name="server_stats_title">Server stats</string>

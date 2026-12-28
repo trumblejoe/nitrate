@@ -161,6 +161,7 @@
     <string name="library_health_read_failed">Could not read the library</string>
     <string name="library_health_title">Library health</string>
     <string name="library_health_all_libraries">All libraries</string>
+    <string name="library_health_library">Library</string>
     <string name="library_health_check">Check</string>
     <string name="library_health_check_again">Check again</string>
     <string name="library_health_reading">Reading the library…</string>
@@ -696,7 +697,7 @@
     <string name="library_settings_save_artwork">Save artwork into media folders</string>
     <string name="library_settings_write_nfo">Write NFO files</string>
     <string name="library_settings_for_kodi">For Kodi</string>
-    <string name="library_settings_refresh_auto">Refresh automatically:</string>
+    <string name="library_settings_refresh_auto">Refresh automatically</string>
     <string name="library_settings_never">Never</string>
     <plurals name="library_settings_every_days">
         <item quantity="one">Every %1$d day</item>

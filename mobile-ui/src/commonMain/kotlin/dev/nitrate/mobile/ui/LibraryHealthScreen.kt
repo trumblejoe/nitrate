@@ -1,10 +1,6 @@
 package dev.nitrate.mobile.ui
 
-import dev.nitrate.android.words.said
-import dev.nitrate.android.words.string
-import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,10 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -33,20 +27,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import dev.nitrate.core.diagnostics.HealthCheck
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.string
+import dev.nitrate.android.words.text
 import dev.nitrate.core.diagnostics.HealthFinding
 import dev.nitrate.core.diagnostics.HealthFix
-import dev.nitrate.core.model.CollectionKind
-import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.diagnostics.TrackFix
 import dev.nitrate.core.diagnostics.TrackFixOutcome
 import dev.nitrate.core.diagnostics.TrackFixes
+import dev.nitrate.core.model.CollectionKind
+import dev.nitrate.core.model.MediaItem
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.library_health_all
 import dev.nitrate.mobile.ui.res.library_health_check
 import dev.nitrate.mobile.ui.res.library_health_check_again
+import dev.nitrate.mobile.ui.res.library_health_library
 import dev.nitrate.mobile.ui.res.library_health_merge
 import dev.nitrate.mobile.ui.res.library_health_merge_text
 import dev.nitrate.mobile.ui.res.library_health_merge_title
@@ -56,20 +53,17 @@ import dev.nitrate.mobile.ui.res.library_health_read_failed
 import dev.nitrate.mobile.ui.res.library_health_reading
 import dev.nitrate.mobile.ui.res.library_health_request_sent
 import dev.nitrate.mobile.ui.res.library_health_title
+import dev.nitrate.mobile.ui.res.track_change_forced
+import dev.nitrate.mobile.ui.res.track_change_foreign
 import dev.nitrate.mobile.ui.res.track_change_line
+import dev.nitrate.mobile.ui.res.track_change_signs
+import dev.nitrate.mobile.ui.res.track_change_styled
+import dev.nitrate.mobile.ui.res.track_change_tags
 import dev.nitrate.mobile.ui.res.track_change_undo
+import dev.nitrate.mobile.ui.res.track_change_undone
 import dev.nitrate.mobile.ui.res.track_changes
 import dev.nitrate.mobile.ui.res.track_changes_empty
 import dev.nitrate.mobile.ui.res.track_changes_flagged
-import dev.nitrate.mobile.ui.res.track_change_tags
-import dev.nitrate.mobile.ui.res.track_change_signs
-import dev.nitrate.mobile.ui.res.track_change_styled
-import dev.nitrate.mobile.ui.res.track_change_forced
-import dev.nitrate.mobile.ui.res.track_change_foreign
-import dev.nitrate.mobile.ui.res.track_change_undone
-import dev.nitrate.mobile.ui.res.track_problem_gone
-import dev.nitrate.mobile.ui.res.track_problem_copy
-import dev.nitrate.mobile.ui.res.track_problem_duplicate
 import dev.nitrate.mobile.ui.res.track_changes_remove_flagged
 import dev.nitrate.mobile.ui.res.track_changes_removed
 import dev.nitrate.mobile.ui.res.track_fix_all
@@ -83,6 +77,9 @@ import dev.nitrate.mobile.ui.res.track_made
 import dev.nitrate.mobile.ui.res.track_make_files
 import dev.nitrate.mobile.ui.res.track_make_signs_note
 import dev.nitrate.mobile.ui.res.track_make_signs_title
+import dev.nitrate.mobile.ui.res.track_problem_copy
+import dev.nitrate.mobile.ui.res.track_problem_duplicate
+import dev.nitrate.mobile.ui.res.track_problem_gone
 import dev.nitrate.mobile.ui.res.working
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getPluralString
@@ -165,10 +162,7 @@ fun LibraryHealthScreen(actions: AppActions) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(Res.string.library_health_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(libraryId == null, { libraryId = null }, label = { Text(stringResource(Res.string.library_health_all)) })
-                    libraries.forEach { l -> FilterChip(libraryId == l.id, { libraryId = l.id }, label = { Text(l.name) }) }
-                }
+                ChoiceLine(stringResource(Res.string.library_health_library), listOf<Pair<String?, String>>(null to stringResource(Res.string.library_health_all)) + libraries.map { it.id to it.name }, libraryId) { libraryId = it }
                 LetterFilter(letter, { letter = it })
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = ::check, enabled = !checking) { Text(if (found == null) stringResource(Res.string.library_health_check) else stringResource(Res.string.library_health_check_again)) }

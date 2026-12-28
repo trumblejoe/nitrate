@@ -27,15 +27,12 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -441,13 +438,9 @@ private fun FollowOptionsSheet(actions: AppActions, settings: DownloadSettings, 
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(Res.string.downloads_follow_title), style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-            Text(stringResource(Res.string.downloads_options_episodes, settings.followCount), style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                dev.nitrate.core.downloads.Keeping.EPISODE_CHOICES.forEach { n -> FilterChip(selected = settings.followCount == n, onClick = { save { it.copy(followCount = n) } }, label = { Text("$n") }) }
-            }
-            Text(stringResource(Res.string.downloads_options_room, DownloadSizing.formatBytes(settings.keepLimitBytes).text()), style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                dev.nitrate.core.downloads.Keeping.LIMITS.forEach { b -> FilterChip(selected = settings.keepLimitBytes == b, onClick = { save { it.copy(keepLimitBytes = b) } }, label = { Text(DownloadSizing.formatBytes(b).text()) }) }
+            SettingLines {
+                ChoiceLine(stringResource(Res.string.downloads_options_episodes), dev.nitrate.core.downloads.Keeping.EPISODE_CHOICES.map { it to "$it" }, settings.followCount, none = "${settings.followCount}") { n -> save { it.copy(followCount = n) } }
+                ChoiceLine(stringResource(Res.string.downloads_options_room), dev.nitrate.core.downloads.Keeping.LIMITS.map { it to DownloadSizing.formatBytes(it).text() }, settings.keepLimitBytes, none = DownloadSizing.formatBytes(settings.keepLimitBytes).text()) { b -> save { it.copy(keepLimitBytes = b) } }
             }
             SwitchRow(stringResource(Res.string.downloads_options_playlists), null, settings.followPlaylists) { on -> save { it.copy(followPlaylists = on) } }
             if (groupsThere) SwitchRow(stringResource(Res.string.downloads_options_groups), stringResource(Res.string.downloads_options_groups_detail), settings.followGroups) { on -> save { it.copy(followGroups = on) } }
@@ -501,12 +494,7 @@ private fun DownloadSettingsCard(actions: AppActions, settings: DownloadSettings
         Modifier.padding(ScreenPadding).fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(stringResource(Res.string.downloads_settings_quality), style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DownloadQuality.entries.forEach { q ->
-                FilterChip(selected = settings.quality == q, onClick = { scope.launch { downloads.updateSettings { it.copy(quality = q) } } }, label = { Text(q.label.text()) })
-            }
-        }
+        ChoiceLine(stringResource(Res.string.downloads_settings_quality), DownloadQuality.entries.map { it to it.label.text() }, settings.quality) { q -> scope.launch { downloads.updateSettings { it.copy(quality = q) } } }
         SwitchRow(stringResource(Res.string.downloads_settings_wifi_only), null, settings.wifiOnly) { on -> scope.launch { downloads.updateSettings { it.copy(wifiOnly = on) } } }
         if (hevcCapable) {
             SwitchRow(stringResource(Res.string.downloads_settings_hevc), stringResource(Res.string.downloads_settings_hevc_detail), settings.hevc) { on ->
@@ -714,13 +702,9 @@ fun SmartDownloadDialog(actions: AppActions, series: MediaItem, rule: SmartRule?
         title = { Text(stringResource(Res.string.downloads_smart_title, series.name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(Res.string.downloads_smart_episodes), style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(1, 2, 3, 5, 10).forEach { n -> FilterChip(selected = keep == n, onClick = { keep = n }, label = { Text("$n") }) }
-                }
-                Text(stringResource(Res.string.downloads_smart_quality), style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    DownloadQuality.entries.forEach { q -> FilterChip(selected = quality == q, onClick = { quality = q }, label = { Text(q.label.text()) }) }
+                SettingLines {
+                    ChoiceLine(stringResource(Res.string.downloads_smart_episodes), (listOf(1, 2, 3, 5, 10) + keep).distinct().sorted().map { it to "$it" }, keep) { keep = it }
+                    ChoiceLine(stringResource(Res.string.downloads_smart_quality), DownloadQuality.entries.map { it to it.label.text() }, quality) { quality = it }
                 }
                 SwitchRow(stringResource(Res.string.downloads_smart_keep_watched), null, keepWatched) { keepWatched = it }
             }

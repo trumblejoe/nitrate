@@ -1,10 +1,20 @@
 package dev.nitrate.core.writing.story
 
+import dev.nitrate.core.words.words
+
 /** Colours the story screens share (ARGB), so TV and phone show the same thing the same way. */
 object StoryColors {
     /** Scene card colours; 0 is "none". */
     val SCENE = listOf(0x00000000, 0xFFE57373, 0xFFFFB74D, 0xFFFFF176, 0xFF81C784, 0xFF64B5F6, 0xFFBA68C8).map { it.toInt() }
-    val SCENE_NAMES = listOf("None", "Red", "Orange", "Yellow", "Green", "Blue", "Purple")
+    val SCENE_NAMES = listOf(
+        words("story_colour_none"),
+        words("story_colour_red"),
+        words("story_colour_orange"),
+        words("story_colour_yellow"),
+        words("story_colour_green"),
+        words("story_colour_blue"),
+        words("story_colour_purple"),
+    )
 
     /** One colour per kind of line on the map. */
     fun edge(kind: EdgeKind): Int = when (kind) {

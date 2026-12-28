@@ -1,9 +1,5 @@
 package dev.nitrate.tv.ui.settings
 
-import dev.nitrate.tv.ui.theme.errorText
-import dev.nitrate.android.words.said
-import dev.nitrate.android.words.string
-import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,27 +21,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.unit.dp
-import dev.nitrate.tv.ui.lists.TakeFocus
-import dev.nitrate.tv.ui.theme.Button
-import androidx.tv.material3.FilterChip
-import androidx.tv.material3.ListItem
-import androidx.tv.material3.MaterialTheme
-import dev.nitrate.tv.ui.theme.OutlinedButton
-import androidx.tv.material3.Text
-import dev.nitrate.android.AppContainer
-import dev.nitrate.core.diagnostics.HealthCheck
-import dev.nitrate.core.diagnostics.HealthFinding
-import dev.nitrate.core.diagnostics.HealthFix
-import dev.nitrate.core.model.CollectionKind
-import dev.nitrate.core.model.MediaItem
-import dev.nitrate.core.diagnostics.TrackFix
-import dev.nitrate.core.diagnostics.TrackFixOutcome
-import dev.nitrate.core.diagnostics.TrackFixes
-import dev.nitrate.tv.R
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ListItem
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import dev.nitrate.android.AppContainer
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.string
+import dev.nitrate.android.words.text
+import dev.nitrate.core.diagnostics.HealthFinding
+import dev.nitrate.core.diagnostics.HealthFix
+import dev.nitrate.core.diagnostics.TrackFix
+import dev.nitrate.core.diagnostics.TrackFixOutcome
+import dev.nitrate.core.diagnostics.TrackFixes
+import dev.nitrate.core.model.CollectionKind
+import dev.nitrate.core.model.MediaItem
+import dev.nitrate.tv.R
+import dev.nitrate.tv.ui.lists.ChoiceLine
+import dev.nitrate.tv.ui.lists.TakeFocus
+import dev.nitrate.tv.ui.theme.Button
+import dev.nitrate.tv.ui.theme.OutlinedButton
+import dev.nitrate.tv.ui.theme.errorText
 import kotlinx.coroutines.launch
 
 /**
@@ -129,10 +127,10 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.library_health_title), style = MaterialTheme.typography.headlineMedium)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { FilterChip(libraryId == null, { libraryId = null }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.library_health_all_libraries)) } }
-                    items(libraries, key = { it.id }) { l -> FilterChip(libraryId == l.id, { libraryId = l.id }) { Text(l.name) } }
-                }
+                ChoiceLine(
+                    stringResource(R.string.library_health_library), listOf<Pair<String?, String>>(null to stringResource(R.string.library_health_all_libraries)) + libraries.map { it.id to it.name },
+                    libraryId, Modifier.focusRequester(first),
+                ) { libraryId = it }
                 LetterFilter(letter, { letter = it })
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(onClick = ::check, enabled = !checking) { Text(if (found == null) stringResource(R.string.library_health_check) else stringResource(R.string.library_health_check_again)) }
@@ -281,7 +279,8 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
         }
         TakeFocus(close)
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    // The list places its first line a frame or more later: asked until it takes.
+    LaunchedEffect(Unit) { hold(first) }
 }
 
 /** What a change to files did, in this app's words ("Signs and songs track made · 42 lines"). */

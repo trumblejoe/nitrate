@@ -423,6 +423,12 @@ class FakeServer : MediaServer {
         undoRefusal?.let { throw dev.nitrate.core.admin.MetadataEditRefused(dev.nitrate.core.words.Words.plain(it), 409) }
         metadataEditLog.removeAll { it.id == editId }
     }
+    override suspend fun libraryMetadataSettings() = listOf(
+        dev.nitrate.core.admin.LibraryMetadataSettings(
+            "lib-movies", "Movies", "movies", "en", "US", saveLocal = false, nfo = true, refreshDays = 30,
+            types = listOf(dev.nitrate.core.admin.LibraryTypeSettings("Movie", listOf(dev.nitrate.core.admin.LibraryFetcher("TheMovieDb", true)), listOf(dev.nitrate.core.admin.LibraryFetcher("Fanart", false)))),
+        ),
+    )
     override suspend fun metadataLanguages() = listOf("en" to "English", "fr" to "French", "ja" to "Japanese").map { (code, name) -> dev.nitrate.core.admin.MetadataPlace(code, name) }
     override suspend fun metadataCountries() = listOf("JP" to "Japan", "US" to "United States").map { (code, name) -> dev.nitrate.core.admin.MetadataPlace(code, name) }
     override suspend fun metadata(itemId: String) = getItem(itemId).let { i ->

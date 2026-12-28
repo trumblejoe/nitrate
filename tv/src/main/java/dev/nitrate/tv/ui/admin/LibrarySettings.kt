@@ -1,15 +1,14 @@
 package dev.nitrate.tv.ui.admin
 
-import dev.nitrate.android.words.said
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -25,27 +24,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import dev.nitrate.tv.ui.lists.TakeFocus
-import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
-import dev.nitrate.tv.ui.theme.OutlinedButton
-import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
+import dev.nitrate.android.words.said
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.admin.LibraryFetcher
 import dev.nitrate.core.admin.LibraryMetadata
 import dev.nitrate.core.admin.LibraryMetadataSettings
 import dev.nitrate.core.admin.MetadataPlace
+import dev.nitrate.tv.R
+import dev.nitrate.tv.ui.lists.ChoiceLine
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.lists.TvDialog
+import dev.nitrate.tv.ui.theme.Button
+import dev.nitrate.tv.ui.theme.OutlinedButton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.platform.LocalContext
-import dev.nitrate.tv.R
 
 @Composable
 private fun typeLabel(type: String) = when (type) {
@@ -141,10 +141,11 @@ private fun LibraryEditor(repository: MediaServer, start: LibraryMetadataSetting
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.library_settings_refresh_auto))
-                LibraryMetadataSettings.REFRESH_DAYS.forEach { d -> FilterChip(selected = s.refreshDays == d, onClick = { s = s.copy(refreshDays = d) }) { Text(if (d == 0) stringResource(R.string.library_settings_never) else pluralStringResource(R.plurals.library_settings_every_days, d, d)) } }
-            }
+            ChoiceLine(
+                stringResource(R.string.library_settings_refresh_auto),
+                LibraryMetadataSettings.REFRESH_DAYS.map { d -> d to if (d == 0) stringResource(R.string.library_settings_never) else pluralStringResource(R.plurals.library_settings_every_days, d, d) },
+                s.refreshDays, Modifier.padding(start = 16.dp),
+            ) { s = s.copy(refreshDays = it) }
         }
         s.types.forEachIndexed { ti, t ->
             item(key = "type-${t.type}") {

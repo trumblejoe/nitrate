@@ -1,6 +1,9 @@
 package dev.nitrate.mobile.ui
 
-import dev.nitrate.android.words.text
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,7 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AssistChip
@@ -51,11 +53,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -63,6 +64,7 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
@@ -71,38 +73,34 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.nitrate.core.writing.ScriptEdit
+import dev.nitrate.android.words.text
 import dev.nitrate.android.writing.StoryContext
 import dev.nitrate.android.writing.StoryHistory
+import dev.nitrate.core.writing.ScriptEdit
 import dev.nitrate.core.writing.TextOperation
-import dev.nitrate.core.writing.UserRef
 import dev.nitrate.core.writing.story.Activity
 import dev.nitrate.core.writing.story.EdgeKind
 import dev.nitrate.core.writing.story.History
 import dev.nitrate.core.writing.story.ListKind
 import dev.nitrate.core.writing.story.MapFilter
 import dev.nitrate.core.writing.story.Outline
-import dev.nitrate.core.writing.story.RecordChange
 import dev.nitrate.core.writing.story.RecordTypes
 import dev.nitrate.core.writing.story.Ref
 import dev.nitrate.core.writing.story.Scene
 import dev.nitrate.core.writing.story.SceneStatus
 import dev.nitrate.core.writing.story.Story
-import dev.nitrate.core.writing.story.references
-import dev.nitrate.core.writing.story.bookmarks
 import dev.nitrate.core.writing.story.StoryColors
 import dev.nitrate.core.writing.story.StoryEntry
 import dev.nitrate.core.writing.story.StoryGraph
 import dev.nitrate.core.writing.story.StoryList
-import kotlinx.coroutines.launch
-import dev.nitrate.mobile.ui.res.story_find_rename_everywhere
-import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.core.writing.story.bookmarks
+import dev.nitrate.core.writing.story.references
 import dev.nitrate.mobile.ui.res.*
+import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.story_find_rename_everywhere
 import dev.nitrate.mobile.ui.res.story_panels_a_scene
-import dev.nitrate.mobile.ui.res.story_tools_view_cards
-import dev.nitrate.mobile.ui.res.story_tools_view_list
 import dev.nitrate.mobile.ui.res.story_panels_activity
 import dev.nitrate.mobile.ui.res.story_panels_activity_line_changes
 import dev.nitrate.mobile.ui.res.story_panels_add
@@ -112,7 +110,6 @@ import dev.nitrate.mobile.ui.res.story_panels_add_scene
 import dev.nitrate.mobile.ui.res.story_panels_add_scene_after
 import dev.nitrate.mobile.ui.res.story_panels_add_to
 import dev.nitrate.mobile.ui.res.story_panels_an_entry
-import dev.nitrate.mobile.ui.res.story_panels_assign
 import dev.nitrate.mobile.ui.res.story_panels_bio
 import dev.nitrate.mobile.ui.res.story_panels_changed_by
 import dev.nitrate.mobile.ui.res.story_panels_colour
@@ -157,7 +154,6 @@ import dev.nitrate.mobile.ui.res.story_panels_new_list_hint
 import dev.nitrate.mobile.ui.res.story_panels_new_scene
 import dev.nitrate.mobile.ui.res.story_panels_no_changes
 import dev.nitrate.mobile.ui.res.story_panels_no_one
-import dev.nitrate.mobile.ui.res.story_panels_no_one_writing
 import dev.nitrate.mobile.ui.res.story_panels_not_set
 import dev.nitrate.mobile.ui.res.story_panels_notes
 import dev.nitrate.mobile.ui.res.story_panels_progress
@@ -190,9 +186,12 @@ import dev.nitrate.mobile.ui.res.story_panels_version_title
 import dev.nitrate.mobile.ui.res.story_panels_what_happens
 import dev.nitrate.mobile.ui.res.story_panels_where
 import dev.nitrate.mobile.ui.res.story_panels_writing_it
-import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.pluralStringResource
+import dev.nitrate.mobile.ui.res.story_tools_view_cards
+import dev.nitrate.mobile.ui.res.story_tools_view_list
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 private fun whenText(ms: Long) = if (ms > 0) dev.nitrate.mobile.platform.formatDateTime(ms) else ""
 
@@ -315,7 +314,6 @@ private fun SceneSheet(ctx: StoryContext, sceneId: String, onDismiss: () -> Unit
     val scene = ctx.scenes.firstOrNull { it.id == sceneId }
     val meta = ctx.story.sceneMeta(sceneId)
     var synopsis by remember(sceneId) { mutableStateOf(meta.synopsis) }
-    var assigning by remember { mutableStateOf(false) }
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(scene?.heading ?: stringResource(Res.string.story_panels_scene), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -325,31 +323,22 @@ private fun SceneSheet(ctx: StoryContext, sceneId: String, onDismiss: () -> Unit
             Text(stringResource(Res.string.story_panels_colour), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StoryColors.SCENE.forEachIndexed { i, c ->
+                    val name = StoryColors.SCENE_NAMES[i].text()
                     Box(
-                        Modifier.size(30.dp).background(if (i == 0) MaterialTheme.colorScheme.surfaceVariant else Color(c), CircleShape)
+                        Modifier.size(30.dp).semantics { contentDescription = name }.background(if (i == 0) MaterialTheme.colorScheme.surfaceVariant else Color(c), CircleShape)
                             .border(if (meta.color == i) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                            .clickable { ctx.changeStory(listOf(Story.sceneMeta(sceneId, color = i))) },
+                            .selectable(meta.color == i, role = Role.RadioButton) { ctx.changeStory(listOf(Story.sceneMeta(sceneId, color = i))) },
                     )
                 }
             }
-            Text(stringResource(Res.string.story_panels_progress), style = MaterialTheme.typography.labelLarge)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(meta.status == null, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, clearStatus = true))) }, label = { Text(stringResource(Res.string.story_panels_not_set)) })
-                SceneStatus.entries.forEach { st ->
-                    FilterChip(meta.status == st, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, status = st))) }, label = { Text(st.label.text()) })
+            SettingLines {
+                ChoiceLine(stringResource(Res.string.story_panels_progress), listOf<Pair<SceneStatus?, String>>(null to stringResource(Res.string.story_panels_not_set)) + SceneStatus.entries.map { it to it.label.text() }, meta.status) { st ->
+                    ctx.changeStory(listOf(if (st == null) Story.sceneMeta(sceneId, clearStatus = true) else Story.sceneMeta(sceneId, status = st)))
                 }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(Res.string.story_panels_writing_it, meta.assigneeName ?: stringResource(Res.string.story_panels_no_one_writing)), modifier = Modifier.weight(1f))
-                Box {
-                    TextButton(onClick = { assigning = true }) { Text(stringResource(Res.string.story_panels_assign)) }
-                    DropdownMenu(expanded = assigning, onDismissRequest = { assigning = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(Res.string.story_panels_no_one)) }, onClick = { assigning = false; ctx.changeStory(listOf(Story.sceneMeta(sceneId, assignee = "" to ""))) })
-                        ctx.people.forEach { p ->
-                            DropdownMenuItem(text = { Text(p.name) }, onClick = { assigning = false; ctx.changeStory(listOf(Story.sceneMeta(sceneId, assignee = p.id to p.name))) })
-                        }
-                    }
-                }
+                ChoiceLine(
+                    stringResource(Res.string.story_panels_writing_it), listOf<Pair<String?, String>>(null to stringResource(Res.string.story_panels_no_one)) + ctx.people.map { it.id to it.name }, meta.assigneeId,
+                    none = meta.assigneeName.orEmpty(),
+                ) { id -> ctx.changeStory(listOf(Story.sceneMeta(sceneId, assignee = ctx.people.firstOrNull { it.id == id }?.let { it.id to it.name } ?: ("" to "")))) }
             }
             scene?.let { s ->
                 if (s.characters.isNotEmpty()) Text(stringResource(Res.string.story_panels_speaking, s.characters.joinToString()), style = MaterialTheme.typography.bodySmall)

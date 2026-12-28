@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -31,7 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -292,13 +290,9 @@ private fun PlaylistsOptions(actions: AppActions, libraryId: String, view: Playl
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().fadingScroll().padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(Res.string.playlists_page_options), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(stringResource(Res.string.playlists_page_progress), style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlaylistProgress.entries.forEach { p -> FilterChip(selected = view.progress == p, onClick = { change { it.copy(progress = p) } }, label = { Text(p.label.text()) }) }
-            }
-            Text(stringResource(Res.string.playlists_page_sort), style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LibrarySort.entries.forEach { s -> FilterChip(selected = sort == s, onClick = { onSort(s) }, label = { Text(s.label.text()) }) }
+            SettingLines {
+                ChoiceLine(stringResource(Res.string.playlists_page_progress), PlaylistProgress.entries.map { it to it.label.text() }, view.progress) { p -> change { it.copy(progress = p) } }
+                ChoiceLine(stringResource(Res.string.playlists_page_sort), LibrarySort.entries.map { it to it.label.text() }, sort, onPick = onSort)
             }
             Row(
                 Modifier.fillMaxWidth().toggleable(view.stacks, role = Role.Switch) { on -> change { it.copy(stacks = on) } }.padding(vertical = 8.dp),

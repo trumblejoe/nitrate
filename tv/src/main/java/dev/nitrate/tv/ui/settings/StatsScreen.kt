@@ -1,6 +1,5 @@
 package dev.nitrate.tv.ui.settings
 
-import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -15,9 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,15 +36,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import dev.nitrate.android.words.text
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.stats.Tally
 import dev.nitrate.core.stats.WatchStats
 import dev.nitrate.core.stats.WatchStatsBuilder
 import dev.nitrate.tv.R
+import dev.nitrate.tv.ui.lists.ChoiceLine
 
 
 /** "Your year" on TV: what you watched and listened to, from your server's record. */
@@ -92,14 +90,8 @@ fun StatsScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
             stats == null || years.isEmpty() -> item { Text(stringResource(R.string.stats_screen_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else -> {
                 item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(years.size) { i ->
-                            val y = years[i]
-                            FilterChip(selected = year == y, onClick = { year = y }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { Text("$y") }
-                        }
-                        item { FilterChip(selected = year == null, onClick = { year = null }) { Text(stringResource(R.string.stats_screen_all_time)) } }
-                    }
-                    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+                    ChoiceLine(stringResource(R.string.stats_screen_year), years.map<Int, Pair<Int?, String>> { it to "$it" } + (null to stringResource(R.string.stats_screen_all_time)), year, Modifier.focusRequester(first)) { year = it }
+                    LaunchedEffect(Unit) { hold(first) }
                 }
                 // Each part is a stop for the D-pad, so ▼ walks down the page and it scrolls.
                 item { Stop { Totals(stats) } }
