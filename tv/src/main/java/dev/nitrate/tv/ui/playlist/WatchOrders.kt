@@ -102,9 +102,13 @@ internal fun WatchOrdersButton(collectionId: String, glass: Boolean, onOpen: (Me
             .then(if (glass) Modifier.height(dev.nitrate.tv.ui.details.ButtonHeight) else Modifier),
         colors = if (glass) OutlinedButtonDefaults.colors(containerColor = LookColours.ButtonGlass, contentColor = Color.White) else OutlinedButtonDefaults.colors(),
         border = if (glass) dev.nitrate.tv.ui.theme.glassEdge() else dev.nitrate.tv.ui.theme.themedOutline(),
+        // A height of its own (glass): no padding above and below, and the words in its middle.
+        contentPadding = if (glass) PaddingValues(start = 16.dp, end = 20.dp) else OutlinedButtonDefaults.ContentPadding,
     ) {
-        Icon(OrderedIcon, null, Modifier.size(20.dp))
-        Text(stringResource(R.string.orders_title), Modifier.padding(start = 8.dp))
+        Row(if (glass) Modifier.fillMaxHeight() else Modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(OrderedIcon, null, Modifier.size(20.dp))
+            Text(stringResource(R.string.orders_title))
+        }
     }
     if (open) AnchoredPanel(anchor, { open = false; closed += 1 }, width = 420) { OrdersPanel(state) { open = false; it.playlist()?.let(onOpen) } }
     // Focus back on it, asked until it has it: its window takes focus a moment after the panel's closes.
