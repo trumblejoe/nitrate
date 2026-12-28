@@ -689,7 +689,6 @@
     <string name="writing_editor_new">New</string>
     <string name="writing_editor_export_pdf">Export PDF</string>
     <string name="writing_editor_export_fdx">Export .fdx (Final Draft)</string>
-    <string name="writing_editor_export_fadein">Export .fadein</string>
     <string name="writing_editor_export_fountain">Export .fountain</string>
     <string name="writing_editor_import">Import</string>
     <string name="writing_editor_transfer">Transfer to and from a computer</string>
@@ -1042,9 +1041,17 @@
         <item quantity="other">%1$d passages changed in the file</item>
     </plurals>
     <string name="writing_editor_tools">Tools</string>
-    <string name="writing_editor_tools_script">Script</string>
-    <string name="writing_editor_tools_story">Story</string>
-    <string name="writing_editor_tools_document">Document</string>
+    <string name="writing_editor_tools_write">Write</string>
+    <string name="writing_editor_tools_plan">Plan</string>
+    <string name="writing_editor_tools_review">Review</string>
+    <string name="writing_editor_tools_share">Share and export</string>
+    <string name="writing_export_pdf">PDF</string>
+    <string name="writing_export_pdf_revised_pages">PDF, revised pages only</string>
+    <string name="writing_export_pdf_clean">PDF without revision marks</string>
+    <string name="writing_export_fdx">Final Draft (.fdx)</string>
+    <string name="writing_export_fadein">Fade In (.fadein)</string>
+    <string name="writing_export_fountain">Fountain (.fountain)</string>
+    <string name="writing_editor_export_script">Export %1$s</string>
     <string name="writing_place_fade_in">Fade In</string>
     <string name="writing_place_nitrate">Nitrate</string>
     <string name="writing_editor_offline">Offline: showing Nitrate instead of Fade In</string>

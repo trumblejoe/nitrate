@@ -519,6 +519,54 @@ class ScreenshotTest {
 
     private fun shows(text: String, part: Boolean = false) = compose.onAllNodesWithText(text, substring = part).fetchSemanticsNodes().isNotEmpty()
 
+    /** The script's three parts, each opening at the page last used in it, and Back, the script. */
+    @Test fun writingParts() = shoot("phone-writing-plan", setup = ::oneScript, act = {
+        for (gone in listOf("Scenes", "Drafts", "Reports")) check(!shows(gone)) { "$gone waits in its part" }
+        compose.onNodeWithText("Review").performClick()
+        settle(600)
+        compose.onNodeWithText("Reports").performClick()
+        settle(600)
+        compose.onNodeWithText("Plan").performClick()
+        settle(600)
+        for (page in listOf("Scenes", "Lists", "Map")) check(shows(page)) { "Plan has $page" }
+        compose.onNodeWithText("Review").performClick()
+        settle(600)
+        compose.onNode(androidx.compose.ui.test.isSelected() and hasText("Reports")).assertExists()
+        compose.activity.onBackPressedDispatcher.onBackPressed()
+        settle(600)
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction() and hasText("Sam waits.", substring = true)).assertExists()
+        compose.onNodeWithText("Plan").performClick()
+        settle(600)
+    }) { actions -> WritingScreen(actions, onBack = {}) }
+
+    /** More: only what's done with the open script; the list of scripts has its own name and no More. */
+    @Test fun writingMenu() = shoot("phone-writing-menu", wholeScreen = true, setup = ::oneScript, act = {
+        compose.onNodeWithContentDescription("Scripts").performClick()
+        settle(600)
+        compose.onNodeWithText("Scripts").assertExists()
+        compose.onNodeWithText("New script").assertExists()
+        compose.onNodeWithContentDescription("More").assertDoesNotExist()
+        compose.activity.onBackPressedDispatcher.onBackPressed()
+        settle(600)
+        compose.onNodeWithContentDescription("More").performClick()
+        settle(600)
+        compose.onNodeWithText("Export…").performClick()
+        settle(600)
+        for (kind in listOf("PDF", "Final Draft (.fdx)", "Fade In (.fadein)", "Fountain (.fountain)")) check(shows(kind)) { "Export has $kind" }
+        androidx.test.espresso.Espresso.pressBack()
+        settle(600)
+        compose.onNodeWithContentDescription("More").performClick()
+        settle(600)
+        for (what in listOf("Find and replace", "Focus view", "Send to Fade In", "Export…", "Update from file")) check(shows(what)) { "More has $what" }
+        check(!shows("New script")) { "a new script is on the Scripts page" }
+    }) { actions -> WritingScreen(actions, onBack = {}) }
+
+    private suspend fun oneScript(c: AppContainer) {
+        c.writing.account = c.server.currentAccountKey
+        c.writing.docs.value.forEach { c.writing.delete(it.id, backup = false) }
+        c.writing.create("Title: Low Water\n\nINT. DINER - NIGHT\n\nSam waits.\n\nEXT. PIER - DAWN\n\nThe boat is gone.\n")
+    }
+
     @Test fun writingScript() = shoot("phone-writing-script") { actions -> WritingScreen(actions, onBack = {}) }
 
     /** Signing the TV in to Fade In from the phone, with a code no TV is showing. */

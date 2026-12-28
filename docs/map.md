@@ -86,6 +86,8 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Watch diary** | You (Companion); Settings search | You (Companion); Settings search |
 | **Remote** | (TV is the controlled device) | Remote tab ("Remote for…"); Settings search "Remote"; Details "Play on…"; player More "Play on another device…"; the "Playing on" and "Casting to" bars |
 | **Writing** | Settings → Your watching → Writing; the offline screen; the player's "Write" | Writing tab; the player's "Write beside the video"; the offline screen |
+| **A script's scenes, lists and map; its table read, drafts, reports and activity** | Writing → Tools (Plan, Review); the chips above each page | Writing → the Plan and Review tabs |
+| **Export a script, or update it from a file** | Writing → Tools → Export, Update from file | Writing → More → Export…, Update from file |
 | **Fade In Access** (Android and TV; the browser on iPhone, iPad and Windows) | Writing (opens there when signed in); the switch "Fade In" over a script; Writing → Scripts → "Fade In Access" | The same: Writing, its switch, or Scripts |
 | **Bring a Fade In script into Nitrate** (Android and TV) | Fade In's page → "Bring into Nitrate" at the top; Writing → Scripts for the switch | Fade In's page → "Bring in" at the top; its copies follow by themselves (Writing → Scripts → "Keep Nitrate's copies up to date") |
 | **Send a script to Fade In** (Android and TV) | "Send to Fade In" over a script with changes; Tools → "Send to Fade In"; Writing → Scripts → Options | "Send to Fade In" over a script with changes; More; Writing → Scripts → a script's menu |

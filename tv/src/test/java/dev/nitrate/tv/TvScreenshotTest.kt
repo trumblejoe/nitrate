@@ -2924,7 +2924,7 @@ class TvScreenshotTest {
     @Test fun writingTools() = writingInPlayer("tv-writing-tools") {
         compose.onNodeWithText("Tools").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(1_000)
-        for (t in listOf("Find", "Jump to", "Bookmark", "Table read", "Focus view", "Keys", "Lists", "Map", "Reports", "Drafts")) check(shows(t)) { "Tools offers $t" }
+        for (t in listOf("Find", "Jump to", "Bookmark", "Table read", "Focus view", "Keys", "Lists", "Map", "Reports", "Drafts", "Export", "Update from file")) check(shows(t)) { "Tools offers $t" }
     }
 
     /** The remote gets to the small picture (landing on pause) and back out of it, from beside it and from below. */
@@ -3110,6 +3110,32 @@ class TvScreenshotTest {
             )
         }
     }
+
+    /** Tools' pages have the others of their part above them, Export opens its own list, and Back is the script; the remote is never left nowhere. */
+    @Test fun writingParts() = shoot("tv-writing-plan", settleMs = 1_500, setup = { c ->
+        c.writing.account = c.server.currentAccountKey
+        c.writing.docs.value.forEach { c.writing.delete(it.id, backup = false) }
+        c.writing.create("Title: Low Water\n\nINT. DINER - NIGHT\n\nSam waits.\n\nEXT. PIER - DAWN\n\nThe boat is gone.\n")
+    }, act = {
+        fun press(words: String) {
+            compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText(words)).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            settle(1_000)
+            check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "something has focus after $words" }
+        }
+        fun back() { compose.activity.onBackPressedDispatcher.onBackPressed(); settle(1_000) }
+        press("Tools"); press("Export")
+        for (kind in listOf("PDF", "Final Draft (.fdx)", "Fade In (.fadein)", "Fountain (.fountain)")) check(shows(kind)) { "Export has $kind" }
+        androidx.test.espresso.Espresso.pressBack()
+        settle(600)
+        press("Tools"); press("Table read"); press("Drafts"); press("Reports")
+        back()
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsFocused()
+        press("Scripts")
+        check(!shows("Update from file") && !shows("Tools")) { "the list of scripts is only that" }
+        back()
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsFocused()
+        press("Tools"); press("Lists"); press("Map"); press("Scenes")
+    }) { c -> dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c)) }
 
     @Test fun writingPage() = shoot("tv-writing-page", settleMs = 2_000) { c ->
         dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c))

@@ -43,7 +43,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.SuggestionChip
@@ -112,8 +111,6 @@ import dev.nitrate.core.writing.story.revision
 import dev.nitrate.mobile.platform.rememberFilePickers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import dev.nitrate.mobile.ui.res.writing_screen_export_pdf_revised_pages
-import dev.nitrate.mobile.ui.res.writing_screen_export_pdf_clean
 import dev.nitrate.mobile.ui.res.writing_screen_find
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.*
@@ -131,12 +128,7 @@ import dev.nitrate.mobile.ui.res.writing_screen_element_dialogue
 import dev.nitrate.mobile.ui.res.writing_screen_element_paren
 import dev.nitrate.mobile.ui.res.writing_screen_element_scene
 import dev.nitrate.mobile.ui.res.writing_screen_element_transition
-import dev.nitrate.mobile.ui.res.writing_screen_export_fadein
-import dev.nitrate.mobile.ui.res.writing_screen_export_pdf
-import dev.nitrate.mobile.ui.res.writing_screen_export_fdx
-import dev.nitrate.mobile.ui.res.writing_screen_export_fountain
 import dev.nitrate.mobile.ui.res.writing_screen_failed
-import dev.nitrate.mobile.ui.res.writing_screen_import
 import dev.nitrate.mobile.ui.res.writing_screen_import_failed
 import dev.nitrate.mobile.ui.res.writing_screen_keep_on_device
 import dev.nitrate.mobile.ui.res.writing_screen_kept_on_device
@@ -173,11 +165,9 @@ import dev.nitrate.mobile.ui.res.writing_screen_tab_lists
 import dev.nitrate.mobile.ui.res.writing_screen_tab_map
 import dev.nitrate.mobile.ui.res.writing_screen_tab_scenes
 import dev.nitrate.mobile.ui.res.writing_screen_tab_script
-import dev.nitrate.mobile.ui.res.writing_screen_transfer
 import dev.nitrate.mobile.ui.res.writing_screen_transfer_keep_open
 import dev.nitrate.mobile.ui.res.writing_screen_transfer_no_address
 import dev.nitrate.mobile.ui.res.writing_screen_transfer_off_background
-import dev.nitrate.mobile.ui.res.writing_screen_transfer_on
 import dev.nitrate.mobile.ui.res.writing_screen_transfer_open
 import dev.nitrate.mobile.ui.res.writing_screen_transfer_page
 import dev.nitrate.mobile.ui.res.writing_screen_unshared
@@ -234,6 +224,7 @@ fun WritingScreen(
     var saved by remember { mutableStateOf("") }
     var showDocs by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var exports by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var showTransfer by remember { mutableStateOf(false) }
     // Signing the TV in to Fade In from here, where this phone and the server can.
@@ -331,6 +322,8 @@ fun WritingScreen(
 
     // ---- Story: scenes, lists, map, comments, activity ----
     var tab by remember { mutableStateOf(StoryTab.SCRIPT) }
+    // Each part opens at the page last used in it.
+    val lastIn = remember { androidx.compose.runtime.mutableStateMapOf<ScriptPart, StoryTab>() }
     val account by actions.container.account.collectAsState()
     val scriptStory = remember(docId, session) { docId?.let { shared.storyFor(it, session, scope) } }
     val story by (scriptStory?.story ?: kotlinx.coroutines.flow.MutableStateFlow(dev.nitrate.core.writing.story.Story())).collectAsState()
@@ -668,6 +661,8 @@ fun WritingScreen(
             if (onBack != null) IconButton(onClick = onBack) { Icon(if (pane) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack, if (pane) stringResource(Res.string.writing_screen_close_writing) else stringResource(Res.string.writing_screen_back)) }
         }
         if (place == null) return@Column
+        // Back is the script first, from its other pages and the list of scripts.
+        dev.nitrate.mobile.platform.PlatformBackHandler(enabled = !access && docId != null && (showDocs || tab != StoryTab.SCRIPT)) { if (showDocs) showDocs = false else tab = StoryTab.SCRIPT }
         if (access) {
             if (!cramped) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 leave()
@@ -690,11 +685,12 @@ fun WritingScreen(
         // What's written here isn't in Fade In yet: sending it is a press away.
         val changedHere by produceState(false, story, saved, docId, pairs) { this.value = docId in pairs && dev.nitrate.android.writing.changedSinceFadeIn(story, saved) }
         val sendButton: @Composable () -> Unit = {
-            if (copies != null && (changedHere || (sending != null && sending == docId))) TextButton(enabled = sending == null, onClick = { docId?.let { send(it) } }) { Text(sendWords, maxLines = 1) }
+            if (copies != null && !showDocs && (changedHere || (sending != null && sending == docId))) TextButton(enabled = sending == null, onClick = { docId?.let { send(it) } }) { Text(sendWords, maxLines = 1) }
         }
         // The script's name and state: beside the switch where there's room, else under it.
         val about: @Composable (Modifier) -> Unit = { at ->
-            Column(at) {
+            // The list of scripts isn't about the one open.
+            if (showDocs) Text(stringResource(Res.string.writing_screen_documents), style = MaterialTheme.typography.titleMedium, modifier = at) else Column(at) {
                 Text(Scripts.shownTitle(value.text).text(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val sharedNote = when {
                     session == null -> ""
@@ -723,34 +719,37 @@ fun WritingScreen(
                     if (roomy) sendButton()
                     headerActions()
                     scripts()
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.Add, stringResource(Res.string.writing_screen_more)) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_new_script)) }, onClick = { menu = false; scope.launch { open(store.create()) } })
-                        if (sharedOn) DropdownMenuItem(text = { Text(if (linkedId != null) stringResource(Res.string.writing_screen_sharing) else stringResource(Res.string.writing_screen_share_with_people)) }, onClick = { menu = false; sharing = true })
-                        if (copies != null) DropdownMenuItem(enabled = sending == null, text = { Text(sendWords) }, onClick = { menu = false; docId?.let { send(it) } })
-                        fun export(format: ExportFormat, print: RevisionPrint = RevisionPrint.MARKED) {
-                            menu = false
-                            val text = value.text
-                            if (format != ExportFormat.PDF) storyCtx.noteExported(text)
-                            scope.launch { pickers.save(Scripts.fileName(text, format), format.mime, ScriptExports.bytes(format, text, settings, story, print)) }
+                    if (!showDocs) {
+                        IconButton(onClick = { exports = false; menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.writing_screen_more)) }
+                        ScriptMenu(menu, onDismiss = { menu = false }) {
+                            fun export(format: ExportFormat, print: RevisionPrint = RevisionPrint.MARKED) {
+                                menu = false
+                                val text = value.text
+                                if (format != ExportFormat.PDF) storyCtx.noteExported(text)
+                                scope.launch { pickers.save(Scripts.fileName(text, format), format.mime, ScriptExports.bytes(format, text, settings, story, print)) }
+                            }
+                            if (exports) {
+                                heading(Res.string.writing_screen_export)
+                                item(Res.string.writing_export_pdf) { export(ExportFormat.PDF) }
+                                if (story.revision() != null) {
+                                    item(Res.string.writing_export_pdf_revised_pages) { export(ExportFormat.PDF, RevisionPrint.REVISED_PAGES) }
+                                    item(Res.string.writing_export_pdf_clean) { export(ExportFormat.PDF, RevisionPrint.CLEAN) }
+                                }
+                                item(Res.string.writing_export_fdx) { export(ExportFormat.FINAL_DRAFT) }
+                                item(Res.string.writing_export_fadein) { export(ExportFormat.FADE_IN) }
+                                item(Res.string.writing_export_fountain) { export(ExportFormat.FOUNTAIN) }
+                            } else {
+                                heading(Res.string.writing_menu_write)
+                                item(Res.string.writing_screen_find) { menu = false; tab = StoryTab.SCRIPT; finding = true }
+                                item(Res.string.writing_screen_jump) { menu = false; jumping = true }
+                                item(Res.string.writing_screen_focus_view) { menu = false; tab = StoryTab.SCRIPT; focusView = true }
+                                heading(Res.string.writing_menu_share)
+                                if (copies != null) DropdownMenuItem(enabled = sending == null, text = { Text(sendWords) }, onClick = { menu = false; docId?.let { send(it) } })
+                                if (sharedOn) item(if (linkedId != null) Res.string.writing_screen_sharing else Res.string.writing_screen_share_with_people) { menu = false; sharing = true }
+                                item(Res.string.writing_menu_export) { exports = true }
+                                item(Res.string.writing_update_menu) { menu = false; picking = true; pickers.open() }
+                            }
                         }
-                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf)) }, onClick = { export(ExportFormat.PDF) })
-                        if (story.revision() != null) {
-                            DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf_revised_pages)) }, onClick = { export(ExportFormat.PDF, RevisionPrint.REVISED_PAGES) })
-                            DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf_clean)) }, onClick = { export(ExportFormat.PDF, RevisionPrint.CLEAN) })
-                        }
-                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fdx)) }, onClick = { export(ExportFormat.FINAL_DRAFT) })
-                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fadein)) }, onClick = { export(ExportFormat.FADE_IN) })
-                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fountain)) }, onClick = { export(ExportFormat.FOUNTAIN) })
-                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_find)) }, onClick = { menu = false; tab = StoryTab.SCRIPT; showDocs = false; finding = true })
-                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_jump)) }, onClick = { menu = false; jumping = true })
-                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_focus_view)) }, onClick = { menu = false; tab = StoryTab.SCRIPT; showDocs = false; focusView = true })
-                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_import)) }, onClick = { menu = false; picking = false; pickers.open() })
-                        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_update_menu)) }, onClick = { menu = false; picking = true; pickers.open() })
-                        if (transfer != null) DropdownMenuItem(
-                            text = { Text(if (transferState.running) stringResource(Res.string.writing_screen_transfer_on) else stringResource(Res.string.writing_screen_transfer)) },
-                            onClick = { menu = false; showTransfer = true },
-                        )
                     }
                 }
                 if (!roomy) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -762,8 +761,16 @@ fun WritingScreen(
         }
 
         if (!showDocs && !focusView && !cramped) {
-            val storyTabs = StoryTab.entries.filter { it != StoryTab.ACTIVITY || history != null }
-            TaskTabs(storyTabs.map { stringResource(it.label) }, storyTabs.indexOf(tab).coerceAtLeast(0), onSelect = { tab = storyTabs[it] }, edge = 8.dp)
+            fun pages(part: ScriptPart) = StoryTab.entries.filter { it.part == part && (it != StoryTab.ACTIVITY || history != null) }
+            TaskTabs(ScriptPart.entries.map { stringResource(it.label) }, tab.part.ordinal, onSelect = { i ->
+                val part = ScriptPart.entries[i]
+                if (part != tab.part) tab = lastIn[part]?.takeIf { it in pages(part) } ?: pages(part).first()
+            }, edge = 8.dp)
+            pages(tab.part).takeIf { it.size > 1 }?.let { inPart ->
+                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(inPart) { page -> FilterChip(page == tab, { tab = page; lastIn[page.part] = page }, label = { Text(stringResource(page.label)) }) }
+                }
+            }
         }
         if (showDocs) {
             LazyColumn(Modifier.weight(1f)) {
@@ -771,7 +778,7 @@ fun WritingScreen(
                     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item { AssistChip(onClick = { scope.launch { open(store.create()) } }, label = { Text(stringResource(Res.string.writing_screen_new_script)) }) }
                         item { AssistChip(onClick = { picking = false; pickers.open() }, label = { Text(stringResource(Res.string.writing_scripts_from_file)) }) }
-                        if (transfer != null) item { AssistChip(onClick = { showTransfer = true }, label = { Text(stringResource(Res.string.writing_scripts_from_computer)) }) }
+                        if (transfer != null) item { AssistChip(onClick = { showTransfer = true }, label = { Text(stringResource(if (transferState.running) Res.string.writing_scripts_from_computer_on else Res.string.writing_scripts_from_computer)) }) }
                     }
                 }
                 if (sharedOn) item(key = "shared-with-you") {
@@ -1085,11 +1092,27 @@ private fun ScriptActionsMenu(
 }
 
 /** The editor's tabs: the script itself, then its story. */
-private enum class StoryTab(val label: StringResource) {
-    SCRIPT(Res.string.writing_screen_tab_script), SCENES(Res.string.writing_screen_tab_scenes), LISTS(Res.string.writing_screen_tab_lists), MAP(Res.string.writing_screen_tab_map),
-    DRAFTS(Res.string.writing_screen_tab_drafts), REPORTS(Res.string.writing_screen_tab_reports), TABLE_READ(Res.string.writing_screen_tab_table_read),
-    ACTIVITY(Res.string.writing_screen_tab_activity),
+private enum class StoryTab(val label: StringResource, val part: ScriptPart) {
+    SCRIPT(Res.string.writing_screen_tab_script, ScriptPart.SCRIPT),
+    SCENES(Res.string.writing_screen_tab_scenes, ScriptPart.PLAN), LISTS(Res.string.writing_screen_tab_lists, ScriptPart.PLAN), MAP(Res.string.writing_screen_tab_map, ScriptPart.PLAN),
+    TABLE_READ(Res.string.writing_screen_tab_table_read, ScriptPart.REVIEW), DRAFTS(Res.string.writing_screen_tab_drafts, ScriptPart.REVIEW),
+    REPORTS(Res.string.writing_screen_tab_reports, ScriptPart.REVIEW), ACTIVITY(Res.string.writing_screen_tab_activity, ScriptPart.REVIEW),
 }
+
+/** The script's three parts, as TV's Tools groups them too. */
+private enum class ScriptPart(val label: StringResource) {
+    SCRIPT(Res.string.writing_screen_tab_script), PLAN(Res.string.writing_screen_tab_plan), REVIEW(Res.string.writing_screen_tab_review),
+}
+
+private class ScriptMenuScope {
+    @Composable fun heading(words: StringResource) = Text(stringResource(words), style = MaterialTheme.typography.labelLarge, color = accentColor(), modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp))
+    @Composable fun item(words: StringResource, onClick: () -> Unit) = DropdownMenuItem(text = { Text(stringResource(words)) }, onClick = onClick)
+}
+
+/** What's done with the open script, under headings. */
+@Composable
+private fun ScriptMenu(open: Boolean, onDismiss: () -> Unit, content: @Composable ScriptMenuScope.() -> Unit) =
+    DropdownMenu(expanded = open, onDismissRequest = onDismiss) { remember { ScriptMenuScope() }.content() }
 
 /** What the writer has typed since it was last added to the day's count. */
 private class WrittenSoFar {
@@ -1120,7 +1143,7 @@ fun TransferDialog(state: dev.nitrate.mobile.platform.TransferState, onToggle: (
     val clipboard = LocalClipboardManager.current
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.writing_screen_transfer)) },
+        title = { Text(stringResource(Res.string.writing_scripts_from_computer)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(

@@ -94,8 +94,6 @@
     <string name="story_tools_goal_amount">Each day</string>
     <string name="story_tools_goal_words">Words</string>
     <string name="story_tools_goal_pages">Pages</string>
-    <string name="writing_screen_export_pdf_revised_pages">Export revised pages (PDF)</string>
-    <string name="writing_screen_export_pdf_clean">Export PDF without revision marks</string>
     <string name="settings_pages_screenplay_pdf_paper">PDF paper size</string>
     <string name="settings_pages_screenplay_pdf_paper_letter">US Letter</string>
     <string name="settings_pages_screenplay_pdf_paper_a4">A4</string>
