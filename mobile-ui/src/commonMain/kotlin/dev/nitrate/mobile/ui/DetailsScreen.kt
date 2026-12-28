@@ -163,10 +163,10 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun DetailsScreen(actions: AppActions, itemId: String, seasonId: String?, artKey: String? = null, group: String? = null, playlist: String? = null) {
+fun DetailsScreen(actions: AppActions, itemId: String, seasonId: String?, artKey: String? = null, group: String? = null, playlist: String? = null, collection: String? = null) {
     // Group (entered from a watch group, or picked in the page's pill) or Individual: the page's marks and plays follow it.
     var viewing by androidx.compose.runtime.saveable.rememberSaveable(itemId) { mutableStateOf(group) }
-    val here = remember(actions, viewing, playlist) { actions.fromGroup(viewing).fromPlaylist(playlist) }
+    val here = remember(actions, viewing, playlist, collection) { actions.fromGroup(viewing).fromPlaylist(playlist).fromCollection(collection) }
     androidx.compose.runtime.CompositionLocalProvider(LocalViewing provides Viewing(viewing) { viewing = it }) {
         // Over the title's artwork: dark in a light system too, so its words stay readable.
         AlwaysDark { DetailsPage(here, itemId, seasonId, artKey) }
@@ -203,7 +203,8 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
     }
     // A collection has a page of its own, shaped like a playlist's.
     if (item.kind == ItemKind.BOX_SET) {
-        CollectionPage(actions, item, state.contents, state.inCollection, vm)
+        // Opened and played from this collection: what's ahead of the user in it is asked about first.
+        CollectionPage(remember(actions, item.id) { actions.fromCollection(item.id) }, item, state.contents, state.inCollection, vm)
         return
     }
     val server = actions.server

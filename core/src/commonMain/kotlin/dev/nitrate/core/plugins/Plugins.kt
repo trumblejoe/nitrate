@@ -22,7 +22,11 @@ interface NitratePlugin {
 }
 
 /** What plugins get to work with; [together]: this device's watch-together session (null where there's none to ask). */
-class PluginHost(val server: MediaServer, val store: PluginStorage, val together: TogetherSession? = null)
+class PluginHost(
+    val server: MediaServer, val store: PluginStorage, val together: TogetherSession? = null,
+    /** The user's playlists and collections, as something played from one needs them (null: none to ask). */
+    val lists: dev.nitrate.core.episodes.PlayedLists? = null,
+)
 
 /** This device's watch-together (SyncPlay) session, as plugins see it. */
 interface TogetherSession {
@@ -51,6 +55,12 @@ interface PlaybackGuard : NitratePlugin {
      * "for myself"; null: not said, taken as elsewhere; see [dev.nitrate.core.partners.WatchPartners.countingFor]).
      */
     suspend fun beforePlay(item: MediaItem, host: PluginHost, origin: dev.nitrate.core.partners.PlayOrigin?): GuardDecision = beforePlay(item, host)
+
+    /**
+     * Before [items] (a playlist's or collection's, in a random order) play as a queue: what to queue, or null
+     * for nothing. [ask] shows a question.
+     */
+    suspend fun beforeShuffle(items: List<MediaItem>, host: PluginHost, ask: suspend (GuardDecision.Ask) -> GuardAction): List<MediaItem>? = items
 
     /** The user said "Not now" (or the play went no further): forget anything kept for [item]'s playback. */
     fun cancelled(item: MediaItem, host: PluginHost) {}
@@ -153,6 +163,15 @@ class PluginRegistry(val all: List<NitratePlugin>, val host: PluginHost) {
             if (decision is GuardDecision.Ask) return ask(decision).also { if (it == GuardAction.Cancel) guards.forEach { g -> g.cancelled(item, host) } }
         }
         return GuardAction.PlayAnyway
+    }
+
+    /** The guards' say on a playlist or collection about to be shuffled: what to queue, or null for nothing. A failing guard never blocks playback. */
+    suspend fun checkBeforeShuffle(items: List<MediaItem>, ask: suspend (GuardDecision.Ask) -> GuardAction): List<MediaItem>? {
+        var left = items
+        for (guard in enabledNow().filterIsInstance<PlaybackGuard>()) {
+            left = runCatching { guard.beforeShuffle(left, host, ask) }.getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e else left } ?: return null
+        }
+        return left
     }
 
     /**

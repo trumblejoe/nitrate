@@ -51,6 +51,13 @@ object PreviousEpisodeUi : TvPluginUi {
             Toggle(stringResource(R.string.previous_episode_ui_include_specials), null, s.includeSpecials) { v -> update { it.copy(includeSpecials = v) } }
             Toggle(stringResource(R.string.previous_episode_ui_detect_gaps), stringResource(R.string.previous_episode_ui_detect_gaps_detail), s.detectGaps) { v -> update { it.copy(detectGaps = v) } }
             Toggle(stringResource(R.string.previous_episode_ui_skip_resuming), null, s.skipWhenResuming) { v -> update { it.copy(skipWhenResuming = v) } }
+            Toggle(stringResource(R.string.previous_episode_ui_lists), stringResource(R.string.previous_episode_ui_lists_detail), s.lists) { v -> update { it.copy(lists = v) } }
+            if (s.lists && s.quietLists.isNotEmpty()) ListItem(
+                selected = false,
+                onClick = { update { it.copy(quietLists = emptySet()) } },
+                headlineContent = { Text(stringResource(R.string.previous_episode_ui_ask_again)) },
+                supportingContent = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.previous_episode_ui_quiet, s.quietLists.size, s.quietLists.size)) },
+            )
         }
     }
 

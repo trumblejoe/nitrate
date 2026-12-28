@@ -110,6 +110,8 @@ data class MediaItem(
      * of that playlist, counted in the playlist's own record, not the user's. Null everywhere else.
      */
     val playlistId: String? = null,
+    /** Not from the server: the collection's page this title was opened or played from, for what's safe to watch there. Null everywhere else. */
+    val collectionId: String? = null,
     /**
      * Not from the server: a playlist's card in Home's Continue Watching and Next Up ([playlistId] its playlist):
      * opening it opens that playlist's page at this entry. False everywhere else.

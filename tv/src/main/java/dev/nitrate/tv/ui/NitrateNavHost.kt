@@ -267,7 +267,10 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 settings = container.displaySettings,
                 playlists = container.playlists,
                 playlistId = playlistId,
-                onPlayQueue = { items -> listen(items) },
+                onPlayQueue = { items ->
+                    // Shuffled from a playlist's or collection's page: what's ahead of the user in it asked about first.
+                    if (items.firstOrNull()?.let { it.playlistId ?: it.collectionId } != null) gate.shuffle(items) { listen(it) } else listen(items)
+                },
                 // Opened from the playlist: plays from its page stay sittings of the playlist.
                 onOpen = { item -> nav.openItem(item.copy(playlistId = item.playlistId ?: playlistId), openGroup ?: item.watchGroupId) },
                 onDeleted = onDeleted,
@@ -394,7 +397,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 // Its Play counts as this page's does (the group, the playlist it was opened from).
                 dev.nitrate.tv.ui.player.LocalOpenCatchUp provides { next ->
                     val group = (container.detailsOrigin(viewing, next) as? dev.nitrate.core.partners.PlayOrigin.GroupCard)?.groupId
-                    container.openingCatchUp(next.inPlaylist(route.playlist).copy(watchGroupId = group), route.playlist)
+                    container.openingCatchUp(next.openedFrom(route).copy(watchGroupId = group), route.playlist)
                     nav.navigate(CatchUpRoute)
                 }) {
             DetailsScreen(
@@ -403,12 +406,15 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 seasonId = route.seasonId,
                 // Opened from a watch group's card: its title's parts play (and open) from that card.
                 // Opened from a playlist: what plays from here is a sitting of that playlist.
-                onPlay = { item, fromStart -> gate.play(item.inPlaylist(route.playlist), fromStart, origin = container.detailsOrigin(viewing, item)) },
-                onPlayFrom = { item, at -> gate.play(item.inPlaylist(route.playlist), startMs = at, origin = container.detailsOrigin(viewing, item)) },
-                onOpen = { item -> nav.openItem(item.inPlaylist(route.playlist), (container.detailsOrigin(viewing, item) as? dev.nitrate.core.partners.PlayOrigin.GroupCard)?.groupId) },
+                onPlay = { item, fromStart -> gate.play(item.openedFrom(route), fromStart, origin = container.detailsOrigin(viewing, item)) },
+                onPlayFrom = { item, at -> gate.play(item.openedFrom(route), startMs = at, origin = container.detailsOrigin(viewing, item)) },
+                onOpen = { item -> nav.openItem(item.openedFrom(route), (container.detailsOrigin(viewing, item) as? dev.nitrate.core.partners.PlayOrigin.GroupCard)?.groupId) },
                 onManage = if (canManage) { id -> nav.navigate(ManageItemRoute(id)) } else null,
                 canCollect = account?.canManageCollections == true,
-                onPlayQueue = { items -> listen(items) },
+                onPlayQueue = { items ->
+                    // Shuffled from a playlist's or collection's page: what's ahead of the user in it asked about first.
+                    if (items.firstOrNull()?.let { it.playlistId ?: it.collectionId } != null) gate.shuffle(items) { listen(it) } else listen(items)
+                },
                 onBrowse = { title, studio, year -> nav.navigate(PersonRoute("", title, studio, year)) },
                 checkPlayback = { item -> container.checkPlayback(item.id, item.mediaKind == dev.nitrate.core.model.MediaKind.AUDIO, item) },
                 trackSetup = { item -> container.trackSetup(item) },
@@ -1190,17 +1196,17 @@ fun NavController.openItem(item: MediaItem, group: String? = item.watchGroupId) 
         // A "Continue your playlists" card: its playlist, at this entry.
         item.playlistCard && playlistId != null -> navigate(PlaylistRoute(playlistId, group = group, at = item.id))
         item.kind == ItemKind.SEASON && seriesId != null ->
-            navigate(DetailsRoute(seriesId, seasonId = item.id, group = group, playlist = item.playlistId))
+            navigate(DetailsRoute(seriesId, seasonId = item.id, group = group, playlist = item.playlistId, collection = item.collectionId))
         item.kind == ItemKind.LIBRARY ->
             navigate(LibraryRoute(item.id))
         item.kind == ItemKind.PLAYLIST -> navigate(PlaylistRoute(item.id, group = group))
         // A title opened from a playlist (or its card) keeps it: plays from its page are sittings of it.
-        else -> navigate(DetailsRoute(item.id, group = group, playlist = item.playlistId))
+        else -> navigate(DetailsRoute(item.id, group = group, playlist = item.playlistId, collection = item.collectionId))
     }
 }
 
-/** [this] as a sitting of [playlistId] (null: as it is). */
-private fun MediaItem.inPlaylist(playlistId: String?): MediaItem = if (playlistId == null) this else copy(playlistId = playlistId)
+/** [this] as played from the page [route] opened: a sitting of the playlist, or from the collection, it was opened from (neither: as it is). */
+private fun MediaItem.openedFrom(route: DetailsRoute): MediaItem = copy(playlistId = route.playlist ?: playlistId, collectionId = route.collection ?: collectionId)
 
 /** Plays the first id, queueing the rest. Queue items always start from the beginning. */
 fun NavController.playQueue(ids: List<String>) {

@@ -92,7 +92,11 @@ class PlaybackGate(
             when (action) {
                 GuardAction.PlayAnyway -> start(item, fromStart, startMs)
                 GuardAction.Cancel -> turnedDown(item)
-                is GuardAction.PlayInstead -> start(action.item, false, null)
+                is GuardAction.PlayInstead -> {
+                    // From a playlist: a sitting of it, from where that one was left there.
+                    val at = if (action.item.playlistId != null) groupStart(null, action.item) else null
+                    start(action.item, at == 0L, at?.takeIf { it > 0 })
+                }
                 is GuardAction.MarkWatchedThenPlay -> {
                     action.itemIds.forEach { id -> runCatching { registry.host.server.setPlayed(id, true) } }
                     start(item, fromStart, startMs)
@@ -111,6 +115,21 @@ class PlaybackGate(
                 }
             }
         }.also { it.invokeOnCompletion { checking = false; pending = null } }
+    }
+
+    /** Queues [items] (a playlist's or collection's, shuffled) with [play] once the guards agree, less any they and the user leave out. */
+    fun shuffle(items: List<MediaItem>, play: (List<MediaItem>) -> Unit) {
+        if (checking) return
+        checking = true
+        scope.launch {
+            val left = registry.checkBeforeShuffle(items) { ask ->
+                val answer = CompletableDeferred<GuardAction>()
+                pending = ask to answer
+                answer.await().also { pending = null }
+            }
+            ensureActive()
+            if (!left.isNullOrEmpty()) play(left)
+        }.invokeOnCompletion { checking = false; pending = null }
     }
 
     internal fun answer(action: GuardAction) {

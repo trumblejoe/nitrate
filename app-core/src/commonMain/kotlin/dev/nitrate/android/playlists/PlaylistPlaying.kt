@@ -298,6 +298,12 @@ class PlaylistPlaying(
         return dev.nitrate.core.playlists.PlaylistRecords.apply(raw, record)
     }
 
+    /** [inOrder] with the user's own marks in place of the playlist's record. */
+    suspend fun inOrderOwn(playlistId: String): List<MediaItem> {
+        val raw = rawEntries(playlistId, STRUCTURE_MS)
+        return schedule(playlistId)?.arrange(raw) ?: raw
+    }
+
     /** [entries] in the order the user watches them: as they come round on its broadcast schedule where they follow one, else the playlist's own. */
     suspend fun inOrder(playlistId: String, fresherThanMs: Long = KEEP_MS): List<MediaItem> {
         val entries = entries(playlistId, fresherThanMs)

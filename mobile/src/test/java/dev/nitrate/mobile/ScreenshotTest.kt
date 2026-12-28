@@ -3767,6 +3767,22 @@ class ScreenshotTest {
         c.refreshCompanionForTests()
     }) { SettingsPageScreen(it, SettingsPage.PLUGINS) }
 
+    /** From a playlist, an episode ahead of where the user is: asked first, with something safe from that playlist. */
+    @Test fun aheadInAPlaylist() {
+        var ask: dev.nitrate.core.plugins.GuardDecision.Ask? = null
+        val fake = object : dev.nitrate.core.MediaServer by FakeServer() {
+            val base = FakeServer()
+            override suspend fun playlistItems(playlistId: String) = base.allEpisodes("series-1").filter { it.id in setOf("s3e4", "s2e4") } + base.getItem("m2")
+        }
+        shoot("phone-ahead-in-playlist", server = fake, setup = { c ->
+            val item = fake.playlistItems("p1").first { it.id == "s3e4" }.copy(playlistId = "p1")
+            c.plugins.checkBeforePlay(item) { a -> ask = a; dev.nitrate.core.plugins.GuardAction.Cancel }
+        }) { dev.nitrate.mobile.ui.GuardDialog(ask!!) {} }
+        val instead = (ask!!.choices.first().action as dev.nitrate.core.plugins.GuardAction.PlayInstead).item
+        // The show's own next, a sitting of the playlist.
+        org.junit.Assert.assertEquals("s2e4" to "p1", instead.id to instead.playlistId)
+    }
+
     /** Long-pressing a plot copies it; a tap still expands it. */
     @Test fun longPressCopiesThePlot() {
         shoot("phone-movie-copy") { DetailsScreen(it, "m2", null) }

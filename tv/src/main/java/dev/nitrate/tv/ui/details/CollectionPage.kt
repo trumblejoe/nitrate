@@ -94,6 +94,28 @@ internal fun CollectionPage(
     onManage: ((String) -> Unit)?,
     canCollect: Boolean,
 ) {
+    // Opened and played from this collection: what's ahead of the user in it is asked about first.
+    fun here(item: MediaItem) = item.copy(collectionId = collection.id)
+    val playHere: (MediaItem, Boolean) -> Unit = { item, fromStart -> onPlay(here(item), fromStart) }
+    val openHere: (MediaItem) -> Unit = { onOpen(here(it)) }
+    val queueHere: (List<MediaItem>) -> Unit = { onPlayQueue(it.map(::here)) }
+    CollectionPageHere(collection, contents, detail, repository, vm, playFocus, playHere, openHere, queueHere, onManage, canCollect)
+}
+
+@Composable
+private fun CollectionPageHere(
+    collection: MediaItem,
+    contents: List<MediaItem>,
+    detail: dev.nitrate.core.collections.CollectionDetail?,
+    repository: MediaServer,
+    vm: DetailsViewModel,
+    playFocus: FocusRequester,
+    onPlay: (item: MediaItem, fromStart: Boolean) -> Unit,
+    onOpen: (MediaItem) -> Unit,
+    onPlayQueue: (List<MediaItem>) -> Unit,
+    onManage: ((String) -> Unit)?,
+    canCollect: Boolean,
+) {
     val prefs = LocalDisplayPrefs.current
     val page = dev.nitrate.android.viewmodel.rememberCollectionPage(repository, dev.nitrate.tv.ui.pages.LocalTvContainer.current?.displaySettings, collection.id, contents, detail)
     val ordered = page.view.titles

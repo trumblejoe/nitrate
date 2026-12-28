@@ -59,6 +59,13 @@
     <string name="settings_pages_unwatched_check_series">Whole series</string>
     <string name="settings_pages_include_specials">Include specials</string>
     <string name="settings_pages_spot_missing_episodes">Spot missing episodes</string>
+    <string name="settings_pages_check_lists">Check playlists and collections</string>
+    <string name="settings_pages_check_lists_note">Films too, and offers something safe from the same list</string>
+    <string name="settings_pages_lists_ask_again">Ask again everywhere</string>
+    <plurals name="settings_pages_lists_quiet">
+        <item quantity="one">%1$d list is no longer asked about</item>
+        <item quantity="other">%1$d lists are no longer asked about</item>
+    </plurals>
     <string name="settings_pages_backup_screenplays">Back up screenplays to the server</string>
     <string name="settings_pages_screenplay_typing_help">Screenplay typing help</string>
     <string name="settings_pages_screenplay_typing_help_note">Suggestions while typing, and Enter and Tab as in screenplay software.</string>

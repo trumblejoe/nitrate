@@ -7615,6 +7615,18 @@ class TvScreenshotTest {
         dev.nitrate.tv.plugins.core.PlaybackGateDialog(gate)
     }
 
+    /** From a franchise's page, a film ahead of where the user is: asked first, something safe from it focused. */
+    @Test fun aheadInACollection() = shoot("tv-ahead-in-list", server = dev.nitrate.testing.CollectionsServer(FakeServer()), act = {
+        repeat(40) { if (!shows("This is ahead of where you are")) { Thread.sleep(50); settle(200) } }
+        repeat(20) { if (!focusedHasText("Play Tomorrow 1 instead")) settle(100) }
+        check(focusedHasText("Play Tomorrow 1 instead")) { "focus on the safe one; focused: ${focusedNodes()}" }
+        check(shows("Tomorrow 4 has not been watched")) { "says what's before it" }
+    }) { c ->
+        val gate = dev.nitrate.tv.plugins.core.rememberPlaybackGate(c.plugins) { _, _, _ -> }
+        androidx.compose.runtime.LaunchedEffect(Unit) { gate.play(c.server.getItem("cin5").copy(collectionId = "c-cinema")) }
+        dev.nitrate.tv.plugins.core.PlaybackGateDialog(gate)
+    }
+
     /** After a playback from a group's card that's next in another group too: the question, "Just this group" focused. */
     @Test fun countingPrompt() = shoot("tv-counting-prompt", act = {
         check(focusedHasText("Just this group")) { "focus on Just this group; focused: ${focusedNodes()}" }

@@ -311,7 +311,9 @@ fun PlaylistScreen(
     // Continue from where it was left (or the first one under way), when that isn't the very start.
     val canContinue = video && next != null && (pace != null || placeAt != null || next.id != all.firstOrNull()?.id)
     val fromStart: () -> Unit = { if (list.isNotEmpty()) { if (video) onPlayFrom!!(sitting, list.first()) else onPlayQueue(list) } }
-    val shuffle: () -> Unit = { if (list.isNotEmpty()) onPlayQueue(list.shuffled()) }
+    // From the playlist, so what's ahead of the user in it is asked about first (a group goes by its own place).
+    val inGroup = dev.nitrate.tv.ui.LocalOpenGroup.current != null
+    val shuffle: () -> Unit = { if (list.isNotEmpty()) onPlayQueue(list.shuffled().let { l -> if (video && !inGroup) l.map { it.copy(playlistId = sitting.id) } else l }) }
     // What's watched as one line, opened and closed by a press; the break just before what's next stays under it.
     val watchedLine: @Composable (Modifier) -> Unit = { modifier ->
         if (fold != null) Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {

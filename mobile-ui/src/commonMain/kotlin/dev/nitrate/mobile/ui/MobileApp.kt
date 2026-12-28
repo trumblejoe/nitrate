@@ -87,7 +87,7 @@ import org.jetbrains.compose.resources.stringResource
 @Serializable data class LibraryRoute(val libraryId: String, val section: String? = null)
 /** [artKey] names the card it was opened from, so its artwork can morph into the page. */
 /** [group]: opened from that watch group's card on Home's Watching together row (plays from the page count as from the card). */
-@Serializable data class DetailsRoute(val itemId: String, val seasonId: String? = null, val artKey: String? = null, val group: String? = null, val playlist: String? = null)
+@Serializable data class DetailsRoute(val itemId: String, val seasonId: String? = null, val artKey: String? = null, val group: String? = null, val playlist: String? = null, val collection: String? = null)
 /** A playlist's page; [at]: opened at that title's entry (a "Continue your playlists" card). */
 @Serializable data class PlaylistRoute(val playlistId: String, val group: String? = null, val at: String? = null)
 /** The versions in one of the Playlists page's stacks: the one holding [playlistId], in the library [libraryId]. */
@@ -203,9 +203,11 @@ class AppActions(
     private val beforeSending: suspend (MediaItem) -> MediaItem? = { it },
     /** What an item plays and opens as: on a details page opened from a watch group's card, its title's parts as that card's ([fromGroup]). */
     private val tag: (MediaItem) -> MediaItem = { it },
+    /** Before a playlist or collection is shuffled: the plugins' guards; what to queue, or null for nothing. */
+    private val beforeShuffle: suspend (List<MediaItem>) -> List<MediaItem>? = { it },
 ) {
     /** The same, with a row's own handling of its cards. */
-    fun withCards(cards: TogetherCards) = AppActions(container, nav, scope, playAt, play, cards, beforeSending, tag)
+    fun withCards(cards: TogetherCards) = AppActions(container, nav, scope, playAt, play, cards, beforeSending, tag, beforeShuffle)
 
     /** [item] as playing it from this page would have it: a watch group's, on that group's page. */
     fun asPlayed(item: MediaItem): MediaItem = tag(item)
@@ -221,7 +223,7 @@ class AppActions(
         val tagged: (MediaItem) -> MediaItem = { item -> if (container.detailsOrigin(groupId, item) != null) item.copy(watchGroupId = groupId) else item }
         return AppActions(
             container, nav, scope, playAt?.let { p -> { item, ms -> p(tagged(item), ms) } }, { item, fromStart -> play(tagged(item), fromStart) },
-            cards, { item -> beforeSending(tagged(item)) }, tagged,
+            cards, { item -> beforeSending(tagged(item)) }, tagged, beforeShuffle,
         )
     }
 
@@ -235,12 +237,16 @@ class AppActions(
      * For a details page opened from playlist [playlistId] (null: opened any other way, this as it is):
      * what plays from it is a sitting of that playlist (its own record and resume points).
      */
-    fun fromPlaylist(playlistId: String?): AppActions {
-        if (playlistId == null) return this
-        val tagged: (MediaItem) -> MediaItem = { item -> tag(item).copy(playlistId = playlistId) }
+    fun fromPlaylist(playlistId: String?): AppActions = if (playlistId == null) this else tagging { it.copy(playlistId = playlistId) }
+
+    /** For [collectionId]'s page and those opened from it (null: this as it is): what plays from there is checked against what the user has watched of it. */
+    fun fromCollection(collectionId: String?): AppActions = if (collectionId == null) this else tagging { it.copy(collectionId = collectionId) }
+
+    private fun tagging(mark: (MediaItem) -> MediaItem): AppActions {
+        val tagged: (MediaItem) -> MediaItem = { item -> mark(tag(item)) }
         return AppActions(
             container, nav, scope, playAt?.let { p -> { item, ms -> p(tagged(item), ms) } }, { item, fromStart -> play(tagged(item), fromStart) },
-            cards, { item -> beforeSending(tagged(item)) }, tagged,
+            cards, { item -> beforeSending(tagged(item)) }, tagged, beforeShuffle,
         )
     }
 
@@ -266,11 +272,11 @@ class AppActions(
         when {
             // A "Continue your playlists" card: its playlist, at this entry.
             item.playlistCard && playlistId != null -> nav.navigate(PlaylistRoute(playlistId, group = group, at = item.id))
-            item.kind == ItemKind.SEASON && series != null -> nav.navigate(DetailsRoute(series, seasonId = item.id, group = group))
+            item.kind == ItemKind.SEASON && series != null -> nav.navigate(DetailsRoute(series, seasonId = item.id, group = group, playlist = tag(item).playlistId, collection = tag(item).collectionId))
             item.kind == ItemKind.LIBRARY -> nav.navigate(LibraryRoute(item.id))
             item.kind == ItemKind.PLAYLIST -> nav.navigate(PlaylistRoute(item.id, group = group))
             // Opened from a playlist: its plays stay sittings of that playlist.
-            else -> nav.navigate(DetailsRoute(item.id, artKey = artKey, group = group, playlist = tag(item).playlistId))
+            else -> nav.navigate(DetailsRoute(item.id, artKey = artKey, group = group, playlist = tag(item).playlistId, collection = tag(item).collectionId))
         }
     }
 
@@ -310,7 +316,9 @@ class AppActions(
         val listening = container.listening
         if (listening != null && items.isNotEmpty() && items.all { it.kind == ItemKind.AUDIO }) return listening.play(items, start, shuffle)
         val rest = items.drop(start)
-        playQueue((if (shuffle) rest.shuffled() else rest).map { it.id })
+        if (!shuffle) return playQueue(rest.map { it.id })
+        // From a playlist's or collection's page ([tag]): what's ahead of the user in it is asked about first.
+        scope.launch { beforeShuffle(rest.shuffled().map(tag))?.let { left -> playQueue(left.map { it.id }) } }
     }
 
     /** Plays what tuning in to a channel gave: in the user's channel history, not their own marks. */
@@ -473,7 +481,11 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     when (action) {
                         GuardAction.PlayAnyway -> if (startMs != null) nav.navigate(playerRoute(item.id, false).copy(startMs = startMs), RollingOn.inPlace) else go(item, fromStart)
                         GuardAction.Cancel -> container.playTurnedDown(item)
-                        is GuardAction.PlayInstead -> nav.navigate(playerRoute(action.item.id, false), RollingOn.inPlace)
+                        is GuardAction.PlayInstead -> {
+                            // From a playlist: a sitting of it, from where that one was left there.
+                            val at = if (action.item.playlistId != null) container.playStartMs(null, action.item) else null
+                            nav.navigate(playerRoute(action.item.id, at == 0L).copy(startMs = at?.takeIf { it > 0 } ?: -1), RollingOn.inPlace)
+                        }
                         is GuardAction.MarkWatchedThenPlay -> {
                             action.itemIds.forEach { runCatching { container.server.setPlayed(it, true) } }
                             nav.navigate(playerRoute(item.id, fromStart), RollingOn.inPlace)
@@ -504,6 +516,13 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             AppActions(
                 container, nav, appScope, playAt = { item, ms -> guarded(item, false, ms) }, play = { item, fromStart -> guarded(item, fromStart, null) },
                 beforeSending = { checkedForSending(it) },
+                beforeShuffle = { items ->
+                    container.plugins.checkBeforeShuffle(items) { ask ->
+                        val answer = CompletableDeferred<GuardAction>()
+                        pending = ask to answer
+                        answer.await().also { pending = null }
+                    }
+                },
             )
         }
 
@@ -594,7 +613,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     if (themeOn) actions.container.themeMusic.show(route.itemId) else actions.container.themeMusic.stop()
                     onDispose { actions.container.themeMusic.hide(route.itemId) }
                 }
-                DetailsScreen(actions, route.itemId, route.seasonId, route.artKey, group = route.group, playlist = route.playlist)
+                DetailsScreen(actions, route.itemId, route.seasonId, route.artKey, group = route.group, playlist = route.playlist, route.collection)
                 }
             }
             screen<PlaylistRoute> { entry -> entry.toRoute<PlaylistRoute>().let { r -> PlaylistScreen(actions, r.playlistId, group = r.group, at = r.at) } }

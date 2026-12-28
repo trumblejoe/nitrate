@@ -560,6 +560,8 @@ private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = nu
         val notTheStart = if (video) placeAt != null || next?.id != all.firstOrNull()?.id else next != list.firstOrNull()
         val canContinue = !editing && playlist != null && next != null && (notTheStart || pace != null) && (video || inOrder)
         fun fromStart() { if (video) playFrom(list.first()) else actions.playItems(list) }
+        // From the playlist, so what's ahead of the user in it is asked about first (a group goes by its own place).
+        fun shuffled() = (if (video && group == null) actions.fromPlaylist(sitting) else actions).playItems(list, shuffle = true)
         fun carryOn(n: MediaItem) {
             if (video) playFrom(n) else actions.playQueue(list.dropWhile { it.id != n.id }.map { it.id })
         }
@@ -569,14 +571,14 @@ private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = nu
         val otherButtons: @Composable () -> Unit = {
             if (!waits && paceLine != null) RoundAction(Icons.Default.DateRange, paceLine, onClick = { comingShown = true })
             if (canContinue && pace == null && !tucked) RoundAction(Icons.Default.Refresh, stringResource(Res.string.library_screens_from_start), iconOnly = true, onClick = ::fromStart)
-            if (list.isNotEmpty() && pace == null && !tucked) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.library_screens_shuffle), iconOnly = true, onClick = { actions.playItems(list, shuffle = true) })
+            if (list.isNotEmpty() && pace == null && !tucked) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.library_screens_shuffle), iconOnly = true, onClick = { shuffled() })
             var more by remember { mutableStateOf(false) }
             RoundAction(Icons.Default.MoreVert, stringResource(Res.string.library_screens_more), iconOnly = true, onClick = { more = true })
             if (more) PlaylistMoreSheet(
                 name = playlist?.name.orEmpty(),
                 onCatchUp = videoNext?.takeIf { actions.container.canCatchUp(all, it) }?.let { n -> { actions.container.openingCatchUp(n, sitting); actions.nav.navigate(CatchUpRoute) } },
                 onFromStart = if (tucked && pace == null && canContinue) ::fromStart else null,
-                onShuffle = if (tucked && pace == null && list.isNotEmpty()) ({ actions.playItems(list, shuffle = true) }) else null,
+                onShuffle = if (tucked && pace == null && list.isNotEmpty()) ({ shuffled() }) else null,
                 carryOn = inOrder,
                 onCarryOn = if (video) null else { on -> playlist?.let { pl -> scope.launch { actions.container.setRecapPlaylist(pl.id, on) } } },
                 onEdit = if (mayEdit) ({ editing = true }) else null,

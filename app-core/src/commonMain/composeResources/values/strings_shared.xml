@@ -160,8 +160,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="plugin_channels_description">TV channels from your library, with a guide the household shares. Requires the Nitrate Companion.</string>
     <string name="plugin_writing_name">Writing pane</string>
     <string name="plugin_writing_description">A screenplay editor beside the video or on its own, for Fountain, Final Draft and Fade In files.</string>
-    <string name="plugin_previous_episode_name">Unwatched previous episode</string>
-    <string name="plugin_previous_episode_description">Before an episode plays, checks whether earlier episodes are unwatched or missing.</string>
+    <string name="plugin_previous_episode_name">Watching out of order</string>
+    <string name="plugin_previous_episode_description">Warns before something plays if earlier parts of its story are unwatched or missing. From a playlist or collection, it also offers something safe to watch.</string>
     <string name="words_newline">
 </string>
     <!-- Unwatched previous episode (core episodes/PreviousEpisodePlugin): the question before playing -->
@@ -173,6 +173,19 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="previous_episode_play_instead">Play %1$s instead</string>
     <string name="previous_episode_play_anyway">Play %1$s anyway</string>
     <string name="previous_episode_cancel">Cancel</string>
+    <!-- From a playlist or collection: something further on in its story than the user has watched -->
+    <string name="ahead_title">This is ahead of where you are</string>
+    <string name="ahead_quiet_playlist">Play, and don't ask again for this playlist</string>
+    <string name="ahead_quiet_collection">Play, and don't ask again for this collection</string>
+    <plurals name="ahead_shuffle_message">
+        <item quantity="one">%1$d of %2$d titles comes after something you have not watched yet.</item>
+        <item quantity="other">%1$d of %2$d titles come after something you have not watched yet.</item>
+    </plurals>
+    <plurals name="ahead_shuffle_safe">
+        <item quantity="one">Play the %1$d safe title</item>
+        <item quantity="other">Shuffle the %1$d safe titles</item>
+    </plurals>
+    <string name="ahead_shuffle_all">Shuffle everything</string>
     <string name="previous_episode_missed_title">You may have missed something</string>
     <string name="previous_episode_missing_title">Something seems to be missing</string>
     <plurals name="previous_episode_mark_and_play">

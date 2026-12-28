@@ -2790,9 +2790,33 @@ class AppContainer(
 
     private val pluginStore = PluginStore(platform.stores.plugins)
 
+    /** The playlist or collection's page something is played from, for the check on what's ahead of the user in it. */
+    private fun playedLists() = object : dev.nitrate.core.episodes.PlayedLists {
+        override fun seen(itemId: String) = playlists.seenInPlaylists(itemId)
+
+        override suspend fun listOf(item: dev.nitrate.core.model.MediaItem): dev.nitrate.core.episodes.PlayedList? {
+            item.playlistId?.let { run ->
+                return dev.nitrate.core.episodes.PlayedList(
+                    dev.nitrate.core.playlists.PlaylistRuns.playlist(run), isPlaylist = true,
+                    entries = playlists.inOrderOwn(run).map { it.copy(playlistId = run) },
+                )
+            }
+            val id = item.collectionId ?: return null
+            val detail = runCatching { server.collectionDetail(id) }.getOrNull()
+            val key = dev.nitrate.core.collections.CollectionsView.KEY
+            val view = displaySettings.view(server.userId.orEmpty(), key, dev.nitrate.core.collections.CollectionsView()).first()
+            return dev.nitrate.core.episodes.PlayedList(
+                id, isPlaylist = false,
+                // In the order the user chose for it.
+                entries = dev.nitrate.core.details.CollectionPages.view(id, server.collectionItems(id), detail, view).titles.map { it.copy(collectionId = id) },
+                isStory = dev.nitrate.core.episodes.AheadInList.isStory(detail?.section),
+            )
+        }
+    }
+
     val plugins = PluginRegistry(
         all = listOf(PreviousEpisodePlugin, watchPartners, WritingPlugin, dev.nitrate.core.channels.ChannelsPlugin),
-        host = PluginHost(server, pluginStore, togetherSession),
+        host = PluginHost(server, pluginStore, togetherSession, playedLists()),
     )
 
     /** The first-run setup: whether it's showing, and whether this device finished it. */

@@ -34,6 +34,13 @@
     <string name="previous_episode_ui_detect_gaps">Spot missing episodes</string>
     <string name="previous_episode_ui_detect_gaps_detail">Gaps in episode or season numbering</string>
     <string name="previous_episode_ui_skip_resuming">Skip when resuming</string>
+    <string name="previous_episode_ui_lists">Check playlists and collections</string>
+    <string name="previous_episode_ui_lists_detail">Films too, and offers something safe from the same list</string>
+    <string name="previous_episode_ui_ask_again">Ask again everywhere</string>
+    <plurals name="previous_episode_ui_quiet">
+        <item quantity="one">%1$d list is no longer asked about</item>
+        <item quantity="other">%1$d lists are no longer asked about</item>
+    </plurals>
 
     <!-- Settings: What this device plays -->
     <string name="device_plays_title">What this device plays</string>

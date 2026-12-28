@@ -242,6 +242,10 @@ import dev.nitrate.mobile.ui.res.settings_pages_shown_watched_ticks_detail
 import dev.nitrate.mobile.ui.res.settings_pages_shown_year
 import dev.nitrate.mobile.ui.res.settings_pages_sound
 import dev.nitrate.mobile.ui.res.settings_pages_spot_missing_episodes
+import dev.nitrate.mobile.ui.res.settings_pages_check_lists
+import dev.nitrate.mobile.ui.res.settings_pages_check_lists_note
+import dev.nitrate.mobile.ui.res.settings_pages_lists_ask_again
+import dev.nitrate.mobile.ui.res.settings_pages_lists_quiet
 import dev.nitrate.mobile.ui.res.settings_pages_still_watching
 import dev.nitrate.mobile.ui.res.settings_pages_still_watching_detail
 import dev.nitrate.mobile.ui.res.settings_pages_swipe_controls
@@ -617,6 +621,13 @@ internal fun LazyListScope.pluginSettings(actions: AppActions) {
                             Toggle(stringResource(Res.string.settings_pages_spot_missing_episodes), null, previous.detectGaps) { v ->
                                 scope.launch { store.update(PreviousEpisodePlugin.id, PreviousEpisodeSettings()) { it.copy(detectGaps = v) } }
                             }
+                            Toggle(stringResource(Res.string.settings_pages_check_lists), stringResource(Res.string.settings_pages_check_lists_note), previous.lists) { v ->
+                                scope.launch { store.update(PreviousEpisodePlugin.id, PreviousEpisodeSettings()) { it.copy(lists = v) } }
+                            }
+                            if (previous.lists && previous.quietLists.isNotEmpty()) PluginLink(
+                                stringResource(Res.string.settings_pages_lists_ask_again),
+                                org.jetbrains.compose.resources.pluralStringResource(Res.plurals.settings_pages_lists_quiet, previous.quietLists.size, previous.quietLists.size),
+                            ) { scope.launch { store.update(PreviousEpisodePlugin.id, PreviousEpisodeSettings()) { it.copy(quietLists = emptySet()) } } }
                         }
                         WritingPlugin.id -> {
                             Toggle(stringResource(Res.string.settings_pages_backup_screenplays), null, writing.backupToServer) { v ->
