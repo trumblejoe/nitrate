@@ -14,6 +14,19 @@ case "$source" in startup|resume|"") ;; *) exit 0 ;; esac
 say() { echo "Session start (main): $*"; }
 
 git rev-parse --git-dir >/dev/null 2>&1 || exit 0
+
+# However this ends, name finished work left on other sessions' branches (quiet for half a day, so not
+# what another session is in the middle of).
+stranded() {
+  local left
+  left=$(timeout 60 tools/stranded-work.sh 12 2>/dev/null) || return 0
+  [ -n "$left" ] || return 0
+  say "work on other sessions' branches that never reached main (tell the owner in one line; CLAUDE.md \"Pushing and releasing\"):"
+  head -10 <<<"$left" | sed 's/^/  /'
+  [ "$(wc -l <<<"$left")" -le 10 ] || echo "  ... and more: tools/stranded-work.sh lists them all."
+}
+trap stranded EXIT
+
 gitdir=$(git rev-parse --git-dir)
 if [ -e "$gitdir/MERGE_HEAD" ] || [ -d "$gitdir/rebase-merge" ] || [ -d "$gitdir/rebase-apply" ]; then
   say "a merge or rebase is already under way here; main was not brought in. Finish it, then merge origin/main."
