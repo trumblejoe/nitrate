@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds libdovi (quietvoid/dovi_tool's dolby_vision crate, MIT) as a static library for
 # armeabi-v7a and arm64-v8a, where dovi-converter/src/main/jni/CMakeLists.txt links it into
-# libdoviJNI.so. Nitrate uses it to rewrite dual-layer Dolby Vision (profile 7) metadata as
+# libdoviJNI.so. Raven uses it to rewrite dual-layer Dolby Vision (profile 7) metadata as
 # profile 8.1 while playing, so devices that decode profile 8 show it as Dolby Vision.
 #
 #   tools/build-libdovi.sh [path to the Android NDK]

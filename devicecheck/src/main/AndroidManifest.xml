@@ -8,9 +8,9 @@
         android:allowBackup="false"
         android:label="@string/device_check_name" />
 
-    <!-- Its own target, so Nitrate itself is driven from outside and may crash without ending the checks. -->
+    <!-- Its own target, so Raven itself is driven from outside and may crash without ending the checks. -->
     <instrumentation
         android:name="androidx.test.runner.AndroidJUnitRunner"
         android:label="@string/device_check_name"
-        android:targetPackage="dev.nitrate.devicecheck" />
+        android:targetPackage="dev.raven.devicecheck" />
 </manifest>

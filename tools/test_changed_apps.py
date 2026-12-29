@@ -10,12 +10,12 @@ spec.loader.exec_module(m)
 
 class ChangedApps(unittest.TestCase):
     def test_pc_only_changes_leave_the_tv_and_phone_out(self):
-        self.assertEqual({"desktop"}, m.apps(["desktop/src/main/kotlin/dev/nitrate/desktop/Main.kt",
-                                              "mobile-ui/src/desktopMain/kotlin/dev/nitrate/mobile/ui/Player.desktop.kt",
+        self.assertEqual({"desktop"}, m.apps(["desktop/src/main/kotlin/dev/raven/desktop/Main.kt",
+                                              "mobile-ui/src/desktopMain/kotlin/dev/raven/mobile/ui/Player.desktop.kt",
                                               "docs/features/windows.md", "desktop/src/test/kotlin/X.kt"]))
 
     def test_shared_phone_screens_go_to_phone_pc_and_iphone(self):
-        self.assertEqual({"mobile", "desktop", "ios"}, m.apps(["mobile-ui/src/commonMain/kotlin/dev/nitrate/mobile/ui/HomeScreen.kt"]))
+        self.assertEqual({"mobile", "desktop", "ios"}, m.apps(["mobile-ui/src/commonMain/kotlin/dev/raven/mobile/ui/HomeScreen.kt"]))
 
     def test_core_and_gradle_go_everywhere(self):
         self.assertEqual(set(m.APPS), m.apps(["core/src/commonMain/kotlin/X.kt"]))
@@ -29,7 +29,7 @@ class ChangedApps(unittest.TestCase):
 
     def test_nothing_for_tests_docs_ci_and_the_companion(self):
         self.assertEqual(set(), m.apps(["core/src/jvmTest/kotlin/X.kt", "README.md", ".github/workflows/release.yml",
-                                        "companion/Nitrate.Companion.Logic/X.cs", "testing/src/X.kt", "tools/changed-parts.py",
+                                        "companion/Raven.Companion.Logic/X.cs", "testing/src/X.kt", "tools/changed-parts.py",
                                         "tools/__pycache__/changed-apps.cpython-313.pyc", ".gitignore"]))
 
     def test_unknown_files_count_for_every_app(self):

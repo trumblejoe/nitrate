@@ -1,0 +1,40 @@
+package dev.raven.core.settings
+
+import dev.raven.core.words.english
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class SettingsSearchTest {
+    private fun find(query: String, tv: Boolean, admin: Boolean = false) = SettingsSearch.find(query, tv, admin) { it.english() }
+
+    @Test fun `names come first`() {
+        assertEquals("Subtitle size", find("subtitle size", tv = true).first().title.english())
+        assertEquals("Audio sync", find("audio sync", tv = false).first().title.english())
+    }
+
+    @Test fun `other words find it too`() {
+        assertTrue(find("night mode", tv = true).any { it.place == SettingsPlace.SOUND })
+        assertTrue(find("christmas", tv = true).any { it.place == SettingsPlace.DISPLAY_EFFECTS })
+        assertTrue(find("atmos", tv = true).any { it.title.english() == "Lossless and object audio" })
+        assertTrue(find("pip", tv = false).any { it.title.english() == "Picture-in-picture" })
+    }
+
+    @Test fun `only what this app has`() {
+        assertTrue(find("refresh rate", tv = false).none { it.on == SettingsOn.TV })
+        assertTrue(find("new episodes", tv = true).isEmpty())
+        assertTrue(find("library health", tv = true).isEmpty())
+        assertEquals("Library health", find("library health", tv = true, admin = true).first().title.english())
+        // One page for both phone checks, found by its name and by the two old pages' names.
+        assertEquals("Check with your phone", find("phone watches", tv = false).first().title.english())
+        assertEquals("Check with your phone", find("audio sync check", tv = false).first().title.english())
+        assertTrue(find("judder camera", tv = false).any { it.place == SettingsPlace.PHONE_CHECK })
+        assertTrue(find("check with your phone", tv = true).isEmpty())
+        assertTrue(find("phone watches", tv = true).isEmpty())
+    }
+
+    @Test fun `every word typed must match`() {
+        assertTrue(find("subtitle banana", tv = true).isEmpty())
+        assertTrue(find("   ", tv = true).isEmpty())
+    }
+}

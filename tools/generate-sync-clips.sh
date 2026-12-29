@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Generates the audio sync clips shipped inside the Raven Companion plugin
-# (companion/Nitrate.Companion/TestClips/sync_*.mkv, served at /Nitrate/TestClips). A phone's camera
-# and microphone time them while a Nitrate TV plays one (the phone's audio sync check, core AvSync):
+# (companion/Raven.Companion/TestClips/sync_*.mkv, served at /Raven/TestClips). A phone's camera
+# and microphone time them while a Raven TV plays one (the phone's audio sync check, core AvSync):
 # black, and every ~2 s from ~3 s a white flash with a 1 kHz beep in every channel starting on the
 # same instant. Sound and picture are exactly together in the file, so whatever gap the phone
 # measures is the TV's and receiver's own.
@@ -19,7 +19,7 @@
 # (https://github.com/quietvoid/dovi_tool) and its sources (DOVI_TOOL_SRC=..., else cloned), and
 # mkvmerge (it writes the Dolby Vision configuration).
 set -euo pipefail
-OUT="$(cd "$(dirname "$0")/.." && pwd)/companion/Nitrate.Companion/TestClips"
+OUT="$(cd "$(dirname "$0")/.." && pwd)/companion/Raven.Companion/TestClips"
 DOVI_TOOL="${DOVI_TOOL:-$(command -v dovi_tool)}"
 FONT="${FONT:-/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf}"
 WORK="$(mktemp -d)"
@@ -41,7 +41,7 @@ timing() {
 
 # The picture: black with a white flash on the beat (and a quiet line saying what it is).
 picture() { # rate first every lit [size]
-  echo "color=c=black:size=${5:-1920x1080}:rate=$1:duration=$D,drawbox=x=0:y=0:w=iw:h=ih:color=white:t=fill:enable='gte(n\\,$2)*lt(mod(n-$2\\,$3)\\,$4)',drawtext=fontfile=$FONT:text='Nitrate audio sync check · point your phone here':fontcolor=0x606060:fontsize=h*0.03:x=(w-tw)/2:y=h*0.9"
+  echo "color=c=black:size=${5:-1920x1080}:rate=$1:duration=$D,drawbox=x=0:y=0:w=iw:h=ih:color=white:t=fill:enable='gte(n\\,$2)*lt(mod(n-$2\\,$3)\\,$4)',drawtext=fontfile=$FONT:text='Raven audio sync check · point your phone here':fontcolor=0x606060:fontsize=h*0.03:x=(w-tw)/2:y=h*0.9"
 }
 
 # The sound: a beep in every channel on the beat, starting [early] seconds sooner, since some encoders
@@ -153,7 +153,7 @@ want sync_pcm51.mkv && sound_clip sync_pcm51.mkv 5.1 0 -c:a flac
 want sync_pcm71.mkv && sound_clip sync_pcm71.mkv 7.1 0 -c:a flac
 want sync_walk51.mkv && walk_clip sync_walk51.mkv 5.1
 want sync_walk71.mkv && walk_clip sync_walk71.mkv 7.1
-# Opus 5.1, which Nitrate decodes itself on Android (MultichannelOpusRenderer).
+# Opus 5.1, which Raven decodes itself on Android (MultichannelOpusRenderer).
 want sync_walk51_opus.mkv && walk_clip sync_walk51_opus.mkv 5.1 0.007 -c:a libopus -b:a 256k
 want sync_ac3.mkv && sound_clip sync_ac3.mkv 5.1 0.005 -c:a ac3 -b:a 448k
 want sync_eac3.mkv && sound_clip sync_eac3.mkv 5.1 0.005 -c:a eac3 -b:a 640k

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds FFmpeg for Nitrate's software decoders (ffmpeg-decoder): LGPL 2.1+ only (no --enable-gpl,
+# Builds FFmpeg for Raven's software decoders (ffmpeg-decoder): LGPL 2.1+ only (no --enable-gpl,
 # no non-free parts), only the decoders (and the one encoder) below, static libraries for armeabi-v7a and arm64-v8a, placed
 # where ffmpeg-decoder/src/main/jni/CMakeLists.txt links them into libffmpegJNI.so.
 #
@@ -9,7 +9,7 @@
 set -euo pipefail
 
 FFMPEG_BRANCH="release/6.0"
-# What Nitrate decodes in software when the device can't: Dolby Digital (Plus), DTS (core of
+# What Raven decodes in software when the device can't: Dolby Digital (Plus), DTS (core of
 # DTS-HD too), Dolby TrueHD (and MLP, its base), ALAC; and Opus with more than two channels, which
 # some devices' own decoders play with the channels in the wrong order (the centre in the left front).
 DECODERS=(ac3 eac3 dca mlp truehd alac opus)
@@ -19,9 +19,9 @@ DECODERS+=(mp1 mp2 mp3)
 # "Hi10P" included), MPEG-2, MPEG-4 Part 2, VC-1; VP9 (FFmpeg's own) and AV1 (through dav1d,
 # VideoLAN's BSD-2-Clause decoder: FFmpeg's own AV1 decoder only works with hardware).
 DECODERS+=(h264 mpeg2video mpeg4 vc1 vp9 libdav1d)
-# Encoders: Dolby Digital (AC-3, FFmpeg's own, LGPL; the patents have run out), so sound Nitrate
+# Encoders: Dolby Digital (AC-3, FFmpeg's own, LGPL; the patents have run out), so sound Raven
 # processes (dialogue, night mode) can go to a soundbar or receiver as Dolby Digital again
-# (dev.nitrate.ffmpeg.Ac3Encoder), where it applies its own surround and sound modes.
+# (dev.raven.ffmpeg.Ac3Encoder), where it applies its own surround and sound modes.
 ENCODERS=(ac3)
 DAV1D_VERSION="1.5.1"
 API=24
@@ -40,7 +40,7 @@ if [[ ! -d "$JNI/ffmpeg/.git" ]]; then
     git clone --depth 1 --branch "$FFMPEG_BRANCH" https://git.ffmpeg.org/ffmpeg.git "$JNI/ffmpeg" \
         || git clone --depth 1 --branch "$FFMPEG_BRANCH" https://github.com/FFmpeg/FFmpeg.git "$JNI/ffmpeg"
 fi
-# Nitrate's own changes to FFmpeg (LGPL, like FFmpeg): threads for the VC-1 decoder, and
+# Raven's own changes to FFmpeg (LGPL, like FFmpeg): threads for the VC-1 decoder, and
 # NEON code for 10-bit H.264.
 for patch in "$ROOT"/ffmpeg-decoder/patches/*.patch; do
     if git -C "$JNI/ffmpeg" apply --reverse --check "$patch" 2>/dev/null; then

@@ -71,7 +71,7 @@
     <string name="track_remove">Remove this track</string>
     <string name="track_remove_note">Deletes the subtitle file Raven made.</string>
     <string name="track_remove_confirm">Press again to remove it</string>
-    <string name="track_mark_nitrate">Raven</string>
+    <string name="track_mark_raven">Raven</string>
     <string name="track_mark_dub">Dub</string>
     <string name="track_mark_not_scanned">Not scanned</string>
     <string name="track_alike">%1$s %2$d</string>

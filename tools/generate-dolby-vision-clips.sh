@@ -20,7 +20,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/tv/src/main/assets/testclips"
-COMPANION_CLIPS="$ROOT/companion/Nitrate.Companion/TestClips"
+COMPANION_CLIPS="$ROOT/companion/Raven.Companion/TestClips"
 DOVI_TOOL="${DOVI_TOOL:-$(command -v dovi_tool)}"
 MP4MUXER="${MP4MUXER:-$(command -v mp4muxer || true)}"
 WORK="$(mktemp -d)"

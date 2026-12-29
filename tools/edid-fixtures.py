@@ -8,8 +8,8 @@ picks.tsv: one entry per line, tab-separated: file name, then the entry's path i
 base block's bytes 12-15 and any serial-number descriptor's text; the base block's checksum
 recomputed), and writes what edid-decode read from it (in the same file) to expected.json:
 the display name, sound formats, PCM channels, DTS:X, TrueHD with Atmos, the HDMI address and
-lip-sync latencies. EdidTest checks Nitrate's reader against those. An entry with a block whose
-checksum doesn't add up is left out (Nitrate skips such blocks; edid-decode reads them anyway).
+lip-sync latencies. EdidTest checks Raven's reader against those. An entry with a block whose
+checksum doesn't add up is left out (Raven skips such blocks; edid-decode reads them anyway).
 """
 import json
 import os

@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../iosApp"
 xcodegen generate
 for attempt in 1 2 3 4; do
-  if xcodebuild -resolvePackageDependencies -project Nitrate.xcodeproj -scheme Nitrate \
+  if xcodebuild -resolvePackageDependencies -project Raven.xcodeproj -scheme Raven \
        -clonedSourcePackagesDirPath build/SourcePackages; then
     exit 0
   fi

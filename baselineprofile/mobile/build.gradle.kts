@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.nitrate.baselineprofile.mobile"
+    namespace = "dev.raven.baselineprofile.mobile"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }

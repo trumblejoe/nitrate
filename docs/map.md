@@ -8,7 +8,7 @@ adding a way into a feature or a new feature: the new way should use the feature
 The second half, "Audit, December 2026", lists the problems found, each with a suggested fix; choices that
 change how the apps are laid out are the owner's (marked **Open**). Remove an item when it's done.
 
-Where the code is: TV navigation is all in `tv/.../ui/NitrateNavHost.kt` and `SettingsHubRoute.kt` (the menu's
+Where the code is: TV navigation is all in `tv/.../ui/RavenNavHost.kt` and `SettingsHubRoute.kt` (the menu's
 stops in `home/MenuCatalog.kt`); the phone's routes in `mobile-ui/.../ui/MobileApp.kt`, its tabs in
 `MainScreen.kt`, Settings in `SettingsScreen.kt`.
 

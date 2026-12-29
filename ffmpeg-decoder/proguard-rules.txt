@@ -10,7 +10,7 @@
   private java.nio.ByteBuffer growOutputBuffer(androidx.media3.decoder.SimpleDecoderOutputBuffer, int);
 }
 
-# Nitrate's software video decoder: native methods keep their names.
--keep,includedescriptorclasses class dev.nitrate.ffmpeg.** {
+# Raven's software video decoder: native methods keep their names.
+-keep,includedescriptorclasses class dev.raven.ffmpeg.** {
     native <methods>;
 }

@@ -128,7 +128,7 @@ jobs:
           NUMBER: ${{ inputs.number }}
         run: |
           xcodegen generate
-          xcodebuild -project Nitrate.xcodeproj -scheme Nitrate -configuration Release \
+          xcodebuild -project Raven.xcodeproj -scheme Raven -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             -clonedSourcePackagesDirPath build/SourcePackages -disableAutomaticPackageResolution \
             MARKETING_VERSION="$NAME" CURRENT_PROJECT_VERSION="$((1000 + NUMBER))" \
@@ -138,7 +138,7 @@ jobs:
           NAME: ${{ inputs.name }}
         run: |
           mkdir -p dist/Payload
-          cp -R iosApp/build/Build/Products/Release-iphoneos/Nitrate.app dist/Payload/
+          cp -R iosApp/build/Build/Products/Release-iphoneos/Raven.app dist/Payload/
           (cd dist && zip -qr "raven-ios-$NAME.ipa" Payload && rm -rf Payload)
       - uses: actions/upload-artifact@v4
         with:

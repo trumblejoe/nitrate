@@ -1,4 +1,4 @@
-# A whole run as the PC does it, for .github/workflows/device-tests.yml: the emulator for a TV, Nitrate
+# A whole run as the PC does it, for .github/workflows/device-tests.yml: the emulator for a TV, Raven
 # from dist/ freshly installed, tools/live-server.sh's Jellyfin. Fails when any check failed.
 $ErrorActionPreference = 'Stop'
 $folder = Join-Path (Get-Location) 'rehearsal'
@@ -8,11 +8,11 @@ $adbPath = (Get-Command adb).Source
 New-Item -ItemType Directory -Force -Path $folder | Out-Null
 $serial = (& $adbPath -s emulator-5554 shell getprop ro.serialno).Trim()
 Save-Json 'config.json' @{ tv = 'emulator-5554'; serial = $serial; repo = ''; token = '' }
-& $adbPath -s emulator-5554 install -r -g dist/nitrate.apk
+& $adbPath -s emulator-5554 install -r -g dist/raven.apk
 if ($LASTEXITCODE -ne 0) { exit 1 }
 # The emulator reaches the runner's Jellyfin at 10.0.2.2. (Called here, not as another pwsh, whose command
 # line would take the "-e" for a parameter.)
-& $script -Source (Join-Path (Get-Location) 'dist') -Folder $folder -Adb $adbPath -More '-e server 10.0.2.2:8096 -e user nitrate -e password nitrate-live'
+& $script -Source (Join-Path (Get-Location) 'dist') -Folder $folder -Adb $adbPath -More '-e server 10.0.2.2:8096 -e user raven -e password raven-live'
 $ended = $LASTEXITCODE
 & $adbPath -s emulator-5554 logcat -d -v time | Set-Content (Join-Path $folder 'logcat.txt')
 $report = Get-ChildItem (Join-Path $folder 'results') -Recurse -Filter report.json | Select-Object -First 1

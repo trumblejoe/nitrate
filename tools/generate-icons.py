@@ -181,12 +181,12 @@ def main():
 
     # Corners rounded like Windows 11's app icons.
     pc = image(icon_svg(1024, corner=0.18))
-    pc.resize((512, 512), Image.LANCZOS).save("desktop/icons/nitrate.png")
-    pc.save("desktop/icons/nitrate.ico", sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
-    pc.resize((256, 256), Image.LANCZOS).save("desktop/src/main/resources/nitrate-icon.png")
+    pc.resize((512, 512), Image.LANCZOS).save("desktop/icons/raven.png")
+    pc.save("desktop/icons/raven.ico", sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
+    pc.resize((256, 256), Image.LANCZOS).save("desktop/src/main/resources/raven-icon.png")
 
     # iOS rounds the corners itself and refuses transparency; Xcode makes the smaller sizes.
-    assets = Path("iosApp/Nitrate/Assets.xcassets")
+    assets = Path("iosApp/Raven/Assets.xcassets")
     info = {"author": "xcode", "version": 1}
     write(assets / "Contents.json", json.dumps({"info": info}, indent=2) + "\n")
     write(assets / "AppIcon.appiconset/Contents.json", json.dumps({

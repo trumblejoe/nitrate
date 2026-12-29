@@ -60,7 +60,7 @@ tone() { echo "sine=frequency=440:duration=$D"; }
 # out of its own channel. 660 Hz, the subwoofer 50 Hz (Opus and AAC keep only its low end).
 slot() { echo "if(between(t,$1+0.05,$1+0.45),0.5*sin(2*PI*$2*t),0)"; }
 WALK="aevalsrc=exprs='$(slot 0 660)|$(slot 0.5 660)|$(slot 1 660)|$(slot 1.5 50)|$(slot 2 660)|$(slot 2.5 660)':s=48000:d=3:channel_layout=5.1"
-# Opus 5.1: Nitrate decodes it itself on Android (MultichannelOpusRenderer) because some devices put the centre in the front left.
+# Opus 5.1: Raven decodes it itself on Android (MultichannelOpusRenderer) because some devices put the centre in the front left.
 "${FF[@]}" -f lavfi -i "$WALK" -c:a libopus -b:a 192k opus_51.mka
 # AAC 5.1 from FFmpeg's own encoder (LGPL; HE-AAC needs libfdk_aac, which is non-free, so HE-AAC is checked on the library's own files).
 "${FF[@]}" -f lavfi -i "$WALK" -c:a aac -b:a 256k aac_51.m4a

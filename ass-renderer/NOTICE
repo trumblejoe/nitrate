@@ -9,4 +9,4 @@ The native library libassJNI.so includes:
   this separate shared library; its source is at https://github.com/fribidi/fribidi/releases and
   tools/build-libass.sh rebuilds the library from source.
 
-The JNI bridge (src/main/jni/ass_jni.c) and the Kotlin wrapper are part of Nitrate.
+The JNI bridge (src/main/jni/ass_jni.c) and the Kotlin wrapper are part of Raven.

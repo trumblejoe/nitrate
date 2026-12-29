@@ -1,6 +1,6 @@
 // The app's own logic over :core that both platforms share: on-device stores, view models and,
 // step by step, the app container. Android wires it up in :core-android, iOS in :ios-app.
-// (Packages keep their dev.nitrate.android.* names from before the move.)
+// (Packages keep their dev.raven.android.* names from before the move.)
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
@@ -11,7 +11,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "dev.nitrate.app"
+        namespace = "dev.raven.app"
         compileSdk { version = release(37) { minorApiLevel = 2 } }
         minSdk = 24
         compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
@@ -51,9 +51,9 @@ kotlin {
     }
 }
 
-// The shared code's words: Res.string.* in dev.nitrate.app.words.res, looked up by code (core `Words`).
+// The shared code's words: Res.string.* in dev.raven.app.words.res, looked up by code (core `Words`).
 compose.resources {
-    packageOfResClass = "dev.nitrate.app.words.res"
+    packageOfResClass = "dev.raven.app.words.res"
     publicResClass = false
     generateResClass = always
 }

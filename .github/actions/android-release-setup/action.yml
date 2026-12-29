@@ -8,15 +8,15 @@ inputs:
     description: "beta or stable (a pushed tag names it instead)"
     required: true
   keystore-base64:
-    description: "NITRATE_KEYSTORE_BASE64 (empty for the public dev key)"
+    description: "RAVEN_KEYSTORE_BASE64 (empty for the public dev key)"
     required: false
     default: ""
   keystore-password:
-    description: NITRATE_KEYSTORE_PASSWORD
+    description: RAVEN_KEYSTORE_PASSWORD
     required: false
     default: ""
   key-alias:
-    description: NITRATE_KEY_ALIAS
+    description: RAVEN_KEY_ALIAS
     required: false
     default: ""
 outputs:
@@ -121,20 +121,20 @@ runs:
       shell: bash
       run: |
         if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/nitrate-release.jks"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/raven-release.jks"
           {
-            echo "NITRATE_KEYSTORE_FILE=$RUNNER_TEMP/nitrate-release.jks"
-            echo "NITRATE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-            echo "NITRATE_KEY_ALIAS=$KEY_ALIAS"
+            echo "RAVEN_KEYSTORE_FILE=$RUNNER_TEMP/raven-release.jks"
+            echo "RAVEN_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "RAVEN_KEY_ALIAS=$KEY_ALIAS"
           } >> "$GITHUB_ENV"
           echo "dev=false" >> "$GITHUB_OUTPUT"
         else
           echo "::notice::No release key in secrets: signing with the public dev key (signing/README.md)."
           {
-            echo "NITRATE_KEYSTORE_FILE=$GITHUB_WORKSPACE/signing/dev.jks"
-            echo "NITRATE_KEYSTORE_PASSWORD=nitrate-dev"
-            echo "NITRATE_KEY_ALIAS=nitrate-dev"
-            echo "NITRATE_APP_ID_SUFFIX=.dev"
+            echo "RAVEN_KEYSTORE_FILE=$GITHUB_WORKSPACE/signing/dev.jks"
+            echo "RAVEN_KEYSTORE_PASSWORD=raven-dev"
+            echo "RAVEN_KEY_ALIAS=raven-dev"
+            echo "RAVEN_APP_ID_SUFFIX=.dev"
           } >> "$GITHUB_ENV"
           echo "dev=true" >> "$GITHUB_OUTPUT"
         fi
@@ -157,8 +157,8 @@ runs:
           tag="v$name"
         fi
         # Run numbers only go up, so every build installs over the last one.
-        echo "NITRATE_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
-        echo "NITRATE_VERSION_NAME=$name" >> "$GITHUB_ENV"
+        echo "RAVEN_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+        echo "RAVEN_VERSION_NAME=$name" >> "$GITHUB_ENV"
         echo "tag=$tag" >> "$GITHUB_OUTPUT"
         echo "name=$name" >> "$GITHUB_OUTPUT"
         echo "channel=$channel" >> "$GITHUB_OUTPUT"

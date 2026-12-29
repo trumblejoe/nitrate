@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Trim Jellyfin's OpenAPI description to the endpoints Nitrate uses, for the core contract tests.
+"""Trim Jellyfin's OpenAPI description to the endpoints Raven uses, for the core contract tests.
 
 Usage: tools/trim-openapi.py path/to/jellyfin-openapi-stable.json
 Get the spec from a running server at /api-docs/openapi.json or from Jellyfin's GitHub releases.

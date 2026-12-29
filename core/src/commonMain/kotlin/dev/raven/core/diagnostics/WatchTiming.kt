@@ -1,0 +1,76 @@
+package dev.raven.core.diagnostics
+
+import dev.raven.core.words.Words
+import dev.raven.core.words.words
+/** One of the admin's Watched/Unwatched requests, as long as the server took over it. */
+data class TimedPress(val atMs: Long, val watched: Boolean, val ms: Double)
+
+/** One listener's time for one save. */
+data class ListenerTime(val name: String, val ms: Double)
+
+/** One of the admin's watch-state saves: every listener the server ran inside it. */
+data class TimedSave(val atMs: Long, val title: String, val reason: String, val listenersMs: Double, val listeners: List<ListenerTime>)
+
+/** A listener over the whole window. */
+data class ListenerSummary(val name: String, val saves: Int, val medianMs: Double, val maxMs: Double)
+
+/**
+ * The Companion timing the admin's own Watched/Unwatched presses for a few minutes (feature
+ * [WatchTiming.FEATURE]): each request whole, and every plugin's watch-state listener, which Jellyfin
+ * runs inside the save before it answers.
+ */
+data class WatchTimingReport(
+    val supported: Boolean,
+    val running: Boolean,
+    val endsAtMs: Long,
+    val presses: List<TimedPress>,
+    val saves: List<TimedSave>,
+    val listeners: List<ListenerSummary>,
+)
+
+object WatchTiming {
+    const val FEATURE = "watchtiming"
+
+    /** A listener this slow, every save, is worth naming. */
+    const val SLOW_LISTENER_MS = 100.0
+
+    /** What the presses and listeners say, in words. */
+    fun findings(r: WatchTimingReport): List<Words> {
+        if (r.presses.isEmpty() && r.saves.isEmpty()) {
+            return listOf(if (r.running) words("wt_no_presses_yet") else words("wt_nothing_pressed"))
+        }
+        val out = mutableListOf<Words>()
+        val press = median(r.presses.map { it.ms })
+        val listeners = median(r.saves.map { it.listenersMs })
+        if (r.presses.isNotEmpty()) out += words("wt_press_took", ms(press), r.presses.size)
+        if (!r.supported) out += words("wt_not_supported")
+        else if (r.saves.isNotEmpty()) out += words("wt_listeners_total", ms(listeners))
+        r.listeners.filter { it.medianMs >= SLOW_LISTENER_MS }.forEach { l ->
+            out += words("wt_slow_listener", l.name, ms(l.medianMs), ms(l.maxMs))
+        }
+        if (r.presses.isNotEmpty() && r.saves.isNotEmpty()) {
+            val rest = press - listeners
+            if (rest >= 500) out += words("wt_database", ms(rest))
+            else if (r.listeners.none { it.medianMs >= SLOW_LISTENER_MS }) out += words("wt_nothing_slow")
+        }
+        return out
+    }
+
+    /** The whole report as lines of text (for copying); [say] puts words in the app's language. */
+    suspend fun render(r: WatchTimingReport, say: suspend (Words) -> String): String = buildString {
+        append("Raven watch-change timing\n\n== Findings ==\n")
+        findings(r).forEach { append("- ").append(say(it)).append('\n') }
+        if (r.presses.isNotEmpty()) {
+            append("\n== Presses ==\n")
+            r.presses.forEach { append(say(if (it.watched) words("wt_watched") else words("wt_unwatched"))).append(": ").append(ms(it.ms)).append('\n') }
+        }
+        if (r.listeners.isNotEmpty()) {
+            append("\n== Listeners (middle, slowest, saves) ==\n")
+            r.listeners.forEach { append("${it.name}: ${ms(it.medianMs)}, ${ms(it.maxMs)}, ${it.saves}\n") }
+        }
+    }
+
+    fun ms(v: Double): String = if (v >= 1000) "${(v / 100).toInt() / 10.0} s" else "${v.toInt()} ms"
+
+    private fun median(v: List<Double>): Double = v.sorted().let { if (it.isEmpty()) 0.0 else if (it.size % 2 == 1) it[it.size / 2] else (it[it.size / 2 - 1] + it[it.size / 2]) / 2 }
+}

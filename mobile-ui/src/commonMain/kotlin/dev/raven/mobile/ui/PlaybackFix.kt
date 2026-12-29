@@ -1,0 +1,151 @@
+package dev.raven.mobile.ui
+
+import dev.raven.mobile.ui.res.problem_reports_open
+
+import dev.raven.android.words.saidText
+import dev.raven.android.words.said
+import dev.raven.android.words.text
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import dev.raven.core.model.MediaItem
+import dev.raven.core.model.MediaKind
+import dev.raven.core.playback.PlaybackDiagnosis
+import dev.raven.core.playback.PlaybackFix
+import dev.raven.core.playback.PlaybackQuality
+import dev.raven.mobile.ui.res.Res
+import dev.raven.mobile.ui.res.close
+import dev.raven.mobile.ui.res.playback_fix_choose_in_player
+import dev.raven.mobile.ui.res.playback_fix_contacting
+import dev.raven.mobile.ui.res.playback_fix_for_admin
+import dev.raven.mobile.ui.res.playback_fix_media_info
+import dev.raven.mobile.ui.res.playback_fix_nothing_here
+import dev.raven.mobile.ui.res.playback_fix_on_device
+import dev.raven.mobile.ui.res.playback_fix_title
+import dev.raven.mobile.ui.res.server_unreachable
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * "Why is this converting?": what the server does with the item, why, in plain words, and fixes.
+ * [canApply] leaves out fixes that only work in the player (choosing a track) on a details page.
+ */
+@Composable
+fun PlaybackFixDialog(
+    diagnosis: PlaybackDiagnosis?,
+    error: String?,
+    onFix: (PlaybackFix) -> Unit,
+    onDismiss: () -> Unit,
+    canApply: (PlaybackFix) -> Boolean = { true },
+    /** Opens the extended media information, when there's a file to describe. */
+    onMediaInfo: (() -> Unit)? = null,
+    /** "Send a report…" (the one report dialog; the last playback's log is in it when kept), null: not offered. */
+    report: dev.raven.android.AppContainer? = null,
+    /** The playback on screen, when the fixer is opened from a player. */
+    playing: (suspend () -> dev.raven.android.PlayerReport)? = null,
+) {
+    val reportScope = rememberCoroutineScope()
+    var reportOpen by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf<dev.raven.android.PlayerReport?>(null) }
+    if (reportOpen && report != null) {
+        SendReportDialog(report, onDismiss = { reportOpen = false; reporting = null }, playing = reporting)
+        return
+    }
+    RavenDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(diagnosis?.quality?.label?.text() ?: stringResource(Res.string.playback_fix_title)) },
+        text = {
+            when {
+                error != null -> Text(stringResource(Res.string.server_unreachable, error.toString()), color = MaterialTheme.colorScheme.error)
+                diagnosis == null -> Text(stringResource(Res.string.playback_fix_contacting), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else -> FadingLazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    item { Text(diagnosis.summary.text(), style = MaterialTheme.typography.bodyLarge) }
+                    // On this device: decoder, HDR, sound, subtitles (the server's part is the summary above).
+                    diagnosis.prediction?.rows()?.filter { it.first.key != "predict_server" }?.takeIf { it.isNotEmpty() }?.let { rows ->
+                        item {
+                            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(stringResource(Res.string.playback_fix_on_device), style = MaterialTheme.typography.titleSmall, color = accentColor())
+                                rows.forEach { (label, text) ->
+                                    Text("${label.text()}: ${text.text()}", style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                    }
+                    if (diagnosis.findings.isEmpty() && diagnosis.quality != PlaybackQuality.ORIGINAL) {
+                        item { Text(stringResource(Res.string.playback_fix_nothing_here), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                    diagnosis.findings.forEach { f ->
+                        item {
+                            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(f.title.text(), style = MaterialTheme.typography.titleSmall, color = accentColor())
+                                Text(f.text.text(), style = MaterialTheme.typography.bodyMedium)
+                                f.adminTip?.let {
+                                    Text(stringResource(Res.string.playback_fix_for_admin, it.text()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        f.fixes.forEach { fix ->
+                            item {
+                                val applies = canApply(fix)
+                                Column(Modifier.padding(top = 4.dp)) {
+                                    OutlinedButton(onClick = { onFix(fix) }, enabled = applies) { Text(fix.label.text()) }
+                                    (if (applies) fix.detail?.text() else stringResource(Res.string.playback_fix_choose_in_player))?.let {
+                                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (report != null) item {
+                        OutlinedButton(onClick = { reportScope.launch { reporting = playing?.invoke(); reportOpen = true } }, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(Res.string.problem_reports_open)) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
+        dismissButton = { if (onMediaInfo != null && diagnosis != null) TextButton(onClick = onMediaInfo) { Text(stringResource(Res.string.playback_fix_media_info)) } },
+    )
+}
+
+/** The fixer for an item on its details page: asks the server, and again after each fix. */
+@Composable
+fun CheckPlaybackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit) {
+    var round by remember { mutableIntStateOf(0) }
+    val result by produceState<Result<PlaybackDiagnosis>?>(null, item.id, round) {
+        value = null
+        value = runCatching { actions.container.checkPlayback(item.id, item.mediaKind == MediaKind.AUDIO, item) }
+    }
+    val scope = rememberCoroutineScope()
+    var info by remember { mutableStateOf(false) }
+    val plan = result?.getOrNull()?.plan
+    if (info && plan != null) {
+        MediaInfoDialog(dev.raven.core.playback.MediaInfo.render(item, plan.source)) { info = false }
+        return
+    }
+    PlaybackFixDialog(
+        diagnosis = result?.getOrNull(),
+        error = result?.exceptionOrNull()?.let { it.saidText() ?: it::class.simpleName },
+        onFix = { fix -> scope.launch { actions.container.applyPlaybackFix(item.id, fix); round++ } },
+        onDismiss = onDismiss,
+        canApply = { it is PlaybackFix.Change || it is PlaybackFix.UseVersion },
+        onMediaInfo = { info = true }.takeIf { plan != null },
+        report = actions.container,
+    )
+}

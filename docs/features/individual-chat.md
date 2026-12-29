@@ -71,17 +71,17 @@ title, which only they can read until they share it.
 
 ### Server API (Companion logic)
 
-- `GET /Nitrate/Threads?titleId=` gains the caller's Individual threads (`Owner` = caller) and
+- `GET /Raven/Threads?titleId=` gains the caller's Individual threads (`Owner` = caller) and
   those shared with them (`SharedBy` name), alongside the groups'.
-- `POST /Nitrate/Threads/Solo/{titleId}` start a new Individual thread.
-- `POST /Nitrate/Notes` with `Solo: true` (no group ids) writes into the caller's current
+- `POST /Raven/Threads/Solo/{titleId}` start a new Individual thread.
+- `POST /Raven/Notes` with `Solo: true` (no group ids) writes into the caller's current
   Individual thread (made if none).
-- `PUT /Nitrate/Threads/{id}/Share` `{ GroupIds, UserIds, UserNames }` (owner only; always 200,
-  never says whether a typed name exists); `DELETE /Nitrate/Threads/{id}/Share` `{ … }` or all.
-- `DELETE /Nitrate/Threads/{id}` (owner only).
-- `GET /Nitrate/Threads/{id}/Notes` already filters by reader: extend `ThreadBook.Find` and the
+- `PUT /Raven/Threads/{id}/Share` `{ GroupIds, UserIds, UserNames }` (owner only; always 200,
+  never says whether a typed name exists); `DELETE /Raven/Threads/{id}/Share` `{ … }` or all.
+- `DELETE /Raven/Threads/{id}` (owner only).
+- `GET /Raven/Threads/{id}/Notes` already filters by reader: extend `ThreadBook.Find` and the
   note filter to "owner, or a current reader through `SharedWith`".
-- Feature flag `solothreads` in `/Nitrate/Companion`; without it the apps keep today's
+- Feature flag `solothreads` in `/Raven/Companion`; without it the apps keep today's
   behaviour (Individual: nothing is sent, as the player now says).
 
 ### Apps

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Packages the Raven Companion plugin and keeps its Jellyfin plugin-repository manifest.
 
-The plugin is a shell Jellyfin loads (Nitrate.Companion.dll) and logic the shell loads and swaps
-without a restart (Nitrate.Companion.Logic.dll and its libraries, as a logic package); see
+The plugin is a shell Jellyfin loads (Raven.Companion.dll) and logic the shell loads and swaps
+without a restart (Raven.Companion.Logic.dll and its libraries, as a logic package); see
 docs/features/companion-hotswap.md.
 
   companion-manifest.py logic <dll dir> <version> <out.zip>
@@ -10,7 +10,7 @@ docs/features/companion-hotswap.md.
       The contract is the shell's ShellContract.Version it was built against.
   companion-manifest.py package <dll dir> <version> <target abi> <out.zip> [<logic.zip>]
       Zips the shell with the meta.json Jellyfin reads from an installed plugin, and the logic
-      package it starts from (logic/nitrate-companion-logic.zip).
+      package it starts from (logic/raven-companion-logic.zip).
   companion-manifest.py add <manifest.json> <version> <target abi> <zip> <url> <source hash> <changelog>
       Lists a new version in the manifest (made if missing), newest first, unless the newest
       listed version was built from the same sources (source hash); prints "added" or "same".
@@ -37,7 +37,7 @@ NAME = "Raven Companion"
 # The name in every package's meta.json: the plugin's first one, for good. At a start Jellyfin 12.4
 # takes two copies for versions of one plugin (and deletes the older) only when these names are the
 # same, and servers updating from before December 2026 have this one. The plugin's own name takes its
-# place when it first loads (companion/Nitrate.Companion/OwnName.cs).
+# place when it first loads (companion/Raven.Companion/OwnName.cs).
 FIRST_NAME = "Nitrate Companion"
 DESCRIPTION = "Chat during watch-together and other server features for the Raven apps."
 OVERVIEW = "Server features for the Raven apps"
@@ -48,22 +48,22 @@ CATEGORY = "General"
 # and never shipped.
 # Loaded by Jellyfin in this order: the speech engine's libraries (Whisper.net, MIT, and the
 # Microsoft.Extensions.AI abstractions it builds on) before the shell that uses them.
-ASSEMBLIES = ["Microsoft.Extensions.AI.Abstractions.dll", "Whisper.net.dll", "Nitrate.Companion.dll"]
+ASSEMBLIES = ["Microsoft.Extensions.AI.Abstractions.dll", "Whisper.net.dll", "Raven.Companion.dll"]
 
 # Shipped beside them: the speech engine's native libraries per platform, found by Whisper.net next
 # to its own DLL (Hosting/Listening.cs).
 NATIVE = ["runtimes", "ggml-metal.metal"]
 
 # The logic and the libraries it ships (SharpCompress, MIT: CBR/CB7/CBT comics), loaded by the shell.
-LOGIC_ASSEMBLIES = ["Nitrate.Companion.Logic.dll", "SharpCompress.dll"]
+LOGIC_ASSEMBLIES = ["Raven.Companion.Logic.dll", "SharpCompress.dll"]
 
 # Where the shell finds its built-in logic package (LogicPackage.BuiltInFile).
-BUILT_IN_LOGIC = "logic/nitrate-companion-logic.zip"
+BUILT_IN_LOGIC = "logic/raven-companion-logic.zip"
 
 # Kept in the logic list (older ones drop off; a server that far behind takes the plugin update).
 LOGIC_KEPT = 20
 
-CONTRACT_SOURCE = os.path.join(os.path.dirname(__file__), "..", "companion", "Nitrate.Companion", "Hosting", "Contract.cs")
+CONTRACT_SOURCE = os.path.join(os.path.dirname(__file__), "..", "companion", "Raven.Companion", "Hosting", "Contract.cs")
 
 
 def now():

@@ -27,11 +27,11 @@ set(ffmpeg_location "${CMAKE_CURRENT_SOURCE_DIR}/ffmpeg")
 set(ffmpeg_binaries "${ffmpeg_location}/android-libs/${ANDROID_ABI}")
 
 # dav1d (AV1, BSD-2-Clause) when this FFmpeg was built with it (tools/build-ffmpeg.sh), linked after libavcodec.
-set(nitrate_dav1d "")
+set(raven_dav1d "")
 if(EXISTS "${ffmpeg_binaries}/libdav1d.a")
     add_library(dav1d STATIC IMPORTED)
     set_target_properties(dav1d PROPERTIES IMPORTED_LOCATION "${ffmpeg_binaries}/libdav1d.a")
-    set(nitrate_dav1d dav1d)
+    set(raven_dav1d dav1d)
 endif()
 
 foreach(ffmpeg_lib avutil swresample swscale avcodec)
@@ -53,9 +53,9 @@ find_library(android_log_lib log)
 add_library(ffmpegJNI
             SHARED
             ffmpeg_jni.cc
-            # Nitrate's software video decoder (not part of Media3's extension).
+            # Raven's software video decoder (not part of Media3's extension).
             ffmpeg_video_jni.cc
-            # Nitrate's Dolby Digital encoder, for processed sound sent on as Dolby Digital.
+            # Raven's Dolby Digital encoder, for processed sound sent on as Dolby Digital.
             ffmpeg_ac3_jni.cc)
 
 set_target_properties(ffmpegJNI PROPERTIES
@@ -67,7 +67,7 @@ target_link_libraries(ffmpegJNI
                       PRIVATE swresample
                       PRIVATE swscale
                       PRIVATE avcodec
-                      PRIVATE ${nitrate_dav1d}
+                      PRIVATE ${raven_dav1d}
                       PRIVATE avutil
                       PRIVATE ${android_log_lib})
 

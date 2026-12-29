@@ -258,9 +258,9 @@ AVCodecContext* createContext(JNIEnv* env, const AVCodec* codec,
     av_channel_layout_default(&context->ch_layout, rawChannelCount);
   }
   context->err_recognition = AV_EF_IGNORE_ERR;
-  // Nitrate: Dolby Digital and Dolby Digital Plus as mixed. FFmpeg applies the stream's full
+  // Raven: Dolby Digital and Dolby Digital Plus as mixed. FFmpeg applies the stream's full
   // dynamic-range compression by default (drc_scale 1), which flattens a film's loud and quiet
-  // parts; mpv, Kodi's default and Nitrate's Windows player leave it off. Night mode does its own.
+  // parts; mpv, Kodi's default and Raven's Windows player leave it off. Night mode does its own.
   AVDictionary* options = NULL;
   if (context->codec_id == AV_CODEC_ID_AC3 || context->codec_id == AV_CODEC_ID_EAC3) {
     av_dict_set(&options, "drc_scale", "0", 0);

@@ -1,5 +1,5 @@
 // The iPhone/iPad app's Kotlin side: Compose Multiplatform screens over :core, built into the
-// NitrateKit framework that the Xcode project in iosApp/ hosts. Linking needs macOS (Actions);
+// RavenKit framework that the Xcode project in iosApp/ hosts. Linking needs macOS (Actions);
 // on Linux the Kotlin compiles for iOS (compileKotlinIosArm64).
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -11,7 +11,7 @@ plugins {
 kotlin {
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
-            baseName = "NitrateKit"
+            baseName = "RavenKit"
             isStatic = true
         }
     }

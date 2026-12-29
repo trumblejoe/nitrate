@@ -22,7 +22,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Nitrate"
+rootProject.name = "Raven"
 
 // The build cache pays on GitHub, where setup-gradle carries it from run to run. In a working copy
 // Gradle's up-to-date checks already skip what didn't change, and the local cache only grows

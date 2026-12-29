@@ -95,7 +95,7 @@ index 0000000..5561422
 +/*
 + * NEON versions of the H.264 functions for 10-bit video, for 32-bit and
 + * 64-bit ARM: motion compensation, weighting, deblocking and transforms.
-+ * Written for Nitrate; results are identical to the C versions.
++ * Written for Raven; results are identical to the C versions.
 + *
 + * This file is part of FFmpeg.
 + *

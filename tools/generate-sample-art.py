@@ -13,7 +13,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "testing", "resources", "art
 
 # name: (base colour, accent)
 PALETTES = {
-    "m1": ((178, 74, 32), (255, 196, 92)),      # Nitrate: ember orange
+    "m1": ((178, 74, 32), (255, 196, 92)),      # Raven: ember orange
     "m2": ((40, 70, 140), (150, 200, 255)),     # Silver Screen: steel blue
     "m3": ((24, 110, 92), (180, 255, 210)),     # Gate Weave: teal
     "m4": ((120, 36, 110), (255, 140, 220)),    # Persistence: magenta

@@ -1,7 +1,7 @@
-// Nitrate's Dolby Digital (AC-3) encoder over FFmpeg's own (LGPL build, see tools/build-ffmpeg.sh):
-// sound Nitrate has processed (dialogue, night mode) encoded again, so a soundbar or receiver gets
+// Raven's Dolby Digital (AC-3) encoder over FFmpeg's own (LGPL build, see tools/build-ffmpeg.sh):
+// sound Raven has processed (dialogue, night mode) encoded again, so a soundbar or receiver gets
 // Dolby Digital rather than PCM and applies its own surround and sound modes. Interleaved float
-// PCM in, one AC-3 frame (1536 samples per channel) out per call. Nitrate's own code (not part of
+// PCM in, one AC-3 frame (1536 samples per channel) out per call. Raven's own code (not part of
 // Media3's extension).
 #include <android/log.h>
 #include <jni.h>
@@ -14,11 +14,11 @@ extern "C" {
 #include <libavutil/frame.h>
 }
 
-#define LOG_TAG "NitrateAc3Encoder"
+#define LOG_TAG "RavenAc3Encoder"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 #define ENC_FUNC(RETURN, NAME, ...) \
-    extern "C" JNIEXPORT RETURN JNICALL Java_dev_nitrate_ffmpeg_Ac3Encoder_##NAME(JNIEnv *env, jclass, ##__VA_ARGS__)
+    extern "C" JNIEXPORT RETURN JNICALL Java_dev_raven_ffmpeg_Ac3Encoder_##NAME(JNIEnv *env, jclass, ##__VA_ARGS__)
 
 namespace {
 

@@ -1,0 +1,483 @@
+package dev.raven.mobile.ui
+
+import dev.raven.android.words.said
+import dev.raven.core.words.code
+import dev.raven.android.words.text
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.text.style.TextOverflow
+import dev.raven.core.companion.ConversationLine
+import dev.raven.core.companion.TimelineNote
+import dev.raven.core.companion.Emojis
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.raven.core.companion.ChatKind
+import dev.raven.core.companion.Notes
+import dev.raven.core.companion.QuickPicks
+import dev.raven.core.companion.QuickReplies
+import dev.raven.core.companion.TimelineChat
+import dev.raven.core.model.MediaItem
+import dev.raven.core.model.formatClock
+import dev.raven.core.partners.WatchCompany
+import dev.raven.core.partners.WithChip
+import dev.raven.mobile.platform.timeZoneOffsetMsAt
+import kotlinx.coroutines.launch
+import dev.raven.mobile.ui.res.Res
+import dev.raven.mobile.ui.res.group_sheet_back
+import dev.raven.mobile.ui.res.group_sheet_chat_off
+import dev.raven.mobile.ui.res.group_sheet_close_emoji
+import dev.raven.mobile.ui.res.group_sheet_done
+import dev.raven.mobile.ui.res.group_sheet_emoji
+import dev.raven.mobile.ui.res.group_sheet_end_session
+import dev.raven.mobile.ui.res.group_sheet_here
+import dev.raven.mobile.ui.res.group_sheet_leave_session
+import dev.raven.mobile.ui.res.group_sheet_message
+import dev.raven.mobile.ui.res.group_sheet_no_messages
+import dev.raven.mobile.ui.res.group_sheet_nobody_here
+import dev.raven.mobile.ui.res.group_sheet_same_room
+import dev.raven.mobile.ui.res.group_sheet_send
+import dev.raven.mobile.ui.res.group_sheet_chat_options
+import dev.raven.mobile.ui.res.group_sheet_close_chat
+import dev.raven.mobile.ui.res.group_page_replying_to
+import dev.raven.mobile.ui.res.group_page_stop_replying
+import dev.raven.mobile.ui.res.group_sheet_send_failed
+import dev.raven.mobile.ui.res.group_sheet_show_missed
+import dev.raven.mobile.ui.res.group_sheet_start_session
+import dev.raven.mobile.ui.res.group_sheet_turn_off
+import dev.raven.mobile.ui.res.group_sheet_turn_on
+import dev.raven.mobile.ui.res.group_sheet_who_is_here
+import dev.raven.mobile.ui.res.group_sheet_with
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getString
+
+/** The group panel wired to the app (see [GroupSheet]). */
+@Composable
+fun PlayerGroupSheet(
+    actions: AppActions,
+    company: WatchCompany?,
+    chip: WithChip,
+    item: MediaItem?,
+    positionMs: () -> Long,
+    onDismiss: () -> Unit,
+) {
+    val container = actions.container
+    val scope = rememberCoroutineScope()
+    var problem by remember { mutableStateOf<String?>(null) }
+    GroupSheet(
+        chip = chip,
+        problem = problem,
+        // A Live Group Session of the group it counts for, from where this player is now.
+        onStartSession = if (container.sessionsAvailable() && chip.group != null) ({
+            scope.launch { problem = item?.let { container.startWatchingNow(it, chip.group, positionMs()) } }
+        }) else null,
+        onLeaveSession = { container.groupSessions.leave(); onDismiss() },
+        onEndSession = { container.groupSessions.end(); onDismiss() },
+        onSameRoom = { group, ids -> company?.sameRoom(group, ids) },
+        onDismiss = onDismiss,
+    )
+}
+
+private enum class GroupPage { MAIN, ROOM }
+
+/**
+ * The group panel as a sheet (the player's group button opens it): the top line says what this play
+ * is for ("Group · Tommy & Suzy", "Individual": chosen before playing, locked while it plays) or "In a
+ * Live Group Session with Tommy"; "Watching in the same room" (Group); then "Start a Live Group Session" (in one: leave
+ * it, or end it for everyone when the user started it). The chat is the Chat button's ([PlayerChatPane]).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GroupSheet(
+    chip: WithChip,
+    problem: String? = null,
+    /** Starts a Live Group Session (null: the server has none, or no group to start it for). */
+    onStartSession: (() -> Unit)? = {},
+    onLeaveSession: () -> Unit = {},
+    onEndSession: () -> Unit = {},
+    onSameRoom: (groupId: String, present: List<String>) -> Unit = { _, _ -> },
+    onDismiss: () -> Unit,
+    initialPage: String? = null,
+) {
+    var page by remember { mutableStateOf(initialPage?.let { GroupPage.valueOf(it) } ?: GroupPage.MAIN) }
+    val back = { page = GroupPage.MAIN }
+    RavenSheet(onDismissRequest = onDismiss) {
+        // A page's system Back goes back one step; on the first page it closes the sheet.
+        dev.raven.mobile.platform.PlatformBackHandler(enabled = page != GroupPage.MAIN) { back() }
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            when (page) {
+                GroupPage.MAIN -> GroupMain(chip, problem, onStartSession, onLeaveSession, onEndSession) { page = it }
+                GroupPage.ROOM -> chip.group?.let { g -> RoomPicker(chip, g, onDone = { ids -> onSameRoom(g.id, ids); page = GroupPage.MAIN }, onBack = back) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupMain(
+    chip: WithChip,
+    problem: String?,
+    onStartSession: (() -> Unit)?,
+    onLeaveSession: () -> Unit,
+    onEndSession: () -> Unit,
+    go: (GroupPage) -> Unit,
+) {
+    // What this play is for: chosen before it started (the page's pill, the card), so only said here.
+    Text(chip.label.text(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    // In a session the title already says who's in it ("In a Live Group Session with Will").
+    if (!chip.inSession || chip.session.isEmpty()) Text(chip.who.text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (chip.inSession) {
+        Action(stringResource(Res.string.group_sheet_leave_session), null, onClick = onLeaveSession)
+        if (chip.startedByMe) Action(stringResource(Res.string.group_sheet_end_session), null, onClick = onEndSession)
+    } else if (onStartSession != null && chip.group != null) {
+        Action(
+            stringResource(Res.string.group_sheet_start_session),
+            stringResource(Res.string.group_sheet_with, WithChip.nameOf(chip.group!!).text()),
+            onClick = onStartSession,
+        )
+    }
+    // Who's here with you (Group only): it counts in the group for them too.
+    if (!chip.inSession && chip.group != null) Action(
+        stringResource(Res.string.group_sheet_same_room),
+        if (chip.roomNames.isEmpty()) null else stringResource(Res.string.group_sheet_here, WithChip.and(chip.roomNames)),
+    ) { go(GroupPage.ROOM) }
+    problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+}
+
+/**
+ * The player's chat left open as it moved on to the next episode (Up Next, Still watching, the
+ * queue): the next player opens with it too, once, within a few minutes. In memory only.
+ */
+internal object ChatKeptOpen {
+    private var open = false
+    private var atMs = 0L
+
+    fun left(open: Boolean) {
+        this.open = open
+        atMs = dev.raven.android.nowMs()
+    }
+
+    fun take(): Boolean {
+        val kept = open && dev.raven.android.nowMs() - atMs < 5 * 60_000L
+        open = false
+        return kept
+    }
+}
+
+/** The title's quick replies (the usual ones until its own are worked out: an episode's show is asked for once). */
+@Composable
+private fun rememberPicks(actions: AppActions, item: MediaItem?): QuickPicks {
+    val container = actions.container
+    val picks by produceState(QuickReplies.forTitle(item), item?.id) {
+        if (item != null) value = container.quickPicks(item)
+    }
+    return picks
+}
+
+/**
+ * The player's chat beside the picture (held sideways) or under it (held upright), in the
+ * player's split ([PlayerLayout]): the Chat button opens it, and its close button (or Back)
+ * closes it. See [Conversation].
+ */
+@Composable
+fun PlayerChatPane(
+    actions: AppActions,
+    chip: WithChip?,
+    item: MediaItem?,
+    chat: TimelineChat,
+    chatTitle: String?,
+    positionMs: () -> Long,
+    onClose: () -> Unit,
+) {
+    val container = actions.container
+    ChatPane(
+        chat = chat,
+        who = WithChip.chatWho(chip, chatTitle).text(),
+        positionMs = positionMs,
+        picks = rememberPicks(actions, item),
+        onTurn = { on -> turnGroupChat(actions, chat, on, positionMs()) },
+        reactions = container.companionOffers("notereactions"),
+        replies = container.companionOffers("notereplies"),
+        onClose = onClose,
+    )
+}
+
+/** The chat as a pane (see [PlayerChatPane]). */
+@Composable
+fun ChatPane(
+    chat: TimelineChat,
+    who: String?,
+    positionMs: () -> Long = { 0L },
+    picks: QuickPicks = QuickPicks.PLAIN,
+    onTurn: (Boolean) -> Unit = {},
+    reactions: Boolean = false,
+    replies: Boolean = false,
+    onClose: () -> Unit,
+    /** Opens with the emoji list showing (screenshots). */
+    showEmojis: Boolean = false,
+    /** The device's offset from UTC (minutes) at a moment, for a replay's date. */
+    offsetAt: (Long) -> Int = { (timeZoneOffsetMsAt(it) / 60_000).toInt() },
+) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 14.dp).padding(top = 6.dp, bottom = 10.dp).imePadding(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Conversation(chat, who, positionMs, picks, offsetAt, onTurn, showEmojis, reactions, replies, onClose)
+    }
+}
+
+/**
+ * Which conversation (with the options, Turn off and Show what I missed, and in a pane its close
+ * button); what was said up to here as bubbles (a tap offers the quick reactions and Reply,
+ * [MessageChoices]; a reaction's chip leaves or takes back the user's own); "Replying to" while
+ * answering; quick lines and the message box.
+ */
+@Composable
+private fun ColumnScope.Conversation(
+    chat: TimelineChat,
+    who: String?,
+    positionMs: () -> Long,
+    picks: QuickPicks,
+    offsetAt: (Long) -> Int,
+    onTurn: (Boolean) -> Unit,
+    showEmojis: Boolean,
+    reactions: Boolean,
+    replies: Boolean,
+    onClose: () -> Unit,
+) {
+    val on by chat.on.collectAsState()
+    val unread by chat.unread.collectAsState()
+    val history by chat.history.collectAsState()
+    val missed by chat.missed.collectAsState()
+    val replaying by chat.replaying.collectAsState()
+    val threads by chat.threads.collectAsState()
+    val solo by chat.solo.collectAsState()
+    val scope = rememberCoroutineScope()
+    var draft by remember { mutableStateOf("") }
+    var sendProblem by remember { mutableStateOf<String?>(null) }
+    var picking by remember { mutableStateOf(showEmojis) }
+    var options by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf<ConversationLine.Message?>(null) }
+    var replying by remember { mutableStateOf<TimelineNote?>(null) }
+    val closeEmojiLabel = stringResource(Res.string.group_sheet_close_emoji)
+    val emojiLabel = stringResource(Res.string.group_sheet_emoji)
+    val answerable = chat.answerable
+    val canChoose = answerable && (reactions || replies)
+    val list = rememberLazyListState()
+    LaunchedEffect(Unit) { chat.opened() }
+    // Open: what pops up meanwhile is seen.
+    LaunchedEffect(unread) { if (unread > 0) chat.read() }
+    LaunchedEffect(history.size) { if (history.isNotEmpty()) list.animateScrollToItem(history.size - 1) }
+    fun send(text: String, kind: ChatKind) {
+        val answering = replying.takeIf { kind == ChatKind.TEXT }
+        scope.launch {
+            chat.send(text, kind, positionMs(), answering)
+                .onSuccess { if (kind == ChatKind.TEXT) { draft = ""; replying = null }; sendProblem = null }
+                .onFailure { sendProblem = it.said() ?: getString(Res.string.group_sheet_send_failed) }
+        }
+    }
+    fun react(note: TimelineNote, emoji: String, add: Boolean) {
+        scope.launch { chat.react(note, emoji, add).onFailure { sendProblem = it.said() ?: getString(Res.string.group_sheet_send_failed) } }
+    }
+    // Which conversation this is (chosen before playing), its options, and close.
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (on) dev.raven.core.companion.Threads.line(replaying, threads, who, solo, offsetAt).text() else stringResource(Res.string.group_sheet_chat_off),
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+        if (on) Box {
+            IconButton(onClick = { options = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.group_sheet_chat_options)) }
+            DropdownMenu(expanded = options, onDismissRequest = { options = false }) {
+                if (missed.isNotEmpty()) DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.group_sheet_show_missed, missed.size)) },
+                    onClick = { options = false; chat.showMissed() },
+                )
+                DropdownMenuItem(text = { Text(stringResource(Res.string.group_sheet_turn_off)) }, onClick = { options = false; onTurn(false) })
+            }
+        }
+        IconButton(onClick = onClose) { Icon(Icons.Default.Close, stringResource(Res.string.group_sheet_close_chat)) }
+    }
+    if (!on) {
+        androidx.compose.material3.Button(onClick = { onTurn(true) }) { Text(stringResource(Res.string.group_sheet_turn_on)) }
+        return
+    }
+    // The emoji list takes the messages' place.
+    if (picking) EmojiList(Emojis.groupsFor(picks), Modifier.weight(1f)) { emoji -> send(emoji, ChatKind.REACTION); picking = false }
+    else LazyColumn(
+        Modifier.weight(1f).fillMaxWidth(),
+        state = list, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
+    ) {
+        if (history.isEmpty()) item("empty") {
+            Text(stringResource(Res.string.group_sheet_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(history, key = { it.id }) { n ->
+            val line = chat.line(n)
+            MessageBubble(
+                line,
+                onChoose = if (canChoose) ({ choosing = line }) else null,
+                onReaction = if (reactions && answerable) ({ r -> react(n, r.emoji, !r.mine) }) else null,
+            )
+        }
+    }
+    replying?.let { note ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(Res.string.group_page_replying_to, note.userName), style = MaterialTheme.typography.labelMedium, color = accentColor())
+                Text(note.text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick = { replying = null }) { Icon(Icons.Default.Close, stringResource(Res.string.group_page_stop_replying)) }
+        }
+    }
+    // Its characters' names and short lines: one tap sends.
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(picks.lines) { words -> val line = words.text(); SuggestionChip(onClick = { send(line, ChatKind.TEXT) }, label = { Text(line) }) }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // One emoji button opens the whole list (the title's own and the usual ones first), as chat apps do.
+        IconButton(onClick = { picking = !picking }) { Text(if (picking) "⌨️" else "🙂", fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = if (picking) closeEmojiLabel else emojiLabel }) }
+        OutlinedTextField(
+            draft, { draft = it.take(500) },
+            placeholder = { Text(stringResource(Res.string.group_sheet_message)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { if (draft.isNotBlank()) send(draft, ChatKind.TEXT) }),
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = { send(draft, ChatKind.TEXT) }, enabled = draft.isNotBlank()) {
+            Icon(Icons.AutoMirrored.Filled.Send, stringResource(Res.string.group_sheet_send), tint = accentColor())
+        }
+    }
+    sendProblem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    choosing?.let { line ->
+        MessageChoices(
+            line, reactions = reactions, reply = replies,
+            onReact = { emoji -> choosing = null; react(line.note, emoji, line.reactions.none { it.emoji == emoji && it.mine }) },
+            onReply = { choosing = null; replying = line.note },
+            onDismiss = { choosing = null },
+        )
+    }
+}
+
+/** The full emoji list under the message box, by heading ("For this" first); a tap sends one. */
+@Composable
+internal fun EmojiList(groups: List<dev.raven.core.companion.EmojiGroup>, modifier: Modifier = Modifier.heightIn(max = 280.dp), onPick: (String) -> Unit) {
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+        androidx.compose.foundation.lazy.grid.GridCells.Adaptive(44.dp),
+        modifier.fillMaxWidth(),
+    ) {
+        groups.forEach { group ->
+            item(key = "h-${group.name.code()}", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                Text(group.name.text(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+            }
+            items(group.emojis.size, key = { "e-${group.emojis[it]}" }) { i ->
+                val emoji = group.emojis[i]
+                Box(
+                    Modifier.size(44.dp).clickable(role = Role.Button, onClickLabel = stringResource(Res.string.group_sheet_send)) { onPick(emoji) },
+                    contentAlignment = Alignment.Center,
+                ) { Text(emoji, fontSize = 24.sp) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoomPicker(chip: WithChip, group: dev.raven.core.partners.WatchGroup, onDone: (List<String>) -> Unit, onBack: () -> Unit) {
+    var here by remember { mutableStateOf(chip.room?.takeIf { it.groupId == group.id }?.present?.toSet() ?: group.others.map { it.id }.toSet()) }
+    Text(stringResource(Res.string.group_sheet_same_room), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    Text(stringResource(Res.string.group_sheet_who_is_here), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    group.others.forEach { p ->
+        Row(
+            Modifier.fillMaxWidth().toggleable(value = p.id in here, role = Role.Checkbox) { on -> here = if (on) here + p.id else here - p.id }.padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = p.id in here, onCheckedChange = null)
+            Text(p.name, Modifier.padding(start = 8.dp))
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = { onDone(group.others.map { it.id }.filter { it in here }) }) { Text(if (here.isEmpty()) stringResource(Res.string.group_sheet_nobody_here) else stringResource(Res.string.group_sheet_done)) }
+        TextButton(onClick = onBack) { Text(stringResource(Res.string.group_sheet_back)) }
+    }
+}
+
+@Composable
+private fun Heading(text: String) {
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
+}
+
+@Composable
+private fun Choice(text: String, selected: Boolean, detail: String? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().selectable(selected = selected, role = Role.RadioButton, onClick = onClick).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Column(Modifier.padding(start = 8.dp)) {
+            Text(text)
+            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
+private fun Action(title: String, detail: String?, bold: Boolean = false, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp)) {
+        Text(title, style = if (bold) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall, fontWeight = if (bold) FontWeight.Bold else null)
+        detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}

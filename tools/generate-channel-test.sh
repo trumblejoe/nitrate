@@ -65,7 +65,7 @@ cd "$OUT"
 "${FF[@]}" -i "$WORK/walk-stereo.wav" -c:a aac -b:a 128k stereo_aac.m4a
 # Tag as standard 5.1 so AAC uses channel configuration 6 rather than a custom channel map.
 "${FF[@]}" -i "$WORK/walk-5.1(side).wav" -af "channelmap=channel_layout=5.1" -c:a aac -b:a 256k 51_aac.m4a
-# Opus 5.1: Nitrate decodes it itself (MultichannelOpusRenderer), since some devices put the centre in the front left.
+# Opus 5.1: Raven decodes it itself (MultichannelOpusRenderer), since some devices put the centre in the front left.
 "${FF[@]}" -i "$WORK/walk-5.1(side).wav" -af "channelmap=channel_layout=5.1" -c:a libopus -b:a 256k 51_opus.mka
 "${FF[@]}" -i "$WORK/walk-5.1(side).wav" -c:a ac3 -b:a 384k 51_ac3.mka
 "${FF[@]}" -i "$WORK/walk-5.1(side).wav" -c:a eac3 -b:a 384k 51_eac3.mka

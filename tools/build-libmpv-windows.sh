@@ -19,7 +19,7 @@ MPV=0.40.0
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$ROOT/desktop/resources/windows-x64}"
-WORK="${NITRATE_MPV_WORK:-$ROOT/build/libmpv-windows}"
+WORK="${RAVEN_MPV_WORK:-$ROOT/build/libmpv-windows}"
 PREFIX="$WORK/prefix"
 
 [[ "${MSYSTEM:-}" == "UCRT64" ]] || { echo "Run this in an MSYS2 UCRT64 shell (MSYSTEM=UCRT64)."; exit 1; }
@@ -134,7 +134,7 @@ mkdir -p "$OUT/licenses/ffmpeg" "$OUT/licenses/mpv"
 cp "$WORK/src/ffmpeg/COPYING.LGPLv2.1" "$WORK/src/ffmpeg/LICENSE.md" "$OUT/licenses/ffmpeg/"
 cp "$WORK/src/mpv/LICENSE.LGPL" "$WORK/src/mpv/Copyright" "$OUT/licenses/mpv/"
 cat > "$OUT/licenses/SOURCES.txt" <<SOURCES
-Nitrate for Windows ships libmpv and the libraries listed in DLLs.txt as separate DLLs.
+Raven for Windows ships libmpv and the libraries listed in DLLs.txt as separate DLLs.
 They can be rebuilt and replaced: the build is tools/build-libmpv-windows.sh in
 https://github.com/trumblejoe/raven (the release's tag), from these sources:
   FFmpeg $FFMPEG (LGPL 2.1+, configured without GPL or non-free parts): https://ffmpeg.org/releases/ffmpeg-$FFMPEG.tar.xz

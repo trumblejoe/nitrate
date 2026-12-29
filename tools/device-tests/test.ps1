@@ -51,13 +51,13 @@ function Invoke-Adb([string]$Arguments, [int]$Limit = 60, [switch]$NoDevice) {
         'ro.serialno' { $script:tv.serial; break }
         'ro.product.model' { 'AFTKRT'; break }
         'dumpsys power' { "  mWakefulness=$($script:tv.wake)"; break }
-        'dumpsys package dev\.nitrate\.tv\.dev$' { if ($script:tv.dev) { "    lastUpdateTime=$($script:tv.dev)" }; break }
-        'dumpsys package dev\.nitrate\.tv$' { if ($script:tv.release) { "    lastUpdateTime=$($script:tv.release)" } else { 'Unable to find package' }; break }
+        'dumpsys package dev\.raven\.tv\.dev$' { if ($script:tv.dev) { "    lastUpdateTime=$($script:tv.dev)" }; break }
+        'dumpsys package dev\.raven\.tv$' { if ($script:tv.release) { "    lastUpdateTime=$($script:tv.release)" } else { 'Unable to find package' }; break }
         '^install' { $script:tv.install; if ($script:tv.install -ne 'Success') { $script:tv.install = 'Success' }; break }
         '^pull' {
             $to = [regex]::Match($Arguments, '"(.+)"').Groups[1].Value
             if ($script:tv.outcome) {
-                @{ finished = $script:tv.finished; about = @{ Nitrate = '0.1.7'; Device = 'Amazon AFTKRT' }; findings = @(@{ check = 'Opens'; outcome = 'PASSED'; detail = '' }, @{ check = $script:tv.check; outcome = $script:tv.outcome; detail = 'x' }) } |
+                @{ finished = $script:tv.finished; about = @{ Raven = '0.1.7'; Device = 'Amazon AFTKRT' }; findings = @(@{ check = 'Opens'; outcome = 'PASSED'; detail = '' }, @{ check = $script:tv.check; outcome = $script:tv.outcome; detail = 'x' }) } |
                     ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $to 'report.json') -Encoding UTF8
             }
             break
@@ -93,24 +93,24 @@ Reset-Tv; $script:tv.serial = 'OTHER'
 Assert-Throws { Start-Run } 'different device' 'another device at the address'
 Assert-Equal 0 (Said '^install') 'is never touched'
 Reset-Tv; $script:tv.dev = ''
-Assert-Throws { Start-Run } 'isn''t installed' 'a TV without Nitrate is said to be'
+Assert-Throws { Start-Run } 'isn''t installed' 'a TV without Raven is said to be'
 Reset-Tv; $script:tv.outcome = 'SKIPPED'; $script:tv.check = 'The run'; $script:tv.finished = $false; Start-Run
 Assert-Equal 0 (Said 'KEYCODE_SLEEP|KEYCODE_HOME|force-stop') 'someone who took over the TV keeps it as it is'
 
 Reset-Tv; Start-Run
 Assert-Equal 1 (Said '^install -r') 'the checks are installed'
-Assert-Equal 0 (Said 'install.*dev\.nitrate\.tv') 'and Nitrate itself is left alone'
-Assert-Equal 1 (Said 'am instrument .*-e app dev\.nitrate\.tv\.dev ') 'they run in the Nitrate on the TV'
-Assert-Equal 1 (Said '^shell run-as dev\.nitrate\.devicecheck tar ') 'the results are read as the checks'' own app'
-Assert-Equal 2 (Said '^shell rm -rf /data/local/tmp/nitrate-device-checks$') 'and no copy is left on the TV'
+Assert-Equal 0 (Said 'install.*dev\.raven\.tv') 'and Raven itself is left alone'
+Assert-Equal 1 (Said 'am instrument .*-e app dev\.raven\.tv\.dev ') 'they run in the Raven on the TV'
+Assert-Equal 1 (Said '^shell run-as dev\.raven\.devicecheck tar ') 'the results are read as the checks'' own app'
+Assert-Equal 2 (Said '^shell rm -rf /data/local/tmp/raven-device-checks$') 'and no copy is left on the TV'
 Assert-Equal 1 (Said 'KEYCODE_WAKEUP') 'a sleeping TV is woken'
 Assert-Equal 1 (Said 'KEYCODE_SLEEP') 'and put back to sleep'
 Assert-Equal $true (Test-Path (Join-Path $Folder 'Latest results.zip')) 'the results are zipped'
 
 Reset-Tv; $script:tv.wake = 'Awake'; $script:tv.release = '2026-12-21 09:00:00'; $script:tv.outcome = 'FAILED'; $script:tv.install = 'Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: x]'; Start-Run
-Assert-Equal 1 (Said '-e app dev\.nitrate\.tv ') 'with both kinds of Nitrate there, the newer is checked'
+Assert-Equal 1 (Said '-e app dev\.raven\.tv ') 'with both kinds of Raven there, the newer is checked'
 Assert-Equal 1 (Said '^uninstall') 'checks that can''t be updated are replaced'
-Assert-Equal 1 (Said '^uninstall dev\.nitrate\.devicecheck$') 'and nothing else is'
+Assert-Equal 1 (Said '^uninstall dev\.raven\.devicecheck$') 'and nothing else is'
 Assert-Equal 1 (Said 'KEYCODE_HOME') 'a TV that was on goes to its home screen'
 Assert-Equal 'Film page' (Read-Json 'state.json').failed 'what failed is remembered'
 Assert-Equal $true ((Get-Content -Raw (Join-Path $Folder 'log.txt')) -match '1 failed \(new: Film page\)') 'and said to be new'

@@ -10,7 +10,7 @@ plugins {
 val libdoviBuilt = file("src/main/jni/libdovi/android-libs").exists()
 
 android {
-    namespace = "dev.nitrate.dovi"
+    namespace = "dev.raven.dovi"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }

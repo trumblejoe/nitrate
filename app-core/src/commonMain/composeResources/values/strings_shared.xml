@@ -60,7 +60,7 @@
     <string name="partners_invite_terms_together_ask">Keep pace is on: spoilers are hidden by the group's progress, and playing something the group has not watched yet asks first.</string>
     <string name="partners_schedule_note_open">Anything someone in the group has watched with it stays open, so whoever is behind can catch up.</string>
     <string name="partners_schedule_note_locked">Playing ahead is not allowed.</string>
-    <string name="partners_schedule_note_nitrate_only">Only Raven keeps to it: Jellyfin's own apps do not know about it.</string>
+    <string name="partners_schedule_note_raven_only">Only Raven keeps to it: Jellyfin's own apps do not know about it.</string>
     <string name="partners_cadence_binge">Binge</string>
     <string name="partners_cadence_daily">Daily</string>
     <string name="partners_cadence_every_few_days">Every few days</string>
@@ -654,7 +654,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- Playback fixer: sound and picture out of step (core-android PlaybackSession) -->
     <!-- Playback trail: each step from the file to the screen (core playback/PlaybackTrail) -->
     <string name="trail_file">The file</string>
-    <string name="trail_nitrate">Raven</string>
+    <string name="trail_raven">Raven</string>
     <string name="trail_jellyfin_server">Jellyfin server</string>
     <string name="trail_measured_here">Measured here</string>
     <string name="trail_device">This device</string>
@@ -701,7 +701,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="trail_not_yet">Not yet</string>
     <string name="trail_file_hdr_but_sdr">the file is HDR but SDR arrived</string>
     <string name="trail_decoded">Decoded by</string>
-    <string name="trail_nitrate_s_processing">Raven's processing</string>
+    <string name="trail_raven_s_processing">Raven's processing</string>
     <string name="trail_none_picture_goes_decoded">None: the picture goes on as decoded</string>
     <string name="trail_went_out">Went out</string>
     <string name="trail_not_known">Not known</string>
@@ -860,7 +860,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="tvcheck_receiver_did_not_show_2">The receiver did not show %1$s in the check</string>
     <string name="tvcheck_not_sure_what_receiver">%1$s: not sure what the receiver showed</string>
     <!-- TV check: whole sentences (core playback/TvCheck) -->
-    <string name="tvcheck_kind_nitrate">Raven's decoder</string>
+    <string name="tvcheck_kind_raven">Raven's decoder</string>
     <string name="tvcheck_kind_software">software decoder</string>
     <string name="tvcheck_kind_hardware">hardware decoder</string>
     <string name="tvcheck_no_hdr_at_all">The TV showed no HDR at all. Check the receiver's 4K signal setting (Enhanced on Denon), the TV's enhanced/deep-colour mode for that input, an 18 Gbps cable, and the device's display settings (Dynamic range: Adaptive).</string>
@@ -888,9 +888,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="stutter_always_convert">Always convert %1$s</string>
     <string name="stutter_always_convert_ten_bit">Always convert 10-bit %1$s</string>
     <string name="stutter_always_convert_above">Always convert %1$s above %2$dp</string>
-    <string name="stutter_always_nitrate">Always use Raven's decoder for %1$s</string>
+    <string name="stutter_always_raven">Always use Raven's decoder for %1$s</string>
     <string name="stutter_saved">Saved for this device. Change it in Picture &amp; Sound → Advanced → Formats.</string>
-    <string name="trouble_picture_nitrate">%1$s · Raven's decoder</string>
+    <string name="trouble_picture_raven">%1$s · Raven's decoder</string>
     <string name="trouble_picture_software">%1$s · Android's software decoder</string>
     <string name="trouble_picture_way">Picture · %1$s</string>
     <string name="trouble_server_converts">Server converts</string>
@@ -996,7 +996,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="overview_audio_converted">Audio converted</string>
     <string name="overview_picture_converted">Picture converted</string>
     <string name="overview_android_s_software_decoder">Android's software decoder</string>
-    <string name="overview_nitrate_s_decoder">Raven's decoder</string>
+    <string name="overview_raven_s_decoder">Raven's decoder</string>
     <string name="overview_surround_decoded_here">Surround decoded here</string>
     <!-- How it plays: the prediction for a title (core playback/PlaybackPrediction) -->
     <string name="predict_plays">Plays as it is</string>
@@ -1006,8 +1006,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="predict_hardware_decoder">Hardware decoder</string>
     <string name="predict_device_s_hardware">This device's hardware</string>
     <string name="predict_android_s_software_decoder">Android's software decoder</string>
-    <string name="predict_nitrate_s_software_decoder">Raven's software decoder (FFmpeg)</string>
-    <string name="predict_nitrate_s_ffmpeg">Raven's decoder</string>
+    <string name="predict_raven_s_software_decoder">Raven's software decoder (FFmpeg)</string>
+    <string name="predict_raven_s_ffmpeg">Raven's decoder</string>
     <string name="predict_no_picture">No picture</string>
     <string name="predict_nothing">Nothing</string>
     <string name="predict_sent_untouched_tv_receiver">Sent untouched for the TV or receiver to decode</string>
@@ -1087,7 +1087,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- Decoders (playback/Decoders) -->
     <string name="decoders_device_has_no_hardware">This device has no hardware decoder for %1$s; Android's own software decoder takes it</string>
     <string name="decoders_device_s_decoder_failed">This device's decoder failed on it; Raven's decoder takes it this play, before anything is converted</string>
-    <string name="decoders_set_nitrate_s_decoder">%1$s is set to Raven's decoder (Formats)</string>
+    <string name="decoders_set_raven_s_decoder">%1$s is set to Raven's decoder (Formats)</string>
     <string name="decoders_device_has_no_decoder">This device has no decoder for %1$s</string>
     <string name="decoders_hardware_decodes_bit_only">The hardware decodes %1$s in 8-bit only; 10-bit goes to Raven's decoder (to 1080p)</string>
     <string name="decoders_hardware_does_not_support">The hardware does not support %1$s's %2$s profile</string>
@@ -1116,7 +1116,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="audiopath_audio_file">Audio in file</string>
     <string name="audiopath_sent_untouched_tv_receiver">Sent untouched for the TV or receiver to decode</string>
     <string name="audiopath_decoded_device">Decoded on this device</string>
-    <string name="audiopath_nitrate_decoder_device_folded">Decoded by Raven's decoder, as this device's own gave only %1$s of the %2$s</string>
+    <string name="audiopath_raven_decoder_device_folded">Decoded by Raven's decoder, as this device's own gave only %1$s of the %2$s</string>
     <string name="audiopath_decoded_device_folded">Decoded on this device, which gave only %1$s of the %2$s</string>
     <string name="audiopath_audio_out">Audio out</string>
     <string name="audiopath_why_decoded">Why decoded</string>
@@ -1171,7 +1171,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="videopath_base">%1$s (its base layer)</string>
     <string name="videopath_base_kind">%1$s (%2$s, its base layer)</string>
     <string name="videopath_named">%1$s (%2$s)</string>
-    <string name="videopath_nitrate_sdr">shown as SDR without tone mapping: Raven's decoder does not output HDR, so colours may look washed out</string>
+    <string name="videopath_raven_sdr">shown as SDR without tone mapping: Raven's decoder does not output HDR, so colours may look washed out</string>
     <string name="videopath_tone_mapped_here">tone-mapped to SDR here</string>
     <string name="videopath_sent_hdr_no_tonemap">sent as HDR (this device's decoder does not tone-map; Server converts in Formats has the server do it)</string>
     <string name="videopath_sent_hdr_because">sent as HDR (%1$s)</string>
@@ -1345,8 +1345,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ptest_have_server_convert_server">Have the server convert %1$s: %2$s %3$s; the server will tone-map</string>
     <string name="ptest_have_server_convert">Have the server convert %1$s: in %2$s, %3$s</string>
     <string name="ptest_have_server_convert_tv">Have the server convert %1$s: the TV reports it but it fails</string>
-    <string name="ptest_nitrate_decoder_all_channels">Use Raven's decoder for %1$s: decoded here (as Clearer dialogue, Fuller dialogue and Night need), this device's own decoder gave only %2$s of the 5.1 channels</string>
-    <string name="ptest_nitrate_decoder_misplaced">Use Raven's decoder for %1$s: decoded here (as Clearer dialogue, Fuller dialogue and Night need), this device's own decoder left %2$s</string>
+    <string name="ptest_raven_decoder_all_channels">Use Raven's decoder for %1$s: decoded here (as Clearer dialogue, Fuller dialogue and Night need), this device's own decoder gave only %2$s of the 5.1 channels</string>
+    <string name="ptest_raven_decoder_misplaced">Use Raven's decoder for %1$s: decoded here (as Clearer dialogue, Fuller dialogue and Night need), this device's own decoder left %2$s</string>
     <string name="ptest_clip_decoded_here">%1$s decoded here</string>
     <string name="ptest_clip_decoded_here_lower">%1$s decoded on this device</string>
     <string name="devplays_decoded_here_name">%1$s decoded here</string>
@@ -1656,11 +1656,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="sheet_delay_audio">audio %1$s ms</string>
     <string name="sheet_hdmi_report">HDMI report</string>
     <string name="sheet_hdmi_unreadable">This box does not let apps read it: Android's view only</string>
-    <!-- Nitrate decoder choice -->
+    <!-- Raven decoder choice -->
     <string name="ndec_label">Raven's decoder</string>
     <string name="ndec_automatic">Automatic</string>
     <string name="fchoice_pcm">Decoded to PCM</string>
-    <string name="fchoice_pcm_nitrate">Decoded to PCM by Raven's decoder</string>
+    <string name="fchoice_pcm_raven">Decoded to PCM by Raven's decoder</string>
     <string name="fchoice_set_earlier">Set before choices were recorded</string>
     <string name="fchoice_set_by_you">Set by you, %1$s</string>
     <string name="fchoice_set_by_playback_test">Set by the playback test, %1$s</string>
@@ -1669,7 +1669,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="fchoice_set_by_fixer">Set by the playback fixer, %1$s</string>
     <string name="fchoice_set_by_your_setup">Set by Your setup, %1$s</string>
     <string name="fchoice_set_by_overview">Set by the library playback overview, %1$s</string>
-    <string name="fchoice_by_nitrate">decoded by Raven's decoder</string>
+    <string name="fchoice_by_raven">decoded by Raven's decoder</string>
     <string name="fchoice_by_device">decoded by this device's decoder</string>
     <string name="fchoice_by_device_folds">decoded by this device's decoder, which gives only %1$s channels</string>
     <string name="fchoice_untouched">sent untouched to the TV or receiver</string>
@@ -2035,11 +2035,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="notice_subtitle_missing">The subtitle file for this track is missing on the server, so this plays without subtitles. Scanning the library in Jellyfin brings the list of subtitles up to date.</string>
     <string name="notice_subtitles_on_their_way">The server is preparing the subtitles for this file. They will appear as soon as they are ready.</string>
     <string name="notice_subtitles_did_not_come">The server could not provide these subtitles. To try again, turn them off and on.</string>
-    <string name="notice_nitrate_decodes_picture">%1$s could not decode this picture (%2$s, %3$s). Raven's decoder takes it this time; nothing is converted.</string>
-    <string name="notice_nitrate_decodes_audio">%1$s could not decode this audio (%2$s, %3$s). Raven's decoder takes it this time; nothing is converted.</string>
+    <string name="notice_raven_decodes_picture">%1$s could not decode this picture (%2$s, %3$s). Raven's decoder takes it this time; nothing is converted.</string>
+    <string name="notice_raven_decodes_audio">%1$s could not decode this audio (%2$s, %3$s). Raven's decoder takes it this time; nothing is converted.</string>
     <string name="notice_server_converts_audio">%1$s could not decode this audio (%2$s, %3$s). The server converts just the audio this time; the picture still plays as it is. To always convert %2$s here: Why converting? in the player, or Settings → Picture &amp; Sound → Advanced → Formats.</string>
     <string name="notice_server_converts_picture">%1$s could not decode this picture (%2$s, %3$s). The server converts just the picture this time; the audio still plays as it is. To always convert %2$s here: Why converting? in the player, or Settings → Picture &amp; Sound → Advanced → Formats.</string>
-    <string name="notice_nitrate_decodes_conversion">%1$s could not decode the server's conversion (%2$s, %3$s). Raven's decoder takes it this time.</string>
+    <string name="notice_raven_decodes_conversion">%1$s could not decode the server's conversion (%2$s, %3$s). Raven's decoder takes it this time.</string>
     <string name="notice_simpler_conversion">%1$s could not decode the server's conversion (%2$s). The server converts it again as 8-bit H.264 this time.</string>
     <string name="notice_server_converts_file">%1$s could not play this file as it is (%2$s). The server converts it this time; other files still play as they are.</string>
     <string name="notice_second_subtitle_failed">Could not load the second subtitle: %1$s</string>
@@ -2996,7 +2996,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="sv_nothing_close">Nothing the server thinks is close.</string>
     <!-- Playback guide -->
     <string name="guide_which_tool_use">Which tool to use</string>
-    <string name="guide_nitrate_plays_files_they">Raven plays files as they are whenever it can, and only lets your server convert what this device cannot play. These tools show you what happens, why, and how to fix it.</string>
+    <string name="guide_raven_plays_files_they">Raven plays files as they are whenever it can, and only lets your server convert what this device cannot play. These tools show you what happens, why, and how to fix it.</string>
     <string name="guide_something_looks_sounds_wrong">Something looks or sounds wrong right now: open the player's Info. Its Path shows every step from the file to the screen.</string>
     <string name="guide_checking_one_title_before">Checking one title before you play it: open it and choose How it plays.</string>
     <string name="guide_checking_whole_library_settings">Checking the whole library: Settings → Tools → Checkup → Library playback overview.</string>
@@ -3037,7 +3037,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="guide_dolby_vision_clip_shows">The Dolby Vision 5 clip shows green or purple colours when Dolby Vision is not being processed: that is the clip working, not a fault in the clip.</string>
     <string name="guide_audio_sync_check_your">Audio sync check with your phone</string>
     <string name="guide_phone_android_iphone_settings">On a phone (Android or iPhone), Settings → Tools → Checkup → Check with your phone times your TV's sound against its picture. Raven on the TV plays short clips of white flashes and beeps: in each way its sound can go out (decoded in stereo, 5.1 and 7.1, and each surround format sent untouched), at 60 and 50 Hz as well as a film's 24, and in HDR10, HLG, HDR10+, Dolby Vision and dual-layer Dolby Vision (profile 7, played as this TV plays it). The phone's camera sees the flashes and its microphone hears the beeps, and the gap between them is your TV's and receiver's own delay.</string>
-    <string name="guide_open_nitrate_tv_sit">Open Raven on the TV, sit where you watch, and point the phone's camera at the screen.</string>
+    <string name="guide_open_raven_tv_sit">Open Raven on the TV, sit where you watch, and point the phone's camera at the screen.</string>
     <string name="guide_choose_start_each_format">Choose Start. Each format plays for about half a minute, and the first is timed again at the end: Save is offered only when the two agree.</string>
     <string name="guide_also_listens_each_speaker">It also listens: each speaker in turn, and a few seconds of a film you have watched for the formats no clip can test. A format that played nothing gets a button to decode it on the TV instead.</string>
     <string name="guide_choose_save_your_tv">Choose Save on your TV. The TV adds each correction whenever its sound goes out that way; Picture &amp; Sound → Your equipment there shows them, with Clear.</string>
@@ -4525,7 +4525,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="verdict_hdr_unreported">the display does not report %1$s (Android says it shows %2$s)</string>
     <string name="verdict_no_hdr">no HDR</string>
     <string name="verdict_tone_mapped_plain">%1$s is not shown as it is here, so the server tone-maps it to SDR</string>
-    <string name="verdict_tone_mapped_nitrate">%1$s is tone-mapped to SDR by the server: only Raven's decoder takes this file here, and it does not output HDR</string>
+    <string name="verdict_tone_mapped_raven">%1$s is tone-mapped to SDR by the server: only Raven's decoder takes this file here, and it does not output HDR</string>
     <string name="verdict_tone_mapped">%1$s is tone-mapped to SDR by the server: %2$s</string>
     <!-- Dolby Vision profile 7 after the playback test -->
     <string name="p7_because">the playback test found %1$s showed no picture %2$s here, and %3$s</string>
@@ -4802,7 +4802,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="party_needs_newer_companion">Live Group Sessions require a newer Raven Companion on the server.</string>
     <string name="party_pick_group">Pick a watch group to watch with.</string>
     <string name="party_other_title_running">Your group already has a Live Group Session in progress for another title. Join it from the group's card, or end it first.</string>
-    <string name="trackfix_not_made_by_nitrate">This is not a track Raven made.</string>
+    <string name="trackfix_not_made_by_raven">This is not a track Raven made.</string>
     <string name="not_signed_in">You are not signed in.</string>
     <string name="stiming_no_file">there was no file to play</string>
     <string name="stiming_not_started">it did not start</string>
@@ -5211,7 +5211,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_trackfix_title_no_such_subtitle_track">The title has no such subtitle track.</string>
     <string name="srv_trackfix_title_no_such_text_subtitle">The title has no such text subtitle track.</string>
     <string name="srv_trackfix_titles_file_could_not_found">The title's file could not be found on the server.</string>
-    <string name="srv_trackfix_track_made_by_nitrate_make">This track was made by Raven. Make tracks from the title's own full subtitle track.</string>
+    <string name="srv_trackfix_track_made_by_raven_make">This track was made by Raven. Make tracks from the title's own full subtitle track.</string>
     <string name="srv_trackfix_track_made_earlier_already_beside">A track made earlier is already beside this video. Undo it first to make it again.</string>
     <string name="srv_trackfix_track_marks_none_subtitles_as">This track marks none of its subtitles as forced.</string>
     <string name="srv_trackfix_tracks_already_being_made_other">Tracks are already being made for other titles. Wait for those to finish first.</string>

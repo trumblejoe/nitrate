@@ -1,0 +1,201 @@
+package dev.raven.ffmpeg;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.SystemClock;
+import android.view.Surface;
+import androidx.annotation.Nullable;
+import androidx.media3.common.C;
+import androidx.media3.common.Format;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.decoder.CryptoConfig;
+import androidx.media3.decoder.DecoderException;
+import androidx.media3.decoder.VideoDecoderOutputBuffer;
+import androidx.media3.exoplayer.DecoderReuseEvaluation;
+import androidx.media3.exoplayer.ExoPlaybackException;
+import androidx.media3.exoplayer.RendererCapabilities;
+import androidx.media3.exoplayer.video.DecoderVideoRenderer;
+import androidx.media3.exoplayer.video.VideoRendererEventListener;
+import java.util.Objects;
+
+/**
+ * Plays video Raven decodes in software ({@link FfmpegVideoDecoder}). Added after the device's
+ * own (MediaCodec) renderer, so it's only used when the device can't decode the video itself.
+ * Software decoding keeps to 1080p; larger pictures are reported as beyond its means.
+ */
+@UnstableApi
+public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
+  private static final int MAX_WIDTH = 1920;
+  private static final int MAX_HEIGHT = 1088;
+
+  private final PictureCounts counts;
+  private final ScreenHold<Surface> screen = ScreenHold.ofSurface();
+  private final ScreenRate rate;
+  private final ScreenWatch watch;
+  @Nullable private FfmpegVideoDecoder decoder;
+  /** When this look began, and the moment of the picture in turn by the sound's clock (System.nanoTime), 0 when it has none. */
+  private long lookedAtUs;
+  private long dueNs;
+
+  public FfmpegVideoRenderer(Context context, long allowedJoiningTimeMs, @Nullable Handler eventHandler,
+      @Nullable VideoRendererEventListener eventListener, int maxDroppedFramesToNotify, PictureCounts counts) {
+    super(allowedJoiningTimeMs, eventHandler, eventListener, maxDroppedFramesToNotify);
+    this.counts = counts;
+    rate = new ScreenRate(context);
+    watch = new ScreenWatch(counts);
+  }
+
+  @Override
+  public String getName() {
+    return "RavenFfmpegVideoRenderer";
+  }
+
+  @Override
+  public @RendererCapabilities.Capabilities int supportsFormat(Format format) {
+    if (!FfmpegVideoDecoder.supports(format.sampleMimeType)) {
+      return RendererCapabilities.create(FfmpegVideoDecoder.codecName(format.sampleMimeType) == null
+          ? C.FORMAT_UNSUPPORTED_TYPE : C.FORMAT_UNSUPPORTED_SUBTYPE);
+    }
+    if (format.cryptoType != C.CRYPTO_TYPE_NONE) return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_DRM);
+    boolean fits = (format.width == Format.NO_VALUE || format.width <= MAX_WIDTH)
+        && (format.height == Format.NO_VALUE || format.height <= MAX_HEIGHT);
+    return RendererCapabilities.create(
+        fits ? C.FORMAT_HANDLED : C.FORMAT_EXCEEDS_CAPABILITIES,
+        ADAPTIVE_SEAMLESS,
+        TUNNELING_NOT_SUPPORTED);
+  }
+
+  @Override
+  protected FfmpegVideoDecoder createDecoder(Format format, @Nullable CryptoConfig cryptoConfig)
+      throws FfmpegVideoDecoder.Error {
+    FfmpegVideoDecoder created = new FfmpegVideoDecoder(format, threads(), counts);
+    decoder = created;
+    return created;
+  }
+
+  /**
+   * Decoding threads: one per core, up to 8. Android counts only the cores awake at that moment
+   * (a box at rest parks some), so the cores the chip has are read too, and the larger used: the
+   * decoder's threads start as the film does, when every core is wanted.
+   */
+  static int threads() {
+    int online = Runtime.getRuntime().availableProcessors();
+    return Math.max(1, Math.min(Math.max(online, possibleCores()), 8));
+  }
+
+  /** The cores the chip has ("0-7" in /sys/devices/system/cpu/possible → 8), or 0 when it can't be read. */
+  static int possibleCores() {
+    try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader("/sys/devices/system/cpu/possible"))) {
+      return countCores(r.readLine());
+    } catch (Exception e) {
+      return 0;
+    }
+  }
+
+  /** Counts a kernel CPU list: "0-3,6" → 5. */
+  static int countCores(@Nullable String list) {
+    if (list == null) return 0;
+    int count = 0;
+    for (String part : list.trim().split(",")) {
+      if (part.isEmpty()) continue;
+      int dash = part.indexOf('-');
+      try {
+        count += dash < 0 ? 1 : Integer.parseInt(part.substring(dash + 1).trim()) - Integer.parseInt(part.substring(0, dash).trim()) + 1;
+      } catch (NumberFormatException e) {
+        return 0;
+      }
+    }
+    return count;
+  }
+
+  @Override
+  protected void onStopped() {
+    watch.moved();
+    super.onStopped();
+  }
+
+  @Override
+  protected void onPositionReset(long positionUs, boolean joining, boolean sampleStreamIsResetToKeyFrame) throws ExoPlaybackException {
+    super.onPositionReset(positionUs, joining, sampleStreamIsResetToKeyFrame);
+    watch.moved();
+    dueNs = 0;
+  }
+
+  @Override
+  public void render(long positionUs, long elapsedRealtimeUs) throws ExoPlaybackException {
+    lookedAtUs = elapsedRealtimeUs;
+    super.render(positionUs, elapsedRealtimeUs);
+  }
+
+  /**
+   * Media3's own rule for showing a late picture so that the screen isn't still for long, which is
+   * counted, as Media3 says nothing of it. When a picture is handed over is left to Media3, and the
+   * screen shows them in turn: giving each its moment on the screen was tried, and looked no better.
+   */
+  @Override
+  protected boolean shouldForceRenderOutputBuffer(long earlyUs, long elapsedSinceLastRenderUs) {
+    boolean force = super.shouldForceRenderOutputBuffer(earlyUs, elapsedSinceLastRenderUs);
+    if (force) {
+      counts.late.incrementAndGet();
+      counts.behind(-earlyUs);
+    }
+    // A late picture's moment has passed: it isn't measured against it.
+    dueNs = force ? 0 : System.nanoTime() + (earlyUs - (SystemClock.elapsedRealtime() * 1000 - lookedAtUs)) * 1000;
+    return force;
+  }
+
+  @Override
+  protected boolean shouldDropOutputBuffer(long earlyUs, long elapsedRealtimeUs) {
+    boolean drop = super.shouldDropOutputBuffer(earlyUs, elapsedRealtimeUs);
+    if (drop) counts.behind(-earlyUs);
+    return drop;
+  }
+
+  @Override
+  protected void renderOutputBufferToSurface(VideoDecoderOutputBuffer outputBuffer, Surface surface)
+      throws FfmpegVideoDecoder.Error {
+    long start = System.nanoTime();
+    try {
+      Surface to = screen.on(surface);
+      long frame = FfmpegVideoDecoder.renderToSurface(outputBuffer, to);
+      counts.drawn(System.nanoTime() - start);
+      // Only pictures with a moment of their own are measured against it.
+      if (dueNs == 0) watch.moved();
+      else watch.handed(frame, dueNs, rate.refreshNs(), f -> FfmpegVideoDecoder.shownAt(to, f));
+      dueNs = 0;
+    } finally {
+      outputBuffer.release();
+    }
+  }
+
+  /** The player gave another screen, or took this one away: someone else may want it. */
+  @Override
+  public void handleMessage(int messageType, @Nullable Object message) throws ExoPlaybackException {
+    if (messageType == MSG_SET_VIDEO_OUTPUT) {
+      screen.letGo();
+      watch.moved();
+    }
+    super.handleMessage(messageType, message);
+  }
+
+  /** Done with, whether for good or for another format: the device's own decoder may be next. */
+  @Override
+  protected void releaseDecoder() {
+    super.releaseDecoder();
+    screen.letGo();
+  }
+
+  @Override
+  protected void setDecoderOutputMode(@C.VideoOutputMode int outputMode) {
+    if (decoder != null) decoder.setOutputMode(outputMode);
+  }
+
+  @Override
+  protected DecoderReuseEvaluation canReuseDecoder(String decoderName, Format oldFormat, Format newFormat) {
+    boolean same = Objects.equals(oldFormat.sampleMimeType, newFormat.sampleMimeType)
+        && oldFormat.initializationDataEquals(newFormat);
+    return new DecoderReuseEvaluation(decoderName, oldFormat, newFormat,
+        same ? DecoderReuseEvaluation.REUSE_RESULT_YES_WITHOUT_RECONFIGURATION : DecoderReuseEvaluation.REUSE_RESULT_NO,
+        same ? 0 : DecoderReuseEvaluation.DISCARD_REASON_INITIALIZATION_DATA_CHANGED);
+  }
+}

@@ -11,7 +11,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "dev.nitrate.mobile.ui"
+        namespace = "dev.raven.mobile.ui"
         compileSdk { version = release(37) { minorApiLevel = 2 } }
         minSdk = 24
         compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
@@ -84,9 +84,9 @@ kotlin {
     }
 }
 
-// The screens' text: Res.string.* in dev.nitrate.mobile.ui.res, generated from composeResources/values/strings.xml.
+// The screens' text: Res.string.* in dev.raven.mobile.ui.res, generated from composeResources/values/strings.xml.
 compose.resources {
-    packageOfResClass = "dev.nitrate.mobile.ui.res"
+    packageOfResClass = "dev.raven.mobile.ui.res"
     publicResClass = false
     generateResClass = always
 }

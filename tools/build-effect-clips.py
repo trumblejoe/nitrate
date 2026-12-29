@@ -27,7 +27,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "tv/src/main/assets/fx")
 CACHE = os.path.join(ROOT, "build/effect-clips")
-UA = {"User-Agent": "nitrate-effect-clips/1.0 (open-source media client; one-off build script)"}
+UA = {"User-Agent": "raven-effect-clips/1.0 (open-source media client; one-off build script)"}
 ALLOWED = ("Public domain", "CC0", "CC BY ", "CC BY-SA ")
 
 # name: (Commons file, start s, length s, band (share of height, from the bottom), crop centre y (0..1 of the source))
@@ -81,7 +81,7 @@ def fetch(name: str, title: str) -> tuple[str, dict]:
     md = vi.get("extmetadata", {})
     lic = md.get("LicenseShortName", {}).get("value", "")
     if not (lic.startswith(ALLOWED) or lic in ("Public domain", "CC0")):
-        raise SystemExit(f"{title}: licence {lic!r} isn't one Nitrate ships")
+        raise SystemExit(f"{title}: licence {lic!r} isn't one Raven ships")
     src = next((d["src"] for want in ("720p.vp9.webm", "720p.webm", "1080p.vp9.webm") for d in vi.get("derivatives", []) if d["src"].endswith(want)), vi["url"])
     time.sleep(5)
     data = get(src, 900)  # fetched before the file is opened, so a refusal leaves nothing half-written

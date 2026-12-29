@@ -1,7 +1,7 @@
-// Nitrate's software video decoder over FFmpeg (LGPL build, see tools/build-ffmpeg.sh): H.264
+// Raven's software video decoder over FFmpeg (LGPL build, see tools/build-ffmpeg.sh): H.264
 // (including 10-bit "Hi10P"), MPEG-2, MPEG-4 Part 2, VC-1, VP9 and AV1 (dav1d), for devices with no decoder of
 // their own. Packets in, frames out as 8-bit 4:2:0 planes into the output buffer, then copied
-// into the Surface as YV12. Nitrate's own code (not part of Media3's extension).
+// into the Surface as YV12. Raven's own code (not part of Media3's extension).
 #include <android/log.h>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
@@ -23,11 +23,11 @@ extern "C" {
 #include "picture_convert.h"
 #include "screen_times.h"
 
-#define LOG_TAG "NitrateFfmpegVideo"
+#define LOG_TAG "RavenFfmpegVideo"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 #define VIDEO_FUNC(RETURN, NAME, ...) \
-    extern "C" JNIEXPORT RETURN JNICALL Java_dev_nitrate_ffmpeg_FfmpegVideoDecoder_##NAME(JNIEnv *env, jclass, ##__VA_ARGS__)
+    extern "C" JNIEXPORT RETURN JNICALL Java_dev_raven_ffmpeg_FfmpegVideoDecoder_##NAME(JNIEnv *env, jclass, ##__VA_ARGS__)
 
 namespace {
 
@@ -75,7 +75,7 @@ bool convertPlanar(const AVFrame *f, uint8_t *const planes[3], const int strides
         const AVComponentDescriptor &c = kind->comp[i];
         if (c.plane != i || c.depth != depth || c.shift != 0 || c.offset != 0 || c.step != (depth > 8 ? 2 : 1)) return false;
     }
-    return nitrate::toEightBit420(planes, strides, f->data, f->linesize, f->width, f->height,
+    return raven::toEightBit420(planes, strides, f->data, f->linesize, f->width, f->height,
                                   kind->log2_chroma_w, kind->log2_chroma_h, depth);
 }
 

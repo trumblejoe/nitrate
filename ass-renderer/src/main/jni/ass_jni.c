@@ -1,4 +1,4 @@
-// JNI bridge to libass for Nitrate's subtitle layer: loads one ASS/SSA track with its fonts and
+// JNI bridge to libass for Raven's subtitle layer: loads one ASS/SSA track with its fonts and
 // renders a moment of it into an Android bitmap (premultiplied RGBA), only when it changed.
 #include <jni.h>
 #include <android/bitmap.h>
@@ -11,7 +11,7 @@ typedef struct {
     ASS_Renderer *renderer;
     ASS_Track *track;
     int fonts_set;
-    // Where Nitrate's own lines go (bitmap pixels from the bitmap's edge; 0: off), applied before the next render.
+    // Where Raven's own lines go (bitmap pixels from the bitmap's edge; 0: off), applied before the next render.
     int placing, bottom_one, bottom_more, top_one, top_more;
     double tight;
     int frame_h, bar_top, bar_bottom, placed;
@@ -19,7 +19,7 @@ typedef struct {
 
 static void quiet(int level, const char *fmt, va_list args, void *data) { (void)level; (void)fmt; (void)args; (void)data; }
 
-JNIEXPORT jlong JNICALL Java_dev_nitrate_ass_AssRenderer_nativeCreate(JNIEnv *env, jclass cls) {
+JNIEXPORT jlong JNICALL Java_dev_raven_ass_AssRenderer_nativeCreate(JNIEnv *env, jclass cls) {
     Ass *a = calloc(1, sizeof(Ass));
     if (!a) return 0;
     a->library = ass_library_init();
@@ -31,7 +31,7 @@ JNIEXPORT jlong JNICALL Java_dev_nitrate_ass_AssRenderer_nativeCreate(JNIEnv *en
     return (jlong)(intptr_t)a;
 }
 
-JNIEXPORT void JNICALL Java_dev_nitrate_ass_AssRenderer_nativeAddFont(JNIEnv *env, jclass cls, jlong h, jstring name, jbyteArray data) {
+JNIEXPORT void JNICALL Java_dev_raven_ass_AssRenderer_nativeAddFont(JNIEnv *env, jclass cls, jlong h, jstring name, jbyteArray data) {
     Ass *a = (Ass *)(intptr_t)h;
     const char *n = (*env)->GetStringUTFChars(env, name, NULL);
     jsize len = (*env)->GetArrayLength(env, data);
@@ -41,7 +41,7 @@ JNIEXPORT void JNICALL Java_dev_nitrate_ass_AssRenderer_nativeAddFont(JNIEnv *en
     (*env)->ReleaseStringUTFChars(env, name, n);
 }
 
-JNIEXPORT void JNICALL Java_dev_nitrate_ass_AssRenderer_nativeSetFonts(JNIEnv *env, jclass cls, jlong h, jstring path, jstring family) {
+JNIEXPORT void JNICALL Java_dev_raven_ass_AssRenderer_nativeSetFonts(JNIEnv *env, jclass cls, jlong h, jstring path, jstring family) {
     Ass *a = (Ass *)(intptr_t)h;
     const char *p = path ? (*env)->GetStringUTFChars(env, path, NULL) : NULL;
     const char *f = family ? (*env)->GetStringUTFChars(env, family, NULL) : NULL;
@@ -52,7 +52,7 @@ JNIEXPORT void JNICALL Java_dev_nitrate_ass_AssRenderer_nativeSetFonts(JNIEnv *e
     if (f) (*env)->ReleaseStringUTFChars(env, family, f);
 }
 
-JNIEXPORT jboolean JNICALL Java_dev_nitrate_ass_AssRenderer_nativeLoadTrack(JNIEnv *env, jclass cls, jlong h, jbyteArray data) {
+JNIEXPORT jboolean JNICALL Java_dev_raven_ass_AssRenderer_nativeLoadTrack(JNIEnv *env, jclass cls, jlong h, jbyteArray data) {
     Ass *a = (Ass *)(intptr_t)h;
     if (a->track) { ass_free_track(a->track); a->track = NULL; }
     jsize len = (*env)->GetArrayLength(env, data);
@@ -66,7 +66,7 @@ JNIEXPORT jboolean JNICALL Java_dev_nitrate_ass_AssRenderer_nativeLoadTrack(JNIE
     return a->track != NULL;
 }
 
-JNIEXPORT void JNICALL Java_dev_nitrate_ass_AssRenderer_nativeSetSize(JNIEnv *env, jclass cls, jlong h, jint frameW, jint frameH, jint storageW, jint storageH, jint barTop, jint barBottom) {
+JNIEXPORT void JNICALL Java_dev_raven_ass_AssRenderer_nativeSetSize(JNIEnv *env, jclass cls, jlong h, jint frameW, jint frameH, jint storageW, jint storageH, jint barTop, jint barBottom) {
     Ass *a = (Ass *)(intptr_t)h;
     ass_set_frame_size(a->renderer, frameW, frameH);
     if (storageW > 0 && storageH > 0) ass_set_storage_size(a->renderer, storageW, storageH);
@@ -80,7 +80,7 @@ JNIEXPORT void JNICALL Java_dev_nitrate_ass_AssRenderer_nativeSetSize(JNIEnv *en
     a->placed = 0;
 }
 
-JNIEXPORT void JNICALL Java_dev_nitrate_ass_AssRenderer_nativePlace(JNIEnv *env, jclass cls, jlong h, jboolean on, jint bottomOne, jint bottomMore, jint topOne, jint topMore, jfloat tight) {
+JNIEXPORT void JNICALL Java_dev_raven_ass_AssRenderer_nativePlace(JNIEnv *env, jclass cls, jlong h, jboolean on, jint bottomOne, jint bottomMore, jint topOne, jint topMore, jfloat tight) {
     Ass *a = (Ass *)(intptr_t)h;
     a->placing = on;
     a->bottom_one = bottomOne;
@@ -93,7 +93,7 @@ JNIEXPORT void JNICALL Java_dev_nitrate_ass_AssRenderer_nativePlace(JNIEnv *env,
 
 static int has(const char *text, const char *what) { return text && strstr(text, what) != NULL; }
 
-// Nitrate's own lines (a smart script) placed around the picture: each line without a place of its
+// Raven's own lines (a smart script) placed around the picture: each line without a place of its
 // own gets the margin for its edge and how many lines it has, measured from the bitmap's edge, and
 // lines of two or more sit closer together. Placed lines and the file's styles are left alone.
 static void place(Ass *a) {
@@ -153,7 +153,7 @@ static void blend(uint8_t *pixels, int stride, int width, int height, const ASS_
 }
 
 // 0: unchanged since last time, 1: drawn, 2: nothing to show.
-JNIEXPORT jint JNICALL Java_dev_nitrate_ass_AssRenderer_nativeRender(JNIEnv *env, jclass cls, jlong h, jlong timeMs, jobject bitmap, jboolean force) {
+JNIEXPORT jint JNICALL Java_dev_raven_ass_AssRenderer_nativeRender(JNIEnv *env, jclass cls, jlong h, jlong timeMs, jobject bitmap, jboolean force) {
     Ass *a = (Ass *)(intptr_t)h;
     if (!a->track) return 2;
     if (!a->fonts_set) { ass_set_fonts(a->renderer, NULL, NULL, ASS_FONTPROVIDER_NONE, NULL, 0); a->fonts_set = 1; }
@@ -175,7 +175,7 @@ JNIEXPORT jint JNICALL Java_dev_nitrate_ass_AssRenderer_nativeRender(JNIEnv *env
     return 1;
 }
 
-JNIEXPORT void JNICALL Java_dev_nitrate_ass_AssRenderer_nativeRelease(JNIEnv *env, jclass cls, jlong h) {
+JNIEXPORT void JNICALL Java_dev_raven_ass_AssRenderer_nativeRelease(JNIEnv *env, jclass cls, jlong h) {
     Ass *a = (Ass *)(intptr_t)h;
     if (!a) return;
     if (a->track) ass_free_track(a->track);

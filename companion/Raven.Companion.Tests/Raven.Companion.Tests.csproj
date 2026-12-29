@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="9.9.0" />
+    <!-- The server's libraries, which the plugin only compiles against, are needed to run the tests. -->
+    <PackageReference Include="Jellyfin.Controller" Version="12.4.0" />
+    <PackageReference Include="Jellyfin.Model" Version="12.4.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
+    <!-- Jellyfin's own database, made empty, for what the shell changes in it (FirstNamesTests). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Raven.Companion/Raven.Companion.csproj" />
+    <ProjectReference Include="../Raven.Companion.Logic/Raven.Companion.Logic.csproj" />
+    <!-- Built first but never referenced: the tests package it and load it into its own context. -->
+    <ProjectReference Include="../Raven.Companion.Tests.FakeLogic/Raven.Companion.Tests.FakeLogic.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="CopyFakeLogic" AfterTargets="Build">
+    <Copy SourceFiles="../Raven.Companion.Tests.FakeLogic/bin/$(Configuration)/net10.0/Raven.Companion.Tests.FakeLogic.dll" DestinationFolder="$(OutDir)fake-logic" />
+  </Target>
+
+</Project>

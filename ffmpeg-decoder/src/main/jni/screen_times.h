@@ -1,7 +1,7 @@
 // When a picture appeared on the screen, for the playback report. Android's NDK has no call for it on a
 // window drawn to by the processor (only through OpenGL or Vulkan), but every window carries the function
 // those use: the start of ANativeWindow is fixed, as graphics drivers built apart from Android rely on it
-// (checked against Android 11's and 16's system/window.h). Nitrate's own code; the numbers are Android's.
+// (checked against Android 11's and 16's system/window.h). Raven's own code; the numbers are Android's.
 #pragma once
 #include <android/native_window.h>
 #include <stdint.h>

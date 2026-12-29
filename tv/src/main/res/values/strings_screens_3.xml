@@ -653,9 +653,9 @@
     <string name="trips_screen_kind_film">Film</string>
 
     <!-- Navigation host: messages from other apps and Live Group Session starts -->
-    <string name="nitrate_nav_host_message">Message</string>
-    <string name="nitrate_nav_host_title_missing">That title is not on the server</string>
-    <string name="nitrate_nav_host_session_failed">Could not start the Live Group Session</string>
+    <string name="raven_nav_host_message">Message</string>
+    <string name="raven_nav_host_title_missing">That title is not on the server</string>
+    <string name="raven_nav_host_session_failed">Could not start the Live Group Session</string>
 
     <!-- Writing: the script editor -->
     <string name="writing_editor_restored">Restored %1$d from the server</string>
@@ -1053,7 +1053,7 @@
     <string name="writing_export_fountain">Fountain (.fountain)</string>
     <string name="writing_editor_export_script">Export %1$s</string>
     <string name="writing_place_fade_in">Fade In</string>
-    <string name="writing_place_nitrate">Raven</string>
+    <string name="writing_place_raven">Raven</string>
     <string name="writing_editor_offline">Offline: showing Raven instead of Fade In</string>
     <string name="writing_editor_export">Export</string>
     <string name="writing_access_open">Open Fade In Access</string>

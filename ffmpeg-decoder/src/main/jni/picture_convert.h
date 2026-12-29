@@ -1,8 +1,8 @@
 // Turns the pictures FFmpeg decodes (4:2:0, 4:2:2 or 4:4:4; 8 to 12 bits) into the 8-bit 4:2:0 the
-// screen takes. Nitrate's own code. FFmpeg's libswscale does this too, but for 4:2:2 and 4:4:4 it
+// screen takes. Raven's own code. FFmpeg's libswscale does this too, but for 4:2:2 and 4:4:4 it
 // goes through its general scaler, which on ARM takes more work than decoding the picture.
-#ifndef NITRATE_PICTURE_CONVERT_H
-#define NITRATE_PICTURE_CONVERT_H
+#ifndef RAVEN_PICTURE_CONVERT_H
+#define RAVEN_PICTURE_CONVERT_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -10,12 +10,12 @@
 
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
 #include <arm_neon.h>
-#define NITRATE_NEON 1
+#define RAVEN_NEON 1
 #endif
 
-namespace nitrate {
+namespace raven {
 
-#ifdef NITRATE_NEON
+#ifdef RAVEN_NEON
 inline uint16x8_t load(const uint16_t *p) { return vld1q_u16(p); }
 inline uint16x8_t load(const uint8_t *p) { return vmovl_u8(vld1_u8(p)); }
 inline uint16x8x2_t loadPairs(const uint16_t *p) { return vld2q_u16(p); }
@@ -33,7 +33,7 @@ inline uint16x8x2_t loadPairs(const uint8_t *p) {
 template <typename P> struct Same {
     static const int kBits = 0;
     static int at(const P *a, const P *, int x, int) { return a[x]; }
-#ifdef NITRATE_NEON
+#ifdef RAVEN_NEON
     static const int kFirst = 0;
     static int safe(int width, int) { return width; }
     static uint16x8_t at8(const P *a, const P *, int x) { return load(a + x); }
@@ -44,7 +44,7 @@ template <typename P> struct Same {
 template <typename P> struct TwoRows {
     static const int kBits = 1;
     static int at(const P *a, const P *b, int x, int) { return a[x] + b[x]; }
-#ifdef NITRATE_NEON
+#ifdef RAVEN_NEON
     static const int kFirst = 0;
     static int safe(int width, int) { return width; }
     static uint16x8_t at8(const P *a, const P *b, int x) { return vaddq_u16(load(a + x), load(b + x)); }
@@ -59,7 +59,7 @@ template <typename P> struct TwoRowsNarrowed {
         int m = 2 * x, l = m > 0 ? m - 1 : 0, r = m + 1 < sourceWidth ? m + 1 : sourceWidth - 1;
         return a[l] + 2 * a[m] + a[r] + b[l] + 2 * b[m] + b[r];
     }
-#ifdef NITRATE_NEON
+#ifdef RAVEN_NEON
     static const int kFirst = 1;
     // The last of eight reads up to source pixel 2x + 16.
     static int safe(int width, int sourceWidth) { return (sourceWidth - 1) / 2 < width ? (sourceWidth - 1) / 2 : width; }
@@ -87,7 +87,7 @@ void convertRow(uint8_t *dst, const P *a, const P *b, int width, int sourceWidth
         if (shift > 2) pattern[i] += 1 << (shift - 3);
     }
     int x = 0;
-#ifdef NITRATE_NEON
+#ifdef RAVEN_NEON
     for (; x < F::kFirst && x < width; x++) {
         int v = (F::at(a, b, x, sourceWidth) + pattern[x & 1]) >> shift;
         dst[x] = v > 255 ? 255 : v;
@@ -142,6 +142,6 @@ inline bool toEightBit420(uint8_t *const dst[3], const int dstStride[3], const u
     return true;
 }
 
-}  // namespace nitrate
+}  // namespace raven
 
 #endif

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keeps the native libraries Nitrate compiles itself (FFmpeg, libass, libdovi, the Windows libmpv)
+# Keeps the native libraries Raven compiles itself (FFmpeg, libass, libdovi, the Windows libmpv)
 # as files on the fixed "build-deps" GitHub release, named after a hash of the script that builds
 # each, so a release builds one only when its script changes.
 #
@@ -39,7 +39,7 @@ case "$action" in
   put)
     tar -czf "$work/$asset" -C "$folder" .
     gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "Build dependencies" --latest=false \
-      --notes "Native libraries Nitrate's release builds compile themselves (FFmpeg, libass, libdovi, libmpv for Windows), kept between releases by tools/build-deps.sh. Not for installing."
+      --notes "Native libraries Raven's release builds compile themselves (FFmpeg, libass, libdovi, libmpv for Windows), kept between releases by tools/build-deps.sh. Not for installing."
     # Two jobs may build the same one at once; the second upload replaces the first (same content).
     gh release upload "$tag" "$work/$asset" --clobber
     echo "Saved $asset"

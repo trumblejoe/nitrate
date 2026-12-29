@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Generates the TV & receiver check clips shipped inside the Raven Companion plugin
-# (companion/Nitrate.Companion/TestClips, served at /Nitrate/TestClips). Each is ~20 s, long
+# (companion/Raven.Companion/TestClips, served at /Raven/TestClips). Each is ~20 s, long
 # enough for a TV to switch modes and show its HDR or Dolby Vision badge, or for a receiver to
 # lock on and show the sound format. The pictures are test bars with a label saying what to look
 # for; the sound clips name each speaker on screen as it plays in turn.
@@ -10,7 +10,7 @@
 # (https://github.com/DolbyLaboratories/dlb_mp4base), on PATH or as DOVI_TOOL=... MP4MUXER=... .
 # ONLY=hdr10plus.mkv makes just the HDR10+ clip (ffmpeg, python3 and mkvmerge only).
 set -euo pipefail
-OUT="$(cd "$(dirname "$0")/.." && pwd)/companion/Nitrate.Companion/TestClips"
+OUT="$(cd "$(dirname "$0")/.." && pwd)/companion/Raven.Companion/TestClips"
 DOVI_TOOL="${DOVI_TOOL:-$(command -v dovi_tool || true)}"
 MP4MUXER="${MP4MUXER:-$(command -v mp4muxer || true)}"
 FONT="${FONT:-/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf}"
@@ -25,7 +25,7 @@ FRAMES=$((D * FPS))
 # Text drawn over the bars: a title and a line of what to look for.
 label() { # size title hint
   local s=$1 t=$2 h=$3
-  echo "drawbox=x=0:y=ih*0.62:w=iw:h=ih*0.3:color=black@0.72:t=fill,drawtext=fontfile=$FONT:text='$t':fontcolor=white:fontsize=h*0.075:x=(w-tw)/2:y=h*0.66,drawtext=fontfile=$FONT:text='$h':fontcolor=0xDDDDDD:fontsize=h*0.036:x=(w-tw)/2:y=h*0.78,drawtext=fontfile=$FONT:text='Nitrate TV check':fontcolor=0xAAAAAA:fontsize=h*0.03:x=w*0.03:y=h*0.03"
+  echo "drawbox=x=0:y=ih*0.62:w=iw:h=ih*0.3:color=black@0.72:t=fill,drawtext=fontfile=$FONT:text='$t':fontcolor=white:fontsize=h*0.075:x=(w-tw)/2:y=h*0.66,drawtext=fontfile=$FONT:text='$h':fontcolor=0xDDDDDD:fontsize=h*0.036:x=(w-tw)/2:y=h*0.78,drawtext=fontfile=$FONT:text='Raven TV check':fontcolor=0xAAAAAA:fontsize=h*0.03:x=w*0.03:y=h*0.03"
 }
 bars() { echo "smptehdbars=size=$1:rate=$FPS:duration=$D"; }
 
@@ -105,7 +105,7 @@ sound_clip() { # file title hint layout codec-args...
   for ((i = 0; i < n; i++)); do
     draws+=",drawtext=fontfile=$FONT:text='Now\: ${names[$i]}':fontcolor=0xFFD54F:fontsize=h*0.06:x=(w-tw)/2:y=h*0.42:enable='between(mod(t\\,$cycle)\\,$i*1.5\\,$i*1.5+1.5)'"
   done
-  "${FF[@]}" -f lavfi -i "color=c=0x101820:size=1920x1080:rate=$FPS:duration=$D$draws,drawtext=fontfile=$FONT:text='$title':fontcolor=white:fontsize=h*0.075:x=(w-tw)/2:y=h*0.2,drawtext=fontfile=$FONT:text='$hint':fontcolor=0xDDDDDD:fontsize=h*0.036:x=(w-tw)/2:y=h*0.62,drawtext=fontfile=$FONT:text='Nitrate receiver check':fontcolor=0xAAAAAA:fontsize=h*0.03:x=w*0.03:y=h*0.03" \
+  "${FF[@]}" -f lavfi -i "color=c=0x101820:size=1920x1080:rate=$FPS:duration=$D$draws,drawtext=fontfile=$FONT:text='$title':fontcolor=white:fontsize=h*0.075:x=(w-tw)/2:y=h*0.2,drawtext=fontfile=$FONT:text='$hint':fontcolor=0xDDDDDD:fontsize=h*0.036:x=(w-tw)/2:y=h*0.62,drawtext=fontfile=$FONT:text='Raven receiver check':fontcolor=0xAAAAAA:fontsize=h*0.03:x=w*0.03:y=h*0.03" \
     -f lavfi -i "$audio" -map 0:v -map 1:a -c:v libx264 -preset veryslow -crf 30 -pix_fmt yuv420p -tune stillimage "$@" -shortest "$OUT/$file"
 }
 sound_clip dolby_digital_51.mkv "Dolby Digital 5.1" "Your receiver should show Dolby Digital" 5.1 -c:a ac3 -b:a 448k

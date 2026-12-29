@@ -1,0 +1,381 @@
+package dev.raven.tv.ui.rows
+
+import dev.raven.tv.ui.theme.errorText
+import dev.raven.android.words.text
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.raven.tv.ui.lists.ChoiceLine
+import dev.raven.tv.ui.lists.QuietButton
+import dev.raven.tv.ui.lists.SettingLineWidth
+import dev.raven.tv.ui.lists.SettingLines
+import dev.raven.tv.ui.lists.SwitchLine
+import dev.raven.tv.ui.lists.TakeFocus
+import dev.raven.tv.ui.lists.TicksLine
+import dev.raven.tv.ui.theme.Button
+import androidx.tv.material3.ListItem
+import androidx.tv.material3.MaterialTheme
+import dev.raven.tv.ui.theme.OutlinedButton
+import androidx.tv.material3.Text
+import coil3.compose.AsyncImage
+import dev.raven.android.viewmodel.RowsState
+import dev.raven.android.viewmodel.RowsViewModel
+import dev.raven.core.MediaServer
+import dev.raven.core.model.ImageKind
+import dev.raven.core.model.ItemKind
+import dev.raven.core.model.MediaItem
+import dev.raven.core.pages.ItemQuery
+import dev.raven.core.pages.PageComposer
+import dev.raven.core.pages.QuerySort
+import dev.raven.core.pages.ResolutionFilter
+import dev.raven.core.pages.RowEntry
+import dev.raven.core.pages.RowSource
+import dev.raven.core.pages.WatchFilter
+import dev.raven.core.rows.MediaRow
+import dev.raven.tv.ui.components.TvTextField
+import kotlinx.coroutines.delay
+import kotlin.random.Random
+import androidx.compose.ui.res.stringResource
+import dev.raven.tv.R
+
+internal fun newId() = Random.nextBytes(8).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+
+@Composable
+private fun EditorPanel(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.92f)), Alignment.Center) {
+        Column(
+            Modifier.width(900.dp).fillMaxHeight(0.92f).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp)).padding(28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) { content() }
+    }
+}
+
+/**
+ * Edits one page's rows with the remote: order, show/hide, rename, look, and rows of the user's
+ * own (filters, collections, playlists). [libraryId] seeds new rows on a library page.
+ */
+@Composable
+fun PageEditor(pageTitle: String, vm: RowsViewModel, repository: MediaServer, libraryId: String?, onDone: () -> Unit) {
+    val entries by vm.entries.collectAsStateWithLifecycle()
+    val state by vm.state.collectAsStateWithLifecycle()
+    val overrides by vm.overrides.collectAsStateWithLifecycle()
+    // As the page shows them: Steady starts its rows from a look of its own.
+    val loaded = dev.raven.core.pages.Steady.rows(dev.raven.core.pages.PageLooks.forPage(dev.raven.tv.ui.components.LocalDisplayPrefs.current, vm.pageKey), (state as? RowsState.Loaded)?.rows.orEmpty())
+    var editing by remember { mutableStateOf<RowEntry?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    val first = remember { FocusRequester() }
+
+    Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        EditorPanel {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.page_editor_title, pageTitle), style = MaterialTheme.typography.headlineSmall)
+                    Text(if (vm.pageKey.startsWith("custom/")) stringResource(R.string.page_editor_every_device) else stringResource(R.string.page_editor_this_profile), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Button(onClick = { adding = true }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.page_editor_add_row)) }
+                OutlinedButton(onClick = { vm.reset() }) { Text(stringResource(R.string.page_editor_reset)) }
+                OutlinedButton(onClick = onDone) { Text(stringResource(R.string.page_editor_done)) }
+            }
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+                if (entries.isEmpty()) item { Text(stringResource(R.string.page_editor_no_rows), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
+                    // Fast-forward / Rewind here too: the row's next / previous artwork style.
+                    val shownRow = loaded.firstOrNull { it.key == e.rowKey }
+                    Row(
+                        Modifier.onPreviewKeyEvent { k ->
+                            val by = when (k.key) { Key.MediaFastForward -> 1; Key.MediaRewind -> -1; else -> 0 }
+                            if (by == 0 || shownRow == null) return@onPreviewKeyEvent false
+                            if (k.type == KeyEventType.KeyDown) {
+                                val now = e.display ?: overrides[e.rowKey] ?: shownRow.defaultDisplay
+                                vm.save(shownRow, now.stepped(by))
+                            }
+                            true
+                        },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ListItem(
+                            selected = false,
+                            onClick = { editing = e },
+                            headlineContent = { Text(vm.titleOf(e).text(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            supportingContent = {
+                                Text(
+                                    when (val s = e.source) {
+                                        is RowSource.BuiltIn -> stringResource(R.string.page_editor_built_in)
+                                        is RowSource.Query -> s.query.describe().text()
+                                        is RowSource.Collection -> stringResource(R.string.page_editor_source_collection)
+                                        is RowSource.Playlist -> stringResource(R.string.page_editor_source_playlist)
+                                        is RowSource.AppRow -> stringResource(R.string.page_editor_source_app)
+                                    }.let { if (e.hidden) stringResource(R.string.page_editor_hidden, it) else it },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedButton(onClick = { vm.move(e.id, -1) }, enabled = i > 0) { Text(stringResource(R.string.page_editor_up)) }
+                        OutlinedButton(onClick = { vm.move(e.id, 1) }, enabled = i < entries.lastIndex) { Text(stringResource(R.string.page_editor_down)) }
+                        OutlinedButton(onClick = { vm.setHidden(e.id, !e.hidden) }) { Text(if (e.hidden) stringResource(R.string.page_editor_show) else stringResource(R.string.page_editor_hide)) }
+                    }
+                }
+            }
+        }
+    }
+    TakeFocus(first)
+
+    editing?.let { e ->
+        val row = loaded.firstOrNull { it.key == e.rowKey }
+        EntryDialog(
+            entry = e,
+            title = vm.titleOf(e).text(),
+            row = row,
+            display = (e.display ?: overrides[e.rowKey] ?: row?.defaultDisplay)?.normalized(),
+            repository = repository,
+            libraryId = libraryId,
+            onRename = { vm.rename(e.id, it) },
+            onDisplay = { r, d -> vm.save(r, d) },
+            onSource = { s -> vm.replace(e.copy(source = s)) },
+            onDelete = { vm.remove(e.id); editing = null },
+            onDismiss = { editing = null },
+        )
+    }
+    if (adding) {
+        RowBuilder(repository, libraryId, initial = null, onSave = { source, name ->
+            vm.add(RowEntry(newId(), source, name, display = PageComposer.defaultDisplay(source)))
+            adding = false
+        }, onDismiss = { adding = false })
+    }
+}
+
+@Composable
+private fun EntryDialog(
+    entry: RowEntry,
+    title: String,
+    row: MediaRow?,
+    display: dev.raven.core.rows.RowDisplay?,
+    repository: MediaServer,
+    libraryId: String?,
+    onRename: (String?) -> Unit,
+    onDisplay: (MediaRow, dev.raven.core.rows.RowDisplay) -> Unit,
+    onSource: (RowSource) -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by remember { mutableStateOf(entry.title.orEmpty()) }
+    var look by remember { mutableStateOf(false) }
+    var contents by remember { mutableStateOf(false) }
+    val first = remember { FocusRequester() }
+    dev.raven.tv.ui.lists.TvDialog({ onRename(name); onDismiss() }, width = 520) {
+        Column(
+            Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.page_editor_edit_row), style = MaterialTheme.typography.headlineSmall)
+            TvTextField(name, { name = it }, placeholder = title, modifier = Modifier.focusRequester(first))
+            if (row != null && display != null) {
+                // The artwork style straight from here (OK for the next; Fast-forward/Rewind either way).
+                ListItem(
+                    selected = false,
+                    onClick = { onDisplay(row, display.stepped(1)) },
+                    headlineContent = { Text(stringResource(R.string.page_editor_artwork_style)) },
+                    supportingContent = { Text(stringResource(R.string.page_editor_artwork_hint)) },
+                    trailingContent = { Text("${display.styleLabel.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
+                    modifier = Modifier.onPreviewKeyEvent { k ->
+                        val by = when (k.key) { Key.MediaFastForward -> 1; Key.MediaRewind -> -1; else -> 0 }
+                        if (by == 0) return@onPreviewKeyEvent false
+                        if (k.type == KeyEventType.KeyDown) onDisplay(row, display.stepped(by))
+                        true
+                    },
+                )
+                ListItem(selected = false, onClick = { look = true }, headlineContent = { Text(stringResource(R.string.page_editor_look)) }, supportingContent = { Text("${display.styleLabel} · ${display.size.label}".let { if (display.clickEffect != dev.raven.core.effects.ClickEffect.NONE || display.cardSpark != dev.raven.core.effects.CardSpark.NONE) stringResource(R.string.page_editor_with_effects, it) else it }) })
+            }
+            if (entry.isCustom) {
+                ListItem(selected = false, onClick = { contents = true }, headlineContent = { Text(stringResource(R.string.page_editor_change_contents)) })
+                ListItem(selected = false, onClick = onDelete, headlineContent = { Text(stringResource(R.string.page_editor_delete_row), color = errorText()) })
+            }
+            Button(onClick = { onRename(name); onDismiss() }) { Text(stringResource(R.string.page_editor_save)) }
+        }
+    }
+    TakeFocus(first)
+    if (look && row != null && display != null) {
+        RowSettingsDialog(row = row, display = display, onChange = { onDisplay(row, it) }, onDismiss = { look = false })
+    }
+    if (contents) {
+        RowBuilder(repository, libraryId, initial = entry.source, onSave = { s, n ->
+            onSource(s)
+            if (name.isBlank() && n != null) name = n
+            contents = false
+        }, onDismiss = { contents = false })
+    }
+}
+
+private enum class Source(val label: Int) { FILTER(R.string.page_editor_source_filter), COLLECTION(R.string.page_editor_source_collection), PLAYLIST(R.string.page_editor_source_playlist), APP(R.string.page_editor_source_app) }
+
+private val DECADES = listOf(2020, 2010, 2000, 1990, 1980, 1970, 1960)
+
+/** Builds a row from a filter over the library, a collection, or a playlist. */
+@Composable
+fun RowBuilder(
+    repository: MediaServer,
+    libraryId: String?,
+    initial: RowSource?,
+    onSave: (RowSource, String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var source by remember { mutableStateOf(when (initial) { is RowSource.Collection -> Source.COLLECTION; is RowSource.Playlist -> Source.PLAYLIST; is RowSource.AppRow -> Source.APP; else -> Source.FILTER }) }
+    var appKey by remember { mutableStateOf((initial as? RowSource.AppRow)?.key) }
+    var appLibrary by remember { mutableStateOf((initial as? RowSource.AppRow)?.libraryId ?: libraryId) }
+    val appKind = appKey?.let { dev.raven.core.rows.AppRows.kind(it) }
+    var query by remember { mutableStateOf((initial as? RowSource.Query)?.query ?: ItemQuery(libraryId = libraryId)) }
+    var picked by remember { mutableStateOf<MediaItem?>(null) }
+    var name by remember { mutableStateOf("") }
+    val first = remember { FocusRequester() }
+
+    val libraries by produceState<List<MediaItem>>(emptyList()) { value = runCatching { repository.views() }.getOrDefault(emptyList()) }
+    val genres by produceState<List<String>>(emptyList(), query.libraryId) { value = runCatching { repository.genres(query.libraryId) }.getOrDefault(emptyList()) }
+    val lists by produceState<List<MediaItem>?>(null, source) {
+        value = when (source) {
+            Source.COLLECTION -> runCatching { repository.collections() }.getOrDefault(emptyList())
+            Source.PLAYLIST -> runCatching { repository.playlists() }.getOrDefault(emptyList())
+            Source.FILTER, Source.APP -> null
+        }
+    }
+    val preview by produceState<List<MediaItem>?>(null, query, source) {
+        if (source != Source.FILTER) return@produceState
+        delay(400)
+        value = runCatching { repository.queryItems(query.copy(limit = 10)) }.getOrNull()
+    }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        EditorPanel {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(if (initial == null) stringResource(R.string.page_editor_new_row) else stringResource(R.string.page_editor_row_contents), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                Button(
+                    enabled = source == Source.FILTER || (source == Source.APP && appKind != null && (appKind.library != dev.raven.core.rows.LibraryUse.REQUIRED || appLibrary != null)) ||
+                        (source != Source.APP && picked != null),
+                    onClick = {
+                        val p = picked
+                        onSave(
+                            when (source) {
+                                Source.FILTER -> RowSource.Query(query)
+                                Source.COLLECTION -> RowSource.Collection(p!!.id, p.name)
+                                Source.PLAYLIST -> RowSource.Playlist(p!!.id, p.name)
+                                Source.APP -> RowSource.AppRow(appKey!!, appLibrary.takeIf { appKind?.library != dev.raven.core.rows.LibraryUse.NONE })
+                            },
+                            name.ifBlank { p?.name },
+                        )
+                    },
+                ) { Text(stringResource(R.string.page_editor_save)) }
+                QuietButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            }
+            // What the row is filled from comes first, in one place whatever it is, so focus stays on it as the rest changes.
+            SettingLines {
+                ChoiceLine(stringResource(R.string.page_editor_contents), Source.entries.map { it to stringResource(it.label) }, source, Modifier.focusRequester(first)) { source = it; picked = null }
+                if (source == Source.APP && appKind != null && appKind.library != dev.raven.core.rows.LibraryUse.NONE) {
+                    val all = listOf<Pair<String?, String>>(null to stringResource(R.string.page_editor_all_libraries)).takeIf { appKind.library == dev.raven.core.rows.LibraryUse.OPTIONAL }.orEmpty()
+                    ChoiceLine(stringResource(R.string.page_editor_section_from), all + libraries.map { it.id to it.name }, appLibrary, none = stringResource(R.string.page_editor_not_set)) { appLibrary = it }
+                }
+            }
+            when (source) {
+                Source.FILTER -> Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                    val any = stringResource(R.string.page_editor_any)
+                    Column(Modifier.width(SettingLineWidth).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TicksLine(
+                            stringResource(R.string.page_editor_section_show),
+                            listOf(ItemKind.MOVIE to stringResource(R.string.page_editor_kind_movies), ItemKind.SERIES to stringResource(R.string.page_editor_kind_shows), ItemKind.EPISODE to stringResource(R.string.page_editor_kind_episodes), ItemKind.BOX_SET to stringResource(R.string.page_editor_kind_collections)),
+                            query.types, any, onClear = { query = query.copy(types = emptyList()) },
+                        ) { k -> query = query.copy(types = if (k in query.types) query.types - k else query.types + k) }
+                        ChoiceLine(stringResource(R.string.page_editor_section_from), listOf<Pair<String?, String>>(null to stringResource(R.string.page_editor_all_libraries)) + libraries.map { it.id to it.name }, query.libraryId) { query = query.copy(libraryId = it, genres = emptyList()) }
+                        // One chosen before stays to be taken off, even where the library has it no more.
+                        val offered = (genres + query.genres).distinct()
+                        if (offered.isNotEmpty()) TicksLine(stringResource(R.string.page_editor_section_genres), offered.map { it to it }, query.genres, any, onClear = { query = query.copy(genres = emptyList()) }) { g ->
+                            query = query.copy(genres = if (g in query.genres) query.genres - g else query.genres + g)
+                        }
+                        ChoiceLine(stringResource(R.string.page_editor_section_watched), WatchFilter.entries.map { it to it.label.text() }, query.watched) { query = query.copy(watched = it) }
+                        ChoiceLine(stringResource(R.string.page_editor_section_released), listOf<Pair<Int?, String>>(null to stringResource(R.string.page_editor_any_time)) + DECADES.map { it to stringResource(R.string.page_editor_decade, it) }, query.yearFrom) { query = query.copy(yearFrom = it, yearTo = it?.plus(9)) }
+                        ChoiceLine(stringResource(R.string.page_editor_section_rating), ResolutionFilter.ratingSteps.map { r -> r to (r?.let { "★ ${it.toInt()}+" } ?: any) }, query.minRating) { query = query.copy(minRating = it) }
+                        ChoiceLine(stringResource(R.string.page_editor_section_picture), ResolutionFilter.choices.map { it to it.label.text() }, query.resolution) { query = query.copy(resolution = it) }
+                        ChoiceLine(stringResource(R.string.page_editor_section_sort), QuerySort.entries.map { it to it.label.text() }, query.sort) { query = query.copy(sort = it) }
+                        if (query.sort != QuerySort.RANDOM) ChoiceLine(stringResource(R.string.page_editor_order), listOf(true to stringResource(R.string.page_editor_descending), false to stringResource(R.string.page_editor_ascending)), query.descending) { query = query.copy(descending = it) }
+                        ChoiceLine(stringResource(R.string.page_editor_section_items), listOf(12, 24, 48).map { it to "$it" }, query.limit, none = "${query.limit}") { query = query.copy(limit = it) }
+                        SwitchLine(stringResource(R.string.page_editor_favourites_only), query.favoritesOnly) { query = query.copy(favoritesOnly = it) }
+                    }
+                    // What the row would show, in view while its settings change.
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TvTextField(name, { name = it }, placeholder = stringResource(R.string.page_editor_row_name))
+                        val p = preview
+                        if (p.isNullOrEmpty()) Text(if (p == null) stringResource(R.string.page_editor_finding) else stringResource(R.string.page_editor_nothing_matches), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else p.take(8).chunked(4).forEach { line ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                line.forEach { item -> AsyncImage(repository.imageUrl(item, ImageKind.PRIMARY, 200), item.name, modifier = Modifier.width(74.dp).height(111.dp)) }
+                            }
+                        }
+                    }
+                }
+                Source.APP -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    dev.raven.core.rows.AppRows.ALL.forEach { k ->
+                        ListItem(
+                            selected = appKey == k.key,
+                            onClick = { appKey = k.key },
+                            headlineContent = { Text(k.title.text()) },
+                            supportingContent = { Text(k.description.text()) },
+                            trailingContent = { if (appKey == k.key) Text("✓", color = dev.raven.tv.ui.theme.accentText()) },
+                        )
+                    }
+                }
+                else -> {
+                    val items = lists
+                    LazyColumn(Modifier.weight(1f)) {
+                        when {
+                            items == null -> item { Text(stringResource(R.string.page_editor_loading)) }
+                            items.isEmpty() -> item { Text(if (source == Source.COLLECTION) stringResource(R.string.page_editor_no_collections) else stringResource(R.string.page_editor_no_playlists)) }
+                            else -> items(items, key = { it.id }) { item ->
+                                ListItem(
+                                    selected = picked?.id == item.id,
+                                    onClick = { picked = item },
+                                    headlineContent = { Text(item.name) },
+                                    trailingContent = { if (picked?.id == item.id) Text("✓", color = dev.raven.tv.ui.theme.accentText()) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    TakeFocus(first)
+}

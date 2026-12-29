@@ -1,5 +1,5 @@
-// JNI bridge to libdovi for Nitrate: rewrites one Dolby Vision RPU NAL unit (HEVC type 62, as it
-// sits in a dual-layer profile 7 stream) as a profile 8.1 RPU NAL unit. Nitrate's own code.
+// JNI bridge to libdovi for Raven: rewrites one Dolby Vision RPU NAL unit (HEVC type 62, as it
+// sits in a dual-layer profile 7 stream) as a profile 8.1 RPU NAL unit. Raven's own code.
 #include <jni.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -20,7 +20,7 @@ void dovi_rpu_free(RpuOpaque *ptr);
 
 // [nal]: the NAL unit without its start code (from the 0x7C01 header). Returns the rewritten NAL
 // unit (with header), or null when it can't be read or converted.
-JNIEXPORT jbyteArray JNICALL Java_dev_nitrate_dovi_RpuConverter_nativeToProfile81(JNIEnv *env, jclass cls, jbyteArray nal) {
+JNIEXPORT jbyteArray JNICALL Java_dev_raven_dovi_RpuConverter_nativeToProfile81(JNIEnv *env, jclass cls, jbyteArray nal) {
     jsize len = (*env)->GetArrayLength(env, nal);
     jbyte *bytes = (*env)->GetByteArrayElements(env, nal, NULL);
     if (!bytes) return NULL;

@@ -78,7 +78,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Parent PIN** | The PIN that guards locked titles and children's profiles | | `parent_pin` |
 | **Server** | A Jellyfin server; its addresses are "Server addresses" | | |
 | **Raven Companion** | The server plugin; "the Companion" after the first mention | The plugin | `companion` |
-| **Plugins** | Raven's built-in extras (Settings → About → Plugins) | | `NitratePlugin` |
+| **Plugins** | Raven's built-in extras (Settings → About → Plugins) | | `RavenPlugin` |
 | **Remote** | Using this device to control another | Control a device | `RemoteScreen` |
 | **Play on…** | Sending a title to play on another device | Play on another device… | phone `RemotePlay.kt` |
 

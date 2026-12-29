@@ -1,5 +1,5 @@
 # The client against a real Jellyfin 12.4 (core JellyfinLiveTest), with tools/live-server.sh's
-# small library and the Nitrate Companion built from this commit and installed as the catalogue
+# small library and the Raven Companion built from this commit and installed as the catalogue
 # installs it: run by hand, and when the Jellyfin client, the Companion or this check changes. Not
 # read by the release; a failure here says the client, the plugin and a real server disagree.
 name: Live server
@@ -8,14 +8,14 @@ on:
   push:
     branches: [main]
     paths:
-      - 'core/src/commonMain/kotlin/dev/nitrate/core/jellyfin/**'
-      - 'core/src/commonMain/kotlin/dev/nitrate/core/companion/**'
+      - 'core/src/commonMain/kotlin/dev/raven/core/jellyfin/**'
+      - 'core/src/commonMain/kotlin/dev/raven/core/companion/**'
       - 'companion/**'
       - 'tools/companion-manifest.py'
-      - 'core/src/jvmTest/kotlin/dev/nitrate/core/jellyfin/JellyfinLiveTest.kt'
+      - 'core/src/jvmTest/kotlin/dev/raven/core/jellyfin/JellyfinLiveTest.kt'
       - 'tools/live-*.sh'
       - '.github/workflows/live.yml'
-      - 'core/src/commonMain/kotlin/dev/nitrate/core/playback/ConversionSize.kt'
+      - 'core/src/commonMain/kotlin/dev/raven/core/playback/ConversionSize.kt'
 jobs:
   live:
     runs-on: ubuntu-latest
@@ -32,9 +32,9 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Companion package
         run: |
-          dotnet publish companion/Nitrate.Companion.Logic --configuration Release -o "$RUNNER_TEMP/logic" -p:Version=0.1.0.$GITHUB_RUN_NUMBER
+          dotnet publish companion/Raven.Companion.Logic --configuration Release -o "$RUNNER_TEMP/logic" -p:Version=0.1.0.$GITHUB_RUN_NUMBER
           python3 tools/companion-manifest.py logic "$RUNNER_TEMP/logic" 0.1.0.$GITHUB_RUN_NUMBER "$RUNNER_TEMP/companion-logic.zip"
-          dotnet publish companion/Nitrate.Companion --configuration Release -o "$RUNNER_TEMP/shell" -p:Version=0.1.0.$GITHUB_RUN_NUMBER
+          dotnet publish companion/Raven.Companion --configuration Release -o "$RUNNER_TEMP/shell" -p:Version=0.1.0.$GITHUB_RUN_NUMBER
           python3 tools/companion-manifest.py package "$RUNNER_TEMP/shell" 0.1.0.$GITHUB_RUN_NUMBER 12.4.0.0 "$RUNNER_TEMP/companion.zip" "$RUNNER_TEMP/companion-logic.zip"
       - name: ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
@@ -43,10 +43,10 @@ jobs:
       - name: Live tests
         env:
           JELLYFIN_URL: http://127.0.0.1:8096
-          JELLYFIN_USER: nitrate
-          JELLYFIN_PASSWORD: nitrate-live
+          JELLYFIN_USER: raven
+          JELLYFIN_PASSWORD: raven-live
           JELLYFIN_FIXTURE: "1"
-          NITRATE_COMPANION: "1"
+          RAVEN_COMPANION: "1"
         # --rerun: Gradle can't see that the server or its library changed, and would answer with an earlier run's result.
         run: ./gradlew :core:jvmTest --rerun --tests '*JellyfinLiveTest*'
       - if: always()

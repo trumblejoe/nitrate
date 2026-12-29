@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.nitrate.baselineprofile.tv"
+    namespace = "dev.raven.baselineprofile.tv"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }

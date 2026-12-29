@@ -48,7 +48,7 @@ jobs:
         working-directory: iosApp
         run: |
           xcodegen generate
-          xcodebuild -project Nitrate.xcodeproj -scheme Nitrate -configuration Release \
+          xcodebuild -project Raven.xcodeproj -scheme Raven -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             -clonedSourcePackagesDirPath build/SourcePackages -disableAutomaticPackageResolution \
             MARKETING_VERSION="0.0.0-dev.${GITHUB_RUN_NUMBER}" CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
@@ -56,7 +56,7 @@ jobs:
       - name: Package
         run: |
           mkdir -p dist/Payload
-          cp -R iosApp/build/Build/Products/Release-iphoneos/Nitrate.app dist/Payload/
+          cp -R iosApp/build/Build/Products/Release-iphoneos/Raven.app dist/Payload/
           (cd dist && zip -qr "raven-ios-dev.${GITHUB_RUN_NUMBER}.ipa" Payload && rm -rf Payload)
           ls -l dist
       - uses: actions/upload-artifact@v4

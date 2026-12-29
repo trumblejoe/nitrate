@@ -17,12 +17,12 @@ kotlin {
 }
 
 // Release builds set these (see .github/workflows/release.yml); local builds are "0.1.0" and never update.
-val versionName: String = System.getenv("NITRATE_VERSION_NAME") ?: "0.1.0"
-val versionCode: String = System.getenv("NITRATE_VERSION_CODE") ?: "1"
-val channel: String = System.getenv("NITRATE_DESKTOP_CHANNEL") ?: "none"
+val versionName: String = System.getenv("RAVEN_VERSION_NAME") ?: "0.1.0"
+val versionCode: String = System.getenv("RAVEN_VERSION_CODE") ?: "1"
+val channel: String = System.getenv("RAVEN_DESKTOP_CHANNEL") ?: "none"
 // The Windows product: "Raven Dev" (its own install and upgrade id) while builds are signed with
 // the public dev key, stable and beta alike, so turning betas on or off upgrades the same install.
-val devBuild = (System.getenv("NITRATE_DESKTOP_PRODUCT") ?: if (channel == "dev") "dev" else "release") == "dev"
+val devBuild = (System.getenv("RAVEN_DESKTOP_PRODUCT") ?: if (channel == "dev") "dev" else "release") == "dev"
 
 // The version and update channel, read by the app at run time.
 val versionFile = tasks.register("desktopVersion") {
@@ -31,7 +31,7 @@ val versionFile = tasks.register("desktopVersion") {
     inputs.property("values", values)
     outputs.dir(out)
     doLast {
-        val dir = out.get().asFile.resolve("dev/nitrate/desktop").apply { mkdirs() }
+        val dir = out.get().asFile.resolve("dev/raven/desktop").apply { mkdirs() }
         dir.resolve("version.properties").writeText(values.entries.joinToString("\n") { "${it.key}=${it.value}" } + "\n")
     }
 }
@@ -69,7 +69,7 @@ dependencies {
 
 compose.desktop {
     application {
-        mainClass = "dev.nitrate.desktop.MainKt"
+        mainClass = "dev.raven.desktop.MainKt"
         jvmArgs += listOf("-Xmx1g", "-Dfile.encoding=UTF-8")
 
         nativeDistributions {
@@ -86,7 +86,7 @@ compose.desktop {
             // What the app uses of the JDK, plus the Java Access Bridge so screen readers reach it.
             modules("java.instrument", "java.management", "java.naming", "java.net.http", "java.prefs", "java.sql", "jdk.unsupported", "jdk.crypto.ec", "jdk.accessibility")
             windows {
-                iconFile.set(project.file("icons/nitrate.ico"))
+                iconFile.set(project.file("icons/raven.ico"))
                 menuGroup = "Raven"
                 shortcut = true
                 dirChooser = true
@@ -94,7 +94,7 @@ compose.desktop {
                 // Fixed for good: Windows upgrades installs by it (dev builds are a separate app, as on Android).
                 upgradeUuid = if (devBuild) "6f0c4f2e-3a8b-4c1e-9d55-1e0b7a2f6c41" else "b7d3a1f0-5c2e-4e8a-a6f1-2d9c4b8e7a13"
             }
-            linux { iconFile.set(project.file("icons/nitrate.png")) }
+            linux { iconFile.set(project.file("icons/raven.png")) }
         }
     }
 }

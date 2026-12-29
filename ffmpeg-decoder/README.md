@@ -10,7 +10,7 @@ for devices whose hardware is 8-bit only), MPEG-2, MPEG-4 Part 2, VC-1 (from MKV
 one the device's own decoder just failed on (once, before the server converts it): the device's
 decoders are then left out for that format (`PlaybackSession`'s codec selector).
 
-- `src/main/java/dev/nitrate/ffmpeg`, `src/main/jni/ffmpeg_video_jni.cc`: Raven's own video
+- `src/main/java/dev/raven/ffmpeg`, `src/main/jni/ffmpeg_video_jni.cc`: Raven's own video
   decoder and renderer (Media3's FFmpeg video renderer is only a stub upstream). Frames come out
   as 8-bit 4:2:0 (10-bit and other layouts converted with libswscale) and are copied into the
   Surface as YV12. It sits after the device's own renderer, so hardware always goes first. There's
@@ -84,7 +84,7 @@ lost with 8 threads). `DrainingDecoderTest` covers it with a pretend codec, seek
 ## Dolby Digital encoder
 
 The same FFmpeg build has one encoder, Dolby Digital (AC-3, FFmpeg's own, LGPL): `Ac3Encoder`
-(`dev.nitrate.ffmpeg`, `ffmpeg_ac3_jni.cc`) encodes audio Raven has processed (Fuller dialogue,
+(`dev.raven.ffmpeg`, `ffmpeg_ac3_jni.cc`) encodes audio Raven has processed (Fuller dialogue,
 Clearer dialogue, Night mode) so a soundbar or receiver gets Dolby Digital rather than PCM, when
 the user turns on "Send processed audio as Dolby Digital" (core-android `DolbyEncodingSink`,
 `docs/features/playback.md`).

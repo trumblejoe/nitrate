@@ -1,5 +1,5 @@
 // libass (ISC) with FreeType, HarfBuzz and FriBidi, built by tools/build-libass.sh, behind a small
-// JNI bridge that renders ASS/SSA subtitles into a bitmap for Nitrate's subtitle layer. Without
+// JNI bridge that renders ASS/SSA subtitles into a bitmap for Raven's subtitle layer. Without
 // that build the module still compiles and reports itself unavailable, so styled subtitles fall
 // back to Media3's simpler rendering.
 plugins {
@@ -10,7 +10,7 @@ plugins {
 val libassBuilt = file("src/main/jni/libass/android-libs").exists()
 
 android {
-    namespace = "dev.nitrate.ass"
+    namespace = "dev.raven.ass"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }

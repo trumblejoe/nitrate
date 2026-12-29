@@ -1,0 +1,444 @@
+package dev.raven.mobile.ui
+
+import dev.raven.android.words.text
+import dev.raven.core.words.joined
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import dev.raven.android.playback.ChatChoices
+import dev.raven.core.companion.ChatPick
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import dev.raven.core.model.MediaItem
+import dev.raven.core.model.StreamKind
+import dev.raven.core.playback.TrackSetup
+import dev.raven.core.playback.audioChoices
+import dev.raven.core.playback.subtitleChoices
+import kotlinx.coroutines.launch
+import dev.raven.mobile.ui.res.Res
+import dev.raven.mobile.ui.res.cancel
+import dev.raven.mobile.ui.res.close
+import dev.raven.mobile.ui.res.track_line_audio
+import dev.raven.mobile.ui.res.track_line_chat
+import dev.raven.mobile.ui.res.track_line_chat_choices
+import dev.raven.mobile.ui.res.track_line_chat_off
+import dev.raven.mobile.ui.res.track_line_chat_on
+import dev.raven.mobile.ui.res.track_line_delete
+import dev.raven.mobile.ui.res.track_line_delete_thread
+import dev.raven.mobile.ui.res.track_line_group
+import dev.raven.mobile.ui.res.track_line_groups
+import dev.raven.mobile.ui.res.track_line_individual
+import dev.raven.mobile.ui.res.track_line_loading
+import dev.raven.mobile.ui.res.track_line_new_thread
+import dev.raven.mobile.ui.res.track_line_people
+import dev.raven.mobile.ui.res.track_line_share
+import dev.raven.mobile.ui.res.track_line_share_more
+import dev.raven.mobile.ui.res.track_line_start
+import dev.raven.mobile.ui.res.track_line_start_group_thread
+import dev.raven.mobile.ui.res.track_line_start_individual_thread
+import dev.raven.mobile.ui.res.track_line_stop
+import dev.raven.mobile.ui.res.track_line_stop_all
+import dev.raven.mobile.ui.res.track_line_stop_sharing
+import dev.raven.mobile.ui.res.track_line_subtitles
+import dev.raven.mobile.ui.res.track_line_user_name
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * "Audio: Japanese · 5.1" and "Subtitles: English": what [item] will start with (the pick for its
+ * show or itself, else the server's picks), each opening the player's track list. A pick is
+ * remembered like one made while playing, so Play and the next episode follow it.
+ */
+@Composable
+fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifier, chat: dev.raven.android.playback.DetailsChat? = null, quiet: Boolean = false) {
+    val scope = rememberCoroutineScope()
+    var setup by remember(item.id) { mutableStateOf<TrackSetup?>(null) }
+    LaunchedEffect(item.id) { setup = runCatching { actions.container.trackSetup(item) }.getOrNull() }
+    val s = setup?.takeIf { it.hasChoices }
+    // Chat (a title in one of the user's watch groups): Off, On or an older thread replayed too, for the playback Play starts here only.
+    val chatFor = item.takeIf { it.isPlayable && chat?.choosable?.invoke(it) == true }
+    val picks by dev.raven.android.playback.ChatChoices.picks.collectAsState()
+    // Until picked here, the user's own setting (Settings, Group chat).
+    val chatDefault = ChatPick.default(chat?.chatOn?.invoke(LocalDisplayPrefs.current) ?: true)
+    val chatPick = chatFor?.let { picks[it.id] } ?: chatDefault
+    // Read again when the page's pill flips (Group and Individual list different conversations).
+    var threads by remember(chatFor?.id, chat?.viewing) { mutableStateOf<dev.raven.core.companion.ChatLists?>(null) }
+    chatFor?.let { f -> LaunchedEffect(f.id, chat?.viewing) { dev.raven.android.playback.ChatChoices.viewing(f.id, chat?.viewing) } }
+    val offsetAt = { ms: Long -> (dev.raven.mobile.platform.timeZoneOffsetMsAt(ms) / 60_000).toInt() }
+    if (s == null && chatFor == null) return
+    var picking by remember { mutableStateOf<StreamKind?>(null) }
+    var choosingChat by remember { mutableStateOf(false) }
+    val easy = LocalDisplayPrefs.current.easyMode
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(if (quiet) 20.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (quiet) 0.dp else 8.dp)) {
+        if (s != null) {
+            TrackPill(stringResource(Res.string.track_line_audio), s.audioName.text(), quiet) { picking = StreamKind.AUDIO }
+            TrackPill(stringResource(Res.string.track_line_subtitles), s.subtitleName.text(), quiet) { picking = StreamKind.SUBTITLE }
+        }
+        if (chatFor != null) TrackPill(stringResource(Res.string.track_line_chat), ChatPick.label(chatPick, threads?.groups.orEmpty(), threads?.solo.orEmpty(), offsetAt).text(), quiet) { choosingChat = true }
+    }
+    val canRemove = actions.container.account.collectAsState().value?.isAdmin == true &&
+        actions.container.companionOffers(dev.raven.core.diagnostics.TrackFixes.FEATURE) && !LocalDisplayPrefs.current.easyMode
+    if (s != null) picking?.let { kind ->
+        val audio = kind == StreamKind.AUDIO
+        TrackPicker(
+            if (audio) stringResource(Res.string.track_line_audio) else stringResource(Res.string.track_line_subtitles),
+            if (audio) s.audioChoices() else s.subtitleChoices(),
+            if (audio) s.audioIndex else s.subtitleIndex,
+            onSelect = { index ->
+                picking = null
+                scope.launch { setup = actions.container.pickTrack(item, s, kind, index) }
+            },
+            // Admins (not in easy mode) can remove a track Raven made from here.
+            onRemove = if (audio || !canRemove) null else ({ choice ->
+                picking = null
+                scope.launch { setup = runCatching { actions.container.removeMadeTrack(item, s, choice) }.getOrNull() ?: s }
+            }),
+        ) { picking = null }
+    }
+    if (choosingChat && chatFor != null && chat != null) {
+        LaunchedEffect(chatFor.id) { if (threads == null) threads = chat.threads(chatFor) }
+        ChatPicker(
+            chatPick, threads, offsetAt, chat, easy = LocalDisplayPrefs.current.easyMode,
+            reload = { threads = chat.threads(chatFor) },
+            onPick = { p -> ChatChoices.choose(chatFor.id, p); choosingChat = false },
+            onFavourite = { t -> scope.launch { runCatching { chat.favourite(chatFor, t.id, !t.favourite) }.onSuccess { threads = chat.threads(chatFor) } } },
+            onStart = { g -> scope.launch { runCatching { chat.startThread(chatFor, g.groupId) }.onSuccess { threads = chat.threads(chatFor) } } },
+            onStartSolo = { scope.launch { runCatching { chat.startSolo(chatFor) }.onSuccess { threads = chat.threads(chatFor) } } },
+        ) { choosingChat = false }
+    }
+}
+
+/**
+ * The details page's Chat choice: Off, On, or an older thread replayed too (each with a heart; null:
+ * still looking for them), the group's creator's Start a new thread (asked first), and with
+ * Individual chat the user's own threads (the check; Share…, Stop sharing, Delete; no Share in easy
+ * mode) and those shared with them ("Will's chat · 2026/11/28", to replay).
+ */
+@Composable
+private fun ChatPicker(
+    chosen: ChatPick,
+    lists: dev.raven.core.companion.ChatLists?,
+    offsetAt: (Long) -> Int,
+    chat: dev.raven.android.playback.DetailsChat,
+    easy: Boolean,
+    reload: suspend () -> Unit,
+    onPick: (ChatPick) -> Unit,
+    onFavourite: (dev.raven.core.companion.ChatThread) -> Unit,
+    onStart: (dev.raven.core.companion.ThreadGroup) -> Unit,
+    onStartSolo: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var asking by remember { mutableStateOf<dev.raven.core.companion.ThreadGroup?>(null) }
+    var askingSolo by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf<dev.raven.core.companion.ChatThread?>(null) }
+    var unsharing by remember { mutableStateOf<dev.raven.core.companion.ChatThread?>(null) }
+    var deleting by remember { mutableStateOf<dev.raven.core.companion.ChatThread?>(null) }
+    var choicesFor by remember { mutableStateOf<dev.raven.core.companion.ChatThread?>(null) }
+    val scope = rememberCoroutineScope()
+    val groups = lists?.groups
+    // Share… takes the list's place (one dialog at a time: its name field needs the keyboard).
+    if (sharing == null) RavenDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.track_line_chat)) },
+        text = {
+            androidx.compose.foundation.lazy.LazyColumn {
+                item { ChatChoice(stringResource(Res.string.track_line_chat_off), null, chosen == ChatPick.Off) { onPick(ChatPick.Off) } }
+                item { ChatChoice(stringResource(Res.string.track_line_chat_on), null, chosen == ChatPick.On) { onPick(ChatPick.On) } }
+                if (groups == null) item { Text(stringResource(Res.string.track_line_loading), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                groups.orEmpty().forEach { g ->
+                    if (g.older.isNotEmpty() || g.canStart) item(key = "h-${g.groupId}") {
+                        ChatHeading(group = true, (if (groups.orEmpty().size > 1) listOf(dev.raven.core.partners.Viewing.GROUP, dev.raven.core.words.Words.plain(g.title)).joined() else dev.raven.core.partners.Viewing.GROUP).text())
+                    }
+                    items(g.older.size, key = { g.older[it].id }) { i ->
+                        val t = g.older[i]
+                        val p = ChatPick.Replay(t.id)
+                        ThreadLine(t, onFavourite) {
+                            ChatChoice(dev.raven.core.companion.Threads.listed(t, offsetAt).text(), dev.raven.core.companion.Threads.detail(t).text(), chosen == p) { onPick(p) }
+                        }
+                    }
+                    if (g.canStart && g.current != null) item(key = "new-${g.groupId}") {
+                        androidx.compose.material3.TextButton(onClick = { asking = g }) { Text(stringResource(Res.string.track_line_new_thread)) }
+                    }
+                }
+                val mine = lists?.mine.orEmpty()
+                if (mine.isNotEmpty()) item(key = "h-mine") { ChatHeading(group = false, dev.raven.core.partners.Viewing.INDIVIDUAL.text()) }
+                items(mine.size, key = { "m-" + mine[it].id }) { i ->
+                    val t = mine[i]
+                    val p = ChatPick.Replay(t.id)
+                    val detail = dev.raven.core.companion.Threads.mineDetail(t).text()
+                    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                            if (t.current) {
+                                // What's written while watching Individual goes here: nothing to replay.
+                                androidx.compose.material3.ListItem(
+                                    // An empty slot the radio's size keeps its words in line with the others.
+                                    leadingContent = { androidx.compose.foundation.layout.Spacer(Modifier.size(24.dp)) },
+                                    headlineContent = { Text(dev.raven.core.companion.Threads.listed(t, offsetAt).text()) },
+                                    supportingContent = { Text(detail) },
+                                )
+                            } else {
+                                ChatChoice(dev.raven.core.companion.Threads.listed(t, offsetAt).text(), detail, chosen == p) { onPick(p) }
+                            }
+                        }
+                        androidx.compose.material3.IconButton(onClick = { choicesFor = t }) {
+                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.MoreVert, stringResource(Res.string.track_line_chat_choices))
+                        }
+                    }
+                }
+                if (mine.any { it.current }) item(key = "new-solo") {
+                    androidx.compose.material3.TextButton(onClick = { askingSolo = true }) { Text(stringResource(Res.string.track_line_new_thread)) }
+                }
+                val shared = lists?.sharedWithMe.orEmpty()
+                if (shared.isNotEmpty()) item(key = "h-shared") { ChatHeading(group = false, dev.raven.core.companion.Threads.SHARED.text()) }
+                items(shared.size, key = { "s-" + shared[it].id }) { i ->
+                    val t = shared[i]
+                    val p = ChatPick.Replay(t.id)
+                    ThreadLine(t, onFavourite) {
+                        ChatChoice(dev.raven.core.companion.Threads.listed(t, offsetAt).text(), dev.raven.core.companion.Threads.detail(t).text(), chosen == p) { onPick(p) }
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
+    )
+    asking?.let { g ->
+        RavenDialog(
+            onDismissRequest = { asking = null },
+            title = { Text(stringResource(Res.string.track_line_start_group_thread)) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = null; onStart(g) }) { Text(stringResource(Res.string.track_line_start)) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = null }) { Text(stringResource(Res.string.cancel)) } },
+        )
+    }
+    if (askingSolo) RavenDialog(
+        onDismissRequest = { askingSolo = false },
+        title = { Text(stringResource(Res.string.track_line_start_individual_thread)) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { askingSolo = false; onStartSolo() }) { Text(stringResource(Res.string.track_line_start)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { askingSolo = false }) { Text(stringResource(Res.string.cancel)) } },
+    )
+    // The user's own Individual chat's choices: Share… (not in easy mode), Stop sharing (when shared), Delete.
+    choicesFor?.let { t ->
+        RavenDialog(
+            onDismissRequest = { choicesFor = null },
+            title = { Text(dev.raven.core.companion.Threads.listed(t, offsetAt).text()) },
+            text = {
+                Column {
+                    if (!easy) androidx.compose.material3.TextButton(onClick = { choicesFor = null; sharing = t }) { Text(stringResource(Res.string.track_line_share_more)) }
+                    if (t.sharedWith.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { choicesFor = null; unsharing = t }) { Text(stringResource(Res.string.track_line_stop_sharing)) }
+                    androidx.compose.material3.TextButton(onClick = { choicesFor = null; deleting = t }) { Text(stringResource(Res.string.track_line_delete)) }
+                }
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { choicesFor = null }) { Text(stringResource(Res.string.close)) } },
+        )
+    }
+    sharing?.let { t -> ShareChatDialog(t, chat, onDone = { sharing = null; scope.launch { runCatching { reload() } } }) }
+    unsharing?.let { t ->
+        RavenDialog(
+            onDismissRequest = { unsharing = null },
+            title = { Text(stringResource(Res.string.track_line_stop_sharing)) },
+            text = {
+                Column {
+                    t.sharedWith.forEach { share ->
+                        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text(share.name, Modifier.weight(1f))
+                            androidx.compose.material3.TextButton(onClick = {
+                                unsharing = null
+                                scope.launch { runCatching { chat.unshare(t.id, listOfNotNull(share.groupId), listOfNotNull(share.userId)) }; runCatching { reload() } }
+                            }) { Text(stringResource(Res.string.track_line_stop)) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    unsharing = null
+                    scope.launch { runCatching { chat.unshare(t.id, null, null) }; runCatching { reload() } }
+                }) { Text(stringResource(Res.string.track_line_stop_all)) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { unsharing = null }) { Text(stringResource(Res.string.cancel)) } },
+        )
+    }
+    deleting?.let { t ->
+        RavenDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(stringResource(Res.string.track_line_delete_thread)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    deleting = null
+                    scope.launch { runCatching { chat.delete(t.id) }; runCatching { reload() } }
+                }) { Text(stringResource(Res.string.track_line_delete)) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { deleting = null }) { Text(stringResource(Res.string.cancel)) } },
+        )
+    }
+}
+
+/** A list heading with its mark: the people mark for a group's threads, the check for Individual ones. */
+@Composable
+private fun ChatHeading(group: Boolean, text: String) {
+    androidx.compose.foundation.layout.Row(Modifier.padding(top = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.material3.Icon(
+            if (group) RavenIcons.Group else androidx.compose.material.icons.Icons.Default.Check, if (group) stringResource(Res.string.track_line_group) else stringResource(Res.string.track_line_individual),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp),
+        )
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A thread's line with its heart (a favourite is never deleted by the server's time rules). */
+@Composable
+private fun ThreadLine(t: dev.raven.core.companion.ChatThread, onFavourite: (dev.raven.core.companion.ChatThread) -> Unit, content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { content() }
+        androidx.compose.material3.IconButton(onClick = { onFavourite(t) }) {
+            androidx.compose.material3.Icon(
+                if (t.favourite) androidx.compose.material.icons.Icons.Filled.Favorite else androidx.compose.material.icons.Icons.Filled.FavoriteBorder,
+                dev.raven.core.companion.Threads.heart(t).text(),
+                tint = if (t.favourite) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * Share… an Individual thread: the user's groups on its title and the people they can see (never
+ * private accounts), or a typed name. A live link: what they write in it later shows too. The answer
+ * is always "Shared", whether a typed name is an account or not.
+ */
+@Composable
+private fun ShareChatDialog(t: dev.raven.core.companion.ChatThread, chat: dev.raven.android.playback.DetailsChat, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var choices by remember(t.id) { mutableStateOf<dev.raven.core.companion.ShareChoices?>(null) }
+    LaunchedEffect(t.id) { choices = runCatching { chat.shareChoices(t.id) }.getOrNull() ?: dev.raven.core.companion.ShareChoices(emptyList(), emptyList()) }
+    var groups by remember { mutableStateOf(emptySet<String>()) }
+    var people by remember { mutableStateOf(emptySet<String>()) }
+    var typed by remember { mutableStateOf("") }
+    val already = t.sharedWith.mapNotNull { it.groupId ?: it.userId }.toSet()
+    RavenDialog(
+        onDismissRequest = onDone,
+        title = { Text(stringResource(Res.string.track_line_share)) },
+        text = {
+            ShareChatForm(
+                choices, already, groups, people, typed,
+                onGroup = { id -> groups = if (id in groups) groups - id else groups + id },
+                onPerson = { id -> people = if (id in people) people - id else people + id },
+                onTyped = { typed = it },
+            )
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(
+                enabled = groups.isNotEmpty() || people.isNotEmpty() || typed.isNotBlank(),
+                onClick = {
+                    scope.launch {
+                        // Whatever the answer, it closes the same way: nothing says whether a typed name is an account.
+                        runCatching { chat.share(t.id, groups.toList(), people.toList(), listOfNotNull(typed.trim().ifEmpty { null })) }
+                        onDone()
+                    }
+                },
+            ) { Text(stringResource(Res.string.track_line_share)) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDone) { Text(stringResource(Res.string.cancel)) } },
+    )
+}
+
+/**
+ * Share…'s choices: the user's groups on the title (the people mark) and the people they can see,
+ * as chips ("· shared already" where it is), and a typed name ([choices] null: still looking).
+ */
+@Composable
+fun ShareChatForm(
+    choices: dev.raven.core.companion.ShareChoices?,
+    already: Set<String>,
+    groups: Set<String>,
+    people: Set<String>,
+    typed: String,
+    onGroup: (String) -> Unit,
+    onPerson: (String) -> Unit,
+    onTyped: (String) -> Unit,
+) {
+    Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (choices == null) Text(stringResource(Res.string.track_line_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!choices?.groups.isNullOrEmpty()) {
+            Text(stringResource(Res.string.track_line_groups), style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                choices!!.groups.forEach { g -> ShareChip(g.title, group = true, on = g.id in groups, shared = g.id in already) { onGroup(g.id) } }
+            }
+        }
+        if (!choices?.people.isNullOrEmpty()) {
+            Text(stringResource(Res.string.track_line_people), style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                choices!!.people.forEach { p -> ShareChip(p.name, group = false, on = p.id in people, shared = p.id in already) { onPerson(p.id) } }
+            }
+        }
+        androidx.compose.material3.OutlinedTextField(
+            typed, onTyped, label = { Text(stringResource(Res.string.track_line_user_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** A group (with the people mark) or a person to share with; one it's shared with already says so and can't be picked again. */
+@Composable
+private fun ShareChip(name: String, group: Boolean, on: Boolean, shared: Boolean, onToggle: () -> Unit) {
+    androidx.compose.material3.FilterChip(
+        selected = on || shared, onClick = onToggle, enabled = !shared,
+        label = { Text(name) },
+        leadingIcon = if (group) ({ androidx.compose.material3.Icon(RavenIcons.Group, stringResource(Res.string.track_line_group), Modifier.size(18.dp)) }) else null,
+    )
+}
+
+@Composable
+private fun ChatChoice(title: String, detail: String?, selected: Boolean, onClick: () -> Unit) {
+    androidx.compose.material3.ListItem(
+        modifier = Modifier.selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick),
+        leadingContent = { androidx.compose.material3.RadioButton(selected = selected, onClick = null) },
+        headlineContent = { Text(title) },
+        supportingContent = detail?.let { { Text(it) } },
+    )
+}
+
+@Composable
+fun TrackPill(label: String, value: String, quiet: Boolean = false, onClick: () -> Unit) {
+    // Quiet (a page in a look): one line of words, the name faint, so the buttons above stay the page's actions.
+    if (quiet) return Row(
+        // No padding at its sides: it starts on the edge the words above do.
+        Modifier.pressable(onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = LocalLookType.current?.fact ?: MaterialTheme.typography.labelLarge, color = LocalLookType.current?.faint ?: Color.White.copy(alpha = 0.6f))
+        Spacer(Modifier.width(6.dp))
+        Text(value, style = LocalLookType.current?.fact ?: MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.9f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+    Column(
+        Modifier.clip(RoundedCornerShape(14.dp)).background(dev.raven.showviews.look.LookColours.ButtonGlass).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp)).pressable(onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = accentTextColor())
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = Color.White)
+    }
+}

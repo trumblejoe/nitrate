@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Generates the decoding clips shipped inside the Raven Companion plugin
-# (companion/Nitrate.Companion/TestClips/decode_*, served at /Nitrate/TestClips, kind Decode): the
-# TV & receiver check plays each as playback would (the device's decoders, then Nitrate's own) and
+# (companion/Raven.Companion/TestClips/decode_*, served at /Raven/TestClips, kind Decode): the
+# TV & receiver check plays each as playback would (the device's decoders, then Raven's own) and
 # records whether it played, on what decoder and how smoothly; the interlaced one also asks whether
 # the moving bars' edges were smooth (a device that doesn't deinterlace shows combing).
 #
@@ -15,7 +15,7 @@
 #
 # Requires ffmpeg with libsvtav1, libvpx and libx264 (10-bit and 4:2:2). ONLY=<file> makes one.
 set -euo pipefail
-OUT="$(cd "$(dirname "$0")/.." && pwd)/companion/Nitrate.Companion/TestClips"
+OUT="$(cd "$(dirname "$0")/.." && pwd)/companion/Raven.Companion/TestClips"
 FONT="${FONT:-/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf}"
 FF=(ffmpeg -hide_banner -loglevel error -y)
 D=10
@@ -25,7 +25,7 @@ mkdir -p "$OUT"
 picture() { # label rate
   # A colon ends drawtext's text (H.264 4:2:2 came out as "2"): each is escaped.
   local label=${1//:/\\:}
-  echo "color=c=0x404040:size=1920x1080:rate=$2:duration=$D,drawbox=x='mod(t*700\\,1920)':y=0:w=80:h=ih:color=white:t=fill,drawbox=x='mod(t*700+960\\,1920)':y=0:w=80:h=ih:color=white:t=fill,drawtext=fontfile=$FONT:text='Nitrate decode check · $label':fontcolor=white:fontsize=h*0.05:x=(w-tw)/2:y=h*0.45"
+  echo "color=c=0x404040:size=1920x1080:rate=$2:duration=$D,drawbox=x='mod(t*700\\,1920)':y=0:w=80:h=ih:color=white:t=fill,drawbox=x='mod(t*700+960\\,1920)':y=0:w=80:h=ih:color=white:t=fill,drawtext=fontfile=$FONT:text='Raven decode check · $label':fontcolor=white:fontsize=h*0.05:x=(w-tw)/2:y=h*0.45"
 }
 tone() { echo "sine=frequency=440:sample_rate=48000:duration=$D"; }
 want() { [[ -z ${ONLY:-} || $ONLY == "$1" ]]; }

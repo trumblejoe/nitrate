@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Generates the "does it look right?" clips shipped inside the Raven Companion plugin
-# (companion/Nitrate.Companion/TestClips/look_*, served at /Nitrate/TestClips, kind Look): the TV &
+# (companion/Raven.Companion/TestClips/look_*, served at /Raven/TestClips, kind Look): the TV &
 # receiver check plays each and asks what the person sees.
 #
 #   look_blacklevel.mkv  Black level: on black (limited-range video level 16), five numbered bars
@@ -35,7 +35,7 @@
 #                         mid-grey, 23.976 pictures a second for 20 s: the phone's camera times how
 #                         long each picture stays (even: the display matched; 33/50 ms in turn: 3:2).
 set -euo pipefail
-OUT="$(cd "$(dirname "$0")/.." && pwd)/companion/Nitrate.Companion/TestClips"
+OUT="$(cd "$(dirname "$0")/.." && pwd)/companion/Raven.Companion/TestClips"
 FONT="${FONT:-/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf}"
 FF=(ffmpeg -hide_banner -loglevel error -y)
 mkdir -p "$OUT"
@@ -56,7 +56,7 @@ labels() {
 }
 
 if want look_blacklevel.mkv; then
-  "${FF[@]}" -f lavfi -i "color=c=black:size=1920x1080:rate=24000/1001:duration=20,format=yuv420p,geq=lum='$(bars)':cb=128:cr=128$(labels),drawtext=fontfile=$FONT:text='Nitrate black level check · bars 1 to 5 show, nothing under ×':fontcolor=0x8c8c8c:fontsize=40:x=(w-tw)/2:y=900" \
+  "${FF[@]}" -f lavfi -i "color=c=black:size=1920x1080:rate=24000/1001:duration=20,format=yuv420p,geq=lum='$(bars)':cb=128:cr=128$(labels),drawtext=fontfile=$FONT:text='Raven black level check · bars 1 to 5 show, nothing under ×':fontcolor=0x8c8c8c:fontsize=40:x=(w-tw)/2:y=900" \
     -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=48000" -t 20 \
     -c:v libx264 -preset slow -crf 6 -pix_fmt yuv420p -x264-params "keyint=48" \
     -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:a aac -b:a 64k -shortest "$OUT/look_blacklevel.mkv"
@@ -91,7 +91,7 @@ E 0 9223372036854775807 1 7391 1
 	cCr 0
 TBL
   # Clean grey with a band from dark to light, so the grain shows at every level.
-  "${FF[@]}" -f lavfi -i "color=c=0x808080:size=1920x1080:rate=24000/1001:duration=20,format=yuv420p,geq=lum='if(between(Y\\,120\\,359)\\,32+X*192/1920\\,128)':cb=128:cr=128,drawtext=fontfile=$FONT:text='Nitrate film grain check · fine moving grain, not flat grey':fontcolor=0xd0d0d0:fontsize=40:x=(w-tw)/2:y=900" \
+  "${FF[@]}" -f lavfi -i "color=c=0x808080:size=1920x1080:rate=24000/1001:duration=20,format=yuv420p,geq=lum='if(between(Y\\,120\\,359)\\,32+X*192/1920\\,128)':cb=128:cr=128,drawtext=fontfile=$FONT:text='Raven film grain check · fine moving grain, not flat grey':fontcolor=0xd0d0d0:fontsize=40:x=(w-tw)/2:y=900" \
     -c:v libaom-av1 -cpu-used 6 -row-mt 1 -crf 24 -g 48 -aom-params "film-grain-table=$WORK/grain.tbl" -pix_fmt yuv420p \
     -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -f ivf "$WORK/grain.ivf"
   "${FF[@]}" -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=48000" -t 20 -c:a libopus -b:a 32k "$WORK/silence.mka"
@@ -143,13 +143,13 @@ print(f"{f.rsplit('/', 1)[-1]} greys {sorted(set(got.values()))}")
 PY2
 }
 if want look_peaks_hdr10.mp4; then
-  "${FF[@]}" -f lavfi -i "$(peaks 509 723 'Nitrate HDR highlights · HDR10 · your phone measures the two greys')" \
+  "${FF[@]}" -f lavfi -i "$(peaks 509 723 'Raven HDR highlights · HDR10 · your phone measures the two greys')" \
     -c:v libx265 -pix_fmt yuv420p10le -crf 30 -tag:v hvc1 -color_range tv -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc \
     -x265-params "$HDR10_PARAMS" -an "$OUT/look_peaks_hdr10.mp4"
   check_peaks look_peaks_hdr10.mp4 509 723
 fi
 if want look_peaks_hlg.mp4; then
-  "${FF[@]}" -f lavfi -i "$(peaks 616 940 'Nitrate HDR highlights · HLG · your phone measures the two greys')" \
+  "${FF[@]}" -f lavfi -i "$(peaks 616 940 'Raven HDR highlights · HLG · your phone measures the two greys')" \
     -c:v libx265 -pix_fmt yuv420p10le -crf 30 -tag:v hvc1 -color_range tv -color_primaries bt2020 -color_trc arib-std-b67 -colorspace bt2020nc \
     -x265-params "$HLG_PARAMS" -an "$OUT/look_peaks_hlg.mp4"
   check_peaks look_peaks_hlg.mp4 616 940
@@ -161,7 +161,7 @@ if want look_black_steps.mkv; then
     expr="if(lt(T\\,$(echo "$BLACK_SETTLE + $BLACK_WHITE + ($i + 1) * $BLACK_STEP" | bc))\\,${BLACK_LEVELS[$i]}\\,$expr)"
   done
   expr="if(lt(T\\,$BLACK_SETTLE)\\,30\\,if(lt(T\\,$((BLACK_SETTLE + BLACK_WHITE)))\\,235\\,$expr))"
-  "${FF[@]}" -f lavfi -i "color=c=black:size=1920x1080:rate=24000/1001:duration=18,format=yuv420p,geq=lum='$expr':cb=128:cr=128,drawtext=fontfile=$FONT:text='Nitrate black steps · your phone measures each one':fontcolor=0x8c8c8c:fontsize=40:x=(w-tw)/2:y=h-120:enable='lt(t\\,$BLACK_SETTLE)'" \
+  "${FF[@]}" -f lavfi -i "color=c=black:size=1920x1080:rate=24000/1001:duration=18,format=yuv420p,geq=lum='$expr':cb=128:cr=128,drawtext=fontfile=$FONT:text='Raven black steps · your phone measures each one':fontcolor=0x8c8c8c:fontsize=40:x=(w-tw)/2:y=h-120:enable='lt(t\\,$BLACK_SETTLE)'" \
     -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=48000" -t 18 \
     -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -x264-params "keyint=48" \
     -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:a aac -b:a 64k -shortest "$OUT/look_black_steps.mkv"
@@ -184,7 +184,7 @@ if want look_cadence.mkv; then
   # A white bar (320 px) one step (40 px) further each picture, off the right edge and back in from the left.
   "${FF[@]}" -f lavfi -i "color=c=0x808080:size=1920x1080:rate=24000/1001:duration=20" -f lavfi -i "color=c=0xEBEBEB:size=320x1080:rate=24000/1001:duration=20" \
     -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=48000" \
-    -filter_complex "[0:v][1:v]overlay=x='mod(n*40\\,2240)-320':y=0:eval=frame,drawtext=fontfile=$FONT:text='Nitrate film motion · 23.976 · your phone times each picture':fontcolor=0xd0d0d0:fontsize=34:x=(w-tw)/2:y=h-90,format=yuv420p[v]" \
+    -filter_complex "[0:v][1:v]overlay=x='mod(n*40\\,2240)-320':y=0:eval=frame,drawtext=fontfile=$FONT:text='Raven film motion · 23.976 · your phone times each picture':fontcolor=0xd0d0d0:fontsize=34:x=(w-tw)/2:y=h-90,format=yuv420p[v]" \
     -map "[v]" -map 2:a -t 20 -c:v libx264 -preset slow -crf 30 -pix_fmt yuv420p -x264-params "keyint=48" \
     -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:a aac -b:a 64k -shortest "$OUT/look_cadence.mkv"
   # Every picture differs from the one before (the bar moved), at 24000/1001.

@@ -24,7 +24,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if (-not $Folder) { $Folder = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Raven device tests' }
-$script:CheckId = 'dev.nitrate.devicecheck'
+$script:CheckId = 'dev.raven.devicecheck'
 # What goes through the command line, unquoted.
 $script:Plain = '^[A-Za-z0-9._:-]+$'
 
@@ -111,7 +111,7 @@ function Connect-Tv([string]$Address, [string]$Serial) {
 # Raven's id on the TV: a build signed with the release key or the dev key; the newer when both are there.
 function Find-Raven {
     $newest = $null; $when = ''
-    foreach ($id in 'dev.nitrate.tv', 'dev.nitrate.tv.dev') {
+    foreach ($id in 'dev.raven.tv', 'dev.raven.tv.dev') {
         if ((Get-Shell "dumpsys package $id") -match 'lastUpdateTime=(\S+ \S+)' -and $Matches[1] -gt $when) { $newest = $id; $when = $Matches[1] }
     }
     if (-not $newest) { throw 'Raven isn''t installed on that TV' }
@@ -142,11 +142,11 @@ function Invoke-Checks($Build) {
     # The checks keep their results in their own app's folder (Fire OS lets ADB into no other of its folders);
     # run-as reads them there, and they are copied through $there. Both emptied first, so an old report is
     # never taken for this one's.
-    $there = '/data/local/tmp/nitrate-device-checks'
+    $there = '/data/local/tmp/raven-device-checks'
     [void](Get-Shell "run-as $($script:CheckId) rm -rf files/run")
     [void](Get-Shell "rm -rf $there")
     Write-Line 'Running the checks (about a quarter of an hour). Please leave the remote alone; opening another app stops them.'
-    $run = Invoke-Adb "shell am instrument -w -r -e class dev.nitrate.devicecheck.DeviceChecks -e app $app $More $($script:CheckId)/androidx.test.runner.AndroidJUnitRunner" 3600
+    $run = Invoke-Adb "shell am instrument -w -r -e class dev.raven.devicecheck.DeviceChecks -e app $app $More $($script:CheckId)/androidx.test.runner.AndroidJUnitRunner" 3600
     [void](Get-Shell "mkdir -p $there")
     $copied = Get-Shell "run-as $($script:CheckId) tar -c -C files/run . | tar -x -C $there" 300
     [void](Invoke-Adb "pull $there/. `"$results`"" 300)
@@ -194,7 +194,7 @@ function Start-Run {
     $run = Invoke-Checks $build
     if ($run.InUse) { Write-Line 'Another app was opened on the TV, so the checks stopped. Run this again when the TV is free.'; return }
 
-    Write-Line "Raven $($run.Report.about.Nitrate) on $($run.Report.about.Device)"
+    Write-Line "Raven $($run.Report.about.Raven) on $($run.Report.about.Device)"
     $failed = @($run.Report.findings | Where-Object { $_.outcome -eq 'FAILED' } | ForEach-Object { $_.check })
     $before = @(); if ($state) { $before = @($state.failed) }
     $new = @($failed | Where-Object { $before -notcontains $_ })

@@ -1,6 +1,6 @@
 Frame threading for the VC-1 (and WMV3) decoder, for FFmpeg release/6.0.
 
-Nitrate's own change to FFmpeg (December 2026), under FFmpeg's licence, the LGPL 2.1 or later.
+Raven's own change to FFmpeg (December 2026), under FFmpeg's licence, the LGPL 2.1 or later.
 FFmpeg decodes VC-1 on one thread only. With this, each progressive picture is decoded on a
 thread of its own, which waits for the rows it needs of the pictures it refers to. Interlaced
 pictures are still decoded one at a time. tools/build-ffmpeg.sh applies it; how it was checked,

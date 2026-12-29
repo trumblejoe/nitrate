@@ -1,5 +1,5 @@
-// The checks that work Nitrate on an emulator or a real TV (docs/features/device-tests.md): a small app
-// that is its own instrumentation, so it drives the installed Nitrate from outside with the remote's
+// The checks that work Raven on an emulator or a real TV (docs/features/device-tests.md): a small app
+// that is its own instrumentation, so it drives the installed Raven from outside with the remote's
 // keys, whatever key or shrinking that build has. Built and published by
 // .github/workflows/device-tests.yml; installed and started by tools/device-tests/.
 plugins {
@@ -7,26 +7,26 @@ plugins {
 }
 
 android {
-    namespace = "dev.nitrate.devicecheck"
+    namespace = "dev.raven.devicecheck"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "dev.nitrate.devicecheck"
+        applicationId = "dev.raven.devicecheck"
         minSdk = 28
         targetSdk = 36
-        versionCode = System.getenv("NITRATE_VERSION_CODE")?.toInt() ?: 1
-        versionName = System.getenv("NITRATE_VERSION_NAME") ?: "0.1.0"
+        versionCode = System.getenv("RAVEN_VERSION_CODE")?.toInt() ?: 1
+        versionName = System.getenv("RAVEN_VERSION_NAME") ?: "0.1.0"
     }
 
     // Always the public dev key (signing/README.md), so each build installs over the last.
     signingConfigs {
         getByName("debug") {
             storeFile = rootProject.file("signing/dev.jks")
-            storePassword = "nitrate-dev"
-            keyAlias = "nitrate-dev"
-            keyPassword = "nitrate-dev"
+            storePassword = "raven-dev"
+            keyAlias = "raven-dev"
+            keyPassword = "raven-dev"
         }
     }
 

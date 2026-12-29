@@ -105,7 +105,7 @@ The reel keeps turning.
 EOF
 cat > "$show/tvshow.nfo" <<'EOF'
 <?xml version="1.0" encoding="utf-8"?>
-<tvshow><title>Test Show</title><status>Continuing</status><studio>Nitrate Pictures</studio><airs_dayofweek>Sunday</airs_dayofweek><airs_time>21:00</airs_time><premiered>2021-01-03</premiered>
+<tvshow><title>Test Show</title><status>Continuing</status><studio>Raven Pictures</studio><airs_dayofweek>Sunday</airs_dayofweek><airs_time>21:00</airs_time><premiered>2021-01-03</premiered>
 <actor><name>Maya Ortiz</name><role>Iris Vale</role><type>Actor</type></actor></tvshow>
 EOF
 episode() { # file, title, season, number, aired, extra

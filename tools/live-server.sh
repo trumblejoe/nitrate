@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # For CI's live check (.github/workflows/live.yml): Jellyfin 12.4 in the background with
-# tools/live-library.sh's library, set up through its startup API with the user nitrate /
-# nitrate-live, libraries scanned. Leaves the server running; its log is <dir>/log/.
+# tools/live-library.sh's library, set up through its startup API with the user raven /
+# raven-live, libraries scanned. Leaves the server running; its log is <dir>/log/.
 # With a Companion package (the release's raven-companion-<v>.zip), it's installed the way the
 # plugin catalogue installs it, in the data folder's plugins/, before the server starts.
 # Usage: tools/live-server.sh <dir> [companion.zip]
@@ -39,11 +39,11 @@ json='Content-Type: application/json'
 step() { for _ in 1 2 3 4 5; do curl -sf "$@" && return 0; sleep 3; done; echo "Failed: $*"; curl -s -i "$@"; return 1; }
 step -X POST "$url/Startup/Configuration" -H "$json" -d '{"UICulture":"en-US","MetadataCountryCode":"US","PreferredMetadataLanguage":"en"}'
 step "$url/Startup/User" > /dev/null
-step -X POST "$url/Startup/User" -H "$json" -d '{"Name":"nitrate","Password":"nitrate-live"}'
+step -X POST "$url/Startup/User" -H "$json" -d '{"Name":"raven","Password":"raven-live"}'
 step -X POST "$url/Startup/RemoteAccess" -H "$json" -d '{"EnableRemoteAccess":true,"EnableAutomaticPortMapping":false}'
 step -X POST "$url/Startup/Complete"
 client='MediaBrowser Client="live-check", Device="ci", DeviceId="live-check", Version="1"'
-token=$(curl -sf -X POST "$url/Users/AuthenticateByName" -H "$json" -H "Authorization: $client" -d '{"Username":"nitrate","Pw":"nitrate-live"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["AccessToken"])')
+token=$(curl -sf -X POST "$url/Users/AuthenticateByName" -H "$json" -H "Authorization: $client" -d '{"Username":"raven","Pw":"raven-live"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["AccessToken"])')
 auth="Authorization: $client, Token=\"$token\""
 # The folder both as the query's paths and in the body's PathInfos (which is what 12.4 reads).
 # Films go into collections by their NFO <set> (AutomaticallyAddToCollection).

@@ -18,9 +18,9 @@ on:
   push:
     paths:
       - 'devicecheck/**'
-      - 'tv/src/main/java/dev/nitrate/tv/DeviceCheckDoor.kt'
-      - 'mobile/src/main/java/dev/nitrate/mobile/DeviceCheckDoor.kt'
-      - 'core-android/src/main/java/dev/nitrate/android/checks/**'
+      - 'tv/src/main/java/dev/raven/tv/DeviceCheckDoor.kt'
+      - 'mobile/src/main/java/dev/raven/mobile/DeviceCheckDoor.kt'
+      - 'core-android/src/main/java/dev/raven/android/checks/**'
       - 'tools/device-tests/**'
       - '.github/workflows/device-tests.yml'
 permissions:
@@ -62,7 +62,7 @@ jobs:
             if [ "$last" = "$GITHUB_SHA" ]; then go=false; echo "::notice::Nothing new since the last test build."; fi
           fi
           echo "go=$go" >> "$GITHUB_OUTPUT"
-      # No key given: signed with the public dev key (this build of Nitrate is only for the emulator).
+      # No key given: signed with the public dev key (this build of Raven is only for the emulator).
       - uses: ./.github/actions/android-release-setup
         if: steps.new.outputs.go == 'true'
         with:
@@ -71,11 +71,11 @@ jobs:
         if: steps.new.outputs.go == 'true'
         run: |
           # A version above every release's, so no update is offered over the checks.
-          NITRATE_VERSION_CODE=9999999 ./gradlew :tv:assembleRelease :mobile:assembleRelease --console=plain
+          RAVEN_VERSION_CODE=9999999 ./gradlew :tv:assembleRelease :mobile:assembleRelease --console=plain
           ./gradlew :devicecheck:assembleDebug --console=plain
           mkdir dist
-          cp tv/build/outputs/apk/release/tv-release.apk dist/nitrate.apk
-          cp mobile/build/outputs/apk/release/mobile-release.apk dist/nitrate-phone.apk
+          cp tv/build/outputs/apk/release/tv-release.apk dist/raven.apk
+          cp mobile/build/outputs/apk/release/mobile-release.apk dist/raven-phone.apk
           cp devicecheck/build/outputs/apk/debug/devicecheck-debug.apk dist/device-check-tests.apk
           cp tools/device-tests/raven-device-tests.ps1 dist/
           jq -n --arg commit "$GITHUB_SHA" --arg tests "$(sha256sum dist/device-check-tests.apk | cut -d' ' -f1)" \
@@ -163,7 +163,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swangle_indirect -no-boot-anim -camera-back none
           script: tools/device-tests/rehearse-phone.sh
-      # The emulator can freeze whole as the screen turns back upright (seen leaving the player; Nitrate's part ends there).
+      # The emulator can freeze whole as the screen turns back upright (seen leaving the player; Raven's part ends there).
       # Only then, with no check failed, a second and last try: a fresh phone, and a fresh server, as the first try's plays
       # are marked watched there. The first one's records are kept in first-try/.
       - name: The emulator froze, so all is started afresh
@@ -224,7 +224,7 @@ jobs:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           gh release view device-tests >/dev/null 2>&1 || GH_TOKEN="$RELEASE_TOKEN" gh release create device-tests --prerelease --latest=false --target "$GITHUB_SHA" \
-            --title "Device tests" --notes "The checks that drive Nitrate on a real TV, and the Windows script that runs them (docs/features/device-tests.md). Not for installing by hand."
+            --title "Device tests" --notes "The checks that drive Raven on a real TV, and the Windows script that runs them (docs/features/device-tests.md). Not for installing by hand."
           # build.json last: it names the checks by checksum, so a PC never takes a half-changed set.
           gh release upload device-tests dist/device-check-tests.apk dist/raven-device-tests.ps1 --clobber
           gh release upload device-tests dist/build.json --clobber

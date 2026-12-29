@@ -9,18 +9,18 @@ controllers, hosted services, scheduled tasks, segment providers (only those reg
 services) and startup filters only then. So
 the plugin is two assemblies:
 
-- **Shell**: `companion/Nitrate.Companion` → `Nitrate.Companion.dll`, the only assembly Jellyfin
+- **Shell**: `companion/Raven.Companion` → `Raven.Companion.dll`, the only assembly Jellyfin
   loads (meta.json `assemblies`). Same plugin id (a storage key: never change it), name, `Plugin`
   class, `PluginConfiguration` (with `SmartRule`/`CatalogSettings`, data only), dashboard page and
   embedded test clips, and listening (`Hosting/Listening`: the speech engine's native libraries load
   from files beside the plugin and stay loaded, which a swapped logic can't do). Small and rarely
   changed; a shell change is an ordinary plugin update that needs a restart.
-- **Logic**: `companion/Nitrate.Companion.Logic` → `Nitrate.Companion.Logic.dll` plus its private
+- **Logic**: `companion/Raven.Companion.Logic` → `Raven.Companion.Logic.dll` plus its private
   libraries (SharpCompress), shipped as a *logic package* and loaded by the shell into a collectible
   `AssemblyLoadContext`. Everything else: the API (the controllers, unchanged, run by the logic's
-  own router), hubs, storage, scanners, rules. Namespaces stayed `Nitrate.Companion.*`.
+  own router), hubs, storage, scanners, rules. Namespaces stayed `Raven.Companion.*`.
 
-## The contract (`Nitrate.Companion.Hosting`, in the shell)
+## The contract (`Raven.Companion.Hosting`, in the shell)
 
 - `ShellContract.Version` (now 4: the shell's `IListening` (2), `ICutting` (3) and `ISeeing` (4, CLIP's picture half for the clip filter), which the logic borrows from the server's container like Jellyfin services) and `Oldest`: the contract numbers this shell accepts. A logic
   package says which it was built for (`logic.json` `contract`, and `[assembly: CompanionLogic(typeof(Factory), contract)]`).
@@ -41,15 +41,15 @@ the plugin is two assemblies:
 
 ## What stays in the shell (registered with Jellyfin at start, forwarding to the current logic)
 
-- `Hosting/DispatchController`: `[Route("Nitrate")]` + `{**path}`, every method, `[ApiController]`,
+- `Hosting/DispatchController`: `[Route("Raven")]` + `{**path}`, every method, `[ApiController]`,
   `[Produces(application/json)]`, `[AllowAnonymous]`. It asks the logic which route matches and
   enforces that route's auth itself, exactly as the authorization middleware would (policy
   evaluator, then Jellyfin's result handler: 401/403), then runs the logic's action and returns its
   `IActionResult` to MVC, so status codes, ProblemDetails, content negotiation, files, ranges and
-  long polls behave as before. `Nitrate/Updates` stays a shell controller (a literal route wins
+  long polls behave as before. `Raven/Updates` stays a shell controller (a literal route wins
   over the catch-all), so updates work even without a logic.
 - `Hosting/LogicTasks`: one `IScheduledTask` per nightly task with the **same full type name** as
-  before (`Nitrate.Companion.Credits.CreditScanner`, …): Jellyfin keys a task's triggers and
+  before (`Raven.Companion.Credits.CreditScanner`, …): Jellyfin keys a task's triggers and
   history by the type's full name, so schedules and history stay. The logic's own task classes are
   renamed (`CreditScan`, …). A run cut off by a swap carries on in the new logic.
 - `Hosting/LogicSegments`: the `IMediaSegmentProvider`, always named "Raven Companion".
@@ -67,8 +67,8 @@ Jellyfin's, Microsoft.* (ASP.NET, DI, logging), `Microsoft.Data.Sqlite` and SQLi
 server, so types match. Names that must come from the server are never taken from a package.
 
 At start the shell picks the newest usable of: the last good downloaded package
-(`<data>/nitrate-companion/logic/<version>.zip` + `.sig`, checked again), and the built-in one in
-the plugin's folder (`logic/nitrate-companion-logic.zip`, put there by the release; trusted like the
+(`<data>/raven-companion/logic/<version>.zip` + `.sig`, checked again), and the built-in one in
+the plugin's folder (`logic/raven-companion-logic.zip`, put there by the release; trusted like the
 shell DLL beside it). If that one fails to start, the other is tried.
 
 ## Swap sequence (`LogicHost.SwapAsync`)
@@ -102,7 +102,7 @@ in `companion.db` and the other files already, or rebuilt (formats, presence, ra
 - Logic package `raven-companion-logic-<v>.zip`: `logic.json` (`version`, `contract`, `entry`,
   `assemblies`) and the DLLs. Made by `tools/companion-manifest.py logic`.
 - Signature: ECDSA P-256 over the zip's SHA-256 (`openssl dgst -sha256 -sign`, DER), checked by
-  the shell with the public key compiled into it (`AssemblyMetadata("NitrateLogicPublicKey")`, from
+  the shell with the public key compiled into it (`AssemblyMetadata("RavenLogicPublicKey")`, from
   the build property `LogicPublicKey`). A downloaded package is loaded only with a good signature,
   the right SHA-256, the version it was listed as and higher than the running one, and a contract the
   shell supports.
@@ -119,7 +119,7 @@ in `companion.db` and the other files already, or rebuilt (formats, presence, ra
   server ran old logic for ten minutes. The full look (plugin and logic) comes 10 minutes later, then every 6
   hours, not with auto-update off, and at once with "Check for updates now". It installs plugin
   updates through Jellyfin as before and swaps logic updates in at once. A logic that needs a newer
-  contract is left for the plugin update (restart), and `/Nitrate/Updates` says so.
+  contract is left for the plugin update (restart), and `/Raven/Updates` says so.
 
 ## One-time setup (repository owner)
 
@@ -136,7 +136,7 @@ logic that came with their plugin.
 
 ## Status
 
-`/Nitrate/Updates` keeps its fields and adds `Shell`, `Logic`, `LogicSource`, `LogicLoadedAt`,
+`/Raven/Updates` keeps its fields and adds `Shell`, `Logic`, `LogicSource`, `LogicLoadedAt`,
 `LastSwapAt`, `LastSwap`, `WaitingKind` (`restart` for a plugin update waiting for a restart, else
 null) and `LogicNeedsPlugin` (a logic version waiting for a newer plugin). The dashboard page shows
 the shell and logic versions and the last swap.
@@ -178,12 +178,12 @@ been through it.
 ## Smaller differences from before the split
 
 - The API no longer appears in Jellyfin's generated OpenAPI document (the catch-all is hidden from it).
-- A wrong method on a path the shell owns (`GET /Nitrate/Updates/Check`) is a 404 rather than 405.
+- A wrong method on a path the shell owns (`GET /Raven/Updates/Check`) is a 404 rather than 405.
 - Callers that come before the logic has started wait at most a minute (`LogicHost.StartWait`).
 
 ## Failure and rollback
 
-- No usable logic at all: `/Nitrate/*` answers 503 (except `/Nitrate/Updates`), tasks and segments
+- No usable logic at all: `/Raven/*` answers 503 (except `/Raven/Updates`), tasks and segments
   do nothing, and the updater keeps looking.
 - A new package that fails to load or start: the old logic carries on (or is started again), the
   version is remembered as bad, and the status says what happened.
@@ -204,6 +204,23 @@ gives it (`OwnName`, in the shell):
   waiting version the running copy's name (after an install, every ten minutes, and as the server stops).
 - **The segment provider's.** Found segments are kept under an id made from the name, and libraries keep
   their order and switched-off providers by it. `SegmentsRenamed` moves both once, as the server starts.
+
+- **The assembly's and its types'** (`FirstNames`, as the plugin is made: before Jellyfin reads any of
+  it). Jellyfin names the settings file after the assembly (`Raven.Companion.xml`) and keeps each scheduled
+  task's schedule and history in a file named after its type's full name; both are moved, and so are the
+  plugin's own folders (`<data>/raven-companion`, `<cache>/raven-companion`). A folder that can't be moved
+  goes on being used where it is, and is tried again at the next start: everything asks `CompanionFolders`
+  where it is.
+- **In Jellyfin's database** (`KeptRenamed`, before the logic starts): the apps' synced settings, device
+  backups and scripts (display preferences under the client name `raven`, by the MD5 of a name such as
+  `raven-display`; the names with a device's or profile's id in them are worked out from the ids in what is
+  kept), the marks on collections and groups' playlists (`RavenFranchise`, `RavenGroup`), and where the watch
+  orders' covers are. What is there under the new name already is never replaced.
+- **Beside videos**: what the unwanted tracks' remover kept (`.nitrate-removed`) gets its name now at the
+  first tidying, so Undo still works on it.
+
+The logic made before the change looks for a shell called Nitrate, so the contract became 5 and `Oldest`
+with it: neither side takes the other's from before.
 
 Raven Metadata DB does the same for its metadata provider (`Names`, `ProviderRenamed`, `PluginUpdater`).
 Tried on a real Jellyfin 12.4: published build → renamed build → the next one, the catalogue opened

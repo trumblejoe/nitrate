@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.nitrate.android"
+    namespace = "dev.raven.android"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
