@@ -740,7 +740,6 @@
     <string name="player_screen_downloaded">Downloaded</string>
     <string name="player_screen_transcoding">Transcoding</string>
     <string name="player_screen_direct_stream">Direct stream</string>
-    <string name="player_screen_write">Write beside the video (Ctrl+E)</string>
     <string name="player_screen_chapters">Chapters</string>
     <string name="player_screen_hide_lyrics">Hide lyrics</string>
     <string name="player_screen_lyrics">Lyrics</string>
@@ -748,6 +747,8 @@
     <string name="player_screen_subtitles">Subtitles</string>
     <string name="player_screen_info">Playback info</string>
     <string name="player_screen_more">More</string>
+    <string name="player_tools">Tools</string>
+    <string name="player_tools_write">Write beside the video</string>
     <string name="player_screen_keeps_buffering">It keeps buffering</string>
     <string name="player_screen_test_play_left">Test play · %1$d s left</string>
     <string name="player_screen_test_play_starting">Test play · starting…</string>

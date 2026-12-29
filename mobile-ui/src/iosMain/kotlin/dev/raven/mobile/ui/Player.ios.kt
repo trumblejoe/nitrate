@@ -36,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.UIKitViewController
 import dev.raven.core.model.ItemKind
@@ -64,7 +63,6 @@ import dev.raven.mobile.ui.res.player_ios_in_sync
 import dev.raven.mobile.ui.res.player_ios_keeps_buffering
 import dev.raven.mobile.ui.res.player_ios_media_info
 import dev.raven.mobile.ui.res.player_ios_minutes
-import dev.raven.mobile.ui.res.player_ios_more
 import dev.raven.mobile.ui.res.player_ios_off
 import dev.raven.mobile.ui.res.player_ios_pause
 import dev.raven.mobile.ui.res.player_ios_play
@@ -86,19 +84,13 @@ import dev.raven.mobile.ui.res.subtitle_look_mine
 import dev.raven.mobile.ui.res.subtitle_look_smart
 import dev.raven.mobile.ui.res.subtitle_look_smart_mine
 import dev.raven.mobile.ui.res.subtitle_look_title
-import dev.raven.mobile.ui.res.player_ios_chapters
-import dev.raven.mobile.ui.res.player_ios_lyrics
-import dev.raven.mobile.ui.res.player_ios_hide_lyrics
-import dev.raven.mobile.ui.res.player_ios_write
 import dev.raven.mobile.ui.res.player_ios_find_subtitles
 import dev.raven.mobile.ui.res.player_ios_find_subtitles_more
 import dev.raven.mobile.ui.res.player_ios_find_subtitles_detail
 import dev.raven.mobile.ui.res.player_ios_play_on
 import dev.raven.mobile.ui.res.player_ios_play_on_more
 import dev.raven.mobile.ui.res.player_ios_play_on_detail
-import dev.raven.mobile.ui.res.player_ios_send_report
 import dev.raven.mobile.platform.PlatformBackHandler
-import androidx.compose.material.icons.filled.Edit
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -294,36 +286,21 @@ actual fun PlayerScreen(
         lyrics?.takeIf { showLyrics && !small }?.let { LyricsView(it, positionMs, onSeek = { ms -> pressed(); session.seekTo(ms) }) }
 
         // Back, the title, and the track menus (Apple's own controls stay below).
-        if (!small) Row(
-            Modifier.align(Alignment.TopStart).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = { pressed(); onExit() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.player_ios_back), tint = Color.White) }
-            Text(
-                listOfNotNull(item?.displayTitle, item?.episodeLabel).joinToString(" · "),
-                color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-            )
-            // The one group button: who it counts for, the chat and Live Group Sessions (easy mode: who it counts for, said).
-            GroupButton(withChip, easy, onOpen = { pressed(); withOpen = true }, modifier = Modifier.padding(horizontal = 4.dp))
-            if (groupChat != null && chatAvailable && !easy) ChatButton(groupChat, onOpen = { pressed(); chatOpen = true })
-            if (canWrite && !easy && !writing && !chatPane) IconButton(onClick = { pressed(); writing = true }) {
-                Icon(Icons.Filled.Edit, stringResource(Res.string.player_ios_write), tint = Color.White)
-            }
-            if (lyrics != null) TextButton(onClick = { pressed(); showLyrics = !showLyrics }) {
-                Text(if (showLyrics) stringResource(Res.string.player_ios_hide_lyrics) else stringResource(Res.string.player_ios_lyrics), color = Color.White)
-            }
-            if (!easy && clipEndMs == null && item?.chapters.orEmpty().isNotEmpty()) TextButton(onClick = { pressed(); chapters = true }) {
-                Text(stringResource(Res.string.player_ios_chapters), color = Color.White)
-            }
-            if (plan != null && clipEndMs == null) {
-                TextButton(onClick = { pressed(); picking = StreamKind.AUDIO }) { Text(stringResource(Res.string.player_ios_audio), color = Color.White) }
-                TextButton(onClick = { pressed(); picking = StreamKind.SUBTITLE }) { Text(stringResource(Res.string.player_ios_subtitles), color = Color.White) }
-                if (!easy) {
-                    TextButton(onClick = { pressed(); more = true }) { Text(stringResource(Res.string.player_ios_more), color = Color.White) }
-                }
-            }
-        }
+        if (!small) PlayerTopBar(
+            title = item?.displayTitle.orEmpty(), sub = item?.episodeLabel, easy = easy,
+            onBack = { pressed(); onExit() },
+            modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing),
+            // Who it counts for, the chat and Live Group Sessions (easy mode: who it counts for, said).
+            withChip = withChip, onGroup = { pressed(); withOpen = true },
+            chat = groupChat?.takeIf { chatAvailable }, onChat = { pressed(); chatOpen = true },
+            lyricsShown = showLyrics.takeIf { lyrics != null }, onLyrics = { pressed(); showLyrics = !showLyrics },
+            ready = plan != null,
+            onChapters = { pressed(); chapters = true }.takeIf { !easy && clipEndMs == null && item?.chapters.orEmpty().isNotEmpty() },
+            onAudio = { pressed(); picking = StreamKind.AUDIO }.takeIf { clipEndMs == null },
+            onSubtitles = { pressed(); picking = StreamKind.SUBTITLE }.takeIf { clipEndMs == null },
+            onMore = { pressed(); more = true }.takeIf { !easy && clipEndMs == null },
+            onReport = { pressed(); actions.scope.launch { reportOf = session.report() }; Unit }.takeIf { !easy && clipEndMs == null && plan == null && error != null },
+        )
 
         val next = upNext
         val film = next != null && !next.isEpisode && !inPlaylist
@@ -459,6 +436,7 @@ actual fun PlayerScreen(
         // Sent to another device: the player here closes (PlayOnDevices opens the remote).
         onPlayedElsewhere = { more = false; onExit() },
         onReport = { more = false; actions.scope.launch { reportOf = session.report() } },
+        onWrite = { more = false; writing = true }.takeIf { canWrite && !writing && !chatPane },
     ) { more = false }
     if (chapters) item?.let { ChapterSheet(it, actions.server, session.currentMs(), onSeek = { at -> session.seekTo(at); chapters = false }, onDismiss = { chapters = false }) }
     reportOf?.let { r -> SendReportDialog(container, onDismiss = { reportOf = null }, playing = r) }
@@ -491,21 +469,20 @@ private fun androidx.compose.foundation.layout.BoxScope.MpvControls(session: App
         ) { if (shown) shown = false else touch() },
     )
     androidx.compose.animation.AnimatedVisibility(shown, modifier = Modifier.align(Alignment.Center)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { session.seekTo(positionMs - 10_000); touch() }) { Text("−10", color = Color.White, style = MaterialTheme.typography.titleLarge) }
-            TextButton(onClick = { session.togglePlay(); touch() }, modifier = Modifier.padding(horizontal = 24.dp)) {
-                Text(if (session.isPaused) stringResource(Res.string.player_ios_play) else stringResource(Res.string.player_ios_pause), color = Color.White, style = MaterialTheme.typography.headlineSmall)
-            }
-            TextButton(onClick = { session.seekTo(positionMs + 10_000); touch() }) { Text("+10", color = Color.White, style = MaterialTheme.typography.titleLarge) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp)) {
+            PlayerPill("−10", { session.seekTo(positionMs - 10_000); touch() })
+            PlayerPill(if (session.isPaused) stringResource(Res.string.player_ios_play) else stringResource(Res.string.player_ios_pause), { session.togglePlay(); touch() })
+            PlayerPill("+10", { session.seekTo(positionMs + 10_000); touch() })
         }
     }
     androidx.compose.animation.AnimatedVisibility(shown, modifier = Modifier.align(Alignment.BottomCenter)) {
-        Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(Modifier.fillMaxWidth().background(playerFade(top = false)).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp, vertical = 8.dp)) {
             val duration = durationMs.coerceAtLeast(1)
             androidx.compose.material3.Slider(
                 value = dragging ?: (positionMs.toFloat() / duration),
                 onValueChange = { dragging = it; touch() },
                 onValueChangeFinished = { dragging?.let { session.seekTo((it * duration).toLong()) }; dragging = null },
+                colors = playerSliderColors(),
             )
             Row {
                 Text(clockOf(dragging?.let { (it * duration).toLong() } ?: positionMs), color = Color.White, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
@@ -534,7 +511,7 @@ private fun clockOf(ms: Long): String {
 private fun IosPlayerMore(
     actions: AppActions, session: ApplePlayerSession, plan: dev.raven.core.model.PlaybackPlan, local: Boolean,
     sleepAt: Long?, sleepAtEnd: Boolean, onSleep: (at: Long?, atEnd: Boolean) -> Unit,
-    onPlayedElsewhere: () -> Unit, onReport: () -> Unit,
+    onPlayedElsewhere: () -> Unit, onReport: () -> Unit, onWrite: (() -> Unit)?,
     groupChat: (@Composable () -> Unit)? = null, onDismiss: () -> Unit,
 ) {
     // Find subtitles and Play on another device open in More's place, with Back (as on the others).
@@ -582,6 +559,8 @@ private fun IosPlayerMore(
             Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
         ) {
+            // How it plays is further down this sheet.
+            PlayerTools(onInfo = null, onWrite = onWrite, onReport = onReport)
             groupChat?.invoke()
             Text(stringResource(Res.string.player_ios_speed), style = MaterialTheme.typography.titleSmall)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
@@ -677,7 +656,6 @@ private fun IosPlayerMore(
             // Subtitles from the server's providers (not for a downloaded copy), and carrying on elsewhere.
             if (!local) PlayerMenuRow(stringResource(Res.string.player_ios_find_subtitles_more), stringResource(Res.string.player_ios_find_subtitles_detail)) { page = IosMorePage.SUBTITLES }
             if (!local) PlayerMenuRow(stringResource(Res.string.player_ios_play_on_more), stringResource(Res.string.player_ios_play_on_detail)) { page = IosMorePage.PLAY_ON }
-            TextButton(onClick = onReport) { Text(stringResource(Res.string.player_ios_send_report)) }
         }
     }
 }

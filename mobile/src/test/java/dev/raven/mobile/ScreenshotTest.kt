@@ -210,6 +210,26 @@ class ScreenshotTest {
         }
     }
 
+    /** The phone's player controls over a bright picture: the row's buttons and Media3's own, in the theme. */
+    private fun playerChrome(name: String, theme: dev.raven.core.look.AppTheme) = shoot(name, setup = { c -> c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(appTheme = theme)) }) {
+        val player = androidx.compose.runtime.remember { androidx.media3.exoplayer.ExoPlayer.Builder(compose.activity).build() }
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+            dev.raven.mobile.platform.VideoSurface(player, onControlsVisible = {}, modifier = androidx.compose.ui.Modifier.fillMaxSize())
+            dev.raven.mobile.ui.PlayerTopBar(
+                "The Night Reel", "S1:E2 · Episode title 2", easy = false, onBack = {},
+                onChapters = {}, onAudio = {}, onSubtitles = {}, onMore = {},
+            )
+        }
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")
+    fun playerChromeWide() = playerChrome("phone-player-controls", dev.raven.core.look.AppTheme.DEFAULT)
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")
+    fun playerChromePosterBoard() = playerChrome("phone-player-controls-poster-board", dev.raven.core.look.AppTheme.POSTER_BOARD)
+
+    @Test fun playerChromeUpright() = playerChrome("phone-player-controls-upright", dev.raven.core.look.AppTheme.DEFAULT)
+
     @Test fun mediaInfo() = shoot("phone-media-info") {
         val streams = listOf(
             dev.raven.core.model.MediaStream(0, dev.raven.core.model.StreamKind.VIDEO, codec = "hevc", profile = "Main 10", width = 3840, height = 2160, bitDepth = 10, rangeType = "HDR10"),
@@ -2990,7 +3010,7 @@ class ScreenshotTest {
         val session = androidx.compose.runtime.remember {
             dev.raven.android.playback.PlaybackSession(context, actions.server, actions.container.playbackSettings, deviceNoun = "This device", onEnded = {}, trackMemory = actions.container.trackMemory)
         }
-        dev.raven.mobile.ui.PlayerMoreSheet(actions, session, sleepAt = null, sleepAtEnd = true, onSleep = { _, _ -> }, onPictureInPicture = {}, onPlayedElsewhere = {}, onDismiss = {})
+        dev.raven.mobile.ui.PlayerMoreSheet(actions, session, sleepAt = null, sleepAtEnd = true, onSleep = { _, _ -> }, onPictureInPicture = {}, onPlayedElsewhere = {}, onDismiss = {}, tools = { dev.raven.mobile.ui.PlayerTools(onInfo = {}, onWrite = {}, onReport = {}) })
     }
 
     /** "Will started a Live Group Session", joined late: Join at where the group is, or from the beginning. */

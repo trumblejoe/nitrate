@@ -337,7 +337,8 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                 val start = startMs ?: if (fromStart) 0L else item.user.positionMs
                 tracks = runCatching { file?.let { container.playAhead.tracks(item, it) } ?: container.trackSetup(item, usingFile = true, source = file) }.getOrNull()
                 quality.join()
-                play(itemId, start, tracks?.audioIndex, tracks?.subtitleIndex)
+                // From where it was left, a few seconds early will do; a place that was asked for is kept to.
+                play(itemId, start, tracks?.audioIndex, tracks?.subtitleIndex, resuming = startMs == null && !fromStart)
                 launch {
                     _segments.value = runCatching { server.mediaSegments(itemId) }.getOrDefault(emptyList())
                     updateCredits()
@@ -377,6 +378,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                     player.pause()
                     val m = mpv ?: factory.create().also { mpv = it }
                     _audioDelay.value = dev.raven.core.playback.AudioSync.clamp(container.playbackSettings.current().audioDelayMs)
+                    m.setProperty("hr-seek", "default")
                     m.load(p.url, "", start / 1000.0,
                         dev.raven.core.playback.MpvTracks.audioId(p, p.audioIndex) ?: -1,
                         dev.raven.core.playback.MpvTracks.subtitleId(p, p.subtitleIndex),
@@ -408,11 +410,17 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         runCatching { container.downloads.recordPlayback(r.itemId, currentMs(), _durationMs.value, ended, counts) }
     }
 
-    private suspend fun play(itemId: String, startMs: Long, audioIndex: Int?, subtitleIndex: Int?) {
+    /** Where a resumed file was left, until mpv is there: its last full frame may be far back. */
+    private var resumeAtMs: Long? = null
+
+    private suspend fun play(itemId: String, startMs: Long, audioIndex: Int?, subtitleIndex: Int?, resuming: Boolean = false) {
+        resumeAtMs = null
         val previous = _plan.value
         val version = dev.raven.android.playback.VersionChoices[itemId]
         val limit = travel.maxBitrateFor(itemId)
-        var p = server.resolvePlayback(itemId, isAudio = false, startMs = startMs, audioIndex = audioIndex, subtitleIndex = subtitleIndex, mediaSourceId = version, maxBitrate = limit)
+        // Answered already, when it was asked as Play was pressed and nothing about it is different.
+        var p = container.playAhead.how(dev.raven.android.playback.PlayAhead.HowAsked(itemId, startMs, audioIndex, subtitleIndex, limit, version))
+            ?: server.resolvePlayback(itemId, isAudio = false, startMs = startMs, audioIndex = audioIndex, subtitleIndex = subtitleIndex, mediaSourceId = version, maxBitrate = limit)
         // Apple's player would need the server to convert it: mpv plays the file as it is instead.
         val factory = Mpv.factory
         if (p.method == dev.raven.core.model.PlayMethod.TRANSCODE && factory != null) {
@@ -428,6 +436,11 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                 player.pause()
                 player.replaceCurrentItemWithPlayerItem(null)
                 val m = mpv ?: factory.create().also { mpv = it }
+                // Picking up where it was left starts on the full frame before, rather than decoding up to the
+                // exact place first (Apple's player does so by itself). seek() always asks for the exact place.
+                val early = resuming && startMs > 0 && p.method == dev.raven.core.model.PlayMethod.DIRECT_PLAY && container.syncPlay.group.value == null
+                m.setProperty("hr-seek", if (early) "no" else "default")
+                resumeAtMs = startMs.takeIf { early }
                 m.load(
                     p.url, server.authorizationHeader(), startMs / 1000.0,
                     dev.raven.core.playback.MpvTracks.audioId(p, p.audioIndex) ?: -1,
@@ -504,6 +517,12 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                 delay(250)
                 val before = _positionMs.value
                 _positionMs.value = currentMs()
+                // A file with few full frames would start long before where it was left: then the exact place after all.
+                resumeAtMs?.let { at ->
+                    val now = _positionMs.value
+                    if (now >= at) resumeAtMs = null
+                    else if (now > 0 && now < at - 12_000) seekTo(at)
+                }
                 // Apple's own controls take the touches: a pause, a play or a jump means someone's there.
                 val pausedNow = paused()
                 if (pausedNow != wasPaused || kotlin.math.abs(_positionMs.value - before) > 3_000) onInput?.invoke()
@@ -569,6 +588,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
     }
 
     fun seekTo(ms: Long) {
+        resumeAtMs = null
         travel.seeked()
         if (usingMpv) mpv?.seek(ms.coerceAtLeast(0) / 1000.0) else player.seekToTime(CMTimeMakeWithSeconds(ms.coerceAtLeast(0) / 1000.0, 600))
         _positionMs.value = ms

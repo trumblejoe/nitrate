@@ -64,6 +64,41 @@ class MpvIntegrationTest {
         }
     }
 
+    /** With a full frame every 5 seconds: a resumed film starts on the one before, a chosen place and a seek exactly there. */
+    @Test
+    fun `libmpv resumes from the last full frame, and goes exactly where it's sent`() {
+        val lib = LibMpvLoader.load()
+        assumeTrue("no libmpv here", lib is LibMpvLoader.Result.Loaded)
+        val clip = File(kotlin.io.path.createTempDirectory("raven-resume").toFile(), "frames.mkv")
+        val made = runCatching {
+            ProcessBuilder("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=25", "-t", "20", "-c:v", "libx264", "-g", "125", "-keyint_min", "125", "-sc_threshold", "0", "-pix_fmt", "yuv420p", clip.path)
+                .inheritIO().start().waitFor() == 0
+        }.getOrDefault(false)
+        assumeTrue("no ffmpeg to make a clip", made && clip.exists())
+        fun firstPosition(resuming: Boolean, seekTo: Double? = null): Double {
+            val api = JnaMpvApi.create(lib as LibMpvLoader.Result.Loaded)!!
+            api.setOption("ao", "null")
+            val player = LibMpvPlayer(api, MpvConfig(VideoOutput.SOFTWARE, hardwareDecoding = false, spdif = "", volume = 100, userAgent = "Raven/test"), windowId = { 0 })
+            try {
+                player.load(MpvMedia(clip.absolutePath, emptyMap(), startSeconds = 8.0, audioId = null, subtitleId = 0, resuming = resuming))
+                until { player.state.value.loaded && player.state.value.positionSeconds > 0 && player.framesDrawn > 0 }
+                player.pause()
+                if (seekTo != null) { player.seek(seekTo); Thread.sleep(700); return api.getDouble("time-pos")!! }
+                return player.state.value.positionSeconds
+            } finally {
+                player.release()
+            }
+        }
+        assertTrue(firstPosition(resuming = true) in 4.9..6.5, "the full frame at 5 s")
+        assertTrue(firstPosition(resuming = false) in 7.9..9.5, "exactly where it was asked for")
+        assertTrue(firstPosition(resuming = true, seekTo = 13.0) in 12.9..13.2, "a seek after resuming is exact")
+    }
+
+    private fun until(what: () -> Boolean) {
+        val end = System.currentTimeMillis() + 15_000
+        while (!what()) { check(System.currentTimeMillis() < end) { "it never came" }; Thread.sleep(10) }
+    }
+
     /** The real sound path: a 5.1 clip whose channels each have their own level, measured by mpv's own filter, then closed mid-measure. */
     @Test
     fun `libmpv measures each channel of a real clip, and closes while it does`() {

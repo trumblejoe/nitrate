@@ -67,7 +67,6 @@ import dev.raven.mobile.ui.res.desktop_player_more_no_bitstream_note
 import dev.raven.mobile.ui.res.desktop_player_more_off
 import dev.raven.mobile.ui.res.desktop_player_more_reset
 import dev.raven.mobile.ui.res.desktop_player_more_second_subtitles
-import dev.raven.mobile.ui.res.desktop_player_more_send_report
 import dev.raven.mobile.ui.res.desktop_player_more_sound
 import dev.raven.mobile.ui.res.desktop_player_more_speed
 import dev.raven.mobile.ui.res.desktop_player_more_this_pc
@@ -89,6 +88,9 @@ fun DesktopPlayerMore(
     groupChat: (@Composable () -> Unit)? = null,
     actions: AppActions? = null,
     onPlayedElsewhere: () -> Unit = {},
+    onInfo: (() -> Unit)? = null,
+    /** Write beside the video (null: the Writing plugin is off, or the pane is open). */
+    onWrite: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     // Find subtitles and Play on another device open in More's place, with Back (as on the phone).
@@ -136,6 +138,7 @@ fun DesktopPlayerMore(
                 return@RavenDialog
             }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                PlayerTools(onInfo = onInfo, onWrite = onWrite, onReport = { reporting = true })
                 groupChat?.invoke()
                 // Normal, clearer dialogue or night, as on the phone: remembered for this PC, heard at once.
                 val playback by session.container.playbackSettings.settings.collectAsState(null)
@@ -244,10 +247,7 @@ fun DesktopPlayerMore(
                 }
                 PlayerMenuRow(stringResource(Res.string.desktop_player_more_find_subtitles_more), stringResource(Res.string.desktop_player_more_find_subtitles_detail)) { page = MorePage.SUBTITLES }
                 if (actions != null) PlayerMenuRow(stringResource(Res.string.desktop_player_more_play_on_more), stringResource(Res.string.desktop_player_more_play_on_detail)) { page = MorePage.PLAY_ON }
-                androidx.compose.foundation.layout.Row {
-                    TextButton(onClick = { info = true }) { Text(stringResource(Res.string.desktop_player_more_media_info)) }
-                    TextButton(onClick = { reporting = true }) { Text(stringResource(Res.string.desktop_player_more_send_report)) }
-                }
+                TextButton(onClick = { info = true }) { Text(stringResource(Res.string.desktop_player_more_media_info)) }
             }
         },
         confirmButton = {

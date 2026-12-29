@@ -154,7 +154,10 @@ class DesktopPlayerTest {
         waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasText("Lyrics")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Lyrics"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("The first line of the song")).fetchSemanticsNodes().isNotEmpty() }
-        onAllNodes(hasContentDescription("Write beside the video (Ctrl+E)"))[0].performClick()
+        onAllNodes(hasContentDescription("More"))[0].performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Write beside the video")).fetchSemanticsNodes().isNotEmpty() }
+        save("player-more")
+        onAllNodes(hasText("Write beside the video"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Split", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         save("player-writing")
         session.release()
@@ -178,8 +181,8 @@ class DesktopPlayerTest {
                 DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
             }
         }
-        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasText("More")).fetchSemanticsNodes().isNotEmpty() }
-        onAllNodes(hasText("More"))[0].performClick()
+        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasContentDescription("More")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasContentDescription("More"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Clearer dialogue")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodes(hasText("Send a report…")).fetchSemanticsNodes().isNotEmpty(), "More offers a report")
         onAllNodes(hasText("Clearer dialogue"))[0].performClick()
@@ -232,8 +235,8 @@ class DesktopPlayerTest {
                 DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
             }
         }
-        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasText("More")).fetchSemanticsNodes().isNotEmpty() }
-        onAllNodes(hasText("More"))[0].performClick()
+        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasContentDescription("More")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasContentDescription("More"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Find subtitles…")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Find subtitles…"))[0].performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Matches this file", substring = true)).fetchSemanticsNodes().isNotEmpty() }
@@ -242,8 +245,8 @@ class DesktopPlayerTest {
         waitUntil(timeoutMillis = 10_000) { fake.subtitlesDownloaded.isNotEmpty() && mpv.loads.size > loadsBefore }
         assertEquals(5, session.plan.value?.subtitleIndex, "plays on with the downloaded subtitle")
 
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("More")).fetchSemanticsNodes().isNotEmpty() }
-        onAllNodes(hasText("More"))[0].performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("More")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasContentDescription("More"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Play on…")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Play on…"))[0].performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Living room TV")).fetchSemanticsNodes().isNotEmpty() }

@@ -91,6 +91,8 @@ fun PlayerMoreSheet(
     onDismiss: () -> Unit,
     /** The Group chat switch, when there's a group to chat with in this playback. */
     groupChat: (@Composable () -> Unit)? = null,
+    /** Playback info, Write and Send a report, first ([PlayerTools]). */
+    tools: (@Composable () -> Unit)? = null,
 ) {
     var page by remember { mutableStateOf(MorePage.MAIN) }
     val speed by session.speed.collectAsState()
@@ -112,6 +114,7 @@ fun PlayerMoreSheet(
         text = {
             when (page) {
                 MorePage.MAIN -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    tools?.invoke()
                     // Dual subtitles: another language at the top while the usual one stays below.
                     val plan by session.plan.collectAsState()
                     val second by session.secondSubtitle.collectAsState()

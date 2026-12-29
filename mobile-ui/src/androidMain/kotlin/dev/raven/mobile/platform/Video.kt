@@ -92,6 +92,7 @@ fun VideoSurface(
     /** Shown instead of a picture (music). */
     coverUrl: String? = null,
 ) {
+    val look = rememberControlsLook()
     AndroidView(
         factory = { ctx ->
             PlayerView(ctx).apply {
@@ -118,6 +119,7 @@ fun VideoSurface(
             }
             view.showCover(coverUrl)
             view.useController = !hideControls
+            view.applyLook(look)
             view.setShowPreviousButton(!simple)
             view.setShowNextButton(!simple)
         },
