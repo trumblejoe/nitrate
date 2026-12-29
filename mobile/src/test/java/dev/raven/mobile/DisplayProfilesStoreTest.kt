@@ -68,6 +68,7 @@ class DisplayProfilesStoreTest {
         suspend fun names() = s.rowLooks(user).first().associate { it.key to it.title }
         val plain = { t: String -> dev.raven.core.words.Words.plain(t) }
         assertEquals(mapOf("custom/r1" to plain("Favorites"), "custom/r3" to plain("Mine"), "home/latest/a" to plain("Latest films")), names())
+        assertEquals(mapOf("custom/r1" to "home", "custom/r3" to "custom/p1", "home/latest/a" to "home"), s.rowLooks(user).first().associate { it.key to it.page })
         s.clearRowLooks(user, setOf("custom/r1"))
         assertEquals(setOf("custom/r3", "home/latest/a"), names().keys)
         s.clearRowLooks(user)

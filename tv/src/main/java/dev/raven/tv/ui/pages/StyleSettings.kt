@@ -27,6 +27,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
@@ -39,7 +44,6 @@ import dev.raven.core.pages.BrowseView
 import dev.raven.core.pages.DisplayPrefs
 import dev.raven.core.pages.OwnRowLook
 import dev.raven.core.pages.PageKeys
-import dev.raven.core.pages.PageLooks
 import dev.raven.core.pages.StyleChange
 import dev.raven.core.pages.StyleSetting
 import dev.raven.core.pages.Styles
@@ -98,10 +102,24 @@ internal fun LazyListScope.styleChanges(prefs: DisplayPrefs, libraryViews: Libra
     }
 }
 
+/** One line of [StyleChangesPanel]: a page's own line, "Undo all" under it, or a change on it. */
+private data class ChangeLine(val page: String?, val change: StyleChange? = null, val all: Boolean = false)
+
+/** The line to focus once [from] is gone: the next on its page, the one before it there, else the next page's. */
+private fun nextFocus(from: ChangeLine, before: List<ChangeLine>, now: List<ChangeLine>): ChangeLine? {
+    if (from in now) return from
+    val i = before.indexOf(from).coerceAtLeast(0)
+    val after = before.drop(i + 1)
+    val earlier = before.take(i).reversed()
+    val near = after.filter { it.page == from.page } + earlier.filter { it.page == from.page } + after + earlier
+    return near.firstOrNull { it in now } ?: now.firstOrNull()
+}
+
 /**
- * What's changed since the style was picked, in groups: settings with what they are now, pages and libraries with
- * a layout or view of their own, and rows with their own look (undone together too); each has its own Undo. First,
- * Back to the style, which undoes them all and asks before it does. Closes itself once nothing is left.
+ * What's changed since the style was picked, by page: the settings every page shares, then each page with its layout
+ * or view and its rows. A page is one line saying how much changed on it; OK unfolds it, each change with its own
+ * Undo and, where there are several, one for them all. First, Back to the style, which undoes everything. Those two
+ * ask before they do. Pages start folded (unless there's only one), and the panel closes once nothing is left.
  */
 @Composable
 internal fun StyleChangesPanel(prefs: DisplayPrefs, libraryViews: LibraryViews, rowLooks: List<OwnRowLook>, container: AppContainer, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit, onClose: () -> Unit) {
@@ -111,74 +129,127 @@ internal fun StyleChangesPanel(prefs: DisplayPrefs, libraryViews: LibraryViews, 
         androidx.compose.runtime.LaunchedEffect(Unit) { onClose() }
         return
     }
-    val settings = state.changes.filterIsInstance<StyleChange.Setting>()
-    val rows = state.changes.filterIsInstance<StyleChange.Row>()
-    val pages = state.changes.filter { it !is StyleChange.Setting && it !is StyleChange.Row }
-    val all = settings + pages + rows
-    // The change in focus: undone, the one that takes its place has focus next (the last, when it was the last).
-    var at by remember { mutableStateOf(0) }
-    val target = all[at.coerceAtMost(all.lastIndex)]
+    val groups = dev.raven.core.pages.RowLooks.byPage(state.changes, rowLooks)
+    var open by remember { mutableStateOf(groups.singleOrNull()?.let { setOf(it.page) } ?: emptySet()) }
+    val lines = groups.flatMap { g ->
+        listOf(ChangeLine(g.page)) + if (g.page !in open) emptyList() else
+            (if (g.changes.size > 1) listOf(ChangeLine(g.page, all = true)) else emptyList()) + g.changes.map { ChangeLine(g.page, it) }
+    }
+    var at by remember { mutableStateOf(lines.first()) }
+    // What was listed when focus was last placed, to find its neighbour once a change is undone.
+    val before = remember { arrayOf(lines) }
+    val target = nextFocus(at, before[0], lines) ?: lines.first()
     val focus = remember { FocusRequester() }
-    val back = remember { FocusRequester() }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
-    var confirming by remember { mutableStateOf<String?>(null) }
+    var confirmingStyle by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf<dev.raven.core.pages.PageChanges?>(null) }
+    fun undo(changes: List<StyleChange>) {
+        val settings = changes.filter { it is StyleChange.Setting || it is StyleChange.Page }
+        if (settings.isNotEmpty()) update { p -> settings.fold(p) { q, c -> Styles.undo(q, c) } }
+        container.useLibraryView(changes.libraries(), style)
+        container.clearRowLooks(changes.filterIsInstance<StyleChange.Row>().map { it.key }.toSet())
+    }
     dev.raven.tv.ui.lists.TvPanel(onClose, width = 560) {
-        androidx.compose.runtime.LaunchedEffect(all) {
-            repeat(10) {
+        var opened by remember { mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(lines) {
+            // Folding and unfolding leave focus where it is; only a line gone (or the panel opening) moves it.
+            val moves = !opened || at !in lines
+            val to = target
+            before[0] = lines
+            at = to
+            if (!moves) return@LaunchedEffect
+            repeat(12) { n ->
                 kotlinx.coroutines.delay(40)
-                if (runCatching { focus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+                if (runCatching { focus.requestFocus() }.getOrDefault(false)) { opened = true; return@LaunchedEffect }
+                // Out of sight (many undone together): brought into the list first. One line above it is Back to the style.
+                if (n == 3) list.scrollToItem(lines.indexOf(to) + 1)
             }
-            // Out of sight (every row undone together): the panel's top.
-            list.scrollToItem(0)
-            androidx.compose.runtime.withFrameNanos { }
-            runCatching { back.requestFocus() }
         }
-        @Composable
-        fun Group(name: String) = Text(name, style = MaterialTheme.typography.titleSmall, color = dev.raven.tv.ui.theme.accentText(), modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 2.dp))
-        @Composable
-        fun Change(change: StyleChange, title: String, detail: String?, undo: () -> Unit) = ListItem(
-            selected = false,
-            onClick = undo,
-            headlineContent = { Text(title) },
-            supportingContent = detail?.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
-            trailingContent = { Text(stringResource(R.string.style_undo), color = dev.raven.tv.ui.theme.accentText()) },
-            modifier = Modifier
-                .then(if (change == target) Modifier.focusRequester(focus) else Modifier)
-                .onFocusChanged { if (it.isFocused) at = all.indexOf(change) },
-        )
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.style_changes_heading, styleName(style)), style = MaterialTheme.typography.headlineSmall)
             LazyColumn(state = list, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 item(key = "back") {
-                    ListItem(selected = false, onClick = { confirming = "style" }, modifier = Modifier.focusRequester(back), headlineContent = { Text(stringResource(R.string.style_back_to_more, styleName(style))) })
+                    ListItem(selected = false, onClick = { confirmingStyle = true }, headlineContent = { Text(stringResource(R.string.style_back_to_more, styleName(style))) })
                 }
-                if (settings.isNotEmpty()) item(key = "settings") { Group(stringResource(R.string.style_group_settings)) }
-                items(settings, key = { it.toString() }) { c -> Change(c, c.setting.label.text(), settingValue(c.setting, prefs)) { update { Styles.undo(it, c) } } }
-                if (pages.isNotEmpty()) item(key = "pages") { Group(stringResource(R.string.style_group_pages)) }
-                items(pages, key = { it.toString() }) { c ->
-                    if (c is StyleChange.Library) Change(c, pageCalled(container, PageKeys.library(c.libraryId)), stringResource(R.string.style_change_library)) { container.useLibraryView(setOf(c.libraryId), style) }
-                    else if (c is StyleChange.Page) Change(c, pageCalled(container, c.pageKey), stringResource(R.string.style_change_page)) { update { Styles.undo(it, c) } }
-                }
-                if (rows.isNotEmpty()) item(key = "rows") { Group(stringResource(R.string.style_group_rows)) }
-                if (rows.size > 1) item(key = "rows-all") {
-                    ListItem(selected = false, onClick = { confirming = "rows" }, headlineContent = { Text(pluralStringResource(R.plurals.style_undo_rows, rows.size, rows.size)) })
-                }
-                items(rows, key = { it.toString() }) { c ->
-                    Change(c, rowCalled(container, c.key, rowLooks), rowLooks.firstOrNull { it.key == c.key }?.display?.styleLabel?.text()) { container.clearRowLooks(setOf(c.key)) }
+                items(lines, key = { it.toString() }) { line ->
+                    val group = groups.first { it.page == line.page }
+                    val modifier = Modifier
+                        .then(if (line == target) Modifier.focusRequester(focus) else Modifier)
+                        .onFocusChanged { if (it.isFocused) at = line }
+                    val change = line.change
+                    when {
+                        change != null -> ListItem(
+                            selected = false, onClick = { undo(listOf(change)) }, modifier = modifier.padding(start = 20.dp),
+                            headlineContent = { Text(changeCalled(change, rowLooks)) },
+                            supportingContent = changeNow(change, prefs, rowLooks)?.let { { Text(it) } },
+                            trailingContent = { Text(stringResource(R.string.style_undo), color = dev.raven.tv.ui.theme.accentText()) },
+                        )
+                        line.all -> ListItem(
+                            selected = false, onClick = { confirming = group }, modifier = modifier.padding(start = 20.dp),
+                            headlineContent = { Text(stringResource(R.string.style_undo_all, group.changes.size)) },
+                        )
+                        else -> {
+                            val unfolded = line.page in open
+                            val says = stringResource(if (unfolded) R.string.style_page_open else R.string.style_page_folded)
+                            ListItem(
+                                selected = false, onClick = { open = if (unfolded) open - line.page else open + line.page },
+                                modifier = modifier.semantics { stateDescription = says },
+                                headlineContent = { Text(groupCalled(container, line.page)) },
+                                supportingContent = { Text(pageCount(group.changes)) },
+                                trailingContent = {
+                                    androidx.tv.material3.Icon(if (unfolded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = dev.raven.tv.ui.theme.accentText())
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
     }
-    when (confirming) {
-        "style" -> ConfirmChange(
-            stringResource(R.string.style_back_question, styleName(style)), listOf(stringResource(R.string.style_back_question_detail, changesCount(state.changes))),
-            stringResource(R.string.style_back_to, styleName(style)), onConfirm = { container.backToStyle(style, state.changes) }, onDismiss = { confirming = null },
-        )
-        "rows" -> ConfirmChange(
-            stringResource(R.string.style_undo_rows_question), listOf(pluralStringResource(R.plurals.style_undo_rows_detail, rows.size, rows.size)),
-            stringResource(R.string.style_undo_rows_action), onConfirm = { container.clearRowLooks(rows.map { it.key }.toSet()) }, onDismiss = { confirming = null },
+    if (confirmingStyle) ConfirmChange(
+        stringResource(R.string.style_back_question, styleName(style)), listOf(stringResource(R.string.style_back_question_detail, changesCount(state.changes))),
+        stringResource(R.string.style_back_to, styleName(style)), onConfirm = { container.backToStyle(style, state.changes) }, onDismiss = { confirmingStyle = false },
+    )
+    confirming?.let { group ->
+        ConfirmChange(
+            stringResource(R.string.style_undo_all_question, groupCalled(container, group.page)), listOf(stringResource(R.string.style_undo_all_detail, pageCount(group.changes))),
+            stringResource(R.string.style_undo_all_action), onConfirm = { undo(group.changes) }, onDismiss = { confirming = null },
         )
     }
+}
+
+/** A group's name: the page's, or "Every page" for the settings they share. */
+@Composable
+private fun groupCalled(container: AppContainer, page: String?): String = page?.let { pageCalled(container, it) } ?: stringResource(R.string.style_group_every_page)
+
+/** What's changed on one page, briefly: "Layout · 8 rows", "3 settings". */
+@Composable
+private fun pageCount(changes: List<StyleChange>): String {
+    val rows = changes.count { it is StyleChange.Row }
+    val settings = changes.count { it is StyleChange.Setting }
+    return listOfNotNull(
+        if (settings > 0) pluralStringResource(R.plurals.style_count_settings, settings, settings) else null,
+        if (changes.any { it is StyleChange.Page }) stringResource(R.string.style_change_page) else null,
+        if (changes.any { it is StyleChange.Library }) stringResource(R.string.style_change_library) else null,
+        if (rows > 0) pluralStringResource(R.plurals.style_count_rows, rows, rows) else null,
+    ).joinToString(" · ")
+}
+
+/** A change under its page's name: the setting, Layout, View or the row. */
+@Composable
+private fun changeCalled(change: StyleChange, looks: List<OwnRowLook>): String = when (change) {
+    is StyleChange.Setting -> change.setting.label.text()
+    is StyleChange.Page -> stringResource(R.string.style_change_page)
+    is StyleChange.Library -> stringResource(R.string.style_change_library)
+    is StyleChange.Row -> looks.firstOrNull { it.key == change.key }?.title?.text() ?: change.key.substringAfterLast('/').replace('_', ' ').replaceFirstChar(Char::uppercase)
+}
+
+/** What a setting or a row's look is now. */
+@Composable
+private fun changeNow(change: StyleChange, prefs: DisplayPrefs, looks: List<OwnRowLook>): String? = when (change) {
+    is StyleChange.Setting -> settingValue(change.setting, prefs)
+    is StyleChange.Row -> looks.firstOrNull { it.key == change.key }?.display?.styleLabel?.text()
+    else -> null
 }
 
 /** The views chosen in each library, by its id. */
@@ -223,14 +294,6 @@ internal fun rememberRowLooks(container: AppContainer): List<OwnRowLook> {
     return flow.collectAsState(emptyList()).value
 }
 
-/** A row by name; one of a library's with the library's, since each has the same rows. */
-@Composable
-internal fun rowCalled(container: AppContainer, key: String, looks: List<OwnRowLook>): String {
-    val title = looks.firstOrNull { it.key == key }?.title?.text() ?: key.substringAfterLast('/').replace('_', ' ').replaceFirstChar(Char::uppercase)
-    val library = PageLooks.ownerOf(key).takeIf { key.startsWith("library/") } ?: return title
-    return stringResource(R.string.style_row_in_library, pageCalled(container, library), title)
-}
-
 /**
  * A style was just picked and [changes] (pages, libraries and rows set up on their own) don't follow it: whether to use it
  * there too, pages and libraries by name. Back or Keep leaves them, listed among the style's changes.
@@ -263,7 +326,7 @@ internal fun StyleEverywhere(container: AppContainer, style: AppStyle, changes: 
 private fun settingValue(setting: StyleSetting, prefs: DisplayPrefs): String =
     setting.value(prefs)?.text() ?: stringResource(themeName(prefs.appTheme))
 
-/** A page with a layout of its own, by name (a library's from the server). */
+/** A page by name (a library's from the server, one of the user's own by its title). */
 @Composable
 private fun pageCalled(container: AppContainer, key: String): String {
     val context = LocalContext.current
@@ -271,6 +334,8 @@ private fun pageCalled(container: AppContainer, key: String): String {
         val id = key.removePrefix("library/").takeIf { key.startsWith("library/") }
         if (id != null) value = pageName(context, key, runCatching { container.server.getItem(id).name }.getOrNull())
     }
+    val own = rememberCustomPages(container)
+    if (key.startsWith("custom/")) own.firstOrNull { PageKeys.custom(it.id) == key }?.let { return it.title }
     return name
 }
 

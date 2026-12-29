@@ -60,6 +60,23 @@ class RowLooksTest {
         assertTrue(RowLooks.isOwn(RowEntry("a", source, display = wide)))
     }
 
+    @Test fun `changes are grouped by page, the shared settings first and a custom row on the page that holds it`() {
+        val looks = listOf(OwnRowLook("home/next_up", null, wide), OwnRowLook("custom/r1", null, wide, page = "custom/p1"), OwnRowLook("library/a/recently_added", null, wide), OwnRowLook("custom/r2", null, wide, page = "home"), OwnRowLook("more-from/titles", null, wide))
+        val setting = StyleChange.Setting(StyleSetting.ROW_LOOK)
+        val rows = looks.map { StyleChange.Row(it.key) }
+        val groups = RowLooks.byPage(rows + StyleChange.Library("a") + StyleChange.Page("home") + setting, looks)
+        assertEquals(
+            listOf(
+                PageChanges(null, listOf(setting)),
+                PageChanges("home", listOf(StyleChange.Page("home"), rows[0], rows[3])),
+                PageChanges("library/a", listOf(StyleChange.Library("a"), rows[2])),
+                PageChanges("custom/p1", listOf(rows[1])),
+                PageChanges("more-from", listOf(rows[4])),
+            ),
+            groups,
+        )
+    }
+
     @Test fun `Steady keeps the look chosen for every row`() {
         val row = MediaRow("home/latest/a", Words.plain("Latest"), emptyList(), RowDisplay())
         val steady = DisplayPrefs(tvArrangement = PageArrangement.STEADY)

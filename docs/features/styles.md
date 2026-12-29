@@ -14,8 +14,10 @@ theme. A style sets them together.
 - Any setting a style sets can still be changed afterwards. The Style line then reads "Glass, with 3
   changes"; the changes are listed ("Changed since you picked Glass": each setting with what it is now, each with its own
   Undo), and "Back to Glass" undoes them all. On TV they are one line under Style, "Your changes", counted ("3 settings
-  · 2 pages · 14 rows") so Display stays short however much is set up; it opens `StyleChangesPanel`: Settings, Pages and
-  libraries, Rows (with "Undo all … rows…"), and "Back to Glass…", those two asking first. On the phone they are listed
+  · 2 pages · 14 rows") so Display stays short however much is set up; it opens `StyleChangesPanel`: "Back to
+  Glass…", then a line for each page (core `RowLooks.byPage`: "Every page" for the shared settings, Home, the
+  libraries, the user's own pages) saying how much changed on it, "Its own layout · 8 rows". OK unfolds one into its
+  changes, with "Undo all 9…" where there are several; that and Back to the style ask first. On the phone they are listed
   under the Style line. The phone counts only the settings it has
   (the TV's own layouts are set on the TV).
 - Pages with a layout of their own (TV Customize, `DisplayPrefs.pageLooks`) and libraries with a view of their own

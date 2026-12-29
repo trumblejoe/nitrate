@@ -208,7 +208,10 @@ class DisplaySettingsStore(
     fun rowLooks(userId: String): Flow<List<OwnRowLook>> = store.data.map { prefs ->
         val titles = decodeTitles(prefs[resolve(prefs, userId, ROW_TITLES)])
         val app = decodeRows(prefs[resolve(prefs, userId, ROWS)]).map { (key, look) -> OwnRowLook(key, titles[key], look.normalized()) }
-        val own = rowLayouts(prefs, userId).values.flatMap { it.entries }.filter { RowLooks.isOwn(it) }.map { OwnRowLook(it.rowKey, it.titleBySource(), it.display!!.normalized()) }
+        val own = rowLayouts(prefs, userId).flatMap { (name, layout) ->
+            val page = dev.raven.core.pages.PageLooks.ownerOf(name.removePrefix(LAYOUT))
+            layout.entries.filter { RowLooks.isOwn(it) }.map { OwnRowLook(it.rowKey, it.titleBySource(), it.display!!.normalized(), page) }
+        }
         (app + own).sortedBy { it.key }
     }.distinctUntilChanged()
 

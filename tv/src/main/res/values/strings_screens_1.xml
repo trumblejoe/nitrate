@@ -835,7 +835,10 @@
     <string name="customize_panel_rows_own">Give each row its own look again</string>
     <string name="customize_panel_every_row_title">Use this look on every row?</string>
     <string name="customize_panel_every_row_body">Every row on every page takes this row\'s look (%1$s, %2$s), including rows added later.</string>
-    <string name="customize_panel_every_row_others">Rows you have set up yourself change too: %1$s</string>
+    <plurals name="customize_panel_every_row_others">
+        <item quantity="one">%1$d other row you have set up yourself changes too.</item>
+        <item quantity="other">%1$d other rows you have set up yourself change too.</item>
+    </plurals>
     <string name="customize_panel_every_row_layout">The default layout changes to %1$s, because its present one shows one title at a time.</string>
     <string name="customize_panel_every_row">Use on every row</string>
 
