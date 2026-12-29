@@ -118,6 +118,15 @@ class SharedAnswersTest {
         assertEquals(dev.raven.core.rows.LibraryUse.OPTIONAL, dev.raven.core.rows.AppRows.kind(dev.raven.core.rows.AppRows.CONTINUE_AND_NEXT)?.library)
     }
 
+    /** A TV library's page has the two as one row, like Home; a film library has only Continue Watching. */
+    @Test fun aTvLibrarysPageHasTheOneRow() = runBlocking {
+        val c = client()
+        fun library(kind: dev.raven.core.model.CollectionKind) = dev.raven.core.model.MediaItem("cccccccc-cccc-cccc-cccc-cccccccccccc", "L", dev.raven.core.model.ItemKind.LIBRARY, collection = kind)
+        suspend fun watching(kind: dev.raven.core.model.CollectionKind) = c.libraryRows(library(kind)).map { it.key.substringAfterLast('/') }.filter { it.startsWith("continue") || it == "next_up" }
+        assertEquals(listOf("continue_and_next"), watching(dev.raven.core.model.CollectionKind.TV_SHOWS))
+        assertEquals(listOf("continue_watching"), watching(dev.raven.core.model.CollectionKind.MOVIES))
+    }
+
     /** A watched mark changing elsewhere fixes the kept list in place: nothing asked again. */
     @Test fun watchStateIsPatchedIntoKeptLists() = runBlocking {
         val c = client()

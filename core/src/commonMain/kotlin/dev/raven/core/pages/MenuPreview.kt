@@ -45,8 +45,10 @@ object MenuPreview {
         val leading = mutableListOf<Pick>()
         fun add(items: List<MediaItem>, why: Why) = items.forEach { if (seen.add(it.id)) leading += Pick(it, why) }
         val all = rows.flatMap { it.items }
-        add(rows.filter { it.kind() == Why.IN_PROGRESS }.flatMap { it.items } + all.filter { it.user.positionMs > 0 && !it.user.played }, Why.IN_PROGRESS)
-        add(rows.filter { it.kind() == Why.NEXT_UP }.flatMap { it.items }, Why.NEXT_UP)
+        // Continue Watching and Next Up in one row: each title by whether it's been started.
+        val both = rows.filter { it.key.endsWith("/continue_and_next") }
+        add(rows.filter { it.kind() == Why.IN_PROGRESS }.flatMap { it.items } + both.flatMap { it.items }.filter(dev.raven.core.rows.ContinueAndNext::started) + all.filter { it.user.positionMs > 0 && !it.user.played }, Why.IN_PROGRESS)
+        add(rows.filter { it.kind() == Why.NEXT_UP }.flatMap { it.items } + both.flatMap { it.items }, Why.NEXT_UP)
         add(rows.filter { it.kind() == Why.RECENT }.flatMap { it.items }, Why.RECENT)
         val rest = all.filter { it.id !in seen }.distinctBy { it.id }.take(REST_KEPT)
         return Pool(leading, rest)
@@ -57,7 +59,7 @@ object MenuPreview {
 
     /** Which kind of row [this] is, by the last part of its key (library, Home and app rows alike). */
     private fun MediaRow.kind(): Why? = when (key.substringAfterLast('/')) {
-        "continue_watching", "continue_and_next" -> Why.IN_PROGRESS
+        "continue_watching" -> Why.IN_PROGRESS
         "next_up" -> Why.NEXT_UP
         "recently_added" -> Why.RECENT
         else -> if (key.startsWith("home/latest/")) Why.RECENT else null

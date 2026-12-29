@@ -454,8 +454,16 @@ internal fun JellyfinClient.libraryJobs(library: MediaItem): List<dev.raven.core
             add("favorites", words("row_favorites"), more = queryMore(id, "Book,AudioBook", "SortName", "Ascending", filters = "IsFavorite")) { query(id, "Book,AudioBook", "SortName", "Ascending", filters = "IsFavorite") }
         }
         CollectionKind.TV_SHOWS -> {
-            add("continue_watching", words("row_continue_watching"), WIDE_DEFAULT, more = resumeMore(id, "Episode")) { resumeItems(id, "Episode") }
-            add("next_up", words("row_next_up"), WIDE_DEFAULT, more = rowMore("Shows", "NextUp", query = mapOf("parentId" to id, "limit" to rowLimit, "fields" to ROW_FIELDS))) { items("Shows", "NextUp", query = mapOf("parentId" to id, "limit" to rowLimit, "fields" to ROW_FIELDS)) }
+            // One row, as on Home (core `ContinueAndNext`).
+            jobs += dev.raven.core.rows.RowJob(dev.raven.core.rows.ContinueAndNext.TITLE, "$prefix/continue_and_next") {
+                coroutineScope {
+                    val resume = async { resumeItems(id, "Episode") }
+                    val next = async { items("Shows", "NextUp", query = nextUpQuery() + ("parentId" to id)) }
+                    dev.raven.core.rows.ContinueAndNext.merge(resume.await(), next.await()).let {
+                        if (it.isEmpty()) emptyList() else listOf(MediaRow("$prefix/continue_and_next", dev.raven.core.rows.ContinueAndNext.TITLE, it, WIDE_DEFAULT, mixesNext = true))
+                    }
+                }
+            }
             add("recently_added", words("row_recently_added"), more = queryMore(id, "Series", "DateLastContentAdded")) { query(id, "Series", "DateLastContentAdded") }
             add("recently_released", words("row_recently_aired"), WIDE_DEFAULT, more = queryMore(id, "Episode", "PremiereDate", maxPremiere = now)) { query(id, "Episode", "PremiereDate", maxPremiere = now) }
             add("top_unwatched", words("row_top_unwatched"), more = queryMore(id, "Series", "CommunityRating", filters = "IsUnplayed")) { query(id, "Series", "CommunityRating", filters = "IsUnplayed") }

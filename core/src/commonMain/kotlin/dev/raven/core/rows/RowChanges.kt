@@ -24,7 +24,7 @@ data class ChangeCheck(val token: String, val changed: Set<ChangeArea>)
  * watch group's row, a custom page's rows) always load.
  */
 object RowChanges {
-    private const val VERSION = "2"
+    private const val VERSION = "3"
 
     /** The token for the Companion's counters, in order: epoch, library, views, playlists, watch, because. */
     fun token(epoch: String, library: Long, views: Long, playlists: Long, watch: Long, because: Long): String =

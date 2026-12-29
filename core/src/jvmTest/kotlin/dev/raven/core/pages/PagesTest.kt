@@ -98,4 +98,14 @@ class PagesTest {
             PageComposer.entries(listOf("home/continue_and_next", "home/latest/a"), layout).map { it.rowKey },
         )
     }
+
+    /** A TV library's saved layout from when it had two rows: neither is listed beside the one. A film library keeps Continue Watching. */
+    @Test fun aTvLibrarysTwoRowsAreOneNow() {
+        fun keys(builtIn: List<String>, vararg saved: String) = PageComposer.entries(builtIn, PageLayout(saved.map { RowEntry.builtIn(it) })).map { it.rowKey }
+        val one = "library/tv/continue_and_next"
+        assertEquals(listOf(one, "library/tv/favorites"), keys(listOf(one, "library/tv/favorites"), "library/tv/next_up", "library/tv/favorites", "library/tv/continue_watching"))
+        // Nothing to continue just now, so the one row isn't there either.
+        assertEquals(listOf("library/tv/favorites"), keys(listOf("library/tv/favorites"), "library/tv/continue_watching", "library/tv/next_up", "library/tv/favorites"))
+        assertEquals(listOf("library/films/favorites", "library/films/continue_watching"), keys(listOf("library/films/continue_watching", "library/films/favorites"), "library/films/favorites", "library/films/continue_watching"))
+    }
 }

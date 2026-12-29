@@ -48,4 +48,9 @@ class MenuPreviewTest {
         assertEquals(setOf("a", "b"), pool.pick(6, 3).map { it.item.id }.toSet())
         assertTrue(MenuPreview.Pool().or(pool) == pool)
     }
+
+    @Test fun `the one row's started titles are in progress, its others next up`() {
+        val rows = listOf(MediaRow("library/x/continue_and_next", Words.plain(""), listOf(item("c1", positionMs = 5_000), item("n1")), dev.raven.core.rows.RowDisplay(), mixesNext = true))
+        assertEquals(listOf("c1" to Why.IN_PROGRESS, "n1" to Why.NEXT_UP), MenuPreview.pool(rows).pick(6, seed = 1).map { it.item.id to it.why })
+    }
 }

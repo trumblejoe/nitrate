@@ -173,13 +173,19 @@ object PageComposer {
     private fun gone(entry: RowEntry): Boolean =
         entry.rowKey in GONE || (entry.source as? RowSource.AppRow)?.let { dev.raven.core.rows.AppRows.kind(it.key) == null } == true
 
+    /** A TV library's two rows from before they were one: Next Up, and Continue Watching beside it or the one row (a film library still has Continue Watching alone). */
+    private fun beforeOneRow(builtIn: List<String>, saved: List<RowEntry>): Set<String> =
+        (builtIn + saved.map { it.rowKey }).filter { it.startsWith("library/") && (it.endsWith("/continue_and_next") || it.endsWith("/next_up")) }
+            .map { it.substringBeforeLast('/') }.flatMap { listOf("$it/continue_watching", "$it/next_up") }.toSet()
+
     /**
      * The page's entries: the user's order, plus any built-in rows the layout doesn't mention yet
      * (new in an update, or never edited), placed after the built-in row they follow by default.
      * Built-in rows that are empty right now (nothing to continue) keep their place.
      */
     fun entries(builtIn: List<String>, layout: PageLayout): List<RowEntry> {
-        val result = layout.entries.filterNot(::gone).toMutableList()
+        val before = beforeOneRow(builtIn, layout.entries)
+        val result = layout.entries.filterNot { gone(it) || it.rowKey in before }.toMutableList()
         val known = result.map { it.rowKey }.toMutableSet()
         builtIn.forEachIndexed { i, key ->
             if (key in known) return@forEachIndexed
