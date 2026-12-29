@@ -4,7 +4,7 @@
   Names describe the place and purpose (screen_part), never the words, so rewording keeps the name.
 -->
 <resources>
-    <string name="app_name">Nitrate</string>
+    <string name="app_name">Raven</string>
     <string name="search_hint">Search movies, shows and people</string>
 
     <string name="companion_required">Requires the Nitrate Companion on your server</string>

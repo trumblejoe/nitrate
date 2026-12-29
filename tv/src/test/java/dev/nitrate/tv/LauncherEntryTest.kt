@@ -2,15 +2,20 @@ package dev.nitrate.tv
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import androidx.core.graphics.drawable.toBitmap
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
-/** Nitrate is on the home screen once, whether the box has a TV's home screen or a tablet's. */
+/** The app is on the home screen once, under its name and with its own pictures, whether the box has a TV's home screen or a tablet's. */
 @RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = android.app.Application::class)
 class LauncherEntryTest {
     private fun entries(category: String): List<String> {
@@ -22,4 +27,17 @@ class LauncherEntryTest {
     @Test fun aTvHomeScreenListsIt() = assertEquals(listOf(MainActivity::class.java.name), entries(Intent.CATEGORY_LEANBACK_LAUNCHER))
 
     @Test fun anOrdinaryHomeScreenListsIt() = assertEquals(listOf(MainActivity::class.java.name), entries(Intent.CATEGORY_LAUNCHER))
+
+    @Test fun itIsCalledRavenWithItsBannerAndIcon() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val app = context.applicationInfo
+        assertEquals("Raven", context.packageManager.getApplicationLabel(app).toString())
+        assertEquals(R.drawable.banner, app.banner)
+        // The banner is wide (16:9), and the icon's letter is drawn over its background.
+        val banner = context.getDrawable(app.banner)!!
+        assertEquals(16f / 9f, banner.intrinsicWidth.toFloat() / banner.intrinsicHeight, 0.01f)
+        val icon = context.getDrawable(R.mipmap.ic_launcher)!!.toBitmap(216, 216)
+        val stem = icon.getPixel(75, 75)
+        assertTrue("the icon's letter is red", Color.red(stem) > 100 && Color.green(stem) < 80)
+    }
 }
