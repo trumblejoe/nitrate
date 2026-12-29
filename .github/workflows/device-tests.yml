@@ -22,6 +22,7 @@ on:
       - 'mobile/src/main/java/dev/raven/mobile/DeviceCheckDoor.kt'
       - 'core-android/src/main/java/dev/raven/android/checks/**'
       - 'tools/device-tests/**'
+      - 'tools/verify-apps.sh'
       - '.github/workflows/device-tests.yml'
 permissions:
   contents: write
@@ -80,6 +81,10 @@ jobs:
           cp tools/device-tests/raven-device-tests.ps1 dist/
           jq -n --arg commit "$GITHUB_SHA" --arg tests "$(sha256sum dist/device-check-tests.apk | cut -d' ' -f1)" \
             '{commit: $commit, files: {"device-check-tests.apk": $tests}}' | tee dist/build.json
+      # Before the emulators: they open only some pages, and a class Android refuses closes Raven only on its own.
+      - name: Android accepts all of the apps' code
+        if: steps.new.outputs.go == 'true'
+        run: tools/verify-apps.sh dist/raven-phone.apk dist/raven.apk
       - uses: actions/upload-artifact@v4
         if: steps.new.outputs.go == 'true'
         with:

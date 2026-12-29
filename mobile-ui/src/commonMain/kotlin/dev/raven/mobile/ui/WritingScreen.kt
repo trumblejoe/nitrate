@@ -600,6 +600,7 @@ fun WritingScreen(
         FountainHighlight(colors.primary, colors.secondary, colors.onSurfaceVariant, others.map { it.cursor }, colors.primary.copy(alpha = 0.55f), writers, misspelled, colors.error, columns)
     }
 
+    Apart {
     if (sharing) docId?.let { id -> ShareScriptDialog(shared, id, onMessage = { status = it }) { sharing = false } }
     if (commenting) LineCommentDialog(storyCtx, value.selection.start) { commenting = false }
     update?.let { u ->
@@ -635,10 +636,12 @@ fun WritingScreen(
             onSave = { fromAccess = null; pickers.save(Scripts.fileName(runCatching { Scripts.importText(bytes) }.getOrDefault(""), ExportFormat.FADE_IN), ExportFormat.FADE_IN.mime, bytes) },
         ) { fromAccess = null }
     }
+    }
     fun saveMoment(playing: dev.raven.core.model.MediaItem) { savingMoment = Triple(playing.id, playing.spokenTitle, playback?.positionMs ?: 0L) }
     // A phone sideways with its keyboard up: the few lines left are the script's.
     var cramped by remember { mutableStateOf(false) }
     val density = androidx.compose.ui.platform.LocalDensity.current
+    Apart {
     Row(modifier.fillMaxSize().imePadding().onSizeChanged { cramped = it.height > 0 && with(density) { it.height.toDp() } < CRAMPED }) {
     Column(Modifier.weight(1f).fillMaxHeight()) {
         picture?.takeIf { !it.beside }?.let { PictureStrip(it, playback, ::saveMoment) }
@@ -1012,7 +1015,15 @@ fun WritingScreen(
         PictureColumn(spot, playback, scenes, value.selection.start, ::saveMoment) { scene -> showDocs = false; place = WritingPlace.RAVEN; showScene(scene); runCatching { editorFocus.requestFocus() } }
     }
     }
+    }
 }
+
+/**
+ * Drawn as a function of its own. [WritingScreen] in one piece needed more than 255 of Android's registers, where R8
+ * can put its arguments out of reach: Android then refused the whole class, and Raven closed as Writing opened.
+ */
+@Composable
+private fun Apart(content: @Composable () -> Unit) = content()
 
 /** Shorter than this, the header and tabs make way for the script. */
 private val CRAMPED = 300.dp
