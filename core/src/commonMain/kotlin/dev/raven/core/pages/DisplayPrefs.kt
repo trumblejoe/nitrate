@@ -144,6 +144,8 @@ data class DisplayPrefs(
     /** Where the title's caption sits (rows one at a time, full art, showcases). */
     val tvCaptionCorner: CaptionCorner = CaptionCorner.ALTERNATE,
     val tvCaptionSize: CaptionSize = CaptionSize.NORMAL,
+    /** The look of every row without one of its own ("Use on every row", [RowLooks]); null: each row as it comes. */
+    val rowLook: dev.raven.core.rows.RowDisplay? = null,
     /** Rows one at a time: where the row in use sits, and whether it runs the page's full length. */
     val tvRowPlace: RowPlace = RowPlace.BOTTOM,
     val tvRowExtent: RowExtent = RowExtent.FULL,

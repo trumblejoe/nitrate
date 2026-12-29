@@ -278,11 +278,16 @@ fun RowsPage(
     // it, but a new style (or the row moved) swapped that card for another, and focus fell to the menu.
     val panelOpen = customize?.request != null
     var panelWasOpen by remember { mutableStateOf(false) }
+    // Opened under the panel (another layout tried or chosen there): the row being changed comes into view.
+    LaunchedEffect(Unit) {
+        val at = customize?.request?.row?.key?.let { key -> rows.indexOfFirst { it.key == key } } ?: -1
+        if (at > 0 && lastCard == null) { if (oneAtATime) listState.scrollToItem(at, roomAbove) else listState.scrollToItem(at) }
+    }
     LaunchedEffect(panelOpen) {
         if (panelOpen) { panelWasOpen = true; return@LaunchedEffect }
         if (!panelWasOpen) return@LaunchedEffect
         panelWasOpen = false
-        val key = lastCard?.first?.let { rows.getOrNull(it)?.key }
+        val key = lastCard?.first?.let { rows.getOrNull(it)?.key } ?: customize?.lastRow?.key
         repeat(30) { tries ->
             kotlinx.coroutines.delay(60)
             if (tries > 0 && pageFocused) return@LaunchedEffect

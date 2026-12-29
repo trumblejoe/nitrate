@@ -175,7 +175,7 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, repository: MediaServer, li
     }
     if (adding) {
         RowBuilder(repository, libraryId, initial = null, onSave = { source, name ->
-            vm.add(RowEntry(newId(), source, name, display = PageComposer.defaultDisplay(source)))
+            vm.add(RowEntry(newId(), source, name))
             adding = false
         }, onDismiss = { adding = false })
     }

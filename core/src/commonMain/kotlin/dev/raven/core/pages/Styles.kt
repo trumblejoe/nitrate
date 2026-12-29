@@ -123,6 +123,8 @@ enum class StyleSetting(val label: Words, val tvOnly: Boolean = false, val mobil
     ROW_EXTENT(words("style_set_row_extent"), tvOnly = true),
     CARD_CORNERS(words("style_set_card_corners"), tvOnly = true),
     CARD_SPACING(words("style_set_card_spacing"), tvOnly = true),
+    /** "Use on every row": a style leaves each row as it comes. */
+    ROW_LOOK(words("style_set_row_look")),
     CARD_TITLES(words("style_set_card_titles")),
     PROGRESS(words("style_set_progress"), tvOnly = true),
     FOCUS(words("style_set_focus"), tvOnly = true),
@@ -145,6 +147,7 @@ enum class StyleSetting(val label: Words, val tvOnly: Boolean = false, val mobil
         ROW_EXTENT -> p.tvRowExtent
         CARD_CORNERS -> p.tvCardCorners
         CARD_SPACING -> p.tvCardSpacing
+        ROW_LOOK -> p.rowLook ?: AS_THEY_COME
         CARD_TITLES -> p.cardTitles
         PROGRESS -> p.progress
         FOCUS -> p.tvFocusStyle
@@ -170,6 +173,7 @@ enum class StyleSetting(val label: Words, val tvOnly: Boolean = false, val mobil
         ROW_EXTENT -> p.copy(tvRowExtent = from.tvRowExtent)
         CARD_CORNERS -> p.copy(tvCardCorners = from.tvCardCorners)
         CARD_SPACING -> p.copy(tvCardSpacing = from.tvCardSpacing)
+        ROW_LOOK -> p.copy(rowLook = from.rowLook)
         CARD_TITLES -> p.copy(cardTitles = from.cardTitles)
         PROGRESS -> p.withProgress(from.progress)
         FOCUS -> p.copy(tvFocusStyle = from.tvFocusStyle)
@@ -194,6 +198,7 @@ enum class StyleSetting(val label: Words, val tvOnly: Boolean = false, val mobil
         ROW_EXTENT -> p.tvRowExtent.label
         CARD_CORNERS -> p.tvCardCorners.label
         CARD_SPACING -> p.tvCardSpacing.label
+        ROW_LOOK -> p.rowLook?.normalized()?.styleLabel ?: words("style_rows_as_they_come")
         CARD_TITLES -> p.cardTitles.label
         PROGRESS -> p.progress.label
         FOCUS -> p.tvFocusStyle.label
@@ -208,13 +213,16 @@ enum class StyleSetting(val label: Words, val tvOnly: Boolean = false, val mobil
 
     /** Whether this app has the setting at all (phones, tablets, iPhone and Windows leave out the TV's own, the TV theirs). */
     fun on(tv: Boolean): Boolean = if (tv) !mobileOnly else !tvOnly
+
+    private companion object { const val AS_THEY_COME = "" }
 }
 
-/** Something changed since the style was picked: a setting, a page with a layout of its own ([Page.pageKey]), or a library shown in a view of its own. */
+/** Something changed since the style was picked: a setting, a page with a layout of its own ([Page.pageKey]), a library shown in a view of its own, or a row with a look of its own ([Row.key]). */
 sealed interface StyleChange {
     data class Setting(val setting: StyleSetting) : StyleChange
     data class Page(val pageKey: String) : StyleChange
     data class Library(val libraryId: String) : StyleChange
+    data class Row(val key: String) : StyleChange
 }
 
 /** Where the user stands: their style and what they've changed since, or [style] null for "Your own". */
@@ -226,14 +234,15 @@ object Styles {
 
     /**
      * The user's style and what differs from it on this app ([tv]: the TV's own settings count too).
-     * [libraryViews]: the views chosen in each library (by its id), kept apart from [prefs].
+     * [libraryViews]: the views chosen in each library (by its id), and [rows]: the rows with a look of their
+     * own (by key), both kept apart from [prefs].
      */
-    fun state(prefs: DisplayPrefs, tv: Boolean, libraryViews: Map<String, Set<BrowseView>> = emptyMap()): StyleState {
+    fun state(prefs: DisplayPrefs, tv: Boolean, libraryViews: Map<String, Set<BrowseView>> = emptyMap(), rows: Collection<String> = emptyList()): StyleState {
         val style = prefs.style ?: return StyleState(null, emptyList())
         val settings = StyleSetting.entries.filter { style.sets(it) && it.on(tv) && it.read(prefs) != it.read(style.settings) }.map { StyleChange.Setting(it) }
         val pages = if (tv) prefs.pageLooks.filterValues { !it.isEmpty }.keys.sorted().map { StyleChange.Page(it) } else emptyList()
         val libraries = libraryViews.filterValues { views -> views.any { it != style.settings.libraryView } }.keys.sorted().map { StyleChange.Library(it) }
-        return StyleState(style, settings + pages + libraries)
+        return StyleState(style, settings + pages + libraries + rows.map { StyleChange.Row(it) })
     }
 
     /** [change] put back as the style has it. */
@@ -244,6 +253,8 @@ object Styles {
             is StyleChange.Page -> prefs.copy(pageLooks = prefs.pageLooks - change.pageKey)
             // Kept with the library, not here: `DisplaySettingsStore.useLibraryView`.
             is StyleChange.Library -> prefs
+            // Kept with the rows: `DisplaySettingsStore.clearRowLooks`.
+            is StyleChange.Row -> prefs
         }
     }
 

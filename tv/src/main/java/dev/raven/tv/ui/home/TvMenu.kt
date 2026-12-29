@@ -665,7 +665,7 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
             onYou = marked.you,
         )
     }
-    TvMenu(
+    dev.raven.tv.ui.pages.BesideCustomize(customize.request != null) { TvMenu(
         style, stops, marked.dial(prefs).map { it?.live() }, overlay, autoHide = barFades, corner = corner,
         onBarShown = { sectionHost.barShown = it },
         more = more, railStays = prefs.tvRailStays, openTitle = marked.openTitle, playTitle = marked.playTitle, wantPreview = marked.wantPreview,
@@ -674,7 +674,7 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
         CompositionLocalProvider(LocalSectionHost provides sectionHost) {
             ThemedPage(pageKey, insets, customize) { content(insets) }
         }
-    }
+    } }
 }
 
 /** Whether the menu keeps focus from the page: from when it's opened until it's closed or something in it is chosen. */

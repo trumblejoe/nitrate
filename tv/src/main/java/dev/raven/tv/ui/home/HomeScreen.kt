@@ -131,6 +131,9 @@ fun HomeScreen(
         }
     }
     MainMenu(dev.raven.core.pages.MenuStops.HOME, overlay = fullArt) { insets ->
+    // Asked again inside the frame: a layout being tried in Customize is only known there.
+    @Suppress("NAME_SHADOWING")
+    val fullArt = dev.raven.core.pages.PageLooks.forPage(dev.raven.tv.ui.components.LocalDisplayPrefs.current, PageKeys.HOME).tvArrangement.fullArt
     ReportSections(sections, section.id, ::select, content)
     // Channel/Page keys step through Home and its pinned pages from anywhere on the page.
     Box(Modifier.fillMaxSize()

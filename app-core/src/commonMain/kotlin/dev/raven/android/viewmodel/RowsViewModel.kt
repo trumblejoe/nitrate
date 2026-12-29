@@ -16,6 +16,7 @@ import dev.raven.core.pages.PageComposer
 import dev.raven.core.pages.PageLayout
 import dev.raven.core.pages.RowEntry
 import dev.raven.core.pages.RowSource
+import dev.raven.core.pages.titleBySource
 import dev.raven.core.rows.MediaRow
 import dev.raven.core.rows.RowDisplay
 import kotlinx.coroutines.async
@@ -88,11 +89,25 @@ class RowsViewModel(
     val layout: StateFlow<PageLayout> = (userId?.let { store.layout(it, pageKey) } ?: flowOf(PageLayout()))
         .stateIn(viewModelScope, SharingStarted.Eagerly, PageLayout())
 
-    val overrides: StateFlow<Map<String, RowDisplay>> =
+    /** The looks chosen for rows, as saved. */
+    val saved: StateFlow<Map<String, RowDisplay>> =
         (userId?.let(store::overrides) ?: emptyFlow())
             // Retired styles show as what replaced them; what's stored stays as it is until changed.
             .map { all -> all.mapValues { it.value.normalized() } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /** A row's look being tried in Customize (a choice in focus, not made yet), by its key; never saved. */
+    private val trying = MutableStateFlow<Map<String, RowDisplay>>(emptyMap())
+
+    /** Each row's look as it's drawn: the one being tried, else the saved one. */
+    val overrides: StateFlow<Map<String, RowDisplay>> =
+        combine(saved, trying) { s, t -> if (t.isEmpty()) s else s + t }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /** Shows [row] as [display] without saving it; null: back as it was. */
+    fun tryLook(row: MediaRow, display: RowDisplay?) { trying.value = if (display == null) emptyMap() else mapOf(row.key to display) }
+
+    /** The look every row without its own has ("Use on every row"). */
+    private val everyRow: Flow<RowDisplay?> = (userId?.let { u -> store.prefs(u).map { it.rowLook?.normalized() } } ?: flowOf(null)).distinctUntilChanged()
 
     /** Every entry on the page, hidden ones included, in order: what the editor shows. */
     val entries: StateFlow<List<RowEntry>> = combine(layout, builtIn) { l, b -> PageComposer.entries(b?.getOrNull().orEmpty().map { it.key }, l) }
@@ -106,11 +121,13 @@ class RowsViewModel(
     private class HeardMark(val state: dev.raven.core.model.UserState, val saved: Boolean, val atMs: Long)
     private val heardMarks = MutableStateFlow<Map<String, HeardMark>>(emptyMap())
 
-    val state: StateFlow<RowsState> = combine(builtIn, entries, custom, defaults, heardMarks) { b, e, c, look, heard ->
+    val state: StateFlow<RowsState> = combine(builtIn, entries, custom, combine(defaults, everyRow, ::Pair), heardMarks) { b, e, loaded, (look, every), heard ->
+        // Custom rows with no look of their own take every row's too.
+        val c = if (every == null) loaded else loaded.mapValues { (id, row) -> if (e.any { it.id == id && it.display != null }) row else row.copy(defaultDisplay = every) }
         when {
             b == null -> RowsState.Loading
             b.isFailure && c.isEmpty() -> RowsState.Error(b.exceptionOrNull()?.said() ?: words("rows_failed_to_load").string())
-            else -> RowsState.Loaded(RowMarks.on(PageComposer.rows(e, b.getOrNull().orEmpty().map { it.copy(defaultDisplay = look(it).normalized()) }, c), heard.mapValues { it.value.state }))
+            else -> RowsState.Loaded(RowMarks.on(PageComposer.rows(e, b.getOrNull().orEmpty().map { it.copy(defaultDisplay = every ?: look(it).normalized()) }, c), heard.mapValues { it.value.state }))
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RowsState.Loading)
 
@@ -383,21 +400,18 @@ class RowsViewModel(
         if (token != null) (kept.keys + loaded.keys).forEach { id -> entries.firstOrNull { it.id == id }?.let { customStamps[id] = dev.raven.core.rows.RowChanges.stampOf(it.source, token) } }
         // A kept row takes its entry's current title and look (only its cards were kept).
         val keptNow = kept.mapNotNull { (id, row) ->
-            entries.firstOrNull { it.id == id }?.let { e -> id to row.copy(title = e.title?.takeIf { it.isNotBlank() }?.let(Words::plain) ?: row.title, defaultDisplay = (e.display ?: row.defaultDisplay).normalized()) }
+            entries.firstOrNull { it.id == id }?.let { e -> id to row.copy(title = e.title?.takeIf { it.isNotBlank() }?.let(Words::plain) ?: row.title, defaultDisplay = (e.display ?: appRows[e.id]?.takeIf { e.source is RowSource.AppRow }?.defaultDisplay ?: PageComposer.defaultDisplay(e.source)).normalized()) }
         }.toMap()
         // Keep earlier results for rows that failed this time.
         custom.value = before.filterKeys { id -> entries.any { it.id == id } } + keptNow + loaded
     }
 
     /** What the editor calls a row. */
-    fun titleOf(entry: RowEntry): Words = entry.title?.takeIf { it.isNotBlank() }?.let { Words.plain(it) } ?: defaultTitle(entry)
+    fun titleOf(entry: RowEntry): Words = entry.titleBySource() ?: defaultTitle(entry)
 
     private fun defaultTitle(e: RowEntry): Words = when (val s = e.source) {
         is RowSource.BuiltIn -> knownTitles[s.key] ?: Words.plain(s.key.substringAfterLast('/').replace('_', ' ').replaceFirstChar(Char::uppercase))
-        is RowSource.Query -> s.query.genres.firstOrNull()?.let { Words.plain(it) } ?: s.query.describe()
-        is RowSource.Collection -> Words.plain(s.name)
-        is RowSource.Playlist -> Words.plain(s.name)
-        is RowSource.AppRow -> dev.raven.core.rows.AppRows.title(s.key, null)
+        else -> e.copy(title = null).titleBySource() ?: Words.plain("")
     }
 
     fun save(row: MediaRow, display: RowDisplay) {
@@ -406,6 +420,13 @@ class RowsViewModel(
         val entry = entries.value.firstOrNull { it.isCustom && it.rowKey == row.key }
         if (entry != null) updateEntries { list -> list.map { if (it.id == entry.id) it.copy(display = display) else it } }
         else viewModelScope.launch { store.save(user, row, display) }
+        // Being tried and now chosen: what's tried goes only once what's saved shows the same, so the row never flicks back.
+        if (row.key in trying.value) viewModelScope.launch {
+            kotlinx.coroutines.withTimeoutOrNull(SAVED_LOOK_MS) {
+                combine(saved, state) { s, now -> s[row.key] ?: (now as? RowsState.Loaded)?.rows?.firstOrNull { it.key == row.key }?.defaultDisplay }.first { it == display }
+            }
+            if (trying.value[row.key] == display) trying.value = emptyMap()
+        }
     }
 
     // ---- Editing ----
@@ -435,6 +456,9 @@ class RowsViewModel(
 }
 
 private const val LIVE_REFRESH_DEBOUNCE_MS = 300L
+
+/** The longest a look just chosen keeps showing before what was saved does. */
+private const val SAVED_LOOK_MS = 2_000L
 
 /** How long a press the server never said it saved keeps showing over what the server has. */
 private const val UNSAVED_MARK_MS = 35_000L

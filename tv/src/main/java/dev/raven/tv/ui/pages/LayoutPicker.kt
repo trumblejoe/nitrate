@@ -170,7 +170,7 @@ internal fun SaveLayoutDialog(container: AppContainer, look: PageLook, saved: Li
 
 /** The saved layouts, to rename or delete one. */
 @Composable
-private fun ManageLayouts(container: AppContainer, saved: List<SavedLayout>, onDone: () -> Unit) {
+internal fun ManageLayouts(container: AppContainer, saved: List<SavedLayout>, onDone: () -> Unit) {
     var editing by remember { mutableStateOf<SavedLayout?>(null) }
     var deleting by remember { mutableStateOf<SavedLayout?>(null) }
     val first = remember { FocusRequester() }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -36,7 +37,9 @@ import dev.raven.core.look.AppTheme
 import dev.raven.core.pages.AppStyle
 import dev.raven.core.pages.BrowseView
 import dev.raven.core.pages.DisplayPrefs
+import dev.raven.core.pages.OwnRowLook
 import dev.raven.core.pages.PageKeys
+import dev.raven.core.pages.PageLooks
 import dev.raven.core.pages.StyleChange
 import dev.raven.core.pages.StyleSetting
 import dev.raven.core.pages.Styles
@@ -51,8 +54,8 @@ internal fun styleName(style: AppStyle): String = style.label?.text() ?: stringR
 
 /** Settings → Display's Style line: the style and how many changes since, or Your own; OK opens the picker. */
 @Composable
-internal fun StyleLine(prefs: DisplayPrefs, libraryViews: LibraryViews, modifier: Modifier = Modifier, onOpen: () -> Unit) {
-    val state = Styles.state(prefs, tv = true, libraryViews)
+internal fun StyleLine(prefs: DisplayPrefs, libraryViews: LibraryViews, rowLooks: List<OwnRowLook>, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+    val state = Styles.state(prefs, tv = true, libraryViews, rowLooks.map { it.key })
     val now = state.style?.let { s ->
         val name = styleName(s)
         if (state.changes.isEmpty()) name else pluralStringResource(R.plurals.style_with_changes, state.changes.size, name, state.changes.size)
@@ -71,8 +74,8 @@ internal fun StyleLine(prefs: DisplayPrefs, libraryViews: LibraryViews, modifier
  * What's changed since the style was picked, under the Style line: each setting with what it is now, and
  * each page or library with a layout or view of its own, each with its own Undo; then Back to the style, undoing them all.
  */
-internal fun LazyListScope.styleChanges(prefs: DisplayPrefs, libraryViews: LibraryViews, container: AppContainer, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
-    val state = Styles.state(prefs, tv = true, libraryViews)
+internal fun LazyListScope.styleChanges(prefs: DisplayPrefs, libraryViews: LibraryViews, rowLooks: List<OwnRowLook>, container: AppContainer, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
+    val state = Styles.state(prefs, tv = true, libraryViews, rowLooks.map { it.key })
     val style = state.style ?: return
     if (state.changes.isEmpty()) return
     item(key = "style-changes") {
@@ -87,10 +90,17 @@ internal fun LazyListScope.styleChanges(prefs: DisplayPrefs, libraryViews: Libra
             is StyleChange.Setting -> stringResource(R.string.style_change_line, change.setting.label.text(), settingValue(change.setting, prefs))
             is StyleChange.Page -> stringResource(R.string.style_change_page, pageCalled(container, change.pageKey))
             is StyleChange.Library -> stringResource(R.string.style_change_library, pageCalled(container, PageKeys.library(change.libraryId)))
+            is StyleChange.Row -> stringResource(R.string.style_change_row, rowCalled(container, change.key, rowLooks), rowLooks.firstOrNull { it.key == change.key }?.display?.styleLabel?.text().orEmpty())
         }
         ListItem(
             selected = false,
-            onClick = { if (change is StyleChange.Library) container.useLibraryView(setOf(change.libraryId), style) else update { Styles.undo(it, change) } },
+            onClick = {
+                when (change) {
+                    is StyleChange.Library -> container.useLibraryView(setOf(change.libraryId), style)
+                    is StyleChange.Row -> container.clearRowLooks(setOf(change.key))
+                    else -> update { Styles.undo(it, change) }
+                }
+            },
             headlineContent = { Text(line) },
             trailingContent = { Text(stringResource(R.string.style_undo), color = dev.raven.tv.ui.theme.accentText()) },
             modifier = Modifier.padding(start = 16.dp),
@@ -99,7 +109,7 @@ internal fun LazyListScope.styleChanges(prefs: DisplayPrefs, libraryViews: Libra
     item(key = "style-back") {
         ListItem(
             selected = false,
-            onClick = { update { Styles.reset(it) }; container.useLibraryView(state.changes.libraries(), style) },
+            onClick = { container.backToStyle(style, state.changes) },
             headlineContent = { Text(stringResource(R.string.style_back_to, styleName(style))) },
             modifier = Modifier.padding(start = 16.dp),
         )
@@ -118,16 +128,56 @@ internal fun AppContainer.useLibraryView(libraries: Set<String>, style: AppStyle
     if (libraries.isNotEmpty()) saveScope.launch { displaySettings.useLibraryView(user, libraries, style.settings.libraryView) }
 }
 
+/** Everything as [style] has it: every setting it sets, and the pages, libraries and rows that have their own among [changes]. */
+internal fun AppContainer.backToStyle(style: AppStyle, changes: List<StyleChange>) {
+    changePrefs { Styles.reset(it) }
+    useLibraryView(changes.libraries(), style)
+    clearRowLooks(changes.filterIsInstance<StyleChange.Row>().map { it.key }.toSet())
+}
+
+/** The rows with these [keys] go back to the look they come with, on the app's own scope (as [AppContainer.changePrefs]). */
+internal fun AppContainer.clearRowLooks(keys: Set<String>) {
+    val user = server.userId ?: return
+    if (keys.isNotEmpty()) saveScope.launch { displaySettings.clearRowLooks(user, keys) }
+}
+
+/** Every row, on every page, takes [display]; none keeps a look of its own. */
+internal fun AppContainer.useOnEveryRow(display: dev.raven.core.rows.RowDisplay) {
+    val user = server.userId ?: return
+    saveScope.launch {
+        displaySettings.updatePrefs(user) { dev.raven.core.pages.RowLooks.useOnEveryRow(it, display) }
+        displaySettings.clearRowLooks(user)
+    }
+}
+
+/** The rows with a look of their own, as they change. */
+@Composable
+internal fun rememberRowLooks(container: AppContainer): List<OwnRowLook> {
+    val user = container.server.userId
+    val flow = remember(user) { user?.let { container.displaySettings.rowLooks(it) } ?: kotlinx.coroutines.flow.flowOf(emptyList()) }
+    return flow.collectAsState(emptyList()).value
+}
+
+/** A row by name; one of a library's with the library's, since each has the same rows. */
+@Composable
+internal fun rowCalled(container: AppContainer, key: String, looks: List<OwnRowLook>): String {
+    val title = looks.firstOrNull { it.key == key }?.title?.text() ?: key.substringAfterLast('/').replace('_', ' ').replaceFirstChar(Char::uppercase)
+    val library = PageLooks.ownerOf(key).takeIf { key.startsWith("library/") } ?: return title
+    return stringResource(R.string.style_row_in_library, pageCalled(container, library), title)
+}
+
 /**
- * A style was just picked and [changes] (pages and libraries set up on their own) don't follow it: whether to use it
+ * A style was just picked and [changes] (pages, libraries and rows set up on their own) don't follow it: whether to use it
  * there too, by name. Back or Keep leaves them, listed under the Style line as before.
  */
 @Composable
 internal fun StyleEverywhere(container: AppContainer, style: AppStyle, changes: List<StyleChange>, onAnswer: (everywhere: Boolean) -> Unit) {
+    val rowLooks = rememberRowLooks(container)
     val names = changes.mapNotNull { c ->
         when (c) {
             is StyleChange.Page -> pageCalled(container, c.pageKey)
             is StyleChange.Library -> pageCalled(container, PageKeys.library(c.libraryId))
+            is StyleChange.Row -> rowCalled(container, c.key, rowLooks)
             is StyleChange.Setting -> null
         }
     }.distinct()

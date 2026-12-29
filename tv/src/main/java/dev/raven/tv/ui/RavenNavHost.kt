@@ -740,7 +740,8 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
             dev.raven.tv.ui.home.MainMenu(dev.raven.core.pages.MenuStops.library(libraryId), overlay = libraryFullArt) { insets ->
                 dev.raven.tv.ui.partners.TogetherHost(container, togetherRowOn, onPlay = { item -> gate.play(item) }, onOpenShow = { id, group -> nav.openDetails(DetailsRoute(id, group = group)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }) {
                 LibraryScreen(
-                    fullArt = libraryFullArt,
+                    // Asked inside the frame: a layout being tried in Customize is only known there.
+                    fullArt = dev.raven.core.pages.PageLooks.forPage(dev.raven.tv.ui.components.LocalDisplayPrefs.current, dev.raven.core.pages.PageKeys.library(libraryId)).tvArrangement.fullArt,
                     insets = insets,
                     repository = container.server,
                     displaySettings = container.displaySettings,

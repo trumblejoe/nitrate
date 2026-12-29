@@ -17,7 +17,9 @@ theme. A style sets them together.
   (the TV's own layouts are set on the TV).
 - Pages with a layout of their own (TV Customize, `DisplayPrefs.pageLooks`) and libraries with a view of their own
   keep them when a style is picked, and are listed among the changes ("Home has its own layout", "Movies has its own
-  view", each with Undo); Back to the style clears them too. On TV, picking a style names them and asks at once: Use
+  view", each with Undo); Back to the style clears them too. So are rows with a look of their own (`StyleChange.Row`,
+  "Row “Next up”: Film strip", named by what's kept with the look; `DisplaySettingsStore.rowLooks`/`clearRowLooks`, on
+  the TV) and one look used on every row (`StyleSetting.ROW_LOOK`, `DisplayPrefs.rowLook`; every app). On TV, picking a style names them and asks at once: Use
   the style everywhere, or Keep them as they are (`StyleEverywhere`).
 - A library's first view is set by the style (`DisplayPrefs.libraryView`, read by `BrowseViewModel` until the library
   has saved options of its own; `DisplaySettingsStore.libraryViews`/`useLibraryView` for those that have, their sort,
@@ -34,7 +36,7 @@ Code: core `pages/Styles` (`AppStyle`: each style's settings on the defaults; `S
 sets, read, written back and worded; `Styles.pick`/`state`/`undo`/`reset`; `StyleSuggestion`), held to this
 page by `StylesTest` (Glass is exactly the defaults, every style differs, pages kept, undo, suggestion). TV
 `ui/pages/StyleSettings.kt`, phone mobile-ui `StyleSettings.kt`; screenshot tests TV `styleChanges`,
-`stylePicker`, `stylePickSteadyEverywhere`, `easyModeSuggestsSoft`, `styleLibraryView`, phone `styleChanges`, `styleSheet`; in the setup, `setupLook` on both and TV `setupLookMore`, `setupLookOwn`.
+`stylePicker`, `stylePickSteadyEverywhere`, `styleChangesRows`, `easyModeSuggestsSoft`, `styleLibraryView`, phone `styleChanges`, `styleSheet`; in the setup, `setupLook` on both and TV `setupLookMore`, `setupLookOwn`.
 
 ## What a style sets
 
@@ -46,6 +48,7 @@ page by `StylesTest` (Glass is exactly the defaults, every style differs, pages 
 | Home captions: corner and size | yes | no |
 | Where the row sits: along the bottom, along the top, down a side | yes | no |
 | Cards: corners, spacing, when titles show, progress (bar or circle) | yes | titles only |
+| Every row's look: none, each row as it comes | yes | yes |
 | Focus: always the theme's own | yes | no (touch) |
 | Menu: Overlay, Side rail, Top bar or Dial | yes | no |
 | Details look (film and episode pages), part by part | yes | yes |

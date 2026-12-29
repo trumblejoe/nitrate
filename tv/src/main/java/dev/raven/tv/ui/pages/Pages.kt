@@ -270,6 +270,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
     }
     // Choosing a style takes the screen (its preview needs the room); Back returns here unchanged.
     val libraryViews by remember(user) { user?.let { container.displaySettings.libraryViews(it) } ?: kotlinx.coroutines.flow.flowOf(emptyMap()) }.collectAsState(emptyMap())
+    val rowLooks = rememberRowLooks(container)
     var askEverywhere by remember { mutableStateOf<Pair<dev.raven.core.pages.AppStyle, List<dev.raven.core.pages.StyleChange>>?>(null) }
     var pickingStyle by remember { mutableStateOf(false) }
     var suggestEasyStyle by remember { mutableStateOf(false) }
@@ -277,7 +278,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
         StylePicker(prefs.style, prefs.appTheme, onPick = { s ->
             update { dev.raven.core.pages.Styles.pick(it, s) }
             // Pages and libraries set up on their own don't follow: offered, never done unasked.
-            val own = dev.raven.core.pages.Styles.state(dev.raven.core.pages.Styles.pick(prefs, s), tv = true, libraryViews).changes
+            val own = dev.raven.core.pages.Styles.state(dev.raven.core.pages.Styles.pick(prefs, s), tv = true, libraryViews, rowLooks.map { it.key }).changes
             if (own.isNotEmpty()) askEverywhere = s to own
         }, onClose = { pickingStyle = false })
         return
@@ -285,7 +286,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
     askEverywhere?.let { (style, own) ->
         StyleEverywhere(container, style, own) { everywhere ->
             askEverywhere = null
-            if (everywhere) { update { dev.raven.core.pages.Styles.reset(it) }; container.useLibraryView(own.libraries(), style) }
+            if (everywhere) container.backToStyle(style, own)
         }
     }
     if (suggestEasyStyle) EasyStyleSuggestion { take -> suggestEasyStyle = false; update { dev.raven.core.pages.StyleSuggestion.answer(it, take) } }
@@ -299,8 +300,8 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     }
                 }
                 // The style first: one choice for the whole look, what's changed since listed under it.
-                item(key = "style") { StyleLine(prefs, libraryViews, Modifier.focusRequester(first)) { pickingStyle = true } }
-                styleChanges(prefs, libraryViews, container, ::update)
+                item(key = "style") { StyleLine(prefs, libraryViews, rowLooks, Modifier.focusRequester(first)) { pickingStyle = true } }
+                styleChanges(prefs, libraryViews, rowLooks, container, ::update)
                 item {
                     Toggle(stringResource(R.string.pages_easy_mode), stringResource(R.string.pages_easy_mode_detail), prefs.easyMode) {
                         val after = prefs.withEasyMode(!prefs.easyMode)

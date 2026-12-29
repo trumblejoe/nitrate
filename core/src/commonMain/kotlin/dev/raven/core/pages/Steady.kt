@@ -64,7 +64,7 @@ object Steady {
         it.copy(style = if (it.style == RowStyle.POSTER) RowStyle.WIDE else it.style, showTitles = false)
     }
 
-    /** [rows] with the looks they start from in [prefs]' arrangement. */
+    /** [rows] with the looks they start from in [prefs]' arrangement (the look chosen for every row, when there is one, is kept). */
     fun rows(prefs: DisplayPrefs, rows: List<MediaRow>): List<MediaRow> =
-        if (prefs.tvArrangement != PageArrangement.STEADY) rows else rows.map { it.copy(defaultDisplay = display(it)) }
+        if (prefs.tvArrangement != PageArrangement.STEADY || prefs.rowLook != null) rows else rows.map { it.copy(defaultDisplay = display(it)) }
 }

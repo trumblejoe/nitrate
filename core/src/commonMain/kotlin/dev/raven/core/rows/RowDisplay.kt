@@ -7,27 +7,27 @@ import dev.raven.core.model.MediaItem
 
 /** How a row of items is drawn. Each style picks its own image type and aspect ratio. */
 @Serializable
-enum class RowStyle(val label: Words) {
+enum class RowStyle(val label: Words, val detail: Words) {
     /** 2:3 Primary images. */
-    POSTER(words("rowstyle_poster")),
+    POSTER(words("rowstyle_poster"), words("rowstyle_poster_detail")),
 
     /** 16:9 Thumb images, falling back to backdrops. */
-    WIDE(words("rowstyle_wide")),
+    WIDE(words("rowstyle_wide"), words("rowstyle_wide_detail")),
 
     /** Retired: shown as [WIDE] (see [RowDisplay.normalized]); kept so saved settings still read. */
-    SHOWCASE(words("rowstyle_showcase")),
+    SHOWCASE(words("rowstyle_showcase"), words("rowstyle_wide_detail")),
 
     /** Retired: shown as [WIDE] with its cards hidden (see [RowDisplay.normalized]). */
-    FULL_SHOWCASE(words("rowstyle_full_showcase")),
+    FULL_SHOWCASE(words("rowstyle_full_showcase"), words("rowstyle_wide_detail")),
 
     /** A tilted strip of film; the frame in the gate (focused, or centred on a phone) is named below it. */
-    FILM_STRIP(words("rowstyle_film_strip")),
+    FILM_STRIP(words("rowstyle_film_strip"), words("rowstyle_film_strip_detail")),
 
     /** Two titles to a card, split by a lightning bolt; pick a side. */
-    LIGHTNING(words("rowstyle_lightning")),
+    LIGHTNING(words("rowstyle_lightning"), words("rowstyle_lightning_detail")),
 
     /** Half colour, half monochrome under tattoo-like linework, with the title up the edge. */
-    CRESSIDA(words("rowstyle_cressida")),
+    CRESSIDA(words("rowstyle_cressida"), words("rowstyle_cressida_detail")),
     ;
 
     /** Moves through the styles that can be chosen, round from the last to the first. */

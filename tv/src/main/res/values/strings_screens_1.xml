@@ -827,6 +827,17 @@
     <string name="customize_panel_reset_default_title">Reset to the default layout?</string>
     <string name="customize_panel_reset_default_body">This page\'s own layout is removed, and it uses the default layout.</string>
     <string name="customize_panel_reset_default">Reset to the default layout</string>
+    <string name="customize_panel_hint">OK opens · Back closes</string>
+    <string name="customize_panel_hint_choice">OK chooses · Back leaves it as it was</string>
+    <string name="customize_panel_also_layout">Also changes this page\'s layout to %1$s.</string>
+    <string name="customize_panel_every_row_more">Use on every row…</string>
+    <string name="customize_panel_every_row_now">Every row has this look</string>
+    <string name="customize_panel_rows_own">Give each row its own look again</string>
+    <string name="customize_panel_every_row_title">Use this look on every row?</string>
+    <string name="customize_panel_every_row_body">Every row on every page takes this row\'s look (%1$s, %2$s), including rows added later.</string>
+    <string name="customize_panel_every_row_others">Rows you have set up yourself change too: %1$s</string>
+    <string name="customize_panel_every_row_layout">The default layout changes to %1$s, because its present one shows one title at a time.</string>
+    <string name="customize_panel_every_row">Use on every row</string>
 
     <!-- LayoutPicker -->
     <string name="layout_picker_yours">Your layouts</string>

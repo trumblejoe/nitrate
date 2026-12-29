@@ -108,7 +108,13 @@ import dev.raven.core.themes.besidePageTheme
 @Composable
 fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.raven.tv.ui.pages.CustomizeHost? = null, content: @Composable () -> Unit) {
     // The page's own layout (core PageLooks): everything inside reads it as the display prefs.
-    val prefs = dev.raven.core.pages.PageLooks.forPage(dev.raven.tv.ui.components.LocalDisplayPrefs.current, pageKey)
+    val stored = dev.raven.tv.ui.components.LocalDisplayPrefs.current
+    // The page's own layout, and the Customize panel held here so it outlives the page's
+    // redraws (a row's new style, rows ↔ full-screen artwork).
+    val customize = host ?: remember { dev.raven.tv.ui.pages.CustomizeHost() }
+    customize.preview.Settle(stored)
+    // With a choice in focus in Customize, the page shows it before it's chosen.
+    val prefs = dev.raven.core.pages.PageLooks.forPage(customize.preview.on(stored), pageKey)
     val theme = pageKey?.let { prefs.pageThemes[it] }
     val occasion = dev.raven.tv.ui.effects.rememberOccasion(prefs.effects)
     val themed = !prefs.easyMode
@@ -119,7 +125,8 @@ fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.ra
     // Drench takes the focused title's colour (only read in Drench: the picture's colour costs a small download).
     if (dev.raven.core.look.Drench.moves(prefs.appTheme)) dev.raven.showviews.look.DrenchFrom(dev.raven.tv.ui.effects.rememberArtColor(behind.artwork))
     androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.effects.LocalThemeBehind provides behind) {
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        // A menu's page is made smaller with its menu ([MainMenu]).
+        dev.raven.tv.ui.pages.BesideCustomize(host == null && customize.request != null) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
             if (behind.plain && pageKey?.let { prefs.pageBackdrops[it] } == null) androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(dev.raven.tv.ui.library.plainGround()))
             else if (behind.titles > 0 || !backdrop.followsTitle) dev.raven.tv.ui.effects.PageBackground(backdrop, behind.artwork, clean = behind.clean, steadyEnd = behind.steadyEnd)
             // Title theme: the focused title's ClearArt between the theme's far layer and its middle one
@@ -133,9 +140,6 @@ fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.ra
                 CutoutLayer(cutout, behind, pageThemeShowing, dev.raven.core.themes.TitleThemes.still(prefs), clear)
                 if (themed) dev.raven.tv.ui.effects.EffectsLayer(theme, occasion, prefs.effects, clear, depths = setOf(dev.raven.tv.ui.effects.Depth.MID))
             }
-            // The page's own layout, and the Customize panel held here so it outlives the page's
-            // redraws (a row's new style, rows ↔ full-screen artwork).
-            val customize = host ?: remember { dev.raven.tv.ui.pages.CustomizeHost() }
             androidx.compose.runtime.CompositionLocalProvider(
                 dev.raven.tv.ui.components.LocalDisplayPrefs provides prefs,
                 dev.raven.tv.ui.pages.LocalLayoutPage provides pageKey,
@@ -147,7 +151,7 @@ fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.ra
             if (prefs.tvClock) dev.raven.tv.ui.components.PageClock(Modifier.align(androidx.compose.ui.Alignment.TopEnd).then(clear).padding(top = 20.dp, end = 28.dp + cornerRoom))
             if (pageKey != null) dev.raven.tv.ui.pages.CustomizeLayer(customize, pageKey)
             if (themed) dev.raven.tv.ui.effects.EffectsLayer(theme, occasion, prefs.effects, clear, depths = dev.raven.tv.ui.effects.INFRONT)
-        }
+        } }
     }
 }
 

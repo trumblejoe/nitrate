@@ -2260,7 +2260,13 @@ class TvScreenshotTest {
             // This page, down past what's on it and how it looks, to how it's laid out.
             repeat(8) { if (!focusedHasText("Arrangement")) { press("down"); settle(200) } }
             check(focusedHasText("Arrangement")) { "the page's layout choices should be in This page" }
-            press("ok")
+            // OK opens the choices on the one in use; the next is chosen, and focus is back on the line.
+            press("ok"); settle(400)
+            check(focusedHasText("Rows one at a time")) { "the list opens on the one in use; focused: ${focusedNodes()}" }
+            press("down"); settle(200)
+            check(focusedHasText("Stacked rows")) { "one press to the next; focused: ${focusedNodes()}" }
+            press("ok"); settle(400)
+            check(focusedHasText("Arrangement")) { "choosing goes back to the line; focused: ${focusedNodes()}" }
             // The save lands a beat later on a slow machine: wait for it rather than a fixed time.
             var stored = runBlocking { container.displaySettings.prefs("user-1").first() }
             repeat(50) {
@@ -2317,20 +2323,21 @@ class TvScreenshotTest {
             settleUntil("the panel says so") { shows("Saved as “Movie wall”") }
             check(somethingFocused()) { "focus stays on the panel" }
             // The Look list: another look, then back to the saved one.
-            repeat(30) { if (!(focusedHasText("Look") && focusedHasText("Movie wall"))) { press("up"); settle(150) } }
-            press("ok"); settle(800)
-            check(shows("Your layouts") && shows("Built-in") && focusedHasText("Movie wall")) { "the list opens on the one in use; focused: ${focusedNodes()}" }
+            fun toLook() { repeat(30) { if (!focusedHasText("Look")) { press("up"); settle(150) } }; press("ok"); settle(500) }
+            toLook()
+            check(shows("Your layouts") && shows("Built-in") && on("Movie wall")) { "the list opens on the one in use; focused: ${focusedNodes()}" }
+            picture("tv-layout-picker")
             go("Steady"); press("ok")
             settleUntil("Home takes Steady") { look() == dev.raven.core.pages.LayoutPreset.STEADY.look }
             settle(400)
-            check(focusedHasText("Steady")) { "the list stays open where it was; focused: ${focusedNodes()}" }
+            check(focusedHasText("Look")) { "chosen, focus is back on the line; focused: ${focusedNodes()}" }
+            press("ok"); settle(500)
+            check(on("Steady")) { "the list opens on the one in use; focused: ${focusedNodes()}" }
             go("Movie wall", "up"); press("ok")
             settleUntil("and the saved layout back") { look() == mine }
             settle(400)
-            picture("tv-layout-picker")
             // Renamed, then deleted: the page keeps its layout.
-            go("Save this layout as…"); press("right"); settle(200)
-            check(focusedHasText("Rename or delete…")) { "beside Save; focused: ${focusedNodes()}" }
+            go("Rename or delete…")
             press("ok"); settle(600); press("ok"); settle(600)
             type("Calm"); settle(300); go("Save"); press("ok")
             settleUntil("renamed: ${saved()}") { saved().singleOrNull()?.name == "Calm" }
@@ -2344,7 +2351,9 @@ class TvScreenshotTest {
             settleUntil("deleted") { saved().isEmpty() }
             settle(600)
             check(look() == mine) { "the page stays as it was" }
-            check(somethingFocused() && !shows("Your layouts")) { "the list has focus with only the built-in looks" }
+            // The button went with the last saved layout: focus is on the panel's first choice, above Look.
+            go("Look"); press("ok"); settle(500)
+            check(!shows("Your layouts") && shows("Cinematic")) { "only the built-in looks are left" }
         }) { c ->
             WithMenu(c) {
                 HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {})
@@ -2527,6 +2536,109 @@ class TvScreenshotTest {
         compose.onAllNodesWithText("This page", substring = true).onFirst().assertExists()
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
+    /** Holds OK on the page: Customize on the row in focus. */
+    private fun holdOk() {
+        val ok = android.view.KeyEvent.KEYCODE_DPAD_CENTER
+        listOf(
+            android.view.KeyEvent(0, 0, android.view.KeyEvent.ACTION_DOWN, ok, 0),
+            android.view.KeyEvent(0, 500, android.view.KeyEvent.ACTION_DOWN, ok, 1),
+            android.view.KeyEvent(0, 550, android.view.KeyEvent.ACTION_DOWN, ok, 2),
+            android.view.KeyEvent(0, 600, android.view.KeyEvent.ACTION_UP, ok, 0),
+        ).forEach {
+            val roots = compose.onAllNodes(androidx.compose.ui.test.isRoot())
+            roots[roots.fetchSemanticsNodes().size - 1].performKeyPress(androidx.compose.ui.input.key.KeyEvent(it))
+            settle(100)
+        }
+        settle(1000)
+    }
+
+    /** The page and the panel over it, as the TV shows them. */
+    private fun wholeScreen(name: String) = com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/$name.png")
+
+    /**
+     * A row's card style chosen on full art: trying one shows the page with rows and saves nothing, Back leaves it
+     * as it was, OK keeps the row's look and gives this page (alone) Classic rows. Then on every row, asking first.
+     */
+    @Test fun customizeCardsOnFullArt() {
+        lateinit var container: AppContainer
+        fun prefs() = runBlocking { container.displaySettings.prefs("user-1").first() }
+        fun looks() = runBlocking { container.displaySettings.rowLooks("user-1").first() }
+        fun arrangement() = dev.raven.core.pages.PageLooks.resolved(prefs(), PageKeys.HOME).arrangement
+        shoot("tv-customize-full-art-cards", setup = { c ->
+            container = c
+            c.displaySettings.savePrefs("user-1", dev.raven.core.pages.Styles.pick(dev.raven.core.pages.DisplayPrefs(), dev.raven.core.pages.AppStyle.GLASS))
+        }, act = {
+            settle(800)
+            val start = prefs()
+            holdOk()
+            check(focusedHasText("Style") && focusedHasText("One title at a time")) { "the row opens on Style, saying what full art shows; focused: ${focusedNodes()}" }
+            wholeScreen("tv-customize-full-art-open")
+            press("ok"); settle(800)
+            check(focusedHasText("Posters") && shows("Also changes this page's layout to Classic rows.")) { "it says the layout changes too; focused: ${focusedNodes()}" }
+            wholeScreen("tv-customize-full-art-try")
+            check(prefs() == start && looks().isEmpty()) { "trying a style saves nothing" }
+            press("back"); settle(600)
+            check(focusedHasText("Style") && shows("Customize")) { "Back closes the list, not the panel; focused: ${focusedNodes()}" }
+            check(prefs() == start && looks().isEmpty()) { "and leaves everything as it was" }
+            press("ok"); settle(500); press("down"); settle(300); press("down"); settle(300)
+            check(focusedHasText("Film strip")) { "focused: ${focusedNodes()}" }
+            press("ok")
+            settleUntil("the row and the page's layout are saved") { looks().singleOrNull()?.display?.style == dev.raven.core.rows.RowStyle.FILM_STRIP && arrangement() == dev.raven.core.pages.PageArrangement.STACKED }
+            check(prefs().tvArrangement == dev.raven.core.pages.PageArrangement.FULL_ART) { "every other page keeps its layout" }
+            settle(1200)
+            check(focusedHasText("Style") && focusedHasText("Film strip")) { "focus is on the row's Style; focused: ${focusedNodes()}" }
+            wholeScreen("tv-customize-full-art-chosen")
+            // Reset takes its own line away: focus goes to the first choice, never nowhere. Then the style again.
+            repeat(24) { if (!focusedHasText("Reset to default")) { press("down"); settle(150) } }
+            press("ok"); settle(1000)
+            check(looks().isEmpty() && focusedHasText("Style")) { "reset, with focus on Style; focused: ${focusedNodes()}" }
+            press("ok"); settle(500)
+            repeat(5) { if (!focusedHasText("Film strip")) { press("down"); settle(300) } }
+            press("ok"); settleUntil("Film strip again") { looks().singleOrNull()?.display?.style == dev.raven.core.rows.RowStyle.FILM_STRIP }
+            settle(600)
+            repeat(24) { if (!focusedHasText("Use on every row…")) { press("down"); settle(150) } }
+            check(focusedHasText("Use on every row…")) { "it can go on every row; focused: ${focusedNodes()}" }
+            press("ok"); settle(600)
+            check(shows("Use this look on every row?") && shows("The default layout changes to Classic rows") && focusedHasText("Cancel")) { "it asks first; focused: ${focusedNodes()}" }
+            wholeScreen("tv-customize-every-row")
+            press("right"); press("ok")
+            settleUntil("every row has it") { prefs().rowLook?.style == dev.raven.core.rows.RowStyle.FILM_STRIP && looks().isEmpty() }
+            check(prefs().tvArrangement == dev.raven.core.pages.PageArrangement.STACKED && prefs().pageLooks.isEmpty()) { "with the default layout: ${prefs().pageLooks}" }
+            settle(800)
+            check(focusedHasText("Every row has this look")) { "and the panel says so, in focus; focused: ${focusedNodes()}" }
+            press("back"); settle(1500)
+            wholeScreen("tv-customize-full-art-closed")
+            check(!shows("Give each row its own look again")) { "Back closes the panel" }
+            check(somethingFocused()) { "the page has focus again" }
+        }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
+    }
+
+    /** Rows with their own look are listed under Style, by name; one is undone alone, and Back to the style clears the rest with everything else. */
+    @Test fun styleChangesRows() {
+        lateinit var container: AppContainer
+        fun looks() = runBlocking { container.displaySettings.rowLooks("user-1").first() }
+        val film = dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.FILM_STRIP)
+        fun row(key: String, name: String) = dev.raven.core.rows.MediaRow(key, dev.raven.core.words.Words.plain(name), emptyList(), dev.raven.core.rows.RowDisplay())
+        shoot("tv-style-changes-rows", setup = { c ->
+            container = c
+            c.displaySettings.savePrefs("user-1", dev.raven.core.pages.Styles.pick(dev.raven.core.pages.DisplayPrefs(), dev.raven.core.pages.AppStyle.GLASS).copy(rowLook = dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.WIDE)))
+            c.displaySettings.save("user-1", row("home/next_up", "Next up"), film)
+            c.displaySettings.save("user-1", row("library/lib-movies/recently_added", "Recently added"), film)
+        }, act = {
+            settle(800)
+            check(shows("Every row: Artwork") && shows("Row “Next up”: Film strip") && shows("Row “Movies · Recently added”: Film strip")) { "each is listed" }
+            wholeScreen("tv-style-changes-rows-list")
+            repeat(8) { if (!focusedHasText("Row “Next up”")) { press("down"); settle(150) } }
+            press("ok")
+            settleUntil("that row alone is put back") { looks().map { it.key } == listOf("library/lib-movies/recently_added") }
+            settle(400)
+            repeat(8) { if (!focusedHasText("Back to Glass")) { press("down"); settle(150) } }
+            check(focusedHasText("Back to Glass")) { "focused: ${focusedNodes()}" }
+            press("ok")
+            settleUntil("everything is back") { looks().isEmpty() && runBlocking { container.displaySettings.prefs("user-1").first() }.rowLook == null }
+        }) { c -> dev.raven.tv.ui.pages.DisplaySettingsScreen(c) }
+    }
+
     /** Customize a row's style and close the panel: focus comes back to the row, never the menu. */
     @Test fun customizeStyleKeepsFocus() = shoot("tv-customize-style-focus", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsHome)
@@ -2546,8 +2658,11 @@ class TvScreenshotTest {
         }
         settle(1000)
         check(focusedHasText("Style")) { "the panel should open on Style" }
-        // Through the styles to Posters (a different card for every title), then close.
-        repeat(dev.raven.core.rows.RowStyle.choices.size - 1) { press("ok"); settle(600) }
+        // Another style (a different card for every title), then close.
+        press("ok"); settle(400)
+        press(if (focusedHasText("Artwork")) "up" else "down"); settle(600)
+        press("ok"); settle(600)
+        check(focusedHasText("Style")) { "choosing goes back to the line; focused: ${focusedNodes()}" }
         press("back")
         compose.waitUntil(timeoutMillis = 15_000) {
             settle(100)

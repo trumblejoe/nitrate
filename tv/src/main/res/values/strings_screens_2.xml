@@ -306,6 +306,7 @@
     <!-- Rows: customize rows dialog -->
     <string name="row_settings_dialog_edit_page">Edit rows</string>
     <string name="row_settings_dialog_style">Style</string>
+    <string name="row_settings_dialog_one_title">One title at a time</string>
     <string name="row_settings_dialog_size">Size</string>
     <string name="row_settings_dialog_ink">Ink</string>
     <string name="row_settings_dialog_ink_smart">Smart (from each picture)</string>
@@ -1145,6 +1146,8 @@
     <string name="style_change_line">%1$s: %2$s</string>
     <string name="style_change_page">%1$s has its own layout</string>
     <string name="style_change_library">%1$s has its own view</string>
+    <string name="style_change_row">Row “%1$s”: %2$s</string>
+    <string name="style_row_in_library">%1$s · %2$s</string>
     <string name="style_own_title">Use %1$s on these too?</string>
     <string name="style_own_detail">You have set these up yourself. They can take the new style, or stay as they are.</string>
     <string name="style_own_use">Use %1$s everywhere</string>

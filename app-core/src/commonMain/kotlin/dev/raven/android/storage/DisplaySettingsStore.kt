@@ -14,7 +14,10 @@ import dev.raven.core.pages.DisplayPrefs
 import dev.raven.core.pages.DisplayProfile
 import dev.raven.core.pages.DisplayProfiles
 import dev.raven.core.pages.PageKeys
+import dev.raven.core.pages.OwnRowLook
 import dev.raven.core.pages.PageLayout
+import dev.raven.core.pages.RowLooks
+import dev.raven.core.pages.titleBySource
 import dev.raven.core.rows.MediaRow
 import dev.raven.core.rows.RowDisplay
 import dev.raven.core.settings.SettingsJson
@@ -192,10 +195,58 @@ class DisplaySettingsStore(
             val current = decodeRows(prefs[resolve(prefs, userId, ROWS)])
             val updated = if (display == row.defaultDisplay) current - row.key else current + (row.key to display)
             if (updated == current) return@change
-            prefs[prefKey(userId, DisplayProfiles.scoped(writableProfile(prefs, userId, ROWS), ROWS))] = json.encodeToString(updated)
+            val profile = writableProfile(prefs, userId, ROWS)
+            prefs[prefKey(userId, DisplayProfiles.scoped(profile, ROWS))] = json.encodeToString(updated)
+            // What the row is called, for listing it away from its page (the changes under Style).
+            val titles = decodeTitles(prefs[resolve(prefs, userId, ROW_TITLES)])
+            prefs[prefKey(userId, DisplayProfiles.scoped(profile, ROW_TITLES))] = json.encodeToString(if (row.key in updated) titles + (row.key to row.title) else titles - row.key)
         }
         onChanged(userId)
     }
+
+    /** The rows with a look of their own, on every page: the app's rows by key, and the user's own rows given another look than they start with. */
+    fun rowLooks(userId: String): Flow<List<OwnRowLook>> = store.data.map { prefs ->
+        val titles = decodeTitles(prefs[resolve(prefs, userId, ROW_TITLES)])
+        val app = decodeRows(prefs[resolve(prefs, userId, ROWS)]).map { (key, look) -> OwnRowLook(key, titles[key], look.normalized()) }
+        val own = rowLayouts(prefs, userId).values.flatMap { it.entries }.filter { RowLooks.isOwn(it) }.map { OwnRowLook(it.rowKey, it.titleBySource(), it.display!!.normalized()) }
+        (app + own).sortedBy { it.key }
+    }.distinctUntilChanged()
+
+    /** The rows with these [keys] (null: every row) go back to the look they come with. */
+    suspend fun clearRowLooks(userId: String, keys: Set<String>? = null) {
+        var changed = false
+        change { prefs ->
+            val rows = decodeRows(prefs[resolve(prefs, userId, ROWS)])
+            val left = if (keys == null) emptyMap() else rows - keys
+            if (left != rows) {
+                val profile = writableProfile(prefs, userId, ROWS)
+                prefs[prefKey(userId, DisplayProfiles.scoped(profile, ROWS))] = json.encodeToString(left)
+                prefs[prefKey(userId, DisplayProfiles.scoped(profile, ROW_TITLES))] = json.encodeToString(decodeTitles(prefs[resolve(prefs, userId, ROW_TITLES)]).filterKeys { it in left })
+                changed = true
+            }
+            rowLayouts(prefs, userId).forEach { (name, layout) ->
+                val next = PageLayout(layout.entries.map { if (it.isCustom && it.display != null && (keys == null || it.rowKey in keys)) it.copy(display = null) else it })
+                if (next == layout) return@forEach
+                prefs[prefKey(userId, DisplayProfiles.scoped(writableProfile(prefs, userId, name), name))] = json.encodeToString(next)
+                changed = true
+            }
+        }
+        if (changed) onChanged(userId)
+    }
+
+    /** Each page's row layout, by its entry's name (the profile's, and the custom pages' shared ones). */
+    private fun rowLayouts(prefs: Preferences, userId: String): Map<String, PageLayout> {
+        val own = DisplayProfiles.prefix(activeId(prefs, userId))
+        return entries(prefs, userId).mapNotNull { (stored, raw) ->
+            val name = stored.removePrefix(own)
+            // Only where this entry is the one the page reads: another profile's, or a leftover, isn't.
+            if (!name.startsWith(LAYOUT) || DisplayProfiles.scoped(activeId(prefs, userId), name) != stored) return@mapNotNull null
+            runCatching { json.decodeFromString<PageLayout>(raw) }.getOrNull()?.let { name to it }
+        }.toMap()
+    }
+
+    private fun decodeTitles(raw: String?): Map<String, dev.raven.core.words.Words> =
+        raw?.let { runCatching { json.decodeFromString<Map<String, dev.raven.core.words.Words>>(it) }.getOrNull() }.orEmpty()
 
     /** Saved view options for a page (e.g. a library), or [default] when nothing is stored. */
     inline fun <reified T> view(userId: String, pageKey: String, default: T): Flow<T> = stored(userId, VIEW + pageKey, default)
@@ -430,6 +481,7 @@ class DisplaySettingsStore(
     @PublishedApi
     internal companion object {
         const val ROWS = "rows"
+        const val ROW_TITLES = "row_titles"
         const val VIEW = "view:"
         private const val LIBRARY_LISTS = "browse/"
         const val LAYOUT = "layout:"

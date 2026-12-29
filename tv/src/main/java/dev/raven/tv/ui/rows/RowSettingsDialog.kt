@@ -37,6 +37,8 @@ import dev.raven.core.rows.RowStyle
 import dev.raven.core.rows.ShowcaseOptions
 import androidx.compose.ui.res.stringResource
 import dev.raven.tv.ui.lists.TakeFocus
+import dev.raven.tv.ui.pages.Choice
+import dev.raven.tv.ui.pages.ChoiceLine
 import dev.raven.tv.R
 
 /**
@@ -98,6 +100,9 @@ fun RowSettingsDialog(
     TakeFocus(first)
 }
 
+/** Card styles offered on a page laid out as full art: [note] says the layout changes too, and both callbacks change it with the row. */
+internal class CardStyles(val note: String, val onTry: (RowDisplay?) -> Unit, val onPick: (RowDisplay) -> Unit)
+
 /**
  * A row's look as list items: style, size, its style's own choices, effects and Reset. The row's
  * long-press dialog and the Customize panel (pages/CustomizePanel) both show these.
@@ -108,23 +113,37 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
     onChange: (RowDisplay) -> Unit,
     first: FocusRequester? = null,
     fullArt: Boolean = false,
+    /** Shows a look on the page without saving it (a choice in focus); null: back as it was. */
+    onTry: (RowDisplay?) -> Unit = {},
+    /** On full art, which has no cards: the card styles too, each changing the page's layout with it. */
+    cardStyles: CardStyles? = null,
 ) {
+    fun <T> tried(change: (T) -> RowDisplay): (T?) -> Unit = { v -> onTry(v?.let(change)) }
     fun showcase(update: ShowcaseOptions.() -> ShowcaseOptions) = onChange(display.copy(showcase = display.showcase.update()))
     val firstMod = first?.let { Modifier.focusRequester(it) } ?: Modifier
 
                 if (fullArt) {
-                    showcaseItems(display, onChange, firstMod)
-                    item { captionChoice(display, onChange) }
+                    if (cardStyles != null) item {
+                        val pick = { it: RowStyle -> display.copy(style = it, cards = true) }
+                        ChoiceLine(
+                            stringResource(R.string.row_settings_dialog_style),
+                            RowStyle.choices.map { Choice(it, it.label.text(), "${it.detail.text()} ${cardStyles.note}") }, null, firstMod,
+                            shown = stringResource(R.string.row_settings_dialog_one_title), onTry = { cardStyles.onTry(it?.let(pick)) },
+                        ) { cardStyles.onPick(pick(it)) }
+                    }
+                    showcaseItems(display, onChange, if (cardStyles == null) firstMod else Modifier)
+                    item { captionChoice(display, onChange, onTry) }
                 } else {
                 item {
-                    ChoiceItem(stringResource(R.string.row_settings_dialog_style), display.style.label.text(), firstMod) {
-                        onChange(display.copy(style = display.style.next()))
-                    }
+                    ChoiceLine(
+                        stringResource(R.string.row_settings_dialog_style), RowStyle.choices.map { Choice(it, it.label.text(), it.detail.text()) }, display.style, firstMod,
+                        onTry = tried { display.copy(style = it) },
+                    ) { onChange(display.copy(style = it)) }
                 }
                 item {
-                    ChoiceItem(stringResource(R.string.row_settings_dialog_size), display.size.label.text()) { onChange(display.copy(size = display.size.next())) }
+                    ChoiceLine(stringResource(R.string.row_settings_dialog_size), RowSize.entries.map { Choice(it, it.label.text()) }, display.size, onTry = tried { display.copy(size = it) }) { onChange(display.copy(size = it)) }
                 }
-                item { captionChoice(display, onChange) }
+                item { captionChoice(display, onChange, onTry) }
                 if (display.style == RowStyle.CRESSIDA) {
                     item {
                         androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
@@ -146,21 +165,29 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
                         // Smart, then Accent, then each swatch in turn.
                         val choices = listOf(dev.raven.core.rows.InkTint.SMART to 0L, dev.raven.core.rows.InkTint.ACCENT to 0L) +
                             dev.raven.core.rows.InkPalette.SWATCHES.map { dev.raven.core.rows.InkTint.CUSTOM to it.second }
-                        val current = choices.indexOfFirst { (t, c) -> t == display.inkTint && (t != dev.raven.core.rows.InkTint.CUSTOM || c == display.inkArgb) }
-                        val label = when (display.inkTint) {
-                            dev.raven.core.rows.InkTint.SMART -> stringResource(R.string.row_settings_dialog_ink_smart)
-                            dev.raven.core.rows.InkTint.ACCENT -> stringResource(R.string.row_settings_dialog_ink_accent)
-                            dev.raven.core.rows.InkTint.CUSTOM -> dev.raven.core.rows.InkPalette.SWATCHES.firstOrNull { it.second == display.inkArgb }?.first?.text() ?: stringResource(R.string.row_settings_dialog_ink_custom)
-                        }
-                        ChoiceItem(stringResource(R.string.row_settings_dialog_ink_colour), label) {
-                            val (t, c) = choices[(current + 1) % choices.size]
-                            onChange(display.copy(inkTint = t, inkArgb = if (t == dev.raven.core.rows.InkTint.CUSTOM) c else display.inkArgb))
-                        }
+                        val smart = stringResource(R.string.row_settings_dialog_ink_smart)
+                        val accent = stringResource(R.string.row_settings_dialog_ink_accent)
+                        val pick = { (t, c): Pair<dev.raven.core.rows.InkTint, Long> -> display.copy(inkTint = t, inkArgb = if (t == dev.raven.core.rows.InkTint.CUSTOM) c else display.inkArgb) }
+                        ChoiceLine(
+                            stringResource(R.string.row_settings_dialog_ink_colour),
+                            choices.map { c -> Choice(c, when (c.first) {
+                                dev.raven.core.rows.InkTint.SMART -> smart
+                                dev.raven.core.rows.InkTint.ACCENT -> accent
+                                dev.raven.core.rows.InkTint.CUSTOM -> dev.raven.core.rows.InkPalette.SWATCHES.first { it.second == c.second }.first.text()
+                            }) },
+                            choices.firstOrNull { (t, c) -> t == display.inkTint && (t != dev.raven.core.rows.InkTint.CUSTOM || c == display.inkArgb) },
+                            shown = stringResource(R.string.row_settings_dialog_ink_custom).takeIf { display.inkTint == dev.raven.core.rows.InkTint.CUSTOM && dev.raven.core.rows.InkPalette.SWATCHES.none { it.second == display.inkArgb } },
+                            onTry = tried(pick),
+                        ) { onChange(pick(it)) }
                     }
                 }
                 if (display.style == RowStyle.WIDE) {
                     item {
-                        ChoiceItem(stringResource(R.string.row_settings_dialog_cards), if (display.cards) stringResource(R.string.row_settings_dialog_shown) else stringResource(R.string.row_settings_dialog_hidden)) { onChange(display.copy(cards = !display.cards)) }
+                        ChoiceLine(
+                            stringResource(R.string.row_settings_dialog_cards),
+                            listOf(Choice(true, stringResource(R.string.row_settings_dialog_shown)), Choice(false, stringResource(R.string.row_settings_dialog_hidden))),
+                            display.cards, onTry = tried { display.copy(cards = it) },
+                        ) { onChange(display.copy(cards = it)) }
                     }
                 }
                 if (display.cardsHidden) {
@@ -175,7 +202,11 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
                         ToggleItem(stringResource(R.string.row_settings_dialog_show_titles), display.showTitles, detail = dev.raven.core.pages.ShownBy.titles(prefs)?.text()) { onChange(display.copy(showTitles = it)) }
                     }
                     if (display.showTitles) item {
-                        ChoiceItem(stringResource(R.string.row_settings_dialog_titles_show), if (display.titlesOnFocus) stringResource(R.string.row_settings_dialog_titles_on_focus) else stringResource(R.string.row_settings_dialog_titles_on_every)) { onChange(display.copy(titlesOnFocus = !display.titlesOnFocus)) }
+                        ChoiceLine(
+                            stringResource(R.string.row_settings_dialog_titles_show),
+                            listOf(Choice(false, stringResource(R.string.row_settings_dialog_titles_on_every)), Choice(true, stringResource(R.string.row_settings_dialog_titles_on_focus))),
+                            display.titlesOnFocus, onTry = tried { display.copy(titlesOnFocus = it) },
+                        ) { onChange(display.copy(titlesOnFocus = it)) }
                     }
                     if (display.style == RowStyle.WIDE) item {
                         ToggleItem(stringResource(R.string.row_settings_dialog_logo_cards), display.logoCards, detail = dev.raven.core.pages.ShownBy.logos(dev.raven.tv.ui.components.LocalDisplayPrefs.current)?.text()) { onChange(display.copy(logoCards = it)) }
@@ -190,10 +221,10 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
                 }
                 }
                 // Fun on the cards: what one does when opened, and now and then while browsing.
-                item { ChoiceItem(stringResource(R.string.row_settings_dialog_click_effect), display.clickEffect.label.text()) { onChange(display.copy(clickEffect = display.clickEffect.cycle())) } }
-                item { ChoiceItem(stringResource(R.string.row_settings_dialog_browsing_effect), display.cardSpark.label.text()) { onChange(display.copy(cardSpark = display.cardSpark.cycle())) } }
+                item { ChoiceLine(stringResource(R.string.row_settings_dialog_click_effect), dev.raven.core.effects.ClickEffect.entries.map { Choice(it, it.label.text()) }, display.clickEffect, onTry = tried { display.copy(clickEffect = it) }) { onChange(display.copy(clickEffect = it)) } }
+                item { ChoiceLine(stringResource(R.string.row_settings_dialog_browsing_effect), dev.raven.core.effects.CardSpark.entries.map { Choice(it, it.label.text()) }, display.cardSpark, onTry = tried { display.copy(cardSpark = it) }) { onChange(display.copy(cardSpark = it)) } }
                 if (display.cardSpark != dev.raven.core.effects.CardSpark.NONE) {
-                    item { ChoiceItem(stringResource(R.string.row_settings_dialog_how_often), display.sparkRate.label.text()) { onChange(display.copy(sparkRate = display.sparkRate.cycle())) } }
+                    item { ChoiceLine(stringResource(R.string.row_settings_dialog_how_often), dev.raven.core.effects.SparkRate.entries.map { Choice(it, it.label.text()) }, display.sparkRate, onTry = tried { display.copy(sparkRate = it) }) { onChange(display.copy(sparkRate = it)) } }
                 }
                 if (display != row.defaultDisplay.normalized()) {
                     item {
@@ -207,24 +238,16 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
  * hidden, full art): the page's, or a size of its own. Page's → Normal → Compact → Minimal.
  */
 @Composable
-private fun captionChoice(display: RowDisplay, onChange: (RowDisplay) -> Unit) {
+private fun captionChoice(display: RowDisplay, onChange: (RowDisplay) -> Unit, onTry: (RowDisplay?) -> Unit) {
     val page = dev.raven.tv.ui.components.LocalDisplayPrefs.current.tvCaptionSize
-    val order = listOf<dev.raven.core.pages.CaptionSize?>(null) + dev.raven.core.pages.CaptionSize.entries
-    ChoiceItem(stringResource(R.string.row_settings_dialog_caption), display.captionSize?.label?.text() ?: stringResource(R.string.row_settings_dialog_caption_page_default, page.label.text())) {
-        onChange(display.copy(captionSize = order[(order.indexOf(display.captionSize) + 1) % order.size]))
-    }
+    // The page's own as a choice of its own: null is "nothing tried".
+    val choices = listOf(Choice(PAGE_CAPTION, stringResource(R.string.row_settings_dialog_caption_page_default, page.label.text()))) +
+        dev.raven.core.pages.CaptionSize.entries.map { Choice(it.name, it.label.text(), it.detail.text()) }
+    fun with(name: String) = display.copy(captionSize = dev.raven.core.pages.CaptionSize.entries.firstOrNull { it.name == name })
+    ChoiceLine(stringResource(R.string.row_settings_dialog_caption), choices, display.captionSize?.name ?: PAGE_CAPTION, onTry = { n -> onTry(n?.let(::with)) }) { onChange(with(it)) }
 }
 
-@Composable
-internal fun ChoiceItem(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    ListItem(
-        selected = false,
-        onClick = onClick,
-        headlineContent = { Text(label) },
-        trailingContent = { Text("$value  ›", color = dev.raven.tv.ui.theme.accentText()) },
-        modifier = modifier,
-    )
-}
+private const val PAGE_CAPTION = "page"
 
 /**
  * A caption's choices (rows with cards hidden, full-art pages): logo, details, ratings, overview,
@@ -252,7 +275,3 @@ internal fun ToggleItem(label: String, checked: Boolean, modifier: Modifier = Mo
     )
 }
 
-private fun RowStyle.next() = step(1)
-private fun RowSize.next() = RowSize.entries[(ordinal + 1) % RowSize.entries.size]
-
-internal inline fun <reified E : Enum<E>> E.cycle(): E = enumValues<E>().let { it[(ordinal + 1) % it.size] }

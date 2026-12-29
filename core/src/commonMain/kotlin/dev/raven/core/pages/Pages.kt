@@ -142,6 +142,15 @@ data class RowEntry(
     }
 }
 
+/** What a row is called: the user's name for it, else by what it shows (null: the app's own rows, named by the page that has them). */
+fun RowEntry.titleBySource(): Words? = title?.takeIf { it.isNotBlank() }?.let { Words.plain(it) } ?: when (val s = source) {
+    is RowSource.BuiltIn -> null
+    is RowSource.Query -> s.query.genres.firstOrNull()?.let { Words.plain(it) } ?: s.query.describe()
+    is RowSource.Collection -> Words.plain(s.name)
+    is RowSource.Playlist -> Words.plain(s.name)
+    is RowSource.AppRow -> dev.raven.core.rows.AppRows.title(s.key, null)
+}
+
 /** A page's rows in the user's order; empty means "as the app lays it out". */
 @Serializable
 data class PageLayout(val entries: List<RowEntry> = emptyList())

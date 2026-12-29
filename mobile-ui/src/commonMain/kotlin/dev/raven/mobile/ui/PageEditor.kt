@@ -214,7 +214,7 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, actions: AppActions, librar
     }
     if (adding) {
         RowBuilderDialog(actions, libraryId, initial = null, initialTitle = null, onSave = { source, title ->
-            vm.add(RowEntry(newId(), source, title, display = PageComposer.defaultDisplay(source)))
+            vm.add(RowEntry(newId(), source, title))
             adding = false
         }, onDismiss = { adding = false })
     }

@@ -55,6 +55,28 @@ class DisplayProfilesStoreTest {
         assertEquals(TvMenuStyle.TOP, s.prefs(user).first().tvMenu)
     }
 
+    /** Rows with a look of their own are found on every page, by name, and put back one at a time or all together. */
+    @Test
+    fun rowLooksAreListedAndPutBack() = runBlocking {
+        val s = store()
+        val wide = dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.WIDE)
+        val row = dev.raven.core.rows.MediaRow("home/latest/a", dev.raven.core.words.Words.plain("Latest films"), emptyList(), dev.raven.core.rows.RowDisplay())
+        val favorites = dev.raven.core.pages.RowSource.Collection("c1", "Favorites")
+        s.save(user, row, wide)
+        s.saveLayout(user, "home", dev.raven.core.pages.PageLayout(listOf(dev.raven.core.pages.RowEntry("r1", favorites, display = wide), dev.raven.core.pages.RowEntry("r2", favorites))))
+        s.saveLayout(user, "custom/p1", dev.raven.core.pages.PageLayout(listOf(dev.raven.core.pages.RowEntry("r3", favorites, title = "Mine", display = wide))))
+        suspend fun names() = s.rowLooks(user).first().associate { it.key to it.title }
+        val plain = { t: String -> dev.raven.core.words.Words.plain(t) }
+        assertEquals(mapOf("custom/r1" to plain("Favorites"), "custom/r3" to plain("Mine"), "home/latest/a" to plain("Latest films")), names())
+        s.clearRowLooks(user, setOf("custom/r1"))
+        assertEquals(setOf("custom/r3", "home/latest/a"), names().keys)
+        s.clearRowLooks(user)
+        assertTrue(names().isEmpty())
+        assertTrue(s.overrides(user).first().isEmpty())
+        // The rows themselves stay.
+        assertEquals(listOf("r1", "r2"), s.layout(user, "home").first().entries.map { it.id })
+    }
+
     @Test
     fun spoilerHidingIsTheSameInEveryProfileAndDoesNotStartOne() = runBlocking {
         val s = store()

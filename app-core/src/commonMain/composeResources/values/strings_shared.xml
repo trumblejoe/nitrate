@@ -3549,6 +3549,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="rowstyle_film_strip">Film strip</string>
     <string name="rowstyle_lightning">Lightning split</string>
     <string name="rowstyle_cressida">Cressida</string>
+    <string name="rowstyle_poster_detail">Upright posters, several across.</string>
+    <string name="rowstyle_wide_detail">Wide pictures from each title.</string>
+    <string name="rowstyle_film_strip_detail">A tilted strip of film, with the focused frame named below it.</string>
+    <string name="rowstyle_lightning_detail">Two titles on each card, split by a bolt of lightning.</string>
+    <string name="rowstyle_cressida_detail">Half color and half monochrome, under ink linework.</string>
     <!-- Row sizes (Customize) -->
     <string name="rowsize_small">Small</string>
     <string name="rowsize_medium">Medium</string>
@@ -5361,6 +5366,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="style_steady">Steady</string>
     <string name="style_steady_detail">The title, its artwork and what to press in the same place on Home, in libraries and on film pages. Your theme and menu stay as they are.</string>
     <string name="style_set_theme">Theme</string>
+    <string name="style_set_row_look">Every row</string>
+    <string name="style_rows_as_they_come">Each row's own look</string>
     <string name="style_set_accent">Accent colour</string>
     <string name="style_set_home">Home arrangement</string>
     <string name="style_set_caption_corner">Caption position</string>

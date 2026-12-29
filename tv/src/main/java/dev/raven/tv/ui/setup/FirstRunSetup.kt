@@ -59,9 +59,8 @@ import dev.raven.core.setup.SetupFacts
 import dev.raven.core.setup.SetupLook
 import dev.raven.core.setup.SetupStep
 import dev.raven.tv.ui.home.MenuCatalog
-import dev.raven.tv.ui.pages.libraries
 import dev.raven.tv.ui.pages.styleName
-import dev.raven.tv.ui.pages.useLibraryView
+import dev.raven.tv.ui.pages.backToStyle
 import dev.raven.tv.ui.pages.rememberStoredPrefs
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -268,10 +267,11 @@ private fun LookStep(container: AppContainer, primary: FocusRequester, keep: Foc
     var ask by remember { mutableStateOf<Pair<AppStyle, List<dev.raven.core.pages.StyleChange>>?>(null) }
     val user = container.server.userId
     val views by remember(user) { user?.let { container.displaySettings.libraryViews(it) } ?: kotlinx.coroutines.flow.flowOf(emptyMap()) }.collectAsState(emptyMap())
+    val rowLooks = dev.raven.tv.ui.pages.rememberRowLooks(container)
     fun pick(style: AppStyle) {
         container.changePrefs { Styles.pick(it, style) }
         // Pages and libraries set up on their own don't follow: asked about, as in Settings.
-        val own = Styles.state(Styles.pick(prefs, style), tv = true, views).changes
+        val own = Styles.state(Styles.pick(prefs, style), tv = true, views, rowLooks.map { it.key }).changes
         if (own.isEmpty()) onNext() else ask = style to own
     }
     Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
@@ -314,7 +314,7 @@ private fun LookStep(container: AppContainer, primary: FocusRequester, keep: Foc
     ask?.let { (style, own) ->
         dev.raven.tv.ui.pages.StyleEverywhere(container, style, own) { everywhere ->
             ask = null
-            if (everywhere) { container.changePrefs { Styles.reset(it) }; container.useLibraryView(own.libraries(), style) }
+            if (everywhere) container.backToStyle(style, own)
             onNext()
         }
     }
