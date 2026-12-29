@@ -79,8 +79,8 @@ enum class CustomizeQuestion(val label: Int, val about: Int) {
     ATMOSPHERE(R.string.customize_atmosphere, R.string.customize_atmosphere_about),
 }
 
-/** Where the panel is: the five questions ([question] null), one of them, or its [fine] choices. */
-data class CustomizePlace(val question: CustomizeQuestion? = null, val fine: Boolean = false)
+/** Where the panel is: the five questions ([question] null), one of them, or its [fine] choices; or Help me choose ([guide]). */
+data class CustomizePlace(val question: CustomizeQuestion? = null, val fine: Boolean = false, val guide: Boolean = false)
 
 /**
  * The view of the tab showing (a library's All, Unwatched, Collections, Genres, Studios, Decades or
@@ -178,7 +178,7 @@ class CustomizeHost {
     fun openTitlePage() { request = CustomizeRequest(null, null); nav.from = CustomizeQuestion.LAYOUT.name }
 
     /** Asked for from elsewhere ([CustomizeDoor]): straight to [place], for every page and row. */
-    fun openAt(place: CustomizePlace) { request = CustomizeRequest(lastRow, lastRows); nav.place = place }
+    fun openAt(place: CustomizePlace) { request = CustomizeRequest(lastRow, lastRows); if (place.guide) nav.guide = LookGuide() else nav.place = place }
 }
 
 /**
@@ -200,6 +200,7 @@ class CustomizeDoor {
         /** The page and the place in Customize a setting's [place] is at; null: it isn't in Customize. */
         fun leadsTo(place: SettingsPlace): Pair<String, CustomizePlace>? = when (place) {
             SettingsPlace.CUSTOMIZE -> PageKeys.HOME to CustomizePlace()
+            SettingsPlace.CUSTOMIZE_GUIDE -> PageKeys.HOME to CustomizePlace(guide = true)
             SettingsPlace.CUSTOMIZE_STYLE -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.STYLE)
             SettingsPlace.CUSTOMIZE_STYLE_FINE -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.STYLE, fine = true)
             SettingsPlace.CUSTOMIZE_LAYOUT -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.LAYOUT)
@@ -237,6 +238,9 @@ class CustomizeNav(request: CustomizeRequest) {
     /** The line to focus on arriving: the one just come back from (a question's name, or [FINE]); null: the page's choice in use. */
     var from by mutableStateOf<String?>(null)
 
+    /** Help me choose, while it's under way. */
+    internal var guide by mutableStateOf<LookGuide?>(null)
+
     /** Applies to: every page, or this one alone; null until chosen (a page with choices of its own starts on itself). */
     var everyPage by mutableStateOf<Boolean?>(null)
 
@@ -257,7 +261,7 @@ class CustomizeNav(request: CustomizeRequest) {
         return true
     }
 
-    companion object { const val FINE = "fine" }
+    companion object { const val FINE = "fine"; const val GUIDE = "guide" }
 }
 
 /** The stored display settings, as they change (not a page's own view of them). */
@@ -353,8 +357,13 @@ fun CustomizePanel(
         (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
         // Back is taken as a key, as the player's panels do: the dialog's own Back handling isn't always reached.
         Box(Modifier.fillMaxSize().onKeyEvent { e ->
-            if (e.key == androidx.compose.ui.input.key.Key.Back) { if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp && !nav.back()) onClose(); true } else false
+            if (e.key == androidx.compose.ui.input.key.Key.Back) { if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp && !guideBack(scope) && !nav.back()) onClose(); true } else false
         }) {
+            val guide = nav.guide
+            if (guide != null) {
+                GuidedLookScreen(scope, guide, rows)
+                return@Box
+            }
             // Under the page: what the choice in focus is, and the keys.
             if (preview != null) ChoiceSaid(
                 said.value,
@@ -395,7 +404,8 @@ fun CustomizePanel(
     }
     // Onto the choice in use, or the line just come back from, whenever the panel's page changes (the dialog places its
     // own first focus a moment after opening, and lists load: asked until it has it).
-    LaunchedEffect(place, nav.thisRow) {
+    LaunchedEffect(place, nav.thisRow, nav.guide == null) {
+        if (nav.guide != null) return@LaunchedEffect
         said.value = null
         repeat(20) {
             kotlinx.coroutines.delay(50)

@@ -239,6 +239,16 @@ internal fun AppContainer.useLibraryView(libraries: Set<String>, style: AppStyle
     if (libraries.isNotEmpty()) saveScope.launch { displaySettings.useLibraryView(user, libraries, style.settings.libraryView) }
 }
 
+/** [changes]' pages, libraries and rows go back to what every page has ([view] in the libraries). */
+internal fun AppContainer.followEveryPage(changes: List<StyleChange>, view: BrowseView) {
+    val pages = changes.filterIsInstance<StyleChange.Page>().map { it.pageKey }.toSet()
+    if (pages.isNotEmpty()) changePrefs { it.copy(pageLooks = it.pageLooks - pages) }
+    val user = server.userId ?: return
+    val libraries = changes.libraries()
+    if (libraries.isNotEmpty()) saveScope.launch { displaySettings.useLibraryView(user, libraries, view) }
+    clearRowLooks(changes.filterIsInstance<StyleChange.Row>().map { it.key }.toSet())
+}
+
 /** Everything as [style] has it: every setting it sets, and the pages, libraries and rows that have their own among [changes]. */
 internal fun AppContainer.backToStyle(style: AppStyle, changes: List<StyleChange>) {
     changePrefs { Styles.reset(it) }
@@ -282,7 +292,13 @@ internal fun rememberRowLooks(container: AppContainer): List<OwnRowLook> {
  * there too, pages and libraries by name. Back or Keep leaves them, listed among the style's changes.
  */
 @Composable
-internal fun StyleEverywhere(container: AppContainer, style: AppStyle, changes: List<StyleChange>, onAnswer: (everywhere: Boolean) -> Unit) {
+internal fun StyleEverywhere(container: AppContainer, style: AppStyle, changes: List<StyleChange>, onAnswer: (everywhere: Boolean) -> Unit) = LookEverywhere(
+    container, stringResource(R.string.style_own_title, styleName(style)), stringResource(R.string.style_own_detail), stringResource(R.string.style_own_use, styleName(style)), changes, onAnswer,
+)
+
+/** The same question about any new look: its [title], what it means and the [use] button's words. */
+@Composable
+internal fun LookEverywhere(container: AppContainer, title: String, detail: String, use: String, changes: List<StyleChange>, onAnswer: (everywhere: Boolean) -> Unit) {
     val rows = changes.count { it is StyleChange.Row }
     val names = changes.mapNotNull { c ->
         when (c) {
@@ -292,16 +308,16 @@ internal fun StyleEverywhere(container: AppContainer, style: AppStyle, changes: 
             is StyleChange.Row, is StyleChange.Setting -> null
         }
     }.distinct() + listOfNotNull(if (rows > 0) pluralStringResource(R.plurals.style_count_rows, rows, rows) else null)
-    val use = remember { FocusRequester() }
+    val yes = remember { FocusRequester() }
     dev.raven.tv.ui.lists.TvDialog({ onAnswer(false) }, width = 620) {
-        Text(stringResource(R.string.style_own_title, styleName(style)), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.style_own_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(title, style = MaterialTheme.typography.headlineSmall)
+        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(names.joinToString(" · "), style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            dev.raven.tv.ui.theme.Button(onClick = { onAnswer(true) }, modifier = Modifier.focusRequester(use)) { Text(stringResource(R.string.style_own_use, styleName(style))) }
+            dev.raven.tv.ui.theme.Button(onClick = { onAnswer(true) }, modifier = Modifier.focusRequester(yes)) { Text(use) }
             dev.raven.tv.ui.theme.OutlinedButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.style_own_keep)) }
         }
-        TakeFocus(use)
+        TakeFocus(yes)
     }
 }
 

@@ -157,11 +157,11 @@ internal fun LazyListScope.questions(scope: CustomizeScope, rows: RowsNow, first
         if (!scope.onTitle) AppliesTo(scope, CustomizeQuestion.LAYOUT)
         scope.questions.forEach { q ->
             val value = if (scope.onTitle && q != CustomizeQuestion.STYLE) titleValue(prefs, q) else when (q) {
-                CustomizeQuestion.STYLE -> style?.let { styleName(it) } ?: stringResource(R.string.style_your_own)
+                CustomizeQuestion.STYLE -> styleCalled(style)
                 CustomizeQuestion.LAYOUT -> scope.view?.takeIf { it.rows != true }?.view?.label?.text() ?: pageLayoutName(saved, style, look)
-                CustomizeQuestion.ROWS -> rowsLook(scope)
-                CustomizeQuestion.INFORMATION -> InformationLevel.matching(prefs)?.label?.text() ?: stringResource(R.string.customize_panel_your_own)
-                CustomizeQuestion.ATMOSPHERE -> (Atmosphere.theme(prefs, scope.owner).takeIf { it != PageTheme.NONE }?.label ?: (Atmosphere.backdrop(prefs, scope.owner) ?: PageBackdrop.ARTWORK).label).text()
+                CustomizeQuestion.ROWS -> rowsLook(prefs, scope.fullArt)
+                CustomizeQuestion.INFORMATION -> informationCalled(prefs)
+                CustomizeQuestion.ATMOSPHERE -> dev.raven.core.pages.GuidedLook.ambience(prefs, scope.owner).label.text()
             }
             val changed = if (scope.onTitle) q == CustomizeQuestion.LAYOUT && titleLayoutChanged(prefs) else when (q) {
                 CustomizeQuestion.LAYOUT -> style != null && look != styleLook(style)
@@ -177,6 +177,10 @@ internal fun LazyListScope.questions(scope: CustomizeScope, rows: RowsNow, first
             pluralStringResource(R.plurals.customize_changes, changes.size, changes.size, styleName(style)),
             Modifier.padding(top = 10.dp), about = stringResource(R.string.customize_changes_about),
         ) { reviewing = true }
+        if (!scope.onTitle) Way(
+            stringResource(R.string.guide), if (nav.from == CustomizeNav.GUIDE) Modifier.focusRequester(first) else Modifier,
+            detail = stringResource(R.string.guide_detail), about = stringResource(R.string.guide_about),
+        ) { nav.guide = LookGuide() }
         val openSettings = LocalOpenSettings.current
         // The pages this one leads to look their own way: the same questions, asked on one of them.
         if (openSettings != null && !scope.onTitle) Way(stringResource(R.string.customize_titles), Modifier.padding(top = 10.dp), about = stringResource(R.string.customize_titles_about)) { scope.onClose(); openSettings(SettingsPlace.CUSTOMIZE_TITLES) }
@@ -185,23 +189,31 @@ internal fun LazyListScope.questions(scope: CustomizeScope, rows: RowsNow, first
     if (reviewing) StyleChangesPanel(prefs, libraryViews, rows.looks, scope.container, { scope.container.changePrefs(it) }) { reviewing = false }
 }
 
+/** The style by name, or "Your own". */
+@Composable
+internal fun styleCalled(style: AppStyle?): String = style?.let { styleName(it) } ?: stringResource(R.string.style_your_own)
+
+/** The level of information by name, or "Your own". */
+@Composable
+internal fun informationCalled(prefs: DisplayPrefs): String = InformationLevel.matching(prefs)?.label?.text() ?: stringResource(R.string.customize_panel_your_own)
+
 /** What the rows look like, in a word or two. */
 @Composable
-private fun rowsLook(scope: CustomizeScope): String {
-    val look = scope.prefs.rowLook
+internal fun rowsLook(prefs: DisplayPrefs, fullArt: Boolean): String {
+    val look = prefs.rowLook
     return when {
-        scope.fullArt -> RowPick.ONE_TITLE.label.text()
+        fullArt -> RowPick.ONE_TITLE.label.text()
         look == null -> stringResource(R.string.customize_rows_as_they_come)
         else -> RowPick.matching(look)?.label?.text() ?: look.normalized().styleLabel.text()
     }
 }
 
 /** The page layout a style comes with. */
-private fun styleLook(style: AppStyle): PageLook = PageLooks.defaults(style.settings, PageKeys.HOME)
+internal fun styleLook(style: AppStyle): PageLook = PageLooks.defaults(style.settings, PageKeys.HOME)
 
 /** [look] by name: the user's or a built-in one's, the style's own, or "Your own". */
 @Composable
-private fun pageLayoutName(saved: List<dev.raven.core.pages.SavedLayout>, style: AppStyle?, look: PageLook): String =
+internal fun pageLayoutName(saved: List<dev.raven.core.pages.SavedLayout>, style: AppStyle?, look: PageLook): String =
     if (style != null && look == styleLook(style) && LayoutPreset.matching(look) == null) stringResource(R.string.customize_styles_own, styleName(style)) else layoutName(saved, look)
 
 // ---- Style ----

@@ -9184,6 +9184,101 @@ class TvScreenshotTest {
         }) { c -> androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.pages.LocalCustomizeDoor provides door) { WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } } }
     }
 
+    /**
+     * Help me choose: a question at a time with pictures of Home, nothing saved until Use this look; the rows aren't
+     * asked about where one title fills the screen; Back goes a question back; the result shows on the page itself.
+     */
+    @Test fun customizeGuide() {
+        lateinit var container: AppContainer
+        fun prefs() = runBlocking { container.displaySettings.prefs("user-1").first() }
+        fun rowLooks() = runBlocking { container.displaySettings.rowLooks("user-1").first() }
+        shoot("tv-guide-closed", setup = { c ->
+            container = c
+            c.displaySettings.savePrefs("user-1", dev.raven.core.pages.Styles.pick(DisplayPrefs(), dev.raven.core.pages.AppStyle.GLASS))
+            c.displaySettings.save("user-1", dev.raven.core.rows.MediaRow("home/next_up", dev.raven.core.words.Words.plain("Next up"), emptyList(), dev.raven.core.rows.RowDisplay()), dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.FILM_STRIP))
+        }, act = {
+            settle(800)
+            openCustomize()
+            val start = prefs()
+            line("Help me choose"); press("ok"); settle(1500)
+            check(shows("Which look do you like?") && shows("Question 1 of 4") && focusedSays("Glass.")) { "it opens on the style in use, with no question about rows; focused: ${focusedNodes()}" }
+            wholeScreen("tv-guide-style")
+            // More styles come into the same line, focus on the first added.
+            press("down"); check(focusedHasText("More styles")) { "Glass is a picture: nothing else to keep; focused: ${focusedNodes()}" }
+            press("ok"); settle(1500)
+            check(focusedSays("Marquee.") || focusedSays("Editorial.")) { "focused: ${focusedNodes()}" }
+            wholeScreen("tv-guide-style-more")
+            press("ok"); settle(1500)
+            check(shows("How should pages be laid out?") && prefs() == start) { "on to the layout, nothing saved" }
+            press("back"); settle(1200)
+            check(shows("Which look do you like?") && focusedSays("Editorial.")) { "Back is a question back, on the answer given; focused: ${focusedNodes()}" }
+            press("ok"); settle(1500)
+            wholeScreen("tv-guide-layout")
+            press("right"); settle(400)
+            check(focusedSays("Classic rows.")) { "focused: ${focusedNodes()}" }
+            press("ok"); settle(1500)
+            check(shows("What should rows look like?") && shows("Question 3 of 5")) { "a layout with cards asks about them" }
+            wholeScreen("tv-guide-rows")
+            press("right"); settle(300); press("ok"); settle(1500)
+            check(shows("How much should be written")) { "then the information" }
+            wholeScreen("tv-guide-information")
+            press("ok"); settle(1500)
+            wholeScreen("tv-guide-atmosphere")
+            press("right"); settle(300); press("ok"); settle(2000)
+            check(focusedHasText("Use this look") && shows("Editorial") && shows("Artwork with logos") && prefs() == start) { "the result, on Use this look, still unsaved; focused: ${focusedNodes()}" }
+            wholeScreen("tv-guide-result")
+            // A line opens its question again, and comes back here.
+            line("Information", "up"); press("ok"); settle(1500)
+            check(shows("How much should be written")) { "the question again" }
+            press("right"); settle(300); press("ok"); settle(2000)
+            check(focusedHasText("Use this look")) { "back to the result; focused: ${focusedNodes()}" }
+            press("ok"); settle(800)
+            wholeScreen("tv-guide-everywhere")
+            check(shows("Use this look on these too?") && shows("1 row") && focusedHasText("Use this look everywhere")) { "the row with its own look is asked about; focused: ${focusedNodes()}" }
+            press("ok")
+            settleUntil("all saved") { prefs().style == dev.raven.core.pages.AppStyle.EDITORIAL && rowLooks().isEmpty() }
+            val now = prefs()
+            check(dev.raven.core.rows.RowPick.matching(now.rowLook!!) == dev.raven.core.rows.RowPick.ARTWORK_LOGOS && now.pageBackdrops[PageKeys.EVERY] != null) { "$now" }
+            check(dev.raven.core.pages.PageLooks.defaults(now, PageKeys.HOME) == dev.raven.core.pages.LayoutPreset.CLASSIC.look) { "the layout chosen, not the style's" }
+            settle(1500)
+            check(focusedHasText("Help me choose") && shows("Applies to")) { "back at the five questions; focused: ${focusedNodes()}" }
+            press("back"); settle(1500)
+            check(!shows("Atmosphere") && somethingFocused()) { "closed, the page has focus; focused: ${focusedNodes()}" }
+        }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
+    }
+
+    /** Leaving it changes nothing: Back on the first question, or Leave things as they were after Finish now. */
+    @Test fun customizeGuideLeave() {
+        lateinit var container: AppContainer
+        fun prefs() = runBlocking { container.displaySettings.prefs("user-1").first() }
+        val door = dev.raven.tv.ui.pages.CustomizeDoor()
+        shoot("tv-guide-left", setup = { c ->
+            container = c
+            c.displaySettings.savePrefs("user-1", DisplayPrefs(style = dev.raven.core.pages.AppStyle.PAPER, tvArrangement = dev.raven.core.pages.PageArrangement.STACKED, overview = false))
+        }, act = {
+            settle(2000)
+            val start = prefs()
+            dev.raven.tv.ui.pages.CustomizeDoor.leadsTo(dev.raven.core.settings.SettingsPlace.CUSTOMIZE_GUIDE)!!.let { door.ask(it.first, it.second) }
+            settleUntil("Settings search opens it") { shows("Which look do you like?") }
+            settle(1200)
+            press("down")
+            check(focusedHasText("Keep Paper")) { "Paper isn't one of the first pictures; focused: ${focusedNodes()}" }
+            press("ok"); settle(1200)
+            press("down")
+            check(focusedHasText("Keep your own choices")) { "a layout with no name; focused: ${focusedNodes()}" }
+            press("back"); settle(1200); press("back"); settle(1200)
+            check(focusedHasText("Help me choose")) { "out at the first question, on its line; focused: ${focusedNodes()}" }
+            press("ok"); settle(1200)
+            press("right"); settle(300); press("ok"); settle(1200)
+            press("down"); settle(200)
+            repeat(4) { if (!focusedHasText("Finish now")) { press("right"); settle(150) } }
+            press("ok"); settle(2000)
+            check(focusedHasText("Use this look")) { "focused: ${focusedNodes()}" }
+            press("down"); press("ok"); settle(1500)
+            check(focusedHasText("Help me choose") && prefs() == start) { "nothing changed; focused: ${focusedNodes()}" }
+        }) { c -> androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.pages.LocalCustomizeDoor provides door) { WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } } }
+    }
+
     /** Every setting Settings search finds in Customize on the TV leads somewhere there. */
     @Test fun searchLeadsIntoCustomize() {
         dev.raven.core.settings.SettingsPlace.entries.filter { it.name.startsWith("CUSTOMIZE") }.forEach {

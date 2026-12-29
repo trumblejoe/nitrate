@@ -2304,6 +2304,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_display">Display</string>
     <string name="ssearch_display_find">look appearance</string>
     <string name="ssearch_customize">Customize</string>
+    <string name="ssearch_customize_guide">Help me choose</string>
+    <string name="ssearch_customize_guide_find">wizard guide questions look style step by step set up appearance</string>
     <string name="ssearch_customize_find">look appearance change pages rows style layout information atmosphere</string>
     <string name="ssearch_style">Style</string>
     <string name="ssearch_style_find">look appearance layout preset glass marquee editorial paper signal drench velvet archive poster board soft steady</string>

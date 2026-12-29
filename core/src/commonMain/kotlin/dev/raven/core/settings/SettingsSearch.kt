@@ -17,6 +17,7 @@ DISPLAY_DETAILS(words("splace_display_details")),
 DISPLAY_EFFECTS(words("splace_display_effects")),
 /** The TV's: Customize, on Home or on a film's or show's page ([CUSTOMIZE_TITLES]), opened where the setting is. */
 CUSTOMIZE(words("splace_customize")),
+CUSTOMIZE_GUIDE(words("splace_customize")),
 CUSTOMIZE_STYLE(words("splace_customize_style")),
 CUSTOMIZE_STYLE_FINE(words("splace_customize_style_fine")),
 CUSTOMIZE_LAYOUT(words("splace_customize_layout")),
@@ -147,6 +148,7 @@ object SettingsSearch {
         // Display
         SettingEntry(words("ssearch_display"), SettingsPlace.DISPLAY, words("ssearch_display_find")),
         SettingEntry(words("ssearch_customize"), SettingsPlace.CUSTOMIZE, words("ssearch_customize_find"), T),
+        SettingEntry(words("ssearch_customize_guide"), SettingsPlace.CUSTOMIZE_GUIDE, words("ssearch_customize_guide_find"), T),
         SettingEntry(words("ssearch_style"), SettingsPlace.DISPLAY, words("ssearch_style_find"), tvPlace = SettingsPlace.CUSTOMIZE_STYLE),
         SettingEntry(words("ssearch_easy_mode"), SettingsPlace.DISPLAY, words("ssearch_easy_mode_find")),
         SettingEntry(words("ssearch_true_black"), SettingsPlace.DISPLAY, words("ssearch_true_black_find"), tvPlace = SettingsPlace.CUSTOMIZE_STYLE_FINE),
