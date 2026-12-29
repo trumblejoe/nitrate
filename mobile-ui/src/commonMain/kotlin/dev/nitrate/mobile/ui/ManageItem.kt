@@ -190,6 +190,8 @@ import dev.nitrate.mobile.ui.res.manage_item_order_aired
 import dev.nitrate.mobile.ui.res.manage_item_order_change_action
 import dev.nitrate.mobile.ui.res.manage_item_order_change_body
 import dev.nitrate.mobile.ui.res.manage_item_order_change_title
+import dev.nitrate.mobile.ui.res.manage_item_order_others
+import dev.nitrate.mobile.ui.res.manage_item_order_others_note
 import dev.nitrate.mobile.ui.res.manage_item_person_name
 import dev.nitrate.mobile.ui.res.manage_item_person_role
 import dev.nitrate.mobile.ui.res.manage_item_picked
@@ -384,6 +386,10 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
     val db by produceState(dev.nitrate.core.admin.DatabaseValues.NONE, item.id) {
         value = runCatching { server.databaseValues(item.id) }.getOrDefault(dev.nitrate.core.admin.DatabaseValues.NONE)
     }
+    // The show's versions in the database, for the Episode order list (none without the plugin).
+    val versions by produceState(emptyList<dev.nitrate.core.admin.EpisodeVersion>(), db.entryId) {
+        value = db.entryId?.takeIf { item.kind == ItemKind.SERIES }?.let { runCatching { server.episodeVersions(it) }.getOrNull() }.orEmpty()
+    }
     val meta = m
     when {
         loaded == null -> { Loading(); return }
@@ -396,8 +402,14 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
     fun save() {
         saving = true
         scope.launch {
+            val again = account?.isAdmin != false && dev.nitrate.core.admin.EpisodeOrders.needsRefresh(loaded?.getOrNull(), meta)
             runCatching { server.saveMetadata(meta) }
-                .onSuccess { loaded = Result.success(meta); notify(getString(Res.string.manage_item_saved)) }
+                .onSuccess {
+                    loaded = Result.success(meta)
+                    notify(getString(Res.string.manage_item_saved))
+                    if (again) runCatching { server.refreshItem(item.id, dev.nitrate.core.admin.RefreshMode.REPLACE_ALL, replaceImages = false, regenerateTrickplay = false) }
+                        .onFailure { notify(getString(Res.string.manage_item_refresh_failed, it.said().toString())) }
+                }
                 .onFailure { notify(getString(Res.string.save_failed, it.said().toString())) }
             saving = false
         }
@@ -443,8 +455,7 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
                 DbLine(db, dev.nitrate.core.admin.DbField.END_DATE, meta, stringResource(Res.string.manage_item_field_ended)) { m = it }
                 val states = dev.nitrate.core.admin.SeriesState.choices.map { (key, name) -> key to name.text() }
                 PickLine(stringResource(Res.string.manage_item_field_status), meta.status?.let { v -> states.firstOrNull { it.first == v }?.second ?: v }, stringResource(Res.string.manage_item_language_not_set), states) { m = meta.copy(status = it) }
-                val orders = dev.nitrate.core.admin.EpisodeNumbering.choices.map { (key, name) -> key to name.text() }
-                PickLine(stringResource(Res.string.manage_item_field_episode_order), meta.displayOrder?.let { v -> orders.firstOrNull { it.first == v }?.second ?: v }, stringResource(Res.string.manage_item_order_aired), orders) { m = meta.copy(displayOrder = it) }
+                EpisodeOrderLine(dev.nitrate.core.admin.EpisodeOrders.choices(versions, meta)) { m = it }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Field(stringResource(Res.string.manage_item_field_age_rating), meta.officialRating.orEmpty(), Modifier.weight(1f)) { m = meta.copy(officialRating = it) }
@@ -522,7 +533,7 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
             PillButton(if (saving) stringResource(Res.string.manage_item_saving) else stringResource(Res.string.manage_item_save_changes), null, primary = true, modifier = Modifier.fillMaxWidth(), onClick = {
                 if (saving) return@PillButton
                 // An admin's change of order makes Jellyfin fetch the whole show again at once; an editor's goes through the Companion, which doesn't.
-                if (account?.isAdmin != false && meta.displayOrder != loaded?.getOrNull()?.displayOrder) reordering = true else save()
+                if (account?.isAdmin != false && dev.nitrate.core.admin.EpisodeOrders.changed(loaded?.getOrNull(), meta)) reordering = true else save()
             })
         }
     }
@@ -563,6 +574,47 @@ private fun OriginalLanguage(languages: List<dev.nitrate.core.admin.MetadataPlac
     fun named(code: String) = languages.firstOrNull { dev.nitrate.core.playback.Languages.same(it.code, code) }?.name ?: code
     PickLine(label, meta.originalLanguage?.let(::named), stringResource(Res.string.manage_item_language_not_set), languages.map { it.code to it.name }) { onChange(meta.copy(originalLanguage = it)) }
     DbLine(db, dev.nitrate.core.admin.DbField.ORIGINAL_LANGUAGE, meta, label, said = ::named, onUse = onChange)
+}
+
+/** A show's episode order: the database's versions of it, each with its episodes per season, then Jellyfin's other orders. */
+@Composable
+private fun EpisodeOrderLine(choices: List<dev.nitrate.core.admin.OrderChoice>, onPick: (ItemMetadata) -> Unit) {
+    var picking by remember { mutableStateOf(false) }
+    val label = stringResource(Res.string.manage_item_field_episode_order)
+    val current = choices.firstOrNull { it.chosen }
+    Row(Modifier.fillMaxWidth().clickable { picking = true }.padding(horizontal = 4.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(current?.name?.text() ?: stringResource(Res.string.manage_item_order_aired), color = accentColor())
+    }
+    if (picking) NitrateDialog(
+        onDismissRequest = { picking = false },
+        title = { Text(label) },
+        text = {
+            FadingLazyColumn(Modifier.heightIn(max = 420.dp)) {
+                val (ours, others) = choices.partition { it.version != null }
+                items(ours, key = { it.id }) { OrderRow(it) { onPick(it.result); picking = false } }
+                if (ours.isNotEmpty()) item {
+                    Column(Modifier.padding(top = 14.dp, bottom = 4.dp)) {
+                        Text(stringResource(Res.string.manage_item_order_others), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(Res.string.manage_item_order_others_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                items(others, key = { it.id }) { OrderRow(it) { onPick(it.result); picking = false } }
+            }
+        },
+        confirmButton = { TextButton(onClick = { picking = false }) { Text(stringResource(Res.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun OrderRow(choice: dev.nitrate.core.admin.OrderChoice, onPick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().selectable(selected = choice.chosen, onClick = onPick).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(choice.name.text(), color = if (choice.chosen) accentColor() else Color.Unspecified)
+        choice.version?.let { v ->
+            Text(v.counts.text(), style = MaterialTheme.typography.bodySmall)
+            v.about?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+        }
+    }
 }
 
 /** A value chosen from a list ([choices]: what's stored, and its name), or none, said as [none]; a long list can be searched. */

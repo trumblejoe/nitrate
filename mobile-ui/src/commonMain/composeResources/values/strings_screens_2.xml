@@ -45,6 +45,8 @@
     <string name="manage_item_order_change_body">Jellyfin will download the details of this show, its seasons and its episodes again. Edits that are not locked will be replaced.</string>
     <string name="manage_item_order_change_action">Change</string>
     <string name="manage_item_order_aired">Aired</string>
+    <string name="manage_item_order_others">Other orders</string>
+    <string name="manage_item_order_others_note">The Nitrate Metadata DB has no version of this show for these. Other metadata providers may.</string>
     <string name="manage_item_field_metadata_language">Metadata language</string>
     <string name="manage_item_field_metadata_country">Metadata country</string>
     <string name="manage_item_as_library">Same as the library</string>

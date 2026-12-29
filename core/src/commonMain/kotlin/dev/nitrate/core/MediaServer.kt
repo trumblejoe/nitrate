@@ -620,6 +620,12 @@ interface MediaServer : dev.nitrate.core.playlists.WatchOrderServer {
      */
     suspend fun databaseValues(itemId: String): dev.nitrate.core.admin.DatabaseValues = dev.nitrate.core.admin.DatabaseValues.NONE
 
+    /**
+     * The versions of a show the Nitrate Metadata DB has, by its entry ([dev.nitrate.core.admin.DatabaseValues.entryId]);
+     * none without the plugin, or for anyone but an admin.
+     */
+    suspend fun episodeVersions(entryId: String): List<dev.nitrate.core.admin.EpisodeVersion> = emptyList()
+
     /** The IDs the server's providers accept for this title (Jellyfin's ExternalIdInfos). */
     suspend fun externalIdFields(itemId: String): List<dev.nitrate.core.admin.ExternalIdField> = emptyList()
     suspend fun applyMatch(itemId: String, match: RemoteMatch, replaceImages: Boolean): Unit = unsupported()

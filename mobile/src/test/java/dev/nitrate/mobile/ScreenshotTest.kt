@@ -4606,6 +4606,38 @@ class ScreenshotTest {
         compose.onNodeWithText("Change the episode order?").assertDoesNotExist()
     }) { ManageItemScreen(it, "series-1") }
 
+    /** The Episode order list with the Nitrate Metadata DB: the show's versions with their episodes per season, a fan's among them. */
+    @Test fun manageDetailsVersions() {
+        var server: FakeServer? = null
+        shoot("phone-manage-versions", wholeScreen = true, setup = { c -> server = (c.server as FakeServer).also { it.metadataDbMatched = true; it.episodeVersions = it.recutVersions } }, act = {
+            fun open() { compose.onNodeWithText("Episode order").performScrollTo().performClick(); settle(400) }
+            open()
+            compose.onNodeWithText("Episodes per season: 13, 9, 8, 8, 10").assertExists()
+            compose.onNodeWithText("The heist as one film").performClick()
+            settle(400)
+            compose.onNodeWithText("The heist as one film").assertExists()
+            compose.onNodeWithText("Save changes").performClick()
+            settle(300)
+            compose.onNodeWithText("Change").performClick()
+            settle(500)
+            val saved = server!!.savedMetadata.last()
+            org.junit.Assert.assertEquals(null to "fan-film", saved.displayOrder to saved.providerIds["NitrateDbOrder"])
+            // Jellyfin's own setting didn't change, so the app asks it to fetch the show again.
+            org.junit.Assert.assertEquals(1, server!!.refreshedItems.size)
+            settle(5_000) // "Saved" goes from over the button
+            open()
+            compose.onNodeWithText("Netflix version (re-cut)").performClick()
+            settle(400)
+            compose.onNodeWithText("Save changes").performClick()
+            settle(300)
+            compose.onNodeWithText("Change").performClick()
+            settle(500)
+            org.junit.Assert.assertEquals("digital" to null, server!!.savedMetadata.last().let { it.displayOrder to it.providerIds["NitrateDbOrder"] })
+            org.junit.Assert.assertEquals(1, server!!.refreshedItems.size)
+            open()
+        }) { ManageItemScreen(it, "series-1") }
+    }
+
     /** Manage → Details with the Nitrate Metadata DB plugin: values that are the database's marked with their source, others with the database's and Use. */
     @Test fun manageDetailsDatabase() = shoot("phone-manage-details-database", setup = { c -> (c.server as FakeServer).metadataDbMatched = true }, act = {
         compose.onAllNodesWithText("From Nitrate Metadata DB: Wikidata").onFirst().assertExists()

@@ -29,10 +29,5 @@ enum class EpisodeNumbering(val wire: String, val label: Words) {
     TV("tv", words("episode_order_tv")),
     ALTERNATE("alternate", words("episode_order_alternate")),
     REGIONAL("regional", words("episode_order_regional")),
-    ALTERNATE_DVD("altdvd", words("episode_order_alternate_dvd"));
-
-    companion object {
-        /** The orders to choose from besides as aired: what's stored, and its name. */
-        val choices: List<Pair<String, Words>> = entries.map { it.wire to it.label }
-    }
+    ALTERNATE_DVD("altdvd", words("episode_order_alternate_dvd")),
 }

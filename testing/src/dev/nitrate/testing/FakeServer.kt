@@ -462,6 +462,21 @@ class FakeServer : MediaServer {
             ),
         )
     }
+    /** The titles asked to be refreshed, in turn. */
+    val refreshedItems = mutableListOf<String>()
+    override suspend fun refreshItem(itemId: String, mode: dev.nitrate.core.admin.RefreshMode, replaceImages: Boolean, regenerateTrickplay: Boolean) { refreshedItems += itemId }
+    /** The versions of a show the database has (with [metadataDbMatched]). */
+    var episodeVersions: List<dev.nitrate.core.admin.EpisodeVersion> = emptyList()
+    /** A show broadcast in long episodes, re-cut by a streaming service, and once more by a fan. */
+    val recutVersions = listOf(
+        dev.nitrate.core.admin.EpisodeVersion("aired", "aired", true, seasons = listOf(1 to 9, 2 to 6, 3 to 8, 4 to 8, 5 to 10)),
+        dev.nitrate.core.admin.EpisodeVersion(
+            "netflix", "digital", true, mapOf("en" to "Netflix version (re-cut)"), mapOf("en" to "The first two parts, re-cut from 15 long episodes into 22 shorter ones."),
+            seasons = listOf(1 to 13, 2 to 9, 3 to 8, 4 to 8, 5 to 10),
+        ),
+        dev.nitrate.core.admin.EpisodeVersion("fan-film", "fan", false, mapOf("en" to "The heist as one film"), madeBy = listOf("A fan"), seasons = listOf(1 to 1)),
+    )
+    override suspend fun episodeVersions(entryId: String) = episodeVersions
     override suspend fun remoteSearch(item: MediaItem, name: String, year: Int?, providerIds: Map<String, String>) = listOf(
         dev.nitrate.core.admin.RemoteMatch("Nitrate", 2023, "A projectionist discovers a reel that shouldn't exist.", art("m1-poster"), "TheMovieDb", mapOf("Tmdb" to "12345"), "{}"),
         dev.nitrate.core.admin.RemoteMatch("Nitrate (Director's Cut)", 2024, null, art("m3-poster"), "TheMovieDb", mapOf("Tmdb" to "67890"), "{}"),

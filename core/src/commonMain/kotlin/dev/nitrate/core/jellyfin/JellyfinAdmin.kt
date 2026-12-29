@@ -332,6 +332,32 @@ internal class JellyfinAdmin(private val c: JellyfinClient) {
         )
     }
 
+    /**
+     * The versions of a show the Nitrate Metadata DB plugin has (admins only: any refusal is none). One
+     * from a plugin too old to say each season's episodes is left out: it also lost episode numbers
+     * when a change of order fetched the show again.
+     */
+    suspend fun episodeVersions(entryId: String): List<dev.nitrate.core.admin.EpisodeVersion> {
+        val list = try {
+            JellyfinJson.parseToJsonElement(c.get("NitrateMetadataDb", "Series", entryId, "Orderings").bodyAsText()) as? JsonArray
+        } catch (e: ClientRequestException) {
+            if (e.response.status.value in 400..499) null else throw e
+        }
+        fun JsonObject.texts(name: String) = (ci(name) as? JsonObject).orEmpty().mapNotNull { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.let { k to it } }.toMap()
+        fun JsonObject.number(name: String) = (ci(name) as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
+        return list.orEmpty().mapNotNull { e ->
+            val o = e as? JsonObject ?: return@mapNotNull null
+            dev.nitrate.core.admin.EpisodeVersion(
+                key = (o.ci("key") as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null,
+                type = (o.ci("type") as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null,
+                isDefault = (o.ci("isDefault") as? JsonPrimitive)?.booleanOrNull == true,
+                names = o.texts("name"), descriptions = o.texts("description"),
+                madeBy = o.ci("madeBy")?.strings().orEmpty(),
+                seasons = (o.ci("seasons") as? JsonArray).orEmpty().mapNotNull { s -> (s as? JsonObject)?.let { (it.number("number") ?: return@let null) to (it.number("episodes") ?: return@let null) } },
+            )
+        }.filter { it.seasons.isNotEmpty() }
+    }
+
     suspend fun externalIdFields(itemId: String): List<dev.nitrate.core.admin.ExternalIdField> =
         (if (viaCompanion()) JellyfinJson.parseToJsonElement(editor("GET", "Items", item(itemId), "ExternalIdInfos").bodyAsText()) else json("Items", itemId, "ExternalIdInfos")).jsonArray.mapNotNull { e ->
             val o = e as? JsonObject ?: return@mapNotNull null

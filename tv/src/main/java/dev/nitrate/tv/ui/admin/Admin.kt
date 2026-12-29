@@ -230,6 +230,53 @@ private fun PickField(label: String, value: String?, none: String, choices: List
     }
 }
 
+/** A show's episode order: the database's versions of it, each with its episodes per season, then Jellyfin's other orders. */
+@Composable
+private fun EpisodeOrderField(choices: List<dev.nitrate.core.admin.OrderChoice>, onPick: (ItemMetadata) -> Unit) {
+    var picking by remember { mutableStateOf(false) }
+    val label = stringResource(R.string.admin_field_episode_order)
+    val said = choices.firstOrNull { it.chosen }?.name?.text() ?: stringResource(R.string.admin_order_aired)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = { picking = true }, modifier = Modifier.semantics { contentDescription = "$label, $said" }) { Text(said, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+    if (picking) {
+        val top = remember { FocusRequester() }
+        val ours = choices.count { it.version != null }
+        val current = choices.indexOfFirst { it.chosen }.coerceAtLeast(0)
+        // Opens at the one chosen (past the others' heading, where there is one), with the line above it in view.
+        val list = androidx.compose.foundation.lazy.rememberLazyListState(((if (ours in 1..current) current + 1 else current) - 1).coerceAtLeast(0))
+        dev.nitrate.tv.ui.lists.TvDialog({ picking = false }, width = 640) {
+            Text(label, style = MaterialTheme.typography.headlineSmall)
+            LazyColumn(Modifier.height(440.dp), state = list) {
+                choices.forEachIndexed { i, choice ->
+                    if (i == ours && ours > 0) item(key = "others") {
+                        Column(Modifier.padding(start = 16.dp, top = 14.dp, bottom = 6.dp)) {
+                            Text(stringResource(R.string.admin_order_others), style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.admin_order_others_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    item(key = choice.id) {
+                        ListItem(
+                            selected = choice.chosen, onClick = { onPick(choice.result); picking = false }, headlineContent = { Text(choice.name.text()) },
+                            supportingContent = choice.version?.let { v ->
+                                {
+                                    Column {
+                                        Text(v.counts.text())
+                                        v.about?.let { Text(it.text(), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                                    }
+                                }
+                            },
+                            modifier = if (i == current) Modifier.focusRequester(top) else Modifier,
+                        )
+                    }
+                }
+            }
+            TakeFocus(top)
+        }
+    }
+}
+
 /** Where a database value came from, in words. */
 @Composable
 private fun dbSource(source: dev.nitrate.core.admin.FieldSource?): String = when {
@@ -246,13 +293,17 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    // The order of episodes as the server has it: changing it asks first.
-    var order by remember { mutableStateOf<String?>(null) }
+    // The show as the server has it: changing its order of episodes asks first.
+    var stored by remember { mutableStateOf<ItemMetadata?>(null) }
     var reordering by remember { mutableStateOf(false) }
-    LaunchedEffect(item.id) { runCatching { repository.metadata(item.id) }.onSuccess { m = it; order = it.displayOrder }.onFailure { error = it.said() } }
+    LaunchedEffect(item.id) { runCatching { repository.metadata(item.id) }.onSuccess { m = it; stored = it }.onFailure { error = it.said() } }
     // What the Nitrate Metadata DB plugin would fill, to mark the values that are the database's (none without it).
     val db by produceState(dev.nitrate.core.admin.DatabaseValues.NONE, item.id) {
         value = runCatching { repository.databaseValues(item.id) }.getOrDefault(dev.nitrate.core.admin.DatabaseValues.NONE)
+    }
+    // The show's versions in the database, for the Episode order list (none without the plugin).
+    val versions by produceState(emptyList<dev.nitrate.core.admin.EpisodeVersion>(), db.entryId) {
+        value = db.entryId?.takeIf { item.kind == ItemKind.SERIES }?.let { runCatching { repository.episodeVersions(it) }.getOrNull() }.orEmpty()
     }
     val meta = m ?: run { Text(error?.let { stringResource(R.string.admin_load_failed, it) } ?: stringResource(R.string.admin_loading)); return }
     var newGenre by remember { mutableStateOf("") }
@@ -264,9 +315,16 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
         m = meta.copy(lockedFields = (if (f in locked) locked - f else locked + f).sortedBy { it.ordinal }.map { it.wire })
     }
     fun mark(field: dev.nitrate.core.admin.DbField, label: String): @Composable () -> Unit = { DbLine(db, field, meta, label) { m = it } }
+    suspend fun isAdmin() = runCatching { repository.account().isAdmin }.getOrDefault(true)
     suspend fun save() {
         runCatching { repository.saveMetadata(meta) }
-            .onSuccess { order = meta.displayOrder; notify(context.getString(R.string.admin_saved)) }
+            .onSuccess {
+                val again = dev.nitrate.core.admin.EpisodeOrders.needsRefresh(stored, meta) && isAdmin()
+                stored = meta
+                notify(context.getString(R.string.admin_saved))
+                if (again) runCatching { repository.refreshItem(item.id, dev.nitrate.core.admin.RefreshMode.REPLACE_ALL, replaceImages = false, regenerateTrickplay = false) }
+                    .onFailure { notify(context.getString(R.string.admin_refresh_failed, it.said().toString())) }
+            }
             .onFailure { notify(context.getString(R.string.save_failed, it.said().toString())) }
     }
     if (reordering) dev.nitrate.tv.ui.pages.ConfirmChange(
@@ -333,7 +391,7 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 LabeledField(stringResource(R.string.admin_field_ended), meta.endDate.orEmpty(), Modifier.width(260.dp), below = mark(dev.nitrate.core.admin.DbField.END_DATE, stringResource(R.string.admin_field_ended))) { m = meta.copy(endDate = it) }
                 PickField(stringResource(R.string.admin_field_status), meta.status, stringResource(R.string.admin_language_not_set), dev.nitrate.core.admin.SeriesState.choices.map { (key, name) -> key to name.text() }) { m = meta.copy(status = it) }
-                PickField(stringResource(R.string.admin_field_episode_order), meta.displayOrder, stringResource(R.string.admin_order_aired), dev.nitrate.core.admin.EpisodeNumbering.choices.map { (key, name) -> key to name.text() }) { m = meta.copy(displayOrder = it) }
+                EpisodeOrderField(dev.nitrate.core.admin.EpisodeOrders.choices(versions, meta)) { m = it }
             }
         }
         if (item.kind == ItemKind.EPISODE) item {
@@ -406,7 +464,7 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
             Button(onClick = {
                 scope.launch {
                     // An admin's change of order makes Jellyfin fetch the whole show again at once; an editor's goes through the Companion, which doesn't.
-                    if (meta.displayOrder != order && runCatching { repository.account().isAdmin }.getOrDefault(true)) reordering = true else save()
+                    if (dev.nitrate.core.admin.EpisodeOrders.changed(stored, meta) && isAdmin()) reordering = true else save()
                 }
             }) { Text(stringResource(R.string.admin_save_changes)) }
         }

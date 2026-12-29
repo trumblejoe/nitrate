@@ -70,6 +70,17 @@ class DatabaseValuesTest {
         assertNull(none.mark(DbField.NAME, ItemMetadata("x", name = "Anything")))
     }
 
+    @Test fun aShowsVersionsAreReadFromThePlugin() = runBlocking {
+        answer = HttpStatusCode.OK to """[{"key":"netflix","type":"digital","isDefault":true,"name":{"en":"Netflix version (re-cut)"},"description":{},"madeBy":["Netflix"],
+            "version":null,"replaces":null,"released":"2017-12-20","episodes":22,"seasons":[{"number":1,"episodes":13},{"number":2,"episodes":9}]},
+            {"key":"aired","type":"aired","isDefault":true,"name":{},"description":{},"madeBy":[],"episodes":15}]"""
+        val v = client().episodeVersions("tv-ek95xhxq").single() // a plugin that can't say the seasons' episodes yet: left out
+        assertEquals("/NitrateMetadataDb/Series/tv-ek95xhxq/Orderings", calls.last())
+        assertEquals(dev.nitrate.core.admin.EpisodeVersion("netflix", "digital", true, mapOf("en" to "Netflix version (re-cut)"), emptyMap(), listOf("Netflix"), listOf(1 to 13, 2 to 9)), v)
+        answer = HttpStatusCode.Forbidden to "" // not an admin
+        assertEquals(emptyList<Any>(), client().episodeVersions("tv-ek95xhxq"))
+    }
+
     @Test fun eachFieldIsMarkedAgainstTheDatabase() {
         val meta = ItemMetadata(
             "x", name = "Nitrate", productionYear = 2023, premiereDate = "2023-10-13T00:00:00.0000000Z", officialRating = "pg-13",

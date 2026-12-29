@@ -5480,6 +5480,13 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="series_state_continuing">Continuing</string>
     <string name="series_state_ended">Ended</string>
     <string name="series_state_unreleased">Unreleased</string>
+    <string name="episode_order_aired">Aired</string>
+    <string name="episode_order_per_season">Episodes per season: %1$s</string>
+    <plurals name="episode_order_total">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <string name="episode_order_made_by">Made by %1$s</string>
     <string name="episode_order_original_air_date">Original air date</string>
     <string name="episode_order_absolute">Absolute</string>
     <string name="episode_order_dvd">DVD</string>

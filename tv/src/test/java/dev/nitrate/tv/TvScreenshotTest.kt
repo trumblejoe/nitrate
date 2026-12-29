@@ -8974,6 +8974,17 @@ class TvScreenshotTest {
         compose.onNodeWithText("Change the episode order?").assertExists()
     }) { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "series-1") }
 
+    /** The Episode order list with the Nitrate Metadata DB: the show's versions with their episodes per season. */
+    @Test fun manageItemVersions() = shoot("tv-manage-item-versions", setup = { c -> (c.server as FakeServer).let { it.metadataDbMatched = true; it.episodeVersions = it.recutVersions } }, act = {
+        fun press(text: String) { compose.onNodeWithText(text).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(500) }
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Episode order"))
+        press("Aired")
+        compose.onNodeWithText("Episodes per season: 13, 9, 8, 8, 10").assertExists()
+        press("Netflix version (re-cut)")
+        press("Netflix version (re-cut)") // opens again, at the one chosen
+        compose.onNodeWithText("Episodes per season: 9, 6, 8, 8, 10").assertExists()
+    }) { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "series-1") }
+
     /** Manage → Details → Original language: the server's languages to choose from. */
     @Test fun manageItemLanguage() = shoot("tv-manage-item-language", act = {
         compose.onNodeWithText("Not set").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
