@@ -826,6 +826,9 @@ class PlaybackSession(
     /** The mime types the device's decoders are skipped for: the formats set to Raven's decoder, and those tried with it. */
     @Volatile private var ravenMimes: Set<String> = emptySet()
 
+    /** What opens a title's file (or the server's stream) and its subtitles. */
+    private lateinit var mediaSources: DefaultMediaSourceFactory
+
     private val exo: ExoPlayer = run {
         // The auth header covers direct play, HLS playlists and segments, and subtitle files.
         val http = DefaultHttpDataSource.Factory()
@@ -940,26 +943,24 @@ class PlaybackSession(
         val readAhead = dev.raven.core.playback.ReadAhead.targetBytes(heap, lowRam)
         log(dev.raven.core.playback.ReadAhead.describe(readAhead, heap))
         readAheadBytes = readAhead.toLong()
+        // DefaultDataSource sends http(s) through the authorised source and reads downloaded
+        // files (file://) and their subtitles itself; the http source alone can't open files.
+        // Dual-layer Dolby Vision (profile 7): as it is, rewritten as profile 8.1, or its HDR10
+        // base layer, by what this device decodes.
+        mediaSources = DefaultMediaSourceFactory(context, DolbyVisionProfile7(
+            { profile7Now() },
+            onFailures = { n -> log("Dolby Vision: $n frames' metadata couldn't be converted (shown as HDR10)") },
+            onProfile7 = { way -> isProfile7 = true; log(way.label) { "Dolby Vision profile 7 opened: plays $it" } },
+            onLayers = { layers, bytes ->
+                dvLayers = layers
+                log("Dolby Vision profile 7: ${layers.label}, enhancement layer ${bytes / 1024} KB a frame, removed before the decoder")
+                _item.value?.id?.let { onDvLayers(it, layers) }
+            },
+        )).setDataSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, http))
         ExoPlayer.Builder(context)
             .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setTargetBufferBytes(readAhead).setPrioritizeTimeOverSizeThresholds(false).build())
             .setRenderersFactory(renderers)
-            // DefaultDataSource sends http(s) through the authorised source and reads downloaded
-            // files (file://) and their subtitles itself; the http source alone can't open files.
-            // Dual-layer Dolby Vision (profile 7): as it is, rewritten as profile 8.1, or its HDR10
-            // base layer, by what this device decodes.
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(context, DolbyVisionProfile7(
-                    { profile7Now() },
-                    onFailures = { n -> log("Dolby Vision: $n frames' metadata couldn't be converted (shown as HDR10)") },
-                    onProfile7 = { way -> isProfile7 = true; log(way.label) { "Dolby Vision profile 7 opened: plays $it" } },
-                    onLayers = { layers, bytes ->
-                        dvLayers = layers
-                        log("Dolby Vision profile 7: ${layers.label}, enhancement layer ${bytes / 1024} KB a frame, removed before the decoder")
-                        _item.value?.id?.let { onDvLayers(it, layers) }
-                    },
-                ))
-                    .setDataSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, http)),
-            )
+            .setMediaSourceFactory(mediaSources)
             .build()
     }
 
@@ -1358,6 +1359,7 @@ class PlaybackSession(
             }
 
             override fun onVideoDecoderInitialized(e: AnalyticsListener.EventTime, name: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+                decoderAt = System.currentTimeMillis()
                 // Raven's software decoder reads as such in the Info panel and reports.
                 _videoDecoder.value = if (name.startsWith("raven.ffmpeg.")) "${dev.raven.core.playback.DeviceCapabilities.SOFTWARE_VIDEO_DECODER} ${name.removePrefix("raven.ffmpeg.")}" else name
                 applyFrameRateHint()
@@ -1448,7 +1450,14 @@ class PlaybackSession(
             }
 
             override fun onRenderedFirstFrame(e: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
-                if (firstFrameAt == null) firstFrameAt = System.currentTimeMillis()
+                if (firstFrameAt == null) System.currentTimeMillis().let { now ->
+                    firstFrameAt = now
+                    // Where the wait went, for finding what's worth making faster.
+                    if (answeredAt >= askedAt && fileAt >= answeredAt) log(
+                        "First picture ${now - askedAt} ms after opening: the server's answers ${answeredAt - askedAt}, the TV's refresh rate and setting up ${fileAt - answeredAt}, " +
+                            "opening the file ${(decoderAt.takeIf { it >= fileAt } ?: now) - fileAt}, decoding and buffering ${now - (decoderAt.takeIf { it >= fileAt } ?: now)}",
+                    )
+                }
                 _firstFrameShown.value = true
                 syncWatch.settling(System.currentTimeMillis())
             }
@@ -1511,6 +1520,9 @@ class PlaybackSession(
         requestedTracks = (audioIndex to subtitleIndex).takeIf { audioIndex != null || subtitleIndex != null }
         load(itemId, fromStart, startMs, nextPart = false)
     }
+
+    /** The start under way picks up where the title was left ([FullFrameStart]). */
+    private var resuming = false
 
     /** Tracks asked for by whoever started this (another device), used once. */
     private var requestedTracks: Pair<Int?, Int?>? = null
@@ -1582,6 +1594,8 @@ class PlaybackSession(
                 .onSuccess { (it, file) ->
                     _item.value = it
                     val asked = requestedTracks.also { requestedTracks = null }
+                    // From where it was left, a few seconds early will do; a place that was asked for is kept to.
+                    resuming = startMs == null && !fromStart && !quiet
                     start(
                         startMs ?: if (fromStart) 0L else it.user.positionMs, forceTranscode = false,
                         audioIndex = asked?.first, subtitleIndex = asked?.second, useMemory = asked == null,
@@ -1790,7 +1804,11 @@ class PlaybackSession(
             .build()
         applyThreeD()
         // Jellyfin's HLS playlists span the whole file, so every method seeks client-side.
-        exo.setMediaItem(media, startMs)
+        fileAt = System.currentTimeMillis()
+        if (resuming && startMs > 0 && p.method == PlayMethod.DIRECT_PLAY && !inGroup) exo.setMediaSource(
+            FullFrameStart(mediaSources.createMediaSource(media)) { from, asked -> log("Resumes from the full frame at ${from}ms, ${asked - from} ms before where it was left") }, startMs,
+        ) else exo.setMediaItem(media, startMs)
+        resuming = false
         exo.prepare()
         _error.value = null
         // In a group, the group says when to play once everyone is ready; a reload of what was
@@ -1975,6 +1993,11 @@ class PlaybackSession(
 
     @Volatile private var displayHzBefore: Float? = null
     @Volatile private var askedAt = System.currentTimeMillis()
+
+    /** When the server said how to play it, when the file was opened, and when the picture's decoder was ready: for the first picture's line in the log. */
+    @Volatile private var answeredAt = 0L
+    @Volatile private var fileAt = 0L
+    @Volatile private var decoderAt = 0L
     @Volatile private var firstFrameAt: Long? = null
     @Volatile private var seekedAt = 0L
     @Volatile private var stallFrom: Long? = null
@@ -2427,12 +2450,17 @@ class PlaybackSession(
             _quality.value?.let { q -> log(q.describe()) { "Quality: $it" } }
         }
         // At home (not lowered) the settings' own limit, so a change made while playing counts.
-        val maxBitrate = _quality.value?.takeIf { it.place != dev.raven.core.playback.NetworkPlace.HOME || it.lowered }?.limitBps
+        val maxBitrate = _quality.value?.askBps
         val audioIndex = audio
         val subtitleIndex = subtitle
         log("Ask the server how to play ${current.id} from ${startMs}ms (forceTranscode=$forceTranscode, audio=$audioIndex, subtitle=$subtitleIndex" + (if (sound.isNotEmpty()) ", converted: ${sound.joinToString()}" else "") + (if (plainConversion) ", plain 8-bit H.264 conversion" else "") + ")")
+        // The same version on a track change; otherwise the one chosen on the details page, if any.
+        val versionId = sourceId ?: _plan.value?.takeIf { it.itemId == current.id }?.mediaSourceId ?: VersionChoices[current.id]
         runCatching {
-            server.resolvePlayback(
+            // Answered already, when it was asked as Play was pressed and nothing about it is different.
+            val ahead = if (useMemory && !forceTranscode && sound.isEmpty() && !plainConversion && !repackaged)
+                playAhead?.how(PlayAhead.HowAsked(current.id, startMs, audioIndex, subtitleIndex, maxBitrate, versionId)) else null
+            ahead?.also { log("Answered ahead, while the checks ran") } ?: server.resolvePlayback(
                 itemId = current.id,
                 isAudio = current.mediaKind == MediaKind.AUDIO,
                 startMs = startMs,
@@ -2442,10 +2470,10 @@ class PlaybackSession(
                 convert = if (plainConversion) sound + dev.raven.core.jellyfin.JellyfinDeviceProfile.PLAIN_CONVERSION else sound,
                 maxBitrate = maxBitrate,
                 repackage = repackaged,
-                // The same version on a track change; otherwise the one chosen on the details page, if any.
-                mediaSourceId = sourceId ?: _plan.value?.takeIf { it.itemId == current.id }?.mediaSourceId ?: VersionChoices[current.id],
+                mediaSourceId = versionId,
             )
         }.onSuccess { p ->
+            answeredAt = System.currentTimeMillis()
             // The plan this replaces (a track change): stopped now that the new one exists, so the
             // server doesn't end the old stream while it's still playing.
             _plan.value?.takeIf { !quiet && (it.playSessionId != p.playSessionId || it.itemId != p.itemId) }?.let { old ->

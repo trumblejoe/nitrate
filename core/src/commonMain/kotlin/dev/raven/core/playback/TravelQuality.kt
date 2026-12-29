@@ -21,6 +21,9 @@ data class QualityDecision(
     val measuredBps: Long? = null,
     val lowered: Boolean = false,
 ) {
+    /** The limit to ask the server for; null at home (not lowered): the settings' own, so a change made while playing counts. */
+    val askBps: Int? get() = limitBps.takeIf { place != NetworkPlace.HOME || lowered }
+
     /** "Away · measured 18 Mbps · limit Auto → 12 Mbps", for the player's Info and reports. */
     fun describe(): Words = listOfNotNull(
         place.label,

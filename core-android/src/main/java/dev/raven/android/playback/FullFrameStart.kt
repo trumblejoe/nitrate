@@ -1,0 +1,77 @@
+package dev.raven.android.playback
+
+import androidx.media3.common.C
+import androidx.media3.common.StreamKey
+import androidx.media3.common.Timeline
+import androidx.media3.exoplayer.LoadingInfo
+import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.source.MediaPeriod
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.SampleStream
+import androidx.media3.exoplayer.source.TrackGroupArray
+import androidx.media3.exoplayer.source.WrappingMediaSource
+import androidx.media3.exoplayer.trackselection.ExoTrackSelection
+import androidx.media3.exoplayer.upstream.Allocator
+
+/**
+ * [source], resumed from the last full frame before the place asked for. A decoder can only begin at
+ * a full frame, and films often have one only every ten seconds: starting between two, the player
+ * decodes everything from the one before without showing it, which on a slow TV box takes seconds.
+ * Starting on it shows a picture at once, a few seconds (at most [MOST_BACK_US]) earlier. Only the
+ * start: seeking afterwards is exact.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal class FullFrameStart(source: MediaSource, private val onEarlier: (fromMs: Long, askedMs: Long) -> Unit) : WrappingMediaSource(source) {
+    private var started = false
+
+    override fun onChildSourceInfoRefreshed(newTimeline: Timeline) = refreshSourceInfo(newTimeline)
+
+    override fun createPeriod(id: MediaSource.MediaPeriodId, allocator: Allocator, startPositionUs: Long): MediaPeriod =
+        Period(mediaSource.createPeriod(id, allocator, startPositionUs))
+
+    override fun releasePeriod(mediaPeriod: MediaPeriod) = mediaSource.releasePeriod((mediaPeriod as Period).inner)
+
+    /** Every call handed on (Kotlin's `by` would leave out the interface's own default ones), but for where the first tracks start. */
+    private inner class Period(val inner: MediaPeriod) : MediaPeriod, MediaPeriod.Callback {
+        private var callback: MediaPeriod.Callback? = null
+
+        override fun selectTracks(
+            selections: Array<ExoTrackSelection?>, mayRetainStreamFlags: BooleanArray, streams: Array<SampleStream?>, streamResetFlags: BooleanArray, positionUs: Long,
+        ): Long {
+            var from = positionUs
+            if (!started && selections.any { it != null }) {
+                started = true
+                val frame = inner.getAdjustedSeekPositionUs(positionUs, SeekParameters.PREVIOUS_SYNC)
+                // 0 is also what a file that can't be sought in answers: left as asked.
+                if (frame in 1 until positionUs && positionUs - frame <= MOST_BACK_US) {
+                    from = frame
+                    onEarlier(frame / 1000, positionUs / 1000)
+                }
+            }
+            return inner.selectTracks(selections, mayRetainStreamFlags, streams, streamResetFlags, from)
+        }
+
+        override fun prepare(callback: MediaPeriod.Callback, positionUs: Long) { this.callback = callback; inner.prepare(this, positionUs) }
+        override fun onPrepared(mediaPeriod: MediaPeriod) { callback?.onPrepared(this) }
+        override fun onContinueLoadingRequested(source: MediaPeriod) { callback?.onContinueLoadingRequested(this) }
+        override fun maybeThrowPrepareError() = inner.maybeThrowPrepareError()
+        override fun getTrackGroups(): TrackGroupArray = inner.trackGroups
+        override fun getStreamKeys(trackSelections: List<ExoTrackSelection>): List<StreamKey> = inner.getStreamKeys(trackSelections)
+        override fun discardBuffer(positionUs: Long, toKeyframe: Boolean) = inner.discardBuffer(positionUs, toKeyframe)
+        override fun readDiscontinuity(): Long = inner.readDiscontinuity()
+        override fun setUsesStreamPrerollFlags() = inner.setUsesStreamPrerollFlags()
+        override fun seekToUs(positionUs: Long): Long = inner.seekToUs(positionUs)
+        override fun getAdjustedSeekPositionUs(positionUs: Long, seekParameters: SeekParameters): Long = inner.getAdjustedSeekPositionUs(positionUs, seekParameters)
+        override fun getBufferedPositionUs(): Long = inner.bufferedPositionUs
+        override fun getNextLoadPositionUs(): Long = inner.nextLoadPositionUs
+        override fun continueLoading(loadingInfo: LoadingInfo): Boolean = inner.continueLoading(loadingInfo)
+        override fun isLoading(): Boolean = inner.isLoading
+        override fun reevaluateBuffer(positionUs: Long) = inner.reevaluateBuffer(positionUs)
+        override fun setEndPositionUs(endPositionUs: Long): Long = inner.setEndPositionUs(endPositionUs)
+    }
+
+    companion object {
+        /** Full frames further apart than this: the exact place is worth the wait. */
+        const val MOST_BACK_US = 12 * C.MICROS_PER_SECOND
+    }
+}

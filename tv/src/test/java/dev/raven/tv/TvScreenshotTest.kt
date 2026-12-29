@@ -3038,8 +3038,8 @@ class TvScreenshotTest {
         c.writing.create(harbour)
     }, act = {
         settle(1_000)
-        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Write")).onFirst()
-            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        // By its shortcut: Write is in More, which opens once something plays (never in these tests).
+        compose.onRoot().performKeyInput { keyDown(androidx.compose.ui.input.key.Key.CtrlLeft); pressKey(androidx.compose.ui.input.key.Key.E); keyUp(androidx.compose.ui.input.key.Key.CtrlLeft) }
         settle(2_000)
         check(shows("Save this moment")) { "writing is open, with the picture's column beside it" }
         compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsFocused()
@@ -4623,7 +4623,49 @@ class TvScreenshotTest {
                 dev.raven.tv.ui.player.PlayerControls(
                     item, null, position = { 1_260_000L }, duration = { 2_700_000L }, playing = true, focus = focus,
                     onPlayPause = {}, onSeek = {},
-                    buttons = listOf("Audio", "Subtitles", "Info", "More").map { dev.raven.tv.ui.player.PlayerAction(it) {} },
+                    buttons = listOf("Audio", "Subtitles", "More").map { dev.raven.tv.ui.player.PlayerAction(it) {} },
+                )
+            }
+        }
+        androidx.compose.runtime.LaunchedEffect(Unit) { focus.playPause() }
+    }
+
+    /** More buttons than fit: the focused one is brought in whole, clear of the screen's edge, and Play whole again at the start. */
+    @Test fun playerControlsScrolled() = shoot("tv-player-controls-scrolled", act = {
+        repeat(8) { press("right") }
+        check(focusedHasText("Send a report")) { "focus should be on the last button; focused: ${focusedNodes()}" }
+        val last = compose.onNode(androidx.compose.ui.test.isFocused()).fetchSemanticsNode().boundsInRoot
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        check(root.right - last.right >= 30f * compose.density.density) { "it stands clear of the edge: ${root.right - last.right}" }
+    }) { _ -> PickingControls(listOf("Audio", "Subtitles", "Sunday Movie Night", "Chat", "More", "Lyrics", "Stuttering?", "Send a report…"), null) {} }
+
+    /** With the server's pictures: Right on the seek bar picks a spot (its picture and time above the bar) without moving the film; Back lets go, OK plays from there. */
+    @Test fun playerPicksASpot() {
+        val went = mutableListOf<Long>()
+        shoot("tv-player-picks-a-spot", act = {
+            press("up", "right")
+            check(went.isEmpty()) { "picking doesn't move the film" }
+            check(shows("OK to play from here")) { "says what OK does" }
+            press("back")
+            check(!shows("OK to play from here") && went.isEmpty()) { "Back lets go of the spot" }
+            press("right", "right", "ok")
+            check(went == listOf(1_320_000L)) { "OK plays from the spot picked, two steps on: $went" }
+            press("right", "right", "right")
+            settle(1_000)
+        }) { c ->
+            val info = dev.raven.core.model.TrickplayInfo(320, 180, 2, 2, 4, 700_000)
+            PickingControls(listOf("Audio", "Subtitles", "More"), dev.raven.tv.ui.player.SeekPreview(info, c.server.authorizationHeader()) { c.server.trickplaySheetUrl("s1e2", info, it) }) { went += it }
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun PickingControls(buttons: List<String>, preview: dev.raven.tv.ui.player.SeekPreview?, onSeekTo: (Long) -> Unit) {
+        val focus = androidx.compose.runtime.remember { dev.raven.tv.ui.player.ControlFocus() }
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFFD08040))) {
+            Box(Modifier.align(androidx.compose.ui.Alignment.BottomStart)) {
+                dev.raven.tv.ui.player.PlayerControls(
+                    null, null, position = { 1_260_000L }, duration = { 2_700_000L }, playing = true, focus = focus,
+                    onPlayPause = {}, onSeek = {}, buttons = buttons.map { dev.raven.tv.ui.player.PlayerAction(it) {} }, preview = preview, onSeekTo = onSeekTo,
                 )
             }
         }
@@ -4654,7 +4696,7 @@ class TvScreenshotTest {
     /** The real player before it's ready (buttons not yet usable): where focus is still shows plainly. */
     @Test fun playerNotReadyFocus() = shoot("tv-player-not-ready-focus", act = {
         press("right", "right", "right")
-        check(focusedHasText("Info")) { "focus should be on Info" }
+        check(focusedHasText("More")) { "focus should be on More" }
     }) { c ->
         dev.raven.tv.ui.player.PlayerScreen(c.server, c.playbackSettings, "s1e2", fromStart = true, onExit = {})
     }
@@ -6753,7 +6795,11 @@ class TvScreenshotTest {
         }
     }
 
-    @Test fun playerMore() = shoot("tv-player-more") { c ->
+    @Test fun playerMore() = shoot("tv-player-more", act = {
+        press("down")
+        check(focusedHasText("Info")) { "Down from the tabs lands on the first of the tools; focused: ${focusedNodes()}" }
+    }) { c ->
+        val tools = listOf("Info", "Write", "Send a report…").map { dev.raven.tv.ui.player.PlayerAction(it) {} }
         val context = androidx.compose.ui.platform.LocalContext.current
         val session = androidx.compose.runtime.remember {
             dev.raven.android.playback.PlaybackSession(context, c.server, c.playbackSettings, deviceNoun = "This TV", onEnded = {}, trackMemory = c.trackMemory)
@@ -6761,7 +6807,7 @@ class TvScreenshotTest {
         // The Settings tab over a real session: its defaults come from this device's settings.
         val choices = dev.raven.tv.ui.player.rememberPlayerChoices(session, c.playbackSettings, c.server, null, false, onSleep = { _, _ -> }, onDone = {})
         Box(Modifier.fillMaxSize()) {
-            dev.raven.tv.ui.player.MoreSheet(listOf(dev.raven.tv.ui.player.MoreTab("settings", "Settings") { dev.raven.tv.ui.player.PlayerChoicesTab(choices) }), null, {},
+            dev.raven.tv.ui.player.MoreSheet(listOf(dev.raven.tv.ui.player.MoreTab("settings", "Settings") { dev.raven.tv.ui.player.PlayerChoicesTab(choices, tools) }), null, {},
                 Modifier.align(androidx.compose.ui.Alignment.BottomStart))
         }
     }

@@ -863,6 +863,13 @@ fun PlayerScreen(
             // Info and Chat open beside the video: their buttons close them again.
             fun toggle(target: Panel) { panel = if (panel == target) Panel.NONE else target }
             val ready = p != null
+            // The server's pictures along the title, for picking a spot on the seek bar.
+            val pictures by session.trickplay.collectAsState()
+            val preview = remember(pictures, item?.id) {
+                val info = pictures
+                val id = item?.id
+                if (info == null || id == null) null else SeekPreview(info, repository.authorizationHeader()) { repository.trickplaySheetUrl(id, info, it) }
+            }
             PlayerControls(
                 item = item,
                 plan = p,
@@ -876,6 +883,8 @@ fun PlayerScreen(
                     val target = (player.currentPosition + delta).coerceAtLeast(0)
                     player.seekTo(if (duration > 0) target.coerceAtMost(duration) else target)
                 },
+                preview = preview,
+                onSeekTo = { player.seekTo(it) },
                 // Easy mode: play/pause, the seek bar, audio and subtitles (and lyrics) only.
                 buttons = listOfNotNull(
                     // The Live Group Session: the starter's Start now while it gathers; the others' pause or jump offered ("Pause too", "Catch up").
@@ -888,7 +897,6 @@ fun PlayerScreen(
                     groupLabel?.let { PlayerAction(it.text(), key = WITH_KEY, icon = if (withChip?.isGroup == true) dev.raven.tv.ui.partners.GroupIcon else androidx.compose.material.icons.Icons.Filled.Check) { toggle(Panel.GROUP) } },
                     // The chat: a strip across the bottom, the video above.
                     chatLabel?.let { PlayerAction(it, key = CHAT_KEY, mark = chatNew, markWords = stringResource(R.string.player_screen_new_messages)) { panel = Panel.CHAT } },
-                    PlayerAction(stringResource(R.string.player_screen_info), ready) { panel = Panel.INFO }.takeIf { !easy },
                     PlayerAction(stringResource(R.string.player_screen_more), ready) { panel = Panel.MORE }.takeIf { !easy },
                     PlayerAction(if (showLyrics) stringResource(R.string.player_screen_hide_lyrics) else stringResource(R.string.player_screen_lyrics)) { showLyrics = !showLyrics }.takeIf { lyrics != null },
                     // Also while a format with no decoder of its own here plays as it is: Convert this time / Always convert.
@@ -903,10 +911,11 @@ fun PlayerScreen(
                             !easy && capabilities != null && p != null && (outOfStep != null || p.method != dev.raven.core.model.PlayMethod.DIRECT_PLAY ||
                                 dev.raven.core.playback.PlaybackDoctor.softwarePicture(p, capabilities))
                         },
-                ) + (if (easy) emptyList() else panels.map { PlayerAction(stringResource(it.panelLabel)) { togglePanel(it) } }) +
-                    listOfNotNull(reports?.takeIf { !easy }?.let {
+                    // In More with Info and Write once it plays; here when it couldn't start, as More has nothing to show then.
+                    reports?.takeIf { !easy && !ready && error != null }?.let {
                         PlayerAction(stringResource(R.string.send_report_open)) { reportOf = session.report() }
-                    }),
+                    },
+                ),
                 // Down opens More (not in easy mode, which has no More).
                 onDown = { if (!easy && ready) panel = Panel.MORE },
                 note = withChip?.label?.takeIf { easy }?.text(),
@@ -1139,6 +1148,11 @@ fun PlayerScreen(
                     position = { position },
                     onChapter = { player.seekTo(it) },
                     onPerson = { person = it },
+                    tools = listOfNotNull(
+                        PlayerAction(stringResource(R.string.player_screen_info)) { panel = Panel.INFO },
+                        *panels.map { PlayerAction(stringResource(it.panelLabel)) { panel = Panel.NONE; togglePanel(it) } }.toTypedArray(),
+                        reports?.let { PlayerAction(stringResource(R.string.send_report_open)) { panel = Panel.NONE; reportOf = session.report() } },
+                    ),
                     choices = rememberPlayerChoices(session, playbackSettings, repository, sleepAt, sleepAtEndState.value,
                         onSleep = { at, end -> sleepAt = at; sleepAtEndState.value = end }, onDone = { panel = Panel.NONE },
                         frameRate = frameRateOverride, onFrameRate = { frameRateOverride = it }, displayHz = rememberDisplayHz(),

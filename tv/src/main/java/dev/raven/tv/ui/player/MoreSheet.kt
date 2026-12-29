@@ -201,7 +201,7 @@ internal val SLEEP_MINUTES = listOf(15, 30, 45, 60, 90)
 /** The Settings tab: one line per setting, its default marked; bigger things open a page of their own. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PlayerChoicesTab(choices: PlayerChoices) {
+internal fun PlayerChoicesTab(choices: PlayerChoices, tools: List<PlayerAction> = emptyList()) {
     var page by remember { mutableStateOf<String?>(null) }
     // The page last opened, so closing it puts focus back on its chip.
     var opened by remember { mutableStateOf<String?>(null) }
@@ -248,15 +248,18 @@ internal fun PlayerChoicesTab(choices: PlayerChoices) {
     val scroll = rememberScrollState()
     val first = remember { FocusRequester() }
     Column(
-        // ▼ from the tabs lands on the speed that's on (not whichever chip is nearest).
-        // (Not while coming back from a page: focus goes to that page's chip, not the speed.)
+        // ▼ from the tabs lands on Info, the first tool (without tools, on the speed that's on), not whichever chip is nearest.
+        // (Not while coming back from a page: focus goes to that page's chip.)
         Modifier.then(if (opened == null) Modifier.focusRestorer(first) else Modifier).verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        if (tools.isNotEmpty()) Line(stringResource(R.string.more_sheet_tools)) {
+            tools.forEachIndexed { i, t -> DefaultChip(t.label, selected = false, isDefault = false, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { t.onClick() } }
+        }
         Line(stringResource(R.string.more_sheet_speed), if (choices.speed == 1f) stringResource(R.string.more_sheet_speed_normal) else "${choices.speed}×") {
             SPEEDS.forEach { s ->
                 DefaultChip(if (s == 1f) stringResource(R.string.more_sheet_speed_normal) else "$s×", selected = choices.speed == s, isDefault = s == 1f,
-                    modifier = if (s == choices.speed || (s == 1f && choices.speed !in SPEEDS)) Modifier.focusRequester(first) else Modifier) { choices.onSpeed(s) }
+                    modifier = if (tools.isEmpty() && (s == choices.speed || (s == 1f && choices.speed !in SPEEDS))) Modifier.focusRequester(first) else Modifier) { choices.onSpeed(s) }
             }
         }
         Line(stringResource(R.string.more_sheet_sound), choices.sound.label.text()) {
@@ -373,6 +376,8 @@ internal fun moreTabs(
     onChapter: (Long) -> Unit,
     onPerson: (dev.raven.core.model.Person) -> Unit,
     choices: PlayerChoices,
+    /** What opens from here: Info, Write, Send a report (the Settings tab's first line). */
+    tools: List<PlayerAction> = emptyList(),
 ): List<MoreTab> {
     val chapters = current?.chapters.orEmpty()
     val extras = titleStrips.firstOrNull { it.label == EXTRAS }
@@ -380,7 +385,7 @@ internal fun moreTabs(
     // Settings first and the season's episodes (or the collection's films) last, so opening More
     // never lands on stills or titles further on: spoilers stay a few presses away.
     return listOfNotNull(
-        MoreTab("settings", stringResource(R.string.more_sheet_tab_settings)) { PlayerChoicesTab(choices) },
+        MoreTab("settings", stringResource(R.string.more_sheet_tab_settings)) { PlayerChoicesTab(choices, tools) },
         chapters.takeIf { it.size > 1 }?.let { list ->
             MoreTab("chapters", stringResource(R.string.more_sheet_tab_chapters)) {
                 val now by androidx.compose.runtime.remember(list) {

@@ -113,7 +113,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
     // To the player at once as Play is pressed, and on from one to the next, never by way of the page underneath.
     val rolling = remember(nav) { RollingOn(nav, onGivenUp = { container.groupSessions.leave() }) }
     val gate = rememberPlaybackGate(container.plugins, container::playStartMs, container::playTurnedDown, unlock = { container.mayPlay(it) }, episodeOf = { container.episodeToPlay(it) },
-        cover = rolling::open, ahead = { item, pressed -> container.playAhead.begin(item.id, pressed) }) { item, fromStart, startMs ->
+        cover = rolling::open, ahead = { item, pressed, from -> container.playAhead.begin(item.id, pressed, from) }) { item, fromStart, startMs ->
         // A book opens in the reader, from wherever Play was pressed.
         if (item.kind == dev.raven.core.model.ItemKind.BOOK) nav.navigate(ComicRoute(item.id), RollingOn.inPlace)
         // A book carries on where it was left in the listening player.

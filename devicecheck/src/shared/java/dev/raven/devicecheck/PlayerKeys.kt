@@ -86,9 +86,10 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
         pause()
         seekBar()
         val from = now().at
-        remote.right()
+        // OK plays from the spot picked, where the server has pictures along the title (without them each press skips, and OK does nothing).
+        remote.right(); remote.ok()
         expect("Right on the seek bar didn't skip 30 seconds ahead") { now().at - from in 28_000..32_000 }
-        remote.left()
+        remote.left(); remote.ok()
         expect("Left on the seek bar didn't skip 10 seconds back") { now().at - from in 18_000..22_000 }
         return remote.picture("player seek bar")
     }
@@ -98,7 +99,7 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
         val first = now()
         if (first.length < 200_000) error("The episode is too short for this check (${first.length / 1000} s)")
         val offered = first.upNextAt
-        repeat(60) { if (offered - now().at > 32_000) remote.right() }
+        repeat(60) { if (offered - now().at > 32_000) { remote.right(); remote.ok() } }
         if (now().at >= offered) error("Skipping ahead went past where Up Next comes")
         remote.down()
         play()
@@ -140,7 +141,12 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
 
     /** Info read to its end, along More's tabs, then the subtitles' list, whatever is in it: for the baseline profile, so they open fast. */
     fun menus() {
-        okOn(ScreenWords.info, "Info didn't open") { remote.shows(ScreenWords.infoOpen) }
+        okOn(ScreenWords.playerMore, "More didn't open") { remote.shows(ScreenWords.moreOpen) }
+        // Info is the first of More's tools, where Down from the tabs lands.
+        remote.down()
+        expect("Down in More didn't reach Info") { remote.focus(0) == ScreenWords.info }
+        remote.ok()
+        expect("Info didn't open") { remote.shows(ScreenWords.infoOpen) }
         repeat(24) { remote.down() }
         remote.back()
         expect("Back didn't close Info") { !remote.shows(ScreenWords.infoOpen) }

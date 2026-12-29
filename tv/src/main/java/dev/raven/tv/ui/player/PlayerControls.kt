@@ -1,9 +1,13 @@
 package dev.raven.tv.ui.player
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -25,9 +29,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +43,18 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import coil3.network.httpHeaders
+import coil3.request.allowHardware
+import coil3.request.bitmapConfig
+import coil3.toBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -62,6 +80,7 @@ import androidx.tv.material3.Text
 import dev.raven.core.model.MediaItem
 import dev.raven.core.model.PlayMethod
 import dev.raven.core.model.PlaybackPlan
+import dev.raven.showviews.look.LookColours
 import dev.raven.tv.R
 
 internal const val SEEK_BACK_MS = 10_000L
@@ -97,9 +116,10 @@ internal class ControlFocus {
 
 /**
  * The bar at the bottom of the player: title, seek bar and one row of buttons. Every button looks
- * the same until focused, and the focused one is unmistakable (white, larger, outlined), so it's
+ * the same until focused, and the focused one is unmistakable (bright, larger, ringed), so it's
  * always clear which one OK will press, play/pause included.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PlayerControls(
     item: MediaItem?,
@@ -112,6 +132,9 @@ internal fun PlayerControls(
     onPlayPause: () -> Unit,
     onSeek: (Long) -> Unit,
     buttons: List<PlayerAction>,
+    /** The server's small pictures along the title: with them a spot is picked on the seek bar by its picture, and OK plays from it ([onSeekTo]). Null: each press skips at once. */
+    preview: SeekPreview? = null,
+    onSeekTo: (Long) -> Unit = {},
     /** Down from the buttons: opens the More panel. */
     onDown: () -> Unit = {},
     /** Said beside the buttons, not pressed (easy mode's "With Will · on your own"). */
@@ -119,26 +142,38 @@ internal fun PlayerControls(
     /** Where the row of buttons is (in the root), so a pop-up can dock at its right end when there's room. */
     onButtonsPlaced: (androidx.compose.ui.geometry.Rect) -> Unit = {},
 ) {
+    val edge = with(LocalDensity.current) { EDGE.toPx() }
+    // The buttons' row runs to the screen's edges, so a focused button grows without being cut; scrolled, it still stops short of them.
+    val clearOfTheEdge = remember(edge) {
+        object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
+                offset < edge -> offset - edge
+                offset + size > containerSize - edge -> minOf(offset + size - containerSize + edge, offset - edge)
+                else -> 0f
+            }
+        }
+    }
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
-            .padding(start = 48.dp, end = 48.dp, top = 80.dp, bottom = 32.dp),
+            .background(Brush.verticalGradient(listOf(Color.Transparent, dev.raven.tv.ui.theme.scrim(0.9f))))
+            .padding(top = 80.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item?.let {
-            Text(it.displayTitle, style = MaterialTheme.typography.headlineSmall, color = Color.White)
-            it.episodeLabel?.let { label -> Text(label, style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.8f)) }
+            Text(it.displayTitle, style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.padding(horizontal = EDGE))
+            it.episodeLabel?.let { label -> Text(label, style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.8f), modifier = Modifier.padding(horizontal = EDGE)) }
         }
-        SeekBar(position, duration, onSeek)
-        Row(
+        Box(Modifier.padding(horizontal = EDGE)) { SeekBar(position, duration, onSeek, preview, onSeekTo) }
+        CompositionLocalProvider(LocalBringIntoViewSpec provides clearOfTheEdge) { Row(
             // Down from the buttons opens the More panel (episodes, chapters, cast, extras, settings).
             Modifier.onPreviewKeyEvent { e ->
                 if (e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown) { onDown(); true } else false
-            }.onGloballyPositioned { onButtonsPlaced(it.boundsInRoot()) }
+            }.onGloballyPositioned { row -> onButtonsPlaced(row.boundsInRoot().let { it.copy(left = it.left + edge, right = it.right - edge) }) }
                 // More buttons than fit (a panel beside the video takes 42% of the width): they keep
                 // their size and the row scrolls to the focused one, rather than squeezing the last ones.
-                .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                .horizontalScroll(androidx.compose.foundation.rememberScrollState())
+                .padding(horizontal = EDGE),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -157,9 +192,12 @@ internal fun PlayerControls(
                     modifier = Modifier.padding(start = 12.dp),
                 )
             }
-        }
+        } }
     }
 }
+
+/** How far what's in the controls keeps from the screen's sides. */
+private val EDGE = 48.dp
 
 /** A row of titles in the More panel: extras, the season's episodes, the rest of a collection. */
 internal class TitleStrip(val label: String, val cards: List<TitleCard>, val start: Int = 0, val onClick: (MediaItem) -> Unit)
@@ -328,22 +366,34 @@ private fun Modifier.remembered(focus: ControlFocus, key: String) =
     focusRequester(focus.of(key)).onFocusChanged { if (it.isFocused) focus.last = key }
         .onGloballyPositioned { focus.bounds[key] = it.boundsInWindow() }
 
-private val focusBorder = Border(BorderStroke(3.dp, Color.White.copy(alpha = 0.9f)), inset = (-4).dp)
+/**
+ * A player button's edge, in the theme's shape: the faint hairline of the dark-glass buttons at rest (Poster
+ * board keeps its line), and a ring standing off it in the theme's focused colour. Said for buttons not ready too, so focus is always plain.
+ */
+@Composable
+private fun playerEdge(): androidx.tv.material3.ButtonBorder {
+    val mark = dev.raven.showviews.look.cardMark(dev.raven.showviews.look.LocalThemeTokens.current)
+    val shape = dev.raven.tv.ui.theme.pillShape()
+    val rest = if (mark.restFrameWidth > 0.dp) Border(BorderStroke(2.dp, MaterialTheme.colorScheme.border), shape = shape)
+        else Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)), shape = shape)
+    val focused = Border(BorderStroke(3.dp, MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.9f)), inset = (-4).dp, shape = shape)
+    return ButtonDefaults.border(border = rest, focusedBorder = focused, pressedBorder = focused, disabledBorder = rest, focusedDisabledBorder = focused)
+}
 
+/** Dark glass at rest, as on the details pages, so the names read over any picture; focused, the theme's own colours (its ink, or its focus colour where it fills). */
 @Composable
 private fun playerButtonColors() = ButtonDefaults.colors(
-    containerColor = Color.White.copy(alpha = 0.14f),
+    containerColor = LookColours.ButtonGlass,
     contentColor = Color.White,
-    // Focused: the theme's own focused colours (its ink, or its focus colour where it fills).
-    focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface,
-    focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
-    pressedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f),
-    pressedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
-    disabledContainerColor = Color.White.copy(alpha = 0.10f),
+    focusedContainerColor = MaterialTheme.colorScheme.inverseSurface,
+    focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+    pressedContainerColor = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f),
+    pressedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+    disabledContainerColor = LookColours.ButtonGlass,
     disabledContentColor = Color.White.copy(alpha = 0.55f),
 )
 
-/** A player button: quiet until focused, then white with an outline and a little larger. */
+/** A player button: quiet until focused, then bright in the theme's colours with a ring and a little larger. */
 @Composable
 internal fun PlayerButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, mark: Boolean = false, markWords: String? = null, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
     Button(
@@ -353,7 +403,7 @@ internal fun PlayerButton(label: String, onClick: () -> Unit, modifier: Modifier
         colors = playerButtonColors(),
         // Not ready yet (still loading) still shows plainly where focus is: outlined and larger.
         scale = ButtonDefaults.scale(focusedScale = 1.12f, focusedDisabledScale = 1.12f),
-        border = ButtonDefaults.border(focusedBorder = focusBorder, focusedDisabledBorder = focusBorder),
+        border = playerEdge(),
     ) {
         icon?.let { androidx.tv.material3.Icon(it, null, Modifier.padding(end = 8.dp).size(20.dp)) }
         Text(label)
@@ -373,7 +423,7 @@ private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit, modifier: Mod
         contentPadding = PaddingValues(12.dp),
         colors = playerButtonColors(),
         scale = ButtonDefaults.scale(focusedScale = 1.15f),
-        border = ButtonDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White.copy(alpha = 0.9f)), inset = (-4).dp, shape = dev.raven.tv.ui.theme.pillShape())),
+        border = playerEdge(),
     ) {
         Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
             if (playing) PauseSymbol() else Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(28.dp))
@@ -390,38 +440,72 @@ internal fun PauseSymbol() {
     }
 }
 
+/** The server's pictures along the title ([info]), for choosing where to go on the seek bar. */
+internal class SeekPreview(val info: dev.raven.core.model.TrickplayInfo, val authorization: String, val sheetUrl: (Int) -> String)
+
+/** How far one step along the bar goes after [heldMs] with the key down: further the longer it's held, so a whole film is crossed in seconds. */
+internal fun seekStep(forward: Boolean, heldMs: Long): Long =
+    (if (forward) SEEK_FORWARD_MS else -SEEK_BACK_MS) * (if (heldMs < 1_500) 1 else if (heldMs < 4_000) 2 else 4)
+
+/** The least time between two steps while the key is held. */
+private const val HELD_STEP_MS = 90L
+
 /**
- * Focusable progress bar: Left/Right seek while it has focus. Focused, it thickens, gets a knob at
- * the current spot, an outline and a hint of what Left and Right do.
+ * Focusable progress bar. With the server's pictures ([preview]), Left and Right pick a spot, shown
+ * by its picture, while the title plays on: OK plays from it, Back or leaving the bar stays put.
+ * Without them, Left and Right skip at once. Focused, it thickens, gets a knob, an outline and a hint.
  */
 @Composable
-private fun SeekBar(readPosition: () -> Long, readDuration: () -> Long, onSeek: (Long) -> Unit) {
+private fun SeekBar(readPosition: () -> Long, readDuration: () -> Long, onSeek: (Long) -> Unit, preview: SeekPreview?, onSeekTo: (Long) -> Unit) {
     val position = readPosition()
     val duration = readDuration()
     var focused by remember { mutableStateOf(false) }
     var widthPx by remember { mutableStateOf(0) }
+    // The spot being picked (null: none).
+    var picked by remember { mutableStateOf<Long?>(null) }
+    val lastStep = remember { longArrayOf(0L) }
+    val at = picked ?: position
     val accent = MaterialTheme.colorScheme.primary
-    val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val bright = MaterialTheme.colorScheme.inverseSurface
+    val shape = dev.raven.tv.ui.theme.pillShape()
+    fun along(ms: Long) = if (duration > 0) (ms.toFloat() / duration).coerceIn(0f, 1f) else 0f
     val barHeight = if (focused) 12.dp else 6.dp
     val positionWords = stringResource(R.string.player_controls_position)
-    val positionState = stringResource(R.string.player_controls_position_state, formatTime(position), formatTime(duration))
+    val positionState = stringResource(R.string.player_controls_position_state, formatTime(at), formatTime(duration))
     Column {
         Box(
             Modifier
                 .fillMaxWidth()
                 .height(28.dp)
                 .onSizeChanged { widthPx = it.width }
-                .onFocusChanged { focused = it.isFocused }
+                .onFocusChanged { focused = it.isFocused; if (!it.isFocused) picked = null }
                 // Spoken as where you are, e.g. "Position: 12:04 of 1:58:30".
                 .semantics {
                     contentDescription = positionWords
                     stateDescription = positionState
                 }
                 .onKeyEvent { event ->
+                    val spot = picked
+                    // Back lets go of the spot only (both halves of the press, or the release would hide the controls).
+                    if (spot != null && (event.key == Key.Back || event.key == Key.Escape)) {
+                        if (event.type == KeyEventType.KeyUp) picked = null
+                        return@onKeyEvent true
+                    }
                     if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                     when (event.key) {
-                        Key.DirectionLeft -> { onSeek(-SEEK_BACK_MS); true }
-                        Key.DirectionRight -> { onSeek(SEEK_FORWARD_MS); true }
+                        Key.DirectionLeft, Key.DirectionRight -> {
+                            val forward = event.key == Key.DirectionRight
+                            if (preview == null || duration <= 0) onSeek(if (forward) SEEK_FORWARD_MS else -SEEK_BACK_MS)
+                            else {
+                                val key = event.nativeKeyEvent
+                                if (key.repeatCount == 0 || key.eventTime - lastStep[0] >= HELD_STEP_MS) {
+                                    lastStep[0] = key.eventTime
+                                    picked = ((spot ?: readPosition()) + seekStep(forward, key.eventTime - key.downTime)).coerceIn(0L, duration)
+                                }
+                            }
+                            true
+                        }
+                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (spot != null) { onSeekTo(spot); picked = null; true } else false
                         else -> false
                     }
                 }
@@ -432,29 +516,101 @@ private fun SeekBar(readPosition: () -> Long, readDuration: () -> Long, onSeek: 
                 Modifier
                     .fillMaxWidth()
                     .height(barHeight)
-                    .background(Color.White.copy(alpha = 0.25f), RoundedCornerShape(50))
-                    .then(if (focused) Modifier.border(2.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(50)) else Modifier),
+                    .background(Color.White.copy(alpha = 0.25f), shape)
+                    .then(if (focused) Modifier.border(2.dp, bright.copy(alpha = 0.9f), shape) else Modifier),
             ) {
-                Box(Modifier.fillMaxWidth(fraction).height(barHeight).background(if (focused) Color.White else accent, RoundedCornerShape(50)))
+                Box(Modifier.fillMaxWidth(along(position)).height(barHeight).background(if (focused && picked == null) bright else accent, shape))
             }
             if (focused) {
                 val knob = 24.dp
-                val x = with(LocalDensity.current) { (widthPx * fraction).toDp() } - knob / 2
+                val x = with(LocalDensity.current) { (widthPx * along(at)).toDp() } - knob / 2
                 Box(
                     Modifier.offset(x = x.coerceAtLeast(0.dp)).size(knob)
-                        .background(Color.White, CircleShape)
+                        .background(bright, CircleShape)
                         .border(3.dp, accent, CircleShape),
                 )
             }
+            val spot = picked
+            if (spot != null && preview != null) SpotPicture(preview, spot, along(spot), widthPx)
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatTime(position), style = MaterialTheme.typography.labelMedium, color = Color.White)
             if (focused) {
-                Text(stringResource(R.string.player_controls_seek_hint, SEEK_BACK_MS / 1000, SEEK_FORWARD_MS / 1000), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.85f))
+                Text(
+                    if (picked != null) stringResource(R.string.player_controls_play_from_here)
+                    else stringResource(R.string.player_controls_seek_hint, SEEK_BACK_MS / 1000, SEEK_FORWARD_MS / 1000),
+                    style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f),
+                )
             }
             Text("-" + formatTime((duration - position).coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = Color.White)
         }
     }
+}
+
+private val SPOT_WIDTH = 240.dp
+
+/** The picture at [spot] with its time, standing above the bar over where it is ([fraction] of [barPx]), kept within the bar's ends. */
+@Composable
+private fun SpotPicture(preview: SeekPreview, spot: Long, fraction: Float, barPx: Int) {
+    val info = preview.info
+    val tile = info.tileFor(spot)
+    val sheet = tile?.let { rememberSheet(preview.sheetUrl(it.sheet), preview.authorization) }
+    val shape = MaterialTheme.shapes.small
+    Column(
+        // Takes no room of its own in the bar, so nothing moves as it comes and goes.
+        Modifier.layout { measurable, _ ->
+            val placed = measurable.measure(Constraints())
+            layout(0, 0) {
+                val x = (barPx * fraction - placed.width / 2f).toInt().coerceIn(0, (barPx - placed.width).coerceAtLeast(0))
+                placed.place(x, -placed.height - 18.dp.roundToPx())
+            }
+        },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (tile != null && info.width > 0 && info.height > 0) Canvas(
+            Modifier.width(SPOT_WIDTH).height(SPOT_WIDTH * info.height / info.width).clip(shape).background(Color.Black)
+                .border(2.dp, MaterialTheme.colorScheme.inverseSurface, shape),
+        ) {
+            sheet?.let {
+                drawImage(
+                    it, srcOffset = IntOffset(tile.column * info.width, tile.row * info.height), srcSize = IntSize(info.width, info.height),
+                    dstSize = IntSize(size.width.toInt(), size.height.toInt()),
+                )
+            }
+        }
+        Text(
+            formatTime(spot), style = MaterialTheme.typography.titleSmall, color = Color.White,
+            modifier = Modifier.background(LookColours.ButtonGlass, shape).padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+    }
+}
+
+/**
+ * One sheet of pictures. Large (a hundred pictures), so only the last two are kept, outside the picture
+ * cache the pages use, in the smaller colour format; a sheet only passed over while the key is held isn't fetched.
+ */
+@Composable
+private fun rememberSheet(url: String, authorization: String): ImageBitmap? {
+    val context = LocalContext.current
+    val kept = remember { LinkedHashMap<String, ImageBitmap>() }
+    val sheet by produceState(kept[url], url) {
+        value = kept[url]
+        if (value != null) return@produceState
+        kotlinx.coroutines.delay(120)
+        val request = coil3.request.ImageRequest.Builder(context).data(url)
+            .httpHeaders(coil3.network.NetworkHeaders.Builder().set("Authorization", authorization).build())
+            .memoryCachePolicy(coil3.request.CachePolicy.DISABLED)
+            .allowHardware(false)
+            .bitmapConfig(android.graphics.Bitmap.Config.RGB_565)
+            .build()
+        val image = (coil3.SingletonImageLoader.get(context).execute(request) as? coil3.request.SuccessResult)?.image ?: return@produceState
+        value = image.toBitmap().asImageBitmap().also {
+            kept[url] = it
+            while (kept.size > 2) kept.remove(kept.keys.first())
+        }
+    }
+    return sheet
 }
 
 internal fun formatTime(ms: Long): String {
