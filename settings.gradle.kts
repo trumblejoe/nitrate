@@ -4,13 +4,6 @@
 val centralMirror = "https://maven-central.storage-download.googleapis.com/maven2/"
 
 pluginManagement {
-    // A newer R8 (it shrinks the release apps) than the Android Gradle plugin brings: 9.5.29, in 9.5.1 to 9.5.3, wrote
-    // code Android refuses for Ktor's UDP sockets, so release apps found no servers or receivers on the network and
-    // nothing said why. Remove this once the plugin brings 9.5.39 or later (tools/verify-apps.sh says whether it's right).
-    buildscript {
-        repositories { google() }
-        dependencies { classpath("com.android.tools:r8:9.5.39") }
-    }
     repositories {
         google()
         maven("https://maven-central.storage-download.googleapis.com/maven2/") { name = "MavenCentralMirror" }
