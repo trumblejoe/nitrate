@@ -27,7 +27,13 @@ if [ ! -f "$root/ready" ]; then
   fetched=""
   if [ ! -f "$img" ]; then
     fetched=yes
-    (yes || true) | "$(find "$sdk/cmdline-tools" -name sdkmanager | sort -V | tail -1)" "$image" >/dev/null
+    manager=$(find "$sdk/cmdline-tools" -name sdkmanager | sort -V | tail -1)
+    # Tried again: a download that fails would hold up a release.
+    for wait in 5 20 0; do
+      if (yes || true) | "$manager" "$image" >/dev/null && [ -f "$img" ]; then break; fi
+      if [ "$wait" = 0 ]; then echo "The Android system image couldn't be downloaded." >&2; exit 1; fi
+      sleep "$wait"
+    done
   fi
   rm -rf "$root"; mkdir -p "$root"/{system,apex,data,dev,proc}
   # The system partition, out of the image's "super" partition (its metadata: Android's liblp).

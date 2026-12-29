@@ -49,7 +49,7 @@ On the emulator only, the TV's home screen must have titles from Raven (the Play
 
 ## The apps' code
 
-Before the emulators start, `tools/verify-apps.sh` has Android's own verifier check every class of both release apps (a few seconds, once the verifier is taken from an Android system image; it runs on any x86-64 Linux with root, no emulator). R8, which shrinks release apps, can write code Android refuses: 0.1.323-beta closed when Writing opened (`VerifyError`; the screen was one function of more than 255 registers), and its UDP sockets failed without a word, so it found no servers or receivers on the network. Debug builds and the tests aren't shrunk and never show this. The names it gives are the shrunk ones: `mobile/build/outputs/mapping/release/mapping.txt` of the same build says what they are. What R8 has to leave as written is in each app's `proguard-rules.pro`.
+Before the emulators start, and in every release before it is published, `tools/verify-apps.sh` has Android's own verifier check every class of both release apps (a few seconds, once the verifier is taken from an Android system image; it runs on any x86-64 Linux with root, no emulator). R8, which shrinks release apps, can write code Android refuses: 0.1.323-beta closed when Writing opened (`VerifyError`; the screen was one function of more than 255 registers), and its UDP sockets failed without a word, so it found no servers or receivers on the network. Debug builds and the tests aren't shrunk and never show this. The names it gives are the shrunk ones: `mobile/build/outputs/mapping/release/mapping.txt` of the same build says what they are. What R8 has to leave as written is in each app's `proguard-rules.pro`.
 
 ## The phone app
 

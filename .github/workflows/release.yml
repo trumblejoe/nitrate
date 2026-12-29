@@ -148,6 +148,11 @@ jobs:
       - name: Build
         if: needs.plan.outputs.mobile == 'true'
         run: ./gradlew :mobile:assembleRelease --console=plain
+      # R8 can write code Android refuses, which closes Raven only once its page is opened and which no
+      # test of the debug builds finds: such an app is never released (here, and in android-tv).
+      - name: Android accepts all of the app's code
+        if: needs.plan.outputs.mobile == 'true'
+        run: tools/verify-apps.sh mobile/build/outputs/apk/release/mobile-release.apk
 
       # Build (build.yml) tests every push to main. Its results are read once the release is built
       # (by then Build has usually finished; otherwise this waits, up to 30 minutes): when its
@@ -410,6 +415,8 @@ jobs:
           key-alias: ${{ secrets.RAVEN_KEY_ALIAS }}
       - name: Build
         run: ./gradlew :tv:assembleRelease --console=plain
+      - name: Android accepts all of the app's code
+        run: tools/verify-apps.sh tv/build/outputs/apk/release/tv-release.apk
       - uses: actions/upload-artifact@v4
         with:
           name: tv-apk
