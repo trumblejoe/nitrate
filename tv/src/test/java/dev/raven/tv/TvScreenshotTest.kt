@@ -275,16 +275,24 @@ class TvScreenshotTest {
         WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
-    /** The Theme choice in Display settings: reached from Easy mode, ◀ to another theme, OK, and the page redraws in it. */
-    @Test fun themeSetting() = shoot("tv-display-theme-poster-board", { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.raven.core.look.AppTheme.SOFT)) }, act = {
-        repeat(6) { if (!focusedHasText("Soft")) press("down") }
-        check(focusedHasText("Soft")) { "▼ from Easy mode should reach the theme in use; focused: ${focusedNodes()}" }
-        press("left")
-        check(focusedHasText("Poster board")) { "◀ should step through the themes; focused: ${focusedNodes()}" }
-        press("ok")
-        settle(400)
-        check(focusedHasText("Poster board")) { "the chosen theme keeps focus as the page redraws in it; focused: ${focusedNodes()}" }
-    }) { c -> DisplaySettingsScreen(c) }
+    /** The theme, in Customize → Style → Fine-tune: the page beside is drawn in the one in focus, and OK keeps it. */
+    @Test fun themeSetting() {
+        lateinit var container: AppContainer
+        fun theme() = runBlocking { container.displaySettings.prefs("user-1").first() }.appTheme
+        shoot("tv-customize-theme-poster-board", { c -> container = c; c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.raven.core.look.AppTheme.SOFT)) }, act = {
+            openCustomize()
+            question("Style")
+            line("Fine-tune"); press("ok"); settle(900)
+            check(focusedHasText("Theme") && focusedHasText("Soft")) { "it opens on the theme; focused: ${focusedNodes()}" }
+            press("ok"); settle(500)
+            line("Poster board", "up"); settle(500)
+            check(theme() == dev.raven.core.look.AppTheme.SOFT) { "trying saves nothing" }
+            press("ok")
+            settleUntil("the theme is kept") { theme() == dev.raven.core.look.AppTheme.POSTER_BOARD }
+            settle(600)
+            check(focusedHasText("Theme") && focusedHasText("Poster board")) { "focused: ${focusedNodes()}" }
+        }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
+    }
 
     /** A drawn page theme shows over Home itself, not only in the picker's preview. */
     @Test fun homeDrawnTheme() = shoot("tv-home-theme-roses", { c ->
@@ -591,11 +599,6 @@ class TvScreenshotTest {
         dev.raven.tv.ui.settings.SettingsHubScreen(emptyList(), initialQuery = "subtitle")
     }
 
-    /** The layout's Look: named presets over the choices that fine-tune them. */
-    @Test fun layoutLook() = shoot("tv-layout-look", setup = { c ->
-        c.displaySettings.savePrefs("user-1", dev.raven.core.pages.PageLooks.applyEverywhere(dev.raven.core.pages.DisplayPrefs(), dev.raven.core.pages.LayoutPreset.SHOWCASE))
-    }) { c -> dev.raven.tv.ui.pages.DisplaySettingsScreen(c) }
-
     @Test fun fxEffectsSettings() = shoot("tv-fx-settings") { c -> dev.raven.tv.ui.effects.EffectsSettingsScreen(c) }
 
     /** An occasion's dates: the usual ones stretched, shown as the days it'll cover. */
@@ -664,6 +667,30 @@ class TvScreenshotTest {
     }
 
     /** The menu's "Customize this page" stop: the Customize panel on the page (on the tab showing). */
+    /** The Customize panel open on [page], with nothing behind it. */
+    @Composable
+    private fun OpenCustomize(c: AppContainer, page: String) = WithMenu(c) {
+        dev.raven.tv.ui.pages.CustomizePanel(c, page, androidx.compose.runtime.remember { dev.raven.tv.ui.pages.CustomizeRequest(null, null) }) {}
+    }
+
+    /** A title's page as the app shows it: in the frame that holds its Customize panel. */
+    @Composable
+    private fun TitlePage(c: AppContainer, id: String, seasonId: String? = null) = androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.pages.LocalTvContainer provides c) {
+        dev.raven.tv.ui.pages.TitlePageFrame { dev.raven.tv.ui.details.DetailsScreen(c.server, id, seasonId, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) }) }
+    }
+
+    /** More → Customize this page, on a title's page. */
+    private fun customizeTitle() {
+        settle(800)
+        compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription("More")), useUnmergedTree = true)
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(500)
+        line("Customize this page")
+        press("ok"); settle(1200)
+        check(focusedHasText("Layout") && shows("Every film, show, season and episode page")) { "focused: ${focusedNodes()}" }
+        check(compose.onAllNodesWithText("Rows").fetchSemanticsNodes().isEmpty() && !shows("Applies to")) { "its questions, on Layout, and no rows; focused: ${focusedNodes()}" }
+    }
+
     private fun openCustomize() {
         press("menu")
         compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and (androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription("Customize this page")) or androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Customize this page"))), useUnmergedTree = true)
@@ -2422,6 +2449,9 @@ class TvScreenshotTest {
         compose.onNode(androidx.compose.ui.test.hasText(dev.raven.testing.sayEnglish(dev.raven.core.pages.Composition.SPIRAL.label)).and(androidx.compose.ui.test.hasClickAction())).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.runOnIdle { check(picked == dev.raven.core.pages.Composition.SPIRAL) { "choosing a pattern saves it for this list" } }
         press("back"); settle(600)
+        line("Film, show and episode pages")
+        press("ok"); settle(600)
+        check(opened == dev.raven.core.settings.SettingsPlace.CUSTOMIZE_TITLES && closed) { "title pages are customized on one of them: $opened" }
         line("More display settings")
         press("ok"); settle(600)
         check(opened == dev.raven.core.settings.SettingsPlace.DISPLAY && closed) { "it closes the panel and opens Settings → Display: $opened" }
@@ -2700,7 +2730,7 @@ class TvScreenshotTest {
         }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
     }
 
-    /** Thirty rows with their own look are one line on Display; its panel has them folded by page and undoes one alone, a page's, or everything (Back to the style), asking before the last two. */
+    /** Thirty rows with their own look are one line in Customize; its panel has them folded by page and undoes one alone, a page's, or everything (Back to the style), asking before the last two. */
     @Test fun styleChangesRows() {
         lateinit var container: AppContainer
         fun looks() = runBlocking { container.displaySettings.rowLooks("user-1").first() }
@@ -2716,9 +2746,10 @@ class TvScreenshotTest {
             repeat(27) { c.displaySettings.save("user-1", row("home/latest/$it", "Latest ${it + 1}"), film) }
         }, act = {
             settle(800)
-            check(shows("1 setting · 1 page · 30 rows") && !shows("Next up") && shows("Easy mode")) { "however many rows, Display has one line for them" }
+            openCustomize()
+            line("32 changes from Glass")
             wholeScreen("tv-style-changes-line")
-            press("down"); press("ok"); settle(800)
+            press("ok"); settle(800)
             check(shows("Every page") && shows("Home") && shows("Its own layout · 28 rows") && shows("Movies") && shows("2 rows") && !shows("Film strip")) { "a line for each page, folded" }
             wholeScreen("tv-style-changes-folded")
             repeat(3) { if (!focusedHasText("Movies")) { press("down"); settle(150) } }
@@ -2732,7 +2763,7 @@ class TvScreenshotTest {
             press("ok")
             settleUntil("and that one") { looks().size == 28 }
             settle(600)
-            check(!shows("Movies") && focusedHasText("Home")) { "Movies has none left: focus goes to the group before; focused: ${focusedNodes()}" }
+            check(!shows("Recently added") && focusedHasText("Home")) { "Movies has none left: focus goes to the group before; focused: ${focusedNodes()}" }
             press("ok"); settle(400); press("down"); press("ok"); settle(600)
             check(shows("Undo all changes for “Home”?") && focusedHasText("Cancel")) { "it asks first; focused: ${focusedNodes()}" }
             press("right"); press("ok")
@@ -2747,8 +2778,8 @@ class TvScreenshotTest {
             press("right"); press("ok")
             settleUntil("everything is back") { prefs().rowLook == null }
             settle(1200)
-            check(!shows("Your changes") && focusedHasText("Style")) { "the panel closes and Style has focus; focused: ${focusedNodes()}" }
-        }) { c -> dev.raven.tv.ui.pages.DisplaySettingsScreen(c) }
+            check(!shows("changes from Glass") && focusedHasText("Style")) { "the panel closes and Style has focus; focused: ${focusedNodes()}" }
+        }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
     }
 
     /** Customize a row's style and close the panel: focus comes back to the row, never the menu. */
@@ -5815,13 +5846,30 @@ class TvScreenshotTest {
         }) { c -> RowBuilder(c.server, null, null, onSave = { s, _ -> saved = s }, onDismiss = {}) }
     }
 
-    @Test fun displaySettings() = shoot("tv-display-settings", { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(criticRating = false, hideSpoilers = true)) }) { c ->
-        DisplaySettingsScreen(c)
+    /** Display: Customize first, then Easy mode, the menu and this TV; how it all looks now at the side. Nothing of a page's look is here. */
+    @Test fun displaySettings() {
+        var customize = false
+        var profile = false
+        shoot("tv-display-settings", { c ->
+            c.displaySettings.savePrefs("user-1", dev.raven.core.pages.Styles.pick(DisplayPrefs(), dev.raven.core.pages.AppStyle.PAPER).copy(tvMenu = dev.raven.core.pages.TvMenuStyle.RADIAL, tvAmbientMinutes = 10))
+        }, act = {
+            check(focusedHasText("Customize")) { "it opens on Customize; focused: ${focusedNodes()}" }
+            check(shows("Paper, with 1 change") && shows("Easy mode") && shows("Main menu") && shows("Menu stops")) { "the style in use at the side, the menu here" }
+            check(listOf("Theme", "Default layout", "What's shown", "Details pages", "Accent colour").none { shows(it) }) { "what a page looks like is in Customize" }
+            press("ok"); settle(200)
+            check(customize) { "Customize opens" }
+            line("Screensaver")
+            check(focusedHasText("10 min")) { "focused: ${focusedNodes()}" }
+            press("down"); press("ok"); settle(200)
+            check(profile) { "Display profile opens; focused: ${focusedNodes()}" }
+            wholeScreen("tv-display-settings-end")
+            repeat(20) { press("up") }
+        }) { c -> DisplaySettingsScreen(c, onCustomize = { customize = true }, onProfile = { profile = true }) }
     }
 
     // ---- Styles (docs/features/styles.md) ----
 
-    /** Display's Style line on Paper with two changes since (the menu, a page of its own): one line, opening the panel with an Undo for each. */
+    /** Paper with two changes since (the menu, a page of its own): one line in Customize, opening the panel with an Undo for each. */
     @Test fun styleChanges() = shoot("tv-style-changes", { c ->
         val paper = dev.raven.core.pages.Styles.pick(DisplayPrefs(), dev.raven.core.pages.AppStyle.PAPER)
         c.displaySettings.savePrefs("user-1", paper.copy(
@@ -5829,9 +5877,8 @@ class TvScreenshotTest {
             pageLooks = mapOf(PageKeys.HOME to dev.raven.core.pages.PageLook(arrangement = dev.raven.core.pages.PageArrangement.STACKED)),
         ))
     }, act = {
-        check(focusedHasText("Paper, with 2 changes")) { "the page opens on the style, saying how many changes; focused: ${focusedNodes()}" }
-        check(shows("1 setting · 1 page")) { "the changes are one line, counted" }
-        press("down"); press("ok"); settle(600)
+        line("2 changes from Paper")
+        press("ok"); settle(600)
         check(shows("Back to Paper…") && shows("Its own layout")) { "the panel lists them, with the way back to the style" }
         check(focusedHasText("Every page") && focusedHasText("1 setting") && !shows("Dial")) { "it opens on the first group, folded; focused: ${focusedNodes()}" }
         press("ok"); settle(400); press("down")
@@ -5840,8 +5887,8 @@ class TvScreenshotTest {
         check(!shows("Dial")) { "Undo puts the menu back as Paper has it" }
         check(focusedHasText("Home") && focusedHasText("Its own layout")) { "that group is gone: focus goes to the next; focused: ${focusedNodes()}" }
         press("ok"); settle(400); press("down"); press("ok"); settle(1200)
-        check(!shows("Your changes") && focusedHasText("Paper")) { "nothing left: the panel closes and Style has focus; focused: ${focusedNodes()}" }
-    }) { c -> DisplaySettingsScreen(c) }
+        check(!shows("from Paper") && focusedHasText("Paper")) { "nothing left: the panel closes and Style has focus; focused: ${focusedNodes()}" }
+    }) { c -> OpenCustomize(c, PageKeys.HOME) }
 
     /** On Archive, a library with no view of its own opens as Archive has it: a list. */
     @Test fun styleLibraryView() = shoot("tv-style-library-list", { c ->
@@ -5851,17 +5898,15 @@ class TvScreenshotTest {
         movies?.let { dev.raven.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, it, header = {}, onOpen = {}, onPlay = {}) }
     }
 
-    /** Choosing a style: the ten down the left, the focused one previewed on the right with what it's like. */
+    /** Choosing a style (the setup's More styles): all down the left, the focused one previewed on the right with what it's like. */
     @Test fun stylePicker() = shoot("tv-style-picker", act = {
-        press("ok")
-        settle(400)
-        check(shows("Choose a style")) { "OK on Style opens the picker" }
+        check(shows("Choose a style")) { "the picker" }
         press("down", "down")
         check(focusedHasText("Editorial")) { "▼ steps through the styles; focused: ${focusedNodes()}" }
         check(shows("A film magazine.")) { "the focused style is described beside its preview" }
-    }) { c -> DisplaySettingsScreen(c) }
+    }) { _ -> dev.raven.tv.ui.pages.StylePicker(null, dev.raven.core.look.AppTheme.GLASS, onPick = {}, onClose = {}) }
 
-    /** Steady from the picker: Home and a library set up on their own are asked about; saying yes gives them it, keeping the theme, the menu and the library's sort. */
+    /** Steady from Customize → Style: Home and a library set up on their own are asked about; saying yes gives them it, keeping the theme, the menu and the library's sort. */
     @Test fun stylePickSteadyEverywhere() {
         lateinit var c0: AppContainer
         shoot("tv-style-steady-ask", { c ->
@@ -5870,9 +5915,9 @@ class TvScreenshotTest {
                 pageLooks = mapOf(PageKeys.HOME to dev.raven.core.pages.PageLook(arrangement = dev.raven.core.pages.PageArrangement.STACKED))))
             c.displaySettings.saveView("user-1", "browse/lib-movies", dev.raven.core.pages.BrowseOptions(sort = dev.raven.core.pages.QuerySort.DATE_ADDED, view = dev.raven.core.pages.BrowseView.LIST))
         }, act = {
-            press("ok"); settle(400)
-            repeat(12) { if (!focusedHasText("Steady")) press("down") }
-            check(focusedHasText("Steady")) { "Steady is among the styles; focused: ${focusedNodes()}" }
+            openCustomize()
+            question("Style")
+            line("Steady"); settle(400)
             check(shows("Your theme and menu stay as they are")) { "and says what it keeps" }
             compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst().captureRoboImage("build/outputs/roborazzi/tv-style-picker-steady.png")
             press("ok"); settle(800)
@@ -5886,8 +5931,8 @@ class TvScreenshotTest {
             check(p.style == dev.raven.core.pages.AppStyle.STEADY && p.appTheme == dev.raven.core.look.AppTheme.PAPER && p.tvMenu == dev.raven.core.pages.TvMenuStyle.LEFT) { "theme and menu kept: $p" }
             check(v.sort == dev.raven.core.pages.QuerySort.DATE_ADDED) { "the library keeps its sort" }
             settle(400)
-            check(focusedHasText("Steady") && !focusedHasText("change")) { "the Style line has focus and lists no changes; focused: ${focusedNodes()}" }
-        }) { c -> DisplaySettingsScreen(c) }
+            check(focusedHasText("Steady") && !shows("from Steady")) { "Steady keeps focus and nothing is listed as changed; focused: ${focusedNodes()}" }
+        }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
     }
 
     /** Turning Easy mode on suggests Soft, once, with its preview; it never switches by itself. */
@@ -9035,31 +9080,115 @@ class TvScreenshotTest {
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Previous episode: S1:E1")).onFirst().assertExists()
     }
 
-    /** Display → Details pages, its Look: the four looks, then each part to mix; mixing reads "Your own" and Classic brings back the layouts. */
-    @Test fun detailsLookSettings() {
-        shoot("tv-settings-details-look") { c -> dev.raven.tv.ui.pages.DisplaySettingsScreen(c, dev.raven.tv.ui.pages.DisplayPage.DETAILS) }
-        listOf("Classic", "Moments", "Drenched poster", "Opening credits", "Side panel", "Top of the page", "Play button").forEach {
-            compose.onAllNodesWithText(it).onFirst().assertExists()
-        }
-        compose.onAllNodesWithText("Serif", substring = true).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        settleUntil("a changed part reads Your own") { compose.onAllNodesWithText("Your own").fetchSemanticsNodes().isNotEmpty() }
-        compose.onAllNodesWithText("Classic").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        settleUntil("Classic hides the look's parts") { compose.onAllNodesWithText("Top of the page").fetchSemanticsNodes().isEmpty() }
-        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("layout")
-        compose.onAllNodesWithText("Layout").onFirst().assertExists()
+    /**
+     * A film's page, More → Customize this page: the look in focus is tried on the page beside and saved with OK, its
+     * parts are in Fine-tune, Information has the parts shown; closed, the page has focus again.
+     */
+    @Test fun titlePageCustomize() {
+        lateinit var container: AppContainer
+        fun prefs() = runBlocking { container.displaySettings.prefs("user-1").first() }
+        val looks = dev.raven.core.details.DetailsLook.entries
+        shoot("tv-customize-film", setup = { c ->
+            container = c
+            c.displaySettings.savePrefs("user-1", dev.raven.core.pages.Styles.pick(DisplayPrefs(), dev.raven.core.pages.AppStyle.GLASS).copy(detailsStyle = dev.raven.core.details.DetailsLook.STEADY.style))
+        }, act = {
+            customizeTitle()
+            wholeScreen("tv-customize-film-questions")
+            press("ok"); settle(900)
+            check(focusedHasText("Steady") && shows("Every film, show, season and episode page") && shows("Season pages")) { "it opens on the look in use; focused: ${focusedNodes()}" }
+            line("Drenched poster", "up"); settle(1000)
+            check(prefs().detailsStyle == dev.raven.core.details.DetailsLook.STEADY.style) { "trying saves nothing" }
+            wholeScreen("tv-customize-film-try")
+            press("back"); settle(600)
+            check(focusedHasText("Layout") && focusedHasText("Steady")) { "Back leaves it as it was; focused: ${focusedNodes()}" }
+            press("ok"); settle(900)
+            line("Drenched poster", "up"); press("ok")
+            settleUntil("the look is kept") { prefs().detailsStyle == dev.raven.core.details.DetailsLook.POSTER.style }
+            settle(600)
+            check(focusedHasText("Drenched poster")) { "focus stays; focused: ${focusedNodes()}" }
+            line("Fine-tune"); press("ok"); settle(900)
+            check(focusedHasText("Top of the page") && shows("Extras")) { "each part; focused: ${focusedNodes()}" }
+            press("down"); press("ok"); settle(500)
+            line("Bold"); settle(600)
+            wholeScreen("tv-customize-film-fine")
+            press("ok")
+            settleUntil("the title's type") { prefs().detailsStyle.title == dev.raven.core.details.DetailsTitleStyle.BOLD }
+            settle(600); press("back"); settle(700); press("back"); settle(700)
+            check(focusedHasText("Layout") && focusedHasText("Your own")) { "a mix reads Your own; focused: ${focusedNodes()}" }
+            question("Information")
+            line("Minimal", "up"); press("ok")
+            settleUntil("the parts are gone") { prefs().detailsOff == dev.raven.core.details.DetailsPreset.MINIMAL.off }
+            settle(500)
+            wholeScreen("tv-customize-film-information")
+            line("Fine-tune"); press("ok"); settle(900)
+            check(focusedHasText("Chapters")) { "a film's own parts first; focused: ${focusedNodes()}" }
+            wholeScreen("tv-customize-film-parts")
+            press("ok")
+            settleUntil("chapters back") { prefs().shows(dev.raven.core.details.DetailsPart.CHAPTERS) }
+            press("back"); settle(700); press("back"); settle(700)
+            question("Atmosphere")
+            check(focusedHasText("Theme music") && shows("Theme videos") && shows("Title themes")) { "focused: ${focusedNodes()}" }
+            wholeScreen("tv-customize-film-atmosphere")
+            press("back"); settle(600); press("back"); settle(1500)
+            check(!shows("Atmosphere") && somethingFocused()) { "closed, and the page has focus; focused: ${focusedNodes()}" }
+            check(looks.size == 7) { "every look is listed: ${looks.size}" }
+        }) { c -> TitlePage(c, "m1") }
     }
 
-    /** Display → Details pages: the presets and a switch for each part, grouped by page. */
-    @Test fun detailsPagesSettings() {
-        shoot("tv-settings-details-pages") { c -> dev.raven.tv.ui.pages.DisplaySettingsScreen(c, dev.raven.tv.ui.pages.DisplayPage.DETAILS) }
-        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("presets")
-        listOf("What the page shows", "Minimal", "Standard", "Everything").forEach {
-            compose.onAllNodesWithText(it).onFirst().assertExists()
+    /** A season's page: its own arrangement is tried beside the panel, and in Classic Fine-tune has the page's and the show's instead of a look's parts. */
+    @Test fun seasonPageCustomize() {
+        lateinit var container: AppContainer
+        fun prefs() = runBlocking { container.displaySettings.prefs("user-1").first() }
+        shoot("tv-customize-season", setup = { c ->
+            container = c
+            c.displaySettings.savePrefs("user-1", DisplayPrefs(detailsStyle = dev.raven.core.details.DetailsLook.CLASSIC.style))
+        }, act = {
+            customizeTitle()
+            press("ok"); settle(900)
+            check(focusedHasText("Classic")) { "focused: ${focusedNodes()}" }
+            line("Season pages"); press("ok"); settle(600)
+            line("Poster and grid"); settle(1000)
+            wholeScreen("tv-customize-season-try")
+            press("ok")
+            settleUntil("the arrangement is kept") { prefs().seasonLayout == dev.raven.core.pages.SeasonLayout.GRID }
+            settle(600)
+            line("Fine-tune"); press("ok"); settle(900)
+            check(focusedHasText("Page arrangement") && shows("Show pages") && !shows("Extras")) { "Classic's own arrangements; focused: ${focusedNodes()}" }
+            press("back"); settle(500); press("back"); settle(500)
+            question("Information")
+            line("Fine-tune"); press("ok"); settle(900)
+            check(focusedHasText("Season facts")) { "a season's own parts first; focused: ${focusedNodes()}" }
+            repeat(3) { press("back"); settle(700) }
+            settle(1000)
+            check(!shows("Information") && somethingFocused()) { "focused: ${focusedNodes()}" }
+        }) { c -> TitlePage(c, "series-1", "season-2") }
+    }
+
+    /** Asked for from Settings: the panel opens on the page once it shows, straight at what was asked for. */
+    @Test fun customizeAskedForElsewhere() {
+        val door = dev.raven.tv.ui.pages.CustomizeDoor()
+        fun ask(place: dev.raven.core.settings.SettingsPlace) = dev.raven.tv.ui.pages.CustomizeDoor.leadsTo(place)!!.let { door.ask(it.first, it.second) }
+        shoot("tv-customize-asked", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
+            settle(2000)
+            ask(dev.raven.core.settings.SettingsPlace.CUSTOMIZE_LAYOUT_FINE)
+            settleUntil("Layout's Fine-tune opens") { shows("Fine-tune: Layout") }
+            settle(900)
+            check(focusedHasText("Arrangement")) { "focused: ${focusedNodes()}" }
+            line("Library list layout")
+            repeat(3) { press("back"); settle(700) }
+            check(!shows("Atmosphere") && somethingFocused()) { "closed; focused: ${focusedNodes()}" }
+            // For another page: this one leaves it alone.
+            ask(dev.raven.core.settings.SettingsPlace.CUSTOMIZE_TITLES); settle(2500)
+            check(!shows("Season pages")) { "it waits for a title's page" }
+            check(door.take(PageKeys.DETAILS) != null && door.take(PageKeys.DETAILS) == null) { "which takes it, once" }
+        }) { c -> androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.pages.LocalCustomizeDoor provides door) { WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } } }
+    }
+
+    /** Every setting Settings search finds in Customize on the TV leads somewhere there. */
+    @Test fun searchLeadsIntoCustomize() {
+        dev.raven.core.settings.SettingsPlace.entries.filter { it.name.startsWith("CUSTOMIZE") }.forEach {
+            check(dev.raven.tv.ui.pages.CustomizeDoor.leadsTo(it) != null) { "$it leads nowhere" }
         }
-        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("part-AIRING")
-        listOf("Show pages", "Airing").forEach { compose.onAllNodesWithText(it).onFirst().assertExists() }
-        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("part-TIME_LEFT")
-        compose.onAllNodesWithText("Time left").onFirst().assertExists()
     }
 
     /** An episode's More: Go to show and Go to season first. */
@@ -9110,24 +9239,13 @@ class TvScreenshotTest {
         compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().captureRoboImage("build/outputs/roborazzi/tv-details-more.png")
     }
 
-    /** More says how details pages look and leads to where that's chosen; not in Easy mode. */
-    @Test fun detailsMorePageLook() {
-        var opened: dev.raven.core.settings.SettingsPlace? = null
-        shoot("tv-details-more-look", setup = { c -> c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(detailsStyle = dev.raven.core.details.DetailsLook.STEADY.style)) }, act = {
-            compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription("More")), useUnmergedTree = true)
-                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-            settle(500)
-            repeat(8) { if (!focusedHasText("Look of details pages")) press("down") }
-            check(focusedHasText("Look of details pages") && focusedHasText("Steady")) { "the look in use is said; focused: ${focusedNodes()}" }
-            compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { it[it.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-details-more-look-list.png")
-            press("ok"); settle(400)
-            check(opened == dev.raven.core.settings.SettingsPlace.DISPLAY_DETAILS) { "it opens the details pages' settings: $opened" }
-        }) { c ->
-            androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.pages.LocalOpenSettings provides { opened = it }) {
-                dev.raven.tv.ui.details.DetailsScreen(c.server, "m1", null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) })
-            }
-        }
-    }
+    /** More offers Customize with the look in use; not in Easy mode, whose pages have fewer choices. */
+    @Test fun detailsMoreEasyMode() = shoot("tv-details-more-easy", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs().withEasyMode(true)) }, act = {
+        compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription("More")), useUnmergedTree = true)
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(500)
+        check(shows("How it plays") && !shows("Customize this page")) { "no Customize in Easy mode" }
+    }) { c -> TitlePage(c, "m1") }
 
     /**
      * A part watched in a watch group (the page's pill on Group): "What it starts with" has a Chat button reading On

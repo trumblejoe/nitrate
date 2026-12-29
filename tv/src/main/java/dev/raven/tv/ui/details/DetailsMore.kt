@@ -142,8 +142,8 @@ internal fun MorePanel(
     val themeChoices = container?.titleThemes?.takeIf { !easyMode && dev.raven.core.themes.TitleThemes.on(prefs, dev.raven.core.pages.PageKeys.DETAILS) && item.kind in dev.raven.core.themes.TitleThemes.WITH_ART && repository.clearArtUrl(item) != null }
     val themeChoice = themeChoices?.let { remember(it, themeOwner) { it.choice(themeOwner) }.collectAsState(dev.raven.core.themes.TitleThemeChoice()).value }
     val themeChoiceLabel = themeChoice?.label?.text()
-    val openSettings = dev.raven.tv.ui.pages.LocalOpenSettings.current
-    val pageLookLabel = stringResource(R.string.details_more_page_look)
+    val customize = dev.raven.tv.ui.pages.LocalCustomizeHost.current
+    val pageLookLabel = stringResource(R.string.tv_menu_customize_page)
     val pageLookNow = dev.raven.core.details.DetailsLook.matching(prefs.detailsStyle)?.label?.text() ?: stringResource(R.string.pages_your_own)
     if (open == null) {
         val first = remember { FocusRequester() }
@@ -170,9 +170,9 @@ internal fun MorePanel(
                 if (together) add(MoreChoice(dev.raven.core.details.MoreEntry.WATCH_GROUP, dev.raven.tv.ui.partners.GroupIcon, stringResource(R.string.details_more_watch_group), null, { open = "together" }))
                 if (item.isPlayable || item.kind == ItemKind.SERIES) add(MoreChoice(dev.raven.core.details.MoreEntry.ADD_TO_LIST, Icons.Filled.Add, stringResource(R.string.details_more_add_to_list), null, { open = "add" }))
                 if (themeChoiceLabel != null) add(MoreChoice(dev.raven.core.details.MoreEntry.TITLE_THEME, Icons.Filled.Star, stringResource(R.string.details_more_title_theme), themeChoiceLabel, { open = "ttheme" }))
-                // How film, show and episode pages look (every one of them), said with the look in use.
-                if (openSettings != null && !easyMode && item.kind in dev.raven.core.details.DetailsStyle.KINDS) {
-                    add(MoreChoice(dev.raven.core.details.MoreEntry.PAGE_LOOK, Icons.Filled.Settings, pageLookLabel, pageLookNow, { onDismiss(); openSettings(dev.raven.core.settings.SettingsPlace.DISPLAY_DETAILS) }))
+                // Customize, as the menu has it on the pages it's on, said with the look in use (not in Easy mode).
+                if (customize != null && !easyMode && item.kind in dev.raven.core.details.DetailsStyle.KINDS) {
+                    add(MoreChoice(dev.raven.core.details.MoreEntry.PAGE_LOOK, Icons.Filled.Settings, pageLookLabel, pageLookNow, { onDismiss(); customize.openTitlePage() }))
                 }
                 onTrailer?.let { play -> add(MoreChoice(dev.raven.core.details.MoreEntry.TRAILER, TrailerIcon, stringResource(R.string.details_more_trailer), null, { onDismiss(); play() })) }
                 studio?.let { add(MoreChoice(dev.raven.core.details.MoreEntry.MORE_FROM_STUDIO, Icons.Filled.Search, stringResource(R.string.details_more_more_from, it), null, { onDismiss(); onBrowse(it, it, null) })) }

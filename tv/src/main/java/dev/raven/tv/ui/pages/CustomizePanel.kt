@@ -48,6 +48,7 @@ import dev.raven.core.pages.PageKeys
 import dev.raven.core.pages.PageLooks
 import dev.raven.core.pages.PageArrangement
 import dev.raven.core.rows.MediaRow
+import dev.raven.core.settings.SettingsPlace
 import dev.raven.tv.ui.rows.ignoreHeldSelect
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.res.stringResource
@@ -164,11 +165,69 @@ class CustomizeHost {
     var lastRow: MediaRow? = null
     var lastRows: RowsViewModel? = null
 
+    /** On a film's, show's, season's or episode's page: which of them shows (its own parts come first in Information). */
+    var titlePage by mutableStateOf<dev.raven.core.details.DetailsPageKind?>(null)
+
     /** Holding OK on a row: Rows, on that row. */
     fun openRow(row: MediaRow, vm: RowsViewModel) { request = CustomizeRequest(row, vm, CustomizeQuestion.ROWS) }
 
     /** The menu's Customize: the five questions, with the row last used for Rows. */
     fun openPage() { request = CustomizeRequest(lastRow, lastRows) }
+
+    /** A title page's More: its own questions, on Layout, which is what looks different there. */
+    fun openTitlePage() { request = CustomizeRequest(null, null); nav.from = CustomizeQuestion.LAYOUT.name }
+
+    /** Asked for from elsewhere ([CustomizeDoor]): straight to [place], for every page and row. */
+    fun openAt(place: CustomizePlace) { request = CustomizeRequest(lastRow, lastRows); nav.place = place }
+}
+
+/**
+ * Customize asked for from somewhere that isn't a page with a look of its own (Settings, its search, another page's
+ * panel): the page it opens on takes it once it shows. Held by the nav host, as a menu section waiting for its page is.
+ */
+class CustomizeDoor {
+    private var page: String? = null
+    private var place: CustomizePlace? = null
+    var version by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    fun ask(page: String, place: CustomizePlace) { this.page = page; this.place = place; version++ }
+
+    /** Where to open on [page], once; null when nothing waits for it. */
+    fun take(page: String): CustomizePlace? = place.takeIf { this.page == page }?.also { place = null }
+
+    companion object {
+        /** The page and the place in Customize a setting's [place] is at; null: it isn't in Customize. */
+        fun leadsTo(place: SettingsPlace): Pair<String, CustomizePlace>? = when (place) {
+            SettingsPlace.CUSTOMIZE -> PageKeys.HOME to CustomizePlace()
+            SettingsPlace.CUSTOMIZE_STYLE -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.STYLE)
+            SettingsPlace.CUSTOMIZE_STYLE_FINE -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.STYLE, fine = true)
+            SettingsPlace.CUSTOMIZE_LAYOUT -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.LAYOUT)
+            SettingsPlace.CUSTOMIZE_LAYOUT_FINE -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.LAYOUT, fine = true)
+            SettingsPlace.CUSTOMIZE_ROWS -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.ROWS)
+            SettingsPlace.CUSTOMIZE_ROWS_FINE -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.ROWS, fine = true)
+            SettingsPlace.CUSTOMIZE_INFORMATION_FINE -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.INFORMATION, fine = true)
+            SettingsPlace.CUSTOMIZE_ATMOSPHERE -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.ATMOSPHERE)
+            SettingsPlace.CUSTOMIZE_TITLES -> PageKeys.DETAILS to CustomizePlace(CustomizeQuestion.LAYOUT)
+            SettingsPlace.CUSTOMIZE_TITLES_PARTS -> PageKeys.DETAILS to CustomizePlace(CustomizeQuestion.INFORMATION, fine = true)
+            else -> null
+        }
+    }
+}
+
+/** What waits to be opened in Customize; null where nothing can ask. */
+val LocalCustomizeDoor = staticCompositionLocalOf<CustomizeDoor?> { null }
+
+/** Opens the panel on this page when it was asked for from elsewhere, once the page is there to be seen. */
+@Composable
+private fun OpenWhenAsked(host: CustomizeHost, pageKey: String) {
+    val door = LocalCustomizeDoor.current ?: return
+    LaunchedEffect(door.version) {
+        val place = door.take(pageKey) ?: return@LaunchedEffect
+        // Its rows tell the panel about themselves as one takes focus: waited for, though not for ever (a page can have none).
+        repeat(40) { if ((if (pageKey == PageKeys.DETAILS) host.titlePage else host.lastRows) == null) kotlinx.coroutines.delay(50) }
+        host.openAt(place)
+    }
 }
 
 /** Where an open panel is. */
@@ -213,8 +272,9 @@ internal fun rememberStoredPrefs(container: AppContainer): DisplayPrefs {
 @Composable
 fun CustomizeLayer(host: CustomizeHost, pageKey: String) {
     val container = LocalTvContainer.current ?: return
+    OpenWhenAsked(host, pageKey)
     val request = host.request ?: return
-    CustomizePanel(container, pageKey, request, view = host.view, preview = host.preview, nav = host.nav, onClose = {
+    CustomizePanel(container, pageKey, request, view = host.view, preview = host.preview, nav = host.nav, titlePage = host.titlePage, onClose = {
         host.preview.show(null)
         request.vm?.let { it.tryEveryRow(null); it.tryRowsAsTheyCome(false) }
         host.request = null
@@ -231,8 +291,16 @@ internal class CustomizeScope(
     val request: CustomizeRequest, val view: TabViewChoice?,
     val preview: PrefsPreview?,
     val nav: CustomizeNav,
+    /** On a film's, show's, season's or episode's page: which. */
+    val titlePage: dev.raven.core.details.DetailsPageKind?,
     val onClose: () -> Unit,
 ) {
+    /** A film's, show's, season's or episode's page: its questions are its own, and always for every title. */
+    val onTitle get() = owner == PageKeys.DETAILS
+
+    /** What's asked here: a title's page has no rows to lay out. */
+    val questions get() = CustomizeQuestion.entries.filter { !onTitle || it != CustomizeQuestion.ROWS }
+
     val vm get() = request.vm
     val fullArt get() = PageLooks.resolved(prefs, owner).arrangement == PageArrangement.FULL_ART
 
@@ -260,6 +328,7 @@ fun CustomizePanel(
     /** Shows a choice in focus on the page beside; null where no page frame holds the panel. */
     preview: PrefsPreview? = null,
     nav: CustomizeNav = remember(request) { CustomizeNav(request) },
+    titlePage: dev.raven.core.details.DetailsPageKind? = null,
     onClose: () -> Unit,
 ) {
     val owner = PageLooks.ownerOf(pageKey)
@@ -272,7 +341,7 @@ fun CustomizePanel(
     val ownPages = rememberCustomPages(container)
     val called = ownPages.firstOrNull { PageKeys.custom(it.id) == owner }?.title ?: name
     val stored = rememberStoredPrefs(container)
-    val scope = CustomizeScope(container, owner, called, stored, request, view, preview, nav, onClose)
+    val scope = CustomizeScope(container, owner, called, stored, request, view, preview, nav, titlePage, onClose)
     val first = remember(place) { FocusRequester() }
     val said = remember { mutableStateOf<ChoiceNote?>(null) }
     val list = remember(place) { androidx.compose.foundation.lazy.LazyListState() }
@@ -311,7 +380,8 @@ fun CustomizePanel(
                 Text(whereabouts(scope), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val cardsNote = layoutNote(scope, scope.reach(rows)).orEmpty()
                 LazyColumn(Modifier.weight(1f).onFocusChanged { listFocused = it.hasFocus }, state = list) {
-                    when (place.question) {
+                    if (scope.onTitle && place.question != null && place.question != CustomizeQuestion.STYLE) titleQuestion(scope, place, first)
+                    else when (place.question) {
                         null -> questions(scope, rows, first)
                         CustomizeQuestion.STYLE -> if (place.fine) styleFine(scope, first) else styleQuestion(scope, first)
                         CustomizeQuestion.LAYOUT -> if (place.fine) layoutFine(scope, first) else layoutQuestion(scope, first)
@@ -345,6 +415,7 @@ private fun whereabouts(scope: CustomizeScope): String {
     return when {
         question == CustomizeQuestion.ROWS && scope.nav.thisRow -> scope.request.row?.title?.text().orEmpty()
         question == CustomizeQuestion.LAYOUT && scope.view != null -> listOfNotNull(scope.name, section).joinToString(" · ")
+        scope.onTitle && question != CustomizeQuestion.STYLE -> stringResource(R.string.customize_titles_where)
         question == CustomizeQuestion.STYLE || question == CustomizeQuestion.INFORMATION -> stringResource(R.string.customize_applies_every)
         else -> scope.name
     }
@@ -352,6 +423,7 @@ private fun whereabouts(scope: CustomizeScope): String {
 
 internal fun pageName(context: android.content.Context, owner: String, name: String?): String = when {
     owner == PageKeys.HOME -> context.getString(R.string.customize_panel_page_home)
+    owner == PageKeys.DETAILS -> context.getString(R.string.customize_titles)
     owner == PageKeys.MORE_FROM -> context.getString(R.string.customize_panel_page_more_from)
     else -> name ?: context.getString(R.string.customize_panel_this_page)
 }

@@ -74,7 +74,7 @@ import dev.raven.tv.ui.theme.themeName
 
 /** A line that leads somewhere, its value and what it's for said under the page while it has focus. */
 @Composable
-private fun Way(label: String, modifier: Modifier = Modifier, value: String? = null, detail: String? = null, about: String? = null, changed: Boolean = false, onClick: () -> Unit) {
+internal fun Way(label: String, modifier: Modifier = Modifier, value: String? = null, detail: String? = null, about: String? = null, changed: Boolean = false, onClick: () -> Unit) {
     val note = LocalChoiceNote.current
     ListItem(
         selected = false, onClick = onClick,
@@ -87,7 +87,7 @@ private fun Way(label: String, modifier: Modifier = Modifier, value: String? = n
 
 /** A switch, its state in words for a screen reader. */
 @Composable
-private fun Switched(label: String, on: Boolean, modifier: Modifier = Modifier, detail: String? = null, flip: () -> Unit) {
+internal fun Switched(label: String, on: Boolean, modifier: Modifier = Modifier, detail: String? = null, flip: () -> Unit) {
     val says = stringResource(if (on) R.string.pages_on else R.string.pages_off)
     ListItem(
         selected = false, onClick = flip,
@@ -100,11 +100,11 @@ private fun Switched(label: String, on: Boolean, modifier: Modifier = Modifier, 
 
 /** "Fine-tune", with what's under it; Back from there comes back to it. */
 @Composable
-private fun FineTune(scope: CustomizeScope, question: CustomizeQuestion, first: FocusRequester, detail: Int) =
+internal fun FineTune(scope: CustomizeScope, question: CustomizeQuestion, first: FocusRequester, detail: Int) =
     Way(stringResource(R.string.customize_fine_tune), if (scope.nav.from == CustomizeNav.FINE) Modifier.focusRequester(first) else Modifier, detail = stringResource(detail)) { scope.nav.open(question, fine = true) }
 
 /** The choice in use takes focus on arriving, unless a line under it was come back to. */
-private fun CustomizeScope.start(first: FocusRequester): FocusRequester? = first.takeIf { nav.from == null }
+internal fun CustomizeScope.start(first: FocusRequester): FocusRequester? = first.takeIf { nav.from == null }
 
 /** "Applies to": every page, or this one alone. */
 @Composable
@@ -154,23 +154,23 @@ internal fun LazyListScope.questions(scope: CustomizeScope, rows: RowsNow, first
     val changes = Styles.state(prefs, tv = true, libraryViews, rows.looks.map { it.key }).changes
     var reviewing by remember { mutableStateOf(false) }
     Column {
-        AppliesTo(scope, CustomizeQuestion.LAYOUT)
-        CustomizeQuestion.entries.forEach { q ->
-            val value = when (q) {
+        if (!scope.onTitle) AppliesTo(scope, CustomizeQuestion.LAYOUT)
+        scope.questions.forEach { q ->
+            val value = if (scope.onTitle && q != CustomizeQuestion.STYLE) titleValue(prefs, q) else when (q) {
                 CustomizeQuestion.STYLE -> style?.let { styleName(it) } ?: stringResource(R.string.style_your_own)
                 CustomizeQuestion.LAYOUT -> scope.view?.takeIf { it.rows != true }?.view?.label?.text() ?: pageLayoutName(saved, style, look)
                 CustomizeQuestion.ROWS -> rowsLook(scope)
                 CustomizeQuestion.INFORMATION -> InformationLevel.matching(prefs)?.label?.text() ?: stringResource(R.string.customize_panel_your_own)
                 CustomizeQuestion.ATMOSPHERE -> (Atmosphere.theme(prefs, scope.owner).takeIf { it != PageTheme.NONE }?.label ?: (Atmosphere.backdrop(prefs, scope.owner) ?: PageBackdrop.ARTWORK).label).text()
             }
-            val changed = when (q) {
+            val changed = if (scope.onTitle) q == CustomizeQuestion.LAYOUT && titleLayoutChanged(prefs) else when (q) {
                 CustomizeQuestion.LAYOUT -> style != null && look != styleLook(style)
                 CustomizeQuestion.ROWS -> style != null && (prefs.rowLook != null || rows.looks.any { it.page == scope.owner })
                 else -> false
             }
             Way(
                 stringResource(q.label), if ((nav.from ?: CustomizeQuestion.STYLE.name) == q.name) Modifier.focusRequester(first) else Modifier,
-                value = value, about = stringResource(q.about), changed = changed,
+                value = value, about = stringResource(if (scope.onTitle) titleAbout(q) else q.about), changed = changed,
             ) { nav.open(q) }
         }
         if (style != null && changes.isNotEmpty()) Way(
@@ -178,6 +178,8 @@ internal fun LazyListScope.questions(scope: CustomizeScope, rows: RowsNow, first
             Modifier.padding(top = 10.dp), about = stringResource(R.string.customize_changes_about),
         ) { reviewing = true }
         val openSettings = LocalOpenSettings.current
+        // The pages this one leads to look their own way: the same questions, asked on one of them.
+        if (openSettings != null && !scope.onTitle) Way(stringResource(R.string.customize_titles), Modifier.padding(top = 10.dp), about = stringResource(R.string.customize_titles_about)) { scope.onClose(); openSettings(SettingsPlace.CUSTOMIZE_TITLES) }
         if (openSettings != null) Way(stringResource(R.string.customize_more_settings), detail = stringResource(R.string.customize_more_settings_detail)) { scope.onClose(); openSettings(SettingsPlace.DISPLAY) }
     }
     if (reviewing) StyleChangesPanel(prefs, libraryViews, rows.looks, scope.container, { scope.container.changePrefs(it) }) { reviewing = false }
@@ -361,6 +363,16 @@ internal fun LazyListScope.layoutFine(scope: CustomizeScope, first: FocusRequest
             stringResource(R.string.pages_letter_bar), LetterBarPlace.entries.map { Choice(it, it.label.text()) }, prefs.tvLetterBar,
             onTry = { b -> scope.tryOut(b?.let { { p: DisplayPrefs -> p.copy(tvLetterBar = it) } }) },
         ) { b -> scope.save { it.copy(tvLetterBar = b) } }
+        // A library's full list, where the section has no layout of its own.
+        ChoiceLine(
+            stringResource(R.string.pages_grid_details),
+            listOf(
+                Choice(false, stringResource(R.string.customize_panel_layout_posters), stringResource(R.string.customize_panel_grid_details_off)),
+                Choice(true, stringResource(R.string.customize_panel_layout_details), stringResource(R.string.customize_panel_grid_details_on)),
+            ),
+            prefs.tvGridDetails,
+            onTry = { d -> scope.tryOut(d?.let { { p: DisplayPrefs -> p.copy(tvGridDetails = it) } }) },
+        ) { d -> scope.save { it.copy(tvGridDetails = d) } }
     }
 }
 

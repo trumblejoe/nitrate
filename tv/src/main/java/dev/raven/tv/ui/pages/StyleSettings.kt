@@ -56,22 +56,12 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun styleName(style: AppStyle): String = style.label?.text() ?: stringResource(themeName(style.theme ?: AppTheme.GLASS))
 
-/** Settings → Display's Style line: the style and how many changes since, or Your own; OK opens the picker. */
+/** The style in use by name, and how much has been changed since: "Glass, with 4 changes". */
 @Composable
-internal fun StyleLine(prefs: DisplayPrefs, libraryViews: LibraryViews, rowLooks: List<OwnRowLook>, modifier: Modifier = Modifier, onOpen: () -> Unit) {
-    val state = Styles.state(prefs, tv = true, libraryViews, rowLooks.map { it.key })
-    val now = state.style?.let { s ->
-        val name = styleName(s)
-        if (state.changes.isEmpty()) name else pluralStringResource(R.plurals.style_with_changes, state.changes.size, name, state.changes.size)
-    } ?: stringResource(R.string.style_your_own)
-    ListItem(
-        selected = false,
-        onClick = onOpen,
-        modifier = modifier,
-        headlineContent = { Text(stringResource(R.string.style_title)) },
-        supportingContent = { Text(stringResource(R.string.style_detail)) },
-        trailingContent = { Text("$now  ›", color = dev.raven.tv.ui.theme.accentText()) },
-    )
+internal fun styleNow(container: AppContainer, prefs: DisplayPrefs): String {
+    val state = Styles.state(prefs, tv = true, rememberLibraryViews(container), rememberRowLooks(container).map { it.key })
+    val name = state.style?.let { styleName(it) } ?: return stringResource(R.string.style_your_own)
+    return if (state.changes.isEmpty()) name else pluralStringResource(R.plurals.style_with_changes, state.changes.size, name, state.changes.size)
 }
 
 /** How many of each changed, briefly: "3 settings · 2 pages · 14 rows". Never the names, so it stays short however much is set up. */
@@ -85,21 +75,6 @@ private fun changesCount(changes: List<StyleChange>): String {
         if (pages > 0) pluralStringResource(R.plurals.style_count_pages, pages, pages) else null,
         if (rows > 0) pluralStringResource(R.plurals.style_count_rows, rows, rows) else null,
     ).joinToString(" · ")
-}
-
-/** Under the Style line: everything changed since the style was picked as one line, however much there is; OK opens [StyleChangesPanel]. */
-internal fun LazyListScope.styleChanges(prefs: DisplayPrefs, libraryViews: LibraryViews, rowLooks: List<OwnRowLook>, onOpen: () -> Unit) {
-    val state = Styles.state(prefs, tv = true, libraryViews, rowLooks.map { it.key })
-    if (state.style == null || state.changes.isEmpty()) return
-    item(key = "style-changes") {
-        ListItem(
-            selected = false,
-            onClick = onOpen,
-            headlineContent = { Text(stringResource(R.string.style_changes_title)) },
-            supportingContent = { Text(changesCount(state.changes)) },
-            trailingContent = { Text(stringResource(R.string.style_changes_review), color = dev.raven.tv.ui.theme.accentText()) },
-        )
-    }
 }
 
 /** One line of [StyleChangesPanel]: a page's own line, "Undo all" under it, or a change on it. */

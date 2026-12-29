@@ -85,8 +85,8 @@ import dev.raven.tv.ui.theme.Button
 import dev.raven.tv.ui.theme.OutlinedButton
 
 /*
- * The arrangements a show's page and a season's page can take besides Classic (Settings → Display → Details
- * pages → Show pages / Season pages, `DisplayPrefs.showLayout` / `seasonLayout`). They use the same
+ * The arrangements a show's page and a season's page can take besides Classic (Customize on the page → Layout:
+ * Show pages / Season pages, `DisplayPrefs.showLayout` / `seasonLayout`). They use the same
  * header (Play, More and the rest) and the same rows; only where things sit changes.
  */
 

@@ -33,6 +33,16 @@ class SettingsSearchTest {
         assertTrue(find("phone watches", tv = true).isEmpty())
     }
 
+    @Test fun `the TV leads to Customize, the phone to its own pages`() {
+        fun place(query: String, tv: Boolean) = find(query, tv).first().place
+        assertEquals(SettingsPlace.CUSTOMIZE_INFORMATION_FINE, place("critic", tv = true))
+        assertEquals(SettingsPlace.DISPLAY_SHOWN, place("critic", tv = false))
+        assertEquals(SettingsPlace.CUSTOMIZE_TITLES, place("details pages", tv = true))
+        assertEquals(SettingsPlace.DISPLAY_DETAILS, place("details pages", tv = false))
+        assertEquals(SettingsPlace.CUSTOMIZE_LAYOUT_FINE, place("clock", tv = true))
+        assertTrue(find("customize", tv = true).isNotEmpty() && find("anything", tv = false).none { it.place.name.startsWith("CUSTOMIZE") })
+    }
+
     @Test fun `every word typed must match`() {
         assertTrue(find("subtitle banana", tv = true).isEmpty())
         assertTrue(find("   ", tv = true).isEmpty())

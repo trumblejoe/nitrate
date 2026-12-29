@@ -84,6 +84,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
     val partnersOn = companion?.features?.contains(dev.raven.core.partners.WatchPartners.FEATURE) == true &&
         dev.raven.core.partners.WatchPartnersPlugin.ID in enabledIds
         val easy = dev.raven.tv.ui.components.LocalDisplayPrefs.current.easyMode
+        val openSettings = dev.raven.tv.ui.pages.LocalOpenSettings.current
         var askSignOut by remember { mutableStateOf(false) }
         // On a child's profile, the parent PIN first.
         val signOut: () -> Unit = { container.childTime.leave {
@@ -165,7 +166,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                 )),
             ),
             admin = account?.isAdmin == true,
-            onFound = { place -> nav.openSettingsPlace(place, container) },
+            onFound = { place -> openSettings?.invoke(place) },
         )
         // Easy mode asks first.
         if (askSignOut) androidx.compose.ui.window.Dialog(onDismissRequest = { askSignOut = false }) {
@@ -193,9 +194,7 @@ internal fun androidx.navigation.NavHostController.openSettingsPlace(place: dev.
         dev.raven.core.settings.SettingsPlace.SOUND_EQUIPMENT -> nav.navigate(EquipmentRoute)
         dev.raven.core.settings.SettingsPlace.SOUND_ADVANCED -> nav.navigate(AdvancedPlaybackRoute)
         dev.raven.core.settings.SettingsPlace.SUBTITLES -> nav.navigate(SubtitleSettingsRoute)
-        dev.raven.core.settings.SettingsPlace.DISPLAY, dev.raven.core.settings.SettingsPlace.DISPLAY_LAYOUT -> nav.navigate(DisplaySettingsRoute)
-        dev.raven.core.settings.SettingsPlace.DISPLAY_SHOWN -> nav.navigate(ShownSettingsRoute)
-        dev.raven.core.settings.SettingsPlace.DISPLAY_DETAILS -> nav.navigate(DetailsSettingsRoute)
+        dev.raven.core.settings.SettingsPlace.DISPLAY -> nav.navigate(DisplaySettingsRoute)
         dev.raven.core.settings.SettingsPlace.DISPLAY_EFFECTS -> nav.navigate(EffectsSettingsRoute)
         dev.raven.core.settings.SettingsPlace.MENU_STOPS -> nav.navigate(MenuStopsRoute)
         dev.raven.core.settings.SettingsPlace.DISPLAY_PROFILE -> nav.navigate(DisplayProfilesRoute)
@@ -236,6 +235,12 @@ internal fun androidx.navigation.NavHostController.openSettingsPlace(place: dev.
         dev.raven.core.settings.SettingsPlace.PLUGINS -> nav.navigate(PluginsRoute)
         dev.raven.core.settings.SettingsPlace.LICENCES -> nav.navigate(LicensesRoute)
         dev.raven.core.settings.SettingsPlace.PRIVACY -> nav.navigate(PrivacyRoute)
+        // In Customize, which opens on its page (`CustomizeDoor`); the phone's own pages.
+        dev.raven.core.settings.SettingsPlace.CUSTOMIZE, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_STYLE, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_STYLE_FINE,
+        dev.raven.core.settings.SettingsPlace.CUSTOMIZE_LAYOUT, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_LAYOUT_FINE, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_ROWS,
+        dev.raven.core.settings.SettingsPlace.CUSTOMIZE_ROWS_FINE, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_INFORMATION_FINE, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_ATMOSPHERE,
+        dev.raven.core.settings.SettingsPlace.CUSTOMIZE_TITLES, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_TITLES_PARTS,
+        dev.raven.core.settings.SettingsPlace.DISPLAY_SHOWN, dev.raven.core.settings.SettingsPlace.DISPLAY_DETAILS -> Unit
         // Phone only.
         dev.raven.core.settings.SettingsPlace.NOTIFICATIONS, dev.raven.core.settings.SettingsPlace.REMOTE, dev.raven.core.settings.SettingsPlace.PHONE_CHECK -> Unit
     }
