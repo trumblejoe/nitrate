@@ -161,6 +161,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.raven.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_updates), "Raven ${container.updater.versionName}") { nav.navigate(UpdatesRoute) },
                     dev.raven.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_plugins)) { nav.navigate(PluginsRoute) },
                     dev.raven.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_licences)) { nav.navigate(LicensesRoute) },
+                    dev.raven.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_privacy)) { nav.navigate(PrivacyRoute) },
                 )),
             ),
             admin = account?.isAdmin == true,
@@ -234,6 +235,7 @@ internal fun androidx.navigation.NavHostController.openSettingsPlace(place: dev.
         dev.raven.core.settings.SettingsPlace.UPDATES -> nav.navigate(UpdatesRoute)
         dev.raven.core.settings.SettingsPlace.PLUGINS -> nav.navigate(PluginsRoute)
         dev.raven.core.settings.SettingsPlace.LICENCES -> nav.navigate(LicensesRoute)
+        dev.raven.core.settings.SettingsPlace.PRIVACY -> nav.navigate(PrivacyRoute)
         // Phone only.
         dev.raven.core.settings.SettingsPlace.NOTIFICATIONS, dev.raven.core.settings.SettingsPlace.REMOTE, dev.raven.core.settings.SettingsPlace.PHONE_CHECK -> Unit
     }

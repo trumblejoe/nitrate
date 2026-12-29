@@ -527,14 +527,14 @@ fun ScopeTag(scope: dev.raven.core.settings.SettingScope, profile: String? = nul
 @Composable
 fun UpdatesScreen(updater: dev.raven.android.update.AppUpdater, container: dev.raven.android.AppContainer? = null) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    TakeFocus(first)
     LazyColumn(contentPadding = PaddingValues(horizontal = PagePadding, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxSize()) {
         item {
             Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.playback_settings_updates), style = MaterialTheme.typography.headlineMedium)
             }
         }
-        item { UpdateRows(updater, Modifier.focusRequester(first)) }
+        item { if (updater.byStore) StoreUpdateRow(updater, Modifier.focusRequester(first)) else UpdateRows(updater, Modifier.focusRequester(first)) }
         // Admins: the server's Raven Companion plugin, checked now and finished with a restart.
         if (container != null) item { CompanionUpdateRows(container) }
     }
@@ -573,6 +573,21 @@ private fun CompanionUpdateRows(container: dev.raven.android.AppContainer) {
             dev.raven.tv.ui.theme.Button(onClick = { confirming = false; scope.launch { note = container.restartForCompanionUpdate() ?: restartingNote } }) { Text(stringResource(R.string.playback_settings_restart)) }
         }
         TakeFocus(focus)
+    }
+}
+
+/** The Appstore's copy: which version this is, and Raven's page in the Appstore, where its updates come from. */
+@Composable
+private fun StoreUpdateRow(updater: dev.raven.android.update.AppUpdater, modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    ChoiceRow(
+        stringResource(R.string.playback_settings_store),
+        stringResource(R.string.playback_settings_app_version, updater.versionName),
+        stringResource(R.string.playback_settings_store_detail),
+        modifier,
+    ) {
+        // Amazon's own address for an app's page; nothing happens on a device without the Appstore.
+        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("amzn://apps/android?p=${context.packageName}"))) }
     }
 }
 

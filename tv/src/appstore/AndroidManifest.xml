@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Laid over the TV app's manifest in the copy for Amazon's Appstore (-Pstore=amazon, docs/appstore.md). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The Appstore installs its updates. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" tools:node="remove" />
+
+    <!-- Not required, so no Fire TV is left out for not listing it; tablets are left out in Amazon's console. -->
+    <uses-feature android:name="android.software.leanback" android:required="false" tools:replace="android:required" />
+
+    <application>
+        <receiver android:name="dev.raven.android.update.InstallResultReceiver" tools:node="remove" />
+    </application>
+</manifest>

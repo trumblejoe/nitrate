@@ -4458,6 +4458,18 @@ class TvScreenshotTest {
         check(!shows("Silver Screen")) { "titles under other letters are not read" }
     }) { c -> dev.raven.tv.ui.settings.PlaybackOverviewScreen(c, onOpen = {}) }
 
+    /** The Appstore's copy: its updates are the store's, so there's nothing to check or switch on. */
+    @Test fun updatesFromTheStore() = shoot("tv-updates-store", act = {
+        check(focusedHasText("Open Raven in the Appstore")) { "It should open on the way to the Appstore" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Check for updates", substring = true)).fetchSemanticsNodes().isEmpty()) { "Raven's own updates should not be offered" }
+    }) { _ -> dev.raven.tv.ui.settings.UpdatesScreen(dev.raven.android.update.NoUpdates("0.1.400", byStore = true)) }
+
+    @Test fun privacyPolicy() = shoot("tv-privacy", act = {
+        check(focusedHasText("Your own server")) { "The policy should open on its first part" }
+        repeat(dev.raven.tv.ui.settings.PRIVACY_PARTS.size - 1) { press("down") }
+        check(focusedHasText("Questions")) { "Down should reach the last part" }
+    }) { _ -> dev.raven.tv.ui.settings.PrivacyScreen() }
+
     @Test fun licenses() = shoot("tv-licenses") { _ -> dev.raven.tv.ui.settings.LicensesScreen() }
 
     @Test fun servers() = shoot("tv-servers", act = {
