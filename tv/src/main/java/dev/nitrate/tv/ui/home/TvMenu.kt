@@ -323,12 +323,22 @@ fun TvMenu(
     // Back to the page where it was left (the card in the row, not the first thing on the page) when
     // the page can say where that was (dev.nitrate.tv.ui.rows.FocusReturn), else to its start.
     val focusReturn = remember { dev.nitrate.tv.ui.rows.FocusReturn() }
+    // The menu keeps the focus it was given until it's closed or something is chosen: a page still
+    // settling (just come back to, its rows arriving) asks for focus on its own, which closed the
+    // menu under the user (see the page's onEnter).
+    val hold = remember { MenuHold() }
+    @Suppress("NAME_SHADOWING") val stops = stops.map { it.releasing(hold) }
+    @Suppress("NAME_SHADOWING") val dial = dial.map { it?.releasing(hold) }
+    @Suppress("NAME_SHADOWING") val more = more.map { it.releasing(hold) }
+    val toPage: () -> Unit = { if (focusReturn.restore?.invoke() != true) runCatching { contentFocus.enterPage() } }
     val toContent: () -> Unit = {
+        hold.on = false
         dialOpen = false; forcedTop = false
-        if (focusReturn.restore?.invoke() != true) runCatching { contentFocus.enterPage() }
+        toPage()
         panelOpen = false
     }
     val toMenu: () -> Unit = {
+        hold.on = true
         when (style) {
             TvMenuStyle.RADIAL -> dialOpen = true
             // On the first row the bar is already there; elsewhere it's brought in first.
@@ -338,6 +348,7 @@ fun TvMenu(
         }
     }
     val toCorner: () -> Unit = {
+        hold.on = true
         dialOpen = false; forcedTop = false; panelOpen = false
         if (!runCatching { avatarFocus.requestFocus() }.getOrDefault(false)) focusAvatar++
     }
@@ -434,6 +445,10 @@ fun TvMenu(
                         else -> FocusRequester.Default
                     }
                 }
+                // Asked for by the page itself (not an arrow) while the menu is in use: not now.
+                onEnter = {
+                    if (requestedFocusDirection == androidx.compose.ui.focus.FocusDirection.Enter && hold.on && (inMenu || dialOpen || panelOpen || inCorner || accountOpen)) cancelFocusChange()
+                }
             }
             .focusRequester(contentFocus).focusGroup(),
     ) {
@@ -448,11 +463,14 @@ fun TvMenu(
     val trackMenu = Modifier.alpha(shown).onFocusChanged { inMenu = it.hasFocus; if (!it.hasFocus) forcedTop = false }
     val account = if (corner != null) rememberCornerAccount() else null
 
+    val menuKey: () -> Unit = { if (inMenu || dialOpen || panelOpen) toContent() else toMenu() }
+    var focusedHere by remember { mutableStateOf(false) }
+    KeepPageFocused(focusedHere, menuKey) { if (!panelOpen && !dialOpen) toPage() }
     Box(
-        Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+        Modifier.fillMaxSize().onFocusChanged { focusedHere = it.hasFocus }.onPreviewKeyEvent { e ->
             if (e.type == KeyEventType.KeyDown) arrows.pressed(e.key)
             if (e.key != Key.Menu) return@onPreviewKeyEvent false
-            if (e.type == KeyEventType.KeyUp) { if (inMenu || dialOpen || panelOpen) toContent() else toMenu() }
+            if (e.type == KeyEventType.KeyUp) menuKey()
             true
         }
             // Back from the menu or the corner, taken as a key too (as well as BackHandler) once what's
@@ -514,7 +532,7 @@ fun TvMenu(
                 // Moving up past the top lands here and opens the dial.
                 EdgeCatcher(
                     stringResource(R.string.tv_menu_menu), Modifier.align(Alignment.TopCenter).fillMaxWidth().height(1.dp), enabled = !dialOpen,
-                    arrows, Key.DirectionUp, onFocus = { dialOpen = true }, elsewhere = toContent,
+                    arrows, Key.DirectionUp, onFocus = toMenu, elsewhere = toContent,
                 )
             }
         }
@@ -655,6 +673,69 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
     ) { insets ->
         CompositionLocalProvider(LocalSectionHost provides sectionHost) {
             ThemedPage(pageKey, insets, customize) { content(insets) }
+        }
+    }
+}
+
+/** Whether the menu keeps focus from the page: from when it's opened until it's closed or something in it is chosen. */
+internal class MenuHold { var on = false }
+
+/** This stop, letting go of the menu's focus as it (or what's under it) is chosen: where it leads takes focus itself. */
+private fun NavEntry.releasing(hold: MenuHold): NavEntry = copy(
+    children = children.map { it.releasing(hold) },
+    sections = sections.map { s -> s.copy(onClick = { hold.on = false; s.onClick() }) },
+    onLongClick = onLongClick?.let { l -> { hold.on = false; l() } },
+    onClick = { hold.on = false; onClick() },
+)
+
+/**
+ * The remote's Menu key while nothing on the page has focus (just come back to, or still loading):
+ * Compose only hands keys to what's focused, so the activity passes on the ones nothing took.
+ */
+object UnfocusedMenuKey {
+    internal var page: (() -> Boolean)? = null
+
+    /** Whether the press was the menu's (it opens as the key comes up, as with something focused). */
+    fun take(event: android.view.KeyEvent): Boolean {
+        if (event.keyCode != android.view.KeyEvent.KEYCODE_MENU) return false
+        return if (event.action == android.view.KeyEvent.ACTION_UP) page?.invoke() == true else page != null
+    }
+}
+
+/**
+ * Focus is never left nowhere on a menu's page: the Menu key works without it ([UnfocusedMenuKey]),
+ * and once the page has had focus, losing it to nothing (coming back from Settings or a title, what
+ * had it replaced) puts it back ([refocus]) until something takes it. Never while anything else in
+ * the app has focus, a dialog is open, or the page is on its way out for another.
+ */
+@Composable
+private fun KeepPageFocused(focused: Boolean, onMenu: () -> Unit, refocus: () -> Unit) {
+    val press by androidx.compose.runtime.rememberUpdatedState(onMenu)
+    val back by androidx.compose.runtime.rememberUpdatedState(refocus)
+    val view = androidx.compose.ui.platform.LocalView.current
+    val page = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    // Resumed here and no longer: another page is opening over it. (One come back to isn't resumed until its transition ends.)
+    val shown = remember { booleanArrayOf(false) }
+    fun leaving() = shown[0] && !page.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    androidx.compose.runtime.DisposableEffect(page) {
+        val watch = androidx.lifecycle.LifecycleEventObserver { _, event -> if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) shown[0] = true }
+        page.lifecycle.addObserver(watch)
+        val key = { if (leaving()) false else { press(); true } }
+        UnfocusedMenuKey.page = key
+        onDispose {
+            page.lifecycle.removeObserver(watch)
+            if (UnfocusedMenuKey.page === key) UnfocusedMenuKey.page = null
+        }
+    }
+    var hadFocus by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val inWindow = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(focused, inWindow) {
+        if (focused) hadFocus = true
+        if (focused || !hadFocus || !inWindow) return@LaunchedEffect
+        // The page's own way back (the card left) comes first.
+        while (true) {
+            kotlinx.coroutines.delay(300)
+            if (!view.hasFocus() && !leaving()) back()
         }
     }
 }

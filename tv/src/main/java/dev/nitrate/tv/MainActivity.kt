@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
             requests.value = TvRequest.Search("", voice = true)
             return true
         }
+        if (event != null && dev.nitrate.tv.ui.home.UnfocusedMenuKey.take(event)) return true
         // Media keys nothing on screen used (no video open): they work the music, from any page.
         val listening = (application as NitrateApp).container.listening
         if (listening != null && listening.state.value.active) when (keyCode) {
@@ -70,6 +71,9 @@ class MainActivity : ComponentActivity() {
         }
         return super.onKeyDown(keyCode, event)
     }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean =
+        (event != null && dev.nitrate.tv.ui.home.UnfocusedMenuKey.take(event)) || super.onKeyUp(keyCode, event)
 
     private fun take(intent: Intent?) {
         intent ?: return

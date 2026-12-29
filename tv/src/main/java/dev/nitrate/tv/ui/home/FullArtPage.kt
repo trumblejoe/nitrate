@@ -144,6 +144,18 @@ fun FullArtPage(
 
     val along = LocalDisplayPrefs.current.tvUpDownAlong
     var selfFocused by remember { mutableStateOf(false) }
+    // Back on the page (from a title or Settings): focus at once, as rows pages do, so no press is
+    // lost. Not while the section switcher has focus or is taking it.
+    val sectionHost = LocalSectionHost.current
+    var shownBefore by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!shownBefore) { shownBefore = true; return@LaunchedEffect }
+        repeat(40) {
+            if (selfFocused || sectionHost?.armed == true) return@LaunchedEffect
+            runCatching { pageFocus.requestFocus() }
+            kotlinx.coroutines.delay(50)
+        }
+    }
     Box(
         modifier
             .fillMaxSize()
