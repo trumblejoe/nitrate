@@ -37,9 +37,13 @@ import dev.raven.core.pages.TvMenuStyle
  * words ([own]: the user's theme, for a style that keeps it): the style's name and description sit beside it, so a screen reader reads those.
  */
 @Composable
-fun StylePreview(style: AppStyle, modifier: Modifier = Modifier, gap: Dp = 12.dp, own: AppTheme = AppTheme.GLASS) {
-    val t = (style.theme ?: own).darkTokens
-    val p = style.settings
+fun StylePreview(style: AppStyle, modifier: Modifier = Modifier, gap: Dp = 12.dp, own: AppTheme = AppTheme.GLASS) =
+    StylePreview(style.settings, style.theme ?: own, modifier, gap)
+
+/** The same of [p]'s own settings, in [theme]: what a user has now. */
+@Composable
+fun StylePreview(p: DisplayPrefs, theme: AppTheme, modifier: Modifier = Modifier, gap: Dp = 12.dp) {
+    val t = theme.darkTokens
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(gap)) {
         Canvas(Modifier.weight(1f).aspectRatio(16f / 9f)) { screen(t) { home(p, t) } }
         Canvas(Modifier.weight(1f).aspectRatio(16f / 9f)) { screen(t) { film(p, t) } }

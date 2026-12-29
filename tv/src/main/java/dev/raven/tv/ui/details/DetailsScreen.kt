@@ -15,6 +15,7 @@ import dev.raven.core.playback.subtitleChoices
 import androidx.compose.runtime.rememberCoroutineScope
 import dev.raven.tv.ui.lists.TakeFocus
 import dev.raven.tv.ui.components.LocalDisplayPrefs
+import dev.raven.core.details.DetailsPageKind
 import dev.raven.android.viewmodel.DetailsState
 import dev.raven.android.viewmodel.DetailsViewModel
 import dev.raven.android.viewmodel.inRewatch
@@ -143,7 +144,7 @@ fun DetailsScreen(
     val dataCache = dev.raven.tv.ui.lists.rememberDataCache()
     // "More like this" off: the server isn't asked for similar titles at all.
     val similarOn = dev.raven.tv.ui.components.LocalDisplayPrefs.current.similar
-    // What the page's parts need is asked for only when they show (Display → Details pages).
+    // What the page's parts need is asked for only when they show (Customize → Information).
     val shownParts = androidx.compose.runtime.rememberUpdatedState(dev.raven.tv.ui.components.LocalDisplayPrefs.current)
     val rewatch = dev.raven.tv.ui.partners.LocalViewing.current?.rewatch
     val shownRewatch = androidx.compose.runtime.rememberUpdatedState(rewatch)
@@ -222,6 +223,25 @@ fun DetailsScreen(
         state.seasons.indexOfFirst { it.id == lastSeason }.takeIf { it >= 0 }?.let(vm::selectSeason)
     }
 
+    // Customize (More → Customize this page): told which kind of page this is. A look tried or chosen there replaces the
+    // page's buttons, More among them: once it closes, focus goes to Play if nothing here has it.
+    val customize = dev.raven.tv.ui.pages.LocalCustomizeHost.current
+    val kind = when { item.kind == ItemKind.SERIES && seasonId != null -> DetailsPageKind.SEASON; item.kind == ItemKind.SERIES -> DetailsPageKind.SHOW; else -> DetailsPageKind.EPISODE }
+    androidx.compose.runtime.SideEffect { customize?.titlePage = kind.takeIf { item.kind in dev.raven.core.details.DetailsStyle.KINDS } }
+    val pageFocused = remember { booleanArrayOf(false) }
+    val customizing = customize?.request != null
+    val customized = remember { booleanArrayOf(false) }
+    LaunchedEffect(customizing) {
+        if (customizing) { customized[0] = true; return@LaunchedEffect }
+        if (!customized[0]) return@LaunchedEffect
+        customized[0] = false
+        repeat(30) {
+            kotlinx.coroutines.delay(50)
+            if (pageFocused[0]) return@LaunchedEffect
+            runCatching { playFocus.requestFocus() }
+        }
+    }
+
     // Its dialogs take the title's colour.
     val tint = dev.raven.tv.ui.effects.rememberArtColor(repository.backdropUrl(item) ?: repository.imageUrl(item, ImageKind.PRIMARY, 360))
     // The same colour gives the show its own subtitle look (smart styling).
@@ -241,7 +261,7 @@ fun DetailsScreen(
     val tabbed = showLayout == dev.raven.core.pages.ShowLayout.CINEMATIC || showLayout == dev.raven.core.pages.ShowLayout.POSTER
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     val idle = rememberIdleFade(look?.fades == true, list)
-    Box(Modifier.fillMaxSize().onPreviewKeyEvent(idle::key)) {
+    Box(Modifier.fillMaxSize().onFocusChanged { pageFocused[0] = it.hasFocus }.onPreviewKeyEvent(idle::key)) {
         if (look != null) LookBackdrop(look, item, repository, tint, faded = { idle.amount.value }) else {
         // Cinematic lets the artwork show more; Magazine frames it beside the title, so behind the page
         // it's only a faint wash; Poster and tabs quietens it so the poster stands out.
@@ -458,11 +478,11 @@ fun DetailsScreen(
             // it is what people look for first (a show's comes after its seasons, an episode's after the season).
             if (filmCastFirst && !side) castSection()
             if (item.kind != ItemKind.EPISODE) steadyDetails()
-            // A film's or episode's chapters (Display → Details pages → Chapters).
+            // A film's or episode's chapters (Customize → Information → Chapters).
             if (item.isPlayable && item.chapters.size > 1 && prefs.shows(dev.raven.core.details.DetailsPart.CHAPTERS)) {
                 section("chapters", pageScroll) { if (look?.has(dev.raven.core.details.DetailsTouch.FILMSTRIP) == true) Filmstrip(item, repository, onPlayFrom) else ChaptersRow(item, repository, onPlayFrom) }
             }
-            // How the dialogue sits in the mix (Display → Details pages → Mix), once the Companion has measured it.
+            // How the dialogue sits in the mix (Customize → Information → Mix), once the Companion has measured it.
             if (mix != null && prefs.shows(dev.raven.core.details.DetailsPart.MIX)) {
                 section("mix", pageScroll) { MixPanel(mix, Modifier.padding(horizontal = PagePadding, vertical = 12.dp)) }
             }

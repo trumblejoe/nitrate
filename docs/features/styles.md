@@ -2,19 +2,18 @@
 
 ## The idea
 
-A style is a complete look: one choice in Settings → Display that sets the theme and every layout that goes
+A style is a complete look: one choice (TV: Customize → Style; phone: Settings → Display) that sets the theme and every layout that goes
 with it, so the pages look the way the theme was designed. Today a theme sets only colours, typefaces and
 corners (core `look/AppTheme`); about a dozen separate layout settings decide the rest, and they win over the
 theme. A style sets them together.
 
-- Settings → Display opens on Style (both apps). Picking one shows it first: a small Home and a small film
-  page drawn in it (show-views `look/StylePreview`, pictures only), with its name and what it's like. On TV the
-  picker takes the screen (the styles down the left, the focused one previewed on the right; OK uses it, Back
+- TV: Customize → Style tries the style in focus on the page itself. The phone's Settings → Display opens on Style. Elsewhere picking one shows it first: a small Home and a small film
+  page drawn in it (show-views `look/StylePreview`, pictures only), with its name and what it's like. In the TV's first-run setup the
+  picker (`StylePicker`) takes the screen (the styles down the left, the focused one previewed on the right; OK uses it, Back
   leaves unchanged); on the phone, tablet, iPhone and Windows they are a sheet, a tap uses one.
-- Any setting a style sets can still be changed afterwards. The Style line then reads "Glass, with 3
+- Any setting a style sets can still be changed afterwards. The phone's Style line and the TV's Display page then read "Glass, with 3
   changes"; the changes are listed ("Changed since you picked Glass": each setting with what it is now, each with its own
-  Undo), and "Back to Glass" undoes them all. On TV they are one line under Style, "Your changes", counted ("3 settings
-  · 2 pages · 14 rows") so Display stays short however much is set up; it opens `StyleChangesPanel`: "Back to
+  Undo), and "Back to Glass" undoes them all. On TV they are one line at the foot of Customize, "19 changes from Glass", however much is set up; it opens `StyleChangesPanel`: "Back to
   Glass…", then a line for each page (core `RowLooks.byPage`: "Every page" for the shared settings, Home, the
   libraries, the user's own pages) saying how much changed on it, "Its own layout · 8 rows". OK unfolds one into its
   changes, with "Undo all 9…" where there are several; that and Back to the style ask first. On the phone they are listed

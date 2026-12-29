@@ -193,6 +193,21 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
     val menuPreviewFetch = dev.raven.tv.ui.home.rememberMenuPreviewFetch(container, libraries)
     // A section chosen in the menu for a page that isn't open: that page opens on it.
     val startSection = remember { dev.raven.tv.ui.home.StartSection() }
+    // Customize asked for from Settings (or Home's own panel, for title pages): it opens on the page itself.
+    val customizeDoor = remember { dev.raven.tv.ui.pages.CustomizeDoor() }
+    val openPlace: (dev.raven.core.settings.SettingsPlace) -> Unit = { place ->
+        val asked = dev.raven.tv.ui.pages.CustomizeDoor.leadsTo(place)
+        if (asked == null) nav.openSettingsPlace(place, container) else scope.launch {
+            // Title pages: on the newest film (else show) this profile may see; Home when the library has none.
+            val title = if (asked.first == dev.raven.core.pages.PageKeys.DETAILS) dev.raven.tv.ui.pages.titleToCustomize(container) else null
+            if (title != null) { customizeDoor.ask(asked.first, asked.second); nav.openItem(title) }
+            else {
+                customizeDoor.ask(dev.raven.core.pages.PageKeys.HOME, if (asked.first == dev.raven.core.pages.PageKeys.HOME) asked.second else dev.raven.tv.ui.pages.CustomizePlace())
+                val atHome = nav.currentBackStackEntry?.destination?.hasRoute(HomeRoute::class) == true
+                if (!atHome && !nav.popBackStack(HomeRoute, inclusive = false)) nav.navigate(HomeRoute) { launchSingleTop = true }
+            }
+        }
+    }
     val resources = androidx.compose.ui.platform.LocalContext.current.resources
     val saySection = dev.raven.android.words.rememberSay(*dev.raven.core.pages.PageSections.labelKeys)
     val menuCatalog = remember(libraries, customPages, nav, channelsOn, watchGroupsOn, menuPlaylists, menuSections, saySection, menuPreviewFetch) {
@@ -296,7 +311,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
     ProvideDisplayPrefs(container, userId) {
     RavenTheme {
     androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.playlist.LocalOpenWatchOrders provides { nav.navigate(WatchOrdersRoute) },
-        dev.raven.tv.ui.pages.LocalOpenSettings provides { place -> nav.openSettingsPlace(place, container) }, dev.raven.tv.ui.home.LocalMenuCatalog provides menuCatalog, dev.raven.tv.ui.home.LocalStartSection provides startSection, dev.raven.tv.ui.home.LocalSwitchTo provides { a -> switchTo = a }) {
+        dev.raven.tv.ui.pages.LocalOpenSettings provides { place -> openPlace(place) }, dev.raven.tv.ui.home.LocalMenuCatalog provides menuCatalog, dev.raven.tv.ui.home.LocalStartSection provides startSection, dev.raven.tv.ui.pages.LocalCustomizeDoor provides customizeDoor, dev.raven.tv.ui.home.LocalSwitchTo provides { a -> switchTo = a }) {
     NavHost(
         navController = nav,
         startDestination = startRoute,
@@ -404,6 +419,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                     container.openingCatchUp(next.openedFrom(from, route.collection).copy(watchGroupId = group), from)
                     nav.navigate(CatchUpRoute)
                 }) {
+            dev.raven.tv.ui.pages.TitlePageFrame {
             DetailsScreen(
                 repository = container.server,
                 itemId = route.itemId,
@@ -431,6 +447,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 lastSeason = entry.lastSeason().collectAsState().value,
                 onShown = { show, season -> nav.noteShown(entry, show, season) },
             )
+            }
             }
             }
             }
@@ -533,10 +550,8 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 }
             }
         }
-        composable<DisplaySettingsRoute> { DisplaySettingsScreen(container, onMenuStops = { nav.navigate(MenuStopsRoute) }, onShown = { nav.navigate(ShownSettingsRoute) }, onDetails = { nav.navigate(DetailsSettingsRoute) }, onEffects = { nav.navigate(EffectsSettingsRoute) }) }
+        composable<DisplaySettingsRoute> { DisplaySettingsScreen(container, onMenuStops = { nav.navigate(MenuStopsRoute) }, onCustomize = { openPlace(dev.raven.core.settings.SettingsPlace.CUSTOMIZE) }, onProfile = { nav.navigate(DisplayProfilesRoute) }) }
         composable<EffectsSettingsRoute> { dev.raven.tv.ui.effects.EffectsSettingsScreen(container) }
-        composable<ShownSettingsRoute> { DisplaySettingsScreen(container, dev.raven.tv.ui.pages.DisplayPage.SHOWN) }
-        composable<DetailsSettingsRoute> { DisplaySettingsScreen(container, dev.raven.tv.ui.pages.DisplayPage.DETAILS) }
         composable<WhileWatchingRoute> { DisplaySettingsScreen(container, dev.raven.tv.ui.pages.DisplayPage.WATCHING, onPrerolls = { nav.navigate(PrerollSettingsRoute) }) }
         composable<LicensesRoute> { dev.raven.tv.ui.settings.LicensesScreen() }
         composable<PrivacyRoute> { dev.raven.tv.ui.settings.PrivacyScreen() }
@@ -609,7 +624,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
         composable<WatchOrdersRoute> { dev.raven.tv.ui.playlist.WatchOrdersScreen(container, onOpen = nav::openItem) }
         composable<WatchOrderSettingsRoute> { dev.raven.tv.ui.settings.WatchOrderSettingsScreen(container) }
         composable<HouseholdDevicesRoute> { dev.raven.tv.ui.settings.HouseholdDevicesScreen(container, onOpen = { nav.openDetails(DetailsRoute(it)) }) }
-        composable<GuideRoute> { dev.raven.tv.ui.settings.GuideScreen(admin = account?.isAdmin == true, onOpen = { nav.openSettingsPlace(it, container) }) }
+        composable<GuideRoute> { dev.raven.tv.ui.settings.GuideScreen(admin = account?.isAdmin == true, onOpen = { openPlace(it) }) }
         composable<TvCheckRoute> { e ->
             val r = e.toRoute<TvCheckRoute>()
             dev.raven.tv.ui.settings.TvCheckScreen(container, start = r.run != null, onlyNew = r.onlyNew, phone = r.run?.let { dev.raven.tv.ui.settings.WatchingPhone(r.phone, it, r.phoneName) })
@@ -630,7 +645,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 onFromPlays = { nav.navigate(SettingsRoute) },
                 onRunDue = { nav.navigate(CheckupRunRoute) },
                 onFormats = { nav.navigate(DevicePlaysRoute) },
-                onPlace = { nav.openSettingsPlace(it, container) },
+                onPlace = { openPlace(it) },
             )
         }
         composable<YourSetupRoute> { dev.raven.tv.ui.settings.YourSetupScreen(container, onTvCheck = { nav.navigate(TvCheckRoute()) }, onDevicePlays = { nav.navigate(DevicePlaysRoute) }) }

@@ -48,7 +48,7 @@ import androidx.compose.ui.res.stringResource
 import dev.raven.tv.R
 
 /*
- * The parts of a details page each user can turn off (Display → Details pages, core
+ * The parts of a details page each user can turn off (Customize → Information on these pages, core
  * `details/DetailsPart`); every line here comes from core `details/DetailsFacts`, and anything
  * about an episode goes through the spoiler rules first.
  */

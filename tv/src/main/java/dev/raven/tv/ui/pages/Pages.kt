@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -220,12 +221,12 @@ fun CustomPageScreen(
     }
 }
 
-/** Settings pages over the display profile: Display (how things look), While watching, What's shown. */
-enum class DisplayPage { LOOK, WATCHING, SHOWN, DETAILS }
+/** Settings pages over the display profile: Display (Customize, Easy mode, the menu and this TV), While watching. */
+enum class DisplayPage { LOOK, WATCHING }
 
 internal typealias PrefToggle = Triple<String, (DisplayPrefs) -> Boolean, (DisplayPrefs, Boolean) -> DisplayPrefs>
 
-/** What's shown's switches: each fact about a title, on or off (Settings → Display → What's shown, and Customize → Information). */
+/** What's shown's switches: each fact about a title, on or off (Customize → Information). */
 @Composable
 internal fun shownToggles(): List<PrefToggle> = listOf(
     Triple(stringResource(R.string.pages_shown_community_rating), { p -> p.communityRating }, { p, v -> p.copy(communityRating = v) }),
@@ -248,7 +249,7 @@ internal fun shownToggles(): List<PrefToggle> = listOf(
 /** Display settings, in this TV's display profile and synced for the user; [page] picks which. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPage.LOOK, onMenuStops: () -> Unit = {}, onShown: () -> Unit = {}, onDetails: () -> Unit = {}, onEffects: () -> Unit = {}, onPrerolls: () -> Unit = {}) {
+fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPage.LOOK, onMenuStops: () -> Unit = {}, onCustomize: () -> Unit = {}, onProfile: () -> Unit = {}, onPrerolls: () -> Unit = {}) {
     val prefs = LocalDisplayPrefs.current
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
@@ -257,7 +258,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
     fun update(change: (DisplayPrefs) -> DisplayPrefs) {
         container.changePrefs(change)
     }
-    val shown = shownToggles()
     @Composable
     fun Toggle(label: String, detail: String?, on: Boolean, modifier: Modifier = Modifier, flip: () -> Unit) = ListItem(
         selected = false,
@@ -272,37 +272,10 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
         Text(title, style = MaterialTheme.typography.titleLarge)
         scope?.let { dev.raven.tv.ui.settings.ScopeTag(it, profileName) }
     }
-    // Choosing a style takes the screen (its preview needs the room); Back returns here unchanged.
-    val libraryViews = rememberLibraryViews(container)
-    val rowLooks = rememberRowLooks(container)
-    var askEverywhere by remember { mutableStateOf<Pair<dev.raven.core.pages.AppStyle, List<dev.raven.core.pages.StyleChange>>?>(null) }
-    var pickingStyle by remember { mutableStateOf(false) }
     var suggestEasyStyle by remember { mutableStateOf(false) }
-    if (pickingStyle) {
-        StylePicker(prefs.style, prefs.appTheme, onPick = { s ->
-            update { dev.raven.core.pages.Styles.pick(it, s) }
-            // Pages and libraries set up on their own don't follow: offered, never done unasked.
-            val own = dev.raven.core.pages.Styles.state(dev.raven.core.pages.Styles.pick(prefs, s), tv = true, libraryViews, rowLooks.map { it.key }).changes
-            if (own.isNotEmpty()) askEverywhere = s to own
-        }, onClose = { pickingStyle = false })
-        return
-    }
-    askEverywhere?.let { (style, own) ->
-        StyleEverywhere(container, style, own) { everywhere ->
-            askEverywhere = null
-            if (everywhere) container.backToStyle(style, own)
-        }
-    }
-    var reviewing by remember { mutableStateOf(false) }
-    if (reviewing) StyleChangesPanel(prefs, libraryViews, rowLooks, container, ::update) {
-        reviewing = false
-        // Nothing left to review: its line is gone, so focus goes to Style.
-        if (dev.raven.core.pages.Styles.state(prefs, tv = true, libraryViews, rowLooks.map { it.key }).changes.isEmpty()) scope.launch {
-            repeat(20) { kotlinx.coroutines.delay(40); if (runCatching { first.requestFocus() }.getOrDefault(false)) return@launch }
-        }
-    }
     if (suggestEasyStyle) EasyStyleSuggestion { take -> suggestEasyStyle = false; update { dev.raven.core.pages.StyleSuggestion.answer(it, take) } }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(PagePadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
+    val list: @Composable (Modifier) -> Unit = { modifier -> LazyColumn(modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(PagePadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         when (page) {
             DisplayPage.LOOK -> {
                 item {
@@ -311,9 +284,17 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         dev.raven.tv.ui.settings.ScopeTag(dev.raven.core.settings.SettingScope.PROFILE, profileName)
                     }
                 }
-                // The style first: one choice for the whole look, what's changed since one line under it.
-                item(key = "style") { StyleLine(prefs, libraryViews, rowLooks, Modifier.focusRequester(first)) { pickingStyle = true } }
-                styleChanges(prefs, libraryViews, rowLooks) { reviewing = true }
+                // How everything looks is chosen on a page, with the page beside the choices.
+                item(key = "customize") {
+                    ListItem(
+                        selected = false,
+                        onClick = onCustomize,
+                        headlineContent = { Text(stringResource(R.string.customize_panel_title)) },
+                        supportingContent = { Text(stringResource(R.string.pages_customize_detail)) },
+                        trailingContent = { Text("›", color = dev.raven.tv.ui.theme.accentText()) },
+                        modifier = Modifier.focusRequester(first).onFocusChanged { if (it.isFocused) scope.launch { scroll.animateScrollToItem(0) } },
+                    )
+                }
                 item {
                     Toggle(stringResource(R.string.pages_easy_mode), stringResource(R.string.pages_easy_mode_detail), prefs.easyMode) {
                         val after = prefs.withEasyMode(!prefs.easyMode)
@@ -321,418 +302,25 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         update { it.withEasyMode(!it.easyMode) }
                     }
                 }
-                item(key = "theme") {
-                    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.pages_theme), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.pages_theme_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        // Ten themes wrap onto two lines on the TV's 960 dp.
-                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            dev.raven.core.look.AppTheme.entries.forEach { t ->
-                                FilterChip(selected = prefs.appTheme == t, onClick = { update { it.copy(appTheme = t) } }) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        dev.raven.tv.ui.theme.ThemeSwatch(t)
-                                        Text(stringResource(dev.raven.tv.ui.theme.themeName(t)), Modifier.padding(start = 8.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-        item {
-            // Every page's layout; a page can have its own (Customize → Layout, or Pages below).
-            Column(Modifier.padding(top = 14.dp, bottom = 2.dp)) {
-                Text(stringResource(R.string.pages_default_layout), style = MaterialTheme.typography.titleMedium)
-            }
-        }
-        item {
-            // A named look for the Default Layout (the pages using it change, pages with their own keep
-            // it); the choices below fine-tune it.
-            val look = dev.raven.core.pages.PageLooks.defaults(prefs, dev.raven.core.pages.PageKeys.HOME)
-            var picking by remember { mutableStateOf(false) }
-            ListItem(
-                selected = false,
-                onClick = { picking = true },
-                headlineContent = { Text(stringResource(R.string.pages_look)) },
-                trailingContent = { Text("${layoutName(rememberSavedLayouts(container), look)}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-            )
-            if (picking) LayoutPicker(container, look, onPick = { picked -> update { dev.raven.core.pages.PageLooks.applyEverywhere(it, picked) } }) { picking = false }
-        }
-        item {
-            ListItem(
-                selected = false,
-                onClick = { update { it.copy(tvArrangement = it.tvArrangement.next()) } },
-                headlineContent = { Text(stringResource(R.string.pages_arrangement)) },
-                trailingContent = { Text("${prefs.tvArrangement.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-            )
-        }
-        item {
-            ListItem(
-                selected = false,
-                onClick = { update { it.copy(tvCaptionCorner = dev.raven.core.pages.CaptionCorner.entries[(it.tvCaptionCorner.ordinal + 1) % dev.raven.core.pages.CaptionCorner.entries.size]) } },
-                headlineContent = { Text(stringResource(R.string.pages_caption_corner)) },
-                trailingContent = { Text("${prefs.tvCaptionCorner.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-            )
-        }
-        item {
-            ListItem(
-                selected = false,
-                onClick = { update { it.copy(tvCaptionSize = dev.raven.core.pages.CaptionSize.entries[(it.tvCaptionSize.ordinal + 1) % dev.raven.core.pages.CaptionSize.entries.size]) } },
-                headlineContent = { Text(stringResource(R.string.pages_caption_size)) },
-                trailingContent = { Text("${prefs.tvCaptionSize.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-            )
-        }
-        if (prefs.tvArrangement != dev.raven.core.pages.PageArrangement.FULL_ART) {
-            item {
-                ListItem(
-                    selected = false,
-                    onClick = { update { it.copy(tvFocusStyle = dev.raven.core.pages.FocusStyle.entries[(it.tvFocusStyle.ordinal + 1) % dev.raven.core.pages.FocusStyle.entries.size]) } },
-                    headlineContent = { Text(stringResource(R.string.pages_focus_style)) },
-                    trailingContent = { Text("${prefs.tvFocusStyle.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-                )
-            }
-            item {
-                ListItem(
-                    selected = false,
-                    onClick = { update { it.copy(tvCardCorners = dev.raven.core.pages.CardCorners.entries[(it.tvCardCorners.ordinal + 1) % dev.raven.core.pages.CardCorners.entries.size]) } },
-                    headlineContent = { Text(stringResource(R.string.pages_card_corners)) },
-                    trailingContent = { Text("${prefs.tvCardCorners.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-                )
-            }
-            item {
-                ListItem(
-                    selected = false,
-                    onClick = { update { it.copy(tvCardSpacing = dev.raven.core.pages.CardSpacing.entries[(it.tvCardSpacing.ordinal + 1) % dev.raven.core.pages.CardSpacing.entries.size]) } },
-                    headlineContent = { Text(stringResource(R.string.pages_card_spacing)) },
-                    trailingContent = { Text("${prefs.tvCardSpacing.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-                )
-            }
-        }
-        item {
-            ListItem(
-                selected = false,
-                onClick = { update { it.copy(tvRowMarker = !it.tvRowMarker) } },
-                headlineContent = { Text(stringResource(R.string.pages_row_marker)) },
-                supportingContent = { Text("3 / 9") },
-                trailingContent = { Text("${if (prefs.tvRowMarker) stringResource(R.string.pages_on) else stringResource(R.string.pages_off)}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-            )
-        }
-        item {
-            ListItem(
-                selected = false,
-                onClick = { update { it.copy(tvClock = !it.tvClock) } },
-                headlineContent = { Text(stringResource(R.string.pages_clock)) },
-                trailingContent = { Text("${if (prefs.tvClock) stringResource(R.string.pages_on) else stringResource(R.string.pages_off)}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-            )
-        }
-        item {
-            ListItem(
-                selected = false,
-                onClick = { update { it.copy(tvCaptionBox = !it.tvCaptionBox) } },
-                headlineContent = { Text(stringResource(R.string.pages_caption_box)) },
-                trailingContent = { Text("${if (prefs.tvCaptionBox) stringResource(R.string.pages_on) else stringResource(R.string.pages_off)}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-            )
-        }
-        if (prefs.tvArrangement == dev.raven.core.pages.PageArrangement.FULL_ART) {
-            item {
-                ListItem(
-                    selected = false,
-                    onClick = { update { it.copy(tvUpDownAlong = !it.tvUpDownAlong) } },
-                    headlineContent = { Text(stringResource(R.string.pages_updown)) },
-                    trailingContent = { Text("${if (prefs.tvUpDownAlong) stringResource(R.string.pages_updown_along) else stringResource(R.string.pages_updown_between)}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-                )
-            }
-        }
-        if (prefs.tvArrangement.oneAtATime) {
-            item {
-                ListItem(
-                    selected = false,
-                    onClick = { update { it.copy(tvRowPlace = dev.raven.core.pages.RowPlace.entries[(it.tvRowPlace.ordinal + 1) % dev.raven.core.pages.RowPlace.entries.size]) } },
-                    headlineContent = { Text(stringResource(R.string.pages_row_position)) },
-                    trailingContent = { Text("${prefs.tvRowPlace.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-                )
-            }
-            item {
-                ListItem(
-                    selected = false,
-                    onClick = { update { it.copy(tvRowExtent = dev.raven.core.pages.RowExtent.entries[(it.tvRowExtent.ordinal + 1) % dev.raven.core.pages.RowExtent.entries.size]) } },
-                    headlineContent = { Text(stringResource(R.string.pages_row_length)) },
-                    trailingContent = { Text("${prefs.tvRowExtent.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-                )
-            }
-        }
-        item {
-            val places = dev.raven.core.pages.LetterBarPlace.entries
-            ListItem(
-                selected = false,
-                onClick = { update { it.copy(tvLetterBar = places[(it.tvLetterBar.ordinal + 1) % places.size]) } },
-                headlineContent = { Text(stringResource(R.string.pages_letter_bar)) },
-                trailingContent = { Text("${prefs.tvLetterBar.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-            )
-        }
-        item {
-            // Every page's rows: how many titles each loads at first (`rows/RowTitles`).
-            val titles = dev.raven.core.rows.RowTitles.of(prefs.rowTitles)
-            ListItem(
-                selected = false,
-                onClick = { update { it.copy(rowTitles = dev.raven.core.rows.RowTitles.next(titles)) } },
-                headlineContent = { Text(stringResource(R.string.pages_row_titles)) },
-                supportingContent = { Text(stringResource(R.string.pages_row_titles_detail)) },
-                trailingContent = { Text("$titles  ›", color = dev.raven.tv.ui.theme.accentText()) },
-            )
-        }
-        item {
-            // A library's full list: posters first, or details and artwork.
-            val on = prefs.tvGridDetails
-            val chosen = if (on) stringResource(R.string.customize_panel_layout_details) else stringResource(R.string.customize_panel_layout_posters)
-            ListItem(
-                selected = false,
-                onClick = { update { it.copy(tvGridDetails = !it.tvGridDetails) } },
-                headlineContent = { Text(stringResource(R.string.pages_grid_details)) },
-                supportingContent = { Text(if (on) stringResource(R.string.pages_grid_details_on) else stringResource(R.string.pages_grid_details_off)) },
-                trailingContent = { Text("$chosen  ›", color = dev.raven.tv.ui.theme.accentText()) },
-                modifier = Modifier.semantics { stateDescription = chosen },
-            )
-        }
-        // The menu: its kind, side, fading, sections, black, and its stops (only here: Customize links to this page).
-        item {
-            Column(Modifier.padding(top = 14.dp, bottom = 2.dp)) {
-                Text(stringResource(R.string.pages_main_menu), style = MaterialTheme.typography.titleMedium)
-            }
-        }
-        menuSettingItems(prefs, ::update, onMenuStops)
-        item {
-            Column(Modifier.padding(top = 14.dp, bottom = 2.dp)) {
-                Text(stringResource(R.string.pages_pages_cards), style = MaterialTheme.typography.titleMedium)
-            }
-        }
-        // A page is customized on the page itself (its theme, background, layout and rows): said here, for whoever looks for it.
-        item {
-            Text(
-                stringResource(R.string.pages_customize_on_page), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
-        item {
-            ListItem(
-                selected = false,
-                onClick = onEffects,
-                headlineContent = { Text(stringResource(R.string.pages_effects)) },
-                supportingContent = { Text(if (prefs.effects.on) stringResource(R.string.pages_on) else stringResource(R.string.pages_off)) },
-                trailingContent = { Text("›", color = dev.raven.tv.ui.theme.accentText()) },
-            )
-        }
-        item {
-            ListItem(
-                selected = false,
-                onClick = { update { it.copy(cardTitles = CardTitles.entries[(it.cardTitles.ordinal + 1) % CardTitles.entries.size]) } },
-                headlineContent = { Text(stringResource(R.string.pages_card_titles)) },
-                trailingContent = { Text("${prefs.cardTitles.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-            )
-        }
-        // A Home layout choice (it was in What's shown).
-        item { Toggle(stringResource(R.string.pages_in_progress_labels), stringResource(R.string.pages_in_progress_labels_detail), prefs.inProgressLabels) { update { it.copy(inProgressLabels = !it.inProgressLabels) } } }
-                item(key = "accent") {
-                    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.pages_accent), style = MaterialTheme.typography.titleMedium, )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AccentMode.entries.forEachIndexed { i, m ->
-                        FilterChip(selected = prefs.accent == m, onClick = { update { it.copy(accent = m) } }) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                m.argb?.let { Box(Modifier.width(12.dp).height(12.dp).background(Color(it), RoundedCornerShape(6.dp))) }
-                                Text(m.label.text(), Modifier.padding(start = if (m.argb != null) 8.dp else 0.dp))
-                            }
-                        }
-                    }
-                }
-                    }
-                }
-                item { Toggle(stringResource(R.string.pages_true_black), stringResource(R.string.pages_true_black_detail), prefs.trueBlack) { update { it.copy(trueBlack = !it.trueBlack) } } }
+                // The menu: its kind, side, fading, sections, black, and its stops (only here: Customize links to this page).
+                item { Heading(stringResource(R.string.pages_main_menu)) }
+                menuSettingItems(prefs, ::update, onMenuStops)
+                item { Heading(stringResource(R.string.pages_heading_this_tv)) }
                 item(key = "ambient") {
-                    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.pages_screensaver), style = MaterialTheme.typography.titleMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            dev.raven.core.ambient.Ambient.CHOICES.forEach { m ->
-                                FilterChip(selected = prefs.tvAmbientMinutes == m, onClick = { update { it.copy(tvAmbientMinutes = m) } }) { Text(if (m == 0) stringResource(R.string.pages_off) else stringResource(R.string.pages_minutes, m)) }
-                            }
-                        }
-                    }
-                }
-                item(key = "shown") {
                     ListItem(
                         selected = false,
-                        onClick = onShown,
-                        headlineContent = { Text(stringResource(R.string.pages_whats_shown)) },
-                        trailingContent = { Text("›", color = dev.raven.tv.ui.theme.accentText()) },
+                        onClick = { update { it.copy(tvAmbientMinutes = dev.raven.core.ambient.Ambient.CHOICES.let { c -> c[(c.indexOf(it.tvAmbientMinutes) + 1) % c.size] }) } },
+                        headlineContent = { Text(stringResource(R.string.pages_screensaver)) },
+                        trailingContent = { Text("${if (prefs.tvAmbientMinutes == 0) stringResource(R.string.pages_off) else stringResource(R.string.pages_minutes, prefs.tvAmbientMinutes)}  ›", color = dev.raven.tv.ui.theme.accentText()) },
                     )
                 }
-                item(key = "details") {
+                item(key = "profile") {
                     ListItem(
                         selected = false,
-                        onClick = onDetails,
-                        headlineContent = { Text(stringResource(R.string.pages_details_pages)) },
-                        supportingContent = { Text(dev.raven.core.details.DetailsLook.matching(prefs.detailsStyle)?.label?.text() ?: stringResource(R.string.pages_your_own)) },
-                        trailingContent = { Text("›", color = dev.raven.tv.ui.theme.accentText()) },
+                        onClick = onProfile,
+                        headlineContent = { Text(stringResource(R.string.settings_hub_display_profile)) },
+                        trailingContent = { Text("${profileName.orEmpty()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
                     )
-                }
-                item { Heading(stringResource(R.string.pages_heading_account), dev.raven.core.settings.SettingScope.EVERYWHERE) }
-                item { MissingEpisodesToggle(container) }
-            }
-            DisplayPage.SHOWN -> {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.pages_whats_shown), style = MaterialTheme.typography.displaySmall)
-                        dev.raven.tv.ui.settings.ScopeTag(dev.raven.core.settings.SettingScope.PROFILE, profileName)
-                    }
-                }
-                itemsIndexed(shown, key = { _, t -> t.first }) { i, (label, get, set) ->
-                    Toggle(label, null, get(prefs), if (i == 0) Modifier.focusRequester(first) else Modifier) { update { set(it, !get(it)) } }
-                }
-                item(key = "progress") {
-                    // How far into something you are: a bar along the card, a small circle in its corner, or nothing.
-                    ListItem(
-                        selected = false,
-                        onClick = { update { it.withProgress(dev.raven.core.pages.ProgressStyle.entries[(it.progress.ordinal + 1) % dev.raven.core.pages.ProgressStyle.entries.size]) } },
-                        headlineContent = { Text(stringResource(R.string.pages_progress)) },
-                        trailingContent = { Text("${prefs.progress.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-                    )
-                }
-                item {
-                    // An episode's card: its show's poster (its own picture where the show has none), or its own picture.
-                    ListItem(
-                        selected = false,
-                        onClick = { update { it.copy(episodePictures = dev.raven.core.pages.EpisodePictures.entries[(it.episodePictures.ordinal + 1) % dev.raven.core.pages.EpisodePictures.entries.size]) } },
-                        headlineContent = { Text(stringResource(R.string.pages_episode_pictures)) },
-                        supportingContent = { Text(stringResource(R.string.pages_episode_pictures_detail)) },
-                        trailingContent = { Text("${prefs.episodePictures.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-                    )
-                }
-            }
-            DisplayPage.DETAILS -> {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.pages_details_pages), style = MaterialTheme.typography.displaySmall)
-                        dev.raven.tv.ui.settings.ScopeTag(dev.raven.core.settings.SettingScope.PROFILE, profileName)
-                    }
-                }
-                // The look of a film's, show's and episode's page: the ready-made looks, then each part to mix
-                // (any part changed reads "Your own"). Classic keeps the layouts below.
-                item(key = "look-heading") { Heading(stringResource(R.string.pages_look)) }
-                item(key = "looks") {
-                    val style = prefs.detailsStyle
-                    val matching = dev.raven.core.details.DetailsLook.matching(style)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            dev.raven.core.details.DetailsLook.entries.forEachIndexed { i, look ->
-                                FilterChip(
-                                    selected = matching == look,
-                                    onClick = { update { it.copy(detailsStyle = look.style) } },
-                                    modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
-                                ) { Text(look.label.text()) }
-                            }
-                        }
-                        Text(
-                            matching?.detail?.text() ?: stringResource(R.string.pages_your_own),
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                if (!prefs.detailsStyle.classic) {
-                    item(key = "look-top") {
-                        val tops = dev.raven.core.details.DetailsTop.entries.filter { it != dev.raven.core.details.DetailsTop.CLASSIC }
-                        val top = prefs.detailsStyle.top
-                        ListItem(
-                            selected = false,
-                            onClick = { update { it.copy(detailsStyle = it.detailsStyle.copy(top = tops[(tops.indexOf(top) + 1) % tops.size])) } },
-                            headlineContent = { Text(stringResource(R.string.pages_look_top)) },
-                            supportingContent = { Text(top.detail.text()) },
-                            trailingContent = { Text("${top.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-                        )
-                    }
-                    item(key = "look-title") {
-                        val titles = dev.raven.core.details.DetailsTitleStyle.entries
-                        val title = prefs.detailsStyle.title
-                        ListItem(
-                            selected = false,
-                            onClick = { update { it.copy(detailsStyle = it.detailsStyle.copy(title = titles[(title.ordinal + 1) % titles.size])) } },
-                            headlineContent = { Text(stringResource(R.string.pages_look_title)) },
-                            supportingContent = { Text(title.detail.text()) },
-                            trailingContent = { Text("${title.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-                        )
-                    }
-                    item(key = "look-resume") {
-                        val resumes = dev.raven.core.details.ResumeStyle.entries
-                        val resume = prefs.detailsStyle.resume
-                        ListItem(
-                            selected = false,
-                            onClick = { update { it.copy(detailsStyle = it.detailsStyle.copy(resume = resumes[(resume.ordinal + 1) % resumes.size])) } },
-                            headlineContent = { Text(stringResource(R.string.pages_look_play)) },
-                            supportingContent = { Text(resume.detail.text()) },
-                            trailingContent = { Text("${resume.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-                        )
-                    }
-                    dev.raven.core.details.DetailsTouch.entries.forEach { touch ->
-                        item(key = "look-touch-${touch.name}") {
-                            Toggle(touch.label.text(), touch.detail.text(), prefs.detailsStyle.has(touch)) {
-                                update { it.copy(detailsStyle = it.detailsStyle.toggled(touch)) }
-                            }
-                        }
-                    }
-                }
-                // Three ready-made sets of what the page shows, then each part on its own (spoilers still apply to all of them).
-                item(key = "shown-heading") { Heading(stringResource(R.string.pages_details_shown)) }
-                item(key = "presets") {
-                    val matching = dev.raven.core.details.DetailsPreset.matching(prefs.detailsOff)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-                        dev.raven.core.details.DetailsPreset.entries.forEach { preset ->
-                            FilterChip(
-                                selected = matching == preset,
-                                onClick = { update { it.copy(detailsOff = preset.off) } },
-                            ) { Text(preset.label.text()) }
-                        }
-                    }
-                }
-                // The classic page's layout: standard, centred, or with the file's facts in a panel (any theme).
-                if (prefs.detailsStyle.classic) item(key = "layout") {
-                    val layouts = dev.raven.core.pages.DetailsLayout.entries
-                    ListItem(
-                        selected = false,
-                        onClick = { update { it.copy(detailsLayout = layouts[(it.detailsLayout.ordinal + 1) % layouts.size]) } },
-                        headlineContent = { Text(stringResource(R.string.pages_details_layout)) },
-                        supportingContent = { Text(prefs.detailsLayout.detail.text()) },
-                        trailingContent = { Text("${prefs.detailsLayout.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-                    )
-                }
-                // How a classic show's page and any season's page are arranged (any theme).
-                if (prefs.detailsStyle.classic) item(key = "show-layout") {
-                    val layouts = dev.raven.core.pages.ShowLayout.entries
-                    ListItem(
-                        selected = false,
-                        onClick = { update { it.copy(showLayout = layouts[(it.showLayout.ordinal + 1) % layouts.size]) } },
-                        headlineContent = { Text(stringResource(R.string.pages_show_layout)) },
-                        supportingContent = { Text(prefs.showLayout.detail.text()) },
-                        trailingContent = { Text("${prefs.showLayout.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-                    )
-                }
-                item(key = "season-layout") {
-                    val layouts = dev.raven.core.pages.SeasonLayout.entries
-                    ListItem(
-                        selected = false,
-                        onClick = { update { it.copy(seasonLayout = layouts[(it.seasonLayout.ordinal + 1) % layouts.size]) } },
-                        headlineContent = { Text(stringResource(R.string.pages_season_layout)) },
-                        supportingContent = { Text(prefs.seasonLayout.detail.text()) },
-                        trailingContent = { Text("${prefs.seasonLayout.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-                    )
-                }
-                dev.raven.core.details.DetailsPageKind.entries.forEach { kind ->
-                    val parts = dev.raven.core.details.DetailsPart.entries.filter { it.page == kind }
-                    item(key = "heading-${kind.name}") { Heading(kind.label.text()) }
-                    parts.forEach { part ->
-                        item(key = "part-${part.name}") {
-                            Toggle(part.label.text(), part.detail.text(), prefs.shows(part)) {
-                                update { p -> p.copy(detailsOff = if (p.shows(part)) p.detailsOff + part else p.detailsOff - part) }
-                            }
-                        }
-                    }
                 }
             }
             DisplayPage.WATCHING -> {
@@ -816,10 +404,21 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 item { Heading(stringResource(R.string.pages_heading_this_tv), dev.raven.core.settings.SettingScope.DEVICE) }
                 item { StillWatchingToggle(container) }
                 item { PictureInPictureToggle(container) }
+                item { Heading(stringResource(R.string.pages_heading_account), dev.raven.core.settings.SettingScope.EVERYWHERE) }
+                item { MissingEpisodesToggle(container) }
             }
         }
-    }
-    // The page opens on its first line (the Style line on Display), asked again until the list has laid it out.
+    } }
+    if (page == DisplayPage.LOOK) Row(Modifier.fillMaxSize()) {
+        list(Modifier.weight(1f))
+        // How everything looks now, and what Customize does. Read out from its words: the picture has none.
+        Column(Modifier.width(400.dp).padding(end = PagePadding, top = 128.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            dev.raven.showviews.look.StylePreview(prefs, prefs.appTheme, Modifier.fillMaxWidth())
+            Text(styleNow(container, prefs), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
+            Text(stringResource(R.string.pages_customize_where), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    } else list(Modifier)
+    // The page opens on its first line (Customize on Display), asked again until the list has laid it out.
     LaunchedEffect(page) {
         repeat(30) {
             if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect

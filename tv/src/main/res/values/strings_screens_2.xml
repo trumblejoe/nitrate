@@ -215,7 +215,6 @@
     <!-- Details: More -->
     <string name="details_more_from_year">From %1$s</string>
     <string name="details_more_how_it_plays">How it plays</string>
-    <string name="details_more_page_look">Look of details pages</string>
     <string name="details_more_group_notes">Group notes</string>
     <string name="details_more_watch_group">Watch group…</string>
     <string name="details_more_add_to_list">Add to a playlist or collection</string>
@@ -948,8 +947,6 @@
     <!-- Your pages, custom pages and Display settings -->
     <string name="pages_on">On</string>
     <string name="pages_off">Off</string>
-    <string name="pages_grid_details_on">The focused title\'s details at the top, its artwork behind · a section can have its own in Customize</string>
-    <string name="pages_grid_details_off">Two rows of large posters, with one line about the focused title · a section can have its own in Customize</string>
     <string name="pages_new_page">New page</string>
     <string name="pages_home_section">Pinned to Home</string>
     <string name="pages_name_example">e.g. Friday night</string>
@@ -961,9 +958,9 @@
     <string name="pages_no_rows">No rows yet</string>
     <string name="pages_your_own">Your own</string>
     <string name="pages_minutes">%1$d min</string>
-    <string name="pages_updown_along">Along the row, then rows</string>
-    <string name="pages_updown_between">Between rows</string>
     <string name="pages_easy_mode">Easy mode</string>
+    <string name="pages_customize_detail">Style, layout, rows, information and atmosphere</string>
+    <string name="pages_customize_where">Customize opens on Home, with the page beside your choices. You can also open it from the menu on any page, or from More on a film\'s or show\'s page.</string>
     <string name="pages_easy_mode_detail">Bigger text · fewer buttons</string>
     <string name="pages_in_progress_labels">In-progress labels on Continue Watching</string>
     <string name="pages_in_progress_labels_detail">Marks titles you have started, to tell them from the next episodes</string>
@@ -1060,31 +1057,16 @@
     <string name="pages_rename">Rename</string>
     <string name="pages_delete_page">Delete page</string>
     <string name="pages_display">Display</string>
-    <string name="pages_default_layout">Default layout</string>
-    <string name="pages_look">Look</string>
-    <string name="pages_arrangement">Arrangement</string>
-    <string name="pages_caption_corner">Caption corner</string>
-    <string name="pages_caption_size">Caption size</string>
-    <string name="pages_focus_style">Focus style</string>
-    <string name="pages_card_corners">Card corners</string>
-    <string name="pages_card_spacing">Card spacing</string>
     <string name="pages_row_marker">Row position</string>
     <string name="pages_clock">Clock</string>
     <string name="pages_caption_box">Caption box</string>
-    <string name="pages_updown">Up/Down</string>
-    <string name="pages_row_position">Row position</string>
-    <string name="pages_row_length">Row length</string>
     <string name="pages_letter_bar">A–Z bar</string>
     <string name="pages_row_titles">Titles per row</string>
     <string name="pages_row_titles_detail">How many titles each row loads at first, on every page. Rows set to Load more fetch further titles as you reach the end.</string>
     <string name="pages_grid_details">Library list layout</string>
     <string name="pages_main_menu">Main menu</string>
-    <string name="pages_pages_cards">Pages and cards</string>
-    <string name="pages_customize_on_page">Each page is customized on the page itself: press Menu there and choose Customize.</string>
-    <string name="pages_effects">Effects</string>
     <string name="pages_card_titles">Titles under cards</string>
     <string name="pages_theme">Theme</string>
-    <string name="pages_theme_detail">Colours, fonts, corners and focus for every screen. Each page\'s and row\'s own choices stay as they are.</string>
     <string name="theme_glass">Glass</string>
     <string name="theme_marquee">Marquee</string>
     <string name="theme_editorial">Editorial</string>
@@ -1097,8 +1079,6 @@
     <string name="theme_soft">Soft</string>
     <string name="pages_accent">Accent colour</string>
     <string name="pages_screensaver">Screensaver</string>
-    <string name="pages_whats_shown">What\'s shown</string>
-    <string name="pages_details_pages">Details pages</string>
     <string name="pages_progress">Progress on cards</string>
     <string name="pages_episode_pictures">Episode pictures</string>
     <string name="pages_episode_pictures_detail">On cards in rows</string>
@@ -1112,11 +1092,9 @@
     <string name="pages_menu">Menu</string>
     <string name="pages_rail_stays">Keep the rail in view</string>
     <string name="pages_rail_stays_detail">A column of icons stays beside the page, marking where you are.</string>
-    <string name="pages_details_layout">Layout</string>
     <string name="pages_look_top">Top of the page</string>
     <string name="pages_look_title">Title</string>
     <string name="pages_look_play">Play button</string>
-    <string name="pages_details_shown">What the page shows</string>
     <string name="pages_show_layout">Show pages</string>
     <string name="pages_season_layout">Season pages</string>
     <string name="layouts_episodes">Episodes</string>
@@ -1133,12 +1111,8 @@
     <string name="pages_all_sections">Show every library\'s sections</string>
     <string name="pages_black_menu">Black menu</string>
     <string name="pages_menu_stops">Menu stops</string>
-    <string name="style_title">Style</string>
-    <string name="style_detail">A complete look: the theme and every layout that goes with it.</string>
     <string name="style_your_own">Your own</string>
     <string name="style_changes_heading">Changed since you picked %1$s</string>
-    <string name="style_changes_title">Your changes</string>
-    <string name="style_changes_review">Review  ›</string>
     <string name="style_group_every_page">Every page</string>
     <string name="style_page_open">Open</string>
     <string name="style_page_folded">Closed</string>

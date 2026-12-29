@@ -65,7 +65,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Your pages / custom page** | Menu stop "Your pages" (in More); a stop of its own after "Add to the menu" (or via Menu stops); a Home section after "Pin to Home" | Library tab "Your pages"; pinned to Home's section list |
 | **Customize a page** (on the page only; Display says so) | Menu stop "Customize this page"; hold OK on any card | The sliders at the top of Home, a library or your own page (on a full list: Sort & filter → View); "Edit sections"; Library tab "Arrange" (the libraries' order) |
 | **One look on every row** | Customize → Rows (Every row); or one row → Fine-tune → "Use on every row…" (undone in Rows → "Each row its own", or in the changes list) | (Follows the display profile's) |
-| **Saved layouts** | Customize → Layout → "Save this layout as…" and "Your layouts" (Rename or delete… under them); Settings → Display → Default layout → Look | (No page layouts) |
+| **Saved layouts** | Customize → Layout → "Save this layout as…" and "Your layouts" (Rename or delete… under them) | (No page layouts) |
 | **Row editor** ("Edit rows" everywhere) | Customize → Rows → "Edit rows"; a row's dialog → "Edit rows"; a section's choices → "Edit rows" | Customize → "Edit rows"; a section's "Edit rows" in Edit sections |
 | **Menu stops** | Settings → Display → Menu stops | (No menu) |
 | **Movie night** | Menu stop "Movie night" | Library tab card "Movie night" or "Movie night with …"; the "asked" prompt |
@@ -103,7 +103,8 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Your equipment** (connection, TV, speakers, receiver) | Picture & Sound → "Your equipment"; Checkup's "Speakers" | The same two |
 | **Advanced playback** | Picture & Sound → "Advanced"; What this device plays → a format | The same two |
 | **Speakers** | The start-up prompt; Picture & Sound → Your equipment; the player's More → Speakers; Checkup "Speakers" | The prompt; Picture & Sound → Your equipment; Checkup |
-| **Style** (the whole look) | Settings → Display → Style; first-run setup "Choose your look" | The same |
+| **Style** (the whole look) | Customize → Style; first-run setup "Choose your look" | Settings → Display → Style; first-run setup "Choose your look" |
+| **Film, show, season and episode pages** (their look, parts, theme music) | More → "Customize this page" on one; Customize → "Film, show and episode pages"; Settings search | Settings → Display → Details pages |
 | **Subtitle look** | Settings → Subtitles (everything); first-run setup "Subtitles"; player More → "Subtitle look for this show" | The same |
 | **Hide spoilers** | Settings → While watching; first-run setup "Hide spoilers?" | The same |
 | **Checkup** (every check of this device) | Settings → Tools; the dot on Settings and the avatar while checks are due | Settings → Tools |
