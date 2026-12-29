@@ -12,6 +12,7 @@ import dev.raven.core.playback.TrackPill as P
 import dev.raven.core.playback.TrackMark as M
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollTo
+import dev.raven.mobile.ui.TrickplayPreview
 import dev.raven.mobile.ui.LowerQualityPrompt
 import dev.raven.mobile.ui.RepackagePrompt
 import androidx.compose.ui.test.onFirst
@@ -248,7 +249,7 @@ class ScreenshotTest {
         shoot("phone-seek-picture-end") { actions ->
             val end = with(androidx.compose.ui.platform.LocalDensity.current) { 395.dp.toPx() to 700.dp.toPx() }
             Box(Modifier.fillMaxSize().background(Color(0xFFD08040))) {
-                dev.raven.mobile.ui.TrickplayPreview(actions.server, "m1", dev.raven.core.model.TrickplayInfo(320, 180, 10, 10, 700, 10_000, "s"), 6_900_000, end.first, end.second)
+                TrickplayPreview(actions.server, "m1", dev.raven.core.model.TrickplayInfo(320, 180, 10, 10, 700, 10_000, "s"), 6_900_000, end.first, end.second)
             }
         }
         val words = compose.onNodeWithText("1:55:00").fetchSemanticsNode().boundsInRoot
