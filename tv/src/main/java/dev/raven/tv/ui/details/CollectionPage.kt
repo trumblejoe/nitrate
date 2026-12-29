@@ -290,7 +290,7 @@ private fun CollectionLook(
         Box(Modifier.fillMaxSize()) {
             LookBackdrop(look, art, repository, tint)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                    CollectionFrame(
+                    ListFrame(
                         look, poster = dev.raven.core.details.LookPages.listPoster(collection, ordered.filter { !it.isMissing }, status.next), letterbox = art, repository = repository,
                         title = { LookTitle(collection, collection.name, look.title, repository.logoUrl(collection), null, null) },
                         words = { inBand ->
@@ -339,9 +339,9 @@ private fun CollectionLook(
 private val dev.raven.core.details.DetailsTop.keepsTheScreen: Boolean get() =
     this == dev.raven.core.details.DetailsTop.STEADY || this == dev.raven.core.details.DetailsTop.FULL_FRAME || this == dev.raven.core.details.DetailsTop.POSTER
 
-/** The look's frame ([LookFrame]), or for a look that would fill the first screen, its words at the top. */
+/** A collection's or playlist's page in a look: the look's frame ([LookFrame]), or for a look that would fill the first screen, its words at the top. */
 @Composable
-private fun CollectionFrame(
+internal fun ListFrame(
     look: dev.raven.core.details.DetailsStyle, poster: MediaItem, letterbox: MediaItem, repository: MediaServer,
     title: @Composable () -> Unit, words: @Composable (inBand: Boolean) -> Unit, actions: @Composable () -> Unit, below: @Composable () -> Unit,
 ) {

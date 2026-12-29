@@ -401,7 +401,7 @@ private fun LibraryGrid(actions: AppActions, library: MediaItem) {
 }
 
 @Composable
-fun PlaylistScreen(actions: AppActions, playlistId: String, group: String? = null, at: String? = null) {
+fun PlaylistScreen(actions: AppActions, playlistId: String, group: String? = null, at: String? = null, from: String? = null) {
     // Group (entered from a watch group, or picked in the page's pill) or Individual: its parts' marks and plays follow it.
     var viewing by androidx.compose.runtime.saveable.rememberSaveable(playlistId) { mutableStateOf(group) }
     val here = remember(actions, viewing) { actions.fromGroup(viewing) }
@@ -410,15 +410,15 @@ fun PlaylistScreen(actions: AppActions, playlistId: String, group: String? = nul
         val own = dev.raven.core.playlists.PlaylistRuns.playlist(playlistId)
         val page = dev.raven.core.partners.Viewing.playlistFor(own, to, actions.container.partners.value)
         if (page == own) viewing = to
-        else actions.nav.navigate(PlaylistRoute(page, group = to)) { popUpTo<PlaylistRoute> { inclusive = true } }
+        else actions.nav.navigate(PlaylistRoute(page, group = to, collection = from)) { popUpTo<PlaylistRoute> { inclusive = true } }
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalViewing provides Viewing(viewing, switch)) {
-        PlaylistPage(here, playlistId, at)
+        PlaylistPage(here, playlistId, at, from)
     }
 }
 
 @Composable
-private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = null) {
+private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = null, /** The collection it was opened from (Watch orders): its artwork stays behind the page. */ from: String? = null) {
     val server = actions.server
     val playlistId = dev.raven.core.playlists.PlaylistRuns.playlist(openedAs)
     // At the user's own pace, or on its broadcast schedule, each with a record of its own: a card says which,
@@ -440,7 +440,10 @@ private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = nu
     var entries by retained<List<MediaItem>?>("playlist-entries/$sitting") { null }
     // The run was asked for: the list waits for it, as it says what's watched and so what folds away.
     var read by remember(playlistId, sitting) { mutableStateOf(false) }
+    var franchise by retained<MediaItem?>("playlist-from/$from") { null }
     LaunchedEffect(playlistId, sitting, refresh) {
+        // Before the page is drawn, so the artwork never changes under it.
+        if (from != null && franchise == null) franchise = runCatching { server.getItem(from) }.getOrNull()
         runCatching { server.getItem(playlistId) }.getOrNull()?.let { playlist = it }
         items = runCatching { server.playlistItems(playlistId) }.getOrElse { items ?: emptyList() }
         if (items.orEmpty().any { it.mediaKind != MediaKind.AUDIO }) {
@@ -499,7 +502,7 @@ private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = nu
     }
     // Display → Details pages → Look: the playlist drawn as titles are (core `LookPages`), Classic as before.
     val lookStyle = LocalDisplayPrefs.current.detailsStyle.takeIf { playlist != null && dev.raven.core.details.LookPages.draws(it, dev.raven.core.details.LookPage.PLAYLIST) }
-    val lookArt = playlist?.let { pl -> dev.raven.core.details.LookPages.listArt(pl, items.orEmpty(), null) { server.backdropUrl(it) != null } }
+    val lookArt = playlist?.let { pl -> dev.raven.core.details.LookPages.listArt(franchise?.takeIf { server.backdropUrl(it) != null } ?: pl, items.orEmpty(), null) { server.backdropUrl(it) != null } }
     PlaylistFrame(actions, lookStyle, lookArt, playlist?.name ?: "") { padding ->
         // On its broadcast schedule, the titles stand as they come round; put in order as the playlist itself is.
         val list = pace?.entries?.takeIf { !editing } ?: items
@@ -612,12 +615,12 @@ private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = nu
                         look, poster = dev.raven.core.details.LookPages.listPoster(pl, list, videoNext), art = lookArt ?: pl, server = server, wide = wideDetails(), title = title,
                         words = { inBand ->
                             if (!inBand) title()
-                            GuidePills(recommended, missing)
                             val runtime = list.sumOf { it.runtimeMs ?: 0L }
                             Text(
                                 listOfNotNull(pluralStringResource(Res.plurals.library_screens_items, list.size, list.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString("  ·  "),
                                 style = LocalLookType.current?.fact ?: MaterialTheme.typography.titleSmall, color = LocalLookType.current?.quiet ?: androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f),
                             )
+                            GuidePills(recommended, missing)
                             status?.takeIf { it.total > 0 }?.let { st ->
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.18f))) {

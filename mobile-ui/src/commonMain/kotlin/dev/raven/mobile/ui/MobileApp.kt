@@ -88,7 +88,7 @@ import org.jetbrains.compose.resources.stringResource
 /** [group]: opened from that watch group's card on Home's Watching together row (plays from the page count as from the card). [show]: an episode's show, for Back ([openDetails]). */
 @Serializable data class DetailsRoute(val itemId: String, val seasonId: String? = null, val artKey: String? = null, val group: String? = null, val playlist: String? = null, val collection: String? = null, val show: String? = null)
 /** A playlist's page; [at]: opened at that title's entry (a "Continue your playlists" card). */
-@Serializable data class PlaylistRoute(val playlistId: String, val group: String? = null, val at: String? = null)
+@Serializable data class PlaylistRoute(val playlistId: String, val group: String? = null, val at: String? = null, val collection: String? = null)
 /** The versions in one of the Playlists page's stacks: the one holding [playlistId], in the library [libraryId]. */
 @Serializable data class PlaylistVersionsRoute(val libraryId: String, val playlistId: String)
 /** A watch group's page ([titleId]: which of its titles to show first). */
@@ -294,7 +294,7 @@ class AppActions(
             item.playlistCard && playlistId != null && !item.isRewatch -> nav.navigate(PlaylistRoute(playlistId, group = group, at = item.id))
             item.kind == ItemKind.SEASON && series != null -> nav.openDetails(DetailsRoute(series, seasonId = item.id, group = group, playlist = tag(item).playlistId, collection = tag(item).collectionId))
             item.kind == ItemKind.LIBRARY -> nav.navigate(LibraryRoute(item.id))
-            item.kind == ItemKind.PLAYLIST -> nav.navigate(PlaylistRoute(item.id, group = group))
+            item.kind == ItemKind.PLAYLIST -> nav.navigate(PlaylistRoute(item.id, group = group, collection = tag(item).collectionId))
             // Opened from a playlist: its plays stay sittings of that playlist.
             else -> nav.openDetails(DetailsRoute(item.id, artKey = artKey, group = group, playlist = tag(item).playlistId, collection = tag(item).collectionId, show = series))
         }
@@ -661,7 +661,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 DetailsScreen(actions, route.itemId, route.seasonId, route.artKey, group = route.group, playlist = route.playlist, route.collection, onShown = { show, season -> nav.noteShown(entry, show, season) }, lastSeason = entry.lastSeason().collectAsState().value)
                 }
             }
-            screen<PlaylistRoute> { entry -> entry.toRoute<PlaylistRoute>().let { r -> PlaylistScreen(actions, r.playlistId, group = r.group, at = r.at) } }
+            screen<PlaylistRoute> { entry -> entry.toRoute<PlaylistRoute>().let { r -> PlaylistScreen(actions, r.playlistId, group = r.group, at = r.at, from = r.collection) } }
             screen<PlaylistVersionsRoute> { entry -> entry.toRoute<PlaylistVersionsRoute>().let { r -> PlaylistVersionsScreen(actions, r.libraryId, r.playlistId) } }
             screen<GroupRoute> { entry -> entry.toRoute<GroupRoute>().let { r -> GroupScreen(actions, r.groupId, r.titleId) } }
             screen<WatchGroupsRoute> { WatchGroupsScreen(actions) }
