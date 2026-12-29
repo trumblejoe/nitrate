@@ -145,12 +145,15 @@ class PlayStartTest {
                 val session = PlaybackSession(activity, server, container.playbackSettings, "This device", onEnded = {})
                 session.load("s2e4", fromStart = false, startMs = startMs)
                 val end = System.currentTimeMillis() + 15_000
-                while (session.player.playbackState != androidx.media3.common.Player.STATE_READY && System.currentTimeMillis() < end) { ShadowLooper.idleMainLooper(); Thread.sleep(2) }
+                while (session.player.playbackState != androidx.media3.common.Player.STATE_READY && System.currentTimeMillis() < end) {
+                    // The clock moves on too: the player's own thread waits on it between looks at the file.
+                    ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.MILLISECONDS); Thread.sleep(5)
+                }
                 assertEquals(session.eventLog().joinToString("\n"), androidx.media3.common.Player.STATE_READY, session.player.playbackState)
                 return session.player.currentPosition.also { session.release() }
             }
-            assertEquals(5_000.0, startsAt(null).toDouble(), 900.0)
             assertEquals(8_000.0, startsAt(8_000).toDouble(), 900.0)
+            assertEquals(5_000.0, startsAt(null).toDouble(), 900.0)
         }
     }
 

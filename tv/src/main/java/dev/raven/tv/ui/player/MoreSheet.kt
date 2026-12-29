@@ -250,7 +250,7 @@ internal fun PlayerChoicesTab(choices: PlayerChoices, tools: List<PlayerAction> 
     Column(
         // ▼ from the tabs lands on Info, the first tool (without tools, on the speed that's on), not whichever chip is nearest.
         // (Not while coming back from a page: focus goes to that page's chip.)
-        Modifier.then(if (opened == null) Modifier.focusRestorer(first) else Modifier).verticalScroll(scroll),
+        Modifier.then(if (opened == null) Modifier.focusRestorer(first) else Modifier).verticalScroll(scroll).padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (tools.isNotEmpty()) Line(stringResource(R.string.more_sheet_tools)) {
