@@ -243,7 +243,7 @@ public class SettingsController : ControllerBase
             "people"),
         new LogicSettingsSection(
             "Franchise collections",
-            "An ordinary Jellyfin collection for each franchise in your libraries, films and shows together, such as every Star Wars film and series. They come from the Nitrate Metadata DB plugin; a title it has in no collection goes by the TMDB or TheTVDB collection in its own metadata. Your changes stay: a title you take out isn't put back, one you add stays, and a collection you rename or delete is left that way. They are updated every night and ten minutes after titles are added or removed.",
+            "An ordinary Jellyfin collection for each franchise in your libraries, films and shows together, such as every Star Wars film and series. They come from the Raven Metadata DB plugin; a title it has in no collection goes by the TMDB or TheTVDB collection in its own metadata. Your changes stay: a title you take out isn't put back, one you add stays, and a collection you rename or delete is left that way. They are updated every night and ten minutes after titles are added or removed.",
             Franchise(franchises ?? new Nitrate.Companion.Franchises.FranchiseSettings()),
             "collections"),
         new LogicSettingsSection(

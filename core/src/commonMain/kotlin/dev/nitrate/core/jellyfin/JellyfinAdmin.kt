@@ -309,7 +309,7 @@ internal class JellyfinAdmin(private val c: JellyfinClient) {
     }
 
     /**
-     * The Nitrate Metadata DB plugin's values for a title (its own route, open to anyone who can see
+     * The Raven Metadata DB plugin's values for a title (its own route, open to anyone who can see
      * the title). Only a hint for the Details tab: without the plugin (404) or on any refusal, none.
      */
     suspend fun databaseValues(itemId: String): dev.nitrate.core.admin.DatabaseValues {
@@ -333,7 +333,7 @@ internal class JellyfinAdmin(private val c: JellyfinClient) {
     }
 
     /**
-     * The versions of a show the Nitrate Metadata DB plugin has (admins only: any refusal is none). One
+     * The versions of a show the Raven Metadata DB plugin has (admins only: any refusal is none). One
      * from a plugin too old to say each season's episodes is left out: it also lost episode numbers
      * when a change of order fetched the show again.
      */

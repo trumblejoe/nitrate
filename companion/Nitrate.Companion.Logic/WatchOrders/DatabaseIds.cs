@@ -15,7 +15,7 @@ public sealed record DatabaseIds(
     [property: JsonPropertyName("nitrate")] string? Nitrate = null)
 {
     /// <summary>
-    /// The provider name of the Nitrate Metadata DB plugin (github.com/trumblejoe/nitrate-metadata-db),
+    /// The provider name of the Raven Metadata DB plugin (github.com/trumblejoe/nitrate-metadata-db),
     /// whose ids look like "tv-0a1b2c3d" and "mv-0a1b2c3d".
     /// </summary>
     public const string NitrateProvider = "NitrateDb";

@@ -60,7 +60,7 @@ public sealed record FranchisePlan(
 }
 
 /// <summary>
-/// Which collections a library should have. The Nitrate Metadata DB comes first: one for each
+/// Which collections a library should have. The Raven Metadata DB comes first: one for each
 /// franchise or film series that isn't inside another. A title it puts in none goes by the TMDB
 /// collection its metadata gives, then by TheTVDB's lists: into the franchise that number (or the
 /// other titles with it) belongs to, else into a collection of its own.

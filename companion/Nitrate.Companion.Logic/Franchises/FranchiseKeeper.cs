@@ -211,7 +211,7 @@ public class FranchiseKeeper
         if (feed is null && kept.Keys.Any(k => k.StartsWith("co-", StringComparison.Ordinal)))
         {
             // Off, updating or not downloaded: what was made from it stays as it is meanwhile.
-            _log.LogInformation("Franchise collections: the Nitrate Metadata DB can't be read now, so they're left as they are");
+            _log.LogInformation("Franchise collections: the Raven Metadata DB can't be read now, so they're left as they are");
             return;
         }
 

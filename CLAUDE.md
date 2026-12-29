@@ -2,7 +2,7 @@
 
 Jellyfin client for Android TV, Android phones/tablets, and (later) iOS. Kotlin (Multiplatform core), Compose, Media3, Ktor.
 
-The app is called **Raven** (it was Nitrate): everything a person reads says Raven (the plugin: Raven Companion), in all new work too. Kept as Nitrate, because installs, updates and saved things go by them: the repository, packages, classes, `/Nitrate/…` routes and headers, stored keys, release file names, the Windows and Mac data and download folders, the `Nitrate Test` title tag, and the Companion's name inside Jellyfin (`Plugin.Name`, the manifest's `NAME`, the segment provider): Jellyfin 12.4 finds a plugin's updates, and the version one replaces, by name, so directions to its page say Dashboard → Plugins → Nitrate Companion. "Nitrate Metadata DB" is a separate plugin with its own name. The apps call themselves `ClientNames` to the server.
+The app is called **Raven** (it was Nitrate): everything a person reads says Raven (the plugin: Raven Companion), in all new work too. Kept as Nitrate, because installs, updates and saved things go by them: the repository, packages, classes, `/Nitrate/…` routes and headers, stored keys, release file names, the Windows and Mac data and download folders, the `Nitrate Test` title tag, and the Companion's name inside Jellyfin (`Plugin.Name`, the manifest's `NAME`, the segment provider): Jellyfin 12.4 finds a plugin's updates, and the version one replaces, by name, so directions to its page say Dashboard → Plugins → Nitrate Companion. The Raven Metadata DB plugin (its own repository, nitrate-metadata-db) is the same: "Nitrate Metadata DB" in Jellyfin's plugin and downloader lists. The apps call themselves `ClientNames` to the server.
 
 ## Modules
 

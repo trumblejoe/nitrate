@@ -173,7 +173,7 @@ credit their sources in their descriptions.
 ## Franchise collections
 
 Off until an admin turns them on (Dashboard → Plugins → Nitrate Companion → Collections). Each franchise in the libraries
-gets an ordinary Jellyfin collection, films and shows together, from the Nitrate Metadata DB plugin where it is installed,
+gets an ordinary Jellyfin collection, films and shows together, from the Raven Metadata DB plugin where it is installed,
 else from the TMDB or TheTVDB collection in a title's own metadata. Changes people make to them stay. They are updated by
 the same task as the smart collections.
 

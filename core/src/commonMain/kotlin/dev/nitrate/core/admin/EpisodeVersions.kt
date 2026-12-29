@@ -5,7 +5,7 @@ import dev.nitrate.core.words.plural
 import dev.nitrate.core.words.words
 
 /**
- * One of the orders the Nitrate Metadata DB numbers a show's episodes in, some of them versions cut
+ * One of the orders the Raven Metadata DB numbers a show's episodes in, some of them versions cut
  * differently (`GET /NitrateMetadataDb/Series/{id}/Orderings`): Netflix's re-cut, a DVD order, a fan cut.
  */
 data class EpisodeVersion(

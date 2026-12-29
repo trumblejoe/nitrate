@@ -1,7 +1,7 @@
 package dev.nitrate.core.admin
 
 /**
- * What the Nitrate Metadata DB plugin would fill for a title on a refresh
+ * What the Raven Metadata DB plugin would fill for a title on a refresh
  * (`GET /NitrateMetadataDb/Items/{id}/Values`), for marking which of the title's values in Manage →
  * Details are the database's. Jellyfin keeps no record of which provider gave which value, so this is
  * a comparison: a value that is the database's is marked so, with where the database got it; one

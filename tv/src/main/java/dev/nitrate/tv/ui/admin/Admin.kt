@@ -168,7 +168,7 @@ private fun LabeledField(label: String, value: String, modifier: Modifier = Modi
 }
 
 /**
- * Under a field: whether its value is the Nitrate Metadata DB's (and where the database got it), or
+ * Under a field: whether its value is the Raven Metadata DB's (and where the database got it), or
  * what the database has instead, with Use. Nothing when the database has no value for it.
  */
 @Composable
@@ -297,7 +297,7 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
     var stored by remember { mutableStateOf<ItemMetadata?>(null) }
     var reordering by remember { mutableStateOf(false) }
     LaunchedEffect(item.id) { runCatching { repository.metadata(item.id) }.onSuccess { m = it; stored = it }.onFailure { error = it.said() } }
-    // What the Nitrate Metadata DB plugin would fill, to mark the values that are the database's (none without it).
+    // What the Raven Metadata DB plugin would fill, to mark the values that are the database's (none without it).
     val db by produceState(dev.nitrate.core.admin.DatabaseValues.NONE, item.id) {
         value = runCatching { repository.databaseValues(item.id) }.getOrDefault(dev.nitrate.core.admin.DatabaseValues.NONE)
     }

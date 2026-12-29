@@ -19,7 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The Nitrate Metadata DB plugin's values for a title, and how the Details tab marks each field against them. */
+/** The Raven Metadata DB plugin's values for a title, and how the Details tab marks each field against them. */
 class DatabaseValuesTest {
     private val server = "http://jf.example:8096"
     private val item = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
