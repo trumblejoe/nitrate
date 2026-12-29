@@ -29,9 +29,9 @@ In Jellyfin: **Dashboard → Plugins → Repositories → +**, and add
 
     https://github.com/trumblejoe/nitrate/releases/download/companion-repo/manifest.json
 
-Then install **Nitrate Companion** (Raven Companion's name in Jellyfin) from the catalogue and restart the server. Each Raven release
-also carries the plugin as `nitrate-companion-<version>.zip` for installing by hand (unzip into the
-server's `plugins/Nitrate Companion_<version>` folder).
+Then install **Raven Companion** from the catalogue and restart the server. Each Raven release
+also carries the plugin as `raven-companion-<version>.zip` for installing by hand (unzip into the
+server's `plugins/Raven Companion_<version>` folder).
 
 Jellyfin 12.4 or later (built against Jellyfin's 12.4 libraries, .NET 10).
 
@@ -39,7 +39,7 @@ Jellyfin 12.4 or later (built against Jellyfin's 12.4 libraries, .NET 10).
 
 In the identity provider, make an OpenID Connect client (confidential with a secret, or public:
 PKCE is always used) with the redirect address `https://<your server>/Nitrate/Sso/Callback`. Then
-in Jellyfin: **Dashboard → Plugins → Nitrate Companion**, switch on single sign-on and fill in the
+in Jellyfin: **Dashboard → Plugins → Raven Companion**, switch on single sign-on and fill in the
 issuer address, client id and secret. The settings page shows the exact redirect address; set a
 public server address there if Jellyfin sits behind a reverse proxy.
 
@@ -172,14 +172,14 @@ credit their sources in their descriptions.
 
 ## Franchise collections
 
-Off until an admin turns them on (Dashboard → Plugins → Nitrate Companion → Collections). Each franchise in the libraries
+Off until an admin turns them on (Dashboard → Plugins → Raven Companion → Collections). Each franchise in the libraries
 gets an ordinary Jellyfin collection, films and shows together, from the Raven Metadata DB plugin where it is installed,
 else from the TMDB or TheTVDB collection in a title's own metadata. Changes people make to them stay. They are updated by
 the same task as the smart collections.
 
 ## Smart collections
 
-Admins add rules on the plugin's settings page (Dashboard → Plugins → Nitrate Companion). Each rule keeps an ordinary
+Admins add rules on the plugin's settings page (Dashboard → Plugins → Raven Companion). Each rule keeps an ordinary
 Jellyfin collection up to date: every condition filled in must hold (films or shows, libraries, genres, tags, studios, age
 ratings, release years, community rating, running time, added in the last N days, 4K only, HDR only), and in a list any
 one entry will do. The "Update smart collections" task runs nightly and ten minutes after titles are added or removed;

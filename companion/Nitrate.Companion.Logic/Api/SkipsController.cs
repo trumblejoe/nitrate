@@ -156,7 +156,8 @@ public record SkipHint(Guid EpisodeId, long? AtMs, long? SharedMs, Said Why);
 public class SkipsController : ControllerBase
 {
     private const string UserIdClaim = "Jellyfin-UserId";
-    private const string ProviderName = "Nitrate Companion";
+    /// <summary>The segment provider's name in Jellyfin; the second is an older plugin's, which this logic may run in.</summary>
+    private static readonly string[] ProviderNames = ["Raven Companion", "Nitrate Companion"];
     private readonly ILibraryManager _library;
     private readonly IUserManager _users;
     private readonly IntroStore _intros;
@@ -693,7 +694,7 @@ public class SkipsController : ControllerBase
                 return false;
             }
 
-            var ids = _segments.GetSupportedProviders(item).Where(p => p.Name == ProviderName).Select(p => p.Id).Append(ProviderName);
+            var ids = _segments.GetSupportedProviders(item).Where(p => ProviderNames.Contains(p.Name)).Select(p => p.Id).Concat(ProviderNames);
             return ids.Any(id => disabled.Contains(id, StringComparer.OrdinalIgnoreCase));
         }
         catch (Exception)

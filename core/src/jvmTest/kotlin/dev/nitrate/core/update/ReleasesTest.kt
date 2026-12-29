@@ -84,4 +84,13 @@ class ReleasesTest {
         // Phone releases are untouched by the desktop's assets.
         assertEquals("nitrate-mobile-0.0.0-dev.20.apk", Releases.parse(body, "mobile").single().apkName)
     }
+
+    @Test
+    fun `a release's Raven files are taken, or the Nitrate ones of an earlier release`() {
+        fun body(vararg names: String) = """[{"tag_name":"v0.1.400","name":"Raven 0.1.400","prerelease":false,"draft":false,"body":"<!-- nitrate-version-code: 1400 -->",
+            "assets":[${names.joinToString(",") { """{"name":"$it","browser_download_url":"https://example/$it"}""" }}]}]"""
+        assertEquals("raven-tv-0.1.400.apk", Releases.parse(body("nitrate-tv-0.1.400.apk", "raven-tv-0.1.400.apk"), "tv").single().apkName)
+        assertEquals("nitrate-tv-0.1.400.apk", Releases.parse(body("nitrate-tv-0.1.400.apk", "raven-mobile-0.1.400.apk"), "tv").single().apkName)
+        assertEquals(emptyList(), Releases.parse(body("raven-mobile-0.1.400.apk"), "tv"))
+    }
 }

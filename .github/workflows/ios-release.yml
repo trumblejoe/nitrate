@@ -139,7 +139,7 @@ jobs:
         run: |
           mkdir -p dist/Payload
           cp -R iosApp/build/Build/Products/Release-iphoneos/Nitrate.app dist/Payload/
-          (cd dist && zip -qr "nitrate-ios-$NAME.ipa" Payload && rm -rf Payload)
+          (cd dist && zip -qr "raven-ios-$NAME.ipa" Payload && rm -rf Payload)
       - uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
@@ -172,15 +172,15 @@ jobs:
           if [ "$BUILT" != "true" ]; then
             mkdir -p dist
             gh release download "$FROM" --pattern "$ASSET" --dir prev
-            cp "prev/$ASSET" "dist/nitrate-ios-$NAME.ipa"
+            cp "prev/$ASSET" "dist/raven-ios-$NAME.ipa"
             # Say so in the notes: the app inside is the same as in the earlier release.
             notes=$(gh release view "$TAG" --json body --jq .body)
             gh release edit "$TAG" --notes "$notes
 
           iPhone/iPad: nothing it's built from changed since $FROM, so this is that build ($ASSET) under this release's name."
           fi
-          test -f "dist/nitrate-ios-$NAME.ipa"
-          gh release upload "$TAG" "dist/nitrate-ios-$NAME.ipa" --clobber
+          test -f "dist/raven-ios-$NAME.ipa"
+          gh release upload "$TAG" "dist/raven-ios-$NAME.ipa" --clobber
       - name: SHA256SUMS
         env:
           GH_TOKEN: ${{ github.token }}

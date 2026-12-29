@@ -598,7 +598,7 @@ interface MediaServer : dev.nitrate.core.playlists.WatchOrderServer {
      */
     suspend fun stopsSettled() {}
 
-    /** Files titled "Nitrate Test …" for the audio channel test, always as the original file. */
+    /** Files titled "Raven Test …" (or "Nitrate Test …") for the audio channel test, always as the original file. */
     suspend fun channelTestClips(): List<ChannelClip>
 
     // ---- Administration (server admins) ----

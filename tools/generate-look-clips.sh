@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generates the "does it look right?" clips shipped inside the Nitrate Companion plugin
+# Generates the "does it look right?" clips shipped inside the Raven Companion plugin
 # (companion/Nitrate.Companion/TestClips/look_*, served at /Nitrate/TestClips, kind Look): the TV &
 # receiver check plays each and asks what the person sees.
 #

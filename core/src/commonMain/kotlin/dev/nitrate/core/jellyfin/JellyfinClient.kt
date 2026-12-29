@@ -1915,17 +1915,19 @@ class JellyfinClient(
     }
 
     override suspend fun channelTestClips(): List<ChannelClip> {
-        val items = get(
-            "Items",
-            query = mapOf(
-                "searchTerm" to ChannelTest.SERVER_TAG,
-                "recursive" to true,
-                "includeItemTypes" to "Movie,Video,Episode,Audio,MusicVideo",
-                "fields" to "MediaSources,MediaStreams",
-                "limit" to 50,
-            ),
-        ).decode<QueryResultDto<ItemDto>>().items
-        return items.filter { it.name?.contains(ChannelTest.SERVER_TAG, ignoreCase = true) == true }.map { item ->
+        val items = ChannelTest.SERVER_TAGS.flatMap { tag ->
+            get(
+                "Items",
+                query = mapOf(
+                    "searchTerm" to tag,
+                    "recursive" to true,
+                    "includeItemTypes" to "Movie,Video,Episode,Audio,MusicVideo",
+                    "fields" to "MediaSources,MediaStreams",
+                    "limit" to 50,
+                ),
+            ).decode<QueryResultDto<ItemDto>>().items.filter { it.name?.contains(tag, ignoreCase = true) == true }
+        }
+        return items.distinctBy { it.id }.map { item ->
             val source = item.mediaSources?.firstOrNull()
             val streams = source?.mediaStreams.orEmpty()
             val audio = streams.firstOrNull { it.index == source?.defaultAudioStreamIndex } ?: streams.firstOrNull { it.type == "Audio" }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Packages the Nitrate Companion plugin and keeps its Jellyfin plugin-repository manifest.
+"""Packages the Raven Companion plugin and keeps its Jellyfin plugin-repository manifest.
 
 The plugin is a shell Jellyfin loads (Nitrate.Companion.dll) and logic the shell loads and swaps
 without a restart (Nitrate.Companion.Logic.dll and its libraries, as a logic package); see
@@ -32,10 +32,13 @@ import zipfile
 from datetime import datetime, timezone
 
 GUID = "04250121-a5d6-40da-99fc-242a178b3d2c"  # Plugin.PluginId: never change it.
-# Jellyfin 12.4 finds a plugin's updates, and the older version one replaces, by this name (and by
-# Plugin.Name, which it copies over it): renamed, both versions would load and updates would stop.
-# Later Jellyfins go by the id; until the plugin needs one of those, it keeps the app's first name.
-NAME = "Nitrate Companion"
+# The plugin's name in Jellyfin's catalogue.
+NAME = "Raven Companion"
+# The name in every package's meta.json: the plugin's first one, for good. At a start Jellyfin 12.4
+# takes two copies for versions of one plugin (and deletes the older) only when these names are the
+# same, and servers updating from before December 2026 have this one. The plugin's own name takes its
+# place when it first loads (companion/Nitrate.Companion/OwnName.cs).
+FIRST_NAME = "Nitrate Companion"
 DESCRIPTION = "Chat during watch-together and other server features for the Raven apps."
 OVERVIEW = "Server features for the Raven apps"
 OWNER = "Raven"
@@ -85,7 +88,7 @@ def logic(dll_dir, version, out):
 
 def package(dll_dir, version, abi, out, logic_zip=None):
     meta = {
-        "category": CATEGORY, "changelog": "", "description": DESCRIPTION, "guid": GUID, "name": NAME,
+        "category": CATEGORY, "changelog": "", "description": DESCRIPTION, "guid": GUID, "name": FIRST_NAME,
         "overview": OVERVIEW, "owner": OWNER, "targetAbi": abi, "timestamp": now(), "version": version,
         "status": "Active", "autoUpdate": True, "assemblies": ASSEMBLIES,
     }
@@ -120,6 +123,8 @@ def add(manifest_path, version, abi, zip_path, url, source_hash, changelog):
         plugin = {"guid": GUID, "name": NAME, "description": DESCRIPTION, "overview": OVERVIEW,
                   "owner": OWNER, "category": CATEGORY, "versions": []}
         manifest.append(plugin)
+    # The list is carried from release to release: what's said about the plugin stays current.
+    plugin.update({"name": NAME, "description": DESCRIPTION, "overview": OVERVIEW, "owner": OWNER, "category": CATEGORY})
     newest = plugin["versions"][0] if plugin["versions"] else None
     marker = f"[source {source_hash}]"
     if newest is not None and marker in newest.get("changelog", ""):

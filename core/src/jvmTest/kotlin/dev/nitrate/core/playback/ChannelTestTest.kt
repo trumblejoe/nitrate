@@ -39,7 +39,7 @@ class ChannelTestTest {
 
     @Test
     fun `server walk-through takes its layout from the title`() {
-        val clip = server("Nitrate Test Walk 7.1 TrueHD", channels = 8)
+        val clip = server("Raven Test Walk 7.1 TrueHD", channels = 8)
         assertTrue(clip.walk)
         assertEquals("7.1", clip.layout)
         assertEquals(Speaker.BL, clip.speakerAt(12_000))
@@ -47,7 +47,7 @@ class ChannelTestTest {
 
     @Test
     fun `other server files play without the map following`() {
-        val clip = server("Nitrate Test - Atmos demo 7.1")
+        val clip = server("Raven Test - Atmos demo 7.1")
         assertFalse(clip.walk)
         assertEquals("7.1", clip.layout)
         assertNull(clip.speakerAt(0))
@@ -56,16 +56,16 @@ class ChannelTestTest {
 
     @Test
     fun `without a layout in the title the channel count decides, and walk needs a layout`() {
-        assertEquals("5.1", server("Nitrate Test Walk DTS", channels = 6).layout)
-        assertFalse(server("Nitrate Test Walk DTS", channels = 6).walk)
-        assertEquals("Stereo", server("Nitrate Test stereo check").layout)
-        assertEquals("3 ch", server("Nitrate Test odd", channels = 3).layout)
+        assertEquals("5.1", server("Raven Test Walk DTS", channels = 6).layout)
+        assertFalse(server("Raven Test Walk DTS", channels = 6).walk)
+        assertEquals("Stereo", server("Raven Test stereo check").layout)
+        assertEquals("3 ch", server("Raven Test odd", channels = 3).layout)
     }
 
     @Test
     fun `layout tokens are not matched inside other numbers`() {
-        assertEquals("? ch", server("Nitrate Test 15.10 build").layout)
-        assertEquals("Stereo", server("Nitrate Test walkthrough 2.0").layout)
-        assertFalse(server("Nitrate Test walkthrough 2.0").walk)
+        assertEquals("? ch", server("Raven Test 15.10 build").layout)
+        assertEquals("Stereo", server("Raven Test walkthrough 2.0").layout)
+        assertFalse(server("Raven Test walkthrough 2.0").walk)
     }
 }

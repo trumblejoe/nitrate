@@ -175,6 +175,7 @@ public sealed class SelfUpdater : IHostedService, IDisposable
     public Task StopAsync(CancellationToken cancellationToken)
     {
         _stop.Cancel();
+        ShareName();
         return Task.CompletedTask;
     }
 
@@ -190,6 +191,33 @@ public sealed class SelfUpdater : IHostedService, IDisposable
     private string? _lastCheck;
 
     private IEnumerable<LocalPlugin> Copies() => _plugins.Plugins.Where(p => p.Id == Plugin.PluginId);
+
+    /// <summary>
+    /// Gives the other installed copies the running one's name in their <c>meta.json</c>, so that Jellyfin
+    /// takes them for versions of one plugin at the next start: it loads the newest and deletes the rest
+    /// (<see cref="OwnName"/>). Done as a version is installed, now and then (Jellyfin's own task may have
+    /// installed one), and as the server stops.
+    /// </summary>
+    private void ShareName()
+    {
+        try
+        {
+            if (Copies().FirstOrDefault(p => p.Instance is not null) is not { } running)
+            {
+                return;
+            }
+
+            foreach (var copy in Copies().Where(p => p.Instance is null && p.Name != running.Name).ToList())
+            {
+                copy.Manifest.Name = running.Name;
+                _plugins.SaveManifest(copy.Manifest, copy.Path);
+            }
+        }
+        catch (Exception e)
+        {
+            _log.LogWarning(e, "Raven Companion: couldn't name a waiting version as this one");
+        }
+    }
 
     private Version? Waiting() => UpdatePolicy.WaitingVersion(Copies().Select(p => (p.Version, p.Instance is not null)));
 
@@ -328,6 +356,7 @@ public sealed class SelfUpdater : IHostedService, IDisposable
             {
                 _log.LogInformation("Raven Companion: installing version {Version}; it runs after the server restarts", update.Version);
                 await _installs.InstallPackage(update, stop).ConfigureAwait(false);
+                ShareName();
                 _lastCheck = $"Installed version {update.Version}; it starts after a restart.";
             }
 
@@ -355,6 +384,7 @@ public sealed class SelfUpdater : IHostedService, IDisposable
             while (!stop.IsCancellationRequested)
             {
                 await Task.Delay(UpdatePolicy.RestartCheckEvery, stop).ConfigureAwait(false);
+                ShareName();
                 var config = Plugin.Instance?.Configuration;
                 var waiting = _host.HasPendingRestart && Waiting() is not null;
                 var playing = PlayingNow();

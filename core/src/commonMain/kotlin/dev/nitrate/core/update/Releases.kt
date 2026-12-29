@@ -60,7 +60,8 @@ enum class UpdateChannel {
 }
 
 /**
- * Reads GitHub's release list. Releases name each app's APK "nitrate-<app>-<version>.apk" and
+ * Reads GitHub's release list. Releases name each app's APK "raven-<app>-<version>.apk"
+ * (beside a copy named "nitrate-<app>-…", which installs from before December 2026 look for) and
  * carry their version code in a hidden note ("nitrate-version-code: 1012"); the older dev builds,
  * tagged dev-<run>, also give it by their tag (1000 + run).
  */
@@ -89,7 +90,10 @@ object Releases {
             val notesText = r.str("body").orEmpty()
             val code = versionCode(tag, notesText) ?: return@mapNotNull null
             val assets = (r["assets"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-            val apk = assets.firstOrNull { a -> a.str("name")?.let { it.startsWith("nitrate-$app-") && it.endsWith(suffix) } == true } ?: return@mapNotNull null
+            // Releases made before the app was called Raven have only the second.
+            val apk = listOf("raven", "nitrate").firstNotNullOfOrNull { brand ->
+                assets.firstOrNull { a -> a.str("name")?.let { it.startsWith("$brand-$app-") && it.endsWith(suffix) } == true }
+            } ?: return@mapNotNull null
             AppRelease(
                 tag = tag,
                 title = r.str("name") ?: tag,

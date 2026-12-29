@@ -25,11 +25,8 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <summary>Gets the running plugin, once the server has loaded it.</summary>
     public static Plugin? Instance { get; private set; }
 
-    /// <summary>
-    /// The name Jellyfin 12.4 finds updates and replaced versions by: it keeps the app's first name
-    /// (tools/companion-manifest.py's NAME says why). Everything else says Raven Companion.
-    /// </summary>
-    public override string Name => "Nitrate Companion";
+    /// <summary>The name in Jellyfin's lists. Changing it takes care: see <see cref="OwnName"/>.</summary>
+    public override string Name => OwnName.Shown;
 
     /// <inheritdoc />
     public override Guid Id => PluginId;

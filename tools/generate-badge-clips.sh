@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generates the TV & receiver check clips shipped inside the Nitrate Companion plugin
+# Generates the TV & receiver check clips shipped inside the Raven Companion plugin
 # (companion/Nitrate.Companion/TestClips, served at /Nitrate/TestClips). Each is ~20 s, long
 # enough for a TV to switch modes and show its HDR or Dolby Vision badge, or for a receiver to
 # lock on and show the sound format. The pictures are test bars with a label saying what to look

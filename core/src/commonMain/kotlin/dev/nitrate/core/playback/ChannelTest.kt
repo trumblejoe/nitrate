@@ -47,7 +47,10 @@ object ChannelTest {
     const val SEGMENT_MS = 3_000L
 
     /** Server items whose title contains this show up in the test. */
-    const val SERVER_TAG = "Nitrate Test"
+    const val SERVER_TAG = "Raven Test"
+
+    /** [SERVER_TAG], and what files made before the app was called Raven have in its place. */
+    val SERVER_TAGS = listOf(SERVER_TAG, "Nitrate Test")
 
     private val STEREO = listOf(Speaker.FL, Speaker.FR)
     private val SURROUND_51 = listOf(Speaker.FL, Speaker.FR, Speaker.FC, Speaker.LFE, Speaker.SL, Speaker.SR)

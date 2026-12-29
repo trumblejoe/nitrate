@@ -200,7 +200,7 @@ public class WatchChangeTiming : IHostedService
         var assembly = type?.Assembly;
         var owner = assembly is null ? "Unknown"
             : _pluginName(assembly)
-              ?? (assembly.GetName().Name is { } a && a.StartsWith("Nitrate.Companion", StringComparison.Ordinal) ? "Nitrate Companion"
+              ?? (assembly.GetName().Name is { } a && a.StartsWith("Nitrate.Companion", StringComparison.Ordinal) ? "Raven Companion"
               : assembly.GetName().Name is { } j && (j.StartsWith("Emby.", StringComparison.Ordinal) || j.StartsWith("Jellyfin.", StringComparison.Ordinal) || j.StartsWith("MediaBrowser.", StringComparison.Ordinal)) ? "Jellyfin"
               : assembly.GetName().Name ?? "Unknown");
         var cls = type?.Name ?? "?";

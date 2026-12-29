@@ -3403,9 +3403,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ss_mode_only_forced_note">Only forced subtitles (signs and foreign-language lines) start.</string>
     <string name="ss_mode_none_note">Subtitles never start by themselves.</string>
     <string name="ss_mode_smart_note">Subtitles in your language start when the audio is not in your language.</string>
-    <!-- Server-side settings page: the Nitrate Companion -->
+    <!-- Server-side settings page: the Raven Companion -->
     <string name="cs_title">Raven Companion</string>
-    <string name="cs_where">Jellyfin Dashboard → Plugins → Nitrate Companion (its name in Jellyfin)</string>
+    <string name="cs_where">Jellyfin Dashboard → Plugins → Raven Companion</string>
     <string name="cs_plugin">Plugin</string>
     <string name="cs_version">Version</string>
     <string name="cs_answering">Installed and answering</string>
@@ -3413,7 +3413,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="cs_no_answer">no answer</string>
     <string name="cs_not_answering_note">Could not reach the server: %1$s. Its features are hidden until it answers.</string>
     <string name="cs_not_installed">Not installed</string>
-    <string name="cs_not_installed_note">Chat, shared screenplays, channels, watch groups, single sign-on, search what people say and the watch diary require it. An admin adds Raven's plugin repository under Dashboard → Plugins → Repositories, installs it (Jellyfin lists it as Nitrate Companion), then restarts Jellyfin.</string>
+    <string name="cs_not_installed_note">Chat, shared screenplays, channels, watch groups, single sign-on, search what people say and the watch diary require it. An admin adds Raven's plugin repository under Dashboard → Plugins → Repositories, installs Raven Companion, then restarts Jellyfin.</string>
     <string name="cs_lines_none">Nothing has been indexed yet. The "Index spoken lines" task runs nightly; to run it now, go to Dashboard → Scheduled tasks.</string>
     <string name="cs_lines_indexed">%1$d titles, %2$d lines indexed.</string>
     <string name="cs_off">%1$s. Off: turned off in the plugin's settings, or the plugin is older than this app.</string>
@@ -4215,7 +4215,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- Comic catalogs (core catalogs) -->
     <string name="catalog_kind_opds">OPDS catalog</string>
     <string name="catalog_kind_clu">CLU</string>
-    <string name="catalog_none_set_up">No comic catalogs are set up on your server yet. Your server's admin adds them (any OPDS catalog, or CLU) in Jellyfin's Dashboard → Plugins → Nitrate Companion → Comic catalogs.</string>
+    <string name="catalog_none_set_up">No comic catalogs are set up on your server yet. Your server's admin adds them (any OPDS catalog, or CLU) in Jellyfin's Dashboard → Plugins → Raven Companion → Comic catalogs.</string>
     <string name="catalog_recent">Recently added</string>
     <string name="catalog_to_read">To read</string>
     <string name="catalog_favorites">Favourites</string>
@@ -4819,7 +4819,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="channels_gone_from_library">No longer in the library</string>
     <!-- Credits check: the file could not be read. -->
     <string name="creport_unreadable">The file could not be read: %1$s.</string>
-    <!-- The Nitrate Companion's words (its Said.It codes: refusals and words in its answers; core companion/CompanionSaid, CompanionRefusalsTest). -->
+    <!-- The Raven Companion's words (its Said.It codes: refusals and words in its answers; core companion/CompanionSaid, CompanionRefusalsTest). -->
     <string name="srv_catalog_address_not_catalogs_server">That address is not on the catalog's server.</string>
     <string name="srv_catalog_book_status">The catalog responded with %1$s for this book.</string>
     <string name="srv_catalog_catalog_redirected_request_loop">The catalog redirected the request in a loop.</string>

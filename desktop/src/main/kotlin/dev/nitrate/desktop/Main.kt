@@ -55,7 +55,7 @@ object DesktopApp {
     val downloads = DesktopDownloadScheduler { container }
 
     val platform: DesktopPlatform by lazy {
-        val folders = DesktopFolders.system()
+        val folders = DesktopFolders.system().withEarlierDownloads()
         DesktopPlatform(
             version, folders,
             bitstream = { dev.nitrate.mobile.ui.DesktopPlayerSettings.shared(folders.data.absolutePath).bitstream },

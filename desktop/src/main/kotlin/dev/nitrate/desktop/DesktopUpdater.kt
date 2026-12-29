@@ -21,7 +21,7 @@ import java.security.MessageDigest
 /**
  * Keeps the desktop app up to date from the project's GitHub releases, like Android's updater:
  * finds a newer build on the chosen channel ([setChannel]; by default the one this build came from;
- * local builds: never), downloads `nitrate-desktop-<name>.msi`, checks it against
+ * local builds: never), downloads `raven-desktop-<name>.msi`, checks it against
  * the release's SHA256SUMS and runs Windows' installer (which upgrades this install and asks
  * before anything changes), then closes so the files can be replaced. A portable copy (the ZIP)
  * can't replace itself: it opens the release's page to download the new ZIP.

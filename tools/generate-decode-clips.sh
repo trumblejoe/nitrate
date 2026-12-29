@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generates the decoding clips shipped inside the Nitrate Companion plugin
+# Generates the decoding clips shipped inside the Raven Companion plugin
 # (companion/Nitrate.Companion/TestClips/decode_*, served at /Nitrate/TestClips, kind Decode): the
 # TV & receiver check plays each as playback would (the device's decoders, then Nitrate's own) and
 # records whether it played, on what decoder and how smoothly; the interlaced one also asks whether

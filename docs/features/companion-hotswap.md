@@ -5,7 +5,8 @@ How the Companion takes rule and feature updates without restarting Jellyfin. Re
 updated.
 
 Jellyfin loads a plugin's assemblies once at start and can't unload them, and it finds
-controllers, hosted services, scheduled tasks, segment providers and startup filters only then. So
+controllers, hosted services, scheduled tasks, segment providers (only those registered with its
+services) and startup filters only then. So
 the plugin is two assemblies:
 
 - **Shell**: `companion/Nitrate.Companion` → `Nitrate.Companion.dll`, the only assembly Jellyfin
@@ -98,7 +99,7 @@ in `companion.db` and the other files already, or rebuilt (formats, presence, ra
 
 ## Packages, signing and delivery
 
-- Logic package `nitrate-companion-logic-<v>.zip`: `logic.json` (`version`, `contract`, `entry`,
+- Logic package `raven-companion-logic-<v>.zip`: `logic.json` (`version`, `contract`, `entry`,
   `assemblies`) and the DLLs. Made by `tools/companion-manifest.py logic`.
 - Signature: ECDSA P-256 over the zip's SHA-256 (`openssl dgst -sha256 -sign`, DER), checked by
   the shell with the public key compiled into it (`AssemblyMetadata("NitrateLogicPublicKey")`, from
@@ -188,3 +189,22 @@ been through it.
   version is remembered as bad, and the status says what happened.
 - A restart loads the last good package straight away.
 - Beta logic: the plugin's "Get beta updates" (`BetaUpdates`, off by default) makes it read `logic-beta.json` beside `logic.json` (`HttpLogicSource.ListFor`): every stable and beta logic build, where `logic.json` has stable ones only. The plugin itself (the shell, `manifest.json`) updates from stable releases only, so beta logic needing a newer shell waits for it as any logic does.
+
+## The plugin's name
+
+Raven Companion was Nitrate Companion until December 2026, and Jellyfin keeps things by both names a plugin
+gives it (`OwnName`, in the shell):
+
+- **The plugin's.** Jellyfin 12.4 finds updates by the plugin's id. At a start, though, it takes two
+  copies for versions of one plugin (loads the newest, deletes the rest) only when the names in their
+  `meta.json` are the same. The older copy is marked superseded when an update is installed, but opening
+  the plugin catalogue before the restart marks it active again, and copies under two names would then
+  both load. So a package's `meta.json` always carries the first name, which every older copy has;
+  Jellyfin writes the plugin's own name over it when it first loads; and `SelfUpdater.ShareName` gives a
+  waiting version the running copy's name (after an install, every ten minutes, and as the server stops).
+- **The segment provider's.** Found segments are kept under an id made from the name, and libraries keep
+  their order and switched-off providers by it. `SegmentsRenamed` moves both once, as the server starts.
+
+Raven Metadata DB does the same for its metadata provider (`Names`, `ProviderRenamed`, `PluginUpdater`).
+Tried on a real Jellyfin 12.4: published build → renamed build → the next one, the catalogue opened
+while each waited.

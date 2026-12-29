@@ -65,10 +65,10 @@ Build tooling: AGP 9.5, Gradle 9.9, Kotlin 2.4, JDK 17+. compileSdk 37.2, minSdk
 
 ## Testing surround formats Raven can't bundle
 
-The audio channel test also lists files from your own server whose title contains **Nitrate Test**. They are always played as the original file, so the real bitstream (TrueHD, E-AC-3 7.1, DTS-HD, Atmos) reaches your receiver.
+The audio channel test also lists files from your own server whose title contains **Raven Test**. They are always played as the original file, so the real bitstream (TrueHD, E-AC-3 7.1, DTS-HD, Atmos) reaches your receiver.
 
-- **Map-following walk-throughs:** encode the bundled master `app/src/main/assets/channeltest/71_flac.mka` (or `51_flac.mka`) with your own encoder, e.g. Dolby Media Encoder for 7.1 TrueHD or E-AC-3, and title it with *Walk* and the layout, e.g. `Nitrate Test Walk 7.1 TrueHD`. Speakers take 3-second turns in the order FL, FR, C, LFE, then RL, RR, SL, SR for 7.1 (SL, SR for 5.1), and the map lights each one.
-- **Any other test file** (a receiver maker's or Dolby/DTS demo): title it `Nitrate Test …` with the layout, e.g. `Nitrate Test Atmos demo 7.1`. It plays with the output readout (bitstream or PCM and channel count), without the map following.
+- **Map-following walk-throughs:** encode the bundled master `app/src/main/assets/channeltest/71_flac.mka` (or `51_flac.mka`) with your own encoder, e.g. Dolby Media Encoder for 7.1 TrueHD or E-AC-3, and title it with *Walk* and the layout, e.g. `Raven Test Walk 7.1 TrueHD`. Speakers take 3-second turns in the order FL, FR, C, LFE, then RL, RR, SL, SR for 7.1 (SL, SR for 5.1), and the map lights each one.
+- **Any other test file** (a receiver maker's or Dolby/DTS demo): title it `Raven Test …` with the layout, e.g. `Raven Test Atmos demo 7.1`. It plays with the output readout (bitstream or PCM and channel count), without the map following.
 
 ## Testing
 
@@ -109,7 +109,7 @@ Release builds include FFmpeg decoders for DTS, Dolby TrueHD, Dolby Digital (Plu
 - **Release:** push a tag such as `v0.2.0`.
 - **Test build:** Actions → Release → *Run workflow*, on any branch. It is published as a pre-release named `dev-<run number>`.
 
-Every build has a higher version code, so it installs over the previous one. On a phone, open the release on GitHub and tap the `nitrate-mobile-….apk` (allow installs from your browser when asked). On a TV, use an app such as Downloader, or `adb install -r nitrate-tv-….apk`. On Windows, run `nitrate-desktop-….msi` (it isn't code-signed yet, so SmartScreen asks first: *More info* → *Run anyway*), or unzip `nitrate-desktop-….zip` anywhere and run `Nitrate.exe`; the installed app updates itself the same way, the ZIP opens the release page (see `docs/features/windows.md`).
+Every build has a higher version code, so it installs over the previous one. On a phone, open the release on GitHub and tap the `raven-mobile-….apk` (allow installs from your browser when asked). On a TV, use an app such as Downloader, or `adb install -r raven-tv-….apk`. On Windows, run `nitrate-desktop-….msi` (it isn't code-signed yet, so SmartScreen asks first: *More info* → *Run anyway*), or unzip `nitrate-desktop-….zip` anywhere and run `Nitrate.exe`; the installed app updates itself the same way, the ZIP opens the release page (see `docs/features/windows.md`).
 
 **Updates in the app.** After the first install, Raven updates itself: when it opens (at most every six hours) it checks this repository's releases for a newer build of the same kind (dev builds follow dev pre-releases, release builds follow releases), shows what's new, downloads the APK, checks it against the release's `SHA256SUMS`, and hands it to Android's installer. Android asks once to let Raven install apps, and may ask to confirm each update. *Check for updates* and the automatic check are in Settings (phone) and Playback settings (TV). Debug builds don't update.
 

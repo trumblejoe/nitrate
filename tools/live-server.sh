@@ -2,7 +2,7 @@
 # For CI's live check (.github/workflows/live.yml): Jellyfin 12.4 in the background with
 # tools/live-library.sh's library, set up through its startup API with the user nitrate /
 # nitrate-live, libraries scanned. Leaves the server running; its log is <dir>/log/.
-# With a Companion package (the release's nitrate-companion-<v>.zip), it's installed the way the
+# With a Companion package (the release's raven-companion-<v>.zip), it's installed the way the
 # plugin catalogue installs it, in the data folder's plugins/, before the server starts.
 # Usage: tools/live-server.sh <dir> [companion.zip]
 set -euo pipefail
@@ -18,8 +18,8 @@ curl -sSL https://repo.jellyfin.org/files/ffmpeg/linux/8.x/8.1.3-2/amd64/jellyfi
 "$(dirname "$0")/live-library.sh" "$dir/media"
 if [ -n "$companion" ]; then
   version=$(unzip -p "$companion" meta.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')
-  mkdir -p "$dir/data/plugins/Nitrate Companion_$version"
-  unzip -q "$companion" -d "$dir/data/plugins/Nitrate Companion_$version"
+  mkdir -p "$dir/data/plugins/Raven Companion_$version"
+  unzip -q "$companion" -d "$dir/data/plugins/Raven Companion_$version"
   echo "Companion $version installed"
 fi
 # No internet: a scan otherwise looks every title up at MusicBrainz, TMDb and the like, and one that doesn't

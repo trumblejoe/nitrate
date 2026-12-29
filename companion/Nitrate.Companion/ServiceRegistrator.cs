@@ -11,8 +11,8 @@ namespace Nitrate.Companion;
 /// Registers the shell with the server: the logic host and what forwards to it. Everything the
 /// plugin does is registered by the logic in its own container (<c>Nitrate.Companion.Logic</c>),
 /// never here, so it can be swapped without a restart. The API controllers (<see cref="DispatchController"/>,
-/// <see cref="Updates.UpdatesController"/>), scheduled tasks (<see cref="LogicTask"/>) and segment
-/// provider (<see cref="LogicSegments"/>) are found by the server itself.
+/// <see cref="Updates.UpdatesController"/>) and scheduled tasks (<see cref="LogicTask"/>) are found by
+/// the server itself; the segment provider (<see cref="LogicSegments"/>) is not, so it's registered here.
 /// </summary>
 public class ServiceRegistrator : IPluginServiceRegistrator
 {
@@ -24,7 +24,11 @@ public class ServiceRegistrator : IPluginServiceRegistrator
             LogicStore.BuiltInPathFor(typeof(Plugin).Assembly),
             LogicSignature.BuiltInPublicKey));
         serviceCollection.AddSingleton(sp => new LogicHost(sp, sp.GetRequiredService<ILoggerFactory>(), sp.GetRequiredService<LogicStore>()));
+        // Before the logic starts, so nothing it finds is kept under the old name.
+        serviceCollection.AddHostedService<SegmentsRenamed>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<LogicHost>());
+        // Jellyfin takes segment providers only from its services: unregistered, no app gets what it finds.
+        serviceCollection.AddSingleton<MediaBrowser.Controller.MediaSegments.IMediaSegmentProvider>(sp => new LogicSegments(sp.GetRequiredService<LogicHost>()));
         serviceCollection.AddTransient<Microsoft.AspNetCore.Hosting.IStartupFilter, LogicTimingStartupFilter>();
         serviceCollection.AddTransient<Microsoft.AspNetCore.Hosting.IStartupFilter, Updates.ShownVersionStartupFilter>();
         // Installs newer versions of the plugin (restart) and swaps in newer logic (no restart).

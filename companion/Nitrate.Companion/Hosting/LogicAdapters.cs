@@ -84,7 +84,7 @@ namespace Nitrate.Companion.Hosting
         }
     }
 
-    /// <summary>The segment provider Jellyfin lists per library ("Nitrate Companion"), answered by the current logic.</summary>
+    /// <summary>The segment provider Jellyfin lists per library (<see cref="OwnName.Shown"/>), answered by the current logic.</summary>
     public sealed class LogicSegments : IMediaSegmentProvider
     {
         private readonly LogicHost _host;
@@ -92,8 +92,8 @@ namespace Nitrate.Companion.Hosting
         /// <summary>Initializes a new instance of the <see cref="LogicSegments"/> class.</summary>
         public LogicSegments(LogicHost host) => _host = host;
 
-        /// <summary>Jellyfin stores segments and each library's choices under this name: never change it.</summary>
-        public string Name => "Nitrate Companion";
+        /// <summary>Jellyfin stores segments and each library's choices under this name (<see cref="SegmentsRenamed"/> moved them once).</summary>
+        public string Name => OwnName.Shown;
 
         /// <inheritdoc />
         public async ValueTask<bool> Supports(BaseItem item)

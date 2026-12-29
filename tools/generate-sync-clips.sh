@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generates the audio sync clips shipped inside the Nitrate Companion plugin
+# Generates the audio sync clips shipped inside the Raven Companion plugin
 # (companion/Nitrate.Companion/TestClips/sync_*.mkv, served at /Nitrate/TestClips). A phone's camera
 # and microphone time them while a Nitrate TV plays one (the phone's audio sync check, core AvSync):
 # black, and every ~2 s from ~3 s a white flash with a 1 kHz beep in every channel starting on the

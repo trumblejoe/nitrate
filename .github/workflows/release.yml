@@ -89,7 +89,7 @@ jobs:
             base=""
             while read -r tag pre assets; do
               if [ "$channel" = "stable" ] && [ "$pre" = "true" ]; then continue; fi
-              case ",$assets," in *",nitrate-$app-"*"$ext,"*) ;; *) continue ;; esac
+              case ",$assets," in *",raven-$app-"*"$ext,"*|*",nitrate-$app-"*"$ext,"*) ;; *) continue ;; esac
               git rev-parse -q --verify "refs/tags/$tag" >/dev/null || continue
               base="$tag"; break
             done < releases.txt
@@ -293,10 +293,14 @@ jobs:
         run: |
           mkdir dist
           # Only the apps this release carries (the plan job); the others stay on their last release.
-          if [ "$MOBILE" = "true" ]; then cp mobile/build/outputs/apk/release/mobile-release.apk "dist/nitrate-mobile-$NAME.apk"; fi
-          if [ "$TV" = "true" ]; then cp tv-apk/tv-release.apk "dist/nitrate-tv-$NAME.apk"; fi
-          cp companion.zip "dist/nitrate-companion-$COMPANION_VERSION.zip"
-          if [ "$COMPANION_LOGIC_SIGNED" = "true" ]; then cp companion-logic.zip "dist/nitrate-companion-logic-$COMPANION_VERSION.zip"; fi
+          # Each twice: apps installed before they were called Raven (December 2026) look for updates
+          # under the old names only. The copies can go once no such install is left.
+          for brand in raven nitrate; do
+            if [ "$MOBILE" = "true" ]; then cp mobile/build/outputs/apk/release/mobile-release.apk "dist/$brand-mobile-$NAME.apk"; fi
+            if [ "$TV" = "true" ]; then cp tv-apk/tv-release.apk "dist/$brand-tv-$NAME.apk"; fi
+          done
+          cp companion.zip "dist/raven-companion-$COMPANION_VERSION.zip"
+          if [ "$COMPANION_LOGIC_SIGNED" = "true" ]; then cp companion-logic.zip "dist/raven-companion-logic-$COMPANION_VERSION.zip"; fi
           if ls dist/*.apk >/dev/null 2>&1; then (cd dist && sha256sum *.apk > SHA256SUMS); fi
           # Commits since the previous release of the same kind (a beta: since any release); the apps
           # show these when offering the update.
@@ -308,11 +312,12 @@ jobs:
           if [ -n "$previous" ]; then range="$previous..HEAD"; else range="-8"; fi
           changes=$(git log $range --no-merges --format='- %s' | head -12)
           files=""
-          if [ "$MOBILE" = "true" ]; then files="${files:+$files · }Phone/tablet: nitrate-mobile-$NAME.apk"; fi
-          if [ "$TV" = "true" ]; then files="${files:+$files · }Android TV: nitrate-tv-$NAME.apk"; fi
-          if [ "$IOS" = "true" ]; then files="${files:+$files · }iPhone/iPad (unsigned, sideload with AltStore, SideStore or Sideloadly): nitrate-ios-$NAME.ipa, added a little later"; fi
-          if [ "$DESKTOP" = "true" ]; then files="${files:+$files · }Windows (unsigned; Windows may ask before running it): nitrate-desktop-$NAME.msi to install, or nitrate-desktop-$NAME.zip to unzip and run, added a little later"; fi
-          files="${files:+$files · }Jellyfin server plugin: nitrate-companion-$COMPANION_VERSION.zip"
+          if [ "$MOBILE" = "true" ]; then files="${files:+$files · }Phone/tablet: raven-mobile-$NAME.apk"; fi
+          if [ "$TV" = "true" ]; then files="${files:+$files · }Android TV: raven-tv-$NAME.apk"; fi
+          if [ "$IOS" = "true" ]; then files="${files:+$files · }iPhone/iPad (unsigned, sideload with AltStore, SideStore or Sideloadly): raven-ios-$NAME.ipa, added a little later"; fi
+          if [ "$DESKTOP" = "true" ]; then files="${files:+$files · }Windows (unsigned; Windows may ask before running it): raven-desktop-$NAME.msi to install, or raven-desktop-$NAME.zip to unzip and run, added a little later"; fi
+          files="${files:+$files · }Jellyfin server plugin: raven-companion-$COMPANION_VERSION.zip"
+          if ls dist/nitrate-* >/dev/null 2>&1 || [ "$DESKTOP" = "true" ]; then files="$files. The files named nitrate-… are the same apps, there for installs from before the app was called Raven to update from"; fi
           notes="For: ${APPS:-the Companion only} (the other apps had no changes and stay on their last release).
 
           $files
@@ -357,7 +362,7 @@ jobs:
           # A new plugin version (installed by Jellyfin, runs after a restart) only when the shell or
           # its packaging changed; logic-only changes go to the logic lists below and need no restart.
           source_hash="$(git rev-parse HEAD:companion/Nitrate.Companion)-$(git rev-parse HEAD:tools/companion-manifest.py)"
-          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/nitrate-companion-$COMPANION_VERSION.zip"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/raven-companion-$COMPANION_VERSION.zip"
           manifests="manifest-beta.json"
           if [ "$CHANNEL" = "stable" ]; then manifests="manifest.json manifest-beta.json"; fi
           for manifest in $manifests; do
@@ -376,7 +381,7 @@ jobs:
           # each signed logic build whose sources changed.
           if [ "$COMPANION_LOGIC_SIGNED" = "true" ]; then
             logic_hash="$(git rev-parse HEAD:companion/Nitrate.Companion.Logic)-$(git rev-parse HEAD:companion/Nitrate.Companion/Hosting)"
-            logic_url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/nitrate-companion-logic-$COMPANION_VERSION.zip"
+            logic_url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/raven-companion-logic-$COMPANION_VERSION.zip"
             lists="logic-beta.json"
             if [ "$CHANNEL" = "stable" ]; then lists="logic.json logic-beta.json"; fi
             for list in $lists; do
@@ -516,11 +521,11 @@ jobs:
           ./gradlew :desktop:test --tests '*LibMpvLoaderTest' --tests '*MpvIntegrationTest' \
             :desktop:packageMsi :desktop:createDistributable --console=plain
           mkdir -p dist
-          cp desktop/build/compose/binaries/main/msi/*.msi "dist/nitrate-desktop-$NAME.msi"
+          cp desktop/build/compose/binaries/main/msi/*.msi "dist/raven-desktop-$NAME.msi"
           app=$(ls -d desktop/build/compose/binaries/main/app/*/ | head -1)
           # The portable copy knows not to run the installer when it updates.
           echo "Raven, portable: unzip anywhere and run the Raven .exe in this folder. Updates open the release page." > "$app/portable.txt"
-          (cd "$app/.." && 7z a -tzip -mx=9 "$GITHUB_WORKSPACE/dist/nitrate-desktop-$NAME.zip" "$(basename "$app")" > /dev/null)
+          (cd "$app/.." && 7z a -tzip -mx=9 "$GITHUB_WORKSPACE/dist/raven-desktop-$NAME.zip" "$(basename "$app")" > /dev/null)
           ls -la dist
       - uses: actions/upload-artifact@v4
         with:
@@ -545,9 +550,11 @@ jobs:
           TAG: ${{ needs.release.outputs.tag }}
           NAME: ${{ needs.release.outputs.name }}
         run: |
-          test -f "dist/nitrate-desktop-$NAME.msi"
-          test -f "dist/nitrate-desktop-$NAME.zip"
-          gh release upload "$TAG" "dist/nitrate-desktop-$NAME.msi" "dist/nitrate-desktop-$NAME.zip" --clobber
+          test -f "dist/raven-desktop-$NAME.msi"
+          test -f "dist/raven-desktop-$NAME.zip"
+          # And under the old names, which installs from before the app was called Raven look for.
+          for ext in msi zip; do cp "dist/raven-desktop-$NAME.$ext" "dist/nitrate-desktop-$NAME.$ext"; done
+          gh release upload "$TAG" dist/raven-desktop-"$NAME".{msi,zip} dist/nitrate-desktop-"$NAME".{msi,zip} --clobber
 
   # SHA256SUMS for everything the release ended up with, written once at the end (the apps' updaters
   # check downloads against it), so the publish jobs never rewrite it at the same time. The iOS

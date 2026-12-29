@@ -26,11 +26,24 @@ class DesktopFolders(
     val data: File,
     /** Thrown away freely: Windows %LOCALAPPDATA%\Nitrate\cache, macOS Caches, Linux XDG cache. */
     val cache: File,
-    /** Downloaded videos: the user's Videos (Movies on macOS) folder, in Nitrate. */
+    /** Downloaded videos: the user's Videos (Movies on macOS) folder, in Raven. */
     val downloads: File,
     /** The app's and the player's logs: Windows %LOCALAPPDATA%\Nitrate\logs, macOS ~/Library/Logs/Nitrate, Linux beside the cache. */
     val logs: File = File(cache, "logs"),
 ) {
+    /**
+     * These folders with the downloads made before the app was called Raven, in a Nitrate folder beside
+     * the new one: moved to it, or, when that can't be done now (one of them is open, or the new folder has
+     * something in it), used where they are until it can.
+     */
+    fun withEarlierDownloads(): DesktopFolders {
+        val earlier = File(downloads.parentFile ?: return this, "Nitrate")
+        if (downloads.name != "Raven" || earlier.list().isNullOrEmpty()) return this
+        // Only an empty folder is deleted (File.delete refuses any other).
+        if (downloads.exists() && !downloads.delete()) return DesktopFolders(data, cache, earlier, logs)
+        return if (earlier.renameTo(downloads)) this else DesktopFolders(data, cache, earlier, logs)
+    }
+
     companion object {
         /** The system's own places; NITRATE_HOME puts everything in one folder instead (tests, portable use). */
         fun system(env: (String) -> String? = System::getenv, os: String = System.getProperty("os.name").orEmpty()): DesktopFolders {
@@ -43,19 +56,19 @@ class DesktopFolders(
                 os.startsWith("Windows", ignoreCase = true) -> DesktopFolders(
                     data = File(env("APPDATA") ?: "$home\\AppData\\Roaming", "Nitrate"),
                     cache = File(env("LOCALAPPDATA") ?: "$home\\AppData\\Local", "Nitrate\\cache"),
-                    downloads = File(home, "Videos\\Nitrate"),
+                    downloads = File(home, "Videos\\Raven"),
                     logs = File(env("LOCALAPPDATA") ?: "$home\\AppData\\Local", "Nitrate\\logs"),
                 )
                 os.startsWith("Mac", ignoreCase = true) -> DesktopFolders(
                     data = File(home, "Library/Application Support/Nitrate"),
                     cache = File(home, "Library/Caches/Nitrate"),
-                    downloads = File(home, "Movies/Nitrate"),
+                    downloads = File(home, "Movies/Raven"),
                     logs = File(home, "Library/Logs/Nitrate"),
                 )
                 else -> DesktopFolders(
                     data = File(env("XDG_DATA_HOME")?.takeIf { it.isNotBlank() } ?: "$home/.local/share", "nitrate"),
                     cache = File(env("XDG_CACHE_HOME")?.takeIf { it.isNotBlank() } ?: "$home/.cache", "nitrate"),
-                    downloads = File(home, "Videos/Nitrate"),
+                    downloads = File(home, "Videos/Raven"),
                 )
             }
         }

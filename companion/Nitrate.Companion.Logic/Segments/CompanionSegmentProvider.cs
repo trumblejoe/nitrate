@@ -30,7 +30,7 @@ public class CompanionSegmentProvider : IMediaSegmentProvider
     }
 
     /// <inheritdoc />
-    public string Name => "Nitrate Companion";
+    public string Name => "Raven Companion";
 
     /// <inheritdoc />
     public ValueTask<bool> Supports(BaseItem item) => ValueTask.FromResult(item is Episode or Movie);
