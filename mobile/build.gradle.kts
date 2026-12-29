@@ -76,7 +76,23 @@ android {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
         // Screenshot tests write PNGs to build/outputs/roborazzi (see ScreenshotTest).
-        unitTests.all { it.systemProperty("roborazzi.test.record", "true") }
+        unitTests.all {
+            it.systemProperty("roborazzi.test.record", "true")
+            // -PtestShard=1|2: about half of the tests each, so CI runs them on two machines at once
+            // (build.yml). The screenshot tests are one class, so they're split by first letter: 2
+            // takes the letters named here, 1 everything else, so no test is ever in neither.
+            (project.findProperty("testShard") as String?)?.let { shard ->
+                val second = "dlpsw"
+                it.filter {
+                    isFailOnNoMatchingTests = false
+                    when (shard) {
+                        "1" -> second.forEach { c -> excludeTestsMatching("*.ScreenshotTest.$c*") }
+                        "2" -> second.forEach { c -> includeTestsMatching("*.ScreenshotTest.$c*") }
+                        else -> error("testShard is 1 or 2") // English on purpose: a build setting's error
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -1,8 +1,11 @@
 name: Build
 
-# Tests what a push or pull request changed, and only that:
+# Tests what a push or pull request changed, and only that. Finished work is tested on its session's
+# branch first, started by hand, and reaches main once it passes (docs/ci.md "Reaching main"):
+#   gh api -X POST repos/<owner>/<repo>/actions/workflows/build.yml/dispatches -f ref=<branch>
+# Each push to main is tested too: work that passed apart can still clash once together. The parts:
 #  - "android": the Kotlin apps and core (Gradle tests, the iOS compile check, debug APKs), run as
-#    four parts side by side ("android-parts") and summed up in the one "android" result;
+#    six parts side by side ("android-parts") and summed up in the one "android" result;
 #  - "companion": the Jellyfin server plugin's tests.
 # A change to documentation only runs neither. Release (release.yml) waits for these two jobs on
 # the same commit and skips its own tests when both passed, so a release never tests twice.
@@ -11,6 +14,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   changes:
@@ -30,6 +34,11 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           base="${BASE:-$BEFORE}"
+          # Started by hand on a branch: everything the branch has that main doesn't.
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            base=$(git merge-base "$GITHUB_SHA" origin/main || true)
+            if [ "$base" = "$GITHUB_SHA" ]; then base=""; fi
+          fi
           # A new branch, a force push or anything unknown: test everything.
           if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             echo "android=true" >> "$GITHUB_OUTPUT"
@@ -40,9 +49,9 @@ jobs:
           echo "$files"
           python3 tools/changed-parts.py $files >> "$GITHUB_OUTPUT"
 
-  # The Gradle side, split across machines that run at once (about 10 minutes instead of 20+):
-  # the TV app's screenshot tests take two, its single test class split by the tests' first letters
-  # (tv/build.gradle.kts, -PtestShard); the phone app one; core, the shared modules, Windows and
+  # The Gradle side, split across machines that run at once (about 11 minutes instead of 25+):
+  # the TV app's tests take three and the phone app's two, the screenshot tests (one class in each)
+  # split by first letter (-PtestShard in tv/ and mobile/build.gradle.kts); core, the shared modules, Windows and
   # the iOS compile check one. Each builds only what its tests need.
   android-parts:
     needs: changes
@@ -67,10 +76,14 @@ jobs:
             apk-name: raven-tv-debug
           - part: tv-2
             tasks: :tv:test -PtestShard=2
-          - part: mobile
-            tasks: :mobile:test :mobile:assembleDebug
+          - part: tv-3
+            tasks: :tv:test -PtestShard=3
+          - part: mobile-1
+            tasks: :mobile:test -PtestShard=1 :mobile:assembleDebug
             apk: mobile/build/outputs/apk/debug/*.apk
             apk-name: raven-mobile-debug
+          - part: mobile-2
+            tasks: :mobile:test -PtestShard=2
     name: android (${{ matrix.part }})
     steps:
       - uses: actions/checkout@v4

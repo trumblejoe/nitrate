@@ -72,17 +72,18 @@ android {
         // Screenshot tests write PNGs to build/outputs/roborazzi (see ScreenshotTest).
         unitTests.all {
             it.systemProperty("roborazzi.test.record", "true")
-            // -PtestShard=1|2: half of the tests each, so CI runs them on two machines at once
-            // (build.yml). The screenshot tests are one class, so they're split by first letter:
-            // r and s (about half the time) plus every other class in 1, the other letters in 2.
+            // -PtestShard=1|2|3: about a third of the tests each, so CI runs them on three machines
+            // at once (build.yml). The screenshot tests are one class, so they're split by first
+            // letter: 2 and 3 take the letters named here, 1 everything else (r and s, and every
+            // other class), so no test is ever in none.
             (project.findProperty("testShard") as String?)?.let { shard ->
-                val otherLetters = ('a'..'z').filter { c -> c != 'r' && c != 's' }
+                val letters = mapOf("2" to "cflp", "3" to "abdeghijkmnoqtuvwxyz")
                 it.filter {
                     isFailOnNoMatchingTests = false
                     when (shard) {
-                        "1" -> otherLetters.forEach { c -> excludeTestsMatching("*.TvScreenshotTest.$c*") }
-                        "2" -> otherLetters.forEach { c -> includeTestsMatching("*.TvScreenshotTest.$c*") }
-                        else -> error("testShard is 1 or 2") // English on purpose: a build setting's error
+                        "1" -> letters.values.forEach { l -> l.forEach { c -> excludeTestsMatching("*.TvScreenshotTest.$c*") } }
+                        in letters -> letters.getValue(shard).forEach { c -> includeTestsMatching("*.TvScreenshotTest.$c*") }
+                        else -> error("testShard is 1, 2 or 3") // English on purpose: a build setting's error
                     }
                 }
             }

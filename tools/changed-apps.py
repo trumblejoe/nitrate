@@ -19,7 +19,7 @@ ANDROID = {"mobile", "tv"}
 NONE_PREFIXES = (
     "docs/", "companion/", "testing/", "devicecheck/", "tools/device-tests/", "tools/verify-apps.sh", ".github/", "tools/changed-parts.py", "tools/changed-apps.py",
     "tools/test_changed_apps.py", "tools/companion-manifest.py", "tools/trim-openapi.py", "tools/live-",
-    "tools/stranded-work.sh", ".claude/",
+    "tools/stranded-work.sh", "tools/last-passed.py", "tools/test_last_passed.py", ".claude/",
     ".gitignore", ".gitattributes", ".editorconfig", "LICENSE",
 )
 TEST_PARTS = ("/src/test/", "/src/jvmTest/", "/src/commonTest/", "/src/desktopTest/", "/src/androidUnitTest/",

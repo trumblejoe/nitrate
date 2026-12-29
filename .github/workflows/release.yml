@@ -6,7 +6,8 @@ name: Release
 #  - beta:   tag v0.1.<run>-beta, a GitHub pre-release; only installs with "Get beta updates" on
 #            (Settings → Updates) get it, to try fixes before everyone does.
 # Run it from the Actions tab ("Run workflow", choose stable or beta) or:
-#   gh api -X POST repos/<owner>/<repo>/actions/workflows/release.yml/dispatches -f ref=main -f 'inputs[channel]=beta'
+#   gh api -X POST repos/<owner>/<repo>/actions/workflows/release.yml/dispatches -f ref=release/passed -f 'inputs[channel]=beta'
+# release/passed is the newest commit on main whose tests passed (tools/last-passed.py, docs/ci.md "The release desk").
 # A pushed tag v<version> (v<version>-beta for a beta) is a release named by it.
 # Only the apps that changed since the previous release of the same kind (a beta: since any
 # release) are built and attached (the plan job, tools/changed-apps.py): each app's updater only
@@ -166,7 +167,14 @@ jobs:
         run: |
           # Whole names only: Build's test parts are "android (tv-1)" and so on, and only the job named
           # exactly "android" says they all passed.
-          state() { echo "$runs" | awk -F'\t' -v n="$1" '$1==n {print $2; exit}'; }
+          # A commit can have been tested twice (on its session's branch, then on main): passing once
+          # is enough, so main's repeat is never waited for (tools/last-passed.py reads it the same way).
+          state() {
+            echo "$runs" | awk -F'\t' -v n="$1" '
+              $1==n { r = ($2=="completed success") ? 4 : ($2 !~ /^completed/) ? 3 : ($2!="completed skipped") ? 2 : 1
+                      if (r>best) { best=r; s=$2 } }
+              END { if (best) print s }'
+          }
           for i in $(seq 1 120); do
             runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
               -q '.check_runs[] | "\(.name)\t\(.status) \(.conclusion)"' || true)
@@ -195,7 +203,7 @@ jobs:
                 tested=no
                 for sha in $(gh api "repos/$GITHUB_REPOSITORY/commits?sha=$GITHUB_SHA&per_page=30" -q '.[1:][].sha' || true); do
                   was=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?per_page=100" \
-                    -q ".check_runs[] | select(.name == \"$part\") | \"\(.status) \(.conclusion)\"" 2>/dev/null | head -1 || true)
+                    -q "[.check_runs[] | select(.name == \"$part\") | \"\(.status) \(.conclusion)\"] | (map(select(. == \"completed success\")) + map(select(. != \"completed skipped\")) + .)[0] // \"\"" 2>/dev/null || true)
                   case "$was" in
                     "completed success")
                       files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$GITHUB_SHA" -q '.files[].filename' || true)
@@ -459,6 +467,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          # As in the Android apps' shared setup: release/passed keeps its Gradle files too.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/release/passed' }}
       - name: Version
         id: version
         shell: bash

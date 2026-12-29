@@ -43,6 +43,9 @@ runs:
       with:
         packages: "platforms;android-37.2 ndk;27.0.12077973 cmake;3.22.1"
     - uses: gradle/actions/setup-gradle@v4
+      with:
+        # Releases are made from release/passed (docs/ci.md): it keeps its Gradle files for the next one, as main does.
+        cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/release/passed' }}
 
     # FFmpeg for the audio decoder (LGPL, audio-only; see ffmpeg-decoder/README.md). Built once
     # and kept on the build-deps release until tools/build-ffmpeg.sh or a patch it applies
