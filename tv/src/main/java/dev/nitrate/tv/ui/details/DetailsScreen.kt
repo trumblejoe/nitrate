@@ -132,6 +132,10 @@ fun DetailsScreen(
     onPlayFrom: (MediaItem, Long) -> Unit = { i, _ -> onPlay(i, false) },
     /** The Chat choice in "What it starts with" (null: none, as before the Companion). */
     chat: dev.nitrate.android.playback.DetailsChat? = null,
+    /** A show's page: the season last looked at from it, where coming back to it opens. */
+    lastSeason: String? = null,
+    /** For Back: whose page this turned out to be, and the season it shows. */
+    onShown: (show: String, seasonId: String?) -> Unit = { _, _ -> },
 ) {
     // Playing from here hands the page's chat pick (Off unless chosen) to that one playback.
     @Suppress("NAME_SHADOWING") val onPlay: (MediaItem, Boolean) -> Unit = { i, fromStart -> dev.nitrate.android.playback.ChatChoices.arm(i.id); onPlay(i, fromStart) }
@@ -205,6 +209,17 @@ fun DetailsScreen(
     val showId = if (item.kind == ItemKind.SERIES) item.id else item.seriesId
     val partnerProgress by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.partners.PartnerProgress>(), showId, watchPartners, state.episodes) {
         value = if (watchPartners && showId != null) runCatching { repository.partnerProgress(showId) }.getOrDefault(emptyList()) else emptyList()
+    }
+
+    val seasonShown = when {
+        item.kind == ItemKind.EPISODE -> item.seasonId
+        item.kind == ItemKind.SERIES && seasonId != null -> state.seasons.getOrNull(state.selectedSeason)?.id
+        else -> null
+    }
+    LaunchedEffect(showId, seasonShown) { if (showId != null) onShown(showId, seasonShown) }
+    // Back on the show's page: at the season last looked at (its episodes in a tab too).
+    if (item.kind == ItemKind.SERIES && seasonId == null && lastSeason != null) LaunchedEffect(lastSeason, state.seasons.size) {
+        state.seasons.indexOfFirst { it.id == lastSeason }.takeIf { it >= 0 }?.let(vm::selectSeason)
     }
 
     // Its dialogs take the title's colour.
@@ -285,7 +300,7 @@ fun DetailsScreen(
         val steadyBelow = look?.top == dev.nitrate.core.details.DetailsTop.STEADY && !seasonPage &&
             when (item.kind) { ItemKind.SERIES -> true; ItemKind.EPISODE -> item.seriesId != null; else -> people.isNotEmpty() }
         val steadyHas = steadyBelow && hasSteadyDetails(item, state)
-        val currentSeason = state.nextUp?.seasonId ?: (seasonPlayable.firstOrNull { !it.user.played } ?: seasonPlayable.firstOrNull())?.seasonId
+        val currentSeason = lastSeason?.takeIf { l -> state.seasons.any { it.id == l } } ?: state.nextUp?.seasonId ?: (seasonPlayable.firstOrNull { !it.user.played } ?: seasonPlayable.firstOrNull())?.seasonId
         // The page moves by whole sections (SectionScroll), never to the TV's fixed "pivot", which left the
         // buttons half off the top and a panel cut off at the bottom; while focus is among List with preview's
         // or Timeline's episodes (brought whole to the top as focus arrives), the page holds still.
@@ -321,7 +336,7 @@ fun DetailsScreen(
                 EpisodeStrip(state, listed, here = if (seasonPage) seasonPlayable.firstOrNull { !it.user.played } else item, thisId = item.id.takeIf { !seasonPage }, marksNext = seasonPage && seasonPlayable.any { it.user.played || it.user.positionMs > 0 },
                     focus = stripFocus, repository = repository, onSelectSeason = vm::selectSeason, onOpen = onOpen, onPlay = onPlay)
             })
-            showPage && state.seasons.isNotEmpty() -> ({ Box(Modifier.focusRequester(stripFocus).focusGroup()) { SeasonsRow(item, state.seasons, repository, onOpen, current = currentSeason, titled = false, cardWidth = 90.dp) } })
+            showPage && state.seasons.isNotEmpty() -> ({ Box(Modifier.focusRequester(stripFocus).focusGroup()) { SeasonsRow(item, state.seasons, repository, onOpen, current = currentSeason, lastSeason = lastSeason, titled = false, cardWidth = 90.dp) } })
             filmCastFirst && people.isNotEmpty() -> ({
                 Box(Modifier.focusRequester(stripFocus).focusGroup()) {
                     if (look?.has(dev.nitrate.core.details.DetailsTouch.FACES) == true) Faces(people, repository, padded = true, title = peopleTitle) else CastRow(people, repository, peopleTitle)
@@ -382,11 +397,11 @@ fun DetailsScreen(
                     ShowTabs(
                         item, state, repository, people, peopleTitle,
                         first = if (showLayout == dev.nitrate.core.pages.ShowLayout.POSTER) ShowTab.SEASONS else ShowTab.EPISODES,
-                        current = currentSeason, onOpen = onOpen, onPlay = onPlay,
+                        current = currentSeason, lastSeason = lastSeason, onOpen = onOpen, onPlay = onPlay,
                     )
                 }
             } else if (showPage && !side && state.seasons.isNotEmpty()) {
-                section("seasons", pageScroll) { SeasonsRow(item, state.seasons, repository, onOpen, current = currentSeason) }
+                section("seasons", pageScroll) { SeasonsRow(item, state.seasons, repository, onOpen, current = currentSeason, lastSeason = lastSeason) }
             }
             // (Side panel has the season under the artwork, whatever Season pages is set to.)
             if (seasonPage && !side) {

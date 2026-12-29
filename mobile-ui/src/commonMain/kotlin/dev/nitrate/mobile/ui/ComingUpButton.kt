@@ -107,7 +107,7 @@ private fun ComingUpWeekList(week: ComingUpWeek?, today: Long, onOpen: (ComingUp
 
 /** Opens what a line of the calendar names: an episode its show, a group's line the group's page, a playlist's the playlist at that title. */
 internal fun AppActions.openComingUp(e: ComingUpEntry) = when (e) {
-    is EpisodesAiring -> nav.navigate(DetailsRoute(e.seriesId ?: e.episodes.first().id))
+    is EpisodesAiring -> nav.openDetails(DetailsRoute(e.seriesId ?: e.episodes.first().id))
     // Going on now: joining it is asked here.
     is SessionPlanned -> if (e.live && container.groupSessions.offerLive(e.groupId)) Unit else nav.navigate(GroupRoute(e.groupId))
     is PartOpens -> nav.navigate(GroupRoute(e.groupId, e.titleId))

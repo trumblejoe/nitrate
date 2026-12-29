@@ -790,7 +790,7 @@ private fun ChoicesSheet(actions: AppActions, title: String, about: List<Words>,
             // Tonight's watch party: the same sheet as its reminder.
             is dev.nitrate.core.partners.TogetherChoice.Party -> { onDismiss(); container.parties.open(c.group) }
             is dev.nitrate.core.partners.TogetherChoice.Start -> { onDismiss(); onStart() }
-            is dev.nitrate.core.partners.TogetherChoice.OpenShow -> { onDismiss(); actions.nav.navigate(DetailsRoute(c.seriesId, group = c.groupId)) }
+            is dev.nitrate.core.partners.TogetherChoice.OpenShow -> { onDismiss(); actions.nav.openDetails(DetailsRoute(c.seriesId, group = c.groupId)) }
             is dev.nitrate.core.partners.TogetherChoice.GroupPage -> { onDismiss(); actions.nav.navigate(GroupRoute(c.groupId, c.titleId)) }
             is dev.nitrate.core.partners.TogetherChoice.Invite -> inviting = c.groupId
             is dev.nitrate.core.partners.TogetherChoice.Leave -> leaving = c.group
@@ -1256,7 +1256,7 @@ private fun SectionTitleSmall(text: String) = Text(text, style = MaterialTheme.t
 fun openInGroup(actions: AppActions, groupId: String, titleId: String) {
     actions.scope.launch {
         val title = runCatching { actions.server.getItem(titleId) }.getOrNull()
-        if (title == null) actions.nav.navigate(DetailsRoute(titleId, group = groupId))
+        if (title == null) actions.nav.openDetails(DetailsRoute(titleId, group = groupId))
         else actions.fromGroup(groupId).open(title.copy(watchGroupId = groupId))
     }
 }

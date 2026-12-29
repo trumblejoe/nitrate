@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -146,7 +145,7 @@ fun TripsScreen(actions: AppActions) {
         item { Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars)) }
         item {
             Row(Modifier.padding(start = 4.dp, end = ScreenPadding, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.trips_screen_back)) }
+                BackButton(stringResource(Res.string.trips_screen_back), onBack = { actions.nav.popBackStack() })
                 Text(stringResource(Res.string.trips_screen_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
             }
         }
@@ -251,7 +250,7 @@ fun TripScreen(actions: AppActions, tripId: String) {
         item { Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars)) }
         item {
             Row(Modifier.padding(start = 4.dp, end = ScreenPadding, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.trips_screen_back)) }
+                BackButton(stringResource(Res.string.trips_screen_back), onBack = { actions.nav.popBackStack() })
                 Text(if (isNew) stringResource(Res.string.trips_screen_plan_a_trip) else trip.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                 Button(onClick = { save { actions.nav.popBackStack() } }) { Text(stringResource(Res.string.trips_screen_save)) }
             }

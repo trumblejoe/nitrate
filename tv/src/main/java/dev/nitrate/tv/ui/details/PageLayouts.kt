@@ -128,6 +128,7 @@ internal fun ShowTabs(
     peopleTitle: String,
     first: ShowTab,
     current: String?,
+    lastSeason: String?,
     onOpen: (MediaItem) -> Unit,
     onPlay: (MediaItem, Boolean) -> Unit,
 ) {
@@ -156,7 +157,7 @@ internal fun ShowTabs(
         ChipTabs(labels, tabs.indexOf(shown)) { chosen = tabs[it] }
         when (shown) {
             ShowTab.EPISODES -> EpisodeCardsRow(state, repository, onOpen, onPlay)
-            ShowTab.SEASONS -> SeasonsRow(show, state.seasons, repository, onOpen, current, titled = false)
+            ShowTab.SEASONS -> SeasonsRow(show, state.seasons, repository, onOpen, current, lastSeason, titled = false)
             ShowTab.CAST -> CastRow(people, repository, title = null)
             ShowTab.EXTRAS -> ExtrasRow(state.extras, repository, onPlay, title = null)
             ShowTab.SIMILAR -> SimilarRow(state.similar, repository, onOpen, title = null)

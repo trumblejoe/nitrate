@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -84,7 +83,7 @@ fun YouScreen(actions: AppActions) {
     ) {
         item("who") {
             Row(Modifier.padding(start = 4.dp, end = ScreenPadding, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.you_back)) }
+                BackButton(stringResource(Res.string.you_back), onBack = { actions.nav.popBackStack() })
                 Avatar(account?.name.orEmpty().ifBlank { stringResource(Res.string.you_title) }, 48.dp)
                 Column {
                     Text(stringResource(Res.string.you_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)

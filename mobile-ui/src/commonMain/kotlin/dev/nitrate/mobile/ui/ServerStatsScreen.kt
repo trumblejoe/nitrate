@@ -196,7 +196,7 @@ fun ServerStatsScreen(actions: AppActions) {
         if (part == StatsPart.LIBRARY) {
             use?.let {
                 libraryUse(
-                    it, genreOrder, { o -> genreOrder = o }, onOpen = { id -> actions.nav.navigate(DetailsRoute(id)) },
+                    it, genreOrder, { o -> genreOrder = o }, onOpen = { id -> actions.nav.openDetails(DetailsRoute(id)) },
                     onFreeSpace = { actions.nav.navigate(FreeSpaceRoute) }.takeIf { companion?.features?.contains(SpaceOverview.FEATURE) == true },
                 )
             }
@@ -254,7 +254,7 @@ fun ServerStatsScreen(actions: AppActions) {
         itemsIndexed(s.top(order)) { i, t ->
             val id = t.id
             Row(
-                Modifier.fillMaxWidth().then(if (id == null) Modifier else Modifier.pressable({ actions.nav.navigate(DetailsRoute(id)) })).padding(horizontal = ScreenPadding, vertical = 8.dp),
+                Modifier.fillMaxWidth().then(if (id == null) Modifier else Modifier.pressable({ actions.nav.openDetails(DetailsRoute(id)) })).padding(horizontal = ScreenPadding, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text("${i + 1}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)

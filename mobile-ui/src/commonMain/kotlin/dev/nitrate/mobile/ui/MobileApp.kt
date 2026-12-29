@@ -86,8 +86,8 @@ import org.jetbrains.compose.resources.stringResource
 @Serializable object YouRoute
 @Serializable data class LibraryRoute(val libraryId: String, val section: String? = null)
 /** [artKey] names the card it was opened from, so its artwork can morph into the page. */
-/** [group]: opened from that watch group's card on Home's Watching together row (plays from the page count as from the card). */
-@Serializable data class DetailsRoute(val itemId: String, val seasonId: String? = null, val artKey: String? = null, val group: String? = null, val playlist: String? = null, val collection: String? = null)
+/** [group]: opened from that watch group's card on Home's Watching together row (plays from the page count as from the card). [show]: an episode's show, for Back ([openDetails]). */
+@Serializable data class DetailsRoute(val itemId: String, val seasonId: String? = null, val artKey: String? = null, val group: String? = null, val playlist: String? = null, val collection: String? = null, val show: String? = null)
 /** A playlist's page; [at]: opened at that title's entry (a "Continue your playlists" card). */
 @Serializable data class PlaylistRoute(val playlistId: String, val group: String? = null, val at: String? = null)
 /** The versions in one of the Playlists page's stacks: the one holding [playlistId], in the library [libraryId]. */
@@ -287,11 +287,11 @@ class AppActions(
             // A "Continue your playlists" card: its playlist, at this entry.
             // (A rewatch's opens the episode's own page, in the rewatch.)
             item.playlistCard && playlistId != null && !item.isRewatch -> nav.navigate(PlaylistRoute(playlistId, group = group, at = item.id))
-            item.kind == ItemKind.SEASON && series != null -> nav.navigate(DetailsRoute(series, seasonId = item.id, group = group, playlist = tag(item).playlistId, collection = tag(item).collectionId))
+            item.kind == ItemKind.SEASON && series != null -> nav.openDetails(DetailsRoute(series, seasonId = item.id, group = group, playlist = tag(item).playlistId, collection = tag(item).collectionId))
             item.kind == ItemKind.LIBRARY -> nav.navigate(LibraryRoute(item.id))
             item.kind == ItemKind.PLAYLIST -> nav.navigate(PlaylistRoute(item.id, group = group))
             // Opened from a playlist: its plays stay sittings of that playlist.
-            else -> nav.navigate(DetailsRoute(item.id, artKey = artKey, group = group, playlist = tag(item).playlistId, collection = tag(item).collectionId))
+            else -> nav.openDetails(DetailsRoute(item.id, artKey = artKey, group = group, playlist = tag(item).playlistId, collection = tag(item).collectionId, show = series))
         }
     }
 
@@ -552,7 +552,15 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
         // The user is known only after sign-in, so their display choices (accent, true black) apply here.
         val backEntry by nav.currentBackStackEntryAsState()
         val userId = remember(backEntry) { container.server.userId }
-        CompositionLocalProvider(LocalAppContainer provides container) { ProvideDisplayPrefs(container, userId) {
+        val goHome: () -> Unit = remember(nav) {
+            {
+                if (nav.currentBackStack.value.any { it.destination.hasRoute(MainRoute::class) }) {
+                    RemoteTabs.ask.value = RemoteTabs.Ask(search = false)
+                    nav.popBackStack(MainRoute, inclusive = false)
+                }
+            }
+        }
+        CompositionLocalProvider(LocalAppContainer provides container, LocalGoHome provides goHome) { ProvideDisplayPrefs(container, userId) {
         NitrateTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         SharedTransitionLayout {
@@ -636,7 +644,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     if (themeOn) actions.container.themeMusic.show(route.itemId) else actions.container.themeMusic.stop()
                     onDispose { actions.container.themeMusic.hide(route.itemId) }
                 }
-                DetailsScreen(actions, route.itemId, route.seasonId, route.artKey, group = route.group, playlist = route.playlist, route.collection)
+                DetailsScreen(actions, route.itemId, route.seasonId, route.artKey, group = route.group, playlist = route.playlist, route.collection, onShown = { show, season -> nav.noteShown(entry, show, season) }, lastSeason = entry.lastSeason().collectAsState().value)
                 }
             }
             screen<PlaylistRoute> { entry -> entry.toRoute<PlaylistRoute>().let { r -> PlaylistScreen(actions, r.playlistId, group = r.group, at = r.at) } }
@@ -891,7 +899,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     // A new season opens its show with that season selected.
                     val item = runCatching { container.server.getItem(id) }.getOrNull()
                     val series = item?.seriesId
-                    if (item?.kind == ItemKind.SEASON && series != null) nav.navigate(DetailsRoute(series, seasonId = item.id)) else nav.navigate(DetailsRoute(id))
+                    if (item?.kind == ItemKind.SEASON && series != null) nav.openDetails(DetailsRoute(series, seasonId = item.id)) else nav.openDetails(DetailsRoute(id, show = series))
                 }
             }
         }
@@ -957,7 +965,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                             when (e.arguments["ItemType"]) {
                                 "CollectionFolder", "UserView" -> nav.navigate(LibraryRoute(id))
                                 "Playlist" -> nav.navigate(PlaylistRoute(id))
-                                else -> nav.navigate(DetailsRoute(id))
+                                else -> nav.openDetails(DetailsRoute(id))
                             }
                         }
                         else -> Unit

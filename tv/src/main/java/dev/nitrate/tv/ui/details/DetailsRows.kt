@@ -154,12 +154,14 @@ internal fun RowTitle(text: String) {
  * whichever card happens to sit under the button above; after that, on the card last focused there.
  */
 @Composable
-internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: MediaServer, onOpen: (MediaItem) -> Unit, current: String? = null, titled: Boolean = true, cardWidth: androidx.compose.ui.unit.Dp = 150.dp) {
+internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: MediaServer, onOpen: (MediaItem) -> Unit, current: String? = null, lastSeason: String? = null, titled: Boolean = true, cardWidth: androidx.compose.ui.unit.Dp = 150.dp) {
     Column {
         if (titled) RowTitle(stringResource(R.string.details_rows_seasons))
         // How far through each season goes with "Watched so far" (off: just its size).
         val progress = LocalDisplayPrefs.current.shows(dev.nitrate.core.details.DetailsPart.PROGRESS)
         val start = seasons.indexOfFirst { it.id == current }.coerceAtLeast(0)
+        // Another season to land on (back from looking at it): the row starts there afresh, not where it was left.
+        androidx.compose.runtime.key(lastSeason) {
         val here = remember { FocusRequester() }
         LazyRow(
             state = androidx.compose.foundation.lazy.rememberLazyListState((start - 1).coerceAtLeast(0)),
@@ -180,6 +182,7 @@ internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: M
                     onClick = { onOpen(season.copy(kind = ItemKind.SEASON, seriesId = season.seriesId ?: show.id)) },
                 )
             }
+        }
         }
     }
 }

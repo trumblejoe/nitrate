@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -126,7 +125,7 @@ fun StatsScreen(actions: AppActions) {
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.stats_screen_back)) }
+            BackButton(stringResource(Res.string.stats_screen_back), onBack = { actions.nav.popBackStack() })
             Text(year?.let { stringResource(Res.string.stats_screen_your_year, it) } ?: stringResource(Res.string.stats_screen_your_watching), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
         }
         when {

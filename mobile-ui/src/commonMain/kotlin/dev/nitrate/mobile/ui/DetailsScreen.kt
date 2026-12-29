@@ -42,7 +42,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Star
@@ -60,8 +59,6 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -164,7 +161,9 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun DetailsScreen(actions: AppActions, itemId: String, seasonId: String?, artKey: String? = null, group: String? = null, playlist: String? = null, collection: String? = null) {
+fun DetailsScreen(actions: AppActions, itemId: String, seasonId: String?, artKey: String? = null, group: String? = null, playlist: String? = null, collection: String? = null, onShown: (show: String, seasonId: String?) -> Unit = { _, _ -> },
+    /** A show's page: the season last looked at from it, brought into sight coming back. */
+    lastSeason: String? = null) {
     // Group (entered from a watch group, or picked in the page's pill) or Individual: the page's marks and plays follow it.
     // A show being watched again: its rewatch ([dev.nitrate.core.playlists.Rewatches]), or the user's own marks.
     val playlists = actions.container.playlists
@@ -176,12 +175,12 @@ fun DetailsScreen(actions: AppActions, itemId: String, seasonId: String?, artKey
     val here = remember(actions, inGroup, from, collection) { actions.fromGroup(inGroup).fromPlaylist(from).fromCollection(collection) }
     androidx.compose.runtime.CompositionLocalProvider(LocalViewing provides Viewing(inGroup, { viewing = it }, rewatch)) {
         // Over the title's artwork: dark in a light system too, so its words stay readable.
-        AlwaysDark { DetailsPage(here, itemId, seasonId, artKey) }
+        AlwaysDark { DetailsPage(here, itemId, seasonId, artKey, onShown, lastSeason) }
     }
 }
 
 @Composable
-private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, artKey: String?) {
+private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, artKey: String?, onShown: (show: String, seasonId: String?) -> Unit, lastSeason: String?) {
     // "More like this" off: the server isn't asked for similar titles at all.
     val similarOn = LocalDisplayPrefs.current.similar
     // What the page's parts need is asked for only when they show (Display → Details pages).
@@ -237,6 +236,9 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
     // A season's page (a show's page opened at one of its seasons): named and played as that season,
     // and following the season chips as they change.
     val season = if (item.kind == ItemKind.SERIES && seasonId != null) state.seasons.getOrNull(state.selectedSeason) else null
+    // For Back: whose page this is, and the season looked at (its show's page opens there again).
+    val seasonShown = if (item.kind == ItemKind.EPISODE) item.seasonId else season?.id
+    LaunchedEffect(showId, seasonShown) { if (showId != null) onShown(showId, seasonShown) }
     val seasonEpisodes = state.episodes.filter { season == null || it.seasonId == null || it.seasonId == season.id }
     val playTarget = if (season != null) seasonEpisodes.firstOrNull { !it.user.played && !it.isMissing } ?: seasonEpisodes.firstOrNull()
         else state.nextUp ?: state.episodes.firstOrNull()
@@ -491,7 +493,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                             stringResource(Res.string.details_screen_by_artist, artist),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = if (artistId != null) Modifier.pressable({ actions.nav.navigate(DetailsRoute(artistId)) }) else Modifier,
+                            modifier = if (artistId != null) Modifier.pressable({ actions.nav.openDetails(DetailsRoute(artistId)) }) else Modifier,
                         )
                     }
                     // Group or Individual: the page's pill (a title in one of the user's groups), and where the others are.
@@ -575,14 +577,19 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                 item(key = "season-cards") {
                     Column(Modifier.padding(top = 12.dp)) {
                         if (!tabbed) SectionHeader(stringResource(Res.string.details_screen_seasons))
-                        LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val seasonsRow = rememberLazyListState()
+                        LaunchedEffect(lastSeason) {
+                            val at = state.seasons.indexOfFirst { it.id == lastSeason }
+                            if (at >= 0 && seasonsRow.layoutInfo.visibleItemsInfo.none { it.index == at }) seasonsRow.scrollToItem(at)
+                        }
+                        LazyRow(state = seasonsRow, contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             // How far through each season goes with "Watched so far" (off: just its size).
                             val progress = prefs.shows(dev.nitrate.core.details.DetailsPart.PROGRESS)
                             items(state.seasons, key = { it.id }) { s ->
                                 val seasonNumbered = stringResource(Res.string.details_screen_season_number, s.indexNumber.toString())
                                 MediaCard(
                                     dev.nitrate.core.details.ShowPages.seasonCard(s, withProgress = progress), server.cardImage(s, CardShape.POSTER) ?: server.cardImage(item, CardShape.POSTER), CardShape.POSTER,
-                                    onClick = { actions.nav.navigate(DetailsRoute(item.id, seasonId = s.id, group = actions.groupOf(item), playlist = actions.rewatchOf(item))) }, width = 116.dp,
+                                    onClick = { actions.nav.openDetails(DetailsRoute(item.id, seasonId = s.id, group = actions.groupOf(item), playlist = actions.rewatchOf(item))) }, width = 116.dp,
                                     title = s.name.ifBlank { seasonNumbered },
                                     subtitle = (if (progress) dev.nitrate.core.details.ShowPages.seasonLine(s) else dev.nitrate.core.details.ShowPages.seasonSize(s)).text().ifEmpty { null },
                                     onPlay = actions.cardPlay(s),
@@ -862,11 +869,11 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                 }
             }
         }
-        IconButton(
-            onClick = { actions.nav.popBackStack() },
-            colors = IconButtonDefaults.iconButtonColors(containerColor = scrim(0.40f), contentColor = Color.White),
+        BackButton(
+            stringResource(Res.string.details_screen_back), onBack = { actions.nav.popBackStack() },
             modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = 8.dp, top = 4.dp),
-        ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.details_screen_back)) }
+            tint = Color.White, container = scrim(0.40f),
+        )
     }
     if (look != null) LookTint(tint) {
         LookBackdrop(look, item, server, tint, Modifier.lookIdle(idle), faded = { idle.amount.value }) {
@@ -1062,10 +1069,10 @@ private fun EpisodePlace(actions: AppActions, item: MediaItem, seasonName: Strin
     // Where the look puts them beside the title, not here.
     val (before, after) = if (neighbours && LocalDisplayPrefs.current.shows(dev.nitrate.core.details.DetailsPart.NEIGHBOURS)) dev.nitrate.core.details.DetailsFacts.neighbours(item, state.allEpisodes) else null to null
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        if (seriesId != null) QuietLink(item.seriesName ?: stringResource(Res.string.details_screen_the_show)) { actions.nav.navigate(DetailsRoute(seriesId, group = actions.groupOf(item))) }
+        if (seriesId != null) QuietLink(item.seriesName ?: stringResource(Res.string.details_screen_the_show)) { actions.nav.openDetails(DetailsRoute(seriesId, group = actions.groupOf(item))) }
         if (seriesId != null && season != null) {
             Text("·", style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.5f))
-            QuietLink(season) { actions.nav.navigate(DetailsRoute(seriesId, seasonId = item.seasonId, group = actions.groupOf(item))) }
+            QuietLink(season) { actions.nav.openDetails(DetailsRoute(seriesId, seasonId = item.seasonId, group = actions.groupOf(item))) }
         }
         if (before != null || after != null) Spacer(Modifier.width(8.dp))
         before?.let { b -> QuietLink("‹  " + dev.nitrate.core.details.DetailsFacts.label(b).text()) { actions.open(b) } }
@@ -1107,12 +1114,12 @@ internal fun FactsLine(item: MediaItem, align: androidx.compose.ui.text.style.Te
 @Composable
 private fun placesOf(actions: AppActions, item: MediaItem, season: MediaItem?, seasons: List<MediaItem>): List<Triple<String, String, () -> Unit>> {
     val group = actions.groupOf(item)
-    if (season != null) return listOf(Triple(stringResource(Res.string.details_screen_go_to_show), item.displayTitle, { actions.nav.navigate(DetailsRoute(item.id, group = group, playlist = actions.rewatchOf(item))) }))
+    if (season != null) return listOf(Triple(stringResource(Res.string.details_screen_go_to_show), item.displayTitle, { actions.nav.openDetails(DetailsRoute(item.id, group = group, playlist = actions.rewatchOf(item))) }))
     val seriesId = item.seriesId?.takeIf { item.kind == ItemKind.EPISODE } ?: return emptyList()
     val seasonName = seasons.firstOrNull { it.id == item.seasonId }?.name ?: item.seasonNumber?.let { stringResource(Res.string.details_screen_season_number, it) }
     return listOfNotNull(
-        Triple(stringResource(Res.string.details_screen_go_to_show), item.seriesName.orEmpty(), { actions.nav.navigate(DetailsRoute(seriesId, group = group, playlist = actions.rewatchOf(item))) }),
-        seasonName?.let { Triple(stringResource(Res.string.details_screen_go_to_season), it, { actions.nav.navigate(DetailsRoute(seriesId, seasonId = item.seasonId, group = group, playlist = actions.rewatchOf(item))) }) },
+        Triple(stringResource(Res.string.details_screen_go_to_show), item.seriesName.orEmpty(), { actions.nav.openDetails(DetailsRoute(seriesId, group = group, playlist = actions.rewatchOf(item))) }),
+        seasonName?.let { Triple(stringResource(Res.string.details_screen_go_to_season), it, { actions.nav.openDetails(DetailsRoute(seriesId, seasonId = item.seasonId, group = group, playlist = actions.rewatchOf(item))) }) },
     )
 }
 
@@ -1206,7 +1213,7 @@ fun wideDetails(): Boolean = dev.nitrate.mobile.platform.windowSizeDp().width >=
 /** "The Night Reel": a season page's show, a quiet link above the season's name opening the show's own page. */
 @Composable
 private fun ShowCrumb(actions: AppActions, show: MediaItem) {
-    QuietLink(show.displayTitle) { actions.nav.navigate(DetailsRoute(show.id, group = actions.groupOf(show), playlist = actions.rewatchOf(show))) }
+    QuietLink(show.displayTitle) { actions.nav.openDetails(DetailsRoute(show.id, group = actions.groupOf(show), playlist = actions.rewatchOf(show))) }
 }
 
 /** Play from a details page: the page's chat pick (Off unless chosen) goes to that one playback. */

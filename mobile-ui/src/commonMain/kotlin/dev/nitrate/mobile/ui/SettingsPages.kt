@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -329,9 +328,8 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
                 // Beside the list (two-pane Settings) there's nothing to go back to.
-                if (!LocalInSettingsPane.current) androidx.compose.material3.IconButton(onClick = { actions.nav.popBackStack() }) {
-                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.settings_pages_back))
-                } else androidx.compose.foundation.layout.Spacer(Modifier.padding(start = 12.dp))
+                if (!LocalInSettingsPane.current) BackButton(stringResource(Res.string.settings_pages_back), onBack = { actions.nav.popBackStack() })
+                else androidx.compose.foundation.layout.Spacer(Modifier.padding(start = 12.dp))
                 Text(stringResource(page.title), style = MaterialTheme.typography.headlineSmall)
             }
         }

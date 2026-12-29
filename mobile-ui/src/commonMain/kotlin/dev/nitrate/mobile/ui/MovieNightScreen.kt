@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -132,7 +131,7 @@ fun MovieNightScreen(actions: AppActions) {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { if (showingPicks) nights.change() else actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.movie_night_back)) }
+                BackButton(stringResource(Res.string.movie_night_back), onBack = { if (showingPicks) nights.change() else actions.nav.popBackStack() })
                 Text(if (showingPicks) stringResource(Res.string.movie_night_tonights_three) else stringResource(Res.string.movie_night_what_to_watch), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
             }
         }
@@ -330,7 +329,7 @@ fun JoinedNightScreen(actions: AppActions) {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.movie_night_back)) }
+                BackButton(stringResource(Res.string.movie_night_back), onBack = { actions.nav.popBackStack() })
                 Text(stringResource(Res.string.movie_night_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
             }
         }

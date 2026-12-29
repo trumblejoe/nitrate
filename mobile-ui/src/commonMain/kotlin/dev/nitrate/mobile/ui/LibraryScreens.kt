@@ -120,7 +120,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
@@ -169,13 +168,15 @@ fun BackScaffold(
     title: String,
     onBack: () -> Unit,
     topActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
+    /** Holding Back; null: a page with changes to ask about first. */
+    onHome: (() -> Unit)? = LocalGoHome.current,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.library_screens_back)) } },
+                navigationIcon = { BackButton(stringResource(Res.string.library_screens_back), onBack = onBack, onHome = onHome) },
                 actions = topActions,
             )
         },
@@ -243,7 +244,7 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
                 Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 4.dp, end = 4.dp, top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.library_screens_back), tint = onPage()) }
+                BackButton(stringResource(Res.string.library_screens_back), onBack = { actions.nav.popBackStack() }, tint = onPage())
                 Box(Modifier.weight(1f).padding(start = 4.dp)) { SectionTitle(if (lib?.collection == CollectionKind.BOX_SETS) collectionsTitle(lib, startSection) else lib?.name ?: "", section?.label?.text()?.takeIf { sections.size > 1 }, choose, quiet = tab?.kind == dev.nitrate.core.pages.LibraryTabKind.ALL) }
                 // Search is a page of the main screen's, reached from here as from Home.
                 IconButton(onClick = { RemoteTabs.ask.value = RemoteTabs.Ask(search = true); actions.nav.popBackStack(MainRoute, inclusive = false) }) {
@@ -337,7 +338,7 @@ fun PageTopBar(title: String, onBack: () -> Unit, actions: @Composable androidx.
         Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.library_screens_back), tint = onPage()) }
+        BackButton(stringResource(Res.string.library_screens_back), onBack = onBack, tint = onPage())
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = onPage(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
         actions()
     }

@@ -188,7 +188,7 @@ internal fun UnwantedCheckScreen(actions: AppActions, parts: TaskParts) {
             title = { CopiedTitle(f.title.text(), listOf(f)) },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) { FileTracks(f) } },
             confirmButton = { TextButton(onClick = { opened = null }) { Text(stringResource(Res.string.close)) } },
-            dismissButton = { TextButton(onClick = { opened = null; actions.nav.navigate(DetailsRoute(f.itemId)) }) { Text(stringResource(Res.string.unwanted_open_title)) } },
+            dismissButton = { TextButton(onClick = { opened = null; actions.nav.openDetails(DetailsRoute(f.itemId)) }) { Text(stringResource(Res.string.unwanted_open_title)) } },
         )
     }
 }

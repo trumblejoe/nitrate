@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import dev.nitrate.mobile.ui.res.details_screen_back
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
@@ -609,9 +608,9 @@ internal fun LookTint(tint: Color?, content: @Composable () -> Unit) =
 /** Back, over a page in a look: a round button of dark glass in the corner, under the status bar. */
 @Composable
 internal fun BoxScope.LookBack(actions: AppActions) {
-    androidx.compose.material3.IconButton(
-        onClick = { actions.nav.popBackStack() },
-        colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(containerColor = LookColours.ButtonGlass, contentColor = Color.White),
+    BackButton(
+        org.jetbrains.compose.resources.stringResource(dev.nitrate.mobile.ui.res.Res.string.details_screen_back), onBack = { actions.nav.popBackStack() },
         modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.statusBars).padding(start = 8.dp, top = 4.dp),
-    ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, org.jetbrains.compose.resources.stringResource(dev.nitrate.mobile.ui.res.Res.string.details_screen_back)) }
+        tint = Color.White, container = LookColours.ButtonGlass,
+    )
 }

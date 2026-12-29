@@ -147,7 +147,7 @@ fun LibraryHealthScreen(actions: AppActions) {
     fun fix(f: HealthFinding, x: HealthFix) {
         when (x) {
             HealthFix.IDENTIFY -> actions.nav.navigate(ManageItemRoute(f.item.id))
-            HealthFix.HOW_IT_PLAYS, HealthFix.OPEN -> actions.nav.navigate(DetailsRoute(f.item.id))
+            HealthFix.HOW_IT_PLAYS, HealthFix.OPEN -> actions.nav.openDetails(DetailsRoute(f.item.id))
             HealthFix.MERGE -> merging = f
             HealthFix.FIX_TAGS -> confirmTags = listOf(f)
             HealthFix.MAKE_SIGNS -> confirmSigns = f

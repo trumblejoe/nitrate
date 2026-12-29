@@ -178,7 +178,7 @@ fun RemoteScreen(actions: AppActions, sessionId: String, target: RemoteTarget? =
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.remote_screen_back)) }
+                BackButton(stringResource(Res.string.remote_screen_back), onBack = { actions.nav.popBackStack() })
                 Column(Modifier.weight(1f)) {
                     Text(if (sessionId == CAST_REMOTE) stringResource(Res.string.remote_screen_casting) else stringResource(Res.string.remote_screen_remote), style = MaterialTheme.typography.labelLarge, color = accentTextColor())
                     Text(view?.deviceName ?: stringResource(Res.string.remote_screen_device), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)

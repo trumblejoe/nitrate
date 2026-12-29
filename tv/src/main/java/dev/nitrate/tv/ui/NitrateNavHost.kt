@@ -351,7 +351,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             )
         }
         composable<HomeRoute> {
-            dev.nitrate.tv.ui.partners.TogetherHost(container, togetherRowOn, onPlay = { item -> gate.play(item) }, onOpenShow = { id, group -> nav.navigate(DetailsRoute(id, group = group)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }) {
+            dev.nitrate.tv.ui.partners.TogetherHost(container, togetherRowOn, onPlay = { item -> gate.play(item) }, onOpenShow = { id, group -> nav.openDetails(DetailsRoute(id, group = group)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }) {
             HomeScreen(
                 repository = container.server,
                 displaySettings = container.displaySettings,
@@ -430,6 +430,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 applyPlaybackFix = { item, fix -> container.applyPlaybackFix(item.id, fix) },
                 watchPartners = partnersOn,
                 chat = container.detailsChat(inGroup),
+                lastSeason = entry.lastSeason().collectAsState().value,
+                onShown = { show, season -> nav.noteShown(entry, show, season) },
             )
             }
             }
@@ -472,7 +474,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             dev.nitrate.tv.ui.partners.GroupScreen(container, route.groupId, route.titleId, onPlay = { item -> gate.play(item) }, onManage = { nav.navigate(WatchPartnersRoute) }, onLeft = { nav.popBackStack() }, onOpenTitle = { id, group ->
                 scope.launch {
                     val title = runCatching { container.server.getItem(id) }.getOrNull()
-                    if (title == null) nav.navigate(DetailsRoute(id, group = group)) else nav.openItem(title, group)
+                    if (title == null) nav.openDetails(DetailsRoute(id, group = group)) else nav.openItem(title, group)
                 }
             })
         }
@@ -518,7 +520,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             val pagePrefs = dev.nitrate.core.pages.PageLooks.forPage(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current, dev.nitrate.core.pages.PageKeys.custom(route.pageId))
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.page(route.pageId), overlay = pagePrefs.tvArrangement.fullArt) { insets ->
                 // The Watching together row works here too (its invites, start card and choices), as on Home.
-                dev.nitrate.tv.ui.partners.TogetherHost(container, togetherRowOn, onPlay = { item -> gate.play(item) }, onOpenShow = { id, group -> nav.navigate(DetailsRoute(id, group = group)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }) {
+                dev.nitrate.tv.ui.partners.TogetherHost(container, togetherRowOn, onPlay = { item -> gate.play(item) }, onOpenShow = { id, group -> nav.openDetails(DetailsRoute(id, group = group)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }) {
                     val stop = dev.nitrate.core.pages.MenuStops.page(route.pageId)
                     CustomPageScreen(container, route.pageId, route.editNow, onOpen = nav::openItem, onPlay = { item -> gate.play(item) }, onDeleted = { nav.popBackStack() }, insets = insets,
                         // In the menu itself (not More, not hidden); taking it out hides it there (Your pages still lists it).
@@ -566,7 +568,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         }
         composable<ComingUpRoute> {
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.COMING_UP, overlay = false) {
-                dev.nitrate.tv.ui.home.ComingUpScreen(container, onOpenShow = { nav.navigate(DetailsRoute(it)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }, onOpenPlaylist = { id, at -> nav.navigate(PlaylistRoute(id, at = at)) })
+                dev.nitrate.tv.ui.home.ComingUpScreen(container, onOpenShow = { nav.openDetails(DetailsRoute(it)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }, onOpenPlaylist = { id, at -> nav.navigate(PlaylistRoute(id, at = at)) })
             }
         }
         composable<ServerSettingsRoute> { dev.nitrate.tv.ui.settings.ServerSettingsScreen(container) }
@@ -607,7 +609,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         }
         composable<WatchOrdersRoute> { dev.nitrate.tv.ui.playlist.WatchOrdersScreen(container, onOpen = nav::openItem) }
         composable<WatchOrderSettingsRoute> { dev.nitrate.tv.ui.settings.WatchOrderSettingsScreen(container) }
-        composable<HouseholdDevicesRoute> { dev.nitrate.tv.ui.settings.HouseholdDevicesScreen(container, onOpen = { nav.navigate(DetailsRoute(it)) }) }
+        composable<HouseholdDevicesRoute> { dev.nitrate.tv.ui.settings.HouseholdDevicesScreen(container, onOpen = { nav.openDetails(DetailsRoute(it)) }) }
         composable<GuideRoute> { dev.nitrate.tv.ui.settings.GuideScreen(admin = account?.isAdmin == true, onOpen = { nav.openSettingsPlace(it, container) }) }
         composable<TvCheckRoute> { e ->
             val r = e.toRoute<TvCheckRoute>()
@@ -643,22 +645,22 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<ImagesOverviewRoute> {
             dev.nitrate.tv.ui.settings.ImagesOverviewScreen(container, onManage = { nav.navigate(ManageItemRoute(it, images = true)) }, onFixRun = { nav.navigate(ManageItemRoute(it, images = true, run = true)) })
         }
-        composable<ServerStatsRoute> { dev.nitrate.tv.ui.settings.ServerStatsScreen(container, onOpen = { nav.navigate(DetailsRoute(it)) }, onFreeSpace = { nav.navigate(FreeSpaceRoute) }) }
-        composable<FreeSpaceRoute> { dev.nitrate.tv.ui.settings.FreeSpaceScreen(container, onOpen = { nav.navigate(DetailsRoute(it)) }) }
+        composable<ServerStatsRoute> { dev.nitrate.tv.ui.settings.ServerStatsScreen(container, onOpen = { nav.openDetails(DetailsRoute(it)) }, onFreeSpace = { nav.navigate(FreeSpaceRoute) }) }
+        composable<FreeSpaceRoute> { dev.nitrate.tv.ui.settings.FreeSpaceScreen(container, onOpen = { nav.openDetails(DetailsRoute(it)) }) }
         composable<ScheduledTasksRoute> { dev.nitrate.tv.ui.settings.ScheduledTasksScreen(container, onOpen = { nav.navigate(ScheduledTaskRoute(it)) }) }
-        composable<ScheduledTaskRoute> { e -> dev.nitrate.tv.ui.settings.ScheduledTaskScreen(container, e.toRoute<ScheduledTaskRoute>().id, onOpenTitle = { nav.navigate(DetailsRoute(it)) }) }
+        composable<ScheduledTaskRoute> { e -> dev.nitrate.tv.ui.settings.ScheduledTaskScreen(container, e.toRoute<ScheduledTaskRoute>().id, onOpenTitle = { nav.openDetails(DetailsRoute(it)) }) }
         composable<SkipMarksRoute> { dev.nitrate.tv.ui.settings.SkipMarksScreen(container, onOpen = { nav.navigate(SkipDetailRoute(it)) }) }
         composable<SkipDetailRoute> { e -> dev.nitrate.tv.ui.settings.SkipDetailScreen(container, e.toRoute<SkipDetailRoute>().itemId) }
         composable<PlaybackOverviewRoute> {
             dev.nitrate.tv.ui.settings.PlaybackOverviewScreen(
                 container,
-                onOpen = { nav.navigate(DetailsRoute(it)) },
+                onOpen = { nav.openDetails(DetailsRoute(it)) },
                 // Test plays go straight to the player: no guards, Catch up or pre-rolls.
                 onTest = { ids -> ids.firstOrNull()?.let { nav.navigate(PlayerRoute(it, queue = ids.drop(1).joinToString(","), test = true)) } },
             )
         }
         composable<LibraryHealthRoute> {
-            dev.nitrate.tv.ui.settings.LibraryHealthScreen(container, onOpen = { nav.navigate(DetailsRoute(it)) }, onManage = { nav.navigate(ManageItemRoute(it)) })
+            dev.nitrate.tv.ui.settings.LibraryHealthScreen(container, onOpen = { nav.openDetails(DetailsRoute(it)) }, onManage = { nav.navigate(ManageItemRoute(it)) })
         }
         composable<SearchRoute> { entry ->
             val route = entry.toRoute<SearchRoute>()
@@ -738,7 +740,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             // Library pages are laid out like Home unless set otherwise; full art has the menu over it.
             val libraryFullArt = dev.nitrate.core.pages.PageLooks.forPage(prefs, dev.nitrate.core.pages.PageKeys.library(libraryId)).tvArrangement.fullArt
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library(libraryId), overlay = libraryFullArt) { insets ->
-                dev.nitrate.tv.ui.partners.TogetherHost(container, togetherRowOn, onPlay = { item -> gate.play(item) }, onOpenShow = { id, group -> nav.navigate(DetailsRoute(id, group = group)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }) {
+                dev.nitrate.tv.ui.partners.TogetherHost(container, togetherRowOn, onPlay = { item -> gate.play(item) }, onOpenShow = { id, group -> nav.openDetails(DetailsRoute(id, group = group)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }) {
                 LibraryScreen(
                     fullArt = libraryFullArt,
                     insets = insets,
@@ -978,7 +980,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             when (request) {
                 is TvRequest.Search -> nav.navigate(SearchRoute(request.query, request.voice))
                 // As choosing its card would: a season has no page of its own, it opens in its show's.
-                is TvRequest.Open -> runCatching { container.server.getItem(request.itemId) }.getOrNull()?.let { nav.openItem(it) } ?: nav.navigate(DetailsRoute(request.itemId))
+                is TvRequest.Open -> runCatching { container.server.getItem(request.itemId) }.getOrNull()?.let { nav.openItem(it) } ?: nav.openDetails(DetailsRoute(request.itemId))
                 is TvRequest.TestPlay -> nav.navigate(PlayerRoute(request.itemId, test = true))
                 is TvRequest.Play -> runCatching { container.server.getItem(request.itemId) }.getOrNull()?.let { gate.play(it) }
             }
@@ -1011,10 +1013,25 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             }
         }
     }
+    // Holding Back: Home, from any page but those with their own way out (choosing who's watching, a list's unsaved changes, the screensaver).
+    androidx.compose.runtime.DisposableEffect(nav) {
+        val home = {
+            val at = nav.currentBackStackEntry?.destination
+            if (at == null || ambient != null || at.hasRoute(HomeRoute::class) || at.hasRoute(ProfilesRoute::class) || at.hasRoute(WatchOrderSettingsRoute::class) ||
+                nav.currentBackStack.value.none { it.destination.hasRoute(HomeRoute::class) }) false
+            else {
+                if (at.hasRoute(RollingOnRoute::class)) rolling.giveUp()
+                nav.popBackStack(HomeRoute, inclusive = false)
+                true
+            }
+        }
+        HoldBack.home = home
+        onDispose { if (HoldBack.home === home) HoldBack.home = null }
+    }
     ambient?.let { slides ->
         dev.nitrate.tv.ui.ambient.AmbientScreen(
             slides, container.server,
-            onOpen = { item -> dev.nitrate.tv.ui.ambient.TvIdle.press(); ambient = null; nav.navigate(DetailsRoute(item.id)) },
+            onOpen = { item -> dev.nitrate.tv.ui.ambient.TvIdle.press(); ambient = null; nav.openDetails(DetailsRoute(item.id)) },
             onDismiss = { dev.nitrate.tv.ui.ambient.TvIdle.press(); ambient = null },
         )
     }
@@ -1111,7 +1128,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                             "Playlist" -> nav.navigate(PlaylistRoute(id))
                             // In its show's page.
                             "Season" -> runCatching { container.server.getItem(id) }.getOrNull()?.let { nav.openItem(it) }
-                            else -> nav.navigate(DetailsRoute(id))
+                            else -> nav.openDetails(DetailsRoute(id))
                         }
                     }
                     "SendString" -> e.arguments["String"]?.let { text ->
@@ -1205,12 +1222,12 @@ fun NavController.openItem(item: MediaItem, group: String? = item.watchGroupId) 
         // (A rewatch's opens the episode's own page, in the rewatch.)
         item.playlistCard && playlistId != null && !item.isRewatch -> navigate(PlaylistRoute(playlistId, group = group, at = item.id))
         item.kind == ItemKind.SEASON && seriesId != null ->
-            navigate(DetailsRoute(seriesId, seasonId = item.id, group = group, playlist = item.playlistId, collection = item.collectionId))
+            openDetails(DetailsRoute(seriesId, seasonId = item.id, group = group, playlist = item.playlistId, collection = item.collectionId))
         item.kind == ItemKind.LIBRARY ->
             navigate(LibraryRoute(item.id))
         item.kind == ItemKind.PLAYLIST -> navigate(PlaylistRoute(item.id, group = group))
         // A title opened from a playlist (or its card) keeps it: plays from its page are sittings of it.
-        else -> navigate(DetailsRoute(item.id, group = group, playlist = item.playlistId, collection = item.collectionId))
+        else -> openDetails(DetailsRoute(item.id, group = group, playlist = item.playlistId, collection = item.collectionId, show = seriesId))
     }
 }
 

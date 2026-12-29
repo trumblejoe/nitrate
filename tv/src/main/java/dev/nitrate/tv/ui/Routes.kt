@@ -15,8 +15,8 @@ import kotlinx.serialization.Serializable
 /** The listening player (music). */
 @Serializable object NowPlayingRoute
 @Serializable object OfflineRoute
-/** [group]: opened from that watch group's card on Home's Watching together row (plays from the page count as from the card). */
-@Serializable data class DetailsRoute(val itemId: String, val seasonId: String? = null, val group: String? = null, val playlist: String? = null, val collection: String? = null)
+/** [group]: opened from that watch group's card on Home's Watching together row (plays from the page count as from the card). [show]: an episode's show, for Back ([openDetails]). */
+@Serializable data class DetailsRoute(val itemId: String, val seasonId: String? = null, val group: String? = null, val playlist: String? = null, val collection: String? = null, val show: String? = null)
 @Serializable object SettingsRoute
 @Serializable object SettingsHubRoute
 @Serializable object AdvancedPlaybackRoute

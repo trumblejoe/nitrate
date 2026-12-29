@@ -249,7 +249,7 @@ fun OwnListScreen(actions: AppActions, id: String?) {
     var leaving by remember { mutableStateOf(false) }
     dev.nitrate.mobile.platform.PlatformBackHandler(enabled = state.changed) { leaving = true }
     BackScaffold(
-        stringResource(Res.string.orders_own_title), onBack = { if (state.changed) leaving = true else actions.nav.popBackStack() },
+        stringResource(Res.string.orders_own_title), onBack = { if (state.changed) leaving = true else actions.nav.popBackStack() }, onHome = LocalGoHome.current.takeUnless { state.changed },
         topActions = { TextButton(onClick = { state.save { actions.nav.popBackStack() } }, enabled = state.canSave) { Text(stringResource(Res.string.orders_own_save)) } },
     ) { padding ->
         if (!state.ready) {

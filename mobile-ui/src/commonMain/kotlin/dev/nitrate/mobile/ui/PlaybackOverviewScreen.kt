@@ -197,7 +197,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
                     if (dev.nitrate.mobile.platform.canTestPlay) TextButton(onClick = { detail = null; startTests(listOf(e.item.id)) }) { Text(stringResource(Res.string.playback_overview_test_play)) }
                 }
             },
-            confirmButton = { TextButton(onClick = { detail = null; actions.nav.navigate(DetailsRoute(e.item.id)) }) { Text(stringResource(Res.string.playback_overview_open)) } },
+            confirmButton = { TextButton(onClick = { detail = null; actions.nav.openDetails(DetailsRoute(e.item.id)) }) { Text(stringResource(Res.string.playback_overview_open)) } },
             dismissButton = { TextButton(onClick = { detail = null }) { Text(stringResource(Res.string.close)) } },
         )
     }

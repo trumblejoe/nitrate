@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
     /** Every press counts as the TV being used (the ambient screensaver waits for none). */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         dev.nitrate.tv.ui.ambient.TvIdle.press()
+        if (dev.nitrate.tv.ui.HoldBack.take(event)) return true
         return super.dispatchKeyEvent(event)
     }
 

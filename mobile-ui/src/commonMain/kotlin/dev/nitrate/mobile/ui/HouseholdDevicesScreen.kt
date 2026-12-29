@@ -110,7 +110,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
         if (common.isNotEmpty()) {
             item { SectionHeader(stringResource(Res.string.household_devices_converted_several)) }
             items(common.take(20), key = { "c" + it.first.itemId }) { (title, count) ->
-                Column(Modifier.fillMaxWidth().clickable { actions.nav.navigate(DetailsRoute(title.itemId)) }.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
+                Column(Modifier.fillMaxWidth().clickable { actions.nav.openDetails(DetailsRoute(title.itemId)) }.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
                     Text(title.name, style = MaterialTheme.typography.titleSmall)
                     Text(listOfNotNull(pluralStringResource(Res.plurals.household_devices_on_devices, count, count), title.delivery.text(), title.reason?.text()).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -119,7 +119,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
         if (trouble.isNotEmpty()) {
             item { SectionHeader(stringResource(Res.string.household_devices_problem_titles)) }
             items(trouble.take(30), key = { "p" + it.itemId }) { t ->
-                Column(Modifier.fillMaxWidth().clickable { actions.nav.navigate(DetailsRoute(t.itemId)) }.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
+                Column(Modifier.fillMaxWidth().clickable { actions.nav.openDetails(DetailsRoute(t.itemId)) }.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
                     Text(t.name, style = MaterialTheme.typography.titleSmall)
                     Text(t.line, style = MaterialTheme.typography.bodySmall, color = if (t.failed > 0) Amber else MaterialTheme.colorScheme.onSurfaceVariant)
                     if (t.reasons.isNotEmpty()) Text(t.reasons.take(3).joinToString("; "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

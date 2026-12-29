@@ -158,7 +158,7 @@ fun FreeSpaceScreen(actions: AppActions) {
         if (o.titles.isEmpty()) item("none") { Text(stringResource(if (ask.watched) Res.string.free_space_nothing_watched else Res.string.free_space_nothing), Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp)) }
         items(o.titles, key = { it.id }) { t ->
             Row(
-                Modifier.fillMaxWidth().pressable({ actions.nav.navigate(DetailsRoute(t.id)) }).padding(horizontal = ScreenPadding, vertical = 8.dp),
+                Modifier.fillMaxWidth().pressable({ actions.nav.openDetails(DetailsRoute(t.id)) }).padding(horizontal = ScreenPadding, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Column(Modifier.weight(1f)) {

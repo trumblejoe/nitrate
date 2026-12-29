@@ -47,6 +47,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Collections** | The Collections library: Continue, ▼ all of them by kind; a film's collection row on its page | Library tab → Collections: Continue, a row per kind, See all; the sliders for sort and missing titles |
 | **A collection's order, film series and missing titles** | The line of choices under its buttons | The same, over its list; missing titles also in the Collections library's sliders |
 | **Details page** | Any card; seasons; tools that list titles (health, overview, household devices); the screensaver; Android TV's home-screen channel | Any card; the tablet hero's Details; notifications; tools that list titles |
+| **Home, from anywhere** | Hold Back (a shortcut; Back step by step otherwise); the menu's Home on pages with the menu; phone remote | Hold the page's Back button; Alt+Home on a keyboard; phone remote |
 | **Person page** | Cast on details pages (cards and faces); Search → People; Details More → "More from <studio/year>". The player's Cast tab opens a person pop-up, whose "Open their page" leaves the player for it | Cast on details pages; Look's faces; Search → People; Details More → "More from …" |
 | **Versions of a playlist** | Playlists library → a stacked tile | The same |
 | **What's watched in a playlist** | The playlist's page → the "watched" line above its titles | The same |
