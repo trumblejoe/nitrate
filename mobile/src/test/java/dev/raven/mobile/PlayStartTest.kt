@@ -91,7 +91,7 @@ class PlayStartTest {
         }
     }
 
-    @Test fun `what is asked as Play is pressed leaves the player one answer to wait for`() {
+    @Test fun `what is asked as Play is pressed leaves the player nothing to wait for`() {
         val server = SlowServer()
         ActivityScenario.launch(ComponentActivity::class.java).onActivity { activity ->
             val container = AppContainer(activity, "test", "0", serverOverride = server)
@@ -101,8 +101,8 @@ class PlayStartTest {
             }
             server.asked.clear()
             // Pressed: the checks before playing run meanwhile, for as long as these answers take.
-            container.playAhead.begin("s2e4")
-            waitFor { server.asked.any { it.what == "languages" } && server.asked.any { it.what == "track readings" } && server.asked.any { it.what == "network" } }
+            container.playAhead.begin("s2e4", startMs = 0)
+            waitFor { server.asked.any { it.what == "languages" } && server.asked.any { it.what == "track readings" } && server.asked.any { it.what == "network" } && server.asked.any { it.what == PLAN } }
             val session = PlaybackSession(
                 activity, server, container.playbackSettings, "This device", onEnded = {},
                 trackDecider = container.trackDecider, qualityFor = { container.qualityDecision() }, playAhead = container.playAhead,
@@ -112,13 +112,48 @@ class PlayStartTest {
             waitFor { session.plan.value != null }
             assertNotNull(session.error.value?.toString(), session.plan.value)
             val all = server.asked.toList()
-            assertEquals(listOf(PLAN), all.filter { it.from >= opened && it.to <= all.first { a -> a.what == PLAN }.to }.map { it.what })
+            assertEquals("nothing is asked again before it plays", emptyList<String>(), all.filter { it.from >= opened && it.what in setOf(PLAN, "network", "languages", "item and source s2e4") }.map { it.what })
             assertEquals("the title is asked for once", 1, all.count { it.what == "item and source s2e4" })
             // Used once: played again, the title is asked for afresh (its resume point has moved).
             session.load("s2e4", fromStart = true)
             waitFor { server.asked.count { it.what == "item and source s2e4" } == 2 }
             assertEquals(2, server.asked.count { it.what == "item and source s2e4" })
             session.release()
+        }
+    }
+
+    /** Left at 8 seconds in a file with a full frame every 5: it resumes from the one at 5, but a place asked for is kept to. */
+    @Test fun `resuming starts on the last full frame, a chosen place exactly there`() {
+        val file = java.io.File.createTempFile("full_frames", ".mkv").apply {
+            deleteOnExit()
+            writeBytes(PlayStartTest::class.java.getResourceAsStream("/clips/full_frames_5s.mkv")!!.readBytes())
+        }
+        val fake = FakeServer()
+        val server = object : MediaServer by fake {
+            override suspend fun itemToPlay(id: String) = fake.itemToPlay(id).let { (item, source) -> item.copy(user = item.user.copy(positionMs = 8_000)) to source }
+            override suspend fun resolvePlayback(
+                itemId: String, isAudio: Boolean, startMs: Long, forceTranscode: Boolean, audioIndex: Int?, subtitleIndex: Int?, mediaSourceId: String?,
+                deviceCaps: DeviceCapabilities?, convert: Set<String>, maxBitrate: Int?, repackage: Boolean,
+            ) = PlaybackPlan(
+                itemId = itemId, url = file.path, method = PlayMethod.DIRECT_PLAY, playSessionId = "s", source = fake.mediaSource(itemId),
+                isHls = false, audioIndex = null, subtitleIndex = -1, externalSubtitles = emptyList(), transcodeReasons = emptyList(),
+            )
+        }
+        ActivityScenario.launch(ComponentActivity::class.java).onActivity { activity ->
+            val container = AppContainer(activity, "test", "0", serverOverride = server)
+            fun startsAt(startMs: Long?): Long {
+                val session = PlaybackSession(activity, server, container.playbackSettings, "This device", onEnded = {})
+                session.load("s2e4", fromStart = false, startMs = startMs)
+                val end = System.currentTimeMillis() + 15_000
+                while (session.player.playbackState != androidx.media3.common.Player.STATE_READY && System.currentTimeMillis() < end) {
+                    // The clock moves on too: the player's own thread waits on it between looks at the file.
+                    ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.MILLISECONDS); Thread.sleep(5)
+                }
+                assertEquals(session.eventLog().joinToString("\n"), androidx.media3.common.Player.STATE_READY, session.player.playbackState)
+                return session.player.currentPosition.also { session.release() }
+            }
+            assertEquals(8_000.0, startsAt(8_000).toDouble(), 900.0)
+            assertEquals(5_000.0, startsAt(null).toDouble(), 900.0)
         }
     }
 

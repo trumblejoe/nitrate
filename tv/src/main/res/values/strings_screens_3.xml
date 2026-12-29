@@ -129,6 +129,7 @@
     <string name="player_controls_play">Play</string>
     <string name="player_controls_position">Position</string>
     <string name="player_controls_position_state">%1$s of %2$s</string>
+    <string name="player_controls_play_from_here">OK to play from here\u0020\u0020 ·\u0020\u0020 Back to cancel</string>
     <string name="player_controls_seek_hint">◀\u0020 %1$d s back\u0020\u0020 ·\u0020\u0020 %2$d s forward\u0020 ▶</string>
     <string name="diary_screen_title">Watch diary</string>
     <string name="diary_screen_opening">Opening your diary…</string>
@@ -376,6 +377,7 @@
     <string name="search_screen_no_titles">No titles found.</string>
     <string name="search_screen_quoted_line">“%1$s”</string>
     <string name="more_sheet_hint">◀ ▶ tabs\u0020\u0020 ·\u0020\u0020 Back closes</string>
+    <string name="more_sheet_tools">Tools</string>
     <string name="more_sheet_speed">Speed</string>
     <string name="more_sheet_speed_normal">Normal</string>
     <string name="more_sheet_sound">Sound</string>

@@ -57,8 +57,8 @@ class PlaybackGate(
     private val context: android.content.Context? = null,
     /** Shows at once that a video is about to play, while the checks run (`RollingOn.open`); its first argument is run when Back gives the play up. */
     private val cover: (onGivenUp: () -> Unit, play: () -> Job?) -> Job? = { _, play -> play() },
-    /** What will play, unless a check objects, and when Play was pressed: what the player needs is asked for now (`PlayAhead.begin`). */
-    private val ahead: (MediaItem, Long) -> Unit = { _, _ -> },
+    /** What will play, unless a check objects, when Play was pressed, and where from (null: its resume point): what the player needs is asked for now (`PlayAhead.begin`). */
+    private val ahead: (MediaItem, Long, Long?) -> Unit = { _, _, _ -> },
 ) {
     internal var pending by mutableStateOf<Pair<GuardDecision.Ask, CompletableDeferred<GuardAction>>?>(null)
         private set
@@ -90,7 +90,7 @@ class PlaybackGate(
             } else item
             // Locked here: the parent PIN first, before any guard asks anything.
             if (!runCatching { unlock(item) }.getOrDefault(false)) { turnedDown(item); return@launch }
-            plays?.let { it(item); ahead(item, pressed) }
+            plays?.let { it(item); ahead(item, pressed, startMs ?: 0L.takeIf { fromStart }) }
             val action = registry.checkBeforePlay(item, from) { ask ->
                 val answer = CompletableDeferred<GuardAction>()
                 pending = ask to answer
@@ -160,7 +160,7 @@ fun rememberPlaybackGate(
     unlock: suspend (MediaItem) -> Boolean = { true },
     episodeOf: suspend (MediaItem) -> MediaItem? = { dev.raven.core.playback.PlayTargets.episodeFor(registry.host.server, it) },
     cover: (onGivenUp: () -> Unit, play: () -> Job?) -> Job? = { _, play -> play() },
-    ahead: (MediaItem, Long) -> Unit = { _, _ -> },
+    ahead: (MediaItem, Long, Long?) -> Unit = { _, _, _ -> },
     start: suspend (MediaItem, Boolean, Long?) -> Unit,
 ): PlaybackGate {
     val scope = rememberCoroutineScope()
