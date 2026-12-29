@@ -166,8 +166,12 @@ object PageKeys {
 }
 
 object PageComposer {
-    /** Rows there are no more, which a saved layout may still name: the user's playlists are in Continue Watching and Next Up. */
-    private val GONE = setOf("home/continue_playlists")
+    /** Home's rows there are no more, which a saved layout may still name: they're all in the one Continue Watching and Next Up row. */
+    private val GONE = setOf("home/continue_playlists", "home/continue_watching", "home/next_up")
+
+    /** Whether [entry] names a row there is no more: one of [GONE], or an app row no longer on offer. */
+    private fun gone(entry: RowEntry): Boolean =
+        entry.rowKey in GONE || (entry.source as? RowSource.AppRow)?.let { dev.raven.core.rows.AppRows.kind(it.key) == null } == true
 
     /**
      * The page's entries: the user's order, plus any built-in rows the layout doesn't mention yet
@@ -175,7 +179,7 @@ object PageComposer {
      * Built-in rows that are empty right now (nothing to continue) keep their place.
      */
     fun entries(builtIn: List<String>, layout: PageLayout): List<RowEntry> {
-        val result = layout.entries.filterNot { it.rowKey in GONE }.toMutableList()
+        val result = layout.entries.filterNot(::gone).toMutableList()
         val known = result.map { it.rowKey }.toMutableSet()
         builtIn.forEachIndexed { i, key ->
             if (key in known) return@forEachIndexed

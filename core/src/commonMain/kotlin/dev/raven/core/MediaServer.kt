@@ -336,6 +336,7 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
 
     // ---- Browsing ----
     suspend fun views(): List<MediaItem>
+    /** Home's rows, Continue Watching and Next Up as one (core `rows/ContinueAndNext`). */
     suspend fun homeRows(): List<MediaRow>
     suspend fun libraryRows(library: MediaItem): List<MediaRow>
 
@@ -344,29 +345,12 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
         kotlinx.coroutines.flow.flow { emit(dev.raven.core.rows.RowsProgress(homeRows().filterNot { it.key in skip }, complete = true)) }
 
     /**
-     * Home's rows with Continue Watching and Next Up as one row when [combineContinueNextUp]
-     * (`ContinueAndNext.KEY`; the two separate rows aren't loaded then).
-     */
-    fun homeRowsProgress(skip: Set<String>, combineContinueNextUp: Boolean): kotlinx.coroutines.flow.Flow<dev.raven.core.rows.RowsProgress> =
-        if (!combineContinueNextUp) homeRowsProgress(skip)
-        else kotlinx.coroutines.flow.flow {
-            val rows = homeRows()
-            val merged = dev.raven.core.rows.ContinueAndNext.merge(
-                rows.firstOrNull { it.key == "home/continue_watching" }?.items.orEmpty(),
-                rows.firstOrNull { it.key == "home/next_up" }?.items.orEmpty(),
-            )
-            val combined = merged.takeIf { it.isNotEmpty() && dev.raven.core.rows.ContinueAndNext.KEY !in skip }
-                ?.let { dev.raven.core.rows.MediaRow(dev.raven.core.rows.ContinueAndNext.KEY, dev.raven.core.rows.ContinueAndNext.TITLE, it, dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.WIDE)) }
-            emit(dev.raven.core.rows.RowsProgress(listOfNotNull(combined) + rows.filterNot { it.key in skip || it.key == "home/continue_watching" || it.key == "home/next_up" }, complete = true))
-        }
-
-    /**
      * Only what's being watched, for things that read Home's rows in the background (the TV's
-     * screensaver and home-screen channels, the phone's widgets): Continue Watching and Next Up, and
+     * screensaver and home-screen channels, the phone's widgets): Continue Watching and Next Up as two
+     * lists (`home/continue_watching`, `home/next_up`: a widget shows either), and
      * each library's "Latest in…" when [latest]; never the costly ones such as "Because you watched".
      */
-    suspend fun watchingRows(latest: Boolean = false): List<MediaRow> =
-        homeRows().filter { it.key == "home/continue_watching" || it.key == "home/next_up" || (latest && it.key.startsWith("home/latest/")) }
+    suspend fun watchingRows(latest: Boolean = false): List<MediaRow>
 
     /** A library's overview rows as each arrives; rows keyed in [skip] (hidden) aren't loaded. */
     fun libraryRowsProgress(library: MediaItem, skip: Set<String> = emptySet()): kotlinx.coroutines.flow.Flow<dev.raven.core.rows.RowsProgress> =
@@ -407,11 +391,6 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
 
     /** The episodes airing on [from] (days since 1 January 1970; null: today) and in the [days] - 1 days after it, as far as the server knows of them, and whether the user follows each show. */
     suspend fun comingUp(days: Int, from: Long? = null): List<dev.raven.core.comingup.UpcomingEpisode> = emptyList()
-
-    /** What comes round in the days after today, that many of them, on the broadcast schedules the user is up to date with (each title with its day), for the Coming up row: set by the app, which keeps the schedules. */
-    var comingRound: suspend (days: Int) -> List<Pair<Long, MediaItem>>
-        get() = { emptyList() }
-        set(_) {}
 
     /**
      * Who is in each of a show's episodes (episode id → its people), for "Cast so far" with spoilers

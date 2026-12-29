@@ -156,10 +156,6 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
         )
     }
     val state by vm.state.collectAsStateWithLifecycle()
-    // Continue Watching and Next Up as one row or two: the page is loaded again when that changes.
-    val combineRows = dev.raven.mobile.ui.LocalDisplayPrefs.current.combineContinueNextUp
-    var combineSeen by remember { mutableStateOf(combineRows) }
-    LaunchedEffect(combineRows) { if (combineRows != combineSeen) { combineSeen = combineRows; vm.refresh() } }
     val overrides by vm.overrides.collectAsStateWithLifecycle()
     // The spinner shows for a pull, until that reload has finished (not for quiet background reloads).
     val reloading by vm.refreshing.collectAsStateWithLifecycle()
@@ -284,12 +280,9 @@ private class RowInView(private val list: androidx.compose.foundation.lazy.LazyL
 /** How wide a window must be before Home sets a title beside its rows. */
 private val HERO_WIDTH = 1000.dp
 
-/** The rows the hero draws from, in this order: what's under way, then what's next. */
-private val HERO_ROWS = listOf(dev.raven.core.rows.ContinueAndNext.KEY, "home/continue_watching", "home/next_up")
-
-/** The titles to carry on with (each once, up to eight) and the row each came from. */
+/** The titles to carry on with (what's under way, then what's next; each once, up to eight) and the row they came from. */
 private fun heroTitles(rows: List<MediaRow>): List<Pair<MediaItem, MediaRow>> =
-    HERO_ROWS.mapNotNull { key -> rows.firstOrNull { it.key == key } }
+    rows.filter { it.key == dev.raven.core.rows.ContinueAndNext.KEY }
         .flatMap { row -> row.items.filter { it.isPlayable }.map { it to row } }
         .distinctBy { it.first.cardId }
         .take(8)
@@ -451,7 +444,6 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                 RowHeader(row.title.text(), Modifier.rowCustomize(row, actions)) {
                     // Watching together: the way to the groups' pages (a card's long press is only a shortcut).
                     if (cards != null) WatchGroupsLink(rowActions)
-                    if (row.comingUp) CalendarLink(rowActions)
                     // A library's newest titles: the whole library.
                     if (row.key.startsWith(LATEST)) {
                         val all = stringResource(Res.string.home_screen_see_all)
@@ -552,12 +544,6 @@ private fun WatchGroupsLink(actions: AppActions) {
     }
 }
 
-/** Beside the Coming up heading: the whole calendar. */
-@Composable
-private fun CalendarLink(actions: AppActions) {
-    androidx.compose.material3.TextButton(onClick = { actions.nav.navigate(ComingUpRoute) }) { Text(dev.raven.core.comingup.ComingUp.CALENDAR_NAME.text()) }
-}
-
 @Composable
 private fun FullShowcaseRow(row: MediaRow, display: RowDisplay, actions: AppActions, names: (@Composable () -> Unit)? = null) {
     if (row.items.isEmpty()) return
@@ -579,7 +565,6 @@ private fun FullShowcaseRow(row: MediaRow, display: RowDisplay, actions: AppActi
         Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(row.title.text(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
             if (row.key in dev.raven.core.partners.TogetherRow.ROW_KEYS) WatchGroupsLink(actions)
-            if (row.comingUp) CalendarLink(actions)
         }
         // The groups' names on the picture, over a shade of their own.
         names?.let { Box(Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, scrim(0.4f), scrim(0.4f), Color.Transparent)))) { it() } }

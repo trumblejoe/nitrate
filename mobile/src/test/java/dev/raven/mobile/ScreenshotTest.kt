@@ -962,21 +962,18 @@ class ScreenshotTest {
         dev.raven.mobile.ui.UnwantedTracksPreview(a, dev.raven.core.model.MediaItem("m2", "Silver Screen", dev.raven.core.model.ItemKind.MOVIE)) {}
     }
 
-    /** Home's coming up row: a broadcast schedule's next title says when it is, and the whole calendar is beside the heading. */
-    @Test fun comingUpOnHome() {
-        shoot("phone-coming-up-home") { a ->
+    /** Continue Watching and Next Up: a playlist on its broadcast schedule says what is due, and when the next is. */
+    @Test fun scheduledPlaylistsOnHome() {
+        shoot("phone-scheduled-playlists-home") { a ->
             val soon = dev.raven.core.model.MediaItem("e4", "Episode 4", dev.raven.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4,
                 playlistId = "reel-all~broadcast", playlistCard = true, playlistName = "Every reel",
                 onSchedule = dev.raven.core.model.ScheduleNote(dev.raven.core.words.words("broadcast_next", dev.raven.core.words.DayDate(System.currentTimeMillis() / 86_400_000L + 3, short = true)), waiting = true))
             val due = soon.copy(id = "e2", indexNumber = 2, onSchedule = dev.raven.core.model.ScheduleNote(dev.raven.core.words.words("broadcast_due_tonight")))
             androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(28.dp)) {
                 dev.raven.mobile.ui.CinematicRow(dev.raven.core.rows.MediaRow(dev.raven.core.rows.ContinueAndNext.KEY, dev.raven.core.rows.ContinueAndNext.TITLE, listOf(due, due.copy(playlistId = null, playlistCard = false, playlistName = null, onSchedule = null), soon), dev.raven.core.rows.RowDisplay()), dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.WIDE, showTitles = true), a)
-                dev.raven.mobile.ui.CinematicRow(dev.raven.core.rows.MediaRow("app/coming_up", dev.raven.core.comingup.ComingUp.TITLE, listOf(soon), dev.raven.core.rows.RowDisplay(), comingUp = true),
-                    dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.WIDE, showTitles = true), a)
             }
         }
         compose.onNodeWithText("Every reel · Due tonight").assertExists()
-        compose.onNodeWithText("Full calendar").assertExists()
     }
 
     /** Home's calendar button: something is on today, and the week drops down from it with the whole calendar last. */
@@ -3761,7 +3758,7 @@ class ScreenshotTest {
     @Test fun togetherRowBeforeTheCompanionAnswers() = shoot("phone-together-row-early") { a ->
         check(a.container.companion.value == null) { "the Companion hasn't answered yet" }
         val rows = androidx.compose.runtime.produceState<List<dev.raven.core.rows.MediaRow>>(emptyList()) { value = a.server.homeRows() }.value
-        val cw = rows.firstOrNull { it.key == "home/continue_watching" } ?: return@shoot
+        val cw = rows.firstOrNull { it.key == dev.raven.core.rows.ContinueAndNext.KEY } ?: return@shoot
         val together = cw.copy(key = dev.raven.core.partners.TogetherRow.KEY, title = dev.raven.core.partners.TogetherRow.TITLE)
         dev.raven.mobile.ui.TogetherHost(a, dev.raven.mobile.ui.togetherRowOn(a)) {
             androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp)) {
@@ -3775,7 +3772,7 @@ class ScreenshotTest {
     private fun StyledRow(a: AppActions, style: dev.raven.core.rows.RowStyle) {
         val rows = androidx.compose.runtime.produceState<List<dev.raven.core.rows.MediaRow>>(emptyList()) { value = a.server.homeRows() }.value
         androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(28.dp)) {
-            rows.firstOrNull { it.key == "home/continue_watching" }?.let { dev.raven.mobile.ui.CinematicRow(it, dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.WIDE, showTitles = true), a, onDisplay = {}) }
+            rows.firstOrNull { it.key == dev.raven.core.rows.ContinueAndNext.KEY }?.let { dev.raven.mobile.ui.CinematicRow(it, dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.WIDE, showTitles = true), a, onDisplay = {}) }
             rows.firstOrNull { it.key.startsWith("home/latest/") }?.let { dev.raven.mobile.ui.CinematicRow(it, dev.raven.core.rows.RowDisplay(style), a, onDisplay = {}) }
         }
     }
@@ -4059,9 +4056,9 @@ class ScreenshotTest {
             "user-1", PageKeys.HOME,
             PageLayout(
                 listOf(
-                    RowEntry.builtIn("home/next_up"),
+                    RowEntry.builtIn("home/latest/lib-shows"),
                     horror,
-                    RowEntry.builtIn("home/continue_watching").copy(title = "Pick up where you left off"),
+                    RowEntry.builtIn(dev.raven.core.rows.ContinueAndNext.KEY).copy(title = "Pick up where you left off"),
                     RowEntry.builtIn("home/latest/lib-movies").copy(hidden = true),
                 ),
             ),

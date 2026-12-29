@@ -149,8 +149,6 @@ class JellyfinClient(
     /** The device's time zone, ms east of UTC (set by the app): which day is today, for what's coming up. */
     var utcOffsetMs: () -> Long = { 0L }
 
-    override var comingRound: suspend (days: Int) -> List<Pair<Long, MediaItem>> = { emptyList() }
-
     /** Titles per row (`MediaServer.rowLimit`): every row request reads it as it's made. */
     @kotlin.concurrent.Volatile
     override var rowLimit: Int = dev.raven.core.rows.RowTitles.DEFAULT
@@ -1461,21 +1459,17 @@ class JellyfinClient(
                 row(items("Items", query = q), dev.raven.core.rows.UnwatchedFavourites.TITLE, RowDisplay(), rowMore("Items", query = q))
             }
             rows.WATCHING_TOGETHER -> row(watchingTogether(), dev.raven.core.partners.TogetherRow.TITLE)
-            rows.COMING_UP -> comingUpRow("app/$key")
             else -> null
         }
     }
 
     override fun homeRowsProgress(skip: Set<String>): Flow<dev.raven.core.rows.RowsProgress> = dev.raven.core.rows.ProgressiveRows.run(homeJobs(skip = skip), skip)
 
-    override fun homeRowsProgress(skip: Set<String>, combineContinueNextUp: Boolean): Flow<dev.raven.core.rows.RowsProgress> =
-        dev.raven.core.rows.ProgressiveRows.run(homeJobs(skip = skip, combine = combineContinueNextUp), skip)
-
     override suspend fun homeRows(): List<MediaRow> = homeRowsProgress().last().rows
 
     override suspend fun watchingRows(latest: Boolean): List<MediaRow> {
-        // Only the jobs these rows come from: Continue Watching, Next Up and (when asked) each "Latest in…".
-        val wanted = homeJobs().filter { it.key == "home/continue_watching" || it.key == "home/next_up" || (latest && it.name == LATEST_JOB) }
+        // Only these rows' own jobs: Continue Watching, Next Up and (when asked) each "Latest in…".
+        val wanted = homeJobs(jobs = watchingJobs() + if (latest) homeJobList(fresh = false, skip = emptySet()).filter { it.name == LATEST_JOB } else emptyList())
         return dev.raven.core.rows.ProgressiveRows.run(wanted).last().rows
     }
 
@@ -1656,15 +1650,6 @@ class JellyfinClient(
         val followed = shows.filter { dev.raven.core.comingup.ComingUp.follows(it, groupTitles) }.map { it.id }.toSet()
         val airs = shows.associate { it.id to it.airing?.clock }
         return episodes.map { dev.raven.core.comingup.UpcomingEpisode(it, it.seriesId in followed, airs[it.seriesId]) }
-    }
-
-    /** What's coming up this week in the shows and broadcast schedules the user follows, as Home's row and as a page's own. */
-    internal suspend fun comingUpRow(key: String): MediaRow? = coroutineScope {
-        val days = dev.raven.core.comingup.ComingUp.ROW_DAYS
-        val rounds = async {
-            try { comingRound(days) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
-        }
-        dev.raven.core.comingup.ComingUp.row(comingUp(days), key, WIDE_DEFAULT, rowLimit, rounds.await())
     }
 
     override suspend fun episodePeople(seriesId: String): Map<String, List<dev.raven.core.model.Person>> =

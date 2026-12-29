@@ -96,15 +96,15 @@ class HomeLatestTest {
         assertEquals(emptyList<String>(), rows.filter { it.key.startsWith("home/latest/") }.map { it.key })
     }
 
-    /** Continue Watching and Next Up kept as one row (nothing changed for it): the Companion isn't asked for either. */
+    /** Continue Watching and Next Up kept (nothing changed for it): the Companion isn't asked for either. */
     @Test fun aKeptRowIsntAskedForInTheBundle() = runBlocking {
         features = "\"home\""
         val c = client().also { it.restoreSession() }
         val kept = setOf(dev.raven.core.rows.ContinueAndNext.KEY)
-        c.homeRowsProgress(kept, combineContinueNextUp = true).first { it.complete }
+        c.homeRowsProgress(kept).first { it.complete }
         assertEquals("only what is new in the libraries", listOf("false/false"), homes)
         assertTrue("nor Jellyfin: $asked", synchronized(asked) { asked.none { it.endsWith("/NextUp") || it.endsWith("/Resume") } })
-        c.homeRowsProgress(emptySet(), combineContinueNextUp = true).first { it.complete }
+        c.homeRowsProgress(emptySet()).first { it.complete }
         assertEquals("true/true", homes.last())
     }
 }

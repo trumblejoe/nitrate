@@ -147,18 +147,14 @@ fun spoilerSafe(items: List<MediaItem>): List<MediaItem> {
     val plain = dev.raven.core.words.words("spoiler_episode").text()
     val startName = dev.raven.core.partners.TogetherRow.START_NAME.text()
     val startAbout = dev.raven.core.partners.TogetherRow.START_ABOUT.text()
-    val calendarName = dev.raven.core.comingup.ComingUp.CALENDAR_NAME.text()
-    val calendarAbout = dev.raven.core.comingup.ComingUp.CALENDAR_ABOUT.text()
     val written: (dev.raven.core.words.Words) -> String = { w ->
         when (w) {
             dev.raven.core.partners.TogetherRow.START_NAME -> startName
             dev.raven.core.partners.TogetherRow.START_ABOUT -> startAbout
-            dev.raven.core.comingup.ComingUp.CALENDAR_NAME -> calendarName
-            dev.raven.core.comingup.ComingUp.CALENDAR_ABOUT -> calendarAbout
             else -> (w.args.firstOrNull() as? Int)?.let { numbered.replace(NUMBER_MARK.toString(), it.toString()) } ?: plain
         }
     }
-    return androidx.compose.runtime.remember(items, prefs, info, standings, progress, numbered, plain, startName, calendarName) {
+    return androidx.compose.runtime.remember(items, prefs, info, standings, progress, numbered, plain, startName) {
         // Blur needs Android 12; before it a spoiler shows the show's picture (or none), never its own.
         items.map { i -> dev.raven.core.partners.Spoilers.safe(i, prefs, progress, info, blurs = android.os.Build.VERSION.SDK_INT >= 31, written = written) { dev.raven.core.partners.PartLock.of(it, info, standings) != null } }
     }
@@ -174,8 +170,7 @@ fun spoilerSafe(item: MediaItem): MediaItem = spoilerSafe(listOf(item)).first()
 /** Rows as screens show them: each row's titles spoiler-safe. */
 @Composable
 fun spoilerSafeRows(rows: List<dev.raven.core.rows.MediaRow>): List<dev.raven.core.rows.MediaRow> {
-    // What's coming up ends with the way to the whole calendar.
-    @Suppress("NAME_SHADOWING") val rows = androidx.compose.runtime.remember(rows) { rows.map(dev.raven.core.comingup.ComingUp::withCalendar) }.map { dev.raven.core.partners.TogetherRow.liveFirst(it, dev.raven.tv.ui.components.LocalPartnersInfo.current) }
+    @Suppress("NAME_SHADOWING") val rows = rows.map { dev.raven.core.partners.TogetherRow.liveFirst(it, dev.raven.tv.ui.components.LocalPartnersInfo.current) }
     // Several groups: the row has one group's cards at a time, its names above them.
         .let { r -> val tabs = togetherTabs(r); val chosen = LocalTogetherCards.current?.choice?.id; r.map { dev.raven.core.partners.TogetherTabs.only(it, tabs, chosen) } }
     val all = spoilerSafe(rows.flatMap { it.items })

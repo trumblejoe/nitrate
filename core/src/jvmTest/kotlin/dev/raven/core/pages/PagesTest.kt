@@ -12,7 +12,7 @@ import org.junit.Test
 class PagesTest {
     private fun row(key: String, n: Int = 1) = MediaRow(key, dev.raven.core.words.Words.plain(key.substringAfterLast('/')), List(n) { MediaItem("$key-$it", "x", ItemKind.MOVIE) }, RowDisplay())
 
-    private val builtIn = listOf("home/continue_watching", "home/next_up", "home/latest/a")
+    private val builtIn = listOf("home/continue_and_next", "home/up_next_together", "home/latest/a")
 
     @Test
     fun `untouched page keeps the app's order`() {
@@ -21,9 +21,9 @@ class PagesTest {
 
     @Test
     fun `a new built-in row lands after the row it follows by default`() {
-        val layout = PageLayout(listOf(RowEntry.builtIn("home/latest/a"), RowEntry.builtIn("home/continue_watching")))
+        val layout = PageLayout(listOf(RowEntry.builtIn("home/latest/a"), RowEntry.builtIn("home/continue_and_next")))
         // next_up is new: it follows continue_watching.
-        assertEquals(listOf("home/latest/a", "home/continue_watching", "home/next_up"), PageComposer.entries(builtIn, layout).map { it.rowKey })
+        assertEquals(listOf("home/latest/a", "home/continue_and_next", "home/up_next_together"), PageComposer.entries(builtIn, layout).map { it.rowKey })
         // A row new at the very top goes first.
         assertEquals("home/new", PageComposer.entries(listOf("home/new") + builtIn, layout).first().rowKey)
     }
@@ -32,12 +32,12 @@ class PagesTest {
     fun `rows apply hiding, renaming, custom rows and skip empty ones`() {
         val custom = RowEntry("c1", RowSource.Query(ItemQuery(genres = listOf("Horror"))), title = "Scary")
         val entries = listOf(
-            RowEntry.builtIn("home/next_up").copy(hidden = true),
+            RowEntry.builtIn("home/up_next_together").copy(hidden = true),
             custom,
             RowEntry.builtIn("home/latest/a").copy(title = "Fresh"),
-            RowEntry.builtIn("home/continue_watching"),
+            RowEntry.builtIn("home/continue_and_next"),
         )
-        val rows = PageComposer.rows(entries, listOf(row("home/next_up"), row("home/latest/a"), row("home/continue_watching", 0)), mapOf("c1" to row("custom/c1")))
+        val rows = PageComposer.rows(entries, listOf(row("home/up_next_together"), row("home/latest/a"), row("home/continue_and_next", 0)), mapOf("c1" to row("custom/c1")))
         assertEquals(listOf("custom/c1", "home/latest/a"), rows.map { it.key })
         assertEquals("Fresh", rows[1].title.english())
     }
@@ -45,13 +45,13 @@ class PagesTest {
     @Test
     fun `moving clamps at the ends`() {
         val entries = builtIn.map(RowEntry::builtIn)
-        assertEquals(listOf("home/next_up", "home/continue_watching", "home/latest/a"), PageComposer.move(entries, "builtin:home/next_up", -1).map { it.rowKey })
-        assertEquals(builtIn, PageComposer.move(entries, "builtin:home/continue_watching", -5).map { it.rowKey })
+        assertEquals(listOf("home/up_next_together", "home/continue_and_next", "home/latest/a"), PageComposer.move(entries, "builtin:home/up_next_together", -1).map { it.rowKey })
+        assertEquals(builtIn, PageComposer.move(entries, "builtin:home/continue_and_next", -5).map { it.rowKey })
     }
 
     @Test
     fun `layouts survive a round trip through JSON`() {
-        val layout = PageLayout(listOf(RowEntry("c1", RowSource.Collection("x", "Bond")), RowEntry.builtIn("home/next_up").copy(hidden = true)))
+        val layout = PageLayout(listOf(RowEntry("c1", RowSource.Collection("x", "Bond")), RowEntry.builtIn("home/up_next_together").copy(hidden = true)))
         val json = Json { ignoreUnknownKeys = true }
         assertEquals(layout, json.decodeFromString<PageLayout>(json.encodeToString(layout)))
     }
@@ -85,5 +85,17 @@ class PagesTest {
         for (estimate in listOf(0, 2, 4, 6)) assertEquals("desc from $estimate", 2, Browse.firstOfLetter(reversed, "B", estimate, descending = true))
         // Without sort names, the name decides (leading "The" ignored).
         assertEquals(1, Browse.firstOfLetter(listOf(MediaItem("1", "Arc", ItemKind.MOVIE), MediaItem("2", "The Brave", ItemKind.MOVIE)), "B", 2, descending = false))
+    }
+
+    /** A layout saved with rows there are no more (the two rows, Coming up on the user's own page) shows and lists none of them. */
+    @Test fun rowsThereAreNoMoreAreDropped() {
+        val layout = PageLayout(listOf(
+            RowEntry.builtIn("home/next_up"), RowEntry.builtIn("home/latest/a"), RowEntry.builtIn("home/continue_watching").copy(hidden = true),
+            RowEntry("c1", RowSource.AppRow("coming_up")), RowEntry("c2", RowSource.AppRow(dev.raven.core.rows.AppRows.NEXT_UP, "a")),
+        ))
+        assertEquals(
+            listOf("home/continue_and_next", "home/latest/a", "custom/c2"),
+            PageComposer.entries(listOf("home/continue_and_next", "home/latest/a"), layout).map { it.rowKey },
+        )
     }
 }

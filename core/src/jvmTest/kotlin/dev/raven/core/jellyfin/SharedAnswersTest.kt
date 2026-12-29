@@ -104,7 +104,7 @@ class SharedAnswersTest {
         assertEquals(1, nextUps.count { it.outcome == QueryOutcome.FETCHED })
         // Whichever asked first fetched; the others (Unwatched Favourites leaves out what's next) shared it.
         assertEquals(3, nextUps.size)
-        assertEquals(setOf("Home › home/next_up", "Home › home/unwatched_favorites", "Custom page"), nextUps.map { it.origin }.toSet())
+        assertEquals(setOf("Home › home/continue_and_next", "Home › home/unwatched_favorites", "Custom page"), nextUps.map { it.origin }.toSet())
     }
 
     /** A watched mark changing elsewhere fixes the kept list in place: nothing asked again. */

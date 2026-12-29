@@ -1213,7 +1213,6 @@ fun NavController.openItem(item: MediaItem, group: String? = item.watchGroupId) 
     val seriesId = item.seriesId
     val playlistId = item.playlistId
     when {
-        dev.raven.core.comingup.ComingUp.isCalendar(item) -> navigate(ComingUpRoute)
         // A "Continue your playlists" card: its playlist, at this entry.
         // (A rewatch's opens the episode's own page, in the rewatch.)
         item.playlistCard && playlistId != null && !item.isRewatch -> navigate(PlaylistRoute(playlistId, group = group, at = item.id))

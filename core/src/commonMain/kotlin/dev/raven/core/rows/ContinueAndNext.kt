@@ -5,7 +5,7 @@ import dev.raven.core.words.words
 import dev.raven.core.model.MediaItem
 
 /**
- * Continue Watching and Next Up as one row (`DisplayPrefs.combineContinueNextUp`): what's part way
+ * Continue Watching and Next Up, one row on Home: what's part way
  * first, newest first as the server gives it, then the next episodes of shows not already in it,
  * so a show appears once. Jellyfin has no such row; Raven puts it together. The user's own
  * progress is all here, their playlists' too ([withPlaylists]); a watch group's has the row below it.
@@ -27,52 +27,30 @@ object ContinueAndNext {
         if (item.watchGroupId != null) item.isPlayable && item.user.positionMs > 0
         else item.user.positionMs > 0 || (item.user.playedPercentage ?: 0.0).let { it > 0 && it < 100 }
 
-    /** Whether [rows] were loaded under this choice of one row ([combine]) or two: none of the other choice's among them. */
-    fun fits(rows: List<MediaRow>, combine: Boolean): Boolean =
-        rows.none { if (combine) it.key == "home/continue_watching" || it.key == "home/next_up" else it.key == KEY }
-
     fun merge(resume: List<MediaItem>, nextUp: List<MediaItem>): List<MediaItem> {
         val shows = resume.mapNotNull { it.seriesId }.toSet()
         val ids = resume.map { it.id }.toSet()
         return resume + nextUp.filter { it.id !in ids && (it.seriesId == null || it.seriesId !in shows) }
     }
 
-    private const val WATCHING = "home/continue_watching"
-    private const val NEXT = "home/next_up"
-
-    /** The rows the user's playlists are in: the one row, or the two. */
-    fun keys(combine: Boolean): Set<String> = if (combine) setOf(KEY) else setOf(WATCHING, NEXT)
-
     /**
      * Home's [rows] with the user's playlists among them: what's part way first (titles and playlists
      * together, watched last first), then what a broadcast schedule has due, then what's next (likewise).
-     * With two rows, what's part way is in Continue Watching and the rest in Next Up. A playlist's card
-     * stands beside the title's own where both are there: each has its own progress. [showsPlayed]: when
-     * each show was last watched, by id (Next Up says only their order). A row with only playlists in it is
-     * made once the page is [whole]; one in [hidden] never is.
+     * A playlist's card stands beside the title's own where both are there: each has its own progress. [showsPlayed]: when
+     * each show was last watched, by id (Next Up says only their order). With only playlists in it the
+     * row is made once the page is [whole], and never when it's in [hidden].
      */
-    fun withPlaylists(rows: List<MediaRow>, combine: Boolean, playlists: PlaylistsUnderWay, showsPlayed: Map<String, Long>, hidden: Set<String> = emptySet(), whole: Boolean = true): List<MediaRow> {
+    fun withPlaylists(rows: List<MediaRow>, playlists: PlaylistsUnderWay, showsPlayed: Map<String, Long>, hidden: Set<String> = emptySet(), whole: Boolean = true): List<MediaRow> {
         val (begun, rest) = playlists.places.partition { started(it.card) }
         val (due, next) = rest.partition { it.due }
         fun partWay(own: List<MediaItem>) = byLastWatched(own, begun) { it.user.lastPlayedMs }
         fun upNext(own: List<MediaItem>) = due.map { it.card } + byLastWatched(own, next) { it.seriesId?.let(showsPlayed::get) }
-        var out = rows
-        fun put(key: String, title: Words, items: (List<MediaItem>) -> List<MediaItem>) {
-            if (key in hidden) return
-            val row = out.firstOrNull { it.key == key }
-            if (row != null) out = out.map { if (it.key == key) it.copy(items = items(it.items), keepUntilMs = playlists.keepUntilMs) else it }
-            else if (whole) items(emptyList()).takeIf { it.isNotEmpty() }?.let { made ->
-                val at = if (key == NEXT) out.indexOfFirst { it.key == WATCHING } + 1 else 0
-                val new = MediaRow(key, title, made, RowDisplay(RowStyle.WIDE, showTitles = true), mixesNext = key == KEY, keepUntilMs = playlists.keepUntilMs)
-                out = out.take(at) + new + out.drop(at)
-            }
-        }
-        if (combine) put(KEY, TITLE) { own -> own.partition(::started).let { (a, b) -> partWay(a) + upNext(b) } }
-        else {
-            put(WATCHING, words("row_continue_watching"), ::partWay)
-            put(NEXT, words("row_next_up"), ::upNext)
-        }
-        return out
+        if (KEY in hidden) return rows
+        fun placed(own: List<MediaItem>) = own.partition(::started).let { (a, b) -> partWay(a) + upNext(b) }
+        if (rows.any { it.key == KEY }) return rows.map { if (it.key == KEY) it.copy(items = placed(it.items), keepUntilMs = playlists.keepUntilMs) else it }
+        val made = if (whole) placed(emptyList()) else emptyList()
+        if (made.isEmpty()) return rows
+        return listOf(MediaRow(KEY, TITLE, made, RowDisplay(RowStyle.WIDE, showTitles = true), mixesNext = true, keepUntilMs = playlists.keepUntilMs)) + rows
     }
 
     /**

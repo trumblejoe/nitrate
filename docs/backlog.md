@@ -14,7 +14,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Playback in Server stats: after a week on the real server, whether the shares and reasons match what is known of each device, and hardware conversion is recognised.
 - Group stats: with a real group, whether the together figures match the evenings people remember.
 - Group stats, not built: who suggests the most titles, and how many Live Group Sessions were held (the Companion keeps neither).
-- Coming up: with a library whose metadata plugin adds unaired episodes (TheTVDB), whether the days are right in the owner's time zone, on the page and in Home's row; and moving through the days with a remote.
+- Coming up: with a library whose metadata plugin adds unaired episodes (TheTVDB), whether the days are right in the owner's time zone, on the page and in the week ahead; and moving through the days with a remote.
 - Free up space on the real server: how long the first list takes on a large library, and that a title in a watch group, a favourite and one part-watched by another user are left out (only a playlist's was tried on a live server).
 - Watch groups menu stop: on the Fire Stick, the stop appearing once groups load (and before Settings in a menu arranged earlier), the list of groups with the D-pad; on a phone, the Group page(s) button beside the groups' row's heading.
 - Season and details pages in a look on a Fire TV and a phone: the masked artwork (offscreen layer) costs nothing noticeable while scrolling, the larger next episode in the strip, and whether the round Watched and Favourite read clearly from the sofa.

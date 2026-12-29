@@ -107,7 +107,7 @@ class FakeServer : MediaServer {
     override fun castCommand(command: dev.raven.core.cast.CastCommand, value: Long?) = "${command.name.lowercase()}${value?.let { " $it" } ?: ""}"
     override suspend fun appRow(key: String, libraryId: String?): MediaRow? {
         val homeKey = if (key == dev.raven.core.rows.AppRows.LATEST) "home/latest/$libraryId" else "home/$key"
-        return homeRows().firstOrNull { it.key == homeKey }
+        return (homeRows() + watchingRows(false)).firstOrNull { it.key == homeKey }
     }
 
     override suspend fun householdQueries() = listOf(
@@ -137,12 +137,19 @@ class FakeServer : MediaServer {
     }
 
     override suspend fun homeRows() = listOf(
-        MediaRow("home/continue_watching", dev.raven.core.words.Words.plain("Continue Watching"), listOf(films[0], episode(2, 4, false).copy(user = UserState(playedPercentage = 60.0))), RowDisplay(RowStyle.WIDE, showTitles = true)),
-        MediaRow("home/next_up", dev.raven.core.words.Words.plain("Next Up"), listOf(episode(2, 5, false)), RowDisplay(RowStyle.WIDE, showTitles = true)),
+        dev.raven.core.rows.ContinueAndNext.let { row ->
+            val (resume, next) = watching().map { it.items }
+            MediaRow(row.KEY, row.TITLE, row.merge(resume, next), RowDisplay(RowStyle.WIDE, showTitles = true), mixesNext = true)
+        },
         MediaRow("home/latest/lib-movies", dev.raven.core.words.Words.plain("Latest in Movies"), films, RowDisplay(), dev.raven.core.rows.RowMore(listOf("latest"), mapOf("parentId" to "lib-movies"))),
         MediaRow("home/latest/lib-shows", dev.raven.core.words.Words.plain("Latest in Shows"), listOf(series), RowDisplay()),
     )
-    override suspend fun libraryRows(library: MediaItem) = homeRows().drop(2)
+    override suspend fun watchingRows(latest: Boolean) = watching() + if (latest) homeRows().filter { it.key.startsWith("home/latest/") } else emptyList()
+    private fun watching() = listOf(
+        MediaRow("home/continue_watching", dev.raven.core.words.Words.plain("Continue Watching"), listOf(films[0], episode(2, 4, false).copy(user = UserState(playedPercentage = 60.0))), RowDisplay(RowStyle.WIDE, showTitles = true)),
+        MediaRow("home/next_up", dev.raven.core.words.Words.plain("Next Up"), listOf(episode(2, 5, false)), RowDisplay(RowStyle.WIDE, showTitles = true)),
+    )
+    override suspend fun libraryRows(library: MediaItem) = homeRows().drop(1)
     /** More of "Latest in Movies": the films again under new ids, 20 titles in all. */
     override suspend fun moreOfRow(more: dev.raven.core.rows.RowMore, startIndex: Int, limit: Int): List<MediaItem> =
         (startIndex until minOf(startIndex + limit, 20)).map { i -> films[i % films.size].copy(id = "${films[i % films.size].id}-more$i") }

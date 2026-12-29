@@ -88,8 +88,6 @@ import dev.raven.mobile.ui.res.settings_pages_change_it
 import dev.raven.mobile.ui.res.settings_pages_check_automatically
 import dev.raven.mobile.ui.res.settings_pages_check_now
 import dev.raven.mobile.ui.res.settings_pages_checking
-import dev.raven.mobile.ui.res.settings_pages_combine_continue
-import dev.raven.mobile.ui.res.settings_pages_combine_continue_detail
 import dev.raven.mobile.ui.res.settings_pages_companion_title
 import dev.raven.mobile.ui.res.settings_pages_companion_version
 import dev.raven.mobile.ui.res.settings_pages_convert_profile7
@@ -761,8 +759,7 @@ internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPre
         Choice(stringResource(Res.string.settings_pages_card_titles), prefs.cardTitles.label.text()) { update { it.copy(cardTitles = CardTitles.entries[(it.cardTitles.ordinal + 1) % CardTitles.entries.size]) } }
     }
     // A Home layout choice (it was in What's shown).
-    item(key = "combine") { Toggle(stringResource(Res.string.settings_pages_combine_continue), stringResource(Res.string.settings_pages_combine_continue_detail), prefs.combineContinueNextUp) { v -> update { it.copy(combineContinueNextUp = v) } } }
-    if (prefs.combineContinueNextUp) item(key = "in-progress-labels") { Toggle(stringResource(Res.string.settings_pages_in_progress_labels), stringResource(Res.string.settings_pages_in_progress_labels_detail), prefs.inProgressLabels) { v -> update { it.copy(inProgressLabels = v) } } }
+    item(key = "in-progress-labels") { Toggle(stringResource(Res.string.settings_pages_in_progress_labels), stringResource(Res.string.settings_pages_in_progress_labels_detail), prefs.inProgressLabels) { v -> update { it.copy(inProgressLabels = v) } } }
     item(key = "row-titles") {
         // Every page's rows: how many titles each loads at first (`rows/RowTitles`).
         val titles = dev.raven.core.rows.RowTitles.of(prefs.rowTitles)

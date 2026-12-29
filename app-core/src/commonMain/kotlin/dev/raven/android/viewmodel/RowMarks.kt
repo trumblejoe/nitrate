@@ -12,8 +12,6 @@ import dev.raven.core.rows.MediaRow
  * their own (a watch group's, a playlist's) are left alone.
  */
 object RowMarks {
-    private val WATCHING = ContinueAndNext.keys(combine = true) + ContinueAndNext.keys(combine = false)
-
     private fun own(item: MediaItem) = item.watchGroupId == null && !item.playlistCard
 
     /** [rows] showing [states]; a row nothing in it changed for is the same object. */
@@ -21,7 +19,7 @@ object RowMarks {
         if (states.isEmpty()) return rows
         return rows.mapNotNull { row ->
             if (row.key in TogetherRow.ROW_KEYS) return@mapNotNull row
-            val watching = row.key in WATCHING || row.mixesNext
+            val watching = row.key == ContinueAndNext.KEY || row.mixesNext
             // An episode goes with its show or season marked watched, too.
             fun done(item: MediaItem) = watching && own(item) && listOfNotNull(item.id, item.seasonId, item.seriesId).any { states[it]?.played == true }
             if (row.items.none { own(it) && it.id in states || done(it) }) return@mapNotNull row

@@ -135,27 +135,6 @@ class ComingUpTest {
         assertEquals("New episode · 8:00 PM · Severance", found.single().detail().english())
     }
 
-    @Test fun homesRowHasOneCardForEachShowAndDayAndNothingAlreadyHere() {
-        val row = ComingUp.row(
-            up(ep("B", 1, 2, monday + 1), ep("B", 1, 1, monday + 1), ep("B", 1, 3, monday + 2), ep("A", 1, 1, monday + 1), ep("C", 1, 1, monday, missing = false)) +
-                up(ep("D", 1, 1, monday), followed = false),
-            "app/coming_up", RowDisplay(), 20,
-        )!!
-        assertEquals(listOf("A-1-1", "B-1-1", "B-1-3"), row.items.map { it.id })
-        assertNull(ComingUp.row(up(ep("D", 1, 1, monday), followed = false), "app/coming_up", RowDisplay(), 20))
-    }
-
-    /** A broadcast schedule the user is up to date with has its next title among the week's episodes, on its day; the calendar's card goes last. */
-    @Test fun homesRowHasTheNextTitleOfABroadcastScheduleOnItsDay() {
-        val round = MediaItem("r", "Silver Screen", ItemKind.MOVIE, playlistId = "p~broadcast", playlistCard = true)
-        val row = ComingUp.row(up(ep("A", 1, 1, monday + 1), ep("B", 1, 1, monday + 3)), "app/coming_up", RowDisplay(), 20, listOf(monday + 2 to round))!!
-        assertEquals(listOf("A-1-1", "r", "B-1-1"), row.items.map { it.id })
-        assertEquals(listOf("r"), ComingUp.row(emptyList(), "app/coming_up", RowDisplay(), 20, listOf(monday + 2 to round))!!.items.map { it.id })
-        assertTrue(ComingUp.isCalendar(ComingUp.withCalendar(ComingUp.withCalendar(row)).items.last()))
-        assertEquals(4, ComingUp.withCalendar(ComingUp.withCalendar(row)).items.size)
-        assertEquals(3, ComingUp.withCalendar(row.copy(comingUp = false)).items.size)
-    }
-
     @Test fun aShowIsFollowedOnceBegunFavouriteOrInAGroup() {
         val show = MediaItem("s", "Show", ItemKind.SERIES)
         assertFalse(ComingUp.follows(show, emptySet()))

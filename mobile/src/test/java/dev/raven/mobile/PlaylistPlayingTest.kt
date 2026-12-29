@@ -238,10 +238,7 @@ class PlaylistPlayingTest {
         playing.stoppedOffline(run, "s1e1", 1_200_000, 1_200_000, played = true)
         assertEquals("nothing due: only in Coming up and on its page", emptyList<Any>(), playing.cards())
         assertEquals("looked at again once the day turns", (first + 1) * day, playing.underWayOnHome().keepUntilMs)
-        assertEquals("a week off: not in the seven days", emptyList<Any>(), playing.comingSoon(7))
-        assertEquals(listOf(first + 7 to "m1"), playing.comingSoon(8).map { it.first to it.second.id })
         clock = now + 14 * day
-        assertEquals("behind: only in its own row", emptyList<Any>(), playing.comingSoon(8))
         assertTrue(playing.cards().single().playsNow)
         assertEquals("two waiting: the earlier first", "m1", playing.cards().single().id)
         assertEquals("the coming month", listOf("s1e2", "s1e3", "s1e4"), playing.comingRound(first + 14, 28).single().items.map { it.second.id })
