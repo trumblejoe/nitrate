@@ -18,7 +18,7 @@ Raven's TV app in Amazon's Appstore: people install it from a link or by searchi
 | App title, display title | Raven for Jellyfin |
 | App SKU | dev.raven.tv |
 | Category | The closest to films and TV |
-| Customer support email | An address made for Raven; Amazon may show it to customers |
+| Customer support email | An address the owner already has, `+raven` before the `@` where the mailbox allows it (Gmail does); no new mailbox (the owner's choice). Customers may see it |
 | Customer support website | https://github.com/trumblejoe/raven/issues |
 | Privacy policy | https://github.com/trumblejoe/raven/blob/main/docs/privacy.md |
 | Apply Amazon DRM | No |
@@ -52,7 +52,7 @@ Raven's TV app in Amazon's Appstore: people install it from a link or by searchi
 
 ## Before the first submission
 
-1. The owner's Amazon developer account, with a support email address.
+1. The owner's Amazon developer account.
 2. The demo server and its account, and the screenshots from it.
 3. A stable release with this workflow in it, built with its tag and tried on a real Fire TV.
 4. Live App Testing (invitations by email address), then the public listing.

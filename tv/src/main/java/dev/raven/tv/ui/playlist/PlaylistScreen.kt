@@ -208,10 +208,12 @@ fun PlaylistScreen(
     var placed by remember { mutableStateOf(false) }
     // In a look, the header is the list's first item, and the watched line comes before the entries: their places are that much further on.
     val lookShift = (if (foldLine) 1 else 0) + if (dev.raven.core.details.LookPages.draws(dev.raven.tv.ui.components.LocalDisplayPrefs.current.detailsStyle, dev.raven.core.details.LookPage.PLAYLIST)) 1 else 0
-    LaunchedEffect(target, entries != null) {
+    LaunchedEffect(target, entries != null, shownEntries.isEmpty()) {
         if (placed) return@LaunchedEffect
         when {
             focusOn == null -> { runCatching { playFocus.requestFocus() }; placed = true }
+            // Read, but its entries aren't in the list yet: looked for once they are, not given up on.
+            list.isNotEmpty() && shownEntries.isEmpty() -> Unit
             target >= 0 -> {
                 // Once the list holds its entries: they come together with where to go.
                 androidx.compose.runtime.withFrameNanos { }
