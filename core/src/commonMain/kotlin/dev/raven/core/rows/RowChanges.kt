@@ -47,6 +47,7 @@ object RowChanges {
     fun dependsOn(rowKey: String): Set<ChangeArea>? = when {
         rowKey.startsWith("home/latest/") -> setOf(ChangeArea.LIBRARY, ChangeArea.VIEWS)
         rowKey in WATCHING -> setOf(ChangeArea.LIBRARY, ChangeArea.WATCH, ChangeArea.PLAYLISTS)
+        rowKey == UnwatchedFavourites.KEY -> setOf(ChangeArea.LIBRARY, ChangeArea.WATCH)
         rowKey in BOOKS -> setOf(ChangeArea.LIBRARY, ChangeArea.WATCH)
         rowKey in BecauseYouWatched.slots().keys -> setOf(ChangeArea.LIBRARY, ChangeArea.WATCH, ChangeArea.BECAUSE)
         // A library's own rows (Recently added, Top unwatched…).

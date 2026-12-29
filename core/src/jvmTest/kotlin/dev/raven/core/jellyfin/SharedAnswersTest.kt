@@ -102,9 +102,9 @@ class SharedAnswersTest {
         ).awaitAll()
         val nextUps = c.queryLog.records.value.filter { it.endpoint == "/Shows/NextUp" }
         assertEquals(1, nextUps.count { it.outcome == QueryOutcome.FETCHED })
-        // Whichever asked first fetched; the other shared it.
-        assertEquals(2, nextUps.size)
-        assertEquals(setOf("Home › home/next_up", "Custom page"), nextUps.map { it.origin }.toSet())
+        // Whichever asked first fetched; the others (Unwatched Favourites leaves out what's next) shared it.
+        assertEquals(3, nextUps.size)
+        assertEquals(setOf("Home › home/next_up", "Home › home/unwatched_favorites", "Custom page"), nextUps.map { it.origin }.toSet())
     }
 
     /** A watched mark changing elsewhere fixes the kept list in place: nothing asked again. */

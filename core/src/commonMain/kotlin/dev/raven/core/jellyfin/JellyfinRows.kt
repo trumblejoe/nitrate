@@ -290,6 +290,17 @@ internal fun JellyfinClient.homeJobList(fresh: Boolean, skip: Set<String>, combi
             if (!mayHoldBooks() || stillQuiet("home/continue_reading")) return@RowJob emptyList()
             continueReading(null).also { if (it.isEmpty()) keepQuiet("home/continue_reading") }.let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/continue_reading", words("row_continue_reading"), it, RowDisplay())) }
         },
+        dev.raven.core.rows.RowJob(dev.raven.core.rows.UnwatchedFavourites.TITLE, dev.raven.core.rows.UnwatchedFavourites.KEY) {
+            coroutineScope {
+                // The rows above ask for the same lists, and the answers are shared; a hidden one's is never asked for.
+                val resume = async { if (hiddenWatching(skip, combine, "home/continue_watching")) emptyList() else runCatching { ownResume() }.getOrDefault(emptyList()) }
+                val next = async { if (hiddenWatching(skip, combine, "home/next_up")) emptyList() else runCatching { nextUp() }.getOrDefault(emptyList()) }
+                val favourites = items("Items", query = unwatchedFavouritesQuery(null))
+                dev.raven.core.rows.UnwatchedFavourites.notUnderWay(favourites, resume.await() + next.await()).let {
+                    if (it.isEmpty()) emptyList() else listOf(MediaRow(dev.raven.core.rows.UnwatchedFavourites.KEY, dev.raven.core.rows.UnwatchedFavourites.TITLE, it, RowDisplay()))
+                }
+            }
+        },
         dev.raven.core.rows.RowJob.showing(LATEST_JOB) { show ->
             coroutineScope {
                 // A library's "Latest in…" row the page hides is never asked for.
@@ -462,6 +473,14 @@ internal fun JellyfinClient.booksQuery(parentId: String?, filters: String, limit
     "filters" to filters, "sortBy" to "DatePlayed", "sortOrder" to "Descending", "limit" to limit, "fields" to ROW_FIELDS,
 )
 
+/** Whether Home leaves out the row holding [own]'s titles: that row, or the one row it shares when they're combined. */
+private fun hiddenWatching(skip: Set<String>, combine: Boolean, own: String): Boolean =
+    (if (combine) dev.raven.core.rows.ContinueAndNext.KEY else own) in skip
+
+/** Favourite films and shows with something left to watch, in one library or all, newest added first. */
+internal fun JellyfinClient.unwatchedFavouritesQuery(libraryId: String?): Map<String, Any?> =
+    queryParams(libraryId, "Movie,Series", "DateCreated", "Descending", "IsUnplayed,IsFavorite", null)
+
 /** Continue Listening's request: audiobooks under way. */
 internal fun JellyfinClient.listeningQuery(): Map<String, Any?> = mapOf("limit" to rowLimit, "fields" to ROW_FIELDS, "mediaTypes" to "Audio", "includeItemTypes" to "AudioBook")
 
@@ -492,7 +511,7 @@ internal fun JellyfinClient.queryMore(
 ) = rowMore("Items", query = queryParams(parentId, types, sortBy, order, filters, maxPremiere))
 
 internal fun JellyfinClient.queryParams(
-    parentId: String,
+    parentId: String?,
     types: String?,
     sortBy: String,
     order: String,

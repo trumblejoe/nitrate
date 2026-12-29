@@ -21,6 +21,7 @@ object AppRows {
     const val LATEST = "latest"
     const val CONTINUE_LISTENING = "continue_listening"
     const val CONTINUE_READING = "continue_reading"
+    const val UNWATCHED_FAVORITES = "unwatched_favorites"
     const val WATCHING_TOGETHER = "watching_together"
     const val COMING_UP = "coming_up"
 
@@ -33,6 +34,7 @@ object AppRows {
         AppRowKind(BECAUSE_2, words("approw_because_2"), words("approw_because_2_what")),
         AppRowKind(CONTINUE_LISTENING, words("approw_continue_listening"), words("approw_continue_listening_what")),
         AppRowKind(CONTINUE_READING, words("approw_continue_reading"), words("approw_continue_reading_what"), LibraryUse.OPTIONAL),
+        AppRowKind(UNWATCHED_FAVORITES, words("approw_unwatched_favorites"), words("approw_unwatched_favorites_what"), LibraryUse.OPTIONAL),
         AppRowKind(WATCHING_TOGETHER, words("approw_watching_together"), words("approw_watching_together_what")),
         AppRowKind(COMING_UP, dev.raven.core.comingup.ComingUp.TITLE, words("approw_coming_up_what")),
     )
