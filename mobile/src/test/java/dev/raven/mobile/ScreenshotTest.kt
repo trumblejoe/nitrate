@@ -12,7 +12,6 @@ import dev.raven.core.playback.TrackPill as P
 import dev.raven.core.playback.TrackMark as M
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollTo
-import dev.raven.mobile.ui.TrickplayPreview
 import dev.raven.mobile.ui.LowerQualityPrompt
 import dev.raven.mobile.ui.RepackagePrompt
 import androidx.compose.ui.test.onFirst
