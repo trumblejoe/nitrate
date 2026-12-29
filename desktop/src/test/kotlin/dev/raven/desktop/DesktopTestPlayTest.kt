@@ -3,6 +3,7 @@ package dev.raven.desktop
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -175,7 +176,9 @@ class DesktopTestPlayTest {
                 DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
             }
         }
-        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasText("Playback info")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasContentDescription("More") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasContentDescription("More"))[0].performClick()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("Playback info")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Playback info"))[0].performClick()
         waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("Subwoofer")).fetchSemanticsNodes().isNotEmpty() && onAllNodes(hasText("−3 dB")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue("measure=true" in mpv.calls)

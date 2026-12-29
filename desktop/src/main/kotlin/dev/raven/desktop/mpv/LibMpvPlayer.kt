@@ -140,6 +140,9 @@ class LibMpvPlayer(
         api.command("change-list", "http-header-fields", "clr", "")
         media.headers.forEach { (k, v) -> api.command("change-list", "http-header-fields", "append", "$k: $v") }
         api.setProperty("start", formatSeconds(media.startSeconds))
+        // Only the start follows this: seek() always asks for the exact place.
+        api.setProperty("hr-seek", if (media.resuming) "no" else "default")
+        resumeAt = media.startSeconds.takeIf { media.resuming }
         api.setProperty("aid", if (media.backdrop) "no" else media.audioId?.toString() ?: "auto")
         // A theme video behind a page: round and round, filling its place.
         api.setProperty("loop-file", if (media.backdrop) "inf" else "no")
@@ -180,13 +183,27 @@ class LibMpvPlayer(
 
     internal fun onProperty(e: MpvEvent.PropertyChange) {
         when (e.name) {
-            "time-pos" -> (e.value as? Double)?.let { v -> _state.update { it.copy(positionSeconds = v) } }
+            "time-pos" -> (e.value as? Double)?.let { v ->
+                _state.update { it.copy(positionSeconds = v) }
+                keepResume(v)
+            }
             "duration" -> (e.value as? Double)?.let { v -> _state.update { it.copy(durationSeconds = v) } }
             "pause" -> (e.value as? Boolean)?.let { v -> _state.update { it.copy(paused = v) } }
             "eof-reached" -> (e.value as? Boolean)?.let { v -> _state.update { it.copy(ended = v) } }
             "paused-for-cache" -> (e.value as? Boolean)?.let { v -> _state.update { it.copy(buffering = v) } }
             "seekable" -> (e.value as? Boolean)?.let { v -> _state.update { it.copy(seekable = v) } }
         }
+    }
+
+    /** Where a resumed file was left, until it's there: its last full frame may be far back. */
+    @Volatile private var resumeAt: Double? = null
+
+    /** A file with few full frames would start long before where it was left: then the exact place after all. */
+    private fun keepResume(position: Double) {
+        val at = resumeAt ?: return
+        // While it opens, mpv says the place it was asked for, not yet where it starts: past that is there.
+        if (position > at + 0.5) resumeAt = null
+        else if (position > 0 && position < at - MOST_BACK_SECONDS) seek(at)
     }
 
     private fun lastLog(): String? = synchronized(log) { log.lastOrNull() }
@@ -197,7 +214,8 @@ class LibMpvPlayer(
     override fun pause() { api.setProperty("pause", "yes") }
 
     override fun seek(seconds: Double) {
-        api.command("seek", formatSeconds(seconds), "absolute")
+        resumeAt = null
+        api.command("seek", formatSeconds(seconds), "absolute+exact")
         _state.update { it.copy(positionSeconds = seconds, ended = false) }
     }
 
@@ -407,6 +425,9 @@ class LibMpvPlayer(
     internal companion object {
         /** How long a bitmap of an earlier size is kept before it's closed (the screen is long past it by then). */
         const val RETIRE_MS = 2_000L
+
+        /** How far before the place it was left a resumed file may start (as on Android, `FullFrameStart`). */
+        const val MOST_BACK_SECONDS = 12.0
 
         /** Observed properties: reply id to name and format. */
         val PROPERTIES = mapOf(

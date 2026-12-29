@@ -187,7 +187,6 @@ fun AppContainer(
     downloadStoreOverride: dev.raven.core.downloads.DownloadStore? = null,
     fromStore: Boolean = false,
 ) = AppContainer(AndroidPlatform(context, clientName, version, fromStore), clientName, version, serverOverride, downloadStoreOverride)
-    .also { it.playAhead.asksHow = true }
 
 /** What [session] contributes to a playback report. */
 fun PlaybackSession.report() = PlayerReport(item.value, plan.value, videoDecoder.value, audioDecoder.value, eventLog(), error.value, frames.lines(), pictureNow(), conversionForced, partsConverted)

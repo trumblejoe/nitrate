@@ -34,10 +34,7 @@ class PlayAhead(
     }
 
     /** Everything the server's answer to how a title plays depends on, beside the device itself. */
-    data class HowAsked(val itemId: String, val startMs: Long, val audioIndex: Int?, val subtitleIndex: Int?, val maxBitrate: Int?, val versionId: String?)
-
-    /** Whether how it plays is asked ahead too: where the player takes it ([how]; Android's). */
-    var asksHow = false
+    data class HowAsked(val itemId: String, val startMs: Long, val audioIndex: Int?, val subtitleIndex: Int?, val maxBitrate: Int?, val versionId: String?, val isAudio: Boolean = false)
 
     private var asked: Asked? = null
 
@@ -53,15 +50,15 @@ class PlayAhead(
         now.tracks = tracks
         // Kept by whoever works it out, so the player's own asking finds it known (or on its way).
         val limit = scope.async { runCatching { quality() }.getOrNull() }
-        if (asksHow) now.how = scope.async {
+        now.how = scope.async {
             // A channel is left to the player: asking how to play one starts it on the server.
             val (item, source) = title.await()?.takeIf { it.first.kind != ItemKind.TV_CHANNEL } ?: return@async null
             if (source == null) return@async null
             val chosen = tracks.await()
-            val ask = HowAsked(itemId, startMs ?: item.user.positionMs, chosen?.audioIndex, chosen?.subtitleIndex, limit.await()?.askBps, VersionChoices[itemId])
+            val ask = HowAsked(itemId, startMs ?: item.user.positionMs, chosen?.audioIndex, chosen?.subtitleIndex, limit.await()?.askBps, VersionChoices[itemId], item.mediaKind == MediaKind.AUDIO)
             runCatching {
                 ask to server.resolvePlayback(
-                    itemId = itemId, isAudio = item.mediaKind == MediaKind.AUDIO, startMs = ask.startMs, forceTranscode = false,
+                    itemId = itemId, isAudio = ask.isAudio, startMs = ask.startMs, forceTranscode = false,
                     audioIndex = ask.audioIndex, subtitleIndex = ask.subtitleIndex, mediaSourceId = ask.versionId, maxBitrate = ask.maxBitrate,
                 )
             }.getOrNull()

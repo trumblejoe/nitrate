@@ -4,12 +4,12 @@ import dev.raven.mobile.ui.res.problem_reports_open
 import dev.raven.mobile.ui.res.player_overlays_watch_credits
 import dev.raven.mobile.ui.res.player_overlays_skip_to_it
 
-import dev.raven.android.words.said
 import dev.raven.android.words.text
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.verticalScroll
@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,14 +70,12 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.raven.core.model.ItemKind
 import dev.raven.core.model.MediaItem
@@ -100,13 +97,11 @@ import dev.raven.mobile.ui.res.close
 import dev.raven.mobile.ui.res.player_desktop_audio
 import dev.raven.mobile.ui.res.player_desktop_back
 import dev.raven.mobile.ui.res.player_desktop_cannot_play
-import dev.raven.mobile.ui.res.player_desktop_chapters
 import dev.raven.mobile.ui.res.player_desktop_copied_log
 import dev.raven.mobile.ui.res.player_desktop_copy
 import dev.raven.mobile.ui.res.player_desktop_exit_full_screen
 import dev.raven.mobile.ui.res.player_desktop_full_screen
 import dev.raven.mobile.ui.res.player_desktop_full_size
-import dev.raven.mobile.ui.res.player_desktop_hide_lyrics
 import dev.raven.mobile.ui.res.player_desktop_info
 import dev.raven.mobile.ui.res.player_desktop_info_audio_processing
 import dev.raven.mobile.ui.res.player_desktop_info_downloaded
@@ -120,8 +115,6 @@ import dev.raven.mobile.ui.res.player_desktop_info_stuttering
 import dev.raven.mobile.ui.res.player_desktop_info_this_computer
 import dev.raven.mobile.ui.res.player_desktop_info_why_converting
 import dev.raven.mobile.ui.res.player_desktop_loading
-import dev.raven.mobile.ui.res.player_desktop_lyrics
-import dev.raven.mobile.ui.res.player_desktop_more
 import dev.raven.mobile.ui.res.player_desktop_mute
 import dev.raven.mobile.ui.res.player_desktop_muted
 import dev.raven.mobile.ui.res.player_desktop_pause
@@ -132,7 +125,6 @@ import dev.raven.mobile.ui.res.player_desktop_timeline
 import dev.raven.mobile.ui.res.player_desktop_timeline_state
 import dev.raven.mobile.ui.res.player_desktop_unmute
 import dev.raven.mobile.ui.res.player_desktop_volume
-import dev.raven.mobile.ui.res.player_desktop_write
 import dev.raven.mobile.ui.res.player_overlays_buffering
 import dev.raven.mobile.ui.res.player_screen_test_play_left
 import dev.raven.mobile.ui.res.player_screen_test_play_starting
@@ -529,13 +521,20 @@ fun DesktopPlayer(
                 }
                 if (!pip && !small) AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize()) {
-                        TopBar(
-                            item = item, plan = plan != null && clipEndMs == null, easy = easy,
-                            chapters = !easy && item?.chapters.orEmpty().isNotEmpty(),
-                            chat = groupChat?.takeIf { chatAvailable }, withChip = withChip,
-                            onBack = { pressed(); onExit() }, onPanel = { pressed(); panel = it },
-                            onWrite = toggleWriting?.takeIf { !writing && !easy },
+                        val menus = clipEndMs == null
+                        fun open(p: Panel): () -> Unit = { pressed(); panel = p }
+                        PlayerTopBar(
+                            title = item?.displayTitle.orEmpty(), sub = item?.episodeLabel, easy = easy,
+                            onBack = { pressed(); onExit() },
+                            modifier = Modifier.align(Alignment.TopStart).background(playerFade(top = true)),
+                            withChip = withChip, onGroup = open(Panel.GROUP),
+                            chat = groupChat?.takeIf { chatAvailable }, onChat = open(Panel.CHAT),
                             lyricsShown = showLyrics.takeIf { lyrics != null }, onLyrics = { showLyrics = !showLyrics; pressed() },
+                            ready = plan != null,
+                            onChapters = open(Panel.CHAPTERS).takeIf { menus && !easy && item?.chapters.orEmpty().isNotEmpty() },
+                            onAudio = open(Panel.AUDIO).takeIf { menus },
+                            onSubtitles = open(Panel.SUBTITLES).takeIf { menus },
+                            onMore = open(Panel.MORE).takeIf { menus && !easy },
                         )
                         BottomBar(
                             actions, session, item, positionMs, durationMs, paused, fullscreen,
@@ -672,6 +671,8 @@ fun DesktopPlayer(
                     Panel.MORE -> if (p != null) DesktopPlayerMore(
                         session, settings, p, sleepAt, sleepAtEnd, onSleep = { at, end -> sleepAt = at; sleepAtEnd = end },
                         actions = actions,
+                        onInfo = { panel = Panel.INFO },
+                        onWrite = toggleWriting?.takeIf { !writing }?.let { write -> { close(); write() } },
                         // Sent to another device: the player here closes, the remote opens (PlayOnDevices).
                         onPlayedElsewhere = { close(); onExit() },
                         onDismiss = close,
@@ -807,46 +808,6 @@ private fun java.awt.Window.placeOver(owner: java.awt.Window, part: java.awt.Rec
     else setBounds(at.x + part.x, at.y + part.y, part.width, part.height)
 }
 
-/** Back, the title, the group button and the player's menus. */
-@Composable
-private fun BoxScope.TopBar(
-    item: MediaItem?, plan: Boolean, easy: Boolean, chapters: Boolean, chat: dev.raven.core.companion.TimelineChat?, withChip: dev.raven.core.partners.WithChip?,
-    onBack: () -> Unit, onPanel: (Panel) -> Unit,
-    /** Write beside the video (null: the Writing plugin is off, or the pane is open). */
-    onWrite: (() -> Unit)? = null,
-    /** Whether the lyrics show (null: this has none). */
-    lyricsShown: Boolean? = null,
-    onLyrics: () -> Unit = {},
-) {
-    Row(
-        Modifier.align(Alignment.TopStart).fillMaxWidth()
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xAA000000), Color.Transparent)))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.player_desktop_back), tint = Color.White) }
-        Text(
-            listOfNotNull(item?.displayTitle, item?.episodeLabel).joinToString(" · "),
-            color = Color.White, style = MaterialTheme.typography.titleMedium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-        )
-        // The group button: who it counts for and Live Group Sessions (easy mode: who it counts for, said); the chat its own button.
-        GroupButton(withChip, easy, onOpen = { onPanel(Panel.GROUP) }, modifier = Modifier.padding(horizontal = 4.dp))
-        if (chat != null && !easy) ChatButton(chat, onOpen = { onPanel(Panel.CHAT) })
-        if (lyricsShown != null) TextButton(onClick = onLyrics) { Text(if (lyricsShown) stringResource(Res.string.player_desktop_hide_lyrics) else stringResource(Res.string.player_desktop_lyrics), color = Color.White) }
-        if (onWrite != null) IconButton(onClick = onWrite) { Icon(Icons.Default.Edit, stringResource(Res.string.player_desktop_write), tint = Color.White) }
-        if (plan) {
-            TextButton(onClick = { onPanel(Panel.AUDIO) }) { Text(stringResource(Res.string.player_desktop_audio), color = Color.White) }
-            TextButton(onClick = { onPanel(Panel.SUBTITLES) }) { Text(stringResource(Res.string.player_desktop_subtitles), color = Color.White) }
-            if (chapters) TextButton(onClick = { onPanel(Panel.CHAPTERS) }) { Text(stringResource(Res.string.player_desktop_chapters), color = Color.White) }
-            if (!easy) {
-                TextButton(onClick = { onPanel(Panel.INFO) }) { Text(stringResource(Res.string.player_desktop_info), color = Color.White) }
-                TextButton(onClick = { onPanel(Panel.MORE) }) { Text(stringResource(Res.string.player_desktop_more), color = Color.White) }
-            }
-        }
-    }
-}
-
 /** The timeline (with scrub thumbnails on hover and drag), times, play/pause, jumps, volume and full screen. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -862,6 +823,9 @@ private fun BoxScope.BottomBar(
     val trickplay by session.trickplay.collectAsState()
     val volume by session.volume.collectAsState()
     val muted by session.muted.collectAsState()
+    // No room for every name in one line: the window's own two buttons go by their marks.
+    var small by remember { mutableStateOf(false) }
+    val narrow = with(androidx.compose.ui.platform.LocalDensity.current) { 960.dp.toPx() }
     val duration = durationMs.coerceAtLeast(1)
     val timelineLabel = stringResource(Res.string.player_desktop_timeline)
     val timelineState = stringResource(Res.string.player_desktop_timeline_state, formatClock(positionMs), formatClock(durationMs))
@@ -873,7 +837,7 @@ private fun BoxScope.BottomBar(
     }
     Column(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))))
+            .background(playerFade(top = false))
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Slider(
@@ -881,35 +845,55 @@ private fun BoxScope.BottomBar(
             onValueChange = { drag = it; onDragging(true) },
             onValueChangeFinished = { drag?.let { session.seekTo((it * duration).toLong()) }; drag = null; onDragging(false); onPressed() },
             modifier = Modifier.fillMaxWidth()
-                .onGloballyPositioned { c -> barX = c.positionInRoot().x; barWidth = c.size.width.toFloat().coerceAtLeast(1f); barTop = c.positionInRoot().y }
+                .onGloballyPositioned { c -> barX = c.positionInRoot().x; barWidth = c.size.width.toFloat().coerceAtLeast(1f); small = barWidth < narrow; barTop = c.positionInRoot().y }
                 .onPointerEvent(PointerEventType.Move) { e -> hover = (e.changes.first().position.x / barWidth).coerceIn(0f, 1f) }
                 .onPointerEvent(PointerEventType.Exit) { hover = null }
                 .semantics { contentDescription = timelineLabel; stateDescription = timelineState },
+            colors = playerSliderColors(),
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { session.togglePlay(); onPressed() }) {
-                Icon(if (paused) Icons.Default.PlayArrow else PauseIcon, if (paused) stringResource(Res.string.player_desktop_play) else stringResource(Res.string.player_desktop_pause), tint = Color.White, modifier = Modifier.size(32.dp))
-            }
-            TextButton(onClick = { session.seekBy(-10_000); onPressed() }) { Text("−10 s", color = Color.White) }
-            TextButton(onClick = { session.seekBy(10_000); onPressed() }) { Text("+10 s", color = Color.White) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            PlayerMark(if (paused) Icons.Default.PlayArrow else PauseIcon, if (paused) stringResource(Res.string.player_desktop_play) else stringResource(Res.string.player_desktop_pause), { session.togglePlay(); onPressed() }, size = 52.dp)
+            PlayerPill("−10 s", { session.seekBy(-10_000); onPressed() })
+            PlayerPill("+10 s", { session.seekBy(10_000); onPressed() })
             Text(
                 "${formatClock(drag?.let { (it * duration).toLong() } ?: positionMs)} / ${formatClock(durationMs)}",
-                color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 8.dp),
+                color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp),
             )
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { session.setMuted(!muted); onPressed() }) { Text(if (muted) stringResource(Res.string.player_desktop_unmute) else stringResource(Res.string.player_desktop_mute), color = Color.White) }
-            Slider(
-                value = if (muted) 0f else volume / 130f,
-                onValueChange = { session.setVolume((it * 130).toInt()); onPressed() },
-                modifier = Modifier.width(120.dp).semantics { contentDescription = volumeLabel; stateDescription = if (muted) mutedLabel else "$volume%" },
-            )
-            TextButton(onClick = { DesktopWindow.pip.value = true; onPressed() }) { Text(stringResource(Res.string.player_desktop_pip), color = Color.White) }
-            TextButton(onClick = { DesktopWindow.toggleFullscreen(); onPressed() }) {
-                Text(if (fullscreen) stringResource(Res.string.player_desktop_exit_full_screen) else stringResource(Res.string.player_desktop_full_screen), color = Color.White)
+            // In a small window these slide rather than being cut off.
+            Row(
+                Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            ) {
+                PlayerPill(if (muted) stringResource(Res.string.player_desktop_unmute) else stringResource(Res.string.player_desktop_mute), { session.setMuted(!muted); onPressed() })
+                Slider(
+                    value = if (muted) 0f else volume / 130f,
+                    onValueChange = { session.setVolume((it * 130).toInt()); onPressed() },
+                    modifier = Modifier.width(120.dp).semantics { contentDescription = volumeLabel; stateDescription = if (muted) mutedLabel else "$volume%" },
+                        colors = playerSliderColors(),
+                )
+                val pipName = stringResource(Res.string.player_desktop_pip)
+                val sizeName = if (fullscreen) stringResource(Res.string.player_desktop_exit_full_screen) else stringResource(Res.string.player_desktop_full_screen)
+                val toPip = { DesktopWindow.pip.value = true; onPressed() }
+                val toSize = { DesktopWindow.toggleFullscreen(); onPressed() }
+                if (small) {
+                    PlayerMark(PipIcon, pipName, toPip)
+                    PlayerMark(if (fullscreen) ExitFullScreenIcon else FullScreenIcon, sizeName, toSize)
+                } else {
+                    PlayerPill(pipName, toPip)
+                    PlayerPill(sizeName, toSize)
+                }
             }
         }
     }
 }
+
+private fun mark(name: String, path: String) = androidx.compose.ui.graphics.vector.ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+    .addPath(androidx.compose.ui.graphics.vector.addPathNodes(path), pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd, fill = androidx.compose.ui.graphics.SolidColor(Color.Black)).build()
+
+private val FullScreenIcon by lazy { mark("FullScreen", "M7,14H5v5h5v-2H7v-3zM5,10h2V7h3V5H5v5zM17,17h-3v2h5v-5h-2v3zM14,5v2h3v3h2V5h-5z") }
+private val ExitFullScreenIcon by lazy { mark("ExitFullScreen", "M5,16h3v3h2v-5H5v2zM8,8H5v2h5V5H8v3zM14,19h2v-3h3v-2h-5v5zM16,8V5h-2v5h5V8h-3z") }
+private val PipIcon by lazy { mark("PictureInPicture", "M3,5H21V19H3zM5,7V17H19V7zM12,12H18V16H12z") }
 
 /** Info: how it plays (the server's decision) and what mpv says (decoder, picture, sound), refreshed each second. */
 @Composable

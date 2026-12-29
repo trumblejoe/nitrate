@@ -126,7 +126,7 @@ final class RavenMpvPlayer: NSObject, RavenMpv {
 
     func pause() { setString("pause", "yes") }
 
-    func seek(seconds: Double) { command(["seek", String(format: "%.3f", seconds), "absolute"]) }
+    func seek(seconds: Double) { command(["seek", String(format: "%.3f", seconds), "absolute+exact"]) }
 
     func position() -> Double { double("time-pos") }
 

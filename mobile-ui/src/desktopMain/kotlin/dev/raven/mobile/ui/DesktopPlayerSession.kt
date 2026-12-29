@@ -359,7 +359,8 @@ class DesktopPlayerSession(
                 val start = startMs ?: if (fromStart) 0L else item.user.positionMs
                 tracks = runCatching { file?.let { container.playAhead.tracks(item, it) } ?: container.trackSetup(item, usingFile = true, source = file) }.getOrNull()
                 quality.join()
-                play(itemId, start, tracks?.audioIndex, tracks?.subtitleIndex)
+                // From where it was left, a few seconds early will do; a place that was asked for is kept to.
+                play(itemId, start, tracks?.audioIndex, tracks?.subtitleIndex, resuming = startMs == null && !fromStart)
                 launch { _trickplay.value = runCatching { server.trickplay(itemId, _plan.value?.mediaSourceId) }.getOrNull() }
                 launch {
                     _segments.value = runCatching { server.mediaSegments(itemId) }.getOrDefault(emptyList())
@@ -413,16 +414,20 @@ class DesktopPlayerSession(
     /** Formats this play has the server convert alone (Info's Fix: "Have the server convert just the sound"). */
     private var converted: Set<String> = emptySet()
 
-    private suspend fun play(itemId: String, startMs: Long, audioIndex: Int?, subtitleIndex: Int?, forceTranscode: Boolean = false) {
+    private suspend fun play(itemId: String, startMs: Long, audioIndex: Int?, subtitleIndex: Int?, forceTranscode: Boolean = false, resuming: Boolean = false) {
         val previous = _plan.value
         val version = dev.raven.android.playback.VersionChoices[itemId]
-        val p = server.resolvePlayback(
+        // Answered already, when it was asked as Play was pressed and nothing about it is different.
+        val limit = travel.maxBitrateFor(itemId)
+        val ahead = if (!forceTranscode && converted.isEmpty() && !repackaged)
+            container.playAhead.how(dev.raven.android.playback.PlayAhead.HowAsked(itemId, startMs, audioIndex, subtitleIndex, limit, version)) else null
+        val p = ahead ?: server.resolvePlayback(
             itemId, isAudio = false, startMs = startMs, forceTranscode = forceTranscode,
             audioIndex = audioIndex, subtitleIndex = subtitleIndex, mediaSourceId = version, convert = converted,
-            maxBitrate = travel.maxBitrateFor(itemId), repackage = repackaged,
+            maxBitrate = limit, repackage = repackaged,
         )
         matchRefresh(p)
-        player.load(media(p, startMs, authHeaders()))
+        player.load(media(p, startMs, authHeaders()).copy(resuming = resuming && startMs > 0 && p.method == dev.raven.core.model.PlayMethod.DIRECT_PLAY && container.syncPlay.group.value == null))
         // The saved Audio sync, plus the display's own lip-sync report when it was taken as a start,
         // once per session: a change made in the player stands for the rest of it.
         if (previous == null && _audioDelayMs.value == 0) {

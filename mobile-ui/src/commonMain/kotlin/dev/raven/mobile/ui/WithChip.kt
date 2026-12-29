@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -116,8 +117,7 @@ fun chatFocus(chip: WithChip?): List<String>? = when {
 @Composable
 fun GroupButton(chip: WithChip?, easy: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val label = ((if (easy) chip?.label else chip?.button) ?: return).text()
-    val shape = pillShape()
-    val base = modifier.widthIn(max = 260.dp).background(Color.White.copy(alpha = 0.16f), shape)
+    val base = modifier.widthIn(max = 260.dp).height(PLAYER_BUTTON).playerGlass()
     Row(
         (if (easy) base else base.clickable(onClickLabel = stringResource(Res.string.with_chip_open_panel), role = Role.Button, onClick = onOpen))
             .semantics(mergeDescendants = true) { contentDescription = label }
@@ -151,7 +151,7 @@ val ChatBubbleIcon: androidx.compose.ui.graphics.vector.ImageVector =
 @Composable
 fun ChatButton(chat: dev.raven.core.companion.TimelineChat, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val unread by chat.unread.collectAsState()
-    androidx.compose.material3.IconButton(onClick = onOpen, modifier = modifier) {
+    androidx.compose.material3.IconButton(onClick = onOpen, modifier = modifier.size(PLAYER_BUTTON).playerGlass()) {
         androidx.compose.material3.BadgedBox(badge = { if (unread > 0) androidx.compose.material3.Badge(containerColor = accentColor()) }) {
             androidx.compose.material3.Icon(ChatBubbleIcon, if (unread > 0) stringResource(Res.string.with_chip_chat_unread) else stringResource(Res.string.with_chip_chat), tint = Color.White)
         }

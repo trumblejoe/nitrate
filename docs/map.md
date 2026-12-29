@@ -91,7 +91,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Your year** | You; Settings search | You; Settings search |
 | **Watch diary** | You (Companion); Settings search | You (Companion); Settings search |
 | **Remote** | (TV is the controlled device) | Remote tab ("Remote for…"); Settings search "Remote"; Details "Play on…"; player More "Play on another device…"; the "Playing on" and "Casting to" bars |
-| **Writing** | Settings → Your watching → Writing; the offline screen; the player's More → Tools → "Write" | Writing tab; the player's "Write beside the video"; the offline screen |
+| **Writing** | Settings → Your watching → Writing; the offline screen; the player's More → Tools → "Write" | Writing tab; the player's More → Tools → "Write beside the video"; the offline screen |
 | **A script's scenes, lists and map; its table read, drafts, reports and activity** | Writing → Tools (Plan, Review); the chips above each page | Writing → the Plan and Review tabs |
 | **Export a script, or update it from a file** | Writing → Tools → Export, Update from file | Writing → More → Export…, Update from file |
 | **Fade In Access** (Android and TV; the browser on iPhone, iPad and Windows) | Writing (opens there when signed in); the switch "Fade In" over a script; Writing → Scripts → "Fade In Access" | The same: Writing, its switch, or Scripts |
@@ -115,11 +115,11 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Playback test, TV & receiver check, Passthrough timing check** | Checkup parts; first-run setup | (TV only) |
 | **Audio channel test** | Checkup → More checks | (TV only) |
 | **Check with your phone** | Started from the phone | Checkup (with a camera and microphone); a TV's prompt |
-| **How it plays** (fixer) | Details More; the player's "Out of sync? Fix it" / "Stuttering? Convert" / "Why is it converting?" | Details More; the player's Playback info → fix buttons |
+| **How it plays** (fixer) | Details More; the player's "Out of sync? Fix it" / "Stuttering? Convert" / "Why is it converting?" | Details More; the player's More → Playback info → fix buttons |
 | **Library playback overview** | Checkup → More checks | Checkup → More checks |
 | **Server speed check, Query analyzer** | Settings → Tools only | Settings → Tools only |
 | **Watched marks log** (Companion `watchlog`) | Read on a phone, tablet, iPhone or Windows; "Send a report…" takes its last three days along | Settings → Tools "Watched marks log": Copy, Save to a file; "Send a report…" takes its last three days along |
-| **Reports** (one "Send a report…" panel, saying what it sends) | Settings → Tools "Send a report…"; Tools "Raven closed unexpectedly" (after a crash) opens it; the player's More (Tools) and How it plays "Send a report…" (this playback included) | The same: Tools, the crash line, the player's Info and the fixer; admins: Tools → Reports |
+| **Reports** (one "Send a report…" panel, saying what it sends) | Settings → Tools "Send a report…"; Tools "Raven closed unexpectedly" (after a crash) opens it; the player's More (Tools) and How it plays "Send a report…" (this playback included) | The same: Tools, the crash line, the player's More (Tools), its Playback info and the fixer; admins: Tools → Reports |
 | **Approve a device that lost its sign-in**, or let it sign back in without asking | Settings → Tools → Household devices → Signing back in (admins, with the Companion) | The same; also a prompt as the app opens, and a notification |
 | **Admin tools** (Household devices, Library health, Images, Server stats with Library use and Playback, Free up space, Scheduled tasks with Unwanted tracks, Skip marks, Manage server) | Settings → Tools (admins; Images, Server stats, Free up space, the two Unwanted tracks tasks and Skip marks need the Companion; those two are also on its settings page in Jellyfin) | The same |
 | **Manage a title** | Details More "Manage"; collection "Manage"; Library health; Images overview | Details More "Manage"; Library health; Images overview; "Edit comic details" on a book; library "Select to edit" (bulk) |

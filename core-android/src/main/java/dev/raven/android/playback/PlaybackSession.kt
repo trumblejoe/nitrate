@@ -2459,7 +2459,7 @@ class PlaybackSession(
         runCatching {
             // Answered already, when it was asked as Play was pressed and nothing about it is different.
             val ahead = if (useMemory && !forceTranscode && sound.isEmpty() && !plainConversion && !repackaged)
-                playAhead?.how(PlayAhead.HowAsked(current.id, startMs, audioIndex, subtitleIndex, maxBitrate, versionId)) else null
+                playAhead?.how(PlayAhead.HowAsked(current.id, startMs, audioIndex, subtitleIndex, maxBitrate, versionId, current.mediaKind == MediaKind.AUDIO)) else null
             ahead?.also { log("Answered ahead, while the checks ran") } ?: server.resolvePlayback(
                 itemId = current.id,
                 isAudio = current.mediaKind == MediaKind.AUDIO,

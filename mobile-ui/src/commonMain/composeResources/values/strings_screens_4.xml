@@ -739,12 +739,7 @@
     <string name="player_desktop_loading">Loading</string>
     <string name="player_desktop_audio">Audio</string>
     <string name="player_desktop_subtitles">Subtitles</string>
-    <string name="player_desktop_hide_lyrics">Hide lyrics</string>
-    <string name="player_desktop_lyrics">Lyrics</string>
-    <string name="player_desktop_write">Write beside the video (Ctrl+E)</string>
-    <string name="player_desktop_chapters">Chapters</string>
     <string name="player_desktop_info">Playback info</string>
-    <string name="player_desktop_more">More</string>
     <string name="player_desktop_timeline">Timeline</string>
     <string name="player_desktop_timeline_state">%1$s of %2$s</string>
     <string name="player_desktop_volume">Volume</string>

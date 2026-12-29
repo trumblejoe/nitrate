@@ -9,15 +9,7 @@ import dev.raven.android.words.text
 import dev.raven.core.playback.forLook
 import dev.raven.android.playbackReport
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import coil3.compose.AsyncImage
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -35,26 +27,15 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -70,17 +51,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.raven.android.playback.PlaybackSession
 import dev.raven.android.report
 import dev.raven.android.playback.runTestPlay
 import dev.raven.core.model.PlayMethod
 import dev.raven.core.model.StreamKind
-import dev.raven.core.playback.TrackChoice
 import dev.raven.core.playback.audioChoices
 import dev.raven.core.playback.infoSections
 import dev.raven.core.playback.subtitleChoices
@@ -88,7 +65,6 @@ import dev.raven.mobile.platform.FullscreenPlayback
 import dev.raven.mobile.platform.BackgroundPlayback
 import dev.raven.mobile.platform.rememberPictureInPicture
 import dev.raven.mobile.platform.rememberPictureInPictureController
-import androidx.compose.material.icons.filled.MoreVert
 import dev.raven.mobile.platform.PlayerGestures
 import dev.raven.mobile.platform.Scrub
 import dev.raven.mobile.platform.rememberBrightnessControl
@@ -100,21 +76,16 @@ import dev.raven.mobile.platform.VideoSurface
 import dev.raven.mobile.ui.res.Res
 import dev.raven.mobile.ui.res.close
 import dev.raven.mobile.ui.res.player_screen_audio
-import dev.raven.mobile.ui.res.player_screen_back
-import dev.raven.mobile.ui.res.player_screen_chapters
 import dev.raven.mobile.ui.res.player_screen_direct_stream
 import dev.raven.mobile.ui.res.player_screen_downloaded
 import dev.raven.mobile.ui.res.player_screen_fix_converting
 import dev.raven.mobile.ui.res.player_screen_fix_stutter
 import dev.raven.mobile.ui.res.player_screen_fix_sync
-import dev.raven.mobile.ui.res.player_screen_hide_lyrics
 import dev.raven.mobile.ui.res.player_screen_info
 import dev.raven.mobile.ui.res.player_screen_keeps_buffering
 import dev.raven.mobile.ui.res.player_screen_log_share_title
 import dev.raven.mobile.ui.res.player_screen_log_subject
-import dev.raven.mobile.ui.res.player_screen_lyrics
 import dev.raven.mobile.ui.res.player_screen_media_info
-import dev.raven.mobile.ui.res.player_screen_more
 import dev.raven.mobile.ui.res.player_screen_path
 import dev.raven.mobile.ui.res.player_screen_share
 import dev.raven.mobile.ui.res.player_screen_subtitles
@@ -122,7 +93,6 @@ import dev.raven.mobile.ui.res.player_screen_test_play_left
 import dev.raven.mobile.ui.res.player_screen_test_play_starting
 import dev.raven.mobile.ui.res.player_screen_this_device
 import dev.raven.mobile.ui.res.player_screen_transcoding
-import dev.raven.mobile.ui.res.player_screen_write
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
@@ -487,28 +457,20 @@ actual fun PlayerScreen(
 
         // Top bar that shows and hides with the player's own controls.
         AnimatedVisibility(controlsVisible && !inPip && !small, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopStart)) {
-            Row(
-                Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent))).padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onExit) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.player_screen_back), tint = Color.White) }
-                Column(Modifier.weight(1f)) {
-                    Text(item?.displayTitle.orEmpty(), color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val sub = listOfNotNull(item?.episodeLabel, stringResource(Res.string.player_screen_downloaded).takeIf { local }, plan?.method?.takeIf { it != PlayMethod.DIRECT_PLAY }?.let { if (it == PlayMethod.TRANSCODE) stringResource(Res.string.player_screen_transcoding) else stringResource(Res.string.player_screen_direct_stream) })
-                    if (sub.isNotEmpty()) Text(sub.joinToString(" · "), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                }
-                // The group button: who it counts for and Live Group Sessions (easy mode: who it counts for, said).
-                GroupButton(withChip, easy, onOpen = { withOpen = true }, modifier = Modifier.padding(horizontal = 4.dp))
-                // The chat has its own button, opening on the conversation.
-                if (groupChat != null && chatAvailable && !easy) ChatButton(groupChat, onOpen = { writing = false; chatOpen = true })
-                if (canWrite && !writing && !easy) IconButton(onClick = { writing = true }) { Icon(Icons.Default.Edit, stringResource(Res.string.player_screen_write), tint = Color.White) }
-                if ((item?.chapters?.size ?: 0) > 1 && !easy) TextButton(onClick = { dialog = PlayerDialog.CHAPTERS }) { Text(stringResource(Res.string.player_screen_chapters), color = Color.White) }
-                if (lyrics != null) TextButton(onClick = { showLyrics = !showLyrics }) { Text(if (showLyrics) stringResource(Res.string.player_screen_hide_lyrics) else stringResource(Res.string.player_screen_lyrics), color = Color.White) }
-                TextButton(onClick = { dialog = PlayerDialog.AUDIO }, enabled = plan != null) { Text(stringResource(Res.string.player_screen_audio), color = Color.White) }
-                TextButton(onClick = { dialog = PlayerDialog.SUBTITLES }, enabled = plan != null) { Text(stringResource(Res.string.player_screen_subtitles), color = Color.White) }
-                if (!easy) IconButton(onClick = { dialog = PlayerDialog.INFO }, enabled = plan != null) { Icon(Icons.Default.Info, stringResource(Res.string.player_screen_info), tint = Color.White) }
-                if (!easy) IconButton(onClick = { dialog = PlayerDialog.MORE }, enabled = plan != null) { Icon(Icons.Default.MoreVert, stringResource(Res.string.player_screen_more), tint = Color.White) }
-            }
+            val sub = listOfNotNull(item?.episodeLabel, stringResource(Res.string.player_screen_downloaded).takeIf { local }, plan?.method?.takeIf { it != PlayMethod.DIRECT_PLAY }?.let { if (it == PlayMethod.TRANSCODE) stringResource(Res.string.player_screen_transcoding) else stringResource(Res.string.player_screen_direct_stream) })
+            PlayerTopBar(
+                title = item?.displayTitle.orEmpty(), sub = sub.joinToString(" · "), easy = easy, onBack = onExit,
+                modifier = Modifier.background(playerFade(top = true)),
+                withChip = withChip, onGroup = { withOpen = true },
+                chat = groupChat?.takeIf { chatAvailable }, onChat = { writing = false; chatOpen = true },
+                lyricsShown = showLyrics.takeIf { lyrics != null }, onLyrics = { showLyrics = !showLyrics },
+                ready = plan != null,
+                onChapters = { dialog = PlayerDialog.CHAPTERS }.takeIf { (item?.chapters?.size ?: 0) > 1 && !easy },
+                onAudio = { dialog = PlayerDialog.AUDIO },
+                onSubtitles = { dialog = PlayerDialog.SUBTITLES },
+                onMore = { dialog = PlayerDialog.MORE }.takeIf { !easy },
+                onReport = { reportOf = session.report() }.takeIf { !easy && plan == null && error != null },
+            )
         }
 
         val next = upNext
@@ -666,6 +628,13 @@ actual fun PlayerScreen(
             onPictureInPicture = { dialog = PlayerDialog.NONE; pip.enterNow(aspect) },
             onPlayedElsewhere = { dialog = PlayerDialog.NONE; onExit() },
             onDismiss = { dialog = PlayerDialog.NONE },
+            tools = {
+                PlayerTools(
+                    onInfo = { dialog = PlayerDialog.INFO },
+                    onWrite = { dialog = PlayerDialog.NONE; chatOpen = false; writing = true }.takeIf { canWrite && !writing },
+                    onReport = { dialog = PlayerDialog.NONE; reportOf = session.report() },
+                )
+            },
         )
         dialog == PlayerDialog.FIX -> {
             val diagnosis by androidx.compose.runtime.produceState<dev.raven.core.playback.PlaybackDiagnosis?>(null, p) {
