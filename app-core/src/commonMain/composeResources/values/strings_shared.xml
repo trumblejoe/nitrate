@@ -2208,6 +2208,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_updates">About › Updates</string>
     <string name="splace_plugins">About › Plugins</string>
     <string name="splace_licences">About › Open-source licences</string>
+    <string name="splace_privacy">About › Privacy policy</string>
     <string name="ssearch_picture_sound">Picture &amp; Sound</string>
     <string name="ssearch_picture_sound_find">audio video playback quality</string>
     <string name="ssearch_sound_normal_clearer_dialogue">Sound: Normal, Clearer dialogue, Fuller dialogue, Night</string>
@@ -2517,6 +2518,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_plugins_find">extras channels partners writing</string>
     <string name="ssearch_open_source_licences">Open-source licences</string>
     <string name="ssearch_open_source_licences_find">licenses credits ffmpeg</string>
+    <string name="ssearch_privacy_policy">Privacy policy</string>
+    <string name="ssearch_privacy_policy_find">data collected tracking personal information</string>
     <!-- Where a setting applies -->
     <string name="scope_this_tv">This TV only</string>
     <string name="scope_this_phone">This phone only</string>

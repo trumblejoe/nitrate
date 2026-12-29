@@ -5,6 +5,11 @@ plugins {
     alias(libs.plugins.baselineprofile)
 }
 
+// -Pstore=amazon: the copy for Amazon's Appstore, which updates it and so allows no updates from
+// elsewhere (.github/workflows/appstore.yml, docs/appstore.md). Without it: the releases on GitHub.
+val store = (project.findProperty("store") as String?).orEmpty()
+require(store in setOf("", "amazon")) { "store is amazon or left out" } // English on purpose: a build setting's error
+
 android {
     namespace = "dev.raven.tv"
     compileSdk {
@@ -18,6 +23,7 @@ android {
         // CI sets these for releases (see .github/workflows/release.yml).
         versionCode = System.getenv("RAVEN_VERSION_CODE")?.toInt() ?: 1
         versionName = System.getenv("RAVEN_VERSION_NAME") ?: "0.1.0"
+        buildConfigField("boolean", "FROM_STORE", (store.isNotEmpty()).toString())
     }
 
     signingConfigs {
@@ -58,6 +64,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // Takes out what only the copy that updates itself needs.
+    if (store == "amazon") sourceSets["release"].manifest.srcFile("src/appstore/AndroidManifest.xml")
 
     // Test fixtures shared with :mobile (fake server, sample artwork).
     sourceSets["test"].kotlin.srcDir("../testing/src")

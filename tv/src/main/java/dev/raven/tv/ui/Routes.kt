@@ -41,6 +41,7 @@ import kotlinx.serialization.Serializable
 @Serializable object MenuStopsRoute
 @Serializable object ServerAddressesRoute
 @Serializable object LicensesRoute
+@Serializable object PrivacyRoute
 @Serializable object DeviceBackupRoute
 @Serializable object DisplayProfilesRoute
 

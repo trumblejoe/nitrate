@@ -18,7 +18,7 @@ class RavenApp : Application(), SingletonImageLoader.Factory, AppContainer.Owner
     override fun onCreate() {
         super.onCreate()
         dev.raven.android.CrashNote.install(this, BuildConfig.VERSION_NAME)
-        container = AppContainer(this, clientName = dev.raven.core.remote.ClientNames.MAIN, version = BuildConfig.VERSION_NAME)
+        container = AppContainer(this, clientName = dev.raven.core.remote.ClientNames.MAIN, version = BuildConfig.VERSION_NAME, fromStore = BuildConfig.FROM_STORE)
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =

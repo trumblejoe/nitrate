@@ -115,15 +115,17 @@ def feather_svg(which):
     )
 
 
-def banner_svg(width):
+def banner_svg(width, name=True, fit=""):
+    """[fit]: a transform for all that's drawn on the red, for a place that covers the edges."""
+    written = f'<path fill="{PALE}" transform="translate(174 103.3)" d="{NAME}"/>' if name else ""
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{width * 9 // 16}" viewBox="0 0 320 180">
 <defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="86.2" cy="70.6" r="136.8">{stops(RED)}</radialGradient>
-<linearGradient id="v" gradientUnits="userSpaceOnUse" x1="110" y1="0" x2="230" y2="0">
+<linearGradient id="v" gradientUnits="userSpaceOnUse" x1="110" y1="0" x2="230" y2="0" gradientTransform="{fit}">
 <stop offset="0" stop-color="#050506" stop-opacity="0"/><stop offset="1" stop-color="#050506" stop-opacity="0.82"/></linearGradient></defs>
 <rect width="320" height="180" fill="url(#g)"/>
-<g transform="translate(-24 -13) scale(1.9)"><g transform="translate(6.98 5.48) scale(0.88)">{feather_svg(BANNER_FEATHER)}</g></g>
+<g transform="{fit}"><g transform="translate(-24 -13) scale(1.9)"><g transform="translate(6.98 5.48) scale(0.88)">{feather_svg(BANNER_FEATHER)}</g></g></g>
 <rect width="320" height="180" fill="url(#v)"/>
-<path fill="{PALE}" transform="translate(174 103.3)" d="{NAME}"/></svg>"""
+<g transform="{fit}">{written}</g></svg>"""
 
 
 def logo_svg(size):
@@ -224,6 +226,13 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     for name, width in (("splash.png", 560), ("splash.scale-200.png", 1120)):
         image(banner_svg(width * 2)).convert("RGB").resize((width, width * 9 // 16), Image.LANCZOS).save(out / name, optimize=True)
+
+    # Amazon's Appstore (docs/appstore.md): the app's picture, what matters inside the middle 882 by 448, and the
+    # background behind Raven's page there, which mustn't carry the name; its feather on the right, where Amazon asks.
+    store = Path("docs/appstore")
+    store.mkdir(parents=True, exist_ok=True)
+    image(banner_svg(2560, fit="translate(14.2 16.6) scale(0.83)")).convert("RGB").resize((1280, 720), Image.LANCZOS).save(store / "icon-1280x720.png", optimize=True)
+    image(banner_svg(1920, name=False)).convert("RGB").transpose(Image.Transpose.FLIP_LEFT_RIGHT).save(store / "background-1920x1080.png", optimize=True)
 
     # Corners rounded like Windows 11's app icons.
     pc = image(icon_svg(1024, corner=0.18))

@@ -57,6 +57,8 @@ MANAGE_SERVER(words("splace_manage_server")),
 UPDATES(words("splace_updates")),
 PLUGINS(words("splace_plugins")),
 LICENCES(words("splace_licences")),
+/** The TV's only: its Appstore copy needs the policy in the app. */
+PRIVACY(words("splace_privacy")),
 }
 
 /** Which app has a setting. */
@@ -249,6 +251,7 @@ object SettingsSearch {
         SettingEntry(words("ssearch_updates"), SettingsPlace.UPDATES, words("ssearch_updates_find")),
         SettingEntry(words("ssearch_plugins"), SettingsPlace.PLUGINS, words("ssearch_plugins_find")),
         SettingEntry(words("ssearch_open_source_licences"), SettingsPlace.LICENCES, words("ssearch_open_source_licences_find")),
+        SettingEntry(words("ssearch_privacy_policy"), SettingsPlace.PRIVACY, words("ssearch_privacy_policy_find"), T),
     )
 
     /**

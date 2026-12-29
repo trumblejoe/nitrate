@@ -539,6 +539,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
         composable<DetailsSettingsRoute> { DisplaySettingsScreen(container, dev.raven.tv.ui.pages.DisplayPage.DETAILS) }
         composable<WhileWatchingRoute> { DisplaySettingsScreen(container, dev.raven.tv.ui.pages.DisplayPage.WATCHING, onPrerolls = { nav.navigate(PrerollSettingsRoute) }) }
         composable<LicensesRoute> { dev.raven.tv.ui.settings.LicensesScreen() }
+        composable<PrivacyRoute> { dev.raven.tv.ui.settings.PrivacyScreen() }
         composable<SpeedCheckRoute> { dev.raven.tv.ui.settings.SpeedCheckScreen(container) }
         composable<QueryAnalyzerRoute> { dev.raven.tv.ui.settings.QueryAnalyzerScreen(container) }
         composable<StatsRoute> {

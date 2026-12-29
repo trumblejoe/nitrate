@@ -20,8 +20,11 @@ import dev.raven.core.pages.DeviceKind
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.File
 
-/** Android's side of [AppContainer]: DataStore files, OkHttp, the decoder probe, WorkManager, notifications. */
-class AndroidPlatform(context: Context, clientName: String, version: String) : AppPlatform {
+/**
+ * Android's side of [AppContainer]: DataStore files, OkHttp, the decoder probe, WorkManager, notifications.
+ * [fromStore]: this copy is an app store's, which updates it.
+ */
+class AndroidPlatform(context: Context, clientName: String, private val version: String, private val fromStore: Boolean = false) : AppPlatform {
     private val appContext = context.applicationContext
 
     override val deviceKind: DeviceKind = when {
@@ -116,7 +119,9 @@ class AndroidPlatform(context: Context, clientName: String, version: String) : A
 
     override fun secretStore(): dev.raven.core.account.SecretStore = AndroidSecretStore(appContext)
 
-    override fun updater() = AndroidUpdater(appContext, appKind).also { AndroidUpdater.current = it }
+    override fun updater(): dev.raven.android.update.AppUpdater =
+        if (fromStore) dev.raven.android.update.NoUpdates(version, byStore = true)
+        else AndroidUpdater(appContext, appKind).also { AndroidUpdater.current = it }
 
     override fun watchNetwork(onChange: () -> Unit) {
         val connectivity = appContext.getSystemService(android.net.ConnectivityManager::class.java) ?: return
@@ -180,7 +185,8 @@ fun AppContainer(
     version: String,
     serverOverride: MediaServer? = null,
     downloadStoreOverride: dev.raven.core.downloads.DownloadStore? = null,
-) = AppContainer(AndroidPlatform(context, clientName, version), clientName, version, serverOverride, downloadStoreOverride)
+    fromStore: Boolean = false,
+) = AppContainer(AndroidPlatform(context, clientName, version, fromStore), clientName, version, serverOverride, downloadStoreOverride)
 
 /** What [session] contributes to a playback report. */
 fun PlaybackSession.report() = PlayerReport(item.value, plan.value, videoDecoder.value, audioDecoder.value, eventLog(), error.value, frames.lines(), pictureNow(), conversionForced, partsConverted)

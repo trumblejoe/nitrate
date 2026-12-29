@@ -34,6 +34,9 @@ interface AppUpdater {
     /** Takes betas or not from now on (kept on this device), and looks for an update at once. */
     fun setChannel(channel: UpdateChannel)
     val versionName: String
+
+    /** Installed and updated by an app store: Raven neither looks for updates nor offers settings for them. */
+    val byStore: Boolean get() = false
     val autoCheck: StateFlow<Boolean>
     fun setAutoCheck(on: Boolean)
 
@@ -63,8 +66,8 @@ interface AppUpdater {
     fun install(release: AppRelease)
 }
 
-/** For builds that don't update themselves (iOS sideloads are updated by reinstalling). */
-class NoUpdates(override val versionName: String) : AppUpdater {
+/** For builds that don't update themselves: iOS sideloads (updated by reinstalling), and a store's copy ([byStore]). */
+class NoUpdates(override val versionName: String, override val byStore: Boolean = false) : AppUpdater {
     override val state: StateFlow<UpdateState> = MutableStateFlow(UpdateState.Idle)
     override val channel: StateFlow<UpdateChannel> = MutableStateFlow(UpdateChannel.NONE)
     override val builtFor = UpdateChannel.NONE

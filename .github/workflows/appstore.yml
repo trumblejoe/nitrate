@@ -1,0 +1,63 @@
+name: Amazon Appstore
+
+# Builds the TV app for Amazon's Appstore (by hand): the file to upload in Amazon's developer
+# console, kept with the run for 30 days. The same app as the release's, except that the Appstore
+# updates it (-Pstore=amazon). Amazon takes off the signature and signs the app itself, so the
+# public dev key is enough. Nothing is published by this. Details: docs/appstore.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The stable release to build, such as v0.1.330 (empty: a trial of the chosen branch, not for uploading)"
+        type: string
+        default: ""
+
+permissions:
+  # The setup keeps native libraries it had to build on the build-deps release.
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: ./.github/actions/android-release-setup
+        with:
+          channel: stable
+      - name: The release's version and the Appstore's app id
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          name="0.1.0-trial"; code=1
+          if [ -n "$TAG" ]; then
+            if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.([0-9]+)$ ]]; then echo "::error::$TAG isn't a stable release's tag."; exit 1; fi
+            name="${TAG#v}"; code=$((1000 + BASH_REMATCH[1]))
+          fi
+          {
+            echo "RAVEN_VERSION_NAME=$name"
+            echo "RAVEN_VERSION_CODE=$code"
+            # dev.raven.tv, not the dev builds' own id: this one must never change once it's in the store.
+            echo "RAVEN_APP_ID_SUFFIX="
+          } >> "$GITHUB_ENV"
+      - name: Build
+        run: ./gradlew :tv:assembleRelease -Pstore=amazon --console=plain
+      - name: Fit for the Appstore
+        run: |
+          apk=tv/build/outputs/apk/release/tv-release.apk
+          about=$("$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2" dump badging "$apk")
+          echo "$about" | grep -E "^package|^uses-permission|^uses-feature"
+          echo "$about" | grep -q "^package: name='dev.raven.tv' "
+          if echo "$about" | grep -E "REQUEST_INSTALL_PACKAGES|UPDATE_PACKAGES_WITHOUT_USER_ACTION|application-debuggable"; then
+            echo "::error::The Appstore's copy must not install updates or be debuggable."; exit 1
+          fi
+          tools/verify-apps.sh "$apk"
+          cp "$apk" "raven-appstore-$RAVEN_VERSION_NAME.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raven-appstore
+          path: raven-appstore-*.apk
+          retention-days: 30
