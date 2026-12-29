@@ -37,7 +37,9 @@ class LauncherEntryTest {
         val banner = context.getDrawable(app.banner)!!
         assertEquals(16f / 9f, banner.intrinsicWidth.toFloat() / banner.intrinsicHeight, 0.01f)
         val icon = context.getDrawable(R.mipmap.ic_launcher)!!.toBitmap(216, 216)
-        val stem = icon.getPixel(75, 75)
-        assertTrue("the icon's letter is red", Color.red(stem) > 100 && Color.green(stem) < 80)
+        val stem = icon.getPixel(73, 93)
+        assertTrue("the icon's letter is pale", Color.red(stem) > 200 && Color.blue(stem) > 180)
+        val behind = icon.getPixel(190, 110)
+        assertTrue("on deep red", Color.red(behind) > 80 && Color.green(behind) < 60)
     }
 }

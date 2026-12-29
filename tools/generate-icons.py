@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Draws every app's icon and the TV app's banner, so they all look alike.
 
-The icon is a cracked letter R, deep red to ember on near black; the banner is a black feather on
-deep red with the name beside it. Mock-ups: https://claude.ai/artifact/76Ppb2hgTDXVY86ZD98G19
-("Raven, quieter": Quiet R and Black feather).
+The icon is a pale letter R in front of a black feather, on deep red; the banner is the feather alone
+on deep red with the name beside it. Mock-ups: https://claude.ai/artifact/76Ppb2hgTDXVY86ZD98G19
+("R over the feather", and "Black feather" on the page "Raven, quieter").
 
 Needs cairosvg and Pillow (pip install cairosvg pillow). Run from the repository root:
 python3 tools/generate-icons.py
@@ -22,11 +22,16 @@ from PIL import Image
 STEM = "M35.5,28H47.5V77C47.5,79 48.8,80 51,80.3V81.5H35.5V80.3C38,80 39.5,79 39.5,77V32.5C39.5,30.5 38,29.5 35.5,29.2Z"
 BOWL = "M46,28H56C69,28 74.5,34 74.5,42C74.5,50.5 68,56.3 56,56.6H46V54.2H54C62.5,54.2 66,49.5 66,42.2C66,35 62.5,30.5 54.5,30.5H46Z"
 LEG = "M52,55.5C58,55.5 61,57 64.5,62L71,71.5C75,77.3 78,80 83,80.3V81.5H75C70,81.5 67.5,79 64.5,74.5L57,63C54.8,59.5 53,57.5 50,57Z"
-CRACK = "M31,63.5L39.5,60.5L44,62L51,58L57,59.5L61,52L68.5,50L74,45L80,44"
-R_SCALE, R_X, R_Y = 0.88, 1.48, 6.48
-R_FILL = [(0, "#7E1418"), (0.55, "#B3261E"), (1, "#E2622B")]
-BACK = [(0, "#1B1819"), (1, "#0A090A")]
-CRACK_FILL = "#100E0F"
+PALE = "#F0E4D6"
+ICON_SCALE, ICON_X, ICON_Y = 0.82, 6.72, 9.72
+ICON_RED = [(0, "#B52A20"), (0.55, "#841716"), (1, "#430A0D")]
+
+# ---- The feather: quill, bend and tip, and how far its barbs reach ----
+
+BARBS = {1: "#0D090A", -1: "#1A0D0E"}
+SHAFT = "#8E1D1A"
+ICON_FEATHER = ((25, 90), (44, 60), (80, 17), 20)
+BANNER_FEATHER = ((34, 87), (46, 58), (73, 23), 17.5)
 
 # ---- The banner, 320 by 180 ----
 
@@ -55,22 +60,19 @@ def icon_svg(size, corner=0.0, window=72):
     """The icon as the launcher shows it: the middle [window] units, corners rounded by [corner] (0 to 0.5)."""
     at = 54 - window / 2
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="{at} {at} {window} {window}">
-<defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="54" cy="50" r="70">{stops(BACK)}</radialGradient>
-<linearGradient id="r" gradientUnits="userSpaceOnUse" x1="50" y1="26" x2="56" y2="84">{stops(R_FILL)}</linearGradient></defs>
-<rect x="{at}" y="{at}" width="{window}" height="{window}" rx="{window * corner}" fill="url(#g)"/>
-<g transform="translate({R_X} {R_Y}) scale({R_SCALE})">
-<path fill="#000" fill-opacity="0.6" transform="translate(-0.8 -0.9)" d="{STEM}{BOWL}{LEG}"/>
-<path fill="url(#r)" d="{STEM}{BOWL}{LEG}"/>
-<path fill="none" stroke="{CRACK_FILL}" stroke-width="1.3" stroke-linejoin="bevel" d="{CRACK}"/></g></svg>"""
+<defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="58" cy="44" r="72">{stops(ICON_RED)}</radialGradient>
+<clipPath id="c"><rect x="{at}" y="{at}" width="{window}" height="{window}" rx="{window * corner}"/></clipPath></defs>
+<g clip-path="url(#c)"><rect x="{at}" y="{at}" width="{window}" height="{window}" fill="url(#g)"/>
+<g transform="translate({ICON_X} {ICON_Y}) scale({ICON_SCALE})">{feather_svg(ICON_FEATHER)}
+<path fill="{PALE}" d="{STEM}{BOWL}{LEG}"/></g></g></svg>"""
 
 
-def feather():
-    """A feather as its barbs, from the quill (bottom left) to the tip, with three splits."""
+def feather(a, b, c, width):
+    """A feather's barbs from the quill [a] to the tip [c], with three splits: a path for each side, and its shaft."""
     random.seed(2)
-    a, b, c = (34, 87), (46, 58), (73, 23)
     splits = ((0.36, 1), (0.6, -1), (0.74, 1))
-    start, count, width = 0.2, 64, 17.5
-    barbs = []
+    start, count = 0.2, 64
+    barbs = {1: "", -1: ""}
     for i in range(count):
         u = i / (count - 1)
         t = start + (1 - start) * u
@@ -78,7 +80,7 @@ def feather():
         dx, dy = (2 * (1 - t) * (b[k] - a[k]) + 2 * t * (c[k] - b[k]) for k in (0, 1))
         n = math.hypot(dx, dy)
         dx, dy = dx / n, dy / n
-        shape = min(1, (u / 0.22) ** 0.7) * (1 - u ** 3.2) ** 0.8
+        shape = min(1, (u / 0.22) ** 0.7) * max(0, 1 - u ** 3.2) ** 0.8
         for side in (1, -1):
             length = width * shape * (1 if side == 1 else 0.72)
             if length < 0.6 or any(s == side and 0 <= t - at < 0.028 for at, s in splits):
@@ -89,11 +91,16 @@ def feather():
             px, py = -dy * side, dx * side
             ex, ey = x + px * length * 0.62 + dx * length * 0.95, y + py * length * 0.62 + dy * length * 0.95
             cx, cy = x + px * length * 0.5 + dx * length * 0.25, y + py * length * 0.5 + dy * length * 0.25
-            colour = "#0D090A" if side == 1 else "#1A0D0E"
-            barbs.append(f'<path stroke="{colour}" d="M{x:.2f},{y:.2f}Q{cx:.2f},{cy:.2f} {ex:.2f},{ey:.2f}"/>')
+            barbs[side] += f"M{x:.2f},{y:.2f}Q{cx:.2f},{cy:.2f} {ex:.2f},{ey:.2f}"
+    return barbs, f"M{a[0]},{a[1]}Q{b[0]},{b[1]} {c[0]},{c[1]}"
+
+
+def feather_svg(which):
+    barbs, shaft = feather(*which)
+    sides = "".join(f'<path stroke="{BARBS[s]}" d="{barbs[s]}"/>' for s in (-1, 1))
     return (
-        f'<g fill="none" stroke-width="1.5" stroke-linecap="round">{"".join(barbs)}'
-        f'<path stroke="#8E1D1A" stroke-width="1" d="M{a[0]},{a[1]}Q{b[0]},{b[1]} {c[0]},{c[1]}"/></g>'
+        f'<g fill="none" stroke-width="1.5" stroke-linecap="round">{sides}'
+        f'<path stroke="{SHAFT}" stroke-width="1" d="{shaft}"/></g>'
     )
 
 
@@ -103,9 +110,9 @@ def banner_svg(width):
 <linearGradient id="v" gradientUnits="userSpaceOnUse" x1="110" y1="0" x2="230" y2="0">
 <stop offset="0" stop-color="#050506" stop-opacity="0"/><stop offset="1" stop-color="#050506" stop-opacity="0.82"/></linearGradient></defs>
 <rect width="320" height="180" fill="url(#g)"/>
-<g transform="translate(-24 -13) scale(1.9)"><g transform="translate(6.98 5.48) scale(0.88)">{feather()}</g></g>
+<g transform="translate(-24 -13) scale(1.9)"><g transform="translate(6.98 5.48) scale(0.88)">{feather_svg(BANNER_FEATHER)}</g></g>
 <rect width="320" height="180" fill="url(#v)"/>
-<path fill="#F0E4D6" transform="translate(174 103.3)" d="{NAME}"/></svg>"""
+<path fill="{PALE}" transform="translate(174 103.3)" d="{NAME}"/></svg>"""
 
 
 def image(svg):
@@ -133,7 +140,7 @@ def android_gradient(kind, where, colours):
 def android(app):
     res = f"{app}/src/main/res/drawable"
     size = 'android:width="108dp" android:height="108dp"\n    android:viewportWidth="108" android:viewportHeight="108"'
-    back = android_gradient("radial", 'android:centerX="54" android:centerY="50" android:gradientRadius="70"', BACK)
+    back = android_gradient("radial", 'android:centerX="58" android:centerY="44" android:gradientRadius="72"', ICON_RED)
     write(f"{res}/ic_launcher_background.xml", f"""{HEAD}<vector {NS}
     xmlns:aapt="http://schemas.android.com/aapt"
     {size}>
@@ -142,20 +149,16 @@ def android(app):
     </path>
 </vector>
 """)
-    letter = android_gradient("linear", 'android:startX="50" android:startY="26" android:endX="56" android:endY="84"', R_FILL)
+    barbs, shaft = feather(*ICON_FEATHER)
+    lines = [(BARBS[-1], 1.5, barbs[-1]), (BARBS[1], 1.5, barbs[1]), (SHAFT, 1, shaft)]
+    drawn = "\n".join(f"""        <path android:strokeColor="{c}" android:strokeWidth="{w}" android:strokeLineCap="round"
+            android:pathData="{d}" />""" for c, w, d in lines)
     write(f"{res}/ic_launcher_foreground.xml", f"""{HEAD}<vector {NS}
-    xmlns:aapt="http://schemas.android.com/aapt"
     {size}>
-    <group android:translateX="{R_X}" android:translateY="{R_Y}" android:scaleX="{R_SCALE}" android:scaleY="{R_SCALE}">
-        <group android:translateX="-0.8" android:translateY="-0.9">
-            <path android:fillColor="#000000" android:fillAlpha="0.6"
-                android:pathData="{STEM}{BOWL}{LEG}" />
-        </group>
-        <path android:pathData="{STEM}{BOWL}{LEG}">
-{letter}
-        </path>
-        <path android:strokeColor="{CRACK_FILL}" android:strokeWidth="1.3" android:strokeLineJoin="bevel"
-            android:pathData="{CRACK}" />
+    <group android:translateX="{ICON_X}" android:translateY="{ICON_Y}" android:scaleX="{ICON_SCALE}" android:scaleY="{ICON_SCALE}">
+{drawn}
+        <path android:fillColor="{PALE}"
+            android:pathData="{STEM}{BOWL}{LEG}" />
     </group>
 </vector>
 """)
