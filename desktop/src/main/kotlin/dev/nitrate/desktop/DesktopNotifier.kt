@@ -212,7 +212,7 @@ class DesktopTray(private val onOpen: (String?) -> Unit) : TrayMessages {
         if (!java.awt.SystemTray.isSupported()) return null
         val image = DesktopTray::class.java.getResource("/nitrate-icon.png")?.let { javax.imageio.ImageIO.read(it) } ?: return null
         return runCatching {
-            java.awt.TrayIcon(image, "Nitrate").apply {
+            java.awt.TrayIcon(image, "Raven").apply {
                 isImageAutoSize = true
                 // A click on the message (Windows), or a double-click on the icon.
                 addActionListener { onOpen(lastOpen) }

@@ -148,7 +148,7 @@ fun SpeedCheckDialog(actions: AppActions, startNow: Boolean = true, onDismiss: (
                 report?.let { r ->
                     val copiedMessage = stringResource(Res.string.speed_check_copied)
                     val savingMessage = stringResource(Res.string.speed_check_saving)
-                    TextButton(onClick = { scope.launch { platformActions.copy(r.render { it.string() }, "Nitrate speed check") }; saved = copiedMessage }) { Text(stringResource(Res.string.speed_check_copy)) }
+                    TextButton(onClick = { scope.launch { platformActions.copy(r.render { it.string() }, "Raven speed check") }; saved = copiedMessage }) { Text(stringResource(Res.string.speed_check_copy)) }
                     TextButton(onClick = {
                         saved = savingMessage
                         scope.launch { saved = actions.container.sendSpeedReport(r).fold({ getString(Res.string.speed_check_saved_as, it) }, { getString(Res.string.save_failed, it.said().toString()) }) }
@@ -222,7 +222,7 @@ fun WatchTimingDialog(actions: AppActions, onDismiss: () -> Unit) {
         confirmButton = {
             Row {
                 report?.takeIf { it.presses.isNotEmpty() || it.saves.isNotEmpty() }?.let { r ->
-                    TextButton(onClick = { scope.launch { platformActions.copy(dev.nitrate.core.diagnostics.WatchTiming.render(r) { it.string() }, "Nitrate watch-change timing") } }) { Text(stringResource(Res.string.speed_check_copy)) }
+                    TextButton(onClick = { scope.launch { platformActions.copy(dev.nitrate.core.diagnostics.WatchTiming.render(r) { it.string() }, "Raven watch-change timing") } }) { Text(stringResource(Res.string.speed_check_copy)) }
                 }
                 if (report?.running == true) TextButton(onClick = { scope.launch { runCatching { actions.server.stopWatchTiming() }; report = runCatching { actions.server.watchTimingReport() }.getOrNull() } }) { Text(stringResource(Res.string.speed_check_stop)) }
                 else TextButton(onClick = {

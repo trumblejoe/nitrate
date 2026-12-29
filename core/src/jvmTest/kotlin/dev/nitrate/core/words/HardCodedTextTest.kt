@@ -23,7 +23,7 @@ class HardCodedTextTest {
     )
 
     /** Names that are the same in every language. */
-    private val names = setOf("Nitrate", "Chromecast", "Jellyfin", "Nitrate Companion")
+    private val names = setOf("Raven", "Chromecast", "Jellyfin", "Raven Companion")
 
     // A sentence or label: a capitalised word and at least one more.
     private val sentence = """"([A-Z][a-z']+(?: [A-Za-z'’,.:;!?()-]+)+)""""

@@ -103,8 +103,8 @@ public class PartyPush : IHostedService, IDisposable
         _names = id => users.GetUserById(id)?.Username;
     }
 
-    /// <summary>Whether a session is one of Nitrate's apps (TV and iPhone "Nitrate", phones "Nitrate Mobile").</summary>
-    public static bool IsNitrate(string? client) => client is not null && (client == "Nitrate" || client.StartsWith("Nitrate ", StringComparison.Ordinal));
+    /// <summary>Whether a session is one of Nitrate's apps ("Raven" on TVs and Windows, "Raven Mobile" on phones).</summary>
+    public static bool IsNitrate(string? client) => client is not null && (client == "Raven" || client.StartsWith("Raven ", StringComparison.Ordinal));
 
     /// <summary>The sessions an announcement for a group with [members] goes to: only those members' Nitrate apps.</summary>
     public static IReadOnlyList<LiveApp> Targets(IReadOnlyCollection<Guid> members, IEnumerable<LiveApp> sessions) =>

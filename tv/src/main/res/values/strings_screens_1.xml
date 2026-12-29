@@ -63,7 +63,7 @@
     <string name="writing_ui_backup_to_server">Back up screenplays to the server</string>
     <string name="writing_ui_typing_help">Screenplay typing help</string>
     <string name="writing_ui_typing_help_note">Suggestions while typing, and Enter and Tab as in screenplay software.</string>
-    <string name="writing_ui_sync_requires_companion">Syncing requires the Nitrate Companion on the server</string>
+    <string name="writing_ui_sync_requires_companion">Syncing requires the Raven Companion on the server</string>
     <string name="writing_ui_sync_with">Sync scripts with %1$s · %2$s</string>
     <string name="writing_ui_primary_server">Primary server</string>
     <string name="writing_ui_another_server">Another server</string>
@@ -94,7 +94,7 @@
     <string name="menu_popup_ok_opens_calendar">OK opens the full calendar</string>
     <string name="menu_popup_in_section">In %1$s</string>
     <string name="menu_about_home">What to watch next, and everything pinned to Home.</string>
-    <string name="menu_about_tonight">Say who is watching and how long you have, and Nitrate suggests a film for everyone.</string>
+    <string name="menu_about_tonight">Say who is watching and how long you have, and Raven suggests a film for everyone.</string>
     <string name="menu_about_watch_groups">Titles you are watching with other people, and how far each group has got.</string>
     <string name="menu_about_channels">Channels made from your own library, always playing.</string>
     <string name="menu_about_pages">Pages you have made from rows you chose.</string>
@@ -149,11 +149,11 @@
 
     <!-- PhoneCheckWaiting -->
     <string name="phone_check_waiting_requires">Requires your phone · %1$s</string>
-    <string name="phone_check_waiting_waiting">Waiting for your phone · open Nitrate on your phone</string>
+    <string name="phone_check_waiting_waiting">Waiting for your phone · open Raven on your phone</string>
     <string name="phone_check_waiting_opened">Opened on your phone · start it there</string>
     <string name="phone_check_waiting_declined">Your phone declined</string>
     <string name="phone_check_waiting_on_phone">Or on the phone: Settings › Tools › Checkup › %1$s</string>
-    <string name="phone_check_waiting_keep_open">Keep Nitrate open here · sit where you watch</string>
+    <string name="phone_check_waiting_keep_open">Keep Raven open here · sit where you watch</string>
     <string name="phone_check_waiting_ask_again">Ask again</string>
     <string name="phone_check_waiting_continue_without">Continue without it</string>
 
@@ -192,13 +192,13 @@
     <string name="update_dialog_later">Later</string>
     <string name="update_dialog_whats_new">What\'s new</string>
     <string name="update_dialog_downloading">Downloading %1$s</string>
-    <string name="update_dialog_permission_title">Allow Nitrate to install updates</string>
+    <string name="update_dialog_permission_title">Allow Raven to install updates</string>
     <string name="update_dialog_open_settings">Open settings</string>
     <string name="update_dialog_not_now">Not now</string>
-    <string name="update_dialog_permission_body">Android asks once: turn on \"Allow from this source\" for Nitrate, then come back and choose Update now.</string>
-    <string name="update_dialog_up_to_date">Nitrate is up to date</string>
+    <string name="update_dialog_permission_body">Android asks once: turn on \"Allow from this source\" for Raven, then come back and choose Update now.</string>
+    <string name="update_dialog_up_to_date">Raven is up to date</string>
     <string name="update_dialog_ok">OK</string>
-    <string name="update_dialog_up_to_date_body">This is the newest Nitrate for this TV.</string>
+    <string name="update_dialog_up_to_date_body">This is the newest Raven for this TV.</string>
     <string name="update_dialog_failed_title">Update</string>
     <string name="update_dialog_notes_label">What\'s new: %1$s</string>
     <string name="update_dialog_scroll_focused">▲▼ to scroll · ▼ at the end for the choices</string>
@@ -327,7 +327,7 @@
     <string name="images_overview_biggest_files">Biggest files</string>
 
     <!-- HouseholdDevicesScreen -->
-    <string name="household_devices_read_failed">Could not read them: %1$s. They require the Nitrate Companion plugin on the server.</string>
+    <string name="household_devices_read_failed">Could not read them: %1$s. They require the Raven Companion plugin on the server.</string>
     <string name="household_devices_title">Household devices</string>
     <string name="household_devices_no_summaries">No summaries yet</string>
     <string name="household_devices_read_again">Read again</string>
@@ -347,7 +347,7 @@
         <item quantity="other">%1$d test plays</item>
     </plurals>
     <string name="household_devices_to_look_at_count">%1$d to look at</string>
-    <string name="household_devices_unreadable">This device sent a summary that this TV cannot read: update Nitrate on it.</string>
+    <string name="household_devices_unreadable">This device sent a summary that this TV cannot read: update Raven on it.</string>
     <string name="household_devices_row_device">Device</string>
     <string name="household_devices_row_model">Model</string>
     <string name="household_devices_row_app">App</string>
@@ -415,7 +415,7 @@
     <string name="profiles_pin_badge">PIN</string>
     <string name="profiles_add_account">Add account</string>
     <string name="profiles_done">Done</string>
-    <string name="profiles_ask_at_start">Ask who is watching every time Nitrate opens</string>
+    <string name="profiles_ask_at_start">Ask who is watching every time Raven opens</string>
     <string name="profiles_enter_pin">Enter %1$s\'s PIN</string>
     <string name="profiles_new_pin">New PIN for %1$s</string>
     <string name="profiles_remove_confirm">Remove %1$s from this TV? You will need the password to add it again.</string>
@@ -534,12 +534,12 @@
     <string name="playback_test_not_tested">Not tested yet</string>
     <string name="playback_test_saved">Saved %1$s</string>
     <string name="playback_test_hardest_files">Your hardest files</string>
-    <string name="playback_test_hardest_software">%1$s in software · hardware formats near their limits · requires the Nitrate Companion</string>
-    <string name="playback_test_hardest_hardware">hardware formats near their limits · requires the Nitrate Companion</string>
+    <string name="playback_test_hardest_software">%1$s in software · hardware formats near their limits · requires the Raven Companion</string>
+    <string name="playback_test_hardest_hardware">hardware formats near their limits · requires the Raven Companion</string>
     <string name="playback_test_library_result">%1$s: %2$s</string>
     <string name="playback_test_library_result_dropped">%1$s: %2$s, %3$d of %4$d frames dropped</string>
     <string name="playback_test_own_files">Your own HE-AAC and profile 7 files</string>
-    <string name="playback_test_own_files_note">Tested when your library has them · requires the Nitrate Companion</string>
+    <string name="playback_test_own_files_note">Tested when your library has them · requires the Raven Companion</string>
     <string name="playback_test_profile7">Dolby Vision profile 7</string>
     <string name="playback_test_decoder">Decoder: %1$s</string>
     <string name="playback_test_picture_question">Is the preview showing a picture?</string>
@@ -851,7 +851,7 @@
 
     <!-- SettingsHubRoute -->
     <string name="settings_hub_server_update_waiting">Server update waiting</string>
-    <string name="settings_hub_companion_waiting">Nitrate Companion %1$s</string>
+    <string name="settings_hub_companion_waiting">Raven Companion %1$s</string>
     <string name="settings_hub_picture_sound">Picture &amp; Sound</string>
     <string name="settings_hub_picture_sound_detail">Sound · speakers · frame rate · formats</string>
     <string name="settings_hub_subtitles">Subtitles</string>
@@ -894,7 +894,7 @@
     <string name="settings_hub_speed_check">Server speed check</string>
     <string name="settings_hub_speed_check_detail">Network · server · this TV</string>
     <string name="settings_hub_query_analyzer">Query analyzer</string>
-    <string name="settings_hub_crash">Nitrate closed unexpectedly</string>
+    <string name="settings_hub_crash">Raven closed unexpectedly</string>
     <string name="settings_hub_crash_detail">Send a report…</string>
     <string name="settings_hub_household">Household devices</string>
     <string name="settings_hub_library_health">Library health</string>
@@ -1089,8 +1089,8 @@
     <string name="come_back_title">Signing you back in</string>
     <string name="come_back_trying">%1$s asked this device to sign in again. This usually takes a moment.</string>
     <string name="come_back_waiting_title">Waiting for approval</string>
-    <string name="come_back_waiting">This device needs to be signed in to %1$s again. The person who looks after the server has been asked to approve it, so there is nothing you need to do. Nitrate opens by itself once they have.</string>
-    <string name="come_back_away">%1$s cannot be reached right now. Nitrate keeps trying, so there is nothing you need to do.</string>
+    <string name="come_back_waiting">This device needs to be signed in to %1$s again. The person who looks after the server has been asked to approve it, so there is nothing you need to do. Raven opens by itself once they have.</string>
+    <string name="come_back_away">%1$s cannot be reached right now. Raven keeps trying, so there is nothing you need to do.</string>
     <string name="come_back_signed_out_title">You have been signed out</string>
     <string name="come_back_signed_out">Sign in to %1$s again as %2$s.</string>
     <string name="come_back_other_way">Sign in another way</string>

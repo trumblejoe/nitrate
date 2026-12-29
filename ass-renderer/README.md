@@ -6,7 +6,7 @@ moment into a bitmap that `core-android`'s `AssSubtitleView` shows in a layer ov
 inside `PlayerView`'s content frame, so the video frames themselves are never touched (HDR, Dolby
 Vision and tunneled playback stay as they are).
 
-- `src/main/jni/ass_jni.c`: a small JNI bridge (Nitrate's own code): load a track and its fonts,
+- `src/main/jni/ass_jni.c`: a small JNI bridge (Raven's own code): load a track and its fonts,
   set the size, render a moment into an Android bitmap only when it changed.
 - libass itself is built by `tools/build-libass.sh` as static libraries for `armeabi-v7a` and
   `arm64-v8a` with what it needs, all linked into `libassJNI.so`, which the app loads at run time:

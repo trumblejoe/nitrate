@@ -542,7 +542,7 @@ object ScreenplayPdf {
         for (name in listOf("Courier", "Courier-Bold", "Courier-Oblique", "Courier-BoldOblique")) {
             obj("<< /Type /Font /Subtype /Type1 /BaseFont /$name /Encoding /WinAnsiEncoding >>")
         }
-        obj("<< /Title ${utf16(title)} /Creator (Nitrate) >>")
+        obj("<< /Title ${utf16(title)} /Creator (Raven) >>")
         val fonts = "/F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R"
         val markX = revisionMarkX(paper)
         for ((n, page) in pages.withIndex()) {

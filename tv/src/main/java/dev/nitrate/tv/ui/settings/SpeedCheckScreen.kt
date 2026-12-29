@@ -106,7 +106,7 @@ fun SpeedCheckScreen(container: AppContainer, startNow: Boolean = false) {
                         }) { Text(stringResource(R.string.speed_check_save_logs)) }
                         OutlinedButton(onClick = {
                             val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                            scope.launch { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Nitrate speed check", r.render { it.string() })) }
+                            scope.launch { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Raven speed check", r.render { it.string() })) }
                             saved = if (clipboard != null) context.getString(R.string.speed_check_copied) else context.getString(R.string.speed_check_no_clipboard)
                         }) { Text(stringResource(R.string.speed_check_copy)) }
                     }

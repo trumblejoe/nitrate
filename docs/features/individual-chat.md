@@ -96,7 +96,7 @@ title, which only they can read until they share it.
 
 ### Not in this
 
-- Exporting a chat outside the server (a file or link outside Nitrate).
+- Exporting a chat outside the server (a file or link outside Raven).
 - Sharing a group's thread (only the owner's Individual threads can be shared).
 
 ## Tests

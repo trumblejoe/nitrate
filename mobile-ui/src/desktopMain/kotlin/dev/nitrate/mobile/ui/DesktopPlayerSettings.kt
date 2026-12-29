@@ -56,7 +56,7 @@ class DesktopPlayerSettings private constructor(private val file: File) {
                 setProperty("hwdec", v.hardwareDecoding.toString())
                 setProperty("volume", v.volume.toString())
                 setProperty("mediaOverlay", v.mediaOverlay.toString())
-            }.let { p -> file.outputStream().use { p.store(it, "Nitrate desktop player (this PC only)") } }
+            }.let { p -> file.outputStream().use { p.store(it, "Raven desktop player (this PC only)") } }
         }
     }
 

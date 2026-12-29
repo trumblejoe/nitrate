@@ -17,7 +17,7 @@ name: Release
 # Signed with the release key from repository secrets (NITRATE_KEYSTORE_BASE64,
 # NITRATE_KEYSTORE_PASSWORD, NITRATE_KEY_ALIAS; see README, "Releases"). Without them, builds are
 # signed with the public dev key in signing/ under their own app ids (….dev; on Windows the
-# "Nitrate Dev" product), stable and beta alike.
+# "Raven Dev" product), stable and beta alike.
 
 on:
   push:
@@ -322,7 +322,7 @@ jobs:
 
           Built from ${GITHUB_SHA::7} on ${GITHUB_REF_NAME}.
           <!-- nitrate-version-code: $NITRATE_VERSION_CODE -->"
-          if [ "$CHANNEL" = "stable" ]; then title="Nitrate $NAME"; else title="Nitrate Beta $NAME"; fi
+          if [ "$CHANNEL" = "stable" ]; then title="Raven $NAME"; else title="Raven Beta $NAME"; fi
           if [ "$DEV_KEY" = "true" ]; then
             notes="$notes
 
@@ -342,8 +342,8 @@ jobs:
             curl -sSfLo models/ggml-silero-v5.1.2.bin https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin
             printf '%s\n' "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21  models/ggml-tiny.bin" \
               "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf  models/ggml-silero-v5.1.2.bin" | sha256sum -c -
-            gh release create "$models_tag" models/ggml-tiny.bin models/ggml-silero-v5.1.2.bin --title "Nitrate Companion speech models" --latest=false \
-              --notes "Models the Nitrate Companion downloads once, on first use (checked against their SHA-256): whisper.cpp's multilingual tiny model (OpenAI Whisper, MIT licence) and the Silero speech detector (MIT licence), to listen to a title's audio when making subtitle tracks."
+            gh release create "$models_tag" models/ggml-tiny.bin models/ggml-silero-v5.1.2.bin --title "Raven Companion speech models" --latest=false \
+              --notes "Models the Raven Companion downloads once, on first use (checked against their SHA-256): whisper.cpp's multilingual tiny model (OpenAI Whisper, MIT licence) and the Silero speech detector (MIT licence), to listen to a title's audio when making subtitle tracks."
           fi
 
           # The plugin repositories Jellyfin reads (Dashboard -> Plugins -> Repositories), kept on the
@@ -351,7 +351,7 @@ jobs:
           # (stable releases) and manifest-beta.json (stable and beta), for a server that follows
           # betas (the plugin's logic then needs "Get beta updates" on as well, below).
           repo_tag=companion-repo
-          gh release view "$repo_tag" >/dev/null 2>&1 || gh release create "$repo_tag" --title "Nitrate Companion plugin repository" \
+          gh release view "$repo_tag" >/dev/null 2>&1 || gh release create "$repo_tag" --title "Raven Companion plugin repository" \
             --notes "Add https://github.com/$GITHUB_REPOSITORY/releases/download/$repo_tag/manifest.json in Jellyfin: Dashboard -> Plugins -> Repositories (or manifest-beta.json for beta builds)." --latest=false
           mkdir -p repo
           # A new plugin version (installed by Jellyfin, runs after a restart) only when the shell or
@@ -457,7 +457,7 @@ jobs:
         shell: bash
         env:
           CHANNEL: ${{ inputs.channel || 'beta' }}
-          # The same rule as the Android apps: without the release key, the "Nitrate Dev" product.
+          # The same rule as the Android apps: without the release key, the "Raven Dev" product.
           HAS_KEY: ${{ secrets.NITRATE_KEYSTORE_BASE64 != '' && secrets.NITRATE_KEYSTORE_PASSWORD != '' && secrets.NITRATE_KEY_ALIAS != '' }}
         run: |
           # The same names as the release job's Version step.
@@ -519,7 +519,7 @@ jobs:
           cp desktop/build/compose/binaries/main/msi/*.msi "dist/nitrate-desktop-$NAME.msi"
           app=$(ls -d desktop/build/compose/binaries/main/app/*/ | head -1)
           # The portable copy knows not to run the installer when it updates.
-          echo "Nitrate, portable: unzip anywhere and run the Nitrate .exe in this folder. Updates open the release page." > "$app/portable.txt"
+          echo "Raven, portable: unzip anywhere and run the Raven .exe in this folder. Updates open the release page." > "$app/portable.txt"
           (cd "$app/.." && 7z a -tzip -mx=9 "$GITHUB_WORKSPACE/dist/nitrate-desktop-$NAME.zip" "$(basename "$app")" > /dev/null)
           ls -la dist
       - uses: actions/upload-artifact@v4

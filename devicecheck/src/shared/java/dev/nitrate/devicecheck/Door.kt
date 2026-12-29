@@ -7,8 +7,8 @@ import org.json.JSONObject
 class Door(private val app: String, private val shell: (String) -> String) {
     fun ask(what: String, id: String? = null): JSONObject {
         val said = shell("content read --uri content://$app.devicecheck/$what" + if (id == null) "" else "?id=$id").trim()
-        val answer = runCatching { JSONObject(said) }.getOrNull() ?: error("Nitrate didn't answer the checks. Is the newest version installed? (${said.take(200)})")
-        answer.optString("error").takeIf { it.isNotEmpty() }?.let { error("Nitrate couldn't answer \"$what\": $it") }
+        val answer = runCatching { JSONObject(said) }.getOrNull() ?: error("Raven didn't answer the checks. Is the newest version installed? (${said.take(200)})")
+        answer.optString("error").takeIf { it.isNotEmpty() }?.let { error("Raven couldn't answer \"$what\": $it") }
         return answer
     }
 }

@@ -361,8 +361,8 @@ public class PartyTests
         // Announcements go only to the members' Nitrate apps.
         var sessions = new[]
         {
-            new LiveApp("a", Joe, "Nitrate"), new LiveApp("b", Sam, "Nitrate Mobile"), new LiveApp("c", Sam, "Jellyfin Web"),
-            new LiveApp("d", Out, "Nitrate"), new LiveApp("e", Joe, "NitrateX"),
+            new LiveApp("a", Joe, "Raven"), new LiveApp("b", Sam, "Raven Mobile"), new LiveApp("c", Sam, "Jellyfin Web"),
+            new LiveApp("d", Out, "Raven"), new LiveApp("e", Joe, "NitrateX"),
         };
         Assert.Equal(new[] { "a", "b" }, PartyPush.Targets(hub.MembersOf(gid), sessions).Select(s => s.SessionId));
 
@@ -406,8 +406,8 @@ public class PartyTests
         // The ask goes to the others' Nitrate apps, not the asker's, and never outside the group.
         var sessions = new[]
         {
-            new LiveApp("joe", Joe, "Nitrate"), new LiveApp("sam", Sam, "Nitrate Mobile"), new LiveApp("kim", Kim, "Nitrate"),
-            new LiveApp("web", Sam, "Jellyfin Web"), new LiveApp("out", Out, "Nitrate"),
+            new LiveApp("joe", Joe, "Raven"), new LiveApp("sam", Sam, "Raven Mobile"), new LiveApp("kim", Kim, "Raven"),
+            new LiveApp("web", Sam, "Jellyfin Web"), new LiveApp("out", Out, "Raven"),
         };
         Assert.Equal(new[] { "sam", "kim" }, PartyPush.Targets(ask, hub.MembersOf(gid), sessions).Select(s => s.SessionId));
 

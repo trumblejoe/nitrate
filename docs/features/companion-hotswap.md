@@ -1,4 +1,4 @@
-# Nitrate Companion: shell and hot-swapped logic
+# Raven Companion: shell and hot-swapped logic
 
 How the Companion takes rule and feature updates without restarting Jellyfin. Read
 `docs/features/companion.md` for what the plugin does; this note is only about how it is split and
@@ -51,7 +51,7 @@ the plugin is two assemblies:
   before (`Nitrate.Companion.Credits.CreditScanner`, …): Jellyfin keys a task's triggers and
   history by the type's full name, so schedules and history stay. The logic's own task classes are
   renamed (`CreditScan`, …). A run cut off by a swap carries on in the new logic.
-- `Hosting/LogicSegments`: the `IMediaSegmentProvider`, always named "Nitrate Companion".
+- `Hosting/LogicSegments`: the `IMediaSegmentProvider`, always named "Raven Companion".
 - `Hosting/LogicTiming`: the startup filter and middleware; it times every request and tells the
   current logic (which keeps only tagged ones, as before). Never holds the logic across `next`.
 - `Hosting/LogicHost`: the hosted service that loads, starts, swaps and stops the logic.

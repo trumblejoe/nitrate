@@ -82,7 +82,7 @@ fun ConnectScreen(
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Nitrate", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
+            Text("Raven", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
             Text(stringResource(R.string.connect_screen_title), style = MaterialTheme.typography.titleLarge)
 
             Text(

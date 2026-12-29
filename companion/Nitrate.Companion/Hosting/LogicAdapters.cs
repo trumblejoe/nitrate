@@ -35,7 +35,7 @@ namespace Nitrate.Companion.Hosting
         public string Description => Current()?.Description ?? FallbackDescription;
 
         /// <inheritdoc />
-        public string Category => "Nitrate Companion";
+        public string Category => "Raven Companion";
 
         /// <summary>Gets the key the logic's own task is found by.</summary>
         public string TaskKey => GetType().FullName!;
@@ -92,7 +92,7 @@ namespace Nitrate.Companion.Hosting
         /// <summary>Initializes a new instance of the <see cref="LogicSegments"/> class.</summary>
         public LogicSegments(LogicHost host) => _host = host;
 
-        /// <inheritdoc />
+        /// <summary>Jellyfin stores segments and each library's choices under this name: never change it.</summary>
         public string Name => "Nitrate Companion";
 
         /// <inheritdoc />
@@ -197,7 +197,7 @@ namespace Nitrate.Companion.Credits
         protected override string FallbackName => "Find scenes in the credits";
 
         /// <inheritdoc />
-        protected override string FallbackDescription => "Reads the end of films and episodes so every app can skip the final credits, and Nitrate can skip to scenes during and after them.";
+        protected override string FallbackDescription => "Reads the end of films and episodes so every app can skip the final credits, and Raven can skip to scenes during and after them.";
 
         /// <inheritdoc />
         protected override TimeSpan? DefaultTime => TimeSpan.FromHours(4);
@@ -235,7 +235,7 @@ namespace Nitrate.Companion.Recommendations
         protected override string FallbackName => "Build \"Because you watched\" rows";
 
         /// <inheritdoc />
-        protected override string FallbackDescription => "Prepares each person's \"Because you watched\" rows overnight from the server's database (no media files are read), so Nitrate's Home does not have to request them when it opens.";
+        protected override string FallbackDescription => "Prepares each person's \"Because you watched\" rows overnight from the server's database (no media files are read), so Raven's Home does not have to request them when it opens.";
 
         /// <inheritdoc />
         protected override TimeSpan? DefaultTime => TimeSpan.FromHours(2);
@@ -254,7 +254,7 @@ namespace Nitrate.Companion.Lines
         protected override string FallbackName => "Index spoken lines";
 
         /// <inheritdoc />
-        protected override string FallbackDescription => "Reads the subtitles of films and episodes so Nitrate can search what people say and identify each subtitle track's kind (full, signs and songs, hearing-impaired) from its content.";
+        protected override string FallbackDescription => "Reads the subtitles of films and episodes so Raven can search what people say and identify each subtitle track's kind (full, signs and songs, hearing-impaired) from its content.";
 
         /// <inheritdoc />
         protected override TimeSpan? DefaultTime => TimeSpan.FromHours(3);
@@ -273,7 +273,7 @@ namespace Nitrate.Companion.Timing
         protected override string FallbackName => "Check file timing";
 
         /// <inheritdoc />
-        protected override string FallbackDescription => "Checks how each film and episode was made for problems that put audio and picture out of step (an offset at the start, gaps, faulty timestamps, a changing frame rate) or prevent players from skipping through it (no index), and lists them in Nitrate's Library health. It also measures the peak bitrate of large files for the apps' network check.";
+        protected override string FallbackDescription => "Checks how each film and episode was made for problems that put audio and picture out of step (an offset at the start, gaps, faulty timestamps, a changing frame rate) or prevent players from skipping through it (no index), and lists them in Raven's Library health. It also measures the peak bitrate of large files for the apps' network check.";
 
         /// <inheritdoc />
         protected override TimeSpan? DefaultTime => TimeSpan.FromHours(4.5);
@@ -292,7 +292,7 @@ namespace Nitrate.Companion.SmartCollections
         protected override string FallbackName => "Update smart collections";
 
         /// <inheritdoc />
-        protected override string FallbackDescription => "Keeps the Nitrate Companion's rule-based collections up to date.";
+        protected override string FallbackDescription => "Keeps the Raven Companion's rule-based collections up to date.";
 
         /// <inheritdoc />
         protected override TimeSpan? DefaultTime => TimeSpan.FromHours(5);
@@ -327,7 +327,7 @@ namespace Nitrate.Companion.Unwanted
         protected override string FallbackName => "Remove unwanted tracks";
 
         /// <inheritdoc />
-        protected override string FallbackDescription => "Permanently changes your video files: removes the audio and subtitle tracks that the last check listed. It does nothing unless \"Allow Nitrate to modify media files\" is on.";
+        protected override string FallbackDescription => "Permanently changes your video files: removes the audio and subtitle tracks that the last check listed. It does nothing unless \"Allow Raven to modify media files\" is on.";
 
         /// <inheritdoc />
         protected override TimeSpan? DefaultTime => null;

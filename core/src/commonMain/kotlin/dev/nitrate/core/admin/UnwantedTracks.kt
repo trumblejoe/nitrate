@@ -224,7 +224,7 @@ data class TrackTasks(
 
     companion object {
         /** The category Jellyfin lists the Companion's tasks under. */
-        const val CATEGORY = "Nitrate Companion"
+        const val CATEGORY = "Raven Companion"
 
         /** The task that lists what would be removed, and changes no file. */
         const val CHECK = "NitrateCheckUnwantedTracks"

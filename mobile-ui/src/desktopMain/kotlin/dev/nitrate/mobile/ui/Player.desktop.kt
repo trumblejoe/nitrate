@@ -1017,7 +1017,7 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
                 // A PC's share sheet: the clipboard.
                 TextButton(onClick = {
                     scope.launch {
-                        platform.copy(session.container.playbackReport(session.report()), "Nitrate playback log")
+                        platform.copy(session.container.playbackReport(session.report()), "Raven playback log")
                         logMessage = getString(Res.string.player_desktop_copied_log)
                     }
                 }) { Text(stringResource(Res.string.player_desktop_copy)) }

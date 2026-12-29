@@ -398,7 +398,7 @@ class ScreenshotTest {
     @Test fun updateOfferSkippingVersions() = shoot("update-offer-versions", wholeScreen = true) { _ ->
         val all = (117..120).map { n ->
             dev.nitrate.core.update.AppRelease(
-                "v0.1.$n", "Nitrate 0.1.$n", 1000 + n, false, "nitrate-mobile-0.1.$n.apk", "https://example.invalid/a.apk", null,
+                "v0.1.$n", "Raven 0.1.$n", 1000 + n, false, "nitrate-mobile-0.1.$n.apk", "https://example.invalid/a.apk", null,
                 listOf("Something better about watching in $n", "Something better about browsing in $n"),
             )
         }
@@ -459,7 +459,7 @@ class ScreenshotTest {
         compose.onNodeWithText("Changes from Fade In").assertDoesNotExist()
         compose.onNodeWithContentDescription("Scripts").performClick()
         settle(1_500)
-        compose.onAllNodesWithText("Changed in Nitrate since", substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText("Changed in Raven since", substring = true).assertCountEquals(1)
     }) { actions -> WritingScreen(actions, onBack = {}) }
 
     /** Fade In's version arriving for the script on screen goes in by itself when only it changed; asking with nothing open says so. */
@@ -476,7 +476,7 @@ class ScreenshotTest {
         compose.onNode(androidx.compose.ui.test.hasSetTextAction() and hasText("Sam sleeps.", substring = true)).assertExists()
         compose.onNodeWithText("Fade In").performClick()
         settle(800)
-        compose.onNodeWithContentDescription("Bring into Nitrate").performClick()
+        compose.onNodeWithContentDescription("Bring into Raven").performClick()
         settle(800)
         compose.onNodeWithText("Open a script in Fade In first.").assertExists()
     }) { actions -> WritingScreen(actions, onBack = {}) }
@@ -497,7 +497,7 @@ class ScreenshotTest {
         compose.onNodeWithText("Send to Fade In").performClick()
         settleUntil("the choice is shown") { shows("Changes from Fade In") }
         check(fadeIn.uploads == 0) { "nothing is sent before the writer has chosen" }
-        compose.onNodeWithText("Keep Nitrate's").performClick()
+        compose.onNodeWithText("Keep Raven's").performClick()
         settle(300)
         compose.onNodeWithText("Update").performClick()
         settleUntil("it is sent once chosen") { fadeIn.uploads == 1 && shows("Sent to Fade In", part = true) }
@@ -909,18 +909,18 @@ class ScreenshotTest {
             compose.onNodeWithText("Modifies your media files").assertExists()
             check(compose.onAllNodesWithText("Run now").fetchSemanticsNodes().isEmpty()) { "can't run while off" }
         }) { dev.nitrate.mobile.ui.ScheduledTaskScreen(it, "t5") }
-        compose.onNodeWithText("Allow Nitrate to modify media files").performClick()
+        compose.onNodeWithText("Allow Raven to modify media files").performClick()
         compose.onNodeWithText("Cancel").performClick()
         settle(300)
         check(!fake.unwantedTasks.allowed) { "Cancel leaves it off" }
-        compose.onNodeWithText("Allow Nitrate to modify media files").performClick()
+        compose.onNodeWithText("Allow Raven to modify media files").performClick()
         compose.onNodeWithText("Allow").performClick()
         settle(500)
         check(fake.unwantedTasks.allowed) { "allowed" }
     }
 
     @Test fun unwantedTracksAsk() = shoot("phone-unwanted-ask", wholeScreen = true, act = {
-        compose.onNodeWithText("Allow Nitrate to modify media files").performClick()
+        compose.onNodeWithText("Allow Raven to modify media files").performClick()
     }) { dev.nitrate.mobile.ui.ScheduledTaskScreen(it, "t5") }
 
     /** Allowed: running it now asks first; then what changed and what was left, and one put back. */
@@ -1165,7 +1165,7 @@ class ScreenshotTest {
 
     /** A subtitle list's labels as pills in the strings file's words, each track's own title underneath, and an admin's Remove under a made track, asking again before it removes. */
     @Test fun subtitleMarks() = shoot("phone-subtitle-marks", wholeScreen = true, act = {
-        compose.onAllNodesWithText("Nitrate").onFirst().assertExists()
+        compose.onAllNodesWithText("Raven").onFirst().assertExists()
         compose.onNodeWithText("Not scanned").assertExists()
         compose.onNodeWithText("Latin America").assertExists()
         compose.onNodeWithText("Remove this track").performClick()
@@ -1176,7 +1176,7 @@ class ScreenshotTest {
             dev.nitrate.core.playback.TrackChoice(3, Words.plain("English · Full"), listOf(P.Language("eng"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.FORCED), P.Format(dev.nitrate.core.words.Words.plain("SRT"))), name = "English [Forced]"),
             dev.nitrate.core.playback.TrackChoice(4, Words.plain("Spanish · Full"), listOf(P.Language("spa"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.NOT_SCANNED), P.Format(dev.nitrate.core.words.Words.plain("SRT"))), name = "Latin America"),
             dev.nitrate.core.playback.TrackChoice(8, Words.plain("English · Forced"), listOf(P.Language("eng"), P.Mark(M.FORCED), P.Mark(M.NITRATE), P.Mark(M.EXTERNAL), P.Format(dev.nitrate.core.words.Words.plain("SRT"))),
-                name = "Nitrate foreign lines", madeFix = "fx0"),
+                name = "Raven foreign lines", madeFix = "fx0"),
         ), 3, onSelect = {}, onRemove = {}, onDismiss = {})
     }
 
@@ -3835,7 +3835,7 @@ class ScreenshotTest {
             c.refreshCompanionForTests()
             server.watchLogLines = listOf(
                 dev.nitrate.core.diagnostics.WatchLogEntry(1_798_405_200_000, "said", "i", "The Night Reel S1:E4", groups = listOf("Movie Night"), before = dev.nitrate.core.model.UserState(played = false, positionMs = 0)),
-                dev.nitrate.core.diagnostics.WatchLogEntry(1_798_408_800_000, "stopped", "i", "The Night Reel S1:E4", "Living Room", "Nitrate", positionMs = 3_000_000, completed = true, flag = "aftergroup"),
+                dev.nitrate.core.diagnostics.WatchLogEntry(1_798_408_800_000, "stopped", "i", "The Night Reel S1:E4", "Living Room", "Raven", positionMs = 3_000_000, completed = true, flag = "aftergroup"),
             )
         }) { a -> dev.nitrate.mobile.ui.WatchLogDialog(a.container) {} }
         compose.onNodeWithText("Copy").assertExists()
@@ -3850,7 +3850,7 @@ class ScreenshotTest {
             (c.server as dev.nitrate.testing.FakeServer).watchTiming = dev.nitrate.core.diagnostics.WatchTimingReport(
                 supported = true, running = false, endsAtMs = 0,
                 presses = listOf(1900.0, 2100.0, 2000.0).map { dev.nitrate.core.diagnostics.TimedPress(0, true, it) },
-                saves = List(3) { dev.nitrate.core.diagnostics.TimedSave(0, "Nitrate", "TogglePlayed", 1810.0, emptyList()) },
+                saves = List(3) { dev.nitrate.core.diagnostics.TimedSave(0, "Raven", "TogglePlayed", 1810.0, emptyList()) },
                 listeners = listOf(dev.nitrate.core.diagnostics.ListenerSummary("Trakt (ServerEntryPoint)", 3, 1800.0, 2000.0), dev.nitrate.core.diagnostics.ListenerSummary("Jellyfin (UserDataChangeNotifier)", 3, 0.2, 0.3)),
             )
         }) { a -> dev.nitrate.mobile.ui.WatchTimingDialog(a) {} }
@@ -4388,7 +4388,7 @@ class ScreenshotTest {
     /** Start refused the camera and microphone for good: said plainly, with the app's system settings to allow them. */
     @Test fun phoneCheckRefused() = shoot("phone-check-refused", act = {
         waitFor("Start on Living room TV")
-        compose.onNodeWithText("Warning: camera and microphone not allowed · allow them in the phone's settings for Nitrate").performScrollTo().assertExists()
+        compose.onNodeWithText("Warning: camera and microphone not allowed · allow them in the phone's settings for Raven").performScrollTo().assertExists()
         compose.onNodeWithText("Open settings").performScrollTo().assertExists()
         compose.onNodeWithText("Ask again").assertDoesNotExist()
         // Nothing ran: no summary, still Start.
@@ -4425,7 +4425,7 @@ class ScreenshotTest {
     /** Where there's no camera and microphone (Windows): said, and nothing to start. */
     @Test fun phoneCheckNotHere() = shoot("phone-check-not-here", act = {
         compose.onNodeWithText("Not available on this device: it requires a phone's camera and microphone").assertExists()
-        compose.onNodeWithText("Open it in Nitrate on your phone · Settings › Tools").assertExists()
+        compose.onNodeWithText("Open it in Raven on your phone · Settings › Tools").assertExists()
         compose.onNodeWithText("Start on Living room TV").assertDoesNotExist()
     }) { a -> dev.nitrate.mobile.ui.PhoneCheckScreen(a, null, null) }
 

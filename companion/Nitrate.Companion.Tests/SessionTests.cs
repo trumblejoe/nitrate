@@ -284,8 +284,8 @@ public partial class SessionTests
     {
         var apps = new[]
         {
-            new LiveApp("joe-tv", Joe, "Nitrate"), new LiveApp("sam-phone", Sam, "Nitrate Mobile"), new LiveApp("kim-tv", Kim, "Nitrate"),
-            new LiveApp("sam-web", Sam, "Jellyfin Web"), new LiveApp("out-tv", Out, "Nitrate"),
+            new LiveApp("joe-tv", Joe, "Raven"), new LiveApp("sam-phone", Sam, "Raven Mobile"), new LiveApp("kim-tv", Kim, "Raven"),
+            new LiveApp("sam-web", Sam, "Jellyfin Web"), new LiveApp("out-tv", Out, "Raven"),
         };
         var members = new[] { Joe, Sam, Kim };
         var s = Guid.NewGuid();

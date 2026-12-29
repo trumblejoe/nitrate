@@ -169,7 +169,7 @@ class AndroidPlatform(context: Context, clientName: String, version: String) : A
             val text = process.inputStream.bufferedReader().use { it.readText() }
             process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
             text
-        }.getOrNull()?.takeIf { it.isNotBlank() }?.let { add(dev.nitrate.core.diagnostics.ReportPart("Android's log for Nitrate", it)) }
+        }.getOrNull()?.takeIf { it.isNotBlank() }?.let { add(dev.nitrate.core.diagnostics.ReportPart("Android's log for Raven", it)) }
     }
 }
 

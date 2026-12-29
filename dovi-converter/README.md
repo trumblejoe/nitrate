@@ -6,7 +6,7 @@ profile 7 file plays, core-android's `DolbyVisionProfile7` drops the enhancement
 frame and has this module rewrite the frame's Dolby Vision metadata (its RPU) as profile 8.1, so
 the device's own decoder shows it as Dolby Vision.
 
-- `src/main/jni/dovi_jni.c`: a small JNI bridge (Nitrate's own code): one RPU NAL unit in,
+- `src/main/jni/dovi_jni.c`: a small JNI bridge (Raven's own code): one RPU NAL unit in,
   converted with libdovi's mode 2 (profile 8.1; a full enhancement layer's mapping becomes a
   no-op, as it should once that layer is gone), one out.
 - [libdovi](https://github.com/quietvoid/dovi_tool) 3.4.0 (`dolby_vision` crate, MIT) is built

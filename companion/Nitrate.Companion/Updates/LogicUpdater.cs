@@ -133,7 +133,7 @@ public sealed class LogicUpdater
         }
         catch (LogicPackageException e)
         {
-            _log.LogWarning("Nitrate Companion: a logic update was refused: {Reason}", e.Message);
+            _log.LogWarning("Raven Companion: a logic update was refused: {Reason}", e.Message);
             return "A logic update was refused: " + e.Message;
         }
         finally
@@ -160,7 +160,7 @@ public sealed class LogicUpdater
             catch (Exception e) when (!cancellationToken.IsCancellationRequested)
             {
                 said = "Could not check for newer logic: " + e.Message;
-                _log.LogWarning(e, "Nitrate Companion: couldn't check for newer logic after the start");
+                _log.LogWarning(e, "Raven Companion: couldn't check for newer logic after the start");
             }
         }
 

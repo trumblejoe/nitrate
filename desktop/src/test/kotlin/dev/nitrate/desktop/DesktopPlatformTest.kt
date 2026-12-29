@@ -28,7 +28,7 @@ class DesktopPlatformTest {
     @Test
     fun `the updater offers the newest installer on its channel and never updates local builds`() {
         val dir = kotlin.io.path.createTempDirectory("nitrate-updates").toFile()
-        val releases = """[{"tag_name":"dev-30","name":"Nitrate Dev","prerelease":true,"draft":false,"body":"- Windows app\n<!-- nitrate-version-code: 1030 -->",
+        val releases = """[{"tag_name":"dev-30","name":"Raven Dev","prerelease":true,"draft":false,"body":"- Windows app\n<!-- nitrate-version-code: 1030 -->",
             "assets":[{"name":"nitrate-desktop-0.0.0-dev.30.msi","browser_download_url":"https://example/d.msi"},{"name":"SHA256SUMS","browser_download_url":"https://example/SHA256SUMS"}]}]"""
         val updater = DesktopUpdater(DesktopVersion("0.0.0-dev.20", 1020, UpdateChannel.BETA), File(dir, "u.properties"), File(dir, "dl"), appDir = null, fetch = { releases })
         updater.check()

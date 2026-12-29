@@ -111,7 +111,7 @@ public sealed class CompanionLogic : ICompanionLogic
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                _log.LogWarning(e, "Nitrate Companion: {Service} didn't stop cleanly", hosted.GetType().Name);
+                _log.LogWarning(e, "Raven Companion: {Service} didn't stop cleanly", hosted.GetType().Name);
             }
         }
     }
@@ -152,7 +152,7 @@ public sealed class CompanionLogic : ICompanionLogic
             }
             catch (Exception e)
             {
-                _log.LogWarning(e, "Nitrate Companion: couldn't hand over {Key}", key);
+                _log.LogWarning(e, "Raven Companion: couldn't hand over {Key}", key);
             }
         }
 
@@ -191,7 +191,7 @@ public sealed class CompanionLogic : ICompanionLogic
             }
             catch (Exception e)
             {
-                _log.LogWarning(e, "Nitrate Companion: couldn't take over {Key}", key);
+                _log.LogWarning(e, "Raven Companion: couldn't take over {Key}", key);
             }
         }
 

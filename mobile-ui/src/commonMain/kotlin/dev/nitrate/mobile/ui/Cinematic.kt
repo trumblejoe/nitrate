@@ -388,7 +388,7 @@ fun Modifier.copyOnLongPress(text: String, onClick: (() -> Unit)? = null): Modif
         onClick = { onClick?.invoke() },
         onLongClick = {
             haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-            platformActions.copy(text, "Nitrate")
+            platformActions.copy(text, "Raven")
         },
     )
 }

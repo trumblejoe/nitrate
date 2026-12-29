@@ -43,7 +43,7 @@ internal object JellyfinCast {
         put("accessToken", signIn.accessToken)
         put("serverAddress", signIn.serverAddress.trimEnd('/'))
         signIn.serverId?.let { put("serverId", it) }
-        put("receiverName", "Nitrate")
+        put("receiverName", "Raven")
     }.toString()
 
     fun play(signIn: CastSignIn, play: CastPlay): String {

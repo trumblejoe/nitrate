@@ -55,7 +55,7 @@ class PlaybackReportTest {
         val settings = PlaybackSettings(frameRateMatch = FrameRateMatch.ALWAYS, refreshHold = RefreshHold.ALWAYS)
         val text = PlaybackReport("Nitrate", "dev", "now", caps(), settings, display = DisplayNow(23.976f, keptForFilm = true)).render { it.english() }
         assertTrue(text, "Match frame rate: ALWAYS, stay at film's rate ALWAYS." in text)
-        assertTrue(text, "Display now: 23.976 Hz, kept at a film's rate by Nitrate" in text)
+        assertTrue(text, "Display now: 23.976 Hz, kept at a film's rate by Raven" in text)
         assertTrue(DisplayNow(60f, keptForFilm = false).describe() == "60 Hz, the TV's own rate")
     }
 

@@ -21,7 +21,7 @@ class FormatChoicesTest {
         assertTrue(FormatChoices.isAutomatic(s, "eac3"))
     }
 
-    @Test fun `a format always decoded here has no PCM choices, and no Nitrate's decoder where it isn't built in`() {
+    @Test fun `a format always decoded here has no PCM choices, and no Raven's decoder where it isn't built in`() {
         assertEquals(listOf(AudioChoice.AUTOMATIC, AudioChoice.NITRATE, AudioChoice.SERVER), FormatChoices.audioChoices("opus", available = true))
         assertEquals(listOf(AudioChoice.AUTOMATIC, AudioChoice.PCM, AudioChoice.SERVER), FormatChoices.audioChoices("eac3", available = false))
     }
@@ -47,10 +47,10 @@ class FormatChoicesTest {
     @Test fun `what happens says Normal and a Sound choice apart`() {
         val nitrate = PlaybackSettings(nitrateDecoder = setOf("eac3"))
         assertEquals(
-            "On Normal: sent untouched to the TV or receiver. With a Sound choice: decoded by Nitrate's decoder.",
+            "On Normal: sent untouched to the TV or receiver. With a Sound choice: decoded by Raven's decoder.",
             FormatChoices.audioPath(fireTv, nitrate, "eac3").english(),
         )
-        assertEquals("Always decoded by Nitrate's decoder.", FormatChoices.audioPath(fireTv, PlaybackSettings(decodeHere = setOf("dts")), "dts").english())
+        assertEquals("Always decoded by Raven's decoder.", FormatChoices.audioPath(fireTv, PlaybackSettings(decodeHere = setOf("dts")), "dts").english())
         assertEquals("The server converts it.", FormatChoices.audioPath(fireTv, PlaybackSettings(overrides = mapOf("eac3" to Override.NEVER)), "eac3").english())
     }
 

@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Puts Nitrate on the Android TV home screen: what to carry on with in the system "Play Next"
- * row, and a "Nitrate" channel of new things to start. Selecting either opens the app through a
+ * row, and a "Raven" channel of new things to start. Selecting either opens the app through a
  * `nitrate://` link ([TvLinks]). Anyone in the room sees it: titles go out as [AppContainer.shownOutside] gives them.
  */
 class HomeChannels(private val context: Context, private val container: AppContainer) {
@@ -142,7 +142,7 @@ class HomeChannels(private val context: Context, private val container: AppConta
 
     private fun createChannel(): Long? = runCatching {
         val channel = PreviewChannel.Builder()
-            .setDisplayName("Nitrate")
+            .setDisplayName(NAME)
             .setAppLinkIntentUri(TvLinks.home())
             .setLogo(logo(context))
             .build()
@@ -154,7 +154,10 @@ class HomeChannels(private val context: Context, private val container: AppConta
     private fun channelId(): Long? {
         val id = prefs.getLong(CHANNEL, -1).takeIf { it >= 0 } ?: return null
         // The user may have removed it from the home screen; then it's gone for good.
-        return id.takeIf { runCatching { helper.getPreviewChannel(it) }.getOrNull() != null }
+        val channel = runCatching { helper.getPreviewChannel(id) }.getOrNull() ?: return null
+        // Made under the app's earlier name: renamed where it stands.
+        if (channel.displayName?.toString() != NAME) runCatching { helper.updatePreviewChannel(id, PreviewChannel.Builder(channel).setDisplayName(NAME).build()) }
+        return id
     }
 
     private fun storedIds(key: String): List<Long> = prefs.getString(key, "").orEmpty().split(',').mapNotNull(String::toLongOrNull)
@@ -173,6 +176,8 @@ class HomeChannels(private val context: Context, private val container: AppConta
 
     internal companion object {
         const val TAG = "NitrateHomeChannels"
+        /** The channel's name on the TV's home screen. */
+        private const val NAME = "Raven"
         private const val CHANNEL = "channel"
         private const val PROGRAMS = "programs"
         private const val WATCH_NEXT = "watch_next"

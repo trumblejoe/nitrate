@@ -26,7 +26,7 @@ class TvCheckDecodeTest {
 
     @Test
     fun whoDecodedIt() {
-        assertEquals("Nitrate's decoder", TvCheck.decoderShort("nitrate.ffmpeg.h264"))
+        assertEquals("Raven's decoder", TvCheck.decoderShort("nitrate.ffmpeg.h264"))
         assertEquals("software", TvCheck.decoderShort("c2.android.av1.decoder"))
         assertEquals("hardware", TvCheck.decoderShort("OMX.amlogic.vp9.decoder.awesome"))
     }

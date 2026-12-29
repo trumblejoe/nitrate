@@ -23,7 +23,7 @@ class LibMpvPlayerTest {
     }
 
     @Test
-    fun `the software picture starts at once and leaves the mouse and keys to Nitrate`() {
+    fun `the software picture starts at once and leaves the mouse and keys to Raven`() {
         val api = FakeMpvApi()
         val player = LibMpvPlayer(api, config(), windowId = { 0 }, windows = true)
         assertTrue(api.initialized)

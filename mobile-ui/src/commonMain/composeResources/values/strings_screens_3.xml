@@ -457,7 +457,7 @@
     <string name="player_shared_machine_translated">Machine translated</string>
     <string name="player_shared_downloading">Downloading…</string>
     <string name="player_shared_download_failed">Could not download: %1$s</string>
-    <string name="player_shared_no_devices">No devices · open Nitrate or Jellyfin on your TV</string>
+    <string name="player_shared_no_devices">No devices · open Raven or Jellyfin on your TV</string>
     <string name="player_shared_device">Device</string>
 
     <!-- FirstRunSetup.kt: setting up the phone the first time -->
@@ -467,7 +467,7 @@
     <string name="first_run_setup_look_keep">Keep this look</string>
     <string name="first_run_setup_look_more">More styles</string>
     <string name="first_run_setup_look_later">Tap a style to use it. Nothing is locked: change it, or any part of it, in Settings → Display.</string>
-    <string name="first_run_setup_done_look">How Nitrate looks</string>
+    <string name="first_run_setup_done_look">How Raven looks</string>
     <string name="first_run_setup_done_look_where">Settings → Display</string>
     <string name="first_run_setup_subtitles_later">Typeface, background and position are in Settings → Subtitles.</string>
     <string name="first_run_setup_spoilers_hide">Hide spoilers</string>
@@ -506,7 +506,7 @@
     <string name="images_overview_sent">Requests sent for %1$d</string>
     <string name="images_overview_read_failed">Could not read the images: %1$s</string>
     <string name="images_overview_title">Library images overview</string>
-    <string name="images_overview_companion_needed">Requires a newer Nitrate Companion on your server</string>
+    <string name="images_overview_companion_needed">Requires a newer Raven Companion on your server</string>
     <string name="images_overview_all_libraries">All libraries</string>
     <string name="images_overview_library">Library</string>
     <string name="images_overview_reading">Reading the library's images…</string>
@@ -538,7 +538,7 @@
     <string name="settings_rows_approved">Approved</string>
     <string name="settings_rows_approve_failed">Could not approve that code</string>
     <string name="settings_rows_approve">Approve</string>
-    <string name="settings_rows_crashed">Nitrate closed unexpectedly</string>
+    <string name="settings_rows_crashed">Raven closed unexpectedly</string>
     <string name="settings_rows_forget">Forget</string>
 
     <!-- DisplayProfiles.kt: choosing and managing display profiles -->
@@ -613,7 +613,7 @@
     <string name="update_dialog_update">Update</string>
     <string name="update_dialog_later">Later</string>
     <string name="update_dialog_downloading">Downloading %1$s</string>
-    <string name="update_dialog_permission_title">Allow Nitrate to install updates</string>
+    <string name="update_dialog_permission_title">Allow Raven to install updates</string>
     <string name="update_dialog_permission_text">Turn on "Allow from this source"</string>
     <string name="update_dialog_open_settings">Open settings</string>
     <string name="update_dialog_not_now">Not now</string>
@@ -678,13 +678,13 @@
 
     <!-- Car.kt: Android Auto -->
     <string name="car_unreachable">Could not reach your server</string>
-    <string name="car_sign_in">Open Nitrate on your phone to sign in</string>
+    <string name="car_sign_in">Open Raven on your phone to sign in</string>
     <string name="car_nothing_found">Nothing found to play</string>
 
     <!-- DesktopPlayerSettings.kt: the PC player's video output -->
     <string name="desktop_player_settings_window">In its own window</string>
     <string name="desktop_player_settings_window_detail">Full GPU path, HDR on HDR screens</string>
-    <string name="desktop_player_settings_software">Drawn by Nitrate</string>
+    <string name="desktop_player_settings_software">Drawn by Raven</string>
     <string name="desktop_player_settings_software_detail">Works everywhere; heavier at 4K, SDR only</string>
 
     <!-- DesktopPlayerSession.kt: the PC player's messages -->
@@ -751,9 +751,9 @@
     <string name="check_watcher_live_quiet">Quiet so far</string>
     <!-- Windows: no mpv to play with (MpvMissing), the crash message box, the refresh-rate notice. -->
     <string name="desktop_mpv_not_in_build">This build has no mpv (libmpv-2.dll), so it cannot play videos.</string>
-    <string name="desktop_mpv_wrong_version">This libmpv provides client API %1$s; Nitrate requires %2$s.</string>
+    <string name="desktop_mpv_wrong_version">This libmpv provides client API %1$s; Raven requires %2$s.</string>
     <string name="desktop_mpv_not_found">libmpv was not found beside the app (%1$s).</string>
-    <string name="desktop_crashed">Nitrate encountered a problem and must close.\n\nThe details are saved in %1$s and will appear in Settings → Tools next time.</string>
+    <string name="desktop_crashed">Raven encountered a problem and must close.\n\nThe details are saved in %1$s and will appear in Settings → Tools next time.</string>
     <string name="desktop_refresh_switched">Display at %1$s Hz for this film</string>
     <!-- Android: the notification line while following what a TV plays (RemoteFollow). -->
     <string name="remote_follow_on">On %1$s</string>

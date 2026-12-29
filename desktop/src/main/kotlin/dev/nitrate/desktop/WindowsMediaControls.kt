@@ -80,7 +80,7 @@ class WindowsMediaControls private constructor(private val hwnd: () -> Pointer?)
                 block()
             } catch (e: Throwable) {
                 broken = true
-                System.err.println("Nitrate: Windows' media overlay switched off: ${e.message}")
+                System.err.println("Raven: Windows' media overlay switched off: ${e.message}")
             }
         }
     }

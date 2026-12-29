@@ -18,7 +18,7 @@ class FilterPanelTest {
         assertEquals(FilterPart.SORT, order.first())
         assertEquals(FilterPart.TAGS, order.last())
         assertEquals(FilterPart.AUDIO_CODEC, order[order.size - 2])
-        assertFalse(FilterPart.VIDEO_CODEC in parts(BrowseOptions(), codecs = false).map { it.part }, "no codecs unless Nitrate reads them")
+        assertFalse(FilterPart.VIDEO_CODEC in parts(BrowseOptions(), codecs = false).map { it.part }, "no codecs unless Raven reads them")
     }
 
     @Test fun qualityAndRatingGoHighestFirst() {

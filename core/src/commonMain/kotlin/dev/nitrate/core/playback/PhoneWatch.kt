@@ -233,7 +233,7 @@ object PhoneWatch {
      * phone's summary so the thresholds can be tuned against real TVs, receivers and phones.
      */
     fun measurementsText(phone: String, tv: String?, seen: List<Pair<String, PhoneSeen>>, syncLines: List<String> = emptyList()): String = buildString {
-        appendLine("Nitrate phone check measurements")
+        appendLine("Raven phone check measurements")
         appendLine("Phone: $phone" + (tv?.let { " · TV: $it" } ?: ""))
         appendLine("Thresholds: HDR ${HDR_RATIO}x / SDR ${SDR_RATIO}x · tone ${TONE_FLOOR} and 4x the room")
         for ((title, s) in seen) {

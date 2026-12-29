@@ -32,10 +32,13 @@ import zipfile
 from datetime import datetime, timezone
 
 GUID = "04250121-a5d6-40da-99fc-242a178b3d2c"  # Plugin.PluginId: never change it.
+# Jellyfin 12.4 finds a plugin's updates, and the older version one replaces, by this name (and by
+# Plugin.Name, which it copies over it): renamed, both versions would load and updates would stop.
+# Later Jellyfins go by the id; until the plugin needs one of those, it keeps the app's first name.
 NAME = "Nitrate Companion"
-DESCRIPTION = "Chat during watch-together and other server features for the Nitrate apps."
-OVERVIEW = "Server features for the Nitrate apps"
-OWNER = "Nitrate"
+DESCRIPTION = "Chat during watch-together and other server features for the Raven apps."
+OVERVIEW = "Server features for the Raven apps"
+OWNER = "Raven"
 CATEGORY = "General"
 
 # The shell: the only assembly Jellyfin loads. Jellyfin's own packages are provided by the server

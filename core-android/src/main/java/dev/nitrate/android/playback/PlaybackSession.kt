@@ -1155,7 +1155,7 @@ class PlaybackSession(
                     updateNitrateMimes()
                     val name = dev.nitrate.core.playback.codecLabel(part)
                     showNotice(dev.nitrate.core.playback.PlayerNotice.nitrateDecodes(deviceNoun, videoFailed, name, e.errorCodeName))
-                    log("${if (videoFailed) "Picture" else "Sound"} failed in the device's decoder at ${at}ms: Nitrate's decoder takes it ($part), this play only")
+                    log("${if (videoFailed) "Picture" else "Sound"} failed in the device's decoder at ${at}ms: Raven's decoder takes it ($part), this play only")
                     stopToRestart(failed, at)
                     _plan.value = null
                     restart(at, forceTranscode = false, audioIndex = failed.audioIndex, subtitleIndex = failed.subtitleIndex, convert = converted)
@@ -1859,7 +1859,7 @@ class PlaybackSession(
             nitrateTried = nitrateTried + out
             updateNitrateMimes()
             showNotice(dev.nitrate.core.playback.PlayerNotice.nitrateDecodesConversion(deviceNoun, dev.nitrate.core.playback.codecLabel(out), e.errorCodeName))
-            log("The server's conversion ($out) failed in the device's decoder at ${at}ms: Nitrate's decoder takes it, this play only")
+            log("The server's conversion ($out) failed in the device's decoder at ${at}ms: Raven's decoder takes it, this play only")
         } else if (!plainConversion) {
             plainConversion = true
             showNotice(dev.nitrate.core.playback.PlayerNotice.simplerConversion(deviceNoun, e.errorCodeName))
@@ -1895,14 +1895,14 @@ class PlaybackSession(
         if (tried || !nitrateTakes(part!!, p, picture = false)) {
             foldedTo = Folded(format.sampleMimeType, channels, nitrate = false)
             _audioPath.value = _audioPath.value.copy(deviceFoldedTo = channels, nitrateTookOver = false)
-            log("Sound: the device's decoder gave $channels of the file's ${format.channelCount} channels; Nitrate's decoder can't take ${part ?: format.sampleMimeType}, so it stays folded down")
+            log("Sound: the device's decoder gave $channels of the file's ${format.channelCount} channels; Raven's decoder can't take ${part ?: format.sampleMimeType}, so it stays folded down")
             return
         }
         val at = exo.currentPosition
         nitrateTried = nitrateTried + part
         foldedTo = Folded(format.sampleMimeType, channels, nitrate = true)
         updateNitrateMimes()
-        log("Sound: the device's decoder gave $channels of the file's ${format.channelCount} channels: Nitrate's decoder takes it ($part) from ${at}ms, this play only")
+        log("Sound: the device's decoder gave $channels of the file's ${format.channelCount} channels: Raven's decoder takes it ($part) from ${at}ms, this play only")
         stopToRestart(p, at)
         _plan.value = null
         restart(at, forceTranscode = false, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex, convert = converted)
@@ -2791,7 +2791,7 @@ class PlaybackSession(
         fun name(f: StackTraceElement) = "${f.className.substringAfterLast('.')}.${f.methodName}:${f.lineNumber}"
         val top = frames.take(FAILURE_FRAMES).joinToString(" < ", transform = ::name)
         val ours = frames.firstOrNull { it.className.startsWith("dev.nitrate.") }
-        val oursNote = ours?.takeIf { it !in frames.take(FAILURE_FRAMES) }?.let { "; Nitrate: ${name(it)}" }.orEmpty()
+        val oursNote = ours?.takeIf { it !in frames.take(FAILURE_FRAMES) }?.let { "; Raven: ${name(it)}" }.orEmpty()
         return "${root::class.simpleName} " + top + oursNote
     }
 

@@ -56,8 +56,8 @@ class CheckRun(private val app: String, private val instrumentation: Instrumenta
         val crash = crashes().drop(crashesBefore.size)
         val now = screen.pid()
         val result = when {
-            crash.isNotEmpty() -> finding.copy(outcome = Outcome.FAILED, detail = "Nitrate crashed: ${crash.first()}")
-            pid.isNotEmpty() && now != pid -> finding.copy(outcome = Outcome.FAILED, detail = "Nitrate closed or was restarted. ${finding.detail}".trim())
+            crash.isNotEmpty() -> finding.copy(outcome = Outcome.FAILED, detail = "Raven crashed: ${crash.first()}")
+            pid.isNotEmpty() && now != pid -> finding.copy(outcome = Outcome.FAILED, detail = "Raven closed or was restarted. ${finding.detail}".trim())
             else -> finding
         }
         report.add(result)

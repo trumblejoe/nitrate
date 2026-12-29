@@ -82,7 +82,7 @@ class DesktopCast(private val scope: CoroutineScope = CoroutineScope(SupervisorJ
     override fun discover(on: Boolean) {
         if (!on || mdns != null) return
         mdns = runCatching { JmmDNS.Factory.getInstance().apply { addServiceListener(SERVICE, listener) } }
-            .onFailure { println("Nitrate: couldn't look for Chromecasts: ${it.message}") }
+            .onFailure { println("Raven: couldn't look for Chromecasts: ${it.message}") }
             .getOrNull()
     }
 
@@ -180,7 +180,7 @@ class DesktopCast(private val scope: CoroutineScope = CoroutineScope(SupervisorJ
             val next = Line(target)
             line = next
             runCatching { next.open() }.onFailure {
-                println("Nitrate: couldn't cast to ${target.device.name}: ${it.said()}")
+                println("Raven: couldn't cast to ${target.device.name}: ${it.said()}")
                 ended(next)
             }
         }

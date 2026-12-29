@@ -351,7 +351,7 @@ class JellyfinContractTest {
         // An admin also gets how the server converts, with tone mapping off flagged.
         val converting = client.serverSettings().groups.single { it.title.english() == "Converting on the server" }
         kotlin.test.assertTrue(converting.settings.single { it.label.english() == "Tone mapping" }.note!!.english().startsWith("Check: off means HDR films"))
-        assertEquals("upload_nitrate.log", client.sendClientLog("Nitrate playback report"))
+        assertEquals("upload_nitrate.log", client.sendClientLog("Raven playback report"))
         client.searchHints("nitr")
         client.additionalParts(DASHED)
         client.extras(DASHED)

@@ -283,7 +283,7 @@ object JellyfinDeviceProfile {
         }
 
         return DeviceProfileDto(
-            name = "Nitrate (${caps.model})",
+            name = "Raven (${caps.model})",
             maxStreamingBitrate = settings.maxBitrate,
             maxStaticBitrate = settings.maxBitrate,
             directPlayProfiles = directPlay,

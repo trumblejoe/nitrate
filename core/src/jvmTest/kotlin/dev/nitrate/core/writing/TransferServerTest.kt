@@ -156,7 +156,7 @@ class TransferServerTest {
                 val c = URL(base + path).openConnection() as HttpURLConnection
                 return try { c.responseCode to (if (c.responseCode < 400) c.inputStream else c.errorStream).readBytes().decodeToString() } finally { c.disconnect() }
             }
-            assertTrue(get("/").second.contains("Nitrate scripts"))
+            assertTrue(get("/").second.contains("Raven scripts"))
             assertEquals(200, get("/api/docs?pin=${state.pin}").first)
             repeat(TransferServer.MAX_BAD_PINS) { assertEquals(403, get("/api/docs?pin=0").first) }
             runBlocking { kotlinx.coroutines.withTimeout(5_000) { server.state.first { !it.running } } }

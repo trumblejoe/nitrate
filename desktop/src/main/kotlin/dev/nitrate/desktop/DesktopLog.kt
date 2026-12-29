@@ -44,7 +44,7 @@ object DesktopLog {
             System.setOut(PrintStream(Tee(System.out, file), true, Charsets.UTF_8))
             System.setErr(PrintStream(Tee(System.err, file), true, Charsets.UTF_8))
             folder = logs
-            println("Nitrate $version on ${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")}), Java ${System.getProperty("java.version")}, started ${now()}")
+            println("Raven $version on ${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")}), Java ${System.getProperty("java.version")}, started ${now()}")
         }
         installCrashHandler(dataDir, version)
         runCatching { gatherCrashReports(logs, dataDir, searchCrashes) }
@@ -66,11 +66,11 @@ object DesktopLog {
     fun uncaught(thread: Thread, error: Throwable, dataDir: File, version: String) {
         runCatching {
             val text = buildString {
-                appendLine("Nitrate $version, ${System.getProperty("os.name")} ${System.getProperty("os.version")}, Java ${System.getProperty("java.version")}")
+                appendLine("Raven $version, ${System.getProperty("os.name")} ${System.getProperty("os.version")}, Java ${System.getProperty("java.version")}")
                 appendLine("At ${now()}, thread ${thread.name}")
                 append(error.stackTraceToString())
             }
-            System.err.println("Nitrate: an error nothing caught\n$text")
+            System.err.println("Raven: an error nothing caught\n$text")
             File(dataDir, LAST_CRASH).writeText(text.take(MAX_CRASH_CHARS))
         }
     }
@@ -92,16 +92,16 @@ object DesktopLog {
         val head = newest.useLines { lines -> lines.take(CRASH_HEAD_LINES).joinToString("\n") }
         val note = File(dataDir, LAST_CRASH)
         if (!note.exists()) {
-            note.writeText(("Nitrate's player or the Java runtime crashed (${newest.name}, copied to ${logs.absolutePath})\n\n$head").take(MAX_CRASH_CHARS))
+            note.writeText(("Raven's player or the Java runtime crashed (${newest.name}, copied to ${logs.absolutePath})\n\n$head").take(MAX_CRASH_CHARS))
         }
-        println("Nitrate: crash reports from earlier runs copied to the log folder: ${fresh.joinToString { it.name }}")
+        println("Raven: crash reports from earlier runs copied to the log folder: ${fresh.joinToString { it.name }}")
         return fresh.map { it.name }
     }
 
     /** Where the runtime may have put its crash reports: the folder the app started in, the install folder, the temporary folder. */
     fun crashReportPlaces(): List<File> = listOfNotNull(
         System.getProperty("user.dir")?.let(::File),
-        // jpackage's launcher: <install>\Nitrate.exe; Compose's resources: <install>\app\resources.
+        // jpackage's launcher: <install>\Raven.exe; Compose's resources: <install>\app\resources.
         System.getProperty("jpackage.app-path")?.let { File(it).parentFile },
         System.getProperty("compose.application.resources.dir")?.let { File(it).parentFile?.parentFile },
         System.getProperty("java.io.tmpdir")?.let(::File),
@@ -112,7 +112,7 @@ object DesktopLog {
         override val folder: String get() = logs.absolutePath
 
         override fun text(): String = buildString {
-            appendLine("Nitrate's log (${logs.absolutePath})")
+            appendLine("Raven's log (${logs.absolutePath})")
             listOf(APP_LOG to 60_000, APP_LOG_PREVIOUS to 40_000, MPV_LOG to 30_000, MPV_LOG_PREVIOUS to 20_000).forEach { (name, max) ->
                 val f = File(logs, name)
                 if (f.isFile && f.length() > 0) {
@@ -142,7 +142,7 @@ object DesktopLog {
      * when the report has to be trimmed, except the crash report, whose opening says what failed.
      */
     fun reportParts(logs: File): List<dev.nitrate.core.diagnostics.ReportPart> = buildList {
-        listOf(APP_LOG to "Nitrate's log (this run)", APP_LOG_PREVIOUS to "Nitrate's log (the run before)", MPV_LOG to "The player's log (this run)", MPV_LOG_PREVIOUS to "The player's log (the run before)")
+        listOf(APP_LOG to "Raven's log (this run)", APP_LOG_PREVIOUS to "Raven's log (the run before)", MPV_LOG to "The player's log (this run)", MPV_LOG_PREVIOUS to "The player's log (the run before)")
             .forEach { (name, heading) ->
                 File(logs, name).takeIf { it.isFile && it.length() > 0 }?.let { add(dev.nitrate.core.diagnostics.ReportPart(heading, tail(it, 4_000_000))) }
             }

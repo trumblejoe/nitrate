@@ -160,7 +160,7 @@ fun SendReportDialog(
                 when {
                     done != null -> if (done.isFailure) TextButton(onClick = { sent = null }) { Text(stringResource(Res.string.problem_reports_try_again)) }
                     else -> {
-                        report?.takeIf { showing }?.let { r -> TextButton(onClick = { platform.copy(container.problemReportText(r.copy(note = note)), "Nitrate report") }) { Text(stringResource(Res.string.problem_reports_copy)) } }
+                        report?.takeIf { showing }?.let { r -> TextButton(onClick = { platform.copy(container.problemReportText(r.copy(note = note)), "Raven report") }) { Text(stringResource(Res.string.problem_reports_copy)) } }
                         if (onForget != null) TextButton(enabled = !sending, onClick = onForget) { Text(stringResource(Res.string.settings_rows_forget)) }
                         TextButton(enabled = !sending, onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
                     }
@@ -235,7 +235,7 @@ fun WatchLogDialog(container: AppContainer, onDismiss: () -> Unit) {
         },
         confirmButton = {
             if (text != null) Row {
-                TextButton(onClick = { platform.copy(text, "Nitrate watched marks log") }) { Text(stringResource(Res.string.problem_reports_copy)) }
+                TextButton(onClick = { platform.copy(text, "Raven watched marks log") }) { Text(stringResource(Res.string.problem_reports_copy)) }
                 SaveText("nitrate-watched-marks.txt", text)
             }
         },
@@ -303,7 +303,7 @@ fun ReportsScreen(container: AppContainer) {
             },
             confirmButton = {
                 Row {
-                    TextButton(onClick = { platform.copy(whole, "Nitrate report ${r.summary.number}") }) { Text(stringResource(Res.string.problem_reports_copy)) }
+                    TextButton(onClick = { platform.copy(whole, "Raven report ${r.summary.number}") }) { Text(stringResource(Res.string.problem_reports_copy)) }
                     // A long report is more than some clipboards hold.
                     SaveText("nitrate-report-${r.summary.number}.txt", whole)
                 }

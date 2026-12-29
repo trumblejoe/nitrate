@@ -87,7 +87,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     val startRoute = start
     if (startRoute == null) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), Alignment.Center) {
-            Text("Nitrate", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
+            Text("Raven", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
         }
         return
     }

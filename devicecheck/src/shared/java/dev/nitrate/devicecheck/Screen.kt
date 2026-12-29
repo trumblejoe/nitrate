@@ -8,7 +8,7 @@ import androidx.test.uiautomator.UiDevice
 import java.io.File
 
 /** Nitrate isn't running any more. */
-class AppGone : Exception("Nitrate closed")
+class AppGone : Exception("Raven closed")
 
 /** Nitrate ([app], its id) looked at from outside, on a TV ([Remote]) or a phone ([Touch]). */
 abstract class Screen(protected val app: String, protected val instrumentation: Instrumentation, private val folder: File) {

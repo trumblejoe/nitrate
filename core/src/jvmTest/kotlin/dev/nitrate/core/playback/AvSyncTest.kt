@@ -309,7 +309,7 @@ class AvSyncTest {
     @Test fun aTvThatDoesntAnswerEndsTheRun() = kotlinx.coroutines.test.runTest {
         val results = AvSync.run(listOf("pcm", "dts"), play = {}, playing = { _, _ -> null }, stop = {}, record = { null })
         assertEquals(1, results.size)
-        assertEquals("The TV did not respond: is Nitrate open on it?", results.single().why?.english())
+        assertEquals("The TV did not respond: is Raven open on it?", results.single().why?.english())
     }
 
     /**
@@ -322,10 +322,10 @@ class AvSyncTest {
         )
         val tvCommands = dev.nitrate.core.admin.GeneralCommand.NAVIGATION.map { it.wire } + dev.nitrate.core.admin.GeneralCommand.CHOOSING
         val sessions = listOf(
-            session("desktop", "Nitrate"),
-            session("tv", "Nitrate", commands = tvCommands),
-            session("phone", "Nitrate Mobile"),
-            session("other", "Nitrate", user = "u2", commands = tvCommands),
+            session("desktop", "Raven"),
+            session("tv", "Raven", commands = tvCommands),
+            session("phone", "Raven Mobile"),
+            session("other", "Raven", user = "u2", commands = tvCommands),
             session("web", "Jellyfin Web"),
         )
         assertEquals(listOf("tv", "desktop"), AvSync.tvCandidates(sessions, thisDevice = "d-me", userId = "u1").map { it.id })

@@ -73,8 +73,8 @@ class PlaybackSummary(
     /** Why the server converts or repackages: its own reasons, and Nitrate's asking for it. */
     private suspend fun reasons(): String = (
         plan.transcodeReasons.map { say(PlaybackTrail.reasonText(it)) } + listOfNotNull(
-            "Nitrate asked for a conversion (the file failed to play as it is, or it was chosen)".takeIf { forced },
-            "Nitrate asked for ${convertedParts.sorted().joinToString(", ") { codecLabel(it) }} to be converted this time".takeIf { convertedParts.isNotEmpty() },
+            "Raven asked for a conversion (the file failed to play as it is, or it was chosen)".takeIf { forced },
+            "Raven asked for ${convertedParts.sorted().joinToString(", ") { codecLabel(it) }} to be converted this time".takeIf { convertedParts.isNotEmpty() },
         )
     ).joinToString("; ")
 
@@ -103,7 +103,7 @@ class PlaybackSummary(
         return when {
             received == "SDR" && converted -> "became SDR on the server" + serverToneMapping(v) + ", because ${serverWhy(v)}"
             received == "SDR" -> "the server left the picture untouched, but it arrived without its HDR marking, so it is shown as SDR and its colours may look washed out"
-            nitrate -> "became SDR in Nitrate's decoder, because it gives only 8-bit SDR pictures and does not tone-map; the colours may look washed out$notDolbyVision"
+            nitrate -> "became SDR in Raven's decoder, because it gives only 8-bit SDR pictures and does not tone-map; the colours may look washed out$notDolbyVision"
             v.toneMapped == true -> "became SDR in this device's decoder, which tone-mapped it, because ${notShown() ?: "HDR to SDR is set to this device"}$notDolbyVision"
             caps.engine != PlayerEngine.MEDIA3 -> when (sent) {
                 null -> "reached the player as $received; the player shows HDR on an HDR display and tone-maps it on others, and does not say which"
@@ -124,7 +124,7 @@ class PlaybackSummary(
 
     private suspend fun serverWhy(v: VideoPath): String {
         if ("VideoRangeTypeNotSupported" in plan.transcodeReasons) return notShown()
-            ?: "only Nitrate's decoder takes this file here, and it does not output HDR".takeIf { file?.let { ProfileCheck.nitrateWouldDecode(it, caps, settings) } == true }
+            ?: "only Raven's decoder takes this file here, and it does not output HDR".takeIf { file?.let { ProfileCheck.nitrateWouldDecode(it, caps, settings) } == true }
             ?: "the HDR format is not allowed for this device"
         val carries = when {
             v.inCodec == "h264" -> "its H.264 carries no HDR"

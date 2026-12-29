@@ -66,10 +66,10 @@ public class LineIndexJob : IScheduledTask
     public string Key => "NitrateIndexSpokenLines";
 
     /// <inheritdoc />
-    public string Description => "Reads the subtitles of films and episodes so Nitrate can search what people say and identify each subtitle track's kind (full, signs and songs, hearing-impaired) from its content.";
+    public string Description => "Reads the subtitles of films and episodes so Raven can search what people say and identify each subtitle track's kind (full, signs and songs, hearing-impaired) from its content.";
 
     /// <inheritdoc />
-    public string Category => "Nitrate Companion";
+    public string Category => "Raven Companion";
 
     /// <inheritdoc />
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers() => new[]

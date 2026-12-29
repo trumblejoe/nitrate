@@ -22,7 +22,7 @@ class StutterOfferTest {
         assertFalse(w.struggling(23.976f))
     }
 
-    @Test fun `H264 4-2-2 in Nitrate's decoder is offered converting those profiles only`() {
+    @Test fun `H264 4-2-2 in Raven's decoder is offered converting those profiles only`() {
         // The Big O case: 1440x1080 10-bit High 4:2:2 on a Fire TV, in Nitrate's FFmpeg decoder.
         val key = PlayTrouble.pictureKey("h264", 10, null, 1080, DecoderTier.NITRATE_SOFTWARE, "High 4:2:2")
         val offer = StutterOffer.of(key, "h264", PlaybackSettings())!!

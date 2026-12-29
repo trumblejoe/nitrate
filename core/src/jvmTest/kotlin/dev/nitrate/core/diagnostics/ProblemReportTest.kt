@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 
 class ProblemReportTest {
     private fun report(vararg parts: ReportPart, note: String = "") = ProblemReport(
-        number = "7KQ2", app = "Nitrate 1.0 (desktop)", device = "PC", atMs = 0, sentAt = "2026-12-05 10:00",
+        number = "7KQ2", app = "Raven 1.0 (desktop)", device = "PC", atMs = 0, sentAt = "2026-12-05 10:00",
         crash = true, crashAtMs = null, crashedAt = "09:58", note = note, parts = parts.toList(),
     )
 
@@ -56,7 +56,7 @@ class ProblemReportTest {
         assertTrue("FIRST" in text)
         assertTrue("characters left out" in text)
         assertTrue("What happened: It froze" in text)
-        assertTrue("Nitrate closed on its own (09:58)" in text)
+        assertTrue("Raven closed on its own (09:58)" in text)
         assertTrue("===== Log =====" in text)
     }
 

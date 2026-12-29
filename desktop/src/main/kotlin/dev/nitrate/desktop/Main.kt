@@ -72,7 +72,7 @@ object DesktopApp {
         )
     }
 
-    val container: AppContainer by lazy { AppContainer(platform, clientName = "Nitrate", version = version.name) }
+    val container: AppContainer by lazy { AppContainer(platform, clientName = dev.nitrate.core.remote.ClientNames.MAIN, version = version.name) }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -82,9 +82,9 @@ fun main() {
     DesktopLog.start(folders.logs, folders.data, DesktopApp.version.name)
     // Did the last run die while playing? Then the window says so and offers a report (LastRunNotice).
     dev.nitrate.mobile.ui.PlayingMarker.folder = folders.logs
-    dev.nitrate.mobile.ui.PlayingMarker.takeLast()?.let { println("Nitrate: the last run ended while playing (${it.title}, ${it.output}, media overlay ${it.mediaOverlay})") }
+    dev.nitrate.mobile.ui.PlayingMarker.takeLast()?.let { println("Raven: the last run ended while playing (${it.title}, ${it.output}, media overlay ${it.mediaOverlay})") }
     // In the log (and so in every report): how this run shows video (and, once the window is up, how it draws).
-    println("Nitrate: picture ${dev.nitrate.mobile.ui.DesktopPlayerSettings.output.name}")
+    println("Raven: picture ${dev.nitrate.mobile.ui.DesktopPlayerSettings.output.name}")
     // Popups and dialogs are drawn inside their window (Compose's own way). The player's controls over
     // mpv's own window go in one overlay window of their own (Player.desktop.kt, PlayerOverlayWindow),
     // not every popup in the app as a window (compose.layers.type=WINDOW: crashed in Compose's
@@ -99,7 +99,7 @@ fun main() {
         Window(
             // A quietly downloaded update installs as Nitrate closes (Settings → Updates).
             onCloseRequest = { DesktopApp.container.updater.closing(); exitApplication() },
-            title = if (DesktopApp.version.channel == dev.nitrate.core.update.UpdateChannel.BETA) "Nitrate Beta" else "Nitrate",
+            title = if (DesktopApp.version.channel == dev.nitrate.core.update.UpdateChannel.BETA) "Raven Beta" else "Raven",
             icon = painterResource("nitrate-icon.png"),
             state = state,
             onPreviewKeyEvent = { windowShortcut(it) },
@@ -109,8 +109,8 @@ fun main() {
             remember(window) {
                 DesktopWindow.frame = window
                 // What Compose actually draws with (Direct3D on Windows, unless it had to fall back).
-                println("Nitrate: window drawn with ${window.renderApi}")
-                window.onRenderApiChanged { println("Nitrate: window now drawn with ${window.renderApi}") }
+                println("Raven: window drawn with ${window.renderApi}")
+                window.onRenderApiChanged { println("Raven: window now drawn with ${window.renderApi}") }
                 window.minimumSize = java.awt.Dimension(480, 560)
                 // Windows' media overlay and the keyboard's media keys reach the player (none elsewhere).
                 dev.nitrate.mobile.ui.DesktopMediaControls.system = WindowsMediaControls.create { DesktopWindow.frame }
@@ -144,7 +144,7 @@ private object LoggingWindowErrors : androidx.compose.ui.window.WindowExceptionH
             javax.swing.JOptionPane.showMessageDialog(
                 window,
                 dev.nitrate.mobile.ui.DesktopWords.crashed(DesktopApp.platform.folders.logs.absolutePath),
-                "Nitrate",
+                "Raven",
                 javax.swing.JOptionPane.ERROR_MESSAGE,
             )
         }

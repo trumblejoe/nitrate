@@ -58,7 +58,7 @@ object WatchTiming {
 
     /** The whole report as lines of text (for copying); [say] puts words in the app's language. */
     suspend fun render(r: WatchTimingReport, say: suspend (Words) -> String): String = buildString {
-        append("Nitrate watch-change timing\n\n== Findings ==\n")
+        append("Raven watch-change timing\n\n== Findings ==\n")
         findings(r).forEach { append("- ").append(say(it)).append('\n') }
         if (r.presses.isNotEmpty()) {
             append("\n== Presses ==\n")

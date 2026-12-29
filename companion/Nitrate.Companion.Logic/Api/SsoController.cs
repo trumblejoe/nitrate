@@ -60,7 +60,7 @@ public class SsoController : ControllerBase
 
         try
         {
-            var p = _sso.Start(new SsoDevice(body.DeviceId.Trim(), Clip(body.DeviceName, "Device"), Clip(body.App, "Nitrate"), Clip(body.AppVersion, "0")));
+            var p = _sso.Start(new SsoDevice(body.DeviceId.Trim(), Clip(body.DeviceName, "Device"), Clip(body.App, "Raven"), Clip(body.AppVersion, "0")));
             return new SsoStarted(Pretty(p.Code), p.Secret, BaseUrl() + "/Nitrate/Sso/Login/" + p.Code, (long)SsoService.Lifetime.TotalMilliseconds);
         }
         catch (SsoException e)
@@ -136,7 +136,7 @@ public class SsoController : ControllerBase
         }
 
         return p.User is { } user
-            ? Page("Signed in", $"<p>You are signed in as <b>{WebUtility.HtmlEncode(user.Name)}</b> on {WebUtility.HtmlEncode(p.Device.DeviceName)}.</p><p>You can close this page and go back to Nitrate.</p>")
+            ? Page("Signed in", $"<p>You are signed in as <b>{WebUtility.HtmlEncode(user.Name)}</b> on {WebUtility.HtmlEncode(p.Device.DeviceName)}.</p><p>You can close this page and go back to Raven.</p>")
             : Page("Could not sign in", $"<p>{WebUtility.HtmlEncode(p.Error?.English ?? "Something went wrong.")}</p><p>Start again on your device.</p>");
     }
 

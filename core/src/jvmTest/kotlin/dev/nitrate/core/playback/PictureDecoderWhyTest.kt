@@ -20,12 +20,12 @@ class PictureDecoderWhyTest {
     @Test fun eachReasonInWords() {
         val s = PlaybackSettings()
         assertNull(Decoders.pictureWhy("OMX.MTK.VIDEO.DECODER.AVC", "h264", box, s))
-        assertEquals("The hardware decodes H.264 in 8-bit only; 10-bit goes to Nitrate's decoder (to 1080p)",
+        assertEquals("The hardware decodes H.264 in 8-bit only; 10-bit goes to Raven's decoder (to 1080p)",
             Decoders.pictureWhy("ffmpeg-h264", "h264", box, s, bitDepth = 10))
-        assertEquals("Level 5.1 is above the hardware's 4.1; Nitrate's decoder takes it at this size",
+        assertEquals("Level 5.1 is above the hardware's 4.1; Raven's decoder takes it at this size",
             Decoders.pictureWhy("ffmpeg-h264", "h264", box, s, level = 51, height = 1080))
-        assertEquals("H.264 is set to Nitrate's decoder (Formats)", Decoders.pictureWhy("ffmpeg-h264", "h264", box, PlaybackSettings(nitrateDecoder = setOf("h264"))))
-        assertEquals("This device's decoder failed on it; Nitrate's decoder takes it this play, before anything is converted",
+        assertEquals("H.264 is set to Raven's decoder (Formats)", Decoders.pictureWhy("ffmpeg-h264", "h264", box, PlaybackSettings(nitrateDecoder = setOf("h264"))))
+        assertEquals("This device's decoder failed on it; Raven's decoder takes it this play, before anything is converted",
             Decoders.pictureWhy("ffmpeg-vc1", "vc1", box, s, triedAfterFailure = true))
         assertEquals("This device has no hardware decoder for VP9; Android's own software decoder takes it", Decoders.pictureWhy("c2.android.vp9.decoder", "vp9", box, s))
     }
@@ -45,6 +45,6 @@ class PictureDecoderWhyTest {
 
     @Test fun theOverviewTellsAndroidsSoftwareFromNitrates() {
         assertEquals("Android's software decoder", OverviewFilter.SOFTWARE.label)
-        assertEquals("Nitrate's decoder", OverviewFilter.NITRATE.label)
+        assertEquals("Raven's decoder", OverviewFilter.NITRATE.label)
     }
 }

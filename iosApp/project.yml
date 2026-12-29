@@ -61,7 +61,7 @@ targets:
         # Home servers are usually plain http on the local network.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
-        NSLocalNetworkUsageDescription: Nitrate looks for your Jellyfin server and Chromecasts on this network.
+        NSLocalNetworkUsageDescription: Raven looks for your Jellyfin server and Chromecasts on this network.
         # The audio sync check (the TV's flashes and beeps) and the phone watching the TV check (its picture, its test sounds); nothing is kept.
         NSCameraUsageDescription: The audio sync check watches your TV's flashes with the camera, and the TV check measures your TV's picture with it. Nothing is recorded or kept.
         NSMicrophoneUsageDescription: The audio sync check listens for your TV's beeps, and the TV check listens for its test sounds. Nothing is recorded or kept.

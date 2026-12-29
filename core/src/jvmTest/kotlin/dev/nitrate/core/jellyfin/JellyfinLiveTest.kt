@@ -1302,7 +1302,7 @@ class JellyfinLiveTest {
         val tv = device("nitrate-live-chat-tv")
         tv.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
         val info = tv.companion()
-        assumeTrue("The Nitrate Companion plugin isn't installed", info?.chat == true)
+        assumeTrue("The Raven Companion plugin isn't installed", info?.chat == true)
         // The phone signs in as the same user but doesn't join: it chats for the TV.
         val phone = device("nitrate-live-chat-phone")
         phone.login(url, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
@@ -1337,7 +1337,7 @@ class JellyfinLiveTest {
         fun device(id: String) = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", id, id), MemorySessionStorage(), { caps() }, settings)
         val owner = device("nitrate-live-script-owner")
         owner.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
-        assumeTrue("The Nitrate Companion plugin with shared scripts isn't installed", owner.companion()?.features?.contains("scripts") == true)
+        assumeTrue("The Raven Companion plugin with shared scripts isn't installed", owner.companion()?.features?.contains("scripts") == true)
         assumeTrue("Needs an admin to make a second user", owner.account().isAdmin)
         // A second writer, made once on this test server.
         val writerName = "nitrate-writer"
@@ -1584,7 +1584,7 @@ class JellyfinLiveTest {
         println("Companion ${info.version}: ${info.features.sorted()}")
         val expected = setOf("chat", "partners", "scripts", "metadata", "home", "changes", "formats", "watchedqueue", "playlistrecords", "diary", "lines", "comics")
         assertTrue("Missing: ${expected - info.features}", info.features.containsAll(expected))
-        val group = client.serverSettings().groups.first { it.title.english() == "Nitrate Companion" }
+        val group = client.serverSettings().groups.first { it.title.english() == "Raven Companion" }
         assertEquals("Installed and answering", group.settings.first { it.label.english() == "Plugin" }.value.english())
     }
 
@@ -1691,7 +1691,7 @@ class JellyfinLiveTest {
         assumeTrue("Set JELLYFIN_URL to run", url != null)
         val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-test", "Live test"), storage, { caps() }, settings)
         client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
-        val group = client.serverSettings().groups.first { it.title.english() == "Nitrate Companion" }
+        val group = client.serverSettings().groups.first { it.title.english() == "Raven Companion" }
         println(dev.nitrate.core.account.ServerSettings(listOf(group)).render { it.english() })
         assertTrue(group.settings.first { it.label.english() == "Plugin" }.value.english() in setOf("Installed and answering", "Not installed"))
     }
@@ -1759,7 +1759,7 @@ class JellyfinLiveTest {
         assumeTrue("No Companion devices on this server", a.companion()?.features?.contains("devices") == true)
         val receiver = "NITRATE-TEST-AVR-${System.currentTimeMillis() % 100000}"
         val summary = dev.nitrate.core.playback.DeviceSummary(
-            "nitrate-rx-living-room", "AFTKRT", "Nitrate live", 0,
+            "nitrate-rx-living-room", "AFTKRT", "Raven live", 0,
             output = dev.nitrate.core.playback.OutputFacts(receiver, "HDMI", 8, listOf("dts", "dtshd"), model = "AVR-S540BT"),
             sound = dev.nitrate.core.playback.SoundChoices(listOf("dts")),
             picture = dev.nitrate.core.playback.PictureFacts(hdr = listOf("HDR10"), rates = listOf("23.976", "60"), choices = dev.nitrate.core.playback.PictureChoices(eightBitOnly = listOf("hevc"))),

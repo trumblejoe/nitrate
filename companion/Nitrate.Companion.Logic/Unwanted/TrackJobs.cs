@@ -24,7 +24,7 @@ public sealed class TrackCheckJob(UnwantedTracks tracks, ILogger<TrackCheckJob> 
     public string Description => "Lists the audio and subtitle tracks that \"Remove unwanted tracks\" would remove from the libraries chosen. It does not change any files.";
 
     /// <inheritdoc />
-    public string Category => "Nitrate Companion";
+    public string Category => "Raven Companion";
 
     /// <inheritdoc />
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers() => [];
@@ -56,10 +56,10 @@ public sealed class TrackRemoveJob(UnwantedTracks tracks, TrackRemover remover, 
     public string Key => "NitrateRemoveUnwantedTracks";
 
     /// <inheritdoc />
-    public string Description => "Permanently changes your video files: removes the audio and subtitle tracks that the last check listed. It does nothing unless \"Allow Nitrate to modify media files\" is on.";
+    public string Description => "Permanently changes your video files: removes the audio and subtitle tracks that the last check listed. It does nothing unless \"Allow Raven to modify media files\" is on.";
 
     /// <inheritdoc />
-    public string Category => "Nitrate Companion";
+    public string Category => "Raven Companion";
 
     /// <inheritdoc />
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers() => [];
@@ -70,7 +70,7 @@ public sealed class TrackRemoveJob(UnwantedTracks tracks, TrackRemover remover, 
         var run = await remover.RemoveAsync(progress, cancellationToken).ConfigureAwait(false);
         if (run == null)
         {
-            Say(tracks.Tasks.Allowed ? "nothing to remove" : "no files were changed: \"Allow Nitrate to modify media files\" is off");
+            Say(tracks.Tasks.Allowed ? "nothing to remove" : "no files were changed: \"Allow Raven to modify media files\" is off");
             return;
         }
 

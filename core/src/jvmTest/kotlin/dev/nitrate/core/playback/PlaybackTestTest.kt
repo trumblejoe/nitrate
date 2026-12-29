@@ -16,14 +16,14 @@ class PlaybackTestTest {
     private val withNitrate = caps().copy(nitrateDecodes = setOf("dts", "truehd"))
 
     @Test
-    fun `5_1 decoded here and folded to stereo is offered Nitrate's decoder`() {
+    fun `5_1 decoded here and folded to stereo is offered Raven's decoder`() {
         val s = applyAll(listOf(decoded(2)), withNitrate)
         assertTrue("dts" in s.nitrateDecoder)
         assertTrue("dts" !in s.overrides)
     }
 
     @Test
-    fun `5_1 decoded here with a speaker misplaced is offered Nitrate's decoder`() {
+    fun `5_1 decoded here with a speaker misplaced is offered Raven's decoder`() {
         val wrong = decoded(6).copy(placement = Placement(placed = false, misplaced = listOf(dev.nitrate.core.words.Words.plain("Center from Front left"))))
         val s = applyAll(listOf(wrong), withNitrate)
         assertTrue("dts" in s.nitrateDecoder)
@@ -36,7 +36,7 @@ class PlaybackTestTest {
     }
 
     @Test
-    fun `a fold-down is not offered Nitrate's decoder where the build has none, or once chosen`() {
+    fun `a fold-down is not offered Raven's decoder where the build has none, or once chosen`() {
         assertTrue(PlaybackTest.suggestions(listOf(decoded(2)), caps(), PlaybackSettings()).isEmpty())
         assertTrue(PlaybackTest.suggestions(listOf(decoded(2)), withNitrate, PlaybackSettings(nitrateDecoder = setOf("dts"))).isEmpty())
     }

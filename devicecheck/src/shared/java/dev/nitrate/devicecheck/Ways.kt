@@ -35,7 +35,7 @@ class Ways(private val remote: Remote) {
             val here = { before.none(remote::shows) && setup() == null && remote.focus(0) != null }
             asking || here() && run { Thread.sleep(4_000); here() }
         }
-        if (asking) error("Nitrate's setup is open on the TV. Finish it there, then start the checks again")
+        if (asking) error("Raven's setup is open on the TV. Finish it there, then start the checks again")
         if (!settled) error("Home didn't appear within a minute and a half")
     }
 

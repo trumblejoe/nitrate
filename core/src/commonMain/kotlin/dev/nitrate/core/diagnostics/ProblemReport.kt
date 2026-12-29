@@ -35,11 +35,11 @@ data class ProblemReport(
      */
     fun render(maxChars: Int = CLIENT_LOG_CHARS, home: String? = null): String {
         val head = buildString {
-            appendLine("Nitrate problem report $number")
+            appendLine("Raven problem report $number")
             appendLine("App: $app")
             appendLine("Device: $device")
             appendLine("Sent: $sentAt")
-            appendLine(if (crash) "Nitrate closed on its own" + (crashedAt?.let { " ($it)" } ?: "") else "Sent from Settings")
+            appendLine(if (crash) "Raven closed on its own" + (crashedAt?.let { " ($it)" } ?: "") else "Sent from Settings")
             appendLine()
             appendLine("What happened: ${note.trim().ifEmpty { "(nothing written)" }}")
         }.let { Redact.text(it, home) }

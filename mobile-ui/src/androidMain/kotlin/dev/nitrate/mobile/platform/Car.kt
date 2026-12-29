@@ -139,7 +139,7 @@ class CarBrowsing(private val context: Context, private val scope: CoroutineScop
             putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
         }
         val root = MediaItem.Builder().setMediaId(CarLibrary.ROOT)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle("Nitrate").setIsBrowsable(true).setIsPlayable(false).build()).build()
+            .setMediaMetadata(MediaMetadata.Builder().setTitle("Raven").setIsBrowsable(true).setIsPlayable(false).build()).build()
         return SettableFuture.create<LibraryResult<MediaItem>>().apply { set(LibraryResult.ofItem(root, MediaLibraryService.LibraryParams.Builder().setExtras(extras).build())) }
     }
 

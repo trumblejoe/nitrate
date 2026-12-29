@@ -68,16 +68,16 @@ public static partial class TrackPicking
     public const double PartialShare = 0.35;
 
     /// <summary>The words in a made track's file name: Jellyfin shows them as its title, so it is plain where it came from.</summary>
-    public const string MadeSigns = "Nitrate signs and songs";
+    public const string MadeSigns = "Raven signs and songs";
 
     /// <summary>See <see cref="MadeSigns"/>.</summary>
-    public const string MadeForeign = "Nitrate foreign lines";
+    public const string MadeForeign = "Raven foreign lines";
 
     /// <summary>See <see cref="MadeSigns"/>: the forced subtitles a picture track marks inside itself.</summary>
-    public const string MadeForced = "Nitrate forced subtitles";
+    public const string MadeForced = "Raven forced subtitles";
 
     /// <summary>What earlier releases named made tracks (still found as made, never made twice).</summary>
-    private static readonly string[] EarlierMade = ["Signs and songs", "Foreign lines"];
+    private static readonly string[] EarlierMade = ["Signs and songs", "Foreign lines", "Nitrate signs and songs", "Nitrate foreign lines", "Nitrate forced subtitles"];
 
     /// <summary>Whether a track of [lines] lines is partial beside a full one of [fullLines] (<see cref="PartialShare"/>).</summary>
     /// <summary>
@@ -111,13 +111,13 @@ public static partial class TrackPicking
 
     /// <summary>
     /// The kind of track Nitrate made at [path] ("signs" or "foreign"), read from its file name, or
-    /// null when it isn't one: "&lt;video&gt;.&lt;lang&gt;.Nitrate foreign lines.forced.srt", and the
+    /// null when it isn't one: "&lt;video&gt;.&lt;lang&gt;.Raven foreign lines.forced.srt", and the
     /// names earlier releases gave ("…eng.Foreign lines.forced.srt").
     /// </summary>
     public static string? MadeKind(string? path)
     {
         var name = System.IO.Path.GetFileName(path ?? string.Empty);
-        foreach (var (label, kind) in new[] { (MadeSigns, "signs"), (MadeForeign, "foreign"), (MadeForced, "forced"), (EarlierMade[0], "signs"), (EarlierMade[1], "foreign") })
+        foreach (var (label, kind) in new[] { (MadeSigns, "signs"), (MadeForeign, "foreign"), (MadeForced, "forced"), (EarlierMade[0], "signs"), (EarlierMade[1], "foreign"), (EarlierMade[2], "signs"), (EarlierMade[3], "foreign"), (EarlierMade[4], "forced") })
         {
             if (name.Contains("." + label + ".forced.", StringComparison.OrdinalIgnoreCase))
             {
@@ -135,9 +135,9 @@ public static partial class TrackPicking
         var stem = System.IO.Path.GetFileNameWithoutExtension(video);
         var labels = kind switch
         {
-            "signs" => new[] { MadeSigns, EarlierMade[0] },
-            "forced" => new[] { MadeForced },
-            _ => new[] { MadeForeign, EarlierMade[1] },
+            "signs" => new[] { MadeSigns, EarlierMade[2], EarlierMade[0] },
+            "forced" => new[] { MadeForced, EarlierMade[4] },
+            _ => new[] { MadeForeign, EarlierMade[3], EarlierMade[1] },
         };
         var exts = ext == "sup" ? new[] { "sup" } : new[] { ext, ext == "ass" ? "srt" : "ass" };
         return labels.SelectMany(l => exts.Select(e => System.IO.Path.Combine(folder, $"{stem}.{language3}.{l}.forced.{e}"))).ToList();
@@ -153,7 +153,7 @@ public static partial class TrackPicking
         }
 
         var end = script.IndexOf('\n', at);
-        return end < 0 ? script : script.Insert(end + 1, $"; Made by Nitrate: {label}\n");
+        return end < 0 ? script : script.Insert(end + 1, $"; Made by Raven: {label}\n");
     }
 
     /// <summary>After a hearing-impaired "[in Dothraki]" mark, lines continue in that language while the gaps between them stay under this.</summary>

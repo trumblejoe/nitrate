@@ -36,25 +36,25 @@ class ReleasesTest {
     }
 
     private fun build(code: Int, pre: Boolean, vararg notes: String) =
-        AppRelease("v$code", "Nitrate $code", code, pre, "a.apk", "https://example/a.apk", null, notes.toList())
+        AppRelease("v$code", "Raven $code", code, pre, "a.apk", "https://example/a.apk", null, notes.toList())
 
     @Test
     fun `an update lists the changes of the versions it skips, the latest three at most`() {
         val all = listOf(build(1, false, "a"), build(2, false, "b"), build(3, true, "beta"), build(4, false, "d"), build(5, false, "e"), build(6, false, "f"))
         fun shown(from: Int, channel: UpdateChannel) = Releases.newest(all.shuffled(), from, channel)?.changes?.map { it.title to it.notes }
-        assertEquals(listOf("Nitrate 6" to listOf("f")), shown(5, UpdateChannel.STABLE))
-        assertEquals(listOf("Nitrate 6" to listOf("f"), "Nitrate 5" to listOf("e")), shown(4, UpdateChannel.STABLE))
-        assertEquals(listOf("Nitrate 6", "Nitrate 5", "Nitrate 4"), shown(1, UpdateChannel.STABLE)?.map { it.first })
+        assertEquals(listOf("Raven 6" to listOf("f")), shown(5, UpdateChannel.STABLE))
+        assertEquals(listOf("Raven 6" to listOf("f"), "Raven 5" to listOf("e")), shown(4, UpdateChannel.STABLE))
+        assertEquals(listOf("Raven 6", "Raven 5", "Raven 4"), shown(1, UpdateChannel.STABLE)?.map { it.first })
         // Betas are listed only for installs that take them.
-        assertEquals(listOf("Nitrate 4", "Nitrate 2"), Releases.newest(all.take(4), 1, UpdateChannel.STABLE)?.changes?.map { it.title })
-        assertEquals(listOf("Nitrate 4", "Nitrate 3", "Nitrate 2"), Releases.newest(all.take(4), 1, UpdateChannel.BETA)?.changes?.map { it.title })
+        assertEquals(listOf("Raven 4", "Raven 2"), Releases.newest(all.take(4), 1, UpdateChannel.STABLE)?.changes?.map { it.title })
+        assertEquals(listOf("Raven 4", "Raven 3", "Raven 2"), Releases.newest(all.take(4), 1, UpdateChannel.BETA)?.changes?.map { it.title })
     }
 
     @Test
     fun `a change a stable release repeats from its betas is listed once`() {
         val all = listOf(build(1, true, "one"), build(2, true, "two", "older"), build(3, true), build(4, false, "two", "one"))
         assertEquals(
-            listOf(VersionChanges("Nitrate 4", listOf("two", "one")), VersionChanges("Nitrate 2", listOf("older"))),
+            listOf(VersionChanges("Raven 4", listOf("two", "one")), VersionChanges("Raven 2", listOf("older"))),
             Releases.newest(all, 0, UpdateChannel.BETA)?.changes,
         )
     }
@@ -73,7 +73,7 @@ class ReleasesTest {
 
     @Test
     fun `the desktop app finds its installer, not the phone's APK`() {
-        val body = """[{"tag_name":"dev-20","name":"Nitrate dev-20","prerelease":true,"draft":false,"body":"<!-- nitrate-version-code: 1020 -->",
+        val body = """[{"tag_name":"dev-20","name":"Raven dev-20","prerelease":true,"draft":false,"body":"<!-- nitrate-version-code: 1020 -->",
             "assets":[{"name":"nitrate-mobile-0.0.0-dev.20.apk","browser_download_url":"https://example/a.apk"},
                       {"name":"nitrate-desktop-0.0.0-dev.20.zip","browser_download_url":"https://example/d.zip"},
                       {"name":"nitrate-desktop-0.0.0-dev.20.msi","browser_download_url":"https://example/d.msi"}]}]"""

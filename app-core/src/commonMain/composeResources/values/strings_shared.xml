@@ -60,7 +60,7 @@
     <string name="partners_invite_terms_together_ask">Keep pace is on: spoilers are hidden by the group's progress, and playing something the group has not watched yet asks first.</string>
     <string name="partners_schedule_note_open">Anything someone in the group has watched with it stays open, so whoever is behind can catch up.</string>
     <string name="partners_schedule_note_locked">Playing ahead is not allowed.</string>
-    <string name="partners_schedule_note_nitrate_only">Only Nitrate keeps to it: Jellyfin's own apps do not know about it.</string>
+    <string name="partners_schedule_note_nitrate_only">Only Raven keeps to it: Jellyfin's own apps do not know about it.</string>
     <string name="partners_cadence_binge">Binge</string>
     <string name="partners_cadence_daily">Daily</string>
     <string name="partners_cadence_every_few_days">Every few days</string>
@@ -72,7 +72,7 @@
     <string name="partners_order_separate">Separate</string>
     <string name="partners_order_sequential">Sequential</string>
     <string name="partners_order_note">Separate: each title keeps its own pace. Sequential: the titles go one after another, each starting when the one before is done. For a mixed order, such as two shows interleaved, make a playlist and watch that.</string>
-    <string name="partners_together_about">When on, spoilers past the group's progress are hidden, and Nitrate asks before you play something the group has not watched yet.</string>
+    <string name="partners_together_about">When on, spoilers past the group's progress are hidden, and Raven asks before you play something the group has not watched yet.</string>
     <string name="partners_together_about_locked">When on, spoilers past the group's progress are hidden, and what the group has not watched yet plays only when you watch it together.</string>
     <string name="partners_invite_terms_meet_each">Live Group Sessions: %1$s. The group meets then to watch each title's next part together.</string>
     <string name="partners_session_note">A regular time to watch live together.\nEveryone is reminded 15 minutes before, and asked to start when it's time.</string>
@@ -126,7 +126,7 @@
     <string name="partners_opens_later">Opens later</string>
     <string name="partners_watch_together">Watch together</string>
     <string name="plugin_partners_name">Watch groups</string>
-    <string name="plugin_partners_description">Watch with others: shared progress, schedules and a Home row. Requires the Nitrate Companion.</string>
+    <string name="plugin_partners_description">Watch with others: shared progress, schedules and a Home row. Requires the Raven Companion.</string>
     <string name="partners_guard_individually">Watch as Individual</string>
     <string name="partners_guard_opens_after">once the group has watched the one before</string>
     <string name="partners_guard_not_out">%1$s · group with %2$s
@@ -157,7 +157,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     </plurals>
     <!-- Plugins: names and descriptions (Settings → Plugins) -->
     <string name="plugin_channels_name">Channels</string>
-    <string name="plugin_channels_description">TV channels from your library, with a guide the household shares. Requires the Nitrate Companion.</string>
+    <string name="plugin_channels_description">TV channels from your library, with a guide the household shares. Requires the Raven Companion.</string>
     <string name="plugin_writing_name">Writing pane</string>
     <string name="plugin_writing_description">A screenplay editor beside the video or on its own, for Fountain, Final Draft and Fade In files.</string>
     <string name="plugin_previous_episode_name">Watching out of order</string>
@@ -312,7 +312,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_setup_session">Live Group Session</string>
     <string name="partners_setup_together">Keep pace</string>
     <string name="partners_setup_heading">Step %1$d of %2$d · %3$s</string>
-    <string name="partners_setup_sent">Sent. If this person is on this server, they will see it the next time they open Nitrate.</string>
+    <string name="partners_setup_sent">Sent. If this person is on this server, they will see it the next time they open Raven.</string>
     <string name="partners_mark_watched">Watched · %1$s</string>
     <string name="partners_mark_unwatched">Not watched · %1$s</string>
     <string name="partners_mark_question">Also mark it watched in %1$s, where it is also next?</string>
@@ -446,7 +446,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_continue_end">End for me</string>
     <string name="partners_session_from">from %1$s</string>
     <string name="partners_title_unavailable">Your account cannot open %1$s on this server. Ask the server's admin to check that it is shared with you and in a library you have access to.</string>
-    <string name="partners_title_failed">%1$s could not be loaded. Nitrate keeps trying while this page is open.</string>
+    <string name="partners_title_failed">%1$s could not be loaded. Raven keeps trying while this page is open.</string>
     <string name="partners_invited_short">Invited · by %1$s</string>
     <string name="partners_invited_word">Invited</string>
     <string name="partners_invited_by">by %1$s</string>
@@ -516,7 +516,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="doctor_device_check_played_dropped">The device check played your library's hardest %1$s file smoothly here (%2$s of %3$s frames dropped).</string>
     <string name="doctor_device_check_found_your">The device check found your library's hardest %1$s file too demanding here (%2$s of %3$s frames dropped).</string>
     <string name="doctor_decoded_software_here">%1$s is decoded in software here</string>
-    <string name="doctor_device_has_no_decoder">This device has no %1$s decoder of its own, so Nitrate decodes it in software. %2$s If the picture stutters or breaks up, have the server convert it.</string>
+    <string name="doctor_device_has_no_decoder">This device has no %1$s decoder of its own, so Raven decodes it in software. %2$s If the picture stutters or breaks up, have the server convert it.</string>
     <string name="doctor_convert_time">Convert this time</string>
     <string name="doctor_from_moment_play_server">From this moment, for this play: the server converts the picture; the audio is sent as it is.</string>
     <string name="doctor_video_interlaced_made_old">The video is interlaced (made for old TVs), and this device cannot show it as it is</string>
@@ -583,7 +583,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="doctor_device_cannot_decode">This device cannot decode %1$s</string>
     <string name="doctor_there_no_decoder_device">There is no %1$s decoder on this device, so the server converts the picture.</string>
     <string name="doctor_try_anyway">Try %1$s anyway</string>
-    <string name="doctor_some_devices_play_more">Some devices play more than they report. If it fails, Nitrate goes back to converting.</string>
+    <string name="doctor_some_devices_play_more">Some devices play more than they report. If it fails, Raven goes back to converting.</string>
     <string name="doctor_version_h_hevc_would">A version in H.264 or HEVC would play directly on this device.</string>
     <string name="doctor_file_beyond_decoder">This %1$s file is beyond the decoder</string>
     <string name="doctor_device_decodes_but_not">This device decodes %1$s, but not this file's kind, so the server converts the picture.</string>
@@ -594,9 +594,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="doctor_limited_p_here_set">%1$s is limited to %2$sp here (set after the playback test)</string>
     <string name="doctor_lift_p_limit">Lift the %1$sp limit for %2$s</string>
     <string name="doctor_was_set_because_larger">It was set because larger %1$s videos stuttered here.</string>
-    <string name="doctor_device_decodes_software_only">this device decodes %1$s in software only, which Nitrate keeps to 1080p</string>
+    <string name="doctor_device_decodes_software_only">this device decodes %1$s in software only, which Raven keeps to 1080p</string>
     <string name="doctor_allow_anyway">Allow %1$s %2$s anyway</string>
-    <string name="doctor_software_decoding_may_stutter">Software decoding may stutter. If it fails, Nitrate goes back to converting.</string>
+    <string name="doctor_software_decoding_may_stutter">Software decoding may stutter. If it fails, Raven goes back to converting.</string>
     <string name="doctor_device_s_decoder_only">this device's %1$s decoder only goes up to %2$sp</string>
     <string name="doctor_video_more_than_device">The video is %1$s, more than this device supports, so the server scales it down.</string>
     <string name="doctor_video_but_server_scales">The video is %1$s, but %2$s. The server scales it down.</string>
@@ -654,7 +654,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- Playback fixer: sound and picture out of step (core-android PlaybackSession) -->
     <!-- Playback trail: each step from the file to the screen (core playback/PlaybackTrail) -->
     <string name="trail_file">The file</string>
-    <string name="trail_nitrate">Nitrate</string>
+    <string name="trail_nitrate">Raven</string>
     <string name="trail_jellyfin_server">Jellyfin server</string>
     <string name="trail_measured_here">Measured here</string>
     <string name="trail_device">This device</string>
@@ -701,7 +701,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="trail_not_yet">Not yet</string>
     <string name="trail_file_hdr_but_sdr">the file is HDR but SDR arrived</string>
     <string name="trail_decoded">Decoded by</string>
-    <string name="trail_nitrate_s_processing">Nitrate's processing</string>
+    <string name="trail_nitrate_s_processing">Raven's processing</string>
     <string name="trail_none_picture_goes_decoded">None: the picture goes on as decoded</string>
     <string name="trail_went_out">Went out</string>
     <string name="trail_not_known">Not known</string>
@@ -860,7 +860,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="tvcheck_receiver_did_not_show_2">The receiver did not show %1$s in the check</string>
     <string name="tvcheck_not_sure_what_receiver">%1$s: not sure what the receiver showed</string>
     <!-- TV check: whole sentences (core playback/TvCheck) -->
-    <string name="tvcheck_kind_nitrate">Nitrate's decoder</string>
+    <string name="tvcheck_kind_nitrate">Raven's decoder</string>
     <string name="tvcheck_kind_software">software decoder</string>
     <string name="tvcheck_kind_hardware">hardware decoder</string>
     <string name="tvcheck_no_hdr_at_all">The TV showed no HDR at all. Check the receiver's 4K signal setting (Enhanced on Denon), the TV's enhanced/deep-colour mode for that input, an 18 Gbps cable, and the device's display settings (Dynamic range: Adaptive).</string>
@@ -888,9 +888,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="stutter_always_convert">Always convert %1$s</string>
     <string name="stutter_always_convert_ten_bit">Always convert 10-bit %1$s</string>
     <string name="stutter_always_convert_above">Always convert %1$s above %2$dp</string>
-    <string name="stutter_always_nitrate">Always use Nitrate's decoder for %1$s</string>
+    <string name="stutter_always_nitrate">Always use Raven's decoder for %1$s</string>
     <string name="stutter_saved">Saved for this device. Change it in Picture &amp; Sound → Advanced → Formats.</string>
-    <string name="trouble_picture_nitrate">%1$s · Nitrate's decoder</string>
+    <string name="trouble_picture_nitrate">%1$s · Raven's decoder</string>
     <string name="trouble_picture_software">%1$s · Android's software decoder</string>
     <string name="trouble_picture_way">Picture · %1$s</string>
     <string name="trouble_server_converts">Server converts</string>
@@ -963,7 +963,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="other">%1$s days ago</item>
     </plurals>
     <!-- Library playback overview: the report for the server logs and its settings (core playback/PlaybackOverview) -->
-    <string name="overview_report_title">Nitrate library playback overview</string>
+    <string name="overview_report_title">Raven library playback overview</string>
     <string name="overview_report_app">App: %1$s</string>
     <string name="overview_report_device">Device: %1$s</string>
     <string name="overview_report_library">Library: %1$s</string>
@@ -996,7 +996,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="overview_audio_converted">Audio converted</string>
     <string name="overview_picture_converted">Picture converted</string>
     <string name="overview_android_s_software_decoder">Android's software decoder</string>
-    <string name="overview_nitrate_s_decoder">Nitrate's decoder</string>
+    <string name="overview_nitrate_s_decoder">Raven's decoder</string>
     <string name="overview_surround_decoded_here">Surround decoded here</string>
     <!-- How it plays: the prediction for a title (core playback/PlaybackPrediction) -->
     <string name="predict_plays">Plays as it is</string>
@@ -1006,8 +1006,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="predict_hardware_decoder">Hardware decoder</string>
     <string name="predict_device_s_hardware">This device's hardware</string>
     <string name="predict_android_s_software_decoder">Android's software decoder</string>
-    <string name="predict_nitrate_s_software_decoder">Nitrate's software decoder (FFmpeg)</string>
-    <string name="predict_nitrate_s_ffmpeg">Nitrate's decoder</string>
+    <string name="predict_nitrate_s_software_decoder">Raven's software decoder (FFmpeg)</string>
+    <string name="predict_nitrate_s_ffmpeg">Raven's decoder</string>
     <string name="predict_no_picture">No picture</string>
     <string name="predict_nothing">Nothing</string>
     <string name="predict_sent_untouched_tv_receiver">Sent untouched for the TV or receiver to decode</string>
@@ -1086,12 +1086,12 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="predict_clip_outcome_by">%1$s: %2$s (%3$s)</string>
     <!-- Decoders (playback/Decoders) -->
     <string name="decoders_device_has_no_hardware">This device has no hardware decoder for %1$s; Android's own software decoder takes it</string>
-    <string name="decoders_device_s_decoder_failed">This device's decoder failed on it; Nitrate's decoder takes it this play, before anything is converted</string>
-    <string name="decoders_set_nitrate_s_decoder">%1$s is set to Nitrate's decoder (Formats)</string>
+    <string name="decoders_device_s_decoder_failed">This device's decoder failed on it; Raven's decoder takes it this play, before anything is converted</string>
+    <string name="decoders_set_nitrate_s_decoder">%1$s is set to Raven's decoder (Formats)</string>
     <string name="decoders_device_has_no_decoder">This device has no decoder for %1$s</string>
-    <string name="decoders_hardware_decodes_bit_only">The hardware decodes %1$s in 8-bit only; 10-bit goes to Nitrate's decoder (to 1080p)</string>
+    <string name="decoders_hardware_decodes_bit_only">The hardware decodes %1$s in 8-bit only; 10-bit goes to Raven's decoder (to 1080p)</string>
     <string name="decoders_hardware_does_not_support">The hardware does not support %1$s's %2$s profile</string>
-    <string name="decoders_level_above_hardware_s">Level %1$s is above the hardware's %2$s; Nitrate's decoder takes it at this size</string>
+    <string name="decoders_level_above_hardware_s">Level %1$s is above the hardware's %2$s; Raven's decoder takes it at this size</string>
     <string name="decoders_device_s_decoder_did">The device's decoder did not accept it</string>
     <string name="decoders_sent_untouched_tv_receiver">Sent untouched to the TV or receiver</string>
     <string name="decoders_apple_s_player_ios">Apple's player (iOS chooses the decoder)</string>
@@ -1116,7 +1116,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="audiopath_audio_file">Audio in file</string>
     <string name="audiopath_sent_untouched_tv_receiver">Sent untouched for the TV or receiver to decode</string>
     <string name="audiopath_decoded_device">Decoded on this device</string>
-    <string name="audiopath_nitrate_decoder_device_folded">Decoded by Nitrate's decoder, as this device's own gave only %1$s of the %2$s</string>
+    <string name="audiopath_nitrate_decoder_device_folded">Decoded by Raven's decoder, as this device's own gave only %1$s of the %2$s</string>
     <string name="audiopath_decoded_device_folded">Decoded on this device, which gave only %1$s of the %2$s</string>
     <string name="audiopath_audio_out">Audio out</string>
     <string name="audiopath_why_decoded">Why decoded</string>
@@ -1171,7 +1171,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="videopath_base">%1$s (its base layer)</string>
     <string name="videopath_base_kind">%1$s (%2$s, its base layer)</string>
     <string name="videopath_named">%1$s (%2$s)</string>
-    <string name="videopath_nitrate_sdr">shown as SDR without tone mapping: Nitrate's decoder does not output HDR, so colours may look washed out</string>
+    <string name="videopath_nitrate_sdr">shown as SDR without tone mapping: Raven's decoder does not output HDR, so colours may look washed out</string>
     <string name="videopath_tone_mapped_here">tone-mapped to SDR here</string>
     <string name="videopath_sent_hdr_no_tonemap">sent as HDR (this device's decoder does not tone-map; Server converts in Formats has the server do it)</string>
     <string name="videopath_sent_hdr_because">sent as HDR (%1$s)</string>
@@ -1264,8 +1264,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="devplays_server_deinterlaces_it">server deinterlaces it</string>
     <string name="devplays_deinterlaced_here">deinterlaced here</string>
     <string name="devplays_combed_but_here">Looked combed in the TV check, but it is deinterlaced here</string>
-    <string name="devplays_422_android">not in the device's decoders; Nitrate's software decoder takes it up to 1080p</string>
-    <string name="devplays_422_here">decoded by Nitrate's software decoder</string>
+    <string name="devplays_422_android">not in the device's decoders; Raven's software decoder takes it up to 1080p</string>
+    <string name="devplays_422_here">decoded by Raven's software decoder</string>
     <string name="devplays_ten_bit_slow">Its 10-bit files are decoded here in software, and the library's hardest one did not play smoothly</string>
     <string name="devplays_422_stuttered">It did not play smoothly in the checks, but it is decoded here in software</string>
     <string name="devplays_server_deinterlaces">Server deinterlaces</string>
@@ -1345,8 +1345,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ptest_have_server_convert_server">Have the server convert %1$s: %2$s %3$s; the server will tone-map</string>
     <string name="ptest_have_server_convert">Have the server convert %1$s: in %2$s, %3$s</string>
     <string name="ptest_have_server_convert_tv">Have the server convert %1$s: the TV reports it but it fails</string>
-    <string name="ptest_nitrate_decoder_all_channels">Use Nitrate's decoder for %1$s: decoded here (as Clearer dialogue, Fuller dialogue and Night need), this device's own decoder gave only %2$s of the 5.1 channels</string>
-    <string name="ptest_nitrate_decoder_misplaced">Use Nitrate's decoder for %1$s: decoded here (as Clearer dialogue, Fuller dialogue and Night need), this device's own decoder left %2$s</string>
+    <string name="ptest_nitrate_decoder_all_channels">Use Raven's decoder for %1$s: decoded here (as Clearer dialogue, Fuller dialogue and Night need), this device's own decoder gave only %2$s of the 5.1 channels</string>
+    <string name="ptest_nitrate_decoder_misplaced">Use Raven's decoder for %1$s: decoded here (as Clearer dialogue, Fuller dialogue and Night need), this device's own decoder left %2$s</string>
     <string name="ptest_clip_decoded_here">%1$s decoded here</string>
     <string name="ptest_clip_decoded_here_lower">%1$s decoded on this device</string>
     <string name="devplays_decoded_here_name">%1$s decoded here</string>
@@ -1506,7 +1506,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dmode_when_seamless">When seamless</string>
     <string name="dmode_always">Always</string>
     <string name="dmode_switches_tv_match_each">Switches the TV to match each video (a second or two of blank screen while it changes)</string>
-    <string name="dmode_stays_film_s_rate">Stays at the film's rate while you are in Nitrate: no switch back to the menus, none for the next film at that rate. Menus move a little less smoothly at 24 Hz.</string>
+    <string name="dmode_stays_film_s_rate">Stays at the film's rate while you are in Raven: no switch back to the menus, none for the next film at that rate. Menus move a little less smoothly at 24 Hz.</string>
     <string name="dmode_minutes">15 minutes</string>
     <string name="dmode_stays_film_s_rate_2">Stays at the film's rate for 15 minutes after the player closes, long enough to pick the next one, then goes back.</string>
     <string name="dmode_never">Never</string>
@@ -1657,10 +1657,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="sheet_hdmi_report">HDMI report</string>
     <string name="sheet_hdmi_unreadable">This box does not let apps read it: Android's view only</string>
     <!-- Nitrate decoder choice -->
-    <string name="ndec_label">Nitrate's decoder</string>
+    <string name="ndec_label">Raven's decoder</string>
     <string name="ndec_automatic">Automatic</string>
     <string name="fchoice_pcm">Decoded to PCM</string>
-    <string name="fchoice_pcm_nitrate">Decoded to PCM by Nitrate's decoder</string>
+    <string name="fchoice_pcm_nitrate">Decoded to PCM by Raven's decoder</string>
     <string name="fchoice_set_earlier">Set before choices were recorded</string>
     <string name="fchoice_set_by_you">Set by you, %1$s</string>
     <string name="fchoice_set_by_playback_test">Set by the playback test, %1$s</string>
@@ -1669,7 +1669,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="fchoice_set_by_fixer">Set by the playback fixer, %1$s</string>
     <string name="fchoice_set_by_your_setup">Set by Your setup, %1$s</string>
     <string name="fchoice_set_by_overview">Set by the library playback overview, %1$s</string>
-    <string name="fchoice_by_nitrate">decoded by Nitrate's decoder</string>
+    <string name="fchoice_by_nitrate">decoded by Raven's decoder</string>
     <string name="fchoice_by_device">decoded by this device's decoder</string>
     <string name="fchoice_by_device_folds">decoded by this device's decoder, which gives only %1$s channels</string>
     <string name="fchoice_untouched">sent untouched to the TV or receiver</string>
@@ -1683,7 +1683,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">%1$d format changed from Automatic, %2$d of them by a check or fixer.</item>
         <item quantity="other">%1$d formats changed from Automatic, %2$d of them by a check or fixer.</item>
     </plurals>
-    <string name="fchoice_summary">Sent untouched: %1$s. Nitrate's decoder: %2$s. Server converts: %3$s. %4$s</string>
+    <string name="fchoice_summary">Sent untouched: %1$s. Raven's decoder: %2$s. Server converts: %3$s. %4$s</string>
     <!-- Receiver fixes -->
     <string name="rfix_do_the_same">Do the same</string>
     <string name="rfix_reports_delay">%1$s reports picture %2$s ms, audio %3$s ms: audio sync %4$s</string>
@@ -1739,7 +1739,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="checkup_admin_asked">Your server's admin asked for a checkup</string>
     <string name="checkup_system_updated">This device's software was updated</string>
     <string name="checkup_hdr_to_sdr">HDR to SDR here</string>
-    <string name="checkup_needs_companion">Requires the Nitrate Companion on your server</string>
+    <string name="checkup_needs_companion">Requires the Raven Companion on your server</string>
     <string name="checkup_not_timed">Not timed for %1$s</string>
     <string name="checkup_not_timed_tunnelled">Not timed for %1$s · tunnelled</string>
     <string name="checkup_starting_point">Starting point from the HDMI report: time it to be sure</string>
@@ -1866,7 +1866,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="avsync_heard_nothing">Nothing heard</string>
     <string name="avsync_heard_noise">Heard sound, but not the beeps</string>
     <string name="avsync_heard_it">Heard</string>
-    <string name="avsync_tv_no_response">The TV did not respond: is Nitrate open on it?</string>
+    <string name="avsync_tv_no_response">The TV did not respond: is Raven open on it?</string>
     <string name="avsync_recorder_failed">The camera or microphone could not be used</string>
     <string name="avsync_not_every_flash">Could not see every flash: point the camera at the screen</string>
     <plurals name="avsync_all_speakers_heard">
@@ -2035,11 +2035,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="notice_subtitle_missing">The subtitle file for this track is missing on the server, so this plays without subtitles. Scanning the library in Jellyfin brings the list of subtitles up to date.</string>
     <string name="notice_subtitles_on_their_way">The server is preparing the subtitles for this file. They will appear as soon as they are ready.</string>
     <string name="notice_subtitles_did_not_come">The server could not provide these subtitles. To try again, turn them off and on.</string>
-    <string name="notice_nitrate_decodes_picture">%1$s could not decode this picture (%2$s, %3$s). Nitrate's decoder takes it this time; nothing is converted.</string>
-    <string name="notice_nitrate_decodes_audio">%1$s could not decode this audio (%2$s, %3$s). Nitrate's decoder takes it this time; nothing is converted.</string>
+    <string name="notice_nitrate_decodes_picture">%1$s could not decode this picture (%2$s, %3$s). Raven's decoder takes it this time; nothing is converted.</string>
+    <string name="notice_nitrate_decodes_audio">%1$s could not decode this audio (%2$s, %3$s). Raven's decoder takes it this time; nothing is converted.</string>
     <string name="notice_server_converts_audio">%1$s could not decode this audio (%2$s, %3$s). The server converts just the audio this time; the picture still plays as it is. To always convert %2$s here: Why converting? in the player, or Settings → Picture &amp; Sound → Advanced → Formats.</string>
     <string name="notice_server_converts_picture">%1$s could not decode this picture (%2$s, %3$s). The server converts just the picture this time; the audio still plays as it is. To always convert %2$s here: Why converting? in the player, or Settings → Picture &amp; Sound → Advanced → Formats.</string>
-    <string name="notice_nitrate_decodes_conversion">%1$s could not decode the server's conversion (%2$s, %3$s). Nitrate's decoder takes it this time.</string>
+    <string name="notice_nitrate_decodes_conversion">%1$s could not decode the server's conversion (%2$s, %3$s). Raven's decoder takes it this time.</string>
     <string name="notice_simpler_conversion">%1$s could not decode the server's conversion (%2$s). The server converts it again as 8-bit H.264 this time.</string>
     <string name="notice_server_converts_file">%1$s could not play this file as it is (%2$s). The server converts it this time; other files still play as they are.</string>
     <string name="notice_second_subtitle_failed">Could not load the second subtitle: %1$s</string>
@@ -2536,7 +2536,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="hcheck_timing">Sound and picture timing</string>
     <string name="hcheck_timing_explain">Files whose audio can drift from the picture in some players or when converted. Remuxing usually fixes it.</string>
     <string name="hcheck_no_seeking">Cannot be skipped through</string>
-    <string name="hcheck_no_seeking_explain">Files with no index where players look for it: skipping restarts them or does nothing. Nitrate offers to have the server repackage one as it plays; remuxing the file fixes it for good.</string>
+    <string name="hcheck_no_seeking_explain">Files with no index where players look for it: skipping restarts them or does nothing. Raven offers to have the server repackage one as it plays; remuxing the file fixes it for good.</string>
     <string name="hcheck_variable_rate">Variable frame rate</string>
     <string name="hcheck_variable_rate_explain">Files whose frame rate changes as they play (anime often mixes 23.976 and 29.97). The TV's refresh rate can follow only one, so the other parts judder a little.</string>
     <string name="hcheck_duplicates">Duplicate copies</string>
@@ -2550,11 +2550,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="hcheck_missing_episodes">Missing episodes</string>
     <string name="hcheck_missing_episodes_explain">Episodes that have aired but are not in the library.</string>
     <string name="hcheck_track_tags">Incorrectly tagged tracks</string>
-    <string name="hcheck_track_tags_explain">Files whose default and forced tags contradict the contents of their tracks. Nitrate chooses tracks by their contents and leaves the files unchanged.</string>
+    <string name="hcheck_track_tags_explain">Files whose default and forced tags contradict the contents of their tracks. Raven chooses tracks by their contents and leaves the files unchanged.</string>
     <string name="hcheck_signs_track">Missing signs and songs tracks</string>
     <string name="hcheck_signs_track_explain">Dubbed releases whose only signs or forced track contains the full dialogue, or which lack the signs and songs track found in other episodes.</string>
     <string name="hcheck_original_unknown">Original language unknown</string>
-    <string name="hcheck_original_unknown_explain">Titles with audio in more than one language and no original language in their Jellyfin metadata, so Nitrate cannot distinguish the original audio from a dub.</string>
+    <string name="hcheck_original_unknown_explain">Titles with audio in more than one language and no original language in their Jellyfin metadata, so Raven cannot distinguish the original audio from a dub.</string>
     <string name="hfix_find_images">Find artwork</string>
     <string name="hfix_find_metadata">Find details</string>
     <string name="hfix_identify">Identify…</string>
@@ -2578,22 +2578,22 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="health_conv_range">%1$s on this display</string>
     <string name="health_conv_audio">%1$s audio</string>
     <string name="tth_audio_in">Audio in %1$s</string>
-    <string name="tth_original_instead">Nitrate takes the original from the audio the file marks default; refreshing the metadata may add the original language</string>
+    <string name="tth_original_instead">Raven takes the original from the audio the file marks default; refreshing the metadata may add the original language</string>
     <string name="tth_untagged">untagged</string>
     <string name="tth_only_forced_full">The only %1$s forced track contains the full dialogue</string>
     <string name="tth_only_signs_full">The only %1$s signs track contains the full dialogue</string>
-    <string name="tth_signs_full_instead">Nitrate treats it as full subtitles, so viewers watching the dub see no subtitles</string>
+    <string name="tth_signs_full_instead">Raven treats it as full subtitles, so viewers watching the dub see no subtitles</string>
     <string name="tth_full_forced">Full %1$s subtitles tagged as forced</string>
-    <string name="tth_full_forced_instead">Nitrate treats the track as full subtitles</string>
+    <string name="tth_full_forced_instead">Raven treats the track as full subtitles</string>
     <string name="tth_empty_default">Empty %1$s subtitle track tagged as default</string>
     <string name="tth_empty_forced">Empty %1$s subtitle track tagged as forced</string>
-    <string name="tth_ignores_tag">Nitrate ignores the tag</string>
+    <string name="tth_ignores_tag">Raven ignores the tag</string>
     <string name="tth_foreign_not_forced">%1$s foreign-language subtitles not tagged as forced</string>
-    <string name="tth_foreign_instead">Nitrate shows them with %1$s audio</string>
+    <string name="tth_foreign_instead">Raven shows them with %1$s audio</string>
     <string name="tth_signs_default">Signs and songs track set as default alongside %1$s audio</string>
-    <string name="tth_signs_default_instead">Nitrate shows full subtitles to viewers who watch with subtitles</string>
+    <string name="tth_signs_default_instead">Raven shows full subtitles to viewers who watch with subtitles</string>
     <string name="tth_audio_no_subs">%1$s audio set as default with no subtitles enabled</string>
-    <string name="tth_audio_no_subs_instead">Nitrate adds %1$s subtitles for viewers who do not speak %2$s</string>
+    <string name="tth_audio_no_subs_instead">Raven adds %1$s subtitles for viewers who do not speak %2$s</string>
     <string name="tth_missing_signs">No %1$s signs and songs track, although other episodes have one</string>
     <string name="tth_missing_signs_instead">Viewers watching the dub see no subtitles in these episodes</string>
     <plurals name="hlabel_episodes">
@@ -2705,7 +2705,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="speed_step_search">Library search</string>
     <string name="speed_step_search_detail">Searching the whole library for 100 titles with details: the server's database at work</string>
     <string name="speed_step_home">Home page</string>
-    <string name="speed_step_home_detail">Loading every row of Home, all at once as Nitrate does; each part is timed on its own</string>
+    <string name="speed_step_home_detail">Loading every row of Home, all at once as Raven does; each part is timed on its own</string>
     <string name="speed_step_download">Download speed</string>
     <string name="speed_step_download_detail">Downloading 2 MB from the server</string>
     <string name="speed_step_parse">Reading on this device</string>
@@ -2996,7 +2996,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="sv_nothing_close">Nothing the server thinks is close.</string>
     <!-- Playback guide -->
     <string name="guide_which_tool_use">Which tool to use</string>
-    <string name="guide_nitrate_plays_files_they">Nitrate plays files as they are whenever it can, and only lets your server convert what this device cannot play. These tools show you what happens, why, and how to fix it.</string>
+    <string name="guide_nitrate_plays_files_they">Raven plays files as they are whenever it can, and only lets your server convert what this device cannot play. These tools show you what happens, why, and how to fix it.</string>
     <string name="guide_something_looks_sounds_wrong">Something looks or sounds wrong right now: open the player's Info. Its Path shows every step from the file to the screen.</string>
     <string name="guide_checking_one_title_before">Checking one title before you play it: open it and choose How it plays.</string>
     <string name="guide_checking_whole_library_settings">Checking the whole library: Settings → Tools → Checkup → Library playback overview.</string>
@@ -3004,8 +3004,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="guide_still_having_problems_send">Still having problems: send a log (player Info, or Settings → Tools → Send device report). It is saved on your server for its admin.</string>
     <string name="guide_settings_these_tools_change">The settings these tools change (each format: Automatic, This device or Server converts; direct play) are in Settings → Tools → Advanced playback settings, the same page as Picture &amp; Sound → Advanced.</string>
     <string name="guide_while_plays_info_path">While it plays: Info and its Path</string>
-    <string name="guide_open_player_s_controls">Open the player's controls and choose Info. The top shows the picture and the audio as they are now. Below it, Path lists each step from the file to the screen and who did it: the file, Nitrate, your server, this device, and you.</string>
-    <string name="guide_read_picture_from_what">Read Picture from 1 to 8: what the file is, what Nitrate asked the server for, what the server did, what arrived, the decoder, what went out, and what the TV should show.</string>
+    <string name="guide_open_player_s_controls">Open the player's controls and choose Info. The top shows the picture and the audio as they are now. Below it, Path lists each step from the file to the screen and who did it: the file, Raven, your server, this device, and you.</string>
+    <string name="guide_read_picture_from_what">Read Picture from 1 to 8: what the file is, what Raven asked the server for, what the server did, what arrived, the decoder, what went out, and what the TV should show.</string>
     <string name="guide_sound_works_same_way">Sound works the same way, ending with what the receiver should show.</string>
     <string name="guide_anything_amber_turned_out">Anything in amber turned out differently from what was expected. The line under it says what was expected.</string>
     <string name="guide_if_server_converted_you">If the server converted it and you would like to know why, choose Why converting? It offers fixes when there are any.</string>
@@ -3029,15 +3029,15 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="guide_smoothness_shows_how_long">Smoothness shows how long it took to start, any stops to buffer, dropped frames, and the network against what the file needs.</string>
     <string name="guide_when_server_converts_server">When the server converts, Server reported shows what it really did and whether it keeps up.</string>
     <string name="guide_tv_receiver_check">TV &amp; receiver check</string>
-    <string name="guide_settings_tools_tv_receiver">Settings → Tools → Checkup → TV &amp; receiver check plays short clips from your server (they come with the Nitrate Companion plugin), each about 20 seconds: HDR10, Dolby Vision, HLG, and Dolby Digital, Dolby Digital Plus, Dolby TrueHD, DTS and 7.1 audio.</string>
+    <string name="guide_settings_tools_tv_receiver">Settings → Tools → Checkup → TV &amp; receiver check plays short clips from your server (they come with the Raven Companion plugin), each about 20 seconds: HDR10, Dolby Vision, HLG, and Dolby Digital, Dolby Digital Plus, Dolby TrueHD, DTS and 7.1 audio.</string>
     <string name="guide_choose_check_them_all">Choose Check them all, or one clip.</string>
     <string name="guide_picture_clips_watch_tv">Picture clips: watch for the TV's HDR or Dolby Vision badge, or its picture mode changing to an HDR one (open the TV's picture settings while it plays to check).</string>
     <string name="guide_sound_clips_watch_receiver">Sound clips: watch the receiver's display for the format, and listen: each speaker plays in turn as it is named on screen.</string>
     <string name="guide_say_what_you_saw">Say what you saw. Your answers are kept for this device and shown in How it plays, and What to do suggests any setting to change.</string>
     <string name="guide_dolby_vision_clip_shows">The Dolby Vision 5 clip shows green or purple colours when Dolby Vision is not being processed: that is the clip working, not a fault in the clip.</string>
     <string name="guide_audio_sync_check_your">Audio sync check with your phone</string>
-    <string name="guide_phone_android_iphone_settings">On a phone (Android or iPhone), Settings → Tools → Checkup → Check with your phone times your TV's sound against its picture. Nitrate on the TV plays short clips of white flashes and beeps: in each way its sound can go out (decoded in stereo, 5.1 and 7.1, and each surround format sent untouched), at 60 and 50 Hz as well as a film's 24, and in HDR10, HLG, HDR10+, Dolby Vision and dual-layer Dolby Vision (profile 7, played as this TV plays it). The phone's camera sees the flashes and its microphone hears the beeps, and the gap between them is your TV's and receiver's own delay.</string>
-    <string name="guide_open_nitrate_tv_sit">Open Nitrate on the TV, sit where you watch, and point the phone's camera at the screen.</string>
+    <string name="guide_phone_android_iphone_settings">On a phone (Android or iPhone), Settings → Tools → Checkup → Check with your phone times your TV's sound against its picture. Raven on the TV plays short clips of white flashes and beeps: in each way its sound can go out (decoded in stereo, 5.1 and 7.1, and each surround format sent untouched), at 60 and 50 Hz as well as a film's 24, and in HDR10, HLG, HDR10+, Dolby Vision and dual-layer Dolby Vision (profile 7, played as this TV plays it). The phone's camera sees the flashes and its microphone hears the beeps, and the gap between them is your TV's and receiver's own delay.</string>
+    <string name="guide_open_nitrate_tv_sit">Open Raven on the TV, sit where you watch, and point the phone's camera at the screen.</string>
     <string name="guide_choose_start_each_format">Choose Start. Each format plays for about half a minute, and the first is timed again at the end: Save is offered only when the two agree.</string>
     <string name="guide_also_listens_each_speaker">It also listens: each speaker in turn, and a few seconds of a film you have watched for the formats no clip can test. A format that played nothing gets a button to decode it on the TV instead.</string>
     <string name="guide_choose_save_your_tv">Choose Save on your TV. The TV adds each correction whenever its sound goes out that way; Picture &amp; Sound → Your equipment there shows them, with Clear.</string>
@@ -3058,7 +3058,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="guide_tone_mapped_sdr_server">"Tone-mapped to SDR by the server": your server converted it. Its reason says why: often HDR10 or Dolby Vision set to Server converts, or the display not reporting HDR.</string>
     <string name="guide_if_tv_can_show">If the TV can show HDR (check with the TV &amp; receiver check), set HDR10 and Dolby Vision to This device in Settings → Tools → Advanced playback settings.</string>
     <string name="guide_if_really_cannot_server">If it really cannot, the server's tone mapping needs to be on: an admin can check it in Server-side settings → Converting on the server.</string>
-    <string name="guide_sent_hdr_android_reports">"Sent as HDR. Android reports no HDR": Nitrate sent the HDR on, but Android says the display does not accept it, so the device may turn it into SDR itself (Fire TV does in Adaptive). If the picture looks dim, try Fire TV's Always HDR (Display &amp; Sounds → Display → Dynamic Range Settings). For real HDR, see the next section.</string>
+    <string name="guide_sent_hdr_android_reports">"Sent as HDR. Android reports no HDR": Raven sent the HDR on, but Android says the display does not accept it, so the device may turn it into SDR itself (Fire TV does in Adaptive). If the picture looks dim, try Fire TV's Always HDR (Display &amp; Sounds → Display → Dynamic Range Settings). For real HDR, see the next section.</string>
     <string name="guide_tv_never_shows_hdr">The TV never shows HDR</string>
     <string name="guide_device_only_sends_hdr">The device only sends HDR when the TV, and any receiver or soundbar in between, tell it they can take it.</string>
     <string name="guide_receiver_turn_enhanced_k">On the receiver, turn on its enhanced 4K or HDR signal setting for that input (Denon: Video → 4K Signal Format → Enhanced).</string>
@@ -3075,7 +3075,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="guide_stutter_judder_stopping_buffer">Stutter, judder or stopping to buffer</string>
     <string name="guide_path_s_smoothness_refresh">Path's Smoothness and Refresh rate parts say which it is.</string>
     <string name="guide_judder_uneven_motion_slow">Judder (uneven motion in slow pans): the TV's refresh rate does not suit the film. Set Match frame rate to Always in Picture &amp; Sound.</string>
-    <string name="guide_tired_screen_going_black">Tired of the screen going black when you leave a film? Stay at the film's rate (Picture &amp; Sound) keeps it for the menus: Always (until you leave Nitrate), 15 minutes, or Never.</string>
+    <string name="guide_tired_screen_going_black">Tired of the screen going black when you leave a film? Stay at the film's rate (Picture &amp; Sound) keeps it for the menus: Always (until you leave Raven), 15 minutes, or Never.</string>
     <string name="guide_stops_buffer_network_slower">Stops to buffer with "the network is slower than the stream needs": use a wired connection or 5 GHz Wi-Fi. A bitrate limit makes the server send it smaller instead.</string>
     <string name="guide_too_slow_real_time">"Too slow for real time" from the server: its converting needs hardware acceleration (an admin's setting).</string>
     <string name="guide_many_dropped_frames_software">Many dropped frames with a software decoder: this device cannot decode that format smoothly. Another version of the title may play better.</string>
@@ -3225,7 +3225,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="writing_fadein_missing">Fade In only lets you download scripts from your own file list, and this one is not there.</string>
     <string name="writing_fadein_unsaved">Fade In has not saved your latest changes yet. Try again in a moment.</string>
     <string name="writing_fadein_failed">The script could not be brought over from Fade In. Try again, or choose Download in Fade In’s file list.</string>
-    <string name="writing_fadein_unreadable">Nitrate could not read this Fade In script. If it has a password, remove the password in Fade In first.</string>
+    <string name="writing_fadein_unreadable">Raven could not read this Fade In script. If it has a password, remove the password in Fade In first.</string>
     <string name="writing_fadein_created">Added from Fade In</string>
     <string name="writing_fadein_updated">Updated from Fade In</string>
     <string name="writing_fadein_same">Already the same as in Fade In</string>
@@ -3235,12 +3235,12 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="writing_fadein_send_failed">The script could not be sent to Fade In, and nothing there has changed. Try again in a moment.</string>
     <string name="writing_fadein_send_unsure">Fade In has not confirmed that it received the script. Check Fade In’s file list before you send it again.</string>
     <string name="writing_fadein_refused">Fade In did not accept the script: “%1$s”</string>
-    <string name="writing_fadein_new_why">This script is not connected to one in Fade In. If it is already there, open it in Fade In and choose Bring into Nitrate instead.</string>
+    <string name="writing_fadein_new_why">This script is not connected to one in Fade In. If it is already there, open it in Fade In and choose Bring into Raven instead.</string>
     <string name="writing_fadein_gone_why">The script this one is connected to is no longer among your Fade In files.</string>
-    <string name="writing_fadein_locked_why">This script is locked or shared in Fade In, or another file in the same folder has the same name, so Nitrate will not replace it.</string>
-    <string name="writing_fadein_unsafe_why">Nitrate could not change Fade In’s file without risking something in it, so nothing was sent.</string>
-    <string name="writing_fadein_waiting">Changed in both Fade In and Nitrate. Open the script to choose what to keep.</string>
-    <string name="writing_fadein_changed">Last matched Fade In %1$s. Changed in Nitrate since.</string>
+    <string name="writing_fadein_locked_why">This script is locked or shared in Fade In, or another file in the same folder has the same name, so Raven will not replace it.</string>
+    <string name="writing_fadein_unsafe_why">Raven could not change Fade In’s file without risking something in it, so nothing was sent.</string>
+    <string name="writing_fadein_waiting">Changed in both Fade In and Raven. Open the script to choose what to keep.</string>
+    <string name="writing_fadein_changed">Last matched Fade In %1$s. Changed in Raven since.</string>
     <string name="writing_fadein_brought">Last matched Fade In %1$s</string>
     <string name="writing_fadein_draft">Before the latest changes from Fade In</string>
     <string name="writing_place_from">From %1$s</string>
@@ -3296,7 +3296,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ss_no_limit">No limit</string>
     <string name="ss_language">%1$s (%2$s)</string>
     <string name="ss_language_any">Any (the file's default)</string>
-    <string name="ss_reach_applies">Applies in Nitrate</string>
+    <string name="ss_reach_applies">Applies in Raven</string>
     <string name="ss_reach_jellyfin_apps">Jellyfin's own apps only</string>
     <string name="ss_reach_info">For reference</string>
     <string name="ss_render_where">(Change in: %1$s)</string>
@@ -3312,7 +3312,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ss_subtitle_mode">Subtitle mode</string>
     <string name="ss_remember_audio">Remember audio selections</string>
     <string name="ss_remember_subtitles">Remember subtitle selections</string>
-    <string name="ss_remember_note">The server keeps your last choice for each title (by track number) and offers it next time, in any app. Nitrate's own choices come first: they are kept per show, so the next episode follows, matched by language and track name.</string>
+    <string name="ss_remember_note">The server keeps your last choice for each title (by track number) and offers it next time, in any app. Raven's own choices come first: they are kept per show, so the next episode follows, matched by language and track name.</string>
     <string name="ss_group_playback">Playback permissions</string>
     <string name="ss_where_user_profile">Jellyfin dashboard → Users → you → Profile (your server's admin)</string>
     <string name="ss_playback_allowed">Media playback allowed</string>
@@ -3325,7 +3325,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ss_mbps">%1$s Mbps</string>
     <string name="ss_remote_bitrate_note">On top of this device's own limit in Settings → Picture &amp; Sound.</string>
     <string name="ss_downloads">Downloads allowed</string>
-    <string name="ss_downloads_note">Off: Nitrate cannot save titles to this device.</string>
+    <string name="ss_downloads_note">Off: Raven cannot save titles to this device.</string>
     <string name="ss_group_home">Home and libraries</string>
     <string name="ss_where_home_display">Jellyfin → your profile → Home and Display</string>
     <string name="ss_missing_episodes">Show missing episodes</string>
@@ -3333,13 +3333,13 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ss_hide_watched_latest">Hide watched in Latest</string>
     <string name="ss_library_order">Library order</string>
     <string name="ss_server_order">The server's order</string>
-    <string name="ss_library_order_note">The order libraries are listed in Nitrate's menus.</string>
+    <string name="ss_library_order_note">The order libraries are listed in Raven's menus.</string>
     <string name="ss_my_media_excludes">Left out of My Media</string>
     <string name="ss_latest_excludes">Left out of Latest</string>
     <string name="ss_grouped_folders">Grouped libraries</string>
     <string name="ss_collections_view">Collections view</string>
     <string name="ss_next_episode_autoplay">Play the next episode automatically</string>
-    <string name="ss_next_episode_autoplay_note">Nitrate's Up Next card works either way.</string>
+    <string name="ss_next_episode_autoplay_note">Raven's Up Next card works either way.</string>
     <string name="ss_group_account">Account</string>
     <string name="ss_where_user">Jellyfin dashboard → Users → you (your server's admin)</string>
     <string name="ss_name">Name</string>
@@ -3404,8 +3404,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ss_mode_none_note">Subtitles never start by themselves.</string>
     <string name="ss_mode_smart_note">Subtitles in your language start when the audio is not in your language.</string>
     <!-- Server-side settings page: the Nitrate Companion -->
-    <string name="cs_title">Nitrate Companion</string>
-    <string name="cs_where">Jellyfin Dashboard → Plugins → Nitrate Companion</string>
+    <string name="cs_title">Raven Companion</string>
+    <string name="cs_where">Jellyfin Dashboard → Plugins → Nitrate Companion (its name in Jellyfin)</string>
     <string name="cs_plugin">Plugin</string>
     <string name="cs_version">Version</string>
     <string name="cs_answering">Installed and answering</string>
@@ -3413,7 +3413,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="cs_no_answer">no answer</string>
     <string name="cs_not_answering_note">Could not reach the server: %1$s. Its features are hidden until it answers.</string>
     <string name="cs_not_installed">Not installed</string>
-    <string name="cs_not_installed_note">Chat, shared screenplays, channels, watch groups, single sign-on, search what people say and the watch diary require it. An admin adds Nitrate's plugin repository under Dashboard → Plugins → Repositories, installs Nitrate Companion, then restarts Jellyfin.</string>
+    <string name="cs_not_installed_note">Chat, shared screenplays, channels, watch groups, single sign-on, search what people say and the watch diary require it. An admin adds Raven's plugin repository under Dashboard → Plugins → Repositories, installs it (Jellyfin lists it as Nitrate Companion), then restarts Jellyfin.</string>
     <string name="cs_lines_none">Nothing has been indexed yet. The "Index spoken lines" task runs nightly; to run it now, go to Dashboard → Scheduled tasks.</string>
     <string name="cs_lines_indexed">%1$d titles, %2$d lines indexed.</string>
     <string name="cs_off">%1$s. Off: turned off in the plugin's settings, or the plugin is older than this app.</string>
@@ -3433,7 +3433,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="cs_diary">Watch diary</string>
     <string name="cs_diary_what">Every watch kept, with ratings and notes</string>
     <string name="cs_together">Invites from older apps</string>
-    <string name="cs_together_what">Older Nitrate apps asking people to watch with them</string>
+    <string name="cs_together_what">Older Raven apps asking people to watch with them</string>
     <string name="cs_devices">Household devices</string>
     <string name="cs_devices_what">Each device's playback summary, for admins</string>
     <string name="cs_reports">Problem reports</string>
@@ -4296,8 +4296,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="comic_pdf_unsupported">PDF comics cannot be opened on this device.</string>
     <string name="comic_pdf_locked">This PDF cannot be opened (it may be locked with a password).</string>
     <string name="comic_pdf_no_pages">There are no pages in this PDF.</string>
-    <string name="comic_is_rar">This comic is a CBR (RAR) file. Install the Nitrate Companion plugin on the server to read CBR, CB7 and CBT, or convert it to CBZ (CLU can convert a whole library).</string>
-    <string name="comic_not_comic">This file is not a comic that Nitrate can open.</string>
+    <string name="comic_is_rar">This comic is a CBR (RAR) file. Install the Raven Companion plugin on the server to read CBR, CB7 and CBT, or convert it to CBZ (CLU can convert a whole library).</string>
+    <string name="comic_not_comic">This file is not a comic that Raven can open.</string>
     <string name="comic_send_failed">The server could not send this comic (%1$d).</string>
     <!-- Opening EPUBs (core-android books) -->
     <string name="epub_cannot_open">This EPUB cannot be opened.</string>
@@ -4394,7 +4394,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="other">Signed back in with your approval %1$s (%2$s times in all)</item>
     </plurals>
     <string name="notify_return_waiting_title">A device needs to sign back in</string>
-    <string name="notify_return_waiting_text">%1$s lost its sign-in. Open Nitrate to approve it.</string>
+    <string name="notify_return_waiting_text">%1$s lost its sign-in. Open Raven to approve it.</string>
     <string name="notify_returned_title">A device signed itself back in</string>
     <string name="notify_returned_text">%1$s lost its sign-in and is signed in again.</string>
     <string name="signin_incorrect">Incorrect username or password</string>
@@ -4471,7 +4471,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="trip_kind_phone">phone</string>
     <string name="trip_kind_tablet">tablet</string>
     <string name="trip_kind_computer">computer</string>
-    <string name="repair_from_copy">A settings file on this device was damaged, most likely because the power was lost while it was being saved. Nitrate replaced it with the copy it keeps, so only your most recent change may be missing.</string>
+    <string name="repair_from_copy">A settings file on this device was damaged, most likely because the power was lost while it was being saved. Raven replaced it with the copy it keeps, so only your most recent change may be missing.</string>
     <string name="repair_no_copy">A settings file on this device was damaged, most likely because the power was lost while it was being saved, and there was no usable copy on the device.</string>
     <string name="repair_playback_restored">Playback settings were restored from this device's backup on your server.</string>
     <string name="repair_playback_lost">Playback settings had no backup on your server and are back to their defaults.</string>
@@ -4525,7 +4525,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="verdict_hdr_unreported">the display does not report %1$s (Android says it shows %2$s)</string>
     <string name="verdict_no_hdr">no HDR</string>
     <string name="verdict_tone_mapped_plain">%1$s is not shown as it is here, so the server tone-maps it to SDR</string>
-    <string name="verdict_tone_mapped_nitrate">%1$s is tone-mapped to SDR by the server: only Nitrate's decoder takes this file here, and it does not output HDR</string>
+    <string name="verdict_tone_mapped_nitrate">%1$s is tone-mapped to SDR by the server: only Raven's decoder takes this file here, and it does not output HDR</string>
     <string name="verdict_tone_mapped">%1$s is tone-mapped to SDR by the server: %2$s</string>
     <!-- Dolby Vision profile 7 after the playback test -->
     <string name="p7_because">the playback test found %1$s showed no picture %2$s here, and %3$s</string>
@@ -4543,7 +4543,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="item_unavailable">You cannot open this on this server. It is in a library your account cannot access, or above your account's parental rating (or it was removed). Your server's admin can change that.</string>
     <string name="ask_title_not_on_server">That title is not on the server.</string>
     <string name="companion_not_restarted">The server was not restarted.</string>
-    <string name="companion_update_admin_only">Only an administrator can update the Nitrate Companion.</string>
+    <string name="companion_update_admin_only">Only an administrator can update the Raven Companion.</string>
     <string name="companion_restarting">Restarting the server…</string>
     <string name="family_admin_only">Only an account that manages the server can change this.</string>
     <string name="family_save_failed">Could not save the change. Try again in a moment.</string>
@@ -4607,8 +4607,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="mpvinfo_audio_output">Audio output</string>
     <string name="mpvinfo_buffered">Buffered</string>
     <string name="mpvinfo_last_message">Last message</string>
-    <string name="widget_open_app">Open Nitrate</string>
-    <string name="widget_sign_in">Open Nitrate to sign in</string>
+    <string name="widget_open_app">Open Raven</string>
+    <string name="widget_sign_in">Open Raven to sign in</string>
     <!-- Widgets -->
     <string name="widget_unreachable">Cannot reach your server.</string>
     <!-- The playback test's clips and results -->
@@ -4679,7 +4679,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="lvl_fps">%1$s fps</string>
     <string name="lvl_in_brackets">(%1$s)</string>
     <string name="lvl_decoder_up_to">decoder up to %1$s</string>
-    <string name="lvl_software_decoder">Nitrate's software decoder</string>
+    <string name="lvl_software_decoder">Raven's software decoder</string>
     <plurals name="lvl_ref_frames">
         <item quantity="one">%1$d ref frame</item>
         <item quantity="other">%1$d ref frames</item>
@@ -4694,12 +4694,12 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="pwatch_went_quiet">The TV stopped hearing from your phone</string>
     <string name="pwatch_stopped_on_tv">Stopped on the TV</string>
     <string name="pwatch_stopped_on_phone">Stopped on the phone</string>
-    <string name="pwatch_needs_companion">Requires the Nitrate Companion on your server</string>
+    <string name="pwatch_needs_companion">Requires the Raven Companion on your server</string>
     <string name="pwatch_nothing_new">Nothing new to check</string>
     <string name="pwatch_nothing_here">Nothing to check here</string>
     <!-- Screenplay transfer page and its messages -->
     <string name="transfer_page_lang">en</string>
-    <string name="transfer_page_title">Nitrate scripts</string>
+    <string name="transfer_page_title">Raven scripts</string>
     <string name="transfer_page_intro">Download scripts from your TV, or send scripts to it. Enter the PIN shown on the TV.</string>
     <string name="transfer_page_pin">PIN</string>
     <string name="transfer_page_open">Open</string>
@@ -4799,10 +4799,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="play_no_way">The server offered no way to play this item.</string>
     <string name="account_settings_missing">The server did not return the account's settings.</string>
     <string name="fadein_no_screenplay">There is no screenplay inside this .fadein file.</string>
-    <string name="party_needs_newer_companion">Live Group Sessions require a newer Nitrate Companion on the server.</string>
+    <string name="party_needs_newer_companion">Live Group Sessions require a newer Raven Companion on the server.</string>
     <string name="party_pick_group">Pick a watch group to watch with.</string>
     <string name="party_other_title_running">Your group already has a Live Group Session in progress for another title. Join it from the group's card, or end it first.</string>
-    <string name="trackfix_not_made_by_nitrate">This is not a track Nitrate made.</string>
+    <string name="trackfix_not_made_by_nitrate">This is not a track Raven made.</string>
     <string name="not_signed_in">You are not signed in.</string>
     <string name="stiming_no_file">there was no file to play</string>
     <string name="stiming_not_started">it did not start</string>
@@ -4865,7 +4865,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_clip_dolby_vision_5">Dolby Vision 5 · 4K</string>
     <string name="srv_clip_dolby_vision_5_look">Dolby Vision with normal colours. Green or purple colours mean it is not processed as Dolby Vision.</string>
     <string name="srv_clip_dolby_vision_7_fel_heavy">Dolby Vision 7 FEL · 4K, disc-like</string>
-    <string name="srv_clip_dolby_vision_7_fel_heavy_look">Played by Nitrate's playback test: dual-layer Dolby Vision at disc-like bitrate, converted and as its base layer.</string>
+    <string name="srv_clip_dolby_vision_7_fel_heavy_look">Played by Raven's playback test: dual-layer Dolby Vision at disc-like bitrate, converted and as its base layer.</string>
     <string name="srv_clip_dolby_vision_81">Dolby Vision 8.1 · 4K</string>
     <string name="srv_clip_dolby_vision_81_look">A Dolby Vision TV shows Dolby Vision; other HDR TVs show HDR10.</string>
     <string name="srv_clip_dts_51">DTS 5.1</string>
@@ -4923,14 +4923,14 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_clip_sync_walk51">Speaker walk · 5.1</string>
     <string name="srv_clip_sync_walk51_look">One beep per speaker in turn, for the phone to hear each play.</string>
     <string name="srv_clip_sync_walk51_opus">Speaker walk · Opus 5.1</string>
-    <string name="srv_clip_sync_walk51_opus_look">One beep per speaker in turn, in Opus (Nitrate decodes it), for the phone to hear each play.</string>
+    <string name="srv_clip_sync_walk51_opus_look">One beep per speaker in turn, in Opus (Raven decodes it), for the phone to hear each play.</string>
     <string name="srv_clip_sync_walk71">Speaker walk · 7.1</string>
     <string name="srv_clip_sync_walk71_look">One beep per speaker in turn, for the phone to hear each play.</string>
     <string name="srv_comic_book_not_changed">The book could not be changed: %1$s</string>
     <string name="srv_comic_book_unreadable">The book's file could not be read: %1$s</string>
     <string name="srv_comic_books_comicinfo_xml_no_content">The book's ComicInfo.xml has no content.</string>
     <string name="srv_comic_only_cbz_books_changed_here">Only CBZ books can be changed here. Convert CBR and others to CBZ first (CLU can convert a whole library).</string>
-    <string name="srv_comic_unknown_field">"%1$s" is not a ComicInfo field that Nitrate changes.</string>
+    <string name="srv_comic_unknown_field">"%1$s" is not a ComicInfo field that Raven changes.</string>
     <string name="srv_credits_dialogue">%1$s lines of dialogue over %2$s</string>
     <string name="srv_credits_few_lines">%1$s lines: a song at most</string>
     <string name="srv_credits_italic_lines">lines all in italics: lyrics</string>
@@ -5163,7 +5163,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_unwanted_only_mkv">Tracks can only be removed from MKV files.</string>
     <string name="srv_unwanted_rules_missing">The tracks to keep have not been chosen, or could not be read. Choose them again first.</string>
     <string name="srv_unwanted_dry_run_again">There is no finished check with the current choices. Run "Check for unwanted tracks" first.</string>
-    <string name="srv_unwanted_not_allowed">Nitrate is not allowed to modify media files.</string>
+    <string name="srv_unwanted_not_allowed">Raven is not allowed to modify media files.</string>
     <string name="srv_unwanted_already_removing">Tracks are already being removed. Wait for that to finish, or stop it first.</string>
     <string name="srv_unwanted_removed_gone">The removed tracks are no longer kept.</string>
     <string name="srv_unwanted_replaced_since">The file has been moved, replaced or changed since, so its tracks cannot be put back.</string>
@@ -5211,7 +5211,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_trackfix_title_no_such_subtitle_track">The title has no such subtitle track.</string>
     <string name="srv_trackfix_title_no_such_text_subtitle">The title has no such text subtitle track.</string>
     <string name="srv_trackfix_titles_file_could_not_found">The title's file could not be found on the server.</string>
-    <string name="srv_trackfix_track_made_by_nitrate_make">This track was made by Nitrate. Make tracks from the title's own full subtitle track.</string>
+    <string name="srv_trackfix_track_made_by_nitrate_make">This track was made by Raven. Make tracks from the title's own full subtitle track.</string>
     <string name="srv_trackfix_track_made_earlier_already_beside">A track made earlier is already beside this video. Undo it first to make it again.</string>
     <string name="srv_trackfix_track_marks_none_subtitles_as">This track marks none of its subtitles as forced.</string>
     <string name="srv_trackfix_tracks_already_being_made_other">Tracks are already being made for other titles. Wait for those to finish first.</string>

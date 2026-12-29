@@ -260,8 +260,8 @@ public class TrackPickingTests
     [Fact]
     public void MadeTracksAreKnownByTheirNamesEarlierOnesIncluded()
     {
-        Assert.Equal("foreign", TrackPicking.MadeKind("/tv/Show/S03E01.eng.Nitrate foreign lines.forced.srt"));
-        Assert.Equal("signs", TrackPicking.MadeKind("/tv/Show/S03E01.eng.Nitrate signs and songs.forced.ass"));
+        Assert.Equal("foreign", TrackPicking.MadeKind("/tv/Show/S03E01.eng.Raven foreign lines.forced.srt"));
+        Assert.Equal("signs", TrackPicking.MadeKind("/tv/Show/S03E01.eng.Raven signs and songs.forced.ass"));
         Assert.Equal("foreign", TrackPicking.MadeKind("/tv/Show/S03E01.eng.Foreign lines.forced.srt"));
         Assert.Equal("signs", TrackPicking.MadeKind("/tv/Show/S03E01.eng.Signs and songs.forced.srt"));
         Assert.Null(TrackPicking.MadeKind("/tv/Show/S03E01.eng.forced.srt"));
@@ -273,9 +273,9 @@ public class TrackPickingTests
     public void AMadeTrackIsNamedForNitrateAndEveryEarlierNameIsCheckedBeforeMakingAnother()
     {
         var names = TrackPicking.MadeNames(Path.Combine("tv", "Show", "S03E01.mkv"), "eng", "foreign", "srt");
-        Assert.Equal(Path.Combine("tv", "Show", "S03E01.eng.Nitrate foreign lines.forced.srt"), names[0]);
+        Assert.Equal(Path.Combine("tv", "Show", "S03E01.eng.Raven foreign lines.forced.srt"), names[0]);
         Assert.Contains(Path.Combine("tv", "Show", "S03E01.eng.Foreign lines.forced.srt"), names);
-        Assert.Contains(Path.Combine("tv", "Show", "S03E01.eng.Nitrate foreign lines.forced.ass"), names);
+        Assert.Contains(Path.Combine("tv", "Show", "S03E01.eng.Raven foreign lines.forced.ass"), names);
         Assert.All(names, n => Assert.Equal("foreign", TrackPicking.MadeKind(n)));
     }
 
@@ -283,7 +283,7 @@ public class TrackPickingTests
     public void AMadeAssScriptSaysItIsNitratesInItsHeader()
     {
         var marked = TrackPicking.MarkMade("[Script Info]\nTitle: Episode 1\nScriptType: v4.00+\n", TrackPicking.MadeSigns);
-        Assert.Equal("[Script Info]\n; Made by Nitrate: Nitrate signs and songs\nTitle: Episode 1\nScriptType: v4.00+\n", marked);
+        Assert.Equal("[Script Info]\n; Made by Raven: Raven signs and songs\nTitle: Episode 1\nScriptType: v4.00+\n", marked);
         Assert.Equal("1\n00:00:01,000 --> 00:00:02,000\nHi\n", TrackPicking.MarkMade("1\n00:00:01,000 --> 00:00:02,000\nHi\n", TrackPicking.MadeSigns));
     }
 }

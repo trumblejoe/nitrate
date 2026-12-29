@@ -1,4 +1,4 @@
-# Design: how Nitrate looks
+# Design: how Raven looks
 
 One set of rules for every app (TV, phone and tablet, iPhone and iPad, Windows), so a page drawn on one
 looks like the same page on the others. Feature docs say how each screen is built; this page says how it

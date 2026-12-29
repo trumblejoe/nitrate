@@ -63,7 +63,7 @@ fun MediaInfoDialog(text: String?, onDismiss: () -> Unit) {
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.media_info_title), modifier = Modifier.weight(1f))
-                IconButton(onClick = { text?.let { platformActions.copy(it, "Nitrate media info"); copied = true } }, enabled = text != null) {
+                IconButton(onClick = { text?.let { platformActions.copy(it, "Raven media info"); copied = true } }, enabled = text != null) {
                     Icon(CopyIcon, stringResource(Res.string.media_info_copy))
                 }
             }

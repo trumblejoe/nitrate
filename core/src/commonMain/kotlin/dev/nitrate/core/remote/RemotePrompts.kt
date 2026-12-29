@@ -43,7 +43,7 @@ data class RemotePrompt(
         const val ANSWER = "Nitrate.Answer"
 
         /** The phone app's client name: prompts go only to phones running Nitrate. */
-        const val PHONE_CLIENT = "Nitrate Mobile"
+        const val PHONE_CLIENT = ClientNames.PHONE
 
         /** The TV sends a question again this often while it's showing, for phones opening the remote meanwhile. */
         const val REPEAT_MS = 12_000L

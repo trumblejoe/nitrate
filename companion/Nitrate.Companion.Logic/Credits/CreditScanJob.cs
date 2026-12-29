@@ -77,10 +77,10 @@ public class CreditScanJob : IScheduledTask
     public string Key => "NitrateFindCreditScenes";
 
     /// <inheritdoc />
-    public string Description => "Reads the end of films and episodes so every app can skip the final credits, and Nitrate can skip to scenes during and after them. Also measures the black bars inside each video, so Nitrate's subtitles sit in them from the first frame, and how each film's dialogue sits in its mix, for Nitrate's Mix panel and Fuller dialogue.";
+    public string Description => "Reads the end of films and episodes so every app can skip the final credits, and Raven can skip to scenes during and after them. Also measures the black bars inside each video, so Raven's subtitles sit in them from the first frame, and how each film's dialogue sits in its mix, for Raven's Mix panel and Fuller dialogue.";
 
     /// <inheritdoc />
-    public string Category => "Nitrate Companion";
+    public string Category => "Raven Companion";
 
     /// <inheritdoc />
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers() => new[]

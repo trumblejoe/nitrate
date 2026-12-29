@@ -38,8 +38,8 @@ class WatchWidgetsTest {
 
     @Test fun emptySaysWhy() = runGlanceAppWidgetUnitTest {
         setAppWidgetSize(DpSize(200.dp, 120.dp))
-        provideComposable { Content(context, WidgetKind.NEXT_UP, Shown(emptyList(), "Open Nitrate to sign in").apply { title = "Next Up" }) }
+        provideComposable { Content(context, WidgetKind.NEXT_UP, Shown(emptyList(), "Open Raven to sign in").apply { title = "Next Up" }) }
         onNode(hasText("Next Up")).assertExists()
-        onNode(hasText("Open Nitrate to sign in")).assertExists()
+        onNode(hasText("Open Raven to sign in")).assertExists()
     }
 }

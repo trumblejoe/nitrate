@@ -145,7 +145,7 @@
     <string name="settings_pages_episode_pictures">Episode pictures</string>
     <string name="settings_pages_episode_pictures_detail">On cards in rows</string>
     <string name="settings_pages_tone_mapping">HDR on this screen without HDR</string>
-    <string name="settings_pages_h264_profiles">Not supported by this device's decoders: Nitrate's software decoder takes it up to 1080p</string>
+    <string name="settings_pages_h264_profiles">Not supported by this device's decoders: Raven's software decoder takes it up to 1080p</string>
     <string name="settings_pages_device_supports">Device supports it</string>
     <string name="settings_pages_device_does_not_report">Device does not report it</string>
     <string name="settings_pages_notify_blocked">Blocked by the phone · tap to allow</string>
@@ -154,14 +154,14 @@
     <string name="settings_pages_notify_new_seasons">New seasons</string>
     <string name="settings_pages_notify_new_seasons_detail">Shows you follow or have watched</string>
     <string name="settings_pages_notify_invites">Invites to watch</string>
-    <string name="settings_pages_notify_invites_detail">From older Nitrate versions</string>
+    <string name="settings_pages_notify_invites_detail">From older Raven versions</string>
     <string name="settings_pages_notify_group_requests">Watch group requests</string>
     <string name="settings_pages_notify_group_requests_detail">Invites and schedule changes</string>
     <string name="settings_pages_notify_session_reminders">Live Group Session reminders</string>
     <string name="settings_pages_notify_session_reminders_detail">15 minutes before</string>
     <string name="settings_pages_remote_searching">Searching for devices…</string>
     <string name="settings_pages_remote_none">No devices to control</string>
-    <string name="settings_pages_remote_none_detail">Open Nitrate or Jellyfin on your TV</string>
+    <string name="settings_pages_remote_none_detail">Open Raven or Jellyfin on your TV</string>
     <string name="settings_pages_remote_device">Device</string>
     <string name="settings_pages_remote_playing">Playing %1$s</string>
     <string name="settings_pages_subtitle_size">Size</string>
@@ -173,7 +173,7 @@
     <string name="settings_pages_subtitle_in_bars_note">On widescreen films, subtitles sit in the black bar below the picture. Turn this off for projection screens that mask the bars.</string>
     <string name="settings_pages_subtitle_styled">Styled subtitles (ASS/SSA)</string>
     <string name="settings_pages_checking">Checking…</string>
-    <string name="settings_pages_up_to_date">Nitrate is up to date</string>
+    <string name="settings_pages_up_to_date">Raven is up to date</string>
     <string name="settings_pages_update_available">%1$s is available</string>
     <string name="settings_pages_update_downloading">Downloading %1$d%</string>
     <string name="settings_pages_update_installing">Installing…</string>
@@ -185,12 +185,12 @@
     <string name="settings_pages_check_automatically">Check automatically</string>
     <string name="settings_pages_install_automatically">Install updates automatically</string>
     <string name="settings_pages_install_note_desktop_copy">Only the installed copy updates itself; this one opens the download page</string>
-    <string name="settings_pages_install_note_asks_once">This device asks once: after Nitrate has updated itself one time (Android 12 and later), later updates need no approval</string>
-    <string name="settings_pages_install_note_desktop">Downloaded quietly, installed as you close Nitrate</string>
-    <string name="settings_pages_install_note_quietly">Downloaded quietly, installed when you leave Nitrate and nothing is playing</string>
+    <string name="settings_pages_install_note_asks_once">This device asks once: after Raven has updated itself one time (Android 12 and later), later updates need no approval</string>
+    <string name="settings_pages_install_note_desktop">Downloaded quietly, installed as you close Raven</string>
+    <string name="settings_pages_install_note_quietly">Downloaded quietly, installed when you leave Raven and nothing is playing</string>
     <string name="settings_pages_beta_note">Fixes to try before everyone gets them</string>
     <string name="settings_pages_beta_note_on_beta">Fixes to try before everyone gets them. Off: the next stable release newer than this beta</string>
-    <string name="settings_pages_companion_title">Nitrate Companion on your server</string>
+    <string name="settings_pages_companion_title">Raven Companion on your server</string>
     <string name="settings_pages_companion_version">Version %1$s</string>
     <string name="settings_pages_restart_server">Restart the server</string>
     <string name="settings_pages_restart_playing">Something is playing · restart when it ends</string>
@@ -380,7 +380,7 @@
     <string name="trips_screen_leaving">Leaving %1$s</string>
     <string name="trips_screen_returning">Back %1$s</string>
     <string name="trips_screen_who_carries">Who carries it</string>
-    <string name="trips_screen_open_on_devices">Open Nitrate on each device that is coming</string>
+    <string name="trips_screen_open_on_devices">Open Raven on each device that is coming</string>
     <string name="trips_screen_what_to_pack">What to pack</string>
     <string name="trips_screen_filling">Filling…</string>
     <string name="trips_screen_fill_for_me">Fill it for me</string>
@@ -503,7 +503,7 @@
     <string name="problem_reports_from_settings">sent from Settings</string>
     <string name="problem_reports_title">Reports</string>
     <string name="problem_reports_loading">Loading…</string>
-    <string name="problem_reports_read_failed">Could not read them: %1$s. They require the Nitrate Companion plugin on the server.</string>
+    <string name="problem_reports_read_failed">Could not read them: %1$s. They require the Raven Companion plugin on the server.</string>
     <string name="problem_reports_none">No reports. A device's Settings → Send a report to your server puts one here.</string>
     <string name="problem_reports_open_report">Open report %1$s</string>
     <string name="problem_reports_report_number">Report %1$s</string>
@@ -537,7 +537,7 @@
     <string name="search_screen_play_from_here">Play from here</string>
 
     <!-- Household devices (HouseholdDevicesScreen.kt) -->
-    <string name="household_devices_read_failed">Could not read them: %1$s. They require the Nitrate Companion plugin on the server.</string>
+    <string name="household_devices_read_failed">Could not read them: %1$s. They require the Raven Companion plugin on the server.</string>
     <string name="household_devices_title">Household devices</string>
     <string name="household_devices_no_summaries">No summaries yet</string>
     <string name="household_devices_read_again">Read again</string>
@@ -552,7 +552,7 @@
     <string name="household_devices_hdr_reports">HDR Android reports: %1$s</string>
     <string name="household_devices_none">none</string>
     <string name="household_devices_to_review_count">%1$d to review</string>
-    <string name="household_devices_cannot_read">Cannot read this summary · update Nitrate on that device</string>
+    <string name="household_devices_cannot_read">Cannot read this summary · update Raven on that device</string>
     <string name="household_devices_group_device">Device</string>
     <string name="household_devices_model">Model: %1$s</string>
     <string name="household_devices_app">App: %1$s</string>
@@ -635,7 +635,7 @@
     <string name="checkup_screen_disagree">Warning: %1$d disagree</string>
     <string name="checkup_screen_device_plays">What this device plays</string>
     <string name="checkup_screen_in_use">in use</string>
-    <string name="checkup_screen_phone_check_detail">TV and receiver check, then audio sync · with Nitrate open on the TV</string>
+    <string name="checkup_screen_phone_check_detail">TV and receiver check, then audio sync · with Raven open on the TV</string>
     <string name="checkup_screen_tv_other_checks">The TV's other checks: Settings › Checkup on the TV</string>
     <string name="checkup_screen_only_these">Only these · nothing else asked again</string>
     <string name="checkup_screen_settings_before">Settings from before %1$s</string>
@@ -758,12 +758,12 @@
     <string name="player_screen_fix_sync">Audio out of sync? Fix it</string>
     <string name="player_screen_fix_stutter">Stuttering? Convert</string>
     <string name="player_screen_fix_converting">Why is it converting? Fix it</string>
-    <string name="player_screen_log_subject">Nitrate playback log</string>
+    <string name="player_screen_log_subject">Raven playback log</string>
     <string name="player_screen_log_share_title">Share playback log</string>
     <string name="player_screen_share">Share</string>
 
     <!-- Windows: closed while playing (desktopMain PlayingMarker.kt) -->
-    <string name="playing_marker_title">Nitrate closed while playing</string>
+    <string name="playing_marker_title">Raven closed while playing</string>
     <string name="playing_marker_last_time_title">Last time it closed while %1$s was playing.</string>
     <string name="playing_marker_last_time">Last time it closed while something was playing.</string>
     <string name="playing_marker_nothing_changed">Nothing has been changed. A report with what was playing, the logs and this PC's details helps find the cause.</string>
@@ -818,8 +818,8 @@
     <string name="come_back_title">Signing you back in</string>
     <string name="come_back_trying">%1$s asked this device to sign in again. This usually takes a moment.</string>
     <string name="come_back_waiting_title">Waiting for approval</string>
-    <string name="come_back_waiting">This device needs to be signed in to %1$s again. The person who looks after the server has been asked to approve it, so there is nothing you need to do. Nitrate opens by itself once they have.</string>
-    <string name="come_back_away">%1$s cannot be reached right now. Nitrate keeps trying, so there is nothing you need to do.</string>
+    <string name="come_back_waiting">This device needs to be signed in to %1$s again. The person who looks after the server has been asked to approve it, so there is nothing you need to do. Raven opens by itself once they have.</string>
+    <string name="come_back_away">%1$s cannot be reached right now. Raven keeps trying, so there is nothing you need to do.</string>
     <string name="come_back_signed_out_title">You have been signed out</string>
     <string name="come_back_signed_out">Sign in to %1$s again as %2$s.</string>
     <string name="come_back_other_way">Sign in another way</string>

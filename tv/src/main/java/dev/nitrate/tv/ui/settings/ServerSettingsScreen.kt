@@ -63,14 +63,14 @@ fun ServerSettingsScreen(container: AppContainer) {
                         settings ?: return@OutlinedButton
                         message = context.getString(R.string.server_settings_saving)
                         scope.launch {
-                            message = runCatching { container.server.sendClientLog("Nitrate server-side settings\n\n" + settings.render { it.string() }) }
+                            message = runCatching { container.server.sendClientLog("Raven server-side settings\n\n" + settings.render { it.string() }) }
                                 .fold({ context.getString(R.string.server_settings_saved_as, it) }, { context.getString(R.string.save_failed, it.said().toString()) })
                         }
                     }, enabled = settings != null, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.server_settings_save_to_logs)) }
                     OutlinedButton(onClick = {
                         settings ?: return@OutlinedButton
                         val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                        scope.launch { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Nitrate server-side settings", settings.render { it.string() })) }
+                        scope.launch { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Raven server-side settings", settings.render { it.string() })) }
                         message = if (clipboard != null) context.getString(R.string.server_settings_copied) else context.getString(R.string.server_settings_no_clipboard)
                     }, enabled = settings != null) { Text(stringResource(R.string.server_settings_copy)) }
                 }

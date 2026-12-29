@@ -54,7 +54,7 @@ class FileUpdateTest {
     }
 
     @Test
-    fun `changes made in the other app come in and everything of Nitrate's own stays`() {
+    fun `changes made in the other app come in and everything of Raven's own stays`() {
         for (f in formats) {
             val file = through(f) { it.replace("I know.", "I know. Go home.").replace("Gulls.", "Rain on the boards.\n\nGulls.") }
             val m = FileUpdate.compare(script, file, listOf(script))

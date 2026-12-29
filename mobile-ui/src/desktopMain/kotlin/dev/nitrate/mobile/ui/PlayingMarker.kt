@@ -57,7 +57,7 @@ object PlayingMarker {
             buildString {
                 appendLine("Playing: ${title.ifBlank { "(not known yet)" }}")
                 if (format.isNotBlank()) appendLine("File: $format")
-                appendLine("Video: " + if (output == VideoOutput.WINDOW) "mpv's own window (HDR out)" else "drawn by Nitrate")
+                appendLine("Video: " + if (output == VideoOutput.WINDOW) "mpv's own window (HDR out)" else "drawn by Raven")
                 appendLine("Windows' media overlay: " + if (mediaOverlay) "on" else "off")
                 if (refreshSwitched) appendLine("The display's refresh rate was switched for it")
                 if (at.isNotBlank()) appendLine("Started: ${at.replace('T', ' ')}")
@@ -126,7 +126,7 @@ object PlayingMarker {
                 setProperty("mediaOverlay", note.mediaOverlay.toString())
                 setProperty("refreshSwitched", note.refreshSwitched.toString())
                 setProperty("at", note.at.ifEmpty { java.time.LocalDateTime.now().withNano(0).toString() })
-            }.let { p -> f.outputStream().use { p.store(it, "Nitrate: playing (removed when the player closes cleanly)") } }
+            }.let { p -> f.outputStream().use { p.store(it, "Raven: playing (removed when the player closes cleanly)") } }
         }
     }
 }

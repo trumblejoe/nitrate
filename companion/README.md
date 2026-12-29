@@ -1,6 +1,6 @@
-# Nitrate Companion
+# Raven Companion
 
-A Jellyfin server plugin that adds what the Nitrate apps need and Jellyfin has no API for. The
+A Jellyfin server plugin that adds what the Raven apps need and Jellyfin has no API for. The
 apps work without it; features that need it say so and stay hidden.
 
 Features:
@@ -10,7 +10,7 @@ Features:
   chat of the TV it's next to without playing the video itself.
 - **Shared screenplays**: the owner invites people on the same server, and everyone writes in
   the script at once, seeing each other's cursors. Only the owner and invited people can open it.
-- **Single sign-on**: sign in to the Nitrate apps with your OpenID Connect identity provider
+- **Single sign-on**: sign in to the Raven apps with your OpenID Connect identity provider
   (Authentik, Authelia, Keycloak, Pocket ID...). Only existing Jellyfin users can sign in. Phones
   open the sign-in page in the browser; TVs show a QR code to finish on a phone.
 - **Watch partners**: watch groups per show (a pair is a group of two; one show can have several
@@ -29,7 +29,7 @@ In Jellyfin: **Dashboard → Plugins → Repositories → +**, and add
 
     https://github.com/trumblejoe/nitrate/releases/download/companion-repo/manifest.json
 
-Then install **Nitrate Companion** from the catalogue and restart the server. Each Nitrate release
+Then install **Nitrate Companion** (Raven Companion's name in Jellyfin) from the catalogue and restart the server. Each Raven release
 also carries the plugin as `nitrate-companion-<version>.zip` for installing by hand (unzip into the
 server's `plugins/Nitrate Companion_<version>` folder).
 
@@ -159,7 +159,7 @@ its settings: never change it.
 ## Licence
 
 GPL-3.0-or-later (see `LICENSE`), because it builds on Jellyfin's own GPL libraries. This covers
-only this folder; the Nitrate apps talk to it over HTTP.
+only this folder; the Raven apps talk to it over HTTP.
 
 It ships, or downloads once on first use, these others' works, all under the MIT licence:
 Whisper.net and whisper.cpp's tiny model (OpenAI Whisper) and the Silero speech detector, to

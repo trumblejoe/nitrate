@@ -18,7 +18,7 @@ object WindowsReport {
     /** The parts this PC adds to a report. */
     fun parts(): List<ReportPart> = buildList {
         add(ReportPart("This PC", details(), keepEnd = false))
-        crashRecords().takeIf { it.isNotBlank() }?.let { add(ReportPart("Windows' records of Nitrate closing", it, keepEnd = false)) }
+        crashRecords().takeIf { it.isNotBlank() }?.let { add(ReportPart("Windows' records of Raven closing", it, keepEnd = false)) }
     }
 
     /** The PC's hardware and system, one line each. */
@@ -46,7 +46,7 @@ object WindowsReport {
     internal fun werReports(localAppData: File?, nowMs: Long = System.currentTimeMillis()): List<Pair<String, String>> {
         val root = localAppData?.let { File(it, "Microsoft/Windows/WER") } ?: return emptyList()
         return listOf("ReportArchive", "ReportQueue").flatMap { File(root, it).listFiles().orEmpty().toList() }
-            .filter { d -> d.isDirectory && Regex("(?i)^(AppCrash|AppHang|BEX64|BEX)_(nitrate|java)").containsMatchIn(d.name) }
+            .filter { d -> d.isDirectory && Regex("(?i)^(AppCrash|AppHang|BEX64|BEX)_(raven|nitrate|java)").containsMatchIn(d.name) }
             .filter { nowMs - it.lastModified() < 14L * 24 * 60 * 60 * 1000 }
             .sortedByDescending { it.lastModified() }
             .take(5)
@@ -132,7 +132,7 @@ object WindowsReport {
         ${'$'}ErrorActionPreference = 'SilentlyContinue'
         ${'$'}ProgressPreference = 'SilentlyContinue'
         Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000, 1001, 1002; StartTime = (Get-Date).AddDays(-14) } -MaxEvents 500 |
-          Where-Object { ${'$'}_.Message -match '(?i)nitrate|java' } | Select-Object -First 6 | ForEach-Object {
+          Where-Object { ${'$'}_.Message -match '(?i)raven|nitrate|java' } | Select-Object -First 6 | ForEach-Object {
             "---- Event log: ${'$'}(${'$'}_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')) ${'$'}(${'$'}_.ProviderName) (event ${'$'}(${'$'}_.Id))"
             ${'$'}_.Message
           }

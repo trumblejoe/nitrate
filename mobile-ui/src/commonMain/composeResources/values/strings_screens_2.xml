@@ -98,7 +98,7 @@
     <string name="manage_item_id_hint_series">tt0944947, a TVDb number, or a themoviedb.org link</string>
     <string name="manage_item_id_hint_movie">tt9652782, a TMDb number, or a themoviedb.org link</string>
     <string name="manage_item_searching_by">Searching by %1$s %2$s</string>
-    <string name="manage_item_id_not_recognised">Not an ID or link Nitrate recognises</string>
+    <string name="manage_item_id_not_recognised">Not an ID or link Raven recognises</string>
     <string name="manage_item_search_failed">Search failed: %1$s</string>
     <string name="manage_item_no_matches">No matches</string>
     <string name="manage_item_use_match">Use “%1$s”?</string>
@@ -163,7 +163,7 @@
     <string name="settings_screen_group_tools">Tools</string>
     <string name="settings_screen_group_about">About</string>
     <string name="settings_screen_no_match">No setting matches "%1$s".</string>
-    <string name="settings_screen_companion_update_waiting">Server update waiting: Nitrate Companion %1$s</string>
+    <string name="settings_screen_companion_update_waiting">Server update waiting: Raven Companion %1$s</string>
     <string name="settings_screen_reports">Reports</string>
     <string name="settings_screen_reports_detail">Problem reports from the household's devices</string>
     <string name="settings_screen_reports_new">%1$d new</string>
@@ -225,7 +225,7 @@
     <string name="writing_screen_element_transition">Transition</string>
     <string name="writing_screen_unshared">No longer shared with you: kept here as your own</string>
     <string name="writing_screen_me">Me</string>
-    <string name="writing_screen_transfer_off_background">Off · Nitrate moved to the background</string>
+    <string name="writing_screen_transfer_off_background">Off · Raven moved to the background</string>
     <string name="writing_screen_import_failed">Could not import: %1$s</string>
     <string name="writing_screen_restored">Restored %1$d from the server</string>
     <string name="writing_screen_saved">Saved</string>
@@ -257,8 +257,8 @@
     <string name="writing_screen_export_fountain">Export .fountain</string>
     <string name="writing_access_title">Fade In Access</string>
     <string name="writing_place_fade_in">Fade In</string>
-    <string name="writing_place_nitrate">Nitrate</string>
-    <string name="writing_screen_offline">Offline: showing Nitrate instead of Fade In</string>
+    <string name="writing_place_nitrate">Raven</string>
+    <string name="writing_screen_offline">Offline: showing Raven instead of Fade In</string>
     <string name="writing_scripts_from_file">Import a file</string>
     <string name="writing_scripts_from_computer">Transfer to or from a computer</string>
     <string name="writing_scripts_from_computer_on">Transfer to or from a computer (on)</string>
@@ -268,8 +268,8 @@
     <string name="writing_access_sign_in">Sign in</string>
     <string name="writing_access_open_browser">Open in the browser</string>
     <string name="writing_access_first">Open Writing in Fade In</string>
-    <string name="writing_access_first_note">When you are signed in and online. Otherwise, Writing opens your scripts in Nitrate.</string>
-    <string name="writing_fadein_bring">Bring into Nitrate</string>
+    <string name="writing_access_first_note">When you are signed in and online. Otherwise, Writing opens your scripts in Raven.</string>
+    <string name="writing_fadein_bring">Bring into Raven</string>
     <string name="writing_fadein_bring_short">Bring in</string>
     <string name="writing_fadein_bringing">Bringing in…</string>
     <string name="writing_fadein_send">Send to Fade In</string>
@@ -279,8 +279,8 @@
     <string name="writing_fadein_as_new_cancel">Cancel</string>
     <string name="writing_fadein_which">Is this the same script?</string>
     <string name="writing_fadein_review">Changes from Fade In</string>
-    <string name="writing_fadein_follow">Keep Nitrate’s copies up to date</string>
-    <string name="writing_fadein_follow_note">When you leave Fade In, for scripts you have brought into Nitrate. If both have changed, you choose what to keep.</string>
+    <string name="writing_fadein_follow">Keep Raven’s copies up to date</string>
+    <string name="writing_fadein_follow_note">When you leave Fade In, for scripts you have brought into Raven. If both have changed, you choose what to keep.</string>
     <string name="writing_access_file_title">Downloaded from Fade In Access</string>
     <string name="writing_access_file_update">Update "%1$s"</string>
     <string name="writing_access_file_new">Add as a new script</string>
@@ -301,7 +301,7 @@
     <string name="writing_access_tv_sent">Sent. Your TV will now sign in.</string>
     <string name="writing_access_tv_done">Done</string>
     <string name="writing_access_tv_cancel">Cancel</string>
-    <string name="writing_access_tv_wrong_code">No TV signed in to this Nitrate account is showing that code.</string>
+    <string name="writing_access_tv_wrong_code">No TV signed in to this Raven account is showing that code.</string>
     <string name="writing_access_tv_failed">The sign-in could not be sent. Check your connection and try again.</string>
     <string name="writing_screen_open_failed">Could not open: %1$s</string>
     <string name="writing_screen_delete">Delete</string>
@@ -363,7 +363,7 @@
         <item quantity="other">Apply %1$d changes</item>
     </plurals>
     <string name="device_backup_back">Back</string>
-    <string name="device_backup_not_a_backup">That file is not a Nitrate settings backup</string>
+    <string name="device_backup_not_a_backup">That file is not a Raven settings backup</string>
     <string name="device_backup_saving">Saving…</string>
     <string name="device_backup_restored">Restored</string>
     <string name="device_backup_backed_up">Backed up to your server</string>
@@ -555,7 +555,7 @@
     <string name="customize_sheet_home_opens">Home opens on</string>
 
     <!-- QueryAnalyzerScreen.kt: the query analyzer -->
-    <string name="query_analyzer_server_times_added_companion">Server times added (Nitrate Companion)</string>
+    <string name="query_analyzer_server_times_added_companion">Server times added (Raven Companion)</string>
     <string name="query_analyzer_visit">Visit: %1$s</string>
     <string name="query_analyzer_this_run">This run</string>
     <string name="query_analyzer_recording">Recording · open a page, then Stop</string>
@@ -827,7 +827,7 @@
     <string name="phone_watch_part_done">Done</string>
     <string name="phone_watch_part_stopped">Stopped</string>
     <string name="phone_watch_part_watching">Watching the TV &amp; receiver check on %1$s</string>
-    <string name="phone_watch_part_quiet">Nothing for the phone yet · is Nitrate open on %1$s?</string>
+    <string name="phone_watch_part_quiet">Nothing for the phone yet · is Raven open on %1$s?</string>
     <string name="phone_watch_part_waiting">Waiting for a clip the phone can answer · answer the rest on the TV</string>
 
     <!-- DetailsParts.kt: details page lines -->
@@ -952,18 +952,18 @@
     <string name="writing_update_menu">Update from file</string>
     <string name="writing_update_title">Update from file</string>
     <string name="writing_update_note">The script as it is now is saved in Drafts first. Your notes, comments and cards stay.</string>
-    <string name="writing_update_no_base">Nitrate has no earlier version to compare with, so passages missing from the file are kept.</string>
+    <string name="writing_update_no_base">Raven has no earlier version to compare with, so passages missing from the file are kept.</string>
     <string name="writing_update_same">Nothing to update: the file says the same as this script.</string>
     <string name="writing_update_unrelated">This file looks like a different script.</string>
     <string name="writing_update_title_page">The title page in the file is different. This script keeps its own.</string>
-    <string name="writing_update_mine">In Nitrate</string>
+    <string name="writing_update_mine">In Raven</string>
     <string name="writing_update_file">In the file</string>
     <string name="writing_update_not_here">Not in this script</string>
     <string name="writing_update_removed">Not in the file</string>
-    <string name="writing_update_keep_mine">Keep Nitrate's</string>
+    <string name="writing_update_keep_mine">Keep Raven's</string>
     <string name="writing_update_use_file">Use the file's</string>
     <string name="writing_update_keep_both">Keep both</string>
-    <string name="writing_update_all_mine">Keep Nitrate's for all</string>
+    <string name="writing_update_all_mine">Keep Raven's for all</string>
     <string name="writing_update_all_file">Use the file's for all</string>
     <string name="writing_update_confirm">Update</string>
     <string name="writing_update_done">Updated from the file. The earlier version is in Drafts.</string>

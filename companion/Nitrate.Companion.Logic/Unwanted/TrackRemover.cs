@@ -655,7 +655,7 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
         // Turned off part-way: the files not yet changed stay as they are.
         if (!_tracks.Tasks.Allowed)
         {
-            throw new NoRoomException(Said.It("unwanted_not_allowed", "Nitrate is not allowed to modify media files."));
+            throw new NoRoomException(Said.It("unwanted_not_allowed", "Raven is not allowed to modify media files."));
         }
 
         var path = video.Path;

@@ -27,7 +27,7 @@ public class SsoTests
         _sso = new SsoService(() => _settings, _accounts, new HttpClient(_provider), _time);
     }
 
-    private static readonly SsoDevice Tv = new("dev-1", "Living room TV", "Nitrate TV", "1.0");
+    private static readonly SsoDevice Tv = new("dev-1", "Living room TV", "Raven TV", "1.0");
 
     private sealed class FakeAccounts : ISsoAccounts
     {

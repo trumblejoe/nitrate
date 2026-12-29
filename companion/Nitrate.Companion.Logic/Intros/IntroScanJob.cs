@@ -58,7 +58,7 @@ public class IntroScanJob : IScheduledTask
     public string Description => "Compares the opening minutes of each season's episodes and marks the intro they share, so Skip Intro works in every app.";
 
     /// <inheritdoc />
-    public string Category => "Nitrate Companion";
+    public string Category => "Raven Companion";
 
     /// <inheritdoc />
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers() => new[]

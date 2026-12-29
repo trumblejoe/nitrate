@@ -128,7 +128,7 @@ class DesktopThemeMusic(
         add("loop-file" to "inf")
         add("volume" to "0")
         // The name in Windows' volume mixer.
-        add("audio-client-name" to "Nitrate")
+        add("audio-client-name" to "Raven")
         if (windows) add("ao" to "wasapi")
     }
 

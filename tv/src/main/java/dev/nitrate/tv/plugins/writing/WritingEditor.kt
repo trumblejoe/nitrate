@@ -1236,13 +1236,13 @@ private class FountainHighlight(
     }
 }
 
-/** Writes to Downloads/Nitrate where a file manager or USB connection can reach it. */
+/** Writes to Downloads/Raven where a file manager or USB connection can reach it. */
 private fun exportToDownloads(context: android.content.Context, name: String, mime: String, bytes: ByteArray): String = runCatching {
     if (Build.VERSION.SDK_INT >= 29) {
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, name)
             put(MediaStore.Downloads.MIME_TYPE, mime)
-            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Nitrate")
+            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Raven")
         }
         val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error(context.getString(R.string.writing_editor_no_downloads))
         context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
