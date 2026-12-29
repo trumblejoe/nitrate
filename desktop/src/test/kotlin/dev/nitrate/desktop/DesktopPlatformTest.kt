@@ -13,37 +13,70 @@ class DesktopPlatformTest {
     fun `folders follow each system's conventions`() {
         val home = System.getProperty("user.home")
         val win = DesktopFolders.system(env = mapOf("APPDATA" to "C:\\Users\\a\\AppData\\Roaming", "LOCALAPPDATA" to "C:\\Users\\a\\AppData\\Local")::get, os = "Windows 11")
-        assertEquals(File("C:\\Users\\a\\AppData\\Roaming", "Nitrate"), win.data)
-        assertEquals(File("C:\\Users\\a\\AppData\\Local", "Nitrate\\cache"), win.cache)
+        assertEquals(File("C:\\Users\\a\\AppData\\Roaming", "Raven"), win.data)
+        assertEquals(File("C:\\Users\\a\\AppData\\Local", "Raven\\cache"), win.cache)
         assertEquals(File(home, "Videos\\Raven"), win.downloads)
         val linux = DesktopFolders.system(env = mapOf("XDG_DATA_HOME" to "/x/data")::get, os = "Linux")
-        assertEquals(File("/x/data", "nitrate"), linux.data)
-        assertEquals(File("$home/.cache", "nitrate"), linux.cache)
+        assertEquals(File("/x/data", "raven"), linux.data)
+        assertEquals(File("$home/.cache", "raven"), linux.cache)
         val mac = DesktopFolders.system(env = { null }, os = "Mac OS X")
-        assertEquals(File(home, "Library/Application Support/Nitrate"), mac.data)
+        assertEquals(File(home, "Library/Application Support/Raven"), mac.data)
         val one = DesktopFolders.system(env = mapOf("NITRATE_HOME" to "/tmp/n")::get, os = "Windows 11")
         assertEquals(File("/tmp/n", "data"), one.data)
     }
 
     @Test
-    fun `downloads made before the app was called Raven come along`() {
-        val videos = kotlin.io.path.createTempDirectory("raven-downloads").toFile()
-        val folders = DesktopFolders(File(videos, "data"), File(videos, "cache"), File(videos, "Raven"))
-        // Nothing from before: the new folder, made when something is downloaded.
-        assertEquals(File(videos, "Raven"), folders.withEarlierDownloads().downloads)
+    fun `what was kept before the app was called Raven comes along`() {
+        val home = kotlin.io.path.createTempDirectory("raven-home").toFile()
+        val env = mapOf("APPDATA" to "$home/Roaming", "LOCALAPPDATA" to "$home/Local", "XDG_DATA_HOME" to "$home/data", "XDG_CACHE_HOME" to "$home/cache")::get
+        fun put(path: String, text: String) = File(home, path).apply { parentFile.mkdirs(); writeText(text) }
 
-        val film = File(videos, "Nitrate/user/film/video.mkv").apply { parentFile.mkdirs(); writeText("film") }
-        File(videos, "Raven").mkdirs()
-        assertEquals(File(videos, "Raven"), folders.withEarlierDownloads().downloads)
-        assertEquals("film", File(videos, "Raven/user/film/video.mkv").readText())
-        assertTrue(!film.exists())
+        // macOS (its paths are plain on every system the tests run on).
+        put("Library/Application Support/Nitrate/session.json", "signed in")
+        put("Library/Caches/Nitrate/art.png", "art")
+        put("Library/Logs/Nitrate/mpv.log", "log")
+        put("Movies/Nitrate/user/film/video.mkv", "film")
+        val mac = DesktopFolders.atStart(env, "Mac OS X", home)
+        assertEquals("signed in", File(mac.data, "session.json").readText())
+        assertEquals("film", File(mac.downloads, "user/film/video.mkv").readText())
+        assertEquals("log", File(mac.logs, "mpv.log").readText())
+        assertEquals(listOf(File(home, "Library/Application Support/Raven"), File(home, "Library/Caches/Raven"), File(home, "Movies/Raven")), listOf(mac.data, mac.cache, mac.downloads))
+        assertTrue(home.walk().none { it.name == "Nitrate" })
+        // The next start finds it all where it is.
+        assertEquals("signed in", File(DesktopFolders.atStart(env, "Mac OS X", home).data, "session.json").readText())
 
-        // Something in both: nothing is touched, and the earlier downloads still play from where they are.
-        film.apply { parentFile.mkdirs(); writeText("another") }
-        assertEquals(File(videos, "Nitrate"), folders.withEarlierDownloads().downloads)
-        assertEquals("another", film.readText())
-        assertEquals("film", File(videos, "Raven/user/film/video.mkv").readText())
-        videos.deleteRecursively()
+        // Linux, whose logs are in the cache.
+        put("data/nitrate/session.json", "signed in")
+        put("cache/nitrate/logs/mpv.log", "log")
+        val linux = DesktopFolders.atStart(env, "Linux", home)
+        assertEquals("signed in", File(home, "data/raven/session.json").readText())
+        assertEquals("log", File(linux.logs, "mpv.log").readText())
+        assertEquals(File(home, "cache/raven/logs"), linux.logs)
+        home.deleteRecursively()
+    }
+
+    @Test
+    fun `a folder that can't be moved is used where it is, and one in use is never replaced`() {
+        val home = kotlin.io.path.createTempDirectory("raven-home").toFile()
+        val before = File(home, "Local/Nitrate/logs").apply { mkdirs() }
+        File(before, "mpv.log").writeText("old")
+        // A file where the new folder's parent should be: the move fails.
+        File(home, "blocked").writeText("")
+        assertEquals(before, DesktopFolders.moved(before, File(home, "blocked/logs")))
+        assertEquals("old", File(before, "mpv.log").readText())
+
+        val used = File(home, "Local/Raven/logs").apply { mkdirs() }
+        File(used, "mpv.log").writeText("new")
+        assertEquals(used, DesktopFolders.moved(before, used))
+        assertEquals("new", File(used, "mpv.log").readText())
+        assertEquals("old", File(before, "mpv.log").readText())
+
+        // Moved to a folder there but empty; the Nitrate folder that held it goes too.
+        used.deleteRecursively(); used.mkdirs()
+        assertEquals(used, DesktopFolders.moved(before, used))
+        assertEquals("old", File(used, "mpv.log").readText())
+        assertTrue(!File(home, "Local/Nitrate").exists())
+        home.deleteRecursively()
     }
 
     @Test

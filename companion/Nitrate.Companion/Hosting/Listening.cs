@@ -35,7 +35,7 @@ public interface IListening
 public sealed class Listening : IListening, IDisposable
 {
     /// <summary>Where the models are published (a fixed release, like the plugin repository's).</summary>
-    public const string ModelsUrl = "https://github.com/trumblejoe/nitrate/releases/download/companion-models/";
+    public const string ModelsUrl = "https://github.com/trumblejoe/raven/releases/download/companion-models/";
 
     /// <summary>The speech model: whisper.cpp's multilingual tiny model.</summary>
     public static readonly (string Name, string Sha256) SpeechModel = ("ggml-tiny.bin", "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21");

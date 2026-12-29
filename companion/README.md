@@ -27,7 +27,7 @@ Features:
 
 In Jellyfin: **Dashboard → Plugins → Repositories → +**, and add
 
-    https://github.com/trumblejoe/nitrate/releases/download/companion-repo/manifest.json
+    https://github.com/trumblejoe/raven/releases/download/companion-repo/manifest.json
 
 Then install **Raven Companion** from the catalogue and restart the server. Each Raven release
 also carries the plugin as `raven-companion-<version>.zip` for installing by hand (unzip into the

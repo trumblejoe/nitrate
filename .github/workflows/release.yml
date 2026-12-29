@@ -293,12 +293,8 @@ jobs:
         run: |
           mkdir dist
           # Only the apps this release carries (the plan job); the others stay on their last release.
-          # Each twice: apps installed before they were called Raven (December 2026) look for updates
-          # under the old names only. The copies can go once no such install is left.
-          for brand in raven nitrate; do
-            if [ "$MOBILE" = "true" ]; then cp mobile/build/outputs/apk/release/mobile-release.apk "dist/$brand-mobile-$NAME.apk"; fi
-            if [ "$TV" = "true" ]; then cp tv-apk/tv-release.apk "dist/$brand-tv-$NAME.apk"; fi
-          done
+          if [ "$MOBILE" = "true" ]; then cp mobile/build/outputs/apk/release/mobile-release.apk "dist/raven-mobile-$NAME.apk"; fi
+          if [ "$TV" = "true" ]; then cp tv-apk/tv-release.apk "dist/raven-tv-$NAME.apk"; fi
           cp companion.zip "dist/raven-companion-$COMPANION_VERSION.zip"
           if [ "$COMPANION_LOGIC_SIGNED" = "true" ]; then cp companion-logic.zip "dist/raven-companion-logic-$COMPANION_VERSION.zip"; fi
           if ls dist/*.apk >/dev/null 2>&1; then (cd dist && sha256sum *.apk > SHA256SUMS); fi
@@ -317,7 +313,6 @@ jobs:
           if [ "$IOS" = "true" ]; then files="${files:+$files · }iPhone/iPad (unsigned, sideload with AltStore, SideStore or Sideloadly): raven-ios-$NAME.ipa, added a little later"; fi
           if [ "$DESKTOP" = "true" ]; then files="${files:+$files · }Windows (unsigned; Windows may ask before running it): raven-desktop-$NAME.msi to install, or raven-desktop-$NAME.zip to unzip and run, added a little later"; fi
           files="${files:+$files · }Jellyfin server plugin: raven-companion-$COMPANION_VERSION.zip"
-          if ls dist/nitrate-* >/dev/null 2>&1 || [ "$DESKTOP" = "true" ]; then files="$files. The files named nitrate-… are the same apps, there for installs from before the app was called Raven to update from"; fi
           notes="For: ${APPS:-the Companion only} (the other apps had no changes and stay on their last release).
 
           $files
@@ -552,9 +547,7 @@ jobs:
         run: |
           test -f "dist/raven-desktop-$NAME.msi"
           test -f "dist/raven-desktop-$NAME.zip"
-          # And under the old names, which installs from before the app was called Raven look for.
-          for ext in msi zip; do cp "dist/raven-desktop-$NAME.$ext" "dist/nitrate-desktop-$NAME.$ext"; done
-          gh release upload "$TAG" dist/raven-desktop-"$NAME".{msi,zip} dist/nitrate-desktop-"$NAME".{msi,zip} --clobber
+          gh release upload "$TAG" "dist/raven-desktop-$NAME.msi" "dist/raven-desktop-$NAME.zip" --clobber
 
   # SHA256SUMS for everything the release ended up with, written once at the end (the apps' updaters
   # check downloads against it), so the publish jobs never rewrite it at the same time. The iOS

@@ -1,10 +1,10 @@
-# Tests nitrate-device-tests.ps1 without a TV: adb, the questions and the server are stood in for.
+# Tests raven-device-tests.ps1 without a TV: adb, the questions and the server are stood in for.
 # Runs in Windows PowerShell 5.1 and PowerShell 7 (.github/workflows/device-tests.yml runs both).
 $ErrorActionPreference = 'Stop'
-$work = Join-Path ([IO.Path]::GetTempPath()) "nitrate-device-tests-$PID"
+$work = Join-Path ([IO.Path]::GetTempPath()) "raven-device-tests-$PID"
 $from = Join-Path $work 'build'
 New-Item -ItemType Directory -Force -Path $from | Out-Null
-. (Join-Path $PSScriptRoot 'nitrate-device-tests.ps1') -Load -Source $from -Folder (Join-Path $work 'app data')
+. (Join-Path $PSScriptRoot 'raven-device-tests.ps1') -Load -Source $from -Folder (Join-Path $work 'app data')
 New-Item -ItemType Directory -Force -Path $Folder | Out-Null
 $windows = $env:OS -eq 'Windows_NT'
 
@@ -16,6 +16,19 @@ function Assert-Throws([scriptblock]$Body, [string]$Pattern, [string]$What) {
     $said = ''; try { & $Body | Out-Null } catch { $said = $_.Exception.Message }
     if ($said -match $Pattern) { Write-Host "ok    $What" } else { $script:failures++; Write-Host "FAIL  $What (said: $said)" }
 }
+
+# The folder from before the app was called Raven.
+$kept = $Folder
+$earlier = Join-Path $work 'Nitrate device tests'
+New-Item -ItemType Directory -Force -Path (Join-Path $earlier 'results') | Out-Null
+Set-Content -LiteralPath (Join-Path $earlier 'config.json') -Value 'mine'
+Set-Content -LiteralPath (Join-Path $earlier 'nitrate-device-tests.ps1') -Value 'old'
+$Folder = Join-Path $work 'Raven device tests'
+Move-Earlier $earlier
+Assert-Equal 'mine' (Get-Content -LiteralPath (Join-Path $Folder 'config.json')) 'the settings from before come along'
+Assert-Equal $false (Test-Path -LiteralPath $earlier) 'and their folder is gone'
+Assert-Equal $false (Test-Path -LiteralPath (Join-Path $Folder 'nitrate-device-tests.ps1')) 'with the old script'
+$Folder = $kept
 
 # The real way of running a program: output, exit code, and the time limit.
 $script:Device = ''
@@ -71,7 +84,7 @@ Reset-Tv; Start-Setup
 $config = Read-Json 'config.json'
 Assert-Equal '192.168.1.50:5555' $config.tv 'the TV''s port is added'
 Assert-Equal 'G0AA' $config.serial 'the TV is remembered by its serial number'
-Assert-Equal $true (Test-Path (Join-Path $Folder 'nitrate-device-tests.ps1')) 'the script keeps its own copy'
+Assert-Equal $true (Test-Path (Join-Path $Folder 'raven-device-tests.ps1')) 'the script keeps its own copy'
 
 New-Build
 Reset-Tv; $script:tv.state = 'error: device offline'

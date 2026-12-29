@@ -95,7 +95,7 @@ fun DiaryScreen(actions: AppActions) {
                 Text(stringResource(Res.string.diary_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                 if (!list.isNullOrEmpty()) TextButton(onClick = {
                     val offset = dev.nitrate.mobile.platform.timeZoneOffsetMs()
-                    files.save("nitrate-diary-letterboxd.csv", "text/csv", Diary.letterboxdCsv(list, offset).encodeToByteArray())
+                    files.save("raven-diary-letterboxd.csv", "text/csv", Diary.letterboxdCsv(list, offset).encodeToByteArray())
                 }) { Text(stringResource(Res.string.diary_export)) }
             }
             message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }

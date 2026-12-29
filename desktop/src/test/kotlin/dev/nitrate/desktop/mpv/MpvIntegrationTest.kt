@@ -39,7 +39,7 @@ class MpvIntegrationTest {
         val api = JnaMpvApi.create(lib as LibMpvLoader.Result.Loaded)!!
         // No audio device on a build machine: mpv's null output.
         api.setOption("ao", "null")
-        val player = LibMpvPlayer(api, MpvConfig(VideoOutput.SOFTWARE, hardwareDecoding = false, spdif = "", volume = 100, userAgent = "Nitrate/test"), windowId = { 0 })
+        val player = LibMpvPlayer(api, MpvConfig(VideoOutput.SOFTWARE, hardwareDecoding = false, spdif = "", volume = 100, userAgent = "Raven/test"), windowId = { 0 })
         try {
             runDesktopComposeUiTest(320, 180) {
                 setContent { player.Video(Modifier.size(320.dp, 180.dp)) }
@@ -78,7 +78,7 @@ class MpvIntegrationTest {
         repeat(3) {
             val api = JnaMpvApi.create(lib as LibMpvLoader.Result.Loaded)!!
             api.setOption("ao", "null")
-            val player = LibMpvPlayer(api, MpvConfig(VideoOutput.SOFTWARE, hardwareDecoding = false, spdif = "", volume = 100, userAgent = "Nitrate/test"), windowId = { 0 })
+            val player = LibMpvPlayer(api, MpvConfig(VideoOutput.SOFTWARE, hardwareDecoding = false, spdif = "", volume = 100, userAgent = "Raven/test"), windowId = { 0 })
             val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
             val meter = dev.nitrate.mobile.ui.DesktopChannelMeter(player, scope)
             player.load(MpvMedia(clip.absolutePath, emptyMap(), startSeconds = 0.0, audioId = null, subtitleId = 0))

@@ -76,7 +76,7 @@ fun DesktopSyncHost(container: AppContainer) {
                 hardwareDecoding = s.hardwareDecoding,
                 spdif = dev.nitrate.core.playback.DesktopPlayback.spdifOption(s.bitstream),
                 volume = 100,
-                userAgent = "Nitrate/${container.platform.identity.version}",
+                userAgent = "Raven/${container.platform.identity.version}",
             ),
         )
     }

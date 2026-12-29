@@ -22,53 +22,79 @@ import java.util.Properties
 
 /** Where the desktop app keeps its things, as each system expects. */
 class DesktopFolders(
-    /** Settings, sign-ins, scripts: Windows %APPDATA%\Nitrate, macOS Application Support, Linux XDG data. */
+    /** Settings, sign-ins, scripts: Windows %APPDATA%\Raven, macOS Application Support, Linux XDG data. */
     val data: File,
-    /** Thrown away freely: Windows %LOCALAPPDATA%\Nitrate\cache, macOS Caches, Linux XDG cache. */
+    /** Thrown away freely: Windows %LOCALAPPDATA%\Raven\cache, macOS Caches, Linux XDG cache. */
     val cache: File,
     /** Downloaded videos: the user's Videos (Movies on macOS) folder, in Raven. */
     val downloads: File,
-    /** The app's and the player's logs: Windows %LOCALAPPDATA%\Nitrate\logs, macOS ~/Library/Logs/Nitrate, Linux beside the cache. */
+    /** The app's and the player's logs: Windows %LOCALAPPDATA%\Raven\logs, macOS ~/Library/Logs/Raven, Linux beside the cache. */
     val logs: File = File(cache, "logs"),
 ) {
-    /**
-     * These folders with the downloads made before the app was called Raven, in a Nitrate folder beside
-     * the new one: moved to it, or, when that can't be done now (one of them is open, or the new folder has
-     * something in it), used where they are until it can.
-     */
-    fun withEarlierDownloads(): DesktopFolders {
-        val earlier = File(downloads.parentFile ?: return this, "Nitrate")
-        if (downloads.name != "Raven" || earlier.list().isNullOrEmpty()) return this
-        // Only an empty folder is deleted (File.delete refuses any other).
-        if (downloads.exists() && !downloads.delete()) return DesktopFolders(data, cache, earlier, logs)
-        return if (earlier.renameTo(downloads)) this else DesktopFolders(data, cache, earlier, logs)
-    }
-
     companion object {
         /** The system's own places; NITRATE_HOME puts everything in one folder instead (tests, portable use). */
-        fun system(env: (String) -> String? = System::getenv, os: String = System.getProperty("os.name").orEmpty()): DesktopFolders {
-            val home = File(System.getProperty("user.home"))
+        fun system(
+            env: (String) -> String? = System::getenv,
+            os: String = System.getProperty("os.name").orEmpty(),
+            home: File = File(System.getProperty("user.home")),
+        ): DesktopFolders = named("Raven", env, os, home)
+
+        /**
+         * [system]'s folders as the app starts, before anything opens a file in them: those from before the
+         * app was called Raven (the same places, in Nitrate) are moved to them first.
+         */
+        fun atStart(
+            env: (String) -> String? = System::getenv,
+            os: String = System.getProperty("os.name").orEmpty(),
+            home: File = File(System.getProperty("user.home")),
+        ): DesktopFolders {
+            val now = named("Raven", env, os, home)
+            val before = named("Nitrate", env, os, home)
+            return DesktopFolders(
+                data = moved(before.data, now.data),
+                cache = moved(before.cache, now.cache),
+                downloads = moved(before.downloads, now.downloads),
+                logs = moved(before.logs, now.logs),
+            )
+        }
+
+        /**
+         * [to], with what was in [from] moved there; [from] itself while it can't be moved (something in it is
+         * open), so nothing is missing meanwhile. A [to] already in use is kept as it is, and [from] left alone.
+         */
+        internal fun moved(from: File, to: File): File {
+            if (from == to || from.list().isNullOrEmpty() || !to.list().isNullOrEmpty()) return to
+            // Only an empty folder is deleted (File.delete refuses any other).
+            to.delete()
+            to.parentFile?.mkdirs()
+            if (!from.renameTo(to)) return from
+            // What held it (Windows' Local\Nitrate), once empty.
+            from.parentFile?.takeIf { it.name == "Nitrate" }?.delete()
+            return to
+        }
+
+        private fun named(app: String, env: (String) -> String?, os: String, home: File): DesktopFolders {
             env("NITRATE_HOME")?.takeIf { it.isNotBlank() }?.let { root ->
                 val r = File(root)
                 return DesktopFolders(File(r, "data"), File(r, "cache"), File(r, "downloads"), File(r, "logs"))
             }
             return when {
                 os.startsWith("Windows", ignoreCase = true) -> DesktopFolders(
-                    data = File(env("APPDATA") ?: "$home\\AppData\\Roaming", "Nitrate"),
-                    cache = File(env("LOCALAPPDATA") ?: "$home\\AppData\\Local", "Nitrate\\cache"),
-                    downloads = File(home, "Videos\\Raven"),
-                    logs = File(env("LOCALAPPDATA") ?: "$home\\AppData\\Local", "Nitrate\\logs"),
+                    data = File(env("APPDATA") ?: "$home\\AppData\\Roaming", app),
+                    cache = File(env("LOCALAPPDATA") ?: "$home\\AppData\\Local", "$app\\cache"),
+                    downloads = File(home, "Videos\\$app"),
+                    logs = File(env("LOCALAPPDATA") ?: "$home\\AppData\\Local", "$app\\logs"),
                 )
                 os.startsWith("Mac", ignoreCase = true) -> DesktopFolders(
-                    data = File(home, "Library/Application Support/Nitrate"),
-                    cache = File(home, "Library/Caches/Nitrate"),
-                    downloads = File(home, "Movies/Raven"),
-                    logs = File(home, "Library/Logs/Nitrate"),
+                    data = File(home, "Library/Application Support/$app"),
+                    cache = File(home, "Library/Caches/$app"),
+                    downloads = File(home, "Movies/$app"),
+                    logs = File(home, "Library/Logs/$app"),
                 )
                 else -> DesktopFolders(
-                    data = File(env("XDG_DATA_HOME")?.takeIf { it.isNotBlank() } ?: "$home/.local/share", "nitrate"),
-                    cache = File(env("XDG_CACHE_HOME")?.takeIf { it.isNotBlank() } ?: "$home/.cache", "nitrate"),
-                    downloads = File(home, "Videos/Raven"),
+                    data = File(env("XDG_DATA_HOME")?.takeIf { it.isNotBlank() } ?: "$home/.local/share", app.lowercase()),
+                    cache = File(env("XDG_CACHE_HOME")?.takeIf { it.isNotBlank() } ?: "$home/.cache", app.lowercase()),
+                    downloads = File(home, "Videos/$app"),
                 )
             }
         }

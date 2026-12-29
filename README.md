@@ -128,15 +128,15 @@ keytool -genkeypair -keystore nitrate-release.jks -alias nitrate -keyalg RSA -ke
 Then add three secrets under Settings → Secrets and variables → Actions, or with the GitHub CLI:
 
 ```bash
-base64 < nitrate-release.jks | tr -d '\n' | gh secret set NITRATE_KEYSTORE_BASE64 -R trumblejoe/nitrate
+base64 < nitrate-release.jks | tr -d '\n' | gh secret set NITRATE_KEYSTORE_BASE64 -R trumblejoe/raven
 ```
 
 ```bash
-gh secret set NITRATE_KEYSTORE_PASSWORD -R trumblejoe/nitrate
+gh secret set NITRATE_KEYSTORE_PASSWORD -R trumblejoe/raven
 ```
 
 ```bash
-gh secret set NITRATE_KEY_ALIAS -R trumblejoe/nitrate --body nitrate
+gh secret set NITRATE_KEY_ALIAS -R trumblejoe/raven --body nitrate
 ```
 
 `keytool` asks for one password; use it for `NITRATE_KEYSTORE_PASSWORD`. Without the secrets the workflow makes a dev build instead; local `assembleRelease` builds are signed with the debug key.

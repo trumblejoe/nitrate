@@ -180,7 +180,7 @@ actual fun PlayerScreen(
                 hardwareDecoding = s.hardwareDecoding,
                 spdif = if (soundMode != null && soundMode != dev.nitrate.core.playback.SoundMode.NORMAL) "" else dev.nitrate.core.playback.DesktopPlayback.spdifOption(s.bitstream),
                 volume = s.volume,
-                userAgent = "Nitrate/${container.platform.identity.version}",
+                userAgent = "Raven/${container.platform.identity.version}",
             ),
         )
         DesktopPlayerSession(container, reported = clipEndMs == null && testPlay == null, player = player, keepsLog = testPlay == null, testPlay = testPlay != null)

@@ -2,7 +2,7 @@
 # from dist/ freshly installed, tools/live-server.sh's Jellyfin. Fails when any check failed.
 $ErrorActionPreference = 'Stop'
 $folder = Join-Path (Get-Location) 'rehearsal'
-$script = Join-Path $PSScriptRoot 'nitrate-device-tests.ps1'
+$script = Join-Path $PSScriptRoot 'raven-device-tests.ps1'
 $adbPath = (Get-Command adb).Source
 . $script -Load -Folder $folder -Adb $adbPath
 New-Item -ItemType Directory -Force -Path $folder | Out-Null

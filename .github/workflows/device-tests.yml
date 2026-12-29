@@ -77,7 +77,7 @@ jobs:
           cp tv/build/outputs/apk/release/tv-release.apk dist/nitrate.apk
           cp mobile/build/outputs/apk/release/mobile-release.apk dist/nitrate-phone.apk
           cp devicecheck/build/outputs/apk/debug/devicecheck-debug.apk dist/device-check-tests.apk
-          cp tools/device-tests/nitrate-device-tests.ps1 dist/
+          cp tools/device-tests/raven-device-tests.ps1 dist/
           jq -n --arg commit "$GITHUB_SHA" --arg tests "$(sha256sum dist/device-check-tests.apk | cut -d' ' -f1)" \
             '{commit: $commit, files: {"device-check-tests.apk": $tests}}' | tee dist/build.json
       - uses: actions/upload-artifact@v4
@@ -226,5 +226,5 @@ jobs:
           gh release view device-tests >/dev/null 2>&1 || GH_TOKEN="$RELEASE_TOKEN" gh release create device-tests --prerelease --latest=false --target "$GITHUB_SHA" \
             --title "Device tests" --notes "The checks that drive Nitrate on a real TV, and the Windows script that runs them (docs/features/device-tests.md). Not for installing by hand."
           # build.json last: it names the checks by checksum, so a PC never takes a half-changed set.
-          gh release upload device-tests dist/device-check-tests.apk dist/nitrate-device-tests.ps1 --clobber
+          gh release upload device-tests dist/device-check-tests.apk dist/raven-device-tests.ps1 --clobber
           gh release upload device-tests dist/build.json --clobber

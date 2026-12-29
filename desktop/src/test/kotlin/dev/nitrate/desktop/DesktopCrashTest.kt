@@ -125,7 +125,7 @@ class DesktopCrashTest {
 
         // "Copy log": this run's, the one before, the player's.
         val text = DesktopLog.files(logs).text()
-        assertTrue("===== nitrate.log =====" in text && "===== nitrate-previous.log =====" in text && "===== mpv-previous.log =====" in text, text)
+        assertTrue("===== raven.log =====" in text && "===== raven-previous.log =====" in text && "===== mpv-previous.log =====" in text, text)
     }
 
     @Test

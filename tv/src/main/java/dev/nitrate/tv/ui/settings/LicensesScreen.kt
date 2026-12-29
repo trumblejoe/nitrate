@@ -52,7 +52,7 @@ fun LicensesScreen() {
         OpenSource.components + listOf(
             dev.nitrate.core.OpenSourceComponent(context.getString(R.string.licenses_verses_name), context.getString(R.string.licenses_public_domain), "", "https://archive.org/details/hundredversesfro00fujiuoft",
                 context.getString(R.string.licenses_verses_note)),
-            dev.nitrate.core.OpenSourceComponent(context.getString(R.string.licenses_photos_name), context.getString(R.string.licenses_photos_license), "", "https://github.com/trumblejoe/nitrate",
+            dev.nitrate.core.OpenSourceComponent(context.getString(R.string.licenses_photos_name), context.getString(R.string.licenses_photos_license), "", "https://github.com/trumblejoe/raven",
                 context.getString(R.string.licenses_photos_note)),
         ) + if (footage.isEmpty()) emptyList() else listOf(
             dev.nitrate.core.OpenSourceComponent(context.getString(R.string.licenses_footage_name), context.getString(R.string.licenses_footage_license), "", "https://commons.wikimedia.org",

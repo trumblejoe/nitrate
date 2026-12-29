@@ -55,7 +55,7 @@ object DesktopApp {
     val downloads = DesktopDownloadScheduler { container }
 
     val platform: DesktopPlatform by lazy {
-        val folders = DesktopFolders.system().withEarlierDownloads()
+        val folders = DesktopFolders.atStart()
         DesktopPlatform(
             version, folders,
             bitstream = { dev.nitrate.mobile.ui.DesktopPlayerSettings.shared(folders.data.absolutePath).bitstream },
@@ -77,7 +77,7 @@ object DesktopApp {
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
-    // The log first, so everything after (and any crash) is in it: %LOCALAPPDATA%\Nitrate\logs on Windows.
+    // The log first, so everything after (and any crash) is in it: %LOCALAPPDATA%\Raven\logs on Windows.
     val folders = DesktopApp.platform.folders
     DesktopLog.start(folders.logs, folders.data, DesktopApp.version.name)
     // Did the last run die while playing? Then the window says so and offers a report (LastRunNotice).

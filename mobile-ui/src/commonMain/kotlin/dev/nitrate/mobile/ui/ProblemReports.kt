@@ -236,7 +236,7 @@ fun WatchLogDialog(container: AppContainer, onDismiss: () -> Unit) {
         confirmButton = {
             if (text != null) Row {
                 TextButton(onClick = { platform.copy(text, "Raven watched marks log") }) { Text(stringResource(Res.string.problem_reports_copy)) }
-                SaveText("nitrate-watched-marks.txt", text)
+                SaveText("raven-watched-marks.txt", text)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
@@ -305,7 +305,7 @@ fun ReportsScreen(container: AppContainer) {
                 Row {
                     TextButton(onClick = { platform.copy(whole, "Raven report ${r.summary.number}") }) { Text(stringResource(Res.string.problem_reports_copy)) }
                     // A long report is more than some clipboards hold.
-                    SaveText("nitrate-report-${r.summary.number}.txt", whole)
+                    SaveText("raven-report-${r.summary.number}.txt", whole)
                 }
             },
             dismissButton = {

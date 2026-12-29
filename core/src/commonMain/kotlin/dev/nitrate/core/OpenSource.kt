@@ -23,18 +23,18 @@ object OpenSource {
                 "those decoders and that encoder (plus libswscale and libswresample) and nothing GPL or non-free, and with Raven's own changes, " +
                 "under the same licence, that decode VC-1 on several threads and 10-bit H.264 faster on ARM (ffmpeg-decoder/patches); it is a separate library " +
                 "(libffmpegJNI.so) the app loads at run time. Source: https://ffmpeg.org/download.html; build script and " +
-                "options: tools/build-ffmpeg.sh in https://github.com/trumblejoe/nitrate.",
+                "options: tools/build-ffmpeg.sh in https://github.com/trumblejoe/raven.",
         ),
         OpenSourceComponent(
             "dav1d", "BSD 2-Clause License", "BSD-2-dav1d.txt", "https://code.videolan.org/videolan/dav1d",
             note = "AV1 decoding for Raven's software video decoder on devices without AV1 hardware. dav1d 1.5.1, " +
-                "built static into libffmpegJNI.so; build script: tools/build-ffmpeg.sh in https://github.com/trumblejoe/nitrate.",
+                "built static into libffmpegJNI.so; build script: tools/build-ffmpeg.sh in https://github.com/trumblejoe/raven.",
         ),
         OpenSourceComponent(
             "libass", "ISC License", "ISC-libass.txt", "https://github.com/libass/libass",
             note = "Draws styled (ASS/SSA) subtitles with their own fonts, colours and positions, in a layer over the " +
                 "picture. libass 0.17.3 in a separate library (libassJNI.so) with FreeType, HarfBuzz and FriBidi; " +
-                "build script and options: tools/build-libass.sh in https://github.com/trumblejoe/nitrate.",
+                "build script and options: tools/build-libass.sh in https://github.com/trumblejoe/raven.",
         ),
         OpenSourceComponent(
             "FreeType", "FreeType License (FTL)", "FTL.txt", "https://freetype.org",
@@ -128,12 +128,12 @@ object OpenSource {
             "GNU FriBidi", "GNU LGPL 2.1 or later", "LGPL-2.1.txt", "https://github.com/fribidi/fribidi",
             note = "Right-to-left text for libass, linked into the separate library libassJNI.so. Source: " +
                 "https://github.com/fribidi/fribidi/releases (1.0.16); build script: tools/build-libass.sh in " +
-                "https://github.com/trumblejoe/nitrate.",
+                "https://github.com/trumblejoe/raven.",
         ),
         OpenSourceComponent(
             "libdovi (dovi_tool's dolby_vision)", "MIT License", "MIT-libdovi.txt", "https://github.com/quietvoid/dovi_tool",
             note = "Rewrites UHD Blu-ray Dolby Vision (profile 7) metadata as profile 8.1 while it plays. libdovi 3.4.0 in a " +
-                "separate library (libdoviJNI.so); build script: tools/build-libdovi.sh in https://github.com/trumblejoe/nitrate.",
+                "separate library (libdoviJNI.so); build script: tools/build-libdovi.sh in https://github.com/trumblejoe/raven.",
         ),
         OpenSourceComponent("Rust standard library and crates (in libdoviJNI.so)", "MIT License", "MIT-Rust.txt", "https://crates.io"),
         OpenSourceComponent("AndroidX Media3 (ExoPlayer, FFmpeg extension)", APACHE, "Apache-2.0.txt", "https://github.com/androidx/media"),
@@ -158,14 +158,14 @@ object OpenSource {
                 "Hi10P, MKV and other containers as they are). MPVKit 1.1.0-n9.0.2's LGPL product, never its GPL one: " +
                 "libmpv with FFmpeg, libplacebo and libass (LGPL), MoltenVK (Apache 2.0), dav1d (BSD), FreeType, HarfBuzz, " +
                 "FriBidi, GnuTLS/Nettle (LGPL) and their own licences. Sources: https://github.com/mpvkit/MPVKit and the " +
-                "projects it builds; Raven's own source to rebuild the app with them: https://github.com/trumblejoe/nitrate.",
+                "projects it builds; Raven's own source to rebuild the app with them: https://github.com/trumblejoe/raven.",
         ),
         OpenSourceComponent(
             "mpv (libmpv, Windows app)", "GNU LGPL 2.1 or later (the LGPL build)", "LGPL-2.1.txt", "https://mpv.io",
             note = "The Windows app's player: libmpv 0.40.0 built with -Dgpl=false and no player program, never a GPL " +
                 "build, as a separate library (libmpv-2.dll) beside the app. Source: " +
                 "https://github.com/mpv-player/mpv; build script: tools/build-libmpv-windows.sh in " +
-                "https://github.com/trumblejoe/nitrate. Raven calls it through its own bindings (JNA), written from " +
+                "https://github.com/trumblejoe/raven. Raven calls it through its own bindings (JNA), written from " +
                 "mpv's public client.h and render.h. The DLLs' own licence files and sources are listed in the app's " +
                 "windows-x64/licenses folder.",
         ),
@@ -175,7 +175,7 @@ object OpenSource {
                 "--enable-nonfree, without libpostproc and without autodetected extras (D3D11VA, DXVA2 and NVDEC " +
                 "hardware decoding, Schannel for HTTPS), as separate DLLs (avcodec, avformat, avutil, avfilter, " +
                 "swscale, swresample). Source: https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz; options: " +
-                "tools/build-libmpv-windows.sh in https://github.com/trumblejoe/nitrate.",
+                "tools/build-libmpv-windows.sh in https://github.com/trumblejoe/raven.",
         ),
         OpenSourceComponent(
             "libplacebo (Windows app)", "GNU LGPL 2.1 or later", "LGPL-2.1.txt", "https://code.videolan.org/videolan/libplacebo",

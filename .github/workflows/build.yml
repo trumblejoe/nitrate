@@ -64,13 +64,13 @@ jobs:
             # so these debug APKs leave DTS/TrueHD to the server.
             tasks: :tv:test -PtestShard=1 :tv:assembleDebug
             apk: tv/build/outputs/apk/debug/*.apk
-            apk-name: nitrate-tv-debug
+            apk-name: raven-tv-debug
           - part: tv-2
             tasks: :tv:test -PtestShard=2
           - part: mobile
             tasks: :mobile:test :mobile:assembleDebug
             apk: mobile/build/outputs/apk/debug/*.apk
-            apk-name: nitrate-mobile-debug
+            apk-name: raven-mobile-debug
     name: android (${{ matrix.part }})
     steps:
       - uses: actions/checkout@v4

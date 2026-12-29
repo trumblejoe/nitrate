@@ -251,7 +251,7 @@ class DesktopUpdater(
             connectTimeout = 15_000
             readTimeout = 30_000
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "Nitrate-updater")
+            setRequestProperty("User-Agent", "Raven-updater")
             instanceFollowRedirects = true
         }
 

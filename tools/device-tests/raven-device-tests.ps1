@@ -13,7 +13,7 @@ param(
     [switch]$Setup,
     [switch]$Uninstall,
     # Where the checks come from: the repository's "device-tests" release, or a folder.
-    [string]$Source = 'https://github.com/trumblejoe/nitrate/releases/download/device-tests',
+    [string]$Source = 'https://github.com/trumblejoe/raven/releases/download/device-tests',
     [string]$Folder = '',
     [string]$Adb = '',
     # More arguments for the checks, as "-e name value" (the emulator's sign-in, rehearse.ps1).
@@ -23,7 +23,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-if (-not $Folder) { $Folder = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Nitrate device tests' }
+if (-not $Folder) { $Folder = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Raven device tests' }
 $script:CheckId = 'dev.nitrate.devicecheck'
 # What goes through the command line, unquoted.
 $script:Plain = '^[A-Za-z0-9._:-]+$'
@@ -108,8 +108,8 @@ function Connect-Tv([string]$Address, [string]$Serial) {
     'ready'
 }
 
-# Nitrate's id on the TV: a build signed with the release key or the dev key; the newer when both are there.
-function Find-Nitrate {
+# Raven's id on the TV: a build signed with the release key or the dev key; the newer when both are there.
+function Find-Raven {
     $newest = $null; $when = ''
     foreach ($id in 'dev.nitrate.tv', 'dev.nitrate.tv.dev') {
         if ((Get-Shell "dumpsys package $id") -match 'lastUpdateTime=(\S+ \S+)' -and $Matches[1] -gt $when) { $newest = $id; $when = $Matches[1] }
@@ -130,7 +130,7 @@ function Install-App([string]$File, [string]$Id) {
 
 # Runs the checks on the connected TV; gives the results folder.
 function Invoke-Checks($Build) {
-    $app = Find-Nitrate
+    $app = Find-Raven
     Install-App (Get-BuildFile $Build 'device-check-tests.apk') $script:CheckId
     $asleep = (Get-Shell 'dumpsys power') -match 'mWakefulness=(?!Awake)\w+'
     if ($asleep) { [void](Get-Shell 'input keyevent KEYCODE_WAKEUP'); Start-Sleep -Seconds 5 }
@@ -172,7 +172,7 @@ function Invoke-Checks($Build) {
 function Send-Results($Config, [string]$Results) {
     if (-not $Config.repo) { return }
     $api = "https://api.github.com/repos/$($Config.repo)"
-    $headers = @{ Authorization = "Bearer $(Unprotect-Text $Config.token)"; Accept = 'application/vnd.github+json'; 'User-Agent' = 'nitrate-device-tests' }
+    $headers = @{ Authorization = "Bearer $(Unprotect-Text $Config.token)"; Accept = 'application/vnd.github+json'; 'User-Agent' = 'raven-device-tests' }
     if (-not (Invoke-RestMethod -Uri $api -Headers $headers).private) { throw "$($Config.repo) is public, so the results stay on this PC" }
     $name = [uri]::EscapeDataString((Split-Path $Results -Leaf))
     foreach ($file in Get-ChildItem -LiteralPath $Results -File) {
@@ -240,7 +240,7 @@ function Start-Setup {
         Write-Host $(if ($answer -eq 'unauthorized') { 'The TV hasn''t allowed this PC yet.' } else { "Nothing answered at $tv. Check the address, and that ADB debugging is on." })
     }
     Write-Host "Connected to $(Get-Shell 'getprop ro.product.model')."
-    [void](Find-Nitrate)
+    [void](Find-Raven)
 
     Write-Host "`nResults stay on this PC. They can also go to a PRIVATE GitHub repository, where Claude can read them."
     $repo = Read-Answer 'Private repository, as owner/name (Enter to skip)'
@@ -250,7 +250,7 @@ function Start-Setup {
         $token = Protect-Text (Read-Host 'Token' -AsSecureString)
     }
     Save-Json 'config.json' @{ tv = $tv; serial = (Get-Shell 'getprop ro.serialno'); repo = $repo; token = $token }
-    $here = Join-Path $Folder 'nitrate-device-tests.ps1'
+    $here = Join-Path $Folder 'raven-device-tests.ps1'
     if ($PSCommandPath -ne $here) { Copy-Item -LiteralPath $PSCommandPath -Destination $here -Force }
     Write-Host "`nSet up. From now on, this line runs the checks:"
     Write-Host "  powershell -ExecutionPolicy Bypass -File `"$here`"`n"
@@ -264,6 +264,16 @@ function Start-Uninstall {
     } else { Write-Host 'The TV couldn''t be reached: remove "Raven device checks" there yourself.' }
     foreach ($name in 'config.json', 'state.json', 'build.json', 'device-check-tests.apk') { Remove-Item -LiteralPath (Join-Path $Folder $name) -Force -ErrorAction SilentlyContinue }
     Write-Host "Removed. Past results are still in $Folder."
+}
+
+# The folder from before the app was called Raven, with its settings and results, moved to $Folder, unless
+# that's there already. (Copied and left when it can't be moved: this may be running from it.)
+function Move-Earlier([string]$From) {
+    if ((Test-Path -LiteralPath $Folder) -or -not (Test-Path -LiteralPath $From)) { return }
+    try { Move-Item -LiteralPath $From -Destination $Folder }
+    catch { Copy-Item -LiteralPath $From -Destination $Folder -Recurse -Force }
+    Remove-Item -LiteralPath (Join-Path $Folder 'nitrate-device-tests.ps1') -Force -ErrorAction SilentlyContinue
+    if ($PSCommandPath) { Copy-Item -LiteralPath $PSCommandPath -Destination (Join-Path $Folder 'raven-device-tests.ps1') -Force }
 }
 
 # adb: the one given, else Google's own platform tools, fetched once into this folder.
@@ -282,9 +292,10 @@ function Find-Adb {
 
 if ($Load) { return }
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+Move-Earlier (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Nitrate device tests')
 New-Item -ItemType Directory -Force -Path $Folder | Out-Null
 # One at a time: two would press the same remote.
-$only = New-Object System.Threading.Mutex($false, 'NitrateDeviceTests')
+$only = New-Object System.Threading.Mutex($false, 'RavenDeviceTests')
 $mine = $false
 try { $mine = $only.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $mine = $true }
 if (-not $mine) { Write-Host 'The checks are running already.'; exit 0 }

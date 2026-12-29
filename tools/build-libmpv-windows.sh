@@ -136,7 +136,7 @@ cp "$WORK/src/mpv/LICENSE.LGPL" "$WORK/src/mpv/Copyright" "$OUT/licenses/mpv/"
 cat > "$OUT/licenses/SOURCES.txt" <<SOURCES
 Nitrate for Windows ships libmpv and the libraries listed in DLLs.txt as separate DLLs.
 They can be rebuilt and replaced: the build is tools/build-libmpv-windows.sh in
-https://github.com/trumblejoe/nitrate (the release's tag), from these sources:
+https://github.com/trumblejoe/raven (the release's tag), from these sources:
   FFmpeg $FFMPEG (LGPL 2.1+, configured without GPL or non-free parts): https://ffmpeg.org/releases/ffmpeg-$FFMPEG.tar.xz
   mpv $MPV (LGPL 2.1+, -Dgpl=false): https://github.com/mpv-player/mpv/archive/refs/tags/v$MPV.tar.gz
   The other DLLs: MSYS2's mingw-w64-ucrt-x86_64 packages, sources at https://github.com/msys2/MINGW-packages

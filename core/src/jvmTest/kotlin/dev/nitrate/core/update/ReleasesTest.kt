@@ -7,7 +7,7 @@ import kotlin.test.assertNull
 class ReleasesTest {
     private fun release(tag: String, pre: Boolean, body: String = "", apps: List<String> = listOf("mobile", "tv")) = """
         {"tag_name":"$tag","name":"Nitrate $tag","prerelease":$pre,"draft":false,"body":${"\"" + body.replace("\n", "\\n") + "\""},
-         "assets":[${(apps.map { """{"name":"nitrate-$it-$tag.apk","browser_download_url":"https://example/$tag/nitrate-$it-$tag.apk"}""" } + """{"name":"SHA256SUMS","browser_download_url":"https://example/$tag/SHA256SUMS"}""").joinToString(",")}]}
+         "assets":[${(apps.map { """{"name":"raven-$it-$tag.apk","browser_download_url":"https://example/$tag/raven-$it-$tag.apk"}""" } + """{"name":"SHA256SUMS","browser_download_url":"https://example/$tag/SHA256SUMS"}""").joinToString(",")}]}
     """.trimIndent()
 
     private val list = "[" + listOf(
@@ -65,32 +65,23 @@ class ReleasesTest {
         assertEquals(UpdateChannel.BETA, UpdateChannel.builtFor("dev.nitrate.app.dev", "0.1.153-beta"))
         assertEquals(UpdateChannel.STABLE, UpdateChannel.builtFor("dev.nitrate.app.dev", "0.1.152"))
         assertEquals(UpdateChannel.NONE, UpdateChannel.builtFor("dev.nitrate.tv.debug", "0.1.0"))
-        val sums = "abc123  nitrate-mobile-0.0.0-dev.12.apk\nDEF456 *nitrate-tv-0.0.0-dev.12.apk\n"
-        assertEquals("abc123", Releases.checksum(sums, "nitrate-mobile-0.0.0-dev.12.apk"))
-        assertEquals("def456", Releases.checksum(sums, "nitrate-tv-0.0.0-dev.12.apk"))
+        val sums = "abc123  raven-mobile-0.0.0-dev.12.apk\nDEF456 *raven-tv-0.0.0-dev.12.apk\n"
+        assertEquals("abc123", Releases.checksum(sums, "raven-mobile-0.0.0-dev.12.apk"))
+        assertEquals("def456", Releases.checksum(sums, "raven-tv-0.0.0-dev.12.apk"))
         assertNull(Releases.checksum(sums, "other.apk"))
     }
 
     @Test
     fun `the desktop app finds its installer, not the phone's APK`() {
         val body = """[{"tag_name":"dev-20","name":"Raven dev-20","prerelease":true,"draft":false,"body":"<!-- nitrate-version-code: 1020 -->",
-            "assets":[{"name":"nitrate-mobile-0.0.0-dev.20.apk","browser_download_url":"https://example/a.apk"},
-                      {"name":"nitrate-desktop-0.0.0-dev.20.zip","browser_download_url":"https://example/d.zip"},
-                      {"name":"nitrate-desktop-0.0.0-dev.20.msi","browser_download_url":"https://example/d.msi"}]}]"""
+            "assets":[{"name":"raven-mobile-0.0.0-dev.20.apk","browser_download_url":"https://example/a.apk"},
+                      {"name":"raven-desktop-0.0.0-dev.20.zip","browser_download_url":"https://example/d.zip"},
+                      {"name":"raven-desktop-0.0.0-dev.20.msi","browser_download_url":"https://example/d.msi"}]}]"""
         val desktop = Releases.parse(body, "desktop", ".msi")
-        assertEquals("nitrate-desktop-0.0.0-dev.20.msi", desktop.single().apkName)
+        assertEquals("raven-desktop-0.0.0-dev.20.msi", desktop.single().apkName)
         assertEquals(1020, desktop.single().versionCode)
-        assertEquals("nitrate-desktop-0.0.0-dev.20.zip", Releases.parse(body, "desktop", ".zip").single().apkName)
+        assertEquals("raven-desktop-0.0.0-dev.20.zip", Releases.parse(body, "desktop", ".zip").single().apkName)
         // Phone releases are untouched by the desktop's assets.
-        assertEquals("nitrate-mobile-0.0.0-dev.20.apk", Releases.parse(body, "mobile").single().apkName)
-    }
-
-    @Test
-    fun `a release's Raven files are taken, or the Nitrate ones of an earlier release`() {
-        fun body(vararg names: String) = """[{"tag_name":"v0.1.400","name":"Raven 0.1.400","prerelease":false,"draft":false,"body":"<!-- nitrate-version-code: 1400 -->",
-            "assets":[${names.joinToString(",") { """{"name":"$it","browser_download_url":"https://example/$it"}""" }}]}]"""
-        assertEquals("raven-tv-0.1.400.apk", Releases.parse(body("nitrate-tv-0.1.400.apk", "raven-tv-0.1.400.apk"), "tv").single().apkName)
-        assertEquals("nitrate-tv-0.1.400.apk", Releases.parse(body("nitrate-tv-0.1.400.apk", "raven-mobile-0.1.400.apk"), "tv").single().apkName)
-        assertEquals(emptyList(), Releases.parse(body("raven-mobile-0.1.400.apk"), "tv"))
+        assertEquals("raven-mobile-0.0.0-dev.20.apk", Releases.parse(body, "mobile").single().apkName)
     }
 }

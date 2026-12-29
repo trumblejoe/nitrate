@@ -7,21 +7,21 @@ import java.io.OutputStream
 import java.io.PrintStream
 
 /**
- * The desktop app's own log, kept on the PC only (Windows: %LOCALAPPDATA%\Nitrate\logs):
+ * The desktop app's own log, kept on the PC only (Windows: %LOCALAPPDATA%\Raven\logs):
  *
- * - `nitrate.log`: everything the app prints (its notes and errors), this run; the run before is
- *   `nitrate-previous.log`. An installed app has no console, so without this its output is lost.
+ * - `raven.log`: everything the app prints (its notes and errors), this run; the run before is
+ *   `raven-previous.log`. An installed app has no console, so without this its output is lost.
  * - Errors nothing caught, with when and where, in the log and in `last-crash.txt` beside the
- *   settings, so Settings → Tools shows "Nitrate closed unexpectedly" next time (as on Android).
+ *   settings, so Settings → Tools shows "Raven closed unexpectedly" next time (as on Android).
  * - `mpv.log`: the player's own detailed log (mpv's log-file), the last run's kept as `mpv-previous.log`.
  * - The Java runtime's own crash reports (`hs_err_pid<n>.log`, written when native code such as
  *   libmpv, Windows' media overlay or the graphics driver takes the process down) are written where
- *   the app was started (for the Start menu's shortcut, the install folder, %LOCALAPPDATA%\Nitrate
+ *   the app was started (for the Start menu's shortcut, the install folder, %LOCALAPPDATA%\Raven
  *   for a per-user MSI), else in %TEMP%; at the next start any new ones are copied in here.
  */
 object DesktopLog {
-    const val APP_LOG = "nitrate.log"
-    const val APP_LOG_PREVIOUS = "nitrate-previous.log"
+    const val APP_LOG = "raven.log"
+    const val APP_LOG_PREVIOUS = "raven-previous.log"
     const val MPV_LOG = "mpv.log"
     const val MPV_LOG_PREVIOUS = "mpv-previous.log"
 
@@ -37,6 +37,8 @@ object DesktopLog {
     fun start(logs: File, dataDir: File, version: String, searchCrashes: List<File> = crashReportPlaces()) {
         runCatching {
             logs.mkdirs()
+            // The last ones from before the app was called Raven.
+            listOf("nitrate.log", "nitrate-previous.log").forEach { File(logs, it).delete() }
             rotate(File(logs, APP_LOG), File(logs, APP_LOG_PREVIOUS))
             rotate(File(logs, MPV_LOG), File(logs, MPV_LOG_PREVIOUS))
             val file = FileOutputStream(File(logs, APP_LOG), true)

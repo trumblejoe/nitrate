@@ -280,7 +280,7 @@ fun DeviceBackupSection(manager: DeviceBackupManager) {
             trailingContent = { Chevron() },
         )
         ListItem(
-            modifier = Modifier.clickable { scope.launch { pickers.save("nitrate-settings.json", "text/plain", manager.exportFile()) } },
+            modifier = Modifier.clickable { scope.launch { pickers.save("raven-settings.json", "text/plain", manager.exportFile()) } },
             headlineContent = { Text(stringResource(Res.string.device_backup_export)) },
             supportingContent = { Text(stringResource(Res.string.device_backup_export_detail)) },
         )

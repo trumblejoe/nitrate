@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 /** How Nitrate drives libmpv: options, loading with the account's header and tracks, and what comes back. */
 class LibMpvPlayerTest {
     private fun config(output: VideoOutput = VideoOutput.SOFTWARE, spdif: String = "", hw: Boolean = true) =
-        MpvConfig(output = output, hardwareDecoding = hw, spdif = spdif, volume = 90, userAgent = "Nitrate/test")
+        MpvConfig(output = output, hardwareDecoding = hw, spdif = spdif, volume = 90, userAgent = "Raven/test")
 
     private fun until(what: String, check: () -> Boolean) {
         val end = System.currentTimeMillis() + 5_000
