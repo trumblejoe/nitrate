@@ -2613,7 +2613,7 @@ class TvScreenshotTest {
         }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
     }
 
-    /** Thirty rows with their own look are one line on Display; its panel undoes one alone, all of them, or everything (Back to the style), asking before the last two. */
+    /** Thirty rows with their own look are one line on Display; its panel has them folded by page and undoes one alone, a page's, or everything (Back to the style), asking before the last two. */
     @Test fun styleChangesRows() {
         lateinit var container: AppContainer
         fun looks() = runBlocking { container.displaySettings.rowLooks("user-1").first() }
@@ -2622,29 +2622,36 @@ class TvScreenshotTest {
         fun row(key: String, name: String) = dev.raven.core.rows.MediaRow(key, dev.raven.core.words.Words.plain(name), emptyList(), dev.raven.core.rows.RowDisplay())
         shoot("tv-style-changes-rows", setup = { c ->
             container = c
-            c.displaySettings.savePrefs("user-1", dev.raven.core.pages.Styles.pick(dev.raven.core.pages.DisplayPrefs(), dev.raven.core.pages.AppStyle.GLASS).copy(rowLook = dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.WIDE)))
+            c.displaySettings.savePrefs("user-1", dev.raven.core.pages.Styles.pick(dev.raven.core.pages.DisplayPrefs(), dev.raven.core.pages.AppStyle.GLASS).copy(rowLook = dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.WIDE), pageLooks = mapOf(PageKeys.HOME to dev.raven.core.pages.PageLook(arrangement = dev.raven.core.pages.PageArrangement.STACKED))))
             c.displaySettings.save("user-1", row("home/next_up", "Next up"), film)
             c.displaySettings.save("user-1", row("library/lib-movies/recently_added", "Recently added"), film)
-            repeat(28) { c.displaySettings.save("user-1", row("home/latest/$it", "Latest ${it + 1}"), film) }
+            c.displaySettings.save("user-1", row("library/lib-movies/unwatched", "Unwatched"), film)
+            repeat(27) { c.displaySettings.save("user-1", row("home/latest/$it", "Latest ${it + 1}"), film) }
         }, act = {
             settle(800)
-            check(shows("1 setting · 30 rows") && !shows("Next up") && shows("Easy mode")) { "however many rows, Display has one line for them" }
+            check(shows("1 setting · 1 page · 30 rows") && !shows("Next up") && shows("Easy mode")) { "however many rows, Display has one line for them" }
             wholeScreen("tv-style-changes-line")
             press("down"); press("ok"); settle(800)
-            check(shows("Every row") && shows("Artwork") && shows("Undo all 30 rows…") && shows("Film strip")) { "the panel has them in groups" }
+            check(shows("Every page") && shows("Home") && shows("Its own layout · 28 rows") && shows("Movies") && shows("2 rows") && !shows("Film strip")) { "a line for each page, folded" }
+            wholeScreen("tv-style-changes-folded")
+            repeat(3) { if (!focusedHasText("Movies")) { press("down"); settle(150) } }
+            press("ok"); settle(400)
+            check(focusedHasText("Movies") && shows("Undo all 2…") && shows("Recently added")) { "Movies unfolds, focus staying on it; focused: ${focusedNodes()}" }
             wholeScreen("tv-style-changes-rows-list")
-            repeat(8) { if (!focusedHasText("Film strip")) { press("down"); settle(150) } }
-            press("ok")
+            press("down", "down"); press("ok")
             settleUntil("that row alone is put back") { looks().size == 29 }
             settle(600)
-            check(focusedHasText("Film strip")) { "focus is on the next row; focused: ${focusedNodes()}" }
-            repeat(4) { if (!focusedHasText("Undo all 29 rows…")) { press("up"); settle(150) } }
-            press("ok"); settle(600)
-            check(shows("Undo all row changes?") && focusedHasText("Cancel")) { "it asks first; focused: ${focusedNodes()}" }
+            check(focusedHasText("Film strip")) { "focus is on the other row; focused: ${focusedNodes()}" }
+            press("ok")
+            settleUntil("and that one") { looks().size == 28 }
+            settle(600)
+            check(!shows("Movies") && focusedHasText("Home")) { "Movies has none left: focus goes to the group before; focused: ${focusedNodes()}" }
+            press("ok"); settle(400); press("down"); press("ok"); settle(600)
+            check(shows("Undo all changes for “Home”?") && focusedHasText("Cancel")) { "it asks first; focused: ${focusedNodes()}" }
             press("right"); press("ok")
-            settleUntil("every row is put back, the setting kept") { looks().isEmpty() && prefs().rowLook != null }
+            settleUntil("Home is put back, the setting kept") { looks().isEmpty() && prefs().pageLooks.isEmpty() && prefs().rowLook != null }
             settle(1000)
-            check(focusedHasText("Every row")) { "focus is on what's left; focused: ${focusedNodes()}" }
+            check(focusedHasText("Every page")) { "focus is on what's left; focused: ${focusedNodes()}" }
             press("up"); settle(200)
             check(focusedHasText("Back to Glass…")) { "focused: ${focusedNodes()}" }
             press("ok"); settle(600)
@@ -5697,11 +5704,13 @@ class TvScreenshotTest {
         check(shows("1 setting · 1 page")) { "the changes are one line, counted" }
         press("down"); press("ok"); settle(600)
         check(shows("Back to Paper…") && shows("Its own layout")) { "the panel lists them, with the way back to the style" }
-        check(focusedHasText("Menu") && focusedHasText("Dial")) { "it opens on the first change, with what it is now; focused: ${focusedNodes()}" }
+        check(focusedHasText("Every page") && focusedHasText("1 setting") && !shows("Dial")) { "it opens on the first group, folded; focused: ${focusedNodes()}" }
+        press("ok"); settle(400); press("down")
+        check(focusedHasText("Menu") && focusedHasText("Dial")) { "unfolded, the setting with what it is now; focused: ${focusedNodes()}" }
         press("ok"); settle(600)
         check(!shows("Dial")) { "Undo puts the menu back as Paper has it" }
-        check(focusedHasText("Its own layout")) { "focus goes to the change that took its place; focused: ${focusedNodes()}" }
-        press("ok"); settle(1200)
+        check(focusedHasText("Home") && focusedHasText("Its own layout")) { "that group is gone: focus goes to the next; focused: ${focusedNodes()}" }
+        press("ok"); settle(400); press("down"); press("ok"); settle(1200)
         check(!shows("Your changes") && focusedHasText("Paper")) { "nothing left: the panel closes and Style has focus; focused: ${focusedNodes()}" }
     }) { c -> DisplaySettingsScreen(c) }
 

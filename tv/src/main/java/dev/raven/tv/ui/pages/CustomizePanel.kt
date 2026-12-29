@@ -376,13 +376,13 @@ private fun EveryRow(container: AppContainer, owner: String, prefs: DisplayPrefs
         if (prefs.rowLook != null && !everywhere) ListItem(selected = false, onClick = own, headlineContent = { Text(stringResource(R.string.customize_panel_rows_own)) })
     }
     if (asking) {
-        val others = looks.filter { it.key != row.key }.map { rowCalled(container, it.key, looks) }
+        val others = looks.count { it.key != row.key }
         val changesLayout = RowLooks.changesDefaultLayout(prefs, display)
         ConfirmChange(
             stringResource(R.string.customize_panel_every_row_title),
             buildList {
                 add(stringResource(R.string.customize_panel_every_row_body, display.styleLabel.text(), display.size.label.text()))
-                if (others.isNotEmpty()) add(stringResource(R.string.customize_panel_every_row_others, others.joinToString(", ")))
+                if (others > 0) add(androidx.compose.ui.res.pluralStringResource(R.plurals.customize_panel_every_row_others, others, others))
                 if (changesLayout) add(stringResource(R.string.customize_panel_every_row_layout, RowLooks.LAYOUT.label.text()))
             } + if (changesLayout) defaultLayoutLines(container, prefs, except = owner) else emptyList(),
             action = stringResource(R.string.customize_panel_every_row),
