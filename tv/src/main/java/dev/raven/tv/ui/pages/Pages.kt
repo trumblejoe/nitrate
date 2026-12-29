@@ -223,7 +223,27 @@ fun CustomPageScreen(
 /** Settings pages over the display profile: Display (how things look), While watching, What's shown. */
 enum class DisplayPage { LOOK, WATCHING, SHOWN, DETAILS }
 
-private typealias PrefToggle = Triple<String, (DisplayPrefs) -> Boolean, (DisplayPrefs, Boolean) -> DisplayPrefs>
+internal typealias PrefToggle = Triple<String, (DisplayPrefs) -> Boolean, (DisplayPrefs, Boolean) -> DisplayPrefs>
+
+/** What's shown's switches: each fact about a title, on or off (Settings → Display → What's shown, and Customize → Information). */
+@Composable
+internal fun shownToggles(): List<PrefToggle> = listOf(
+    Triple(stringResource(R.string.pages_shown_community_rating), { p -> p.communityRating }, { p, v -> p.copy(communityRating = v) }),
+    Triple(stringResource(R.string.pages_shown_critic_rating), { p -> p.criticRating }, { p, v -> p.copy(criticRating = v) }),
+    Triple(stringResource(R.string.pages_shown_age_rating), { p -> p.officialRating }, { p, v -> p.copy(officialRating = v) }),
+    Triple(stringResource(R.string.pages_shown_year), { p -> p.year }, { p, v -> p.copy(year = v) }),
+    Triple(stringResource(R.string.pages_shown_runtime), { p -> p.runtime }, { p, v -> p.copy(runtime = v) }),
+    Triple(stringResource(R.string.pages_shown_end_time), { p -> p.endTime }, { p, v -> p.copy(endTime = v) }),
+    Triple(stringResource(R.string.pages_shown_genres), { p -> p.genres }, { p, v -> p.copy(genres = v) }),
+    Triple(stringResource(R.string.pages_shown_overviews), { p -> p.overview }, { p, v -> p.copy(overview = v) }),
+    Triple(stringResource(R.string.pages_shown_taglines), { p -> p.tagline }, { p, v -> p.copy(tagline = v) }),
+    Triple(stringResource(R.string.pages_shown_quality_labels), { p -> p.qualityBadges }, { p, v -> p.copy(qualityBadges = v) }),
+    Triple(stringResource(R.string.pages_shown_watched_ticks), { p -> p.watchedMarks }, { p, v -> p.copy(watchedMarks = v) }),
+    Triple(stringResource(R.string.pages_shown_unwatched_counts), { p -> p.unwatchedCounts }, { p, v -> p.copy(unwatchedCounts = v) }),
+    Triple(stringResource(R.string.pages_shown_logos), { p -> p.logos }, { p, v -> p.copy(logos = v) }),
+    Triple(stringResource(R.string.pages_shown_cast), { p -> p.cast }, { p, v -> p.copy(cast = v) }),
+    Triple(stringResource(R.string.pages_shown_similar), { p -> p.similar }, { p, v -> p.copy(similar = v) }),
+)
 
 /** Display settings, in this TV's display profile and synced for the user; [page] picks which. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -237,23 +257,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
     fun update(change: (DisplayPrefs) -> DisplayPrefs) {
         container.changePrefs(change)
     }
-    val shown: List<PrefToggle> = listOf(
-        Triple(stringResource(R.string.pages_shown_community_rating), { p -> p.communityRating }, { p, v -> p.copy(communityRating = v) }),
-        Triple(stringResource(R.string.pages_shown_critic_rating), { p -> p.criticRating }, { p, v -> p.copy(criticRating = v) }),
-        Triple(stringResource(R.string.pages_shown_age_rating), { p -> p.officialRating }, { p, v -> p.copy(officialRating = v) }),
-        Triple(stringResource(R.string.pages_shown_year), { p -> p.year }, { p, v -> p.copy(year = v) }),
-        Triple(stringResource(R.string.pages_shown_runtime), { p -> p.runtime }, { p, v -> p.copy(runtime = v) }),
-        Triple(stringResource(R.string.pages_shown_end_time), { p -> p.endTime }, { p, v -> p.copy(endTime = v) }),
-        Triple(stringResource(R.string.pages_shown_genres), { p -> p.genres }, { p, v -> p.copy(genres = v) }),
-        Triple(stringResource(R.string.pages_shown_overviews), { p -> p.overview }, { p, v -> p.copy(overview = v) }),
-        Triple(stringResource(R.string.pages_shown_taglines), { p -> p.tagline }, { p, v -> p.copy(tagline = v) }),
-        Triple(stringResource(R.string.pages_shown_quality_labels), { p -> p.qualityBadges }, { p, v -> p.copy(qualityBadges = v) }),
-        Triple(stringResource(R.string.pages_shown_watched_ticks), { p -> p.watchedMarks }, { p, v -> p.copy(watchedMarks = v) }),
-        Triple(stringResource(R.string.pages_shown_unwatched_counts), { p -> p.unwatchedCounts }, { p, v -> p.copy(unwatchedCounts = v) }),
-        Triple(stringResource(R.string.pages_shown_logos), { p -> p.logos }, { p, v -> p.copy(logos = v) }),
-        Triple(stringResource(R.string.pages_shown_cast), { p -> p.cast }, { p, v -> p.copy(cast = v) }),
-        Triple(stringResource(R.string.pages_shown_similar), { p -> p.similar }, { p, v -> p.copy(similar = v) }),
-    )
+    val shown = shownToggles()
     @Composable
     fun Toggle(label: String, detail: String?, on: Boolean, modifier: Modifier = Modifier, flip: () -> Unit) = ListItem(
         selected = false,
@@ -269,7 +273,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
         scope?.let { dev.raven.tv.ui.settings.ScopeTag(it, profileName) }
     }
     // Choosing a style takes the screen (its preview needs the room); Back returns here unchanged.
-    val libraryViews by remember(user) { user?.let { container.displaySettings.libraryViews(it) } ?: kotlinx.coroutines.flow.flowOf(emptyMap()) }.collectAsState(emptyMap())
+    val libraryViews = rememberLibraryViews(container)
     val rowLooks = rememberRowLooks(container)
     var askEverywhere by remember { mutableStateOf<Pair<dev.raven.core.pages.AppStyle, List<dev.raven.core.pages.StyleChange>>?>(null) }
     var pickingStyle by remember { mutableStateOf(false) }

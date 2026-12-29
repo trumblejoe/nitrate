@@ -33,6 +33,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.DenseListItem
 import androidx.tv.material3.Icon
@@ -55,7 +57,8 @@ internal val LocalChoiceNote = compositionLocalOf<MutableState<ChoiceNote?>?> { 
  */
 class PrefsPreview {
     private var trying by mutableStateOf<((DisplayPrefs) -> DisplayPrefs)?>(null)
-    private var kept by mutableStateOf(false)
+    var kept by mutableStateOf(false)
+        private set
 
     /** [stored] as the page shows them while a choice is tried. */
     fun on(stored: DisplayPrefs): DisplayPrefs = trying?.invoke(stored) ?: stored
@@ -71,6 +74,23 @@ class PrefsPreview {
     fun Settle(stored: DisplayPrefs) = LaunchedEffect(stored, kept) { if (kept && on(stored) == stored) show(null) }
 }
 
+/** A line's value, with a dot before it where it isn't as the style has it. */
+@Composable
+internal fun ChangedValue(value: String, changed: Boolean) = androidx.compose.foundation.layout.Row(
+    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+) {
+    if (changed) Box(Modifier.size(8.dp).background(dev.raven.tv.ui.theme.accentText(), androidx.compose.foundation.shape.CircleShape))
+    Text("$value  ›", color = dev.raven.tv.ui.theme.accentText())
+}
+
+/** The dot of [ChangedValue], for a screen reader. */
+@Composable
+internal fun Modifier.saysChanged(changed: Boolean): Modifier {
+    if (!changed) return this
+    val says = androidx.compose.ui.res.stringResource(dev.raven.tv.R.string.customize_changed)
+    return semantics { stateDescription = says }
+}
+
 /**
  * A setting with several choices: a line saying the one in use, which opens under itself into the list of them.
  * Moving through the list tries each ([onTry], shown on the page beside); OK chooses ([onPick]); Back, or moving off
@@ -83,6 +103,8 @@ internal fun <T> ChoiceLine(
     current: T?,
     modifier: Modifier = Modifier,
     shown: String? = null,
+    /** Not as the style has it: marked with a dot, and said. */
+    changed: Boolean = false,
     onTry: (T?) -> Unit = {},
     onPick: (T) -> Unit,
 ) {
@@ -104,8 +126,8 @@ internal fun <T> ChoiceLine(
             selected = false,
             onClick = { if (open) close() else { picked[0] = false; open = true } },
             headlineContent = { Text(label) },
-            trailingContent = { Text("${shown ?: choices.firstOrNull { it.value == current }?.name.orEmpty()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-            modifier = modifier.focusRequester(line),
+            trailingContent = { ChangedValue(shown ?: choices.firstOrNull { it.value == current }?.name.orEmpty(), changed) },
+            modifier = modifier.focusRequester(line).saysChanged(changed),
         )
         if (open) {
             var inside by remember { mutableStateOf(false) }
@@ -147,6 +169,77 @@ internal fun <T> ChoiceLine(
             }
             // The panel closed with the list open: nothing was chosen.
             DisposableEffect(Unit) { onDispose { close() } }
+        }
+    }
+}
+
+/**
+ * A question's choices, listed at once, the one in use ticked: moving through them tries each on the page beside
+ * ([onTry]; null as focus leaves, putting it back), OK chooses ([onPick]) and focus stays, so others can still be
+ * tried. [few]: those listed first, the rest (and the one in use, which always shows) coming under [more].
+ */
+@Composable
+internal fun <T> ChoiceList(
+    choices: List<Choice<T>>,
+    current: T?,
+    /** Given to the choice in use (else the first), for the page to focus. */
+    focus: FocusRequester?,
+    few: List<T>? = null,
+    more: String = "",
+    onTry: (T?) -> Unit = {},
+    onPick: (T) -> Unit,
+) {
+    val note = LocalChoiceNote.current
+    val tried by rememberUpdatedState(onTry)
+    val picked = remember { booleanArrayOf(false) }
+    // Whether the page shows one that was only tried: put back when focus leaves, or the list goes (Back).
+    val trying = remember { booleanArrayOf(false) }
+    fun putBack() { if (trying[0] && !picked[0]) tried(null); trying[0] = false; picked[0] = false }
+    var everything by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(few == null) }
+    // The one in use as the list opened: choosing another never moves the lines.
+    val start = remember { current }
+    val rest = if (few == null) emptyList() else choices.filter { it.value !in few && it.value != start }
+    val shown = if (few == null) choices else choices.filter { it.value !in rest.map { r -> r.value } } + if (everything) rest else emptyList()
+    // What More adds takes the focus it had; More goes only once that has moved.
+    var adding by remember { mutableStateOf(false) }
+    val added = remember { FocusRequester() }
+    var hasFocus by remember { mutableStateOf(false) }
+    // Focus is nowhere for a moment between two choices: put back once it has come to rest elsewhere.
+    LaunchedEffect(hasFocus) {
+        if (hasFocus) return@LaunchedEffect
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        putBack()
+    }
+    DisposableEffect(Unit) { onDispose { note?.value = null; putBack() } }
+    Column(Modifier.onFocusChanged { if (hasFocus && !it.hasFocus) note?.value = null; hasFocus = it.hasFocus }) {
+        val at = shown.indexOfFirst { it.value == current }.coerceAtLeast(0)
+        shown.forEachIndexed { i, c -> androidx.compose.runtime.key(c.value) {
+            c.group?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 2.dp)) }
+            val inUse = c.value == current
+            DenseListItem(
+                selected = inUse,
+                onClick = { picked[0] = true; onPick(c.value) },
+                headlineContent = { Text(c.name) },
+                trailingContent = if (inUse) ({ Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }) else null,
+                modifier = Modifier.then(if (i == at && focus != null) Modifier.focusRequester(focus) else Modifier)
+                    .then(if (adding && c.value == rest.firstOrNull()?.value) Modifier.focusRequester(added) else Modifier)
+                    .onFocusChanged { if (it.isFocused) { note?.value = ChoiceNote(c.name, c.detail); picked[0] = false; trying[0] = true; tried(c.value) } },
+            )
+        } }
+        if (rest.isNotEmpty() && (!everything || adding)) DenseListItem(
+            selected = false,
+            onClick = { everything = true; adding = true },
+            headlineContent = { Text(more) },
+            trailingContent = { Text("${rest.size}  ›", color = dev.raven.tv.ui.theme.accentText()) },
+            modifier = Modifier.onFocusChanged { if (it.isFocused) { note?.value = null; tried(null) } },
+        )
+        LaunchedEffect(adding) {
+            if (!adding) return@LaunchedEffect
+            repeat(20) {
+                androidx.compose.runtime.withFrameNanos { }
+                if (runCatching { added.requestFocus() }.getOrDefault(false)) { adding = false; return@LaunchedEffect }
+            }
+            adding = false
         }
     }
 }

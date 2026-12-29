@@ -13,7 +13,11 @@ import dev.raven.core.pages.ShowLayout
  */
 object TitleThemes {
     /** Whether title themes are on for [pageKey] (a `PageKeys` key): off on every page until the user turns them on. */
-    fun on(prefs: DisplayPrefs, pageKey: String): Boolean = prefs.titleThemes[pageKey] ?: false
+    fun on(prefs: DisplayPrefs, pageKey: String): Boolean =
+        prefs.titleThemes[pageKey] ?: (pageKey !in KINDS && prefs.titleThemes[PageKeys.EVERY] == true)
+
+    /** Kinds of page switched on their own in Settings, never with every page (`pages/Atmosphere`). */
+    private val KINDS = setOf(PageKeys.DETAILS, PageKeys.PLAYLISTS, PageKeys.COLLECTIONS)
 
     /** [prefs] with title themes turned [on] or off for [pageKey]; each show's own choices are untouched. */
     fun set(prefs: DisplayPrefs, pageKey: String, on: Boolean): DisplayPrefs = prefs.copy(titleThemes = prefs.titleThemes + (pageKey to on))

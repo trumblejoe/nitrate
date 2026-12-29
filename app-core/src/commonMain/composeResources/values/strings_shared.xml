@@ -5679,4 +5679,20 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="coll_missing_shown">Shown</string>
     <string name="coll_missing_hidden">Hidden</string>
     <string name="coll_part_all">All</string>
+    <string name="info_minimal">Minimal</string>
+    <string name="info_minimal_detail">The title, year and length.</string>
+    <string name="info_standard">Standard</string>
+    <string name="info_standard_detail">Adds ratings, genres and descriptions.</string>
+    <string name="info_everything">Everything</string>
+    <string name="info_everything_detail">Adds critic ratings, end times, taglines and quality labels.</string>
+    <string name="rowpick_posters">Posters</string>
+    <string name="rowpick_posters_detail">Upright posters, several across.</string>
+    <string name="rowpick_large_posters">Large posters</string>
+    <string name="rowpick_large_posters_detail">The same posters, larger and fewer.</string>
+    <string name="rowpick_artwork_titles">Artwork with titles</string>
+    <string name="rowpick_artwork_titles_detail">Wide pictures, with each title under its own.</string>
+    <string name="rowpick_artwork_logos">Artwork with logos</string>
+    <string name="rowpick_artwork_logos_detail">Wide pictures with each title’s logo on them.</string>
+    <string name="rowpick_one_title">One title at a time</string>
+    <string name="rowpick_one_title_detail">No cards: the title fills the page, and Left and Right go to the next.</string>
 </resources>

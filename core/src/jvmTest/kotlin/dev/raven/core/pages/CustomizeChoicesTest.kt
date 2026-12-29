@@ -1,0 +1,98 @@
+package dev.raven.core.pages
+
+import dev.raven.core.effects.PageBackdrop
+import dev.raven.core.effects.PageTheme
+import dev.raven.core.rows.RowDisplay
+import dev.raven.core.rows.RowPick
+import dev.raven.core.rows.RowSize
+import dev.raven.core.rows.RowStyle
+import dev.raven.core.themes.TitleThemes
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** What Customize's questions set: a layout, an atmosphere, how much is written, a rows' look, and how far each reaches. */
+class CustomizeChoicesTest {
+    private val movies = PageKeys.library("films")
+    private val glass = Styles.pick(DisplayPrefs(), AppStyle.GLASS)
+
+    @Test fun `a layout for every page reaches this page too, and leaves other pages' own choices`() {
+        val own = PageLooks.choose(PageLooks.choose(glass, movies, PageLook(captionSize = CaptionSize.COMPACT), false), PageKeys.HOME, LayoutPreset.STEADY.look, false)
+        val after = PageLooks.choose(own, PageKeys.HOME, LayoutPreset.CLASSIC.look, true)
+        assertEquals(LayoutPreset.CLASSIC.look, PageLooks.defaults(after, PageKeys.HOME))
+        assertFalse(PageLooks.hasOwn(after, PageKeys.HOME))
+        assertEquals(LayoutPreset.CLASSIC.look.copy(captionSize = CaptionSize.COMPACT), PageLooks.resolved(after, movies))
+    }
+
+    @Test fun `one choice for every page leaves the page's other choices its own`() {
+        val own = PageLooks.choose(glass, PageKeys.HOME, PageLook(arrangement = PageArrangement.STACKED, cardSpacing = CardSpacing.ROOMY), false)
+        val after = PageLooks.choose(own, PageKeys.HOME, PageLook(cardSpacing = CardSpacing.TIGHT), true)
+        assertEquals(CardSpacing.TIGHT, after.tvCardSpacing)
+        assertEquals(PageLook(arrangement = PageArrangement.STACKED), after.pageLooks[PageKeys.HOME])
+        assertEquals(PageArrangement.FULL_ART, after.tvArrangement)
+    }
+
+    @Test fun `a page alone changes only that page`() {
+        val after = PageLooks.choose(glass, PageKeys.HOME, LayoutPreset.STEADY.look, false)
+        assertEquals(LayoutPreset.STEADY.look, PageLooks.resolved(after, PageKeys.HOME))
+        assertEquals(PageLooks.defaults(glass, movies), PageLooks.resolved(after, movies))
+    }
+
+    @Test fun `information levels set the facts and nothing else`() {
+        val marks = DisplayPrefs(watchedMarks = false, logos = false, cast = false)
+        assertEquals(InformationLevel.EVERYTHING, InformationLevel.matching(marks))
+        InformationLevel.entries.forEach { assertEquals(it, InformationLevel.matching(it.apply(marks))) }
+        assertEquals(marks, InformationLevel.EVERYTHING.apply(InformationLevel.MINIMAL.apply(marks)))
+        assertNull(InformationLevel.matching(DisplayPrefs(genres = false)))
+    }
+
+    @Test fun `a theme for every page, one page having its own or none`() {
+        val every = Atmosphere.withTheme(DisplayPrefs(), PageKeys.HOME, PageTheme.UNDERWATER, everyPage = true)
+        assertEquals(PageTheme.UNDERWATER, Atmosphere.theme(every, movies))
+        val plain = Atmosphere.withTheme(every, movies, PageTheme.NONE, everyPage = false)
+        assertEquals(PageTheme.NONE, Atmosphere.theme(plain, movies))
+        assertEquals(PageTheme.UNDERWATER, Atmosphere.theme(plain, PageKeys.HOME))
+        assertTrue(Atmosphere.hasOwn(plain, movies) && !Atmosphere.hasOwn(plain, PageKeys.HOME))
+        // The same as every page's is no longer its own, and none anywhere leaves nothing stored.
+        assertEquals(every, Atmosphere.withTheme(plain, movies, PageTheme.UNDERWATER, everyPage = false))
+        assertEquals(DisplayPrefs(), Atmosphere.withTheme(every, PageKeys.HOME, PageTheme.NONE, everyPage = true))
+    }
+
+    @Test fun `choosing a theme with effects off turns them on, None doesn't`() {
+        val off = DisplayPrefs(effects = dev.raven.core.effects.EffectsPrefs(on = false))
+        assertTrue(Atmosphere.withTheme(off, PageKeys.HOME, PageTheme.FLOWERS, everyPage = false).effects.on)
+        assertFalse(Atmosphere.withTheme(off, PageKeys.HOME, PageTheme.NONE, everyPage = false).effects.on)
+    }
+
+    @Test fun `a background for every page, and a page's own`() {
+        val every = Atmosphere.withBackdrop(DisplayPrefs(), PageKeys.HOME, PageBackdrop.OCEAN, everyPage = true)
+        assertEquals(PageBackdrop.OCEAN, Atmosphere.backdrop(every, movies))
+        val own = Atmosphere.withBackdrop(every, movies, PageBackdrop.BLACK, everyPage = false)
+        assertEquals(PageBackdrop.BLACK, Atmosphere.backdrop(own, movies))
+        assertEquals(PageBackdrop.OCEAN, Atmosphere.backdrop(own, PageKeys.HOME))
+        assertEquals(every, Atmosphere.withBackdrop(own, movies, null, everyPage = false))
+        assertEquals(DisplayPrefs(), Atmosphere.withBackdrop(every, PageKeys.HOME, null, everyPage = true))
+    }
+
+    @Test fun `title themes on every page leave details pages, playlists and collections alone`() {
+        val every = Atmosphere.withTitleThemes(DisplayPrefs(), PageKeys.HOME, on = true, everyPage = true)
+        assertTrue(TitleThemes.on(every, PageKeys.HOME) && TitleThemes.on(every, movies))
+        listOf(PageKeys.DETAILS, PageKeys.PLAYLISTS, PageKeys.COLLECTIONS).forEach { assertFalse(TitleThemes.on(every, it), it) }
+        assertFalse(TitleThemes.on(Atmosphere.withTitleThemes(every, movies, on = false, everyPage = false), movies))
+    }
+
+    @Test fun `a row's look is the pick it was given, and others are none of them`() {
+        val row = RowDisplay(RowStyle.FILM_STRIP, wrapRound = true)
+        RowPick.entries.forEach { assertEquals(it, RowPick.matching(it.apply(row))); assertTrue(it.apply(row).wrapRound) }
+        assertNull(RowPick.matching(row))
+        assertNull(RowPick.matching(RowDisplay(size = RowSize.SMALL)))
+    }
+
+    @Test fun `a look for every row shows on a full art page with a layout of its own`() {
+        val own = PageLooks.choose(glass.copy(tvArrangement = PageArrangement.STACKED), PageKeys.HOME, LayoutPreset.CINEMATIC.look, false)
+        val after = RowLooks.useOnEveryRow(own, PageKeys.HOME, RowDisplay())
+        assertEquals(LayoutPreset.CLASSIC.look, PageLooks.resolved(after, PageKeys.HOME))
+    }
+}

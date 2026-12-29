@@ -108,6 +108,28 @@ object PageLooks {
     }
 
     /** This page goes back to the layout every page uses. */
+    /**
+     * The choices made in [set] (those left null stay as they are), for [pageKey]'s page alone or, with [everyPage],
+     * in the Default Layout: this page follows it there, other pages keep the choices of their own.
+     */
+    fun choose(prefs: DisplayPrefs, pageKey: String, set: PageLook, everyPage: Boolean): DisplayPrefs {
+        val owner = ownerOf(pageKey)
+        val target = resolved(prefs, owner).with(set)
+        return change(if (everyPage) applyEverywhere(prefs, set) else prefs, owner) { target }
+    }
+
+    private fun PageLook.with(set: PageLook) = PageLook(
+        arrangement = set.arrangement ?: arrangement,
+        captionCorner = set.captionCorner ?: captionCorner,
+        captionSize = set.captionSize ?: captionSize,
+        rowPlace = set.rowPlace ?: rowPlace,
+        rowExtent = set.rowExtent ?: rowExtent,
+        upDownAlong = set.upDownAlong ?: upDownAlong,
+        focusStyle = set.focusStyle ?: focusStyle,
+        cardCorners = set.cardCorners ?: cardCorners,
+        cardSpacing = set.cardSpacing ?: cardSpacing,
+    )
+
     /** The pages (owner keys) with a layout of their own. */
     fun ownLayouts(prefs: DisplayPrefs): List<String> = prefs.pageLooks.filterValues { !it.isEmpty }.keys.toList()
 
