@@ -257,7 +257,7 @@ public sealed class SelfUpdater : IHostedService, IDisposable
         var answer = UpdatePolicy.CanRestartNow(Waiting() is not null && _host.HasPendingRestart, PlayingNow());
         if (answer == RestartAnswer.Restarting)
         {
-            _log.LogInformation("Nitrate Companion: an admin restarted the server to finish the update");
+            _log.LogInformation("Raven Companion: an admin restarted the server to finish the update");
             _system.Restart();
         }
 
@@ -280,7 +280,7 @@ public sealed class SelfUpdater : IHostedService, IDisposable
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 // The regular looks below carry on whatever happened here.
-                _log.LogWarning(e, "Nitrate Companion: couldn't look for newer logic after the start");
+                _log.LogWarning(e, "Raven Companion: couldn't look for newer logic after the start");
             }
 
             await Task.Delay(UpdatePolicy.FirstCheckAfter, stop).ConfigureAwait(false);
@@ -316,7 +316,7 @@ public sealed class SelfUpdater : IHostedService, IDisposable
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 logicCheck = "Could not check for newer logic: " + e.Message;
-                _log.LogWarning(e, "Nitrate Companion: couldn't check for newer logic");
+                _log.LogWarning(e, "Raven Companion: couldn't check for newer logic");
             }
 
             var updates = (await _installs.GetAvailablePluginUpdates(stop).ConfigureAwait(false)).Where(u => u.Id == Plugin.PluginId).ToList();
@@ -326,7 +326,7 @@ public sealed class SelfUpdater : IHostedService, IDisposable
                 : null;
             foreach (var update in updates)
             {
-                _log.LogInformation("Nitrate Companion: installing version {Version}; it runs after the server restarts", update.Version);
+                _log.LogInformation("Raven Companion: installing version {Version}; it runs after the server restarts", update.Version);
                 await _installs.InstallPackage(update, stop).ConfigureAwait(false);
                 _lastCheck = $"Installed version {update.Version}; it starts after a restart.";
             }
@@ -340,7 +340,7 @@ public sealed class SelfUpdater : IHostedService, IDisposable
         {
             _lastCheckedAt = DateTimeOffset.UtcNow;
             _lastCheck = "Could not reach the plugin repository: " + e.Message;
-            _log.LogWarning(e, "Nitrate Companion: couldn't check for a newer version");
+            _log.LogWarning(e, "Raven Companion: couldn't check for a newer version");
         }
         finally
         {
@@ -360,7 +360,7 @@ public sealed class SelfUpdater : IHostedService, IDisposable
                 var playing = PlayingNow();
                 if (UpdatePolicy.ShouldRestart(config?.RestartForUpdates ?? false, waiting, DateTime.Now, config?.RestartHour ?? 4, playing))
                 {
-                    _log.LogInformation("Nitrate Companion: restarting the server to finish its update (nothing is playing)");
+                    _log.LogInformation("Raven Companion: restarting the server to finish its update (nothing is playing)");
                     _system.Restart();
                     return;
                 }

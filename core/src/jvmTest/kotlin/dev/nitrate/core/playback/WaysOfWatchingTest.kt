@@ -273,8 +273,8 @@ class WaysOfWatchingTest {
 
     private fun pills(c: TrackChoice) = c.pills
 
-    @Test fun `subtitle labels are pills - language, kind, forced, Nitrate, external, format - the track's own title underneath`() {
-        val made = MediaStream(8, StreamKind.SUBTITLE, language = "eng", title = "Nitrate foreign lines - English - Forced - SUBRIP - External", fileTitle = "Nitrate foreign lines", isForced = true, isExternal = true, codec = "subrip")
+    @Test fun `subtitle labels are pills - language, kind, forced, Raven, external, format - the track's own title underneath`() {
+        val made = MediaStream(8, StreamKind.SUBTITLE, language = "eng", title = "Raven foreign lines - English - Forced - SUBRIP - External", fileTitle = "Raven foreign lines", isForced = true, isExternal = true, codec = "subrip")
         val streams = listOf(
             audio(1, "jpn"), audio(2, "eng"),
             sub(3, "eng", "English [Forced]", forced = true), sub(4, "spa", "Latin America"), sub(5, "spa", "Spanish"), sub(6, "eng", "English (forced)"), made,
@@ -336,7 +336,7 @@ class WaysOfWatchingTest {
 
     @Test fun `forced subtitles taken from a picture track are named by their language until read`() {
         // An English forced track beside a Japanese show translates its signs.
-        val made = MediaStream(9, StreamKind.SUBTITLE, language = "eng", title = "Nitrate forced subtitles", isForced = true, isExternal = true, codec = "PGSSUB")
+        val made = MediaStream(9, StreamKind.SUBTITLE, language = "eng", title = "Raven forced subtitles", isForced = true, isExternal = true, codec = "PGSSUB")
         val (source, read, original) = anime(listOf(audio(1, "jpn"), audio(2, "eng"), made), emptyList())
         val kinds = TrackKinds.subtitles(source, read.copy(made = listOf(MadeTrack(9, "forced", "fx9"))), original)
         assertEquals(SubtitleContent.SIGNS, kinds.getValue(9).kind)

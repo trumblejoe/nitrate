@@ -86,7 +86,7 @@ class DesktopCrashTest {
         assertTrue(File(logs, "hs_err_pid200.log").readText().contains("combase.dll"))
         assertFalse(File(logs, "hs_err_pid1.log").exists())
         val crash = File(data, "last-crash.txt").readText()
-        assertTrue(crash.startsWith("Nitrate's player or the Java runtime crashed (hs_err_pid200.log"), crash)
+        assertTrue(crash.startsWith("Raven's player or the Java runtime crashed (hs_err_pid200.log"), crash)
         assertTrue("combase.dll" in crash)
         // The next start finds nothing new.
         assertEquals(emptyList(), DesktopLog.gatherCrashReports(logs, data, listOf(install, temp)))
@@ -103,8 +103,8 @@ class DesktopCrashTest {
         val handler = Thread.getDefaultUncaughtExceptionHandler()
         try {
             DesktopLog.start(logs, data, "1.2.3", searchCrashes = emptyList())
-            println("Nitrate: hello from the app")
-            System.err.println("Nitrate: something went wrong")
+            println("Raven: hello from the app")
+            System.err.println("Raven: something went wrong")
             val broken = Thread { error("the player fell over") }.apply { name = "player-thread" }
             broken.start()
             broken.join()
@@ -114,7 +114,7 @@ class DesktopCrashTest {
             Thread.setDefaultUncaughtExceptionHandler(handler)
         }
         val log = File(logs, DesktopLog.APP_LOG).readText()
-        assertTrue(log.startsWith("Nitrate 1.2.3 on "), log)
+        assertTrue(log.startsWith("Raven 1.2.3 on "), log)
         assertTrue("hello from the app" in log && "something went wrong" in log)
         assertTrue("the player fell over" in log && "player-thread" in log, log)
         assertEquals("the run before\n", File(logs, DesktopLog.APP_LOG_PREVIOUS).readText())
@@ -208,7 +208,7 @@ class DesktopCrashTest {
         settings.update { it.copy(mediaOverlay = true) }
         PlayingMarker.lastRun.value = PlayingMarker.Note("Nitrate", VideoOutput.WINDOW, mediaOverlay = true, refreshSwitched = true)
         setContent { NitrateTheme { LastRunNotice(c) } }
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Nitrate closed while playing")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Raven closed while playing")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodes(hasText("Nothing has been changed", substring = true)).fetchSemanticsNodes().isNotEmpty())
         assertTrue(onAllNodes(hasText("Send a report…")).fetchSemanticsNodes().isNotEmpty())
         assertTrue(onAllNodes(hasText("Open log folder")).fetchSemanticsNodes().isNotEmpty())

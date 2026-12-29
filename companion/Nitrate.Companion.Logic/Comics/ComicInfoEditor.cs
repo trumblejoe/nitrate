@@ -43,7 +43,7 @@ public static class ComicInfoEditor
         var unknown = changes.Keys.FirstOrDefault(k => !Fields.Contains(k));
         if (unknown is not null)
         {
-            throw new ComicInfoException(Said.It("comic_unknown_field", $"\"{unknown}\" is not a ComicInfo field that Nitrate changes.", unknown));
+            throw new ComicInfoException(Said.It("comic_unknown_field", $"\"{unknown}\" is not a ComicInfo field that Raven changes.", unknown));
         }
 
         var temp = path + ".nitrate-tmp";

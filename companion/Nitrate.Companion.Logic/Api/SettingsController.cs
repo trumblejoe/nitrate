@@ -222,7 +222,7 @@ public class SettingsController : ControllerBase
             "People chat while they watch: in a watch group's conversation, or in their own Individual one, which they can share. Each conversation (a thread in the apps) belongs to one title, and anyone can start a new one and replay the earlier ones. Everyone reads only what they were there for.",
             new[]
             {
-                new LogicSetting(ChatOn, "Chat while watching", "When this is off, the Nitrate apps show no chat and nothing new is kept. Conversations kept so far stay, under the rules below.", "check", JsonSerializer.SerializeToElement(chatOn)),
+                new LogicSetting(ChatOn, "Chat while watching", "When this is off, the Raven apps show no chat and nothing new is kept. Conversations kept so far stay, under the rules below.", "check", JsonSerializer.SerializeToElement(chatOn)),
                 new LogicSetting(ChatDays, "Delete conversations after (days)", "Counted from a conversation's newest message, so one still going is never cut short. This applies to group and Individual conversations alike. The default is 3650 (ten years); 0 keeps them forever.", "number", JsonSerializer.SerializeToElement(chats.DeleteAfterDays)),
                 new LogicSetting(ChatKeepFrom, "Always keep conversations with these people", "A conversation with a message from anyone ticked here is never deleted, for example to remember someone. A conversation marked as a favourite (the heart in the apps) is never deleted either.", "users", JsonSerializer.SerializeToElement(chats.Kept.Select(g => g.ToString("D")).ToList())),
             }),
@@ -235,10 +235,10 @@ public class SettingsController : ControllerBase
             }),
         new LogicSettingsSection(
             "Metadata editors",
-            "People ticked here can edit titles' details, matches and images, and refresh them in Nitrate's apps, as an administrator can (but never files or paths). Every change is logged, and an administrator can undo detail changes from the log.",
+            "People ticked here can edit titles' details, matches and images, and refresh them in Raven's apps, as an administrator can (but never files or paths). Every change is logged, and an administrator can undo detail changes from the log.",
             new[]
             {
-                new LogicSetting(MetadataEditors, "Metadata editors", "Someone ticked here can edit every library; to limit someone to certain libraries, choose them in a Nitrate app (Settings, Metadata editors).", "users", JsonSerializer.SerializeToElement(editors.Select(e => e.UserId.ToString("D")).ToList())),
+                new LogicSetting(MetadataEditors, "Metadata editors", "Someone ticked here can edit every library; to limit someone to certain libraries, choose them in a Raven app (Settings, Metadata editors).", "users", JsonSerializer.SerializeToElement(editors.Select(e => e.UserId.ToString("D")).ToList())),
             },
             "people"),
         new LogicSettingsSection(

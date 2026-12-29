@@ -125,7 +125,7 @@ fun QueryAnalyzerScreen(actions: AppActions) {
                         message = savingMessage
                         scope.launch { message = container.sendQueryReport(title, shown).fold({ getString(Res.string.query_analyzer_saved_as, it) }, { getString(Res.string.save_failed, it.said().toString()) }) }
                     }) { Text(stringResource(Res.string.query_analyzer_save_to_logs)) }
-                    OutlinedButton(onClick = { platformActions.copy(summary.render(title), "Nitrate query analyzer"); message = copiedMessage }) { Text(stringResource(Res.string.query_analyzer_copy)) }
+                    OutlinedButton(onClick = { platformActions.copy(summary.render(title), "Raven query analyzer"); message = copiedMessage }) { Text(stringResource(Res.string.query_analyzer_copy)) }
                     if (container.serverTimesQueries()) OutlinedButton(onClick = {
                         scope.launch { message = if (container.fetchServerQueryTimes()) getString(Res.string.query_analyzer_server_times_added) else getString(Res.string.query_analyzer_no_response) }
                     }) { Text(stringResource(Res.string.query_analyzer_server_times)) }

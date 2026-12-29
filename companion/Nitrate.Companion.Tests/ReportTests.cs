@@ -7,8 +7,8 @@ namespace Nitrate.Companion.Tests;
 
 public class ReportTests
 {
-    private static ReportPost Post(string number = "7KQ2", bool crash = true, long? crashAt = null, string text = "Nitrate's log") =>
-        new(number, "pc-1", "Living room PC", "Nitrate 0.0.0-dev.146 (desktop)", crash, crashAt, "It closed as the film started", text);
+    private static ReportPost Post(string number = "7KQ2", bool crash = true, long? crashAt = null, string text = "Raven's log") =>
+        new(number, "pc-1", "Living room PC", "Raven 0.0.0-dev.146 (desktop)", crash, crashAt, "It closed as the film started", text);
 
     [Fact]
     public void AReportIsKeptWithTheServersLinesFromThoseMinutes()
@@ -32,7 +32,7 @@ public class ReportTests
         Assert.Equal("joey", listed.UserName);
         Assert.True(listed.Crash);
         var opened = hub.Open("7KQ2")!;
-        Assert.Equal("Nitrate's log", opened.Text);
+        Assert.Equal("Raven's log", opened.Text);
         Assert.Equal("[WRN] WS closed", opened.ServerLines);
         Assert.True(Assert.Single(hub.All()).Read);
     }

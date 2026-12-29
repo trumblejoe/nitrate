@@ -33,7 +33,7 @@ class IosDownloadScheduler : DownloadScheduler {
         running = scope.launch {
             val app = UIApplication.sharedApplication
             var task = UIBackgroundTaskInvalid
-            task = app.beginBackgroundTaskWithName("Nitrate downloads") {
+            task = app.beginBackgroundTaskWithName("Raven downloads") {
                 app.endBackgroundTask(task)
                 task = UIBackgroundTaskInvalid
             }

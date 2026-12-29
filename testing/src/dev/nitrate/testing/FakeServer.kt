@@ -210,7 +210,7 @@ class FakeServer : MediaServer {
     /** Changes made to files through the track fixes (Companion `trackfixes`): a made track that is a copy of its full track (flagged), one tags fix, and one made track undone. */
     val trackFixesMade = mutableListOf(
         dev.nitrate.core.diagnostics.TrackFix("fx0", 1_765_000_050_000L, "joe", "h-e6", dev.nitrate.core.diagnostics.TrackFixes.FOREIGN,
-            madeFile = "Harbour Lights S02E06.eng.Nitrate foreign lines.forced.srt", lines = 410, sourceLines = 420, problems = listOf("copy")),
+            madeFile = "Harbour Lights S02E06.eng.Raven foreign lines.forced.srt", lines = 410, sourceLines = 420, problems = listOf("copy")),
         dev.nitrate.core.diagnostics.TrackFix("fx1", 1_765_000_000_000L, "joe", "h-e5", "tags", listOf(dev.nitrate.core.diagnostics.TagChangeMade(3, false, true, false, false))),
         dev.nitrate.core.diagnostics.TrackFix("fx2", 1_765_000_100_000L, "joe", "m1", dev.nitrate.core.diagnostics.TrackFixes.SIGNS, madeFile = "Harbour Lights.eng.Signs and songs.forced.ass", lines = 42, undone = true),
     )
@@ -350,7 +350,7 @@ class FakeServer : MediaServer {
             dev.nitrate.core.diagnostics.SpeedStep(S.SIGNED_IN, dev.nitrate.core.words.Words.plain("Signed-in call"), dev.nitrate.core.words.Words.plain("A small request that checks your sign-in (your account)"), listOf(260, 240, 250)),
             dev.nitrate.core.diagnostics.SpeedStep(S.LIBRARIES, dev.nitrate.core.words.Words.plain("Library list"), dev.nitrate.core.words.Words.plain("Your libraries, as the menu shows them"), listOf(320, 300, 310)),
             dev.nitrate.core.diagnostics.SpeedStep(S.SEARCH, dev.nitrate.core.words.Words.plain("Library search"), dev.nitrate.core.words.Words.plain("Searching the whole library for 100 titles with details: the server's database at work"), listOf(1800, 1650, 1700), extra = dev.nitrate.core.words.Words.plain("18,402 items in the library")),
-            dev.nitrate.core.diagnostics.SpeedStep(S.HOME, dev.nitrate.core.words.Words.plain("Home page"), dev.nitrate.core.words.Words.plain("Loading every row of Home, all at once as Nitrate does; each part is timed on its own"), listOf(4100, 3900), extra = dev.nitrate.core.words.Words.plain("9 rows"), parts = listOf(dev.nitrate.core.words.Words.plain("Because you watched") to 3800L, dev.nitrate.core.words.Words.plain("Next Up") to 900L, dev.nitrate.core.words.Words.plain("Latest in each library") to 650L, dev.nitrate.core.words.Words.plain("Continue Watching") to 420L)),
+            dev.nitrate.core.diagnostics.SpeedStep(S.HOME, dev.nitrate.core.words.Words.plain("Home page"), dev.nitrate.core.words.Words.plain("Loading every row of Home, all at once as Raven does; each part is timed on its own"), listOf(4100, 3900), extra = dev.nitrate.core.words.Words.plain("9 rows"), parts = listOf(dev.nitrate.core.words.Words.plain("Because you watched") to 3800L, dev.nitrate.core.words.Words.plain("Next Up") to 900L, dev.nitrate.core.words.Words.plain("Latest in each library") to 650L, dev.nitrate.core.words.Words.plain("Continue Watching") to 420L)),
             dev.nitrate.core.diagnostics.SpeedStep(S.DOWNLOAD, dev.nitrate.core.words.Words.plain("Download speed"), dev.nitrate.core.words.Words.plain("Downloading 2 MB from the server"), listOf(700, 650), mbps = 24.6),
             dev.nitrate.core.diagnostics.SpeedStep(S.PARSE, dev.nitrate.core.words.Words.plain("Reading on this device"), dev.nitrate.core.words.Words.plain("Turning the library search's answer (184 KB) into titles, here on this device"), listOf(120, 110, 115)),
         ).onEach(onStep)
@@ -500,9 +500,9 @@ class FakeServer : MediaServer {
         dev.nitrate.core.admin.ServerTask("t1", "Scan media library", "Library", "Scans your libraries for new files", dev.nitrate.core.admin.TaskState.RUNNING, 42.0, "Completed", null, "2026-11-11T08:00:00Z"),
         dev.nitrate.core.admin.ServerTask("t2", "Generate trickplay images", "Library", "Creates scrubbing thumbnails", dev.nitrate.core.admin.TaskState.IDLE, null, "Failed", "ffmpeg exited with code 1", "2026-11-10T03:00:00Z"),
         dev.nitrate.core.admin.ServerTask("t3", "Clean cache directory", "Maintenance", null, dev.nitrate.core.admin.TaskState.IDLE, null, "Completed", null, "2026-11-11T02:00:00Z"),
-        dev.nitrate.core.admin.ServerTask("t4", "Check for unwanted tracks", "Nitrate Companion", "Lists the audio and subtitle tracks that \"Remove unwanted tracks\" would remove from the libraries chosen. It does not change any files.", dev.nitrate.core.admin.TaskState.IDLE, null, "Completed", null, "2026-11-11T02:00:00Z",
+        dev.nitrate.core.admin.ServerTask("t4", "Check for unwanted tracks", "Raven Companion", "Lists the audio and subtitle tracks that \"Remove unwanted tracks\" would remove from the libraries chosen. It does not change any files.", dev.nitrate.core.admin.TaskState.IDLE, null, "Completed", null, "2026-11-11T02:00:00Z",
             dev.nitrate.core.admin.TrackTasks.CHECK, listOf(dev.nitrate.core.admin.TaskTrigger(dev.nitrate.core.admin.TriggerKind.DAILY, 2 * 60 + 40))),
-        dev.nitrate.core.admin.ServerTask("t5", "Remove unwanted tracks", "Nitrate Companion", "Permanently changes your video files: removes the audio and subtitle tracks that the last check listed. It does nothing unless \"Allow Nitrate to modify media files\" is on.", dev.nitrate.core.admin.TaskState.IDLE, null, null, null, null, dev.nitrate.core.admin.TrackTasks.REMOVE),
+        dev.nitrate.core.admin.ServerTask("t5", "Remove unwanted tracks", "Raven Companion", "Permanently changes your video files: removes the audio and subtitle tracks that the last check listed. It does nothing unless \"Allow Raven to modify media files\" is on.", dev.nitrate.core.admin.TaskState.IDLE, null, null, null, null, dev.nitrate.core.admin.TrackTasks.REMOVE),
     )
     override suspend fun tasks() = serverTasks
     override suspend fun setTaskTriggers(taskId: String, triggers: List<dev.nitrate.core.admin.TaskTrigger>) {
@@ -524,14 +524,14 @@ class FakeServer : MediaServer {
         dev.nitrate.core.admin.ActivityEntry(1, "Generate trickplay images failed", "ffmpeg exited with code 1", "ScheduledTaskFailed", "2026-11-10T03:00:00Z", "Error"),
     )
     override suspend fun sessions() = listOf(
-        dev.nitrate.core.admin.ServerSession("s1", "Joe", "Nitrate TV", "Living room TV", "d1", films[0], 2_100_000, false, "DirectPlay", "192.168.1.30", null, true, true),
+        dev.nitrate.core.admin.ServerSession("s1", "Joe", "Raven TV", "Living room TV", "d1", films[0], 2_100_000, false, "DirectPlay", "192.168.1.30", null, true, true),
         dev.nitrate.core.admin.ServerSession("s2", "Sam", "Jellyfin Web", "Firefox", "d2", null, null, false, null, "192.168.1.44", null, true, false),
     )
     /** The user's own controllable devices: the living-room TV, playing a film. */
     override suspend fun controllableSessions() = listOf(
-        dev.nitrate.core.admin.ServerSession("s1", "Joe", "Nitrate TV", "Living room TV", "d1", films[0], 2_100_000, false, "DirectPlay", "192.168.1.30", null, true, true, userId = userId, audioIndex = 1, subtitleIndex = -1, volume = 60,
+        dev.nitrate.core.admin.ServerSession("s1", "Joe", "Raven TV", "Living room TV", "d1", films[0], 2_100_000, false, "DirectPlay", "192.168.1.30", null, true, true, userId = userId, audioIndex = 1, subtitleIndex = -1, volume = 60,
             supportedCommands = dev.nitrate.core.admin.GeneralCommand.NAVIGATION.map { it.wire } + dev.nitrate.core.admin.GeneralCommand.CHOOSING),
-        dev.nitrate.core.admin.ServerSession("s3", "Joe", "Nitrate TV", "Bedroom TV", "d3", null, null, false, null, "192.168.1.31", null, true, true, userId = userId),
+        dev.nitrate.core.admin.ServerSession("s3", "Joe", "Raven TV", "Bedroom TV", "d3", null, null, false, null, "192.168.1.31", null, true, true, userId = userId),
     )
     /** What the phone opened and typed on other devices, as "session:itemId" and "session:text". */
     val shownOn = mutableListOf<String>()
@@ -1008,7 +1008,7 @@ class FakeServer : MediaServer {
         return dev.nitrate.core.stats.PlaybackStats(
             1_520_121_600_000, 120, 86, 9, 11, 14, 10, 3, System.currentTimeMillis() / 86_400_000L - 2,
             listOf("AudioCodecNotSupported" to 13, "VideoCodecNotSupported" to 8, "SubtitleCodecNotSupported" to 5, "ContainerNotSupported" to 4).map { (r, n) -> dev.nitrate.core.stats.PlayReason(r, n) },
-            listOf(line(app, "Nitrate", 74, 8, 3), line(app, "Jellyfin Web", 12, 12, 11)),
+            listOf(line(app, "Raven", 74, 8, 3), line(app, "Jellyfin Web", 12, 12, 11)),
             listOf(line(video, "h264", 48, 10, 2), line(video, "hevc", 26, 7, 6, "DOVI", true), line(video, "hevc", 12, 3, 6, "HDR10")),
             listOf(line(audio, "eac3", 60, 0, 6), line(audio, "dts", 20, 0, 14), line(audio, "aac", 20, 0, 0)),
         )
@@ -1133,9 +1133,9 @@ class FakeServer : MediaServer {
     }
     /** Devices trusted to sign back in; one of them waiting for approval. */
     var trusted = listOf(
-        dev.nitrate.core.account.TrustedDevice("u3", "mom", "tv-9", "Family room TV", "Nitrate TV", auto = false, canAuto = true, askedAtMs = System.currentTimeMillis() - 12 * 60_000),
-        dev.nitrate.core.account.TrustedDevice("u2", "sam", "tv-2", "Bedroom TV", "Nitrate TV", auto = true, canAuto = true, returnedAtMs = System.currentTimeMillis() - 26 * 3_600_000, returnedAlone = true, returns = 2),
-        dev.nitrate.core.account.TrustedDevice("u1", "joe", "tv-1", "Living room", "Nitrate TV", auto = false, canAuto = false),
+        dev.nitrate.core.account.TrustedDevice("u3", "mom", "tv-9", "Family room TV", "Raven TV", auto = false, canAuto = true, askedAtMs = System.currentTimeMillis() - 12 * 60_000),
+        dev.nitrate.core.account.TrustedDevice("u2", "sam", "tv-2", "Bedroom TV", "Raven TV", auto = true, canAuto = true, returnedAtMs = System.currentTimeMillis() - 26 * 3_600_000, returnedAlone = true, returns = 2),
+        dev.nitrate.core.account.TrustedDevice("u1", "joe", "tv-1", "Living room", "Raven TV", auto = false, canAuto = false),
     )
     override suspend fun trustedDevices() = if (dev.nitrate.core.account.TrustedDevice.FEATURE in companionFeatures) trusted else emptyList()
 
@@ -1150,7 +1150,7 @@ class FakeServer : MediaServer {
         val avatar = dev.nitrate.core.playback.SummaryTitle("m1", "Northern Lights (2021)", dev.nitrate.core.words.Words.plain("Picture converted by the server"), dev.nitrate.core.words.Words.plain("Dolby Vision is tone-mapped to SDR by the server: the display doesn't report Dolby Vision"))
         val reel = dev.nitrate.core.playback.SummaryTitle("m5", "Old Reel (1987)", dev.nitrate.core.words.Words.plain("Picture converted by the server"), dev.nitrate.core.words.Words.plain("MPEG-4 video isn't something this device decodes"))
         fun summary(name: String, model: String, hdr: List<String>, converted: List<dev.nitrate.core.playback.SummaryTitle>, tests: List<dev.nitrate.core.playback.SummaryTest> = emptyList(), seen: List<dev.nitrate.core.playback.SummaryLine> = emptyList()) =
-            dev.nitrate.core.playback.DeviceSummary(name, model, "Nitrate 0.0.0-dev.54", 0, "All libraries",
+            dev.nitrate.core.playback.DeviceSummary(name, model, "Raven 0.0.0-dev.54", 0, "All libraries",
                 settings = listOf(dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.plain("Bitrate limit"), dev.nitrate.core.words.Words.plain("No limit")), dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.plain("Refresh rate"), dev.nitrate.core.words.Words.plain("Always"))),
                 displayHdr = hdr,
                 counts = listOf(dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.plain("Everything"), dev.nitrate.core.words.Words.plain("240")), dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.plain("Plays as it is"), dev.nitrate.core.words.Words.plain("${240 - converted.size}")), dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.plain("Picture converted"), dev.nitrate.core.words.Words.plain("${converted.size}")), dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.plain("Audio converted"), dev.nitrate.core.words.Words.plain("0"))),
@@ -1512,7 +1512,7 @@ class FakeServer : MediaServer {
                 listOf(
                     dev.nitrate.core.account.ServerSetting(dev.nitrate.core.words.Words.plain("Preferred audio language"), dev.nitrate.core.words.Words.plain("Japanese (jpn)"), dev.nitrate.core.account.SettingReach.APPLIES, dev.nitrate.core.words.Words.plain("The audio a title starts with when you have not picked one for that show or film.")),
                     dev.nitrate.core.account.ServerSetting(dev.nitrate.core.words.Words.plain("Subtitle mode"), dev.nitrate.core.words.Words.plain("Smart"), dev.nitrate.core.account.SettingReach.APPLIES, dev.nitrate.core.words.Words.plain("Subtitles in your preferred language start when the audio isn't in your preferred audio language.")),
-                    dev.nitrate.core.account.ServerSetting(dev.nitrate.core.words.Words.plain("Play the next episode automatically"), dev.nitrate.core.words.Words.plain("On"), dev.nitrate.core.account.SettingReach.JELLYFIN_APPS, dev.nitrate.core.words.Words.plain("Nitrate's Up Next card works either way.")),
+                    dev.nitrate.core.account.ServerSetting(dev.nitrate.core.words.Words.plain("Play the next episode automatically"), dev.nitrate.core.words.Words.plain("On"), dev.nitrate.core.account.SettingReach.JELLYFIN_APPS, dev.nitrate.core.words.Words.plain("Raven's Up Next card works either way.")),
                 ),
             ),
             dev.nitrate.core.account.ServerSettingsGroup(

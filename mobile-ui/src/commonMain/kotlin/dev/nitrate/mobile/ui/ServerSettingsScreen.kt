@@ -69,7 +69,7 @@ fun ServerSettingsDialog(actions: AppActions, onDismiss: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.server_settings_title), modifier = Modifier.weight(1f))
                 val settings = result?.getOrNull()
-                IconButton(onClick = { settings?.let { s -> scope.launch { platformActions.copy(s.render { it.string() }, "Nitrate server-side settings"); copied = true } } }, enabled = settings != null) {
+                IconButton(onClick = { settings?.let { s -> scope.launch { platformActions.copy(s.render { it.string() }, "Raven server-side settings"); copied = true } } }, enabled = settings != null) {
                     Icon(CopyIcon, stringResource(Res.string.server_settings_copy))
                 }
             }

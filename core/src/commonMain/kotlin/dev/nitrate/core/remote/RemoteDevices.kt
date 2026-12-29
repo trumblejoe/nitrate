@@ -17,7 +17,7 @@ object RemoteDevices {
             .sortedByDescending { it.lastActivity.orEmpty() }
             .distinctBy { it.deviceId ?: it.id }
             .sortedWith(
-                compareBy<ServerSession>({ it.nowPlaying == null }, { it.client?.startsWith("Nitrate") != true }, { name(it).lowercase() }),
+                compareBy<ServerSession>({ it.nowPlaying == null }, { !ClientNames.isOurs(it.client) }, { name(it).lowercase() }),
             )
 
     /** Devices playing something right now (for "Playing on…" while browsing). */

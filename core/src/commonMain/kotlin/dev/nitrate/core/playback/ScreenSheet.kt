@@ -50,7 +50,7 @@ data class ScreenSheet(
     suspend fun log(kept: ScreenSheet?, app: String, device: String, say: suspend (Words) -> String): String {
         val rows = compare(kept).map { r -> listOf(say(r.group), say(r.name), say(r.now), r.kept?.let { say(it) }, r.changed) }
         return buildString {
-            appendLine("Nitrate $app screen sheet, ${device.ifBlank { "this device" }}")
+            appendLine("Raven $app screen sheet, ${device.ifBlank { "this device" }}")
             appendLine("Now: $label (at $atMs)" + (kept?.let { " · kept: ${it.label} (at ${it.atMs})" } ?: " · nothing kept"))
             appendLine()
             var group = ""

@@ -18,7 +18,7 @@ object CrashNote {
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching {
                 val text = buildString {
-                    appendLine("Nitrate $version, Android ${android.os.Build.VERSION.RELEASE} (${android.os.Build.MODEL})")
+                    appendLine("Raven $version, Android ${android.os.Build.VERSION.RELEASE} (${android.os.Build.MODEL})")
                     appendLine("At ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date())}, thread ${thread.name}")
                     append(error.stackTraceToString())
                 }

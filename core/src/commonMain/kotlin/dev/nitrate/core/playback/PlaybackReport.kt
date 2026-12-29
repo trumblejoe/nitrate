@@ -96,7 +96,7 @@ data class PlaybackReport(
 
         section("What this device reports")
         caps.video.values.sortedBy { it.codec }.forEach { v ->
-            val name = if (v.decoderName == DeviceCapabilities.SOFTWARE_VIDEO_DECODER) "Nitrate's decoder" else v.decoderName // English on purpose: report
+            val name = if (v.decoderName == DeviceCapabilities.SOFTWARE_VIDEO_DECODER) "Raven's decoder" else v.decoderName // English on purpose: report
             line("Video ${v.codec}: $name (${if (v.hardware) "hardware" else "software"}), up to ${v.maxWidth}x${v.maxHeight}, ${if (v.tenBit) "10-bit" else "8-bit"}" +
                 (CodecLevels.describeDecoder(v)?.let { ", $it" } ?: "") +
                 if (v.softwareTenBit) ", plus 10-bit in software (FFmpeg) up to ${CapabilityRules.SOFTWARE_MAX_HEIGHT}p" else "")
@@ -109,7 +109,7 @@ data class PlaybackReport(
         if (caps.dolbyVisionProfiles.isNotEmpty()) line("Dolby Vision decoder profiles: ${caps.dolbyVisionProfiles.sorted().joinToString(", ")}")
         line()
 
-        section("What Nitrate allows (sent to the server)")
+        section("What Raven allows (sent to the server)")
         CapabilityRules.videoLimits(caps, settings).forEach { l ->
             line("Video ${l.codec}: up to ${l.maxWidth}x${l.maxHeight}, ${if (l.tenBit) "10-bit" else "8-bit"}" + listOfNotNull(
                 l.maxLevel?.let { "level ${CodecLevels.label(l.codec, it)}" + (if (l.limitsAbove > 0) " above ${l.limitsAbove}p" else "") },
@@ -211,6 +211,6 @@ data class DisplayNow(
     /** "23.976 Hz, kept at a film's rate by Nitrate" or "60 Hz, the TV's own rate". */
     fun describe(): String {
         val rate = ((hz * 1000).toLong() / 1000.0).toString().trimEnd('0').trimEnd('.')
-        return "$rate Hz, " + if (keptForFilm) "kept at a film's rate by Nitrate (menus refresh at this rate too)" else "the TV's own rate"
+        return "$rate Hz, " + if (keptForFilm) "kept at a film's rate by Raven (menus refresh at this rate too)" else "the TV's own rate"
     }
 }

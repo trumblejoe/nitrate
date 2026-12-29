@@ -83,7 +83,7 @@ class ComeBackTest {
         }
     }
 
-    private fun client() = JellyfinClient(engine, ClientIdentity("Nitrate TV", "1.0", "tv-1", "Living room TV"), storage, { error("not asked") }, settings, deviceKeys = keys)
+    private fun client() = JellyfinClient(engine, ClientIdentity("Raven TV", "1.0", "tv-1", "Living room TV"), storage, { error("not asked") }, settings, deviceKeys = keys)
 
     @Test fun waitsThenComesBackWithItsAddressesKept() = runBlocking {
         val client = client()
@@ -159,7 +159,7 @@ class ComeBackTest {
     }
 
     @Test fun administratorsHearOfWaitingAndLatelyReturnedDevices() {
-        val quiet = TrustedDevice("u", "mom", "a", "TV", "Nitrate TV", auto = true, canAuto = true, returnedAtMs = 1, returnedAlone = true)
+        val quiet = TrustedDevice("u", "mom", "a", "TV", "Raven TV", auto = true, canAuto = true, returnedAtMs = 1, returnedAlone = true)
         val now = 10L * 24 * 60 * 60_000
         val devices = listOf(quiet, quiet.copy(deviceId = "b", returnedAtMs = now - 1), quiet.copy(deviceId = "c", askedAtMs = 5), quiet.copy(deviceId = "d", askedAtMs = 5, approved = true))
         assertEquals(listOf("b", "c"), TrustedDevice.news(devices, now).map { it.deviceId })

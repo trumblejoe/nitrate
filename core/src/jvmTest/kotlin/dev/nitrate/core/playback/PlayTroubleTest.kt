@@ -74,13 +74,13 @@ class PlayTroubleTest {
         val h422 = PlayTrouble.pictureKey("h264", 10, null, 1080, DecoderTier.NITRATE_SOFTWARE, "High 4:2:2")
         assertEquals("picture|h264|10|sdr|1080|nitrate|422", h422)
         assertEquals(SettingsChange.ConvertHere(CapabilityRules.H264_422) to "Server converts", fix(h422).let { it.first to it.second.english() })
-        assertEquals("H.264 10-bit 4:2:2/4:4:4 HD · Nitrate's decoder", PlayTrouble.pictureLabel(h422))
+        assertEquals("H.264 10-bit 4:2:2/4:4:4 HD · Raven's decoder", PlayTrouble.pictureLabel(h422))
         assertNull(PlayTrouble.pictureFix(h422, PlaybackSettings(overrides = mapOf(CapabilityRules.H264_422 to Override.NEVER))))
         assertEquals("picture|h264|8|sdr|1080|hw", PlayTrouble.pictureKey("h264", 8, null, 1080, DecoderTier.HARDWARE, "High"))
         // Nitrate's decoder chosen for all of H.264: Server converts, as before.
         assertEquals(SettingsChange.ConvertHere("h264"), PlayTrouble.pictureFix(PlayTrouble.pictureKey("h264", 10, null, 1080, software = true), PlaybackSettings(nitrateDecoder = setOf("h264")))!!.first)
         assertEquals(SettingsChange.ConvertHere("vc1"), fix(PlayTrouble.pictureKey("vc1", 8, null, 1080, false)).first)
-        assertEquals("H.264 10-bit HD · Nitrate's decoder", PlayTrouble.pictureLabel(PlayTrouble.pictureKey("h264", 10, null, 1080, true)))
+        assertEquals("H.264 10-bit HD · Raven's decoder", PlayTrouble.pictureLabel(PlayTrouble.pictureKey("h264", 10, null, 1080, true)))
         // Already converting that codec: nothing more to offer.
         assertNull(PlayTrouble.pictureFix(PlayTrouble.pictureKey("hevc", 10, null, 1080, false), PlaybackSettings(overrides = mapOf("hevc" to Override.NEVER))))
     }
@@ -98,7 +98,7 @@ class PlayTroubleTest {
         var s = PlaybackSettings()
         repeat(3) { s = PlayTrouble.record(s, play(output = "pcm6", jerky = true).copy(picture = vc1), it.toLong()) }
         val t = PlayTrouble.suggestions(s, nitrateDecodes = setOf("vc1")).single()
-        assertEquals("Nitrate's decoder", t.fixLabel)
+        assertEquals("Raven's decoder", t.fixLabel)
         val nitrate = t.fix!!.apply(s)
         assertEquals(setOf("vc1"), nitrate.nitrateDecoder)
         // Without Nitrate's decoder in the app, straight to the server.
@@ -108,7 +108,7 @@ class PlayTroubleTest {
         var n = nitrate
         repeat(3) { n = PlayTrouble.record(n, play(output = "pcm6", jerky = true).copy(picture = viaNitrate), it.toLong()) }
         val next = PlayTrouble.suggestions(n, nitrateDecodes = setOf("vc1")).single { it.key == viaNitrate }
-        assertEquals("VC-1 HD · Nitrate's decoder stuttered in 3 of 3 plays", next.headline)
+        assertEquals("VC-1 HD · Raven's decoder stuttered in 3 of 3 plays", next.headline)
         val converted = next.fix!!.apply(n)
         assertEquals(Override.NEVER, converted.overrides["vc1"])
         assertTrue("vc1" !in converted.nitrateDecoder)

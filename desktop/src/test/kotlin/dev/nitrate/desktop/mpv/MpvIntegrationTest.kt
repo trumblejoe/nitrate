@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class MpvIntegrationTest {
     @Test
-    fun `libmpv plays a clip into Nitrate's picture`() {
+    fun `libmpv plays a clip into Raven's picture`() {
         val lib = LibMpvLoader.load()
         assumeTrue("no libmpv here", lib is LibMpvLoader.Result.Loaded)
         val clip = File(kotlin.io.path.createTempDirectory("nitrate-mpv").toFile(), "bars.mkv")

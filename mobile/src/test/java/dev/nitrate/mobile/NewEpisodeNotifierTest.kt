@@ -90,7 +90,7 @@ class NewEpisodeNotifierTest {
         system.cancelAll()
         val manager = shadowOf(system)
         val now = System.currentTimeMillis()
-        val waiting = dev.nitrate.core.account.TrustedDevice("u3", "mom", "tv-9", "Family room TV", "Nitrate TV", auto = false, canAuto = true, askedAtMs = now - 60_000)
+        val waiting = dev.nitrate.core.account.TrustedDevice("u3", "mom", "tv-9", "Family room TV", "Raven TV", auto = false, canAuto = true, askedAtMs = now - 60_000)
         val back = waiting.copy(deviceId = "tv-2", deviceName = "Bedroom TV", auto = true, askedAtMs = null, returnedAtMs = now - 60_000, returnedAlone = true, returns = 1)
         val server = FakeServer().apply {
             companionFeatures += dev.nitrate.core.account.TrustedDevice.FEATURE
@@ -103,7 +103,7 @@ class NewEpisodeNotifierTest {
         notifier.checkInvites()
         val posted = manager.allNotifications
         assertEquals(
-            setOf("Family room TV (mom) lost its sign-in. Open Nitrate to approve it.", "Bedroom TV (mom) lost its sign-in and is signed in again."),
+            setOf("Family room TV (mom) lost its sign-in. Open Raven to approve it.", "Bedroom TV (mom) lost its sign-in and is signed in again."),
             posted.map { it.extras.getCharSequence("android.text").toString() }.toSet(),
         )
         assertEquals(setOf("device_sign_in"), posted.map { it.channelId }.toSet())

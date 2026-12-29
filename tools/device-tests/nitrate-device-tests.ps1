@@ -1,10 +1,10 @@
 <#
-Runs Nitrate's checks on a Fire TV or Android TV on the home network (docs/features/device-tests.md),
-in the Nitrate already installed and signed in there. Started by hand, with the TV and receiver on.
+Runs Raven's checks on a Fire TV or Android TV on the home network (docs/features/device-tests.md),
+in the Raven already installed and signed in there. Started by hand, with the TV and receiver on.
 The first time it asks for the TV's address; after that it just runs.
 
   -Setup      Asks for the TV again (another TV, or a new address).
-  -Uninstall  Takes the checks off the TV and forgets the settings. Nitrate itself stays.
+  -Uninstall  Takes the checks off the TV and forgets the settings. Raven itself stays.
 
 Works in Windows PowerShell 5.1 (every Windows PC has it) and PowerShell 7. Plain ASCII on purpose:
 5.1 reads a file without a byte order mark in the PC's old code page.
@@ -114,7 +114,7 @@ function Find-Nitrate {
     foreach ($id in 'dev.nitrate.tv', 'dev.nitrate.tv.dev') {
         if ((Get-Shell "dumpsys package $id") -match 'lastUpdateTime=(\S+ \S+)' -and $Matches[1] -gt $when) { $newest = $id; $when = $Matches[1] }
     }
-    if (-not $newest) { throw 'Nitrate isn''t installed on that TV' }
+    if (-not $newest) { throw 'Raven isn''t installed on that TV' }
     $newest
 }
 
@@ -194,7 +194,7 @@ function Start-Run {
     $run = Invoke-Checks $build
     if ($run.InUse) { Write-Line 'Another app was opened on the TV, so the checks stopped. Run this again when the TV is free.'; return }
 
-    Write-Line "Nitrate $($run.Report.about.Nitrate) on $($run.Report.about.Device)"
+    Write-Line "Raven $($run.Report.about.Nitrate) on $($run.Report.about.Device)"
     $failed = @($run.Report.findings | Where-Object { $_.outcome -eq 'FAILED' } | ForEach-Object { $_.check })
     $before = @(); if ($state) { $before = @($state.failed) }
     $new = @($failed | Where-Object { $before -notcontains $_ })
@@ -261,7 +261,7 @@ function Start-Uninstall {
     if ($config -and (Connect-Tv $config.tv $config.serial) -eq 'ready') {
         [void](Invoke-Adb "uninstall $($script:CheckId)")
         Write-Host 'The checks are off the TV. You can turn ADB debugging off there too.'
-    } else { Write-Host 'The TV couldn''t be reached: remove "Nitrate device checks" there yourself.' }
+    } else { Write-Host 'The TV couldn''t be reached: remove "Raven device checks" there yourself.' }
     foreach ($name in 'config.json', 'state.json', 'build.json', 'device-check-tests.apk') { Remove-Item -LiteralPath (Join-Path $Folder $name) -Force -ErrorAction SilentlyContinue }
     Write-Host "Removed. Past results are still in $Folder."
 }

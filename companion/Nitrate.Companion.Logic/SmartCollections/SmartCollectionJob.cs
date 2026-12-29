@@ -168,10 +168,10 @@ public class SmartCollectionJob : IScheduledTask
     public const string TaskKey = "NitrateUpdateSmartCollections";
 
     /// <inheritdoc />
-    public string Description => "Keeps the Nitrate Companion's collections up to date: one for each franchise, when that's on, and those made from rules. Then the playlists in watch orders, and the channels made from them.";
+    public string Description => "Keeps the Raven Companion's collections up to date: one for each franchise, when that's on, and those made from rules. Then the playlists in watch orders, and the channels made from them.";
 
     /// <inheritdoc />
-    public string Category => "Nitrate Companion";
+    public string Category => "Raven Companion";
 
     /// <inheritdoc />
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers() => new[]

@@ -168,7 +168,7 @@ data class QuerySummary(
 
     /** As text for the server's log: totals, the costliest kinds of request with hints, then by place. */
     fun render(title: String, device: String? = null): String = buildString {
-        appendLine("Nitrate query analyzer: $title")
+        appendLine("Raven query analyzer: $title")
         device?.let { appendLine("Device: $it") }
         appendLine("Requests: $records ($fetched fetched, $shared shared, $failed failed), ${totalMs} ms waited, ${size(bytes)} received")
         appendLine()

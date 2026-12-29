@@ -83,7 +83,7 @@ public static class TestClipCatalog
         ("sync_pcm71.mkv", Said.It("clip_sync_pcm71", "Audio sync · PCM 7.1"), TestClipKind.Sync, "pcm8", Said.It("clip_sync_pcm71_look", "Flashes and beeps for the phone to time.")),
         ("sync_walk51.mkv", Said.It("clip_sync_walk51", "Speaker walk · 5.1"), TestClipKind.Sync, "walk6", Said.It("clip_sync_walk51_look", "One beep per speaker in turn, for the phone to hear each play.")),
         ("sync_walk71.mkv", Said.It("clip_sync_walk71", "Speaker walk · 7.1"), TestClipKind.Sync, "walk8", Said.It("clip_sync_walk71_look", "One beep per speaker in turn, for the phone to hear each play.")),
-        ("sync_walk51_opus.mkv", Said.It("clip_sync_walk51_opus", "Speaker walk · Opus 5.1"), TestClipKind.Sync, "walk6:opus", Said.It("clip_sync_walk51_opus_look", "One beep per speaker in turn, in Opus (Nitrate decodes it), for the phone to hear each play.")),
+        ("sync_walk51_opus.mkv", Said.It("clip_sync_walk51_opus", "Speaker walk · Opus 5.1"), TestClipKind.Sync, "walk6:opus", Said.It("clip_sync_walk51_opus_look", "One beep per speaker in turn, in Opus (Raven decodes it), for the phone to hear each play.")),
         ("sync_60.mkv", Said.It("clip_sync_60", "Audio sync · 59.94 Hz"), TestClipKind.Sync, "picture:60", Said.It("clip_sync_60_look", "Flashes and beeps for the phone to time.")),
         ("sync_50.mkv", Said.It("clip_sync_50", "Audio sync · 50 Hz"), TestClipKind.Sync, "picture:50", Said.It("clip_sync_50_look", "Flashes and beeps for the phone to time.")),
         ("sync_2160.mkv", Said.It("clip_sync_2160", "Audio sync · 4K"), TestClipKind.Sync, "picture:2160", Said.It("clip_sync_2160_look", "Flashes and beeps for the phone to time.")),
@@ -97,7 +97,7 @@ public static class TestClipCatalog
         ("sync_truehd.mkv", Said.It("clip_sync_truehd", "Audio sync · Dolby TrueHD"), TestClipKind.Sync, "truehd", Said.It("clip_sync_truehd_look", "Flashes and beeps for the phone to time.")),
         ("sync_dts.mkv", Said.It("clip_sync_dts", "Audio sync · DTS"), TestClipKind.Sync, "dts", Said.It("clip_sync_dts_look", "Flashes and beeps for the phone to time.")),
         ("dolby_vision_7_fel_heavy.mkv", Said.It("clip_dolby_vision_7_fel_heavy", "Dolby Vision 7 FEL · 4K, disc-like"), TestClipKind.Playback, "DOVI",
-            Said.It("clip_dolby_vision_7_fel_heavy_look", "Played by Nitrate's playback test: dual-layer Dolby Vision at disc-like bitrate, converted and as its base layer.")),
+            Said.It("clip_dolby_vision_7_fel_heavy_look", "Played by Raven's playback test: dual-layer Dolby Vision at disc-like bitrate, converted and as its base layer.")),
     ];
 
     // The clips are embedded in the shell (they never change, so logic updates stay small).

@@ -17,7 +17,7 @@ class NitrateDecoderTest {
         var s = PlaybackSettings()
         val seen = mutableListOf(NitrateDecoder.label(s, "vc1").english())
         repeat(4) { s = NitrateDecoder.next(s, "vc1", available = true); seen += NitrateDecoder.label(s, "vc1").english() }
-        assertEquals(listOf("Automatic", "This device", "Nitrate's decoder", "Server converts", "Automatic"), seen)
+        assertEquals(listOf("Automatic", "This device", "Raven's decoder", "Server converts", "Automatic"), seen)
         assertTrue(s.nitrateDecoder.isEmpty() && s.overrides.isEmpty())
         // Not in this app (or a format it doesn't take): skipped.
         val hevc = NitrateDecoder.next(NitrateDecoder.next(PlaybackSettings(), "hevc", available = true), "hevc", available = true)

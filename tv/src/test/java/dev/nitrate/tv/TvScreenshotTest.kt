@@ -3067,7 +3067,7 @@ class TvScreenshotTest {
         press("Send to Fade In")
         settleUntil("the choice is shown") { shows("Changes from Fade In") }
         check(fadeIn.uploads == 0) { "nothing is sent before the writer has chosen" }
-        press("Keep Nitrate's")
+        press("Keep Raven's")
         settle(300)
         press("Update")
         settleUntil("it is sent once chosen") { fadeIn.uploads == 1 && shows("Sent to Fade In") }
@@ -3083,7 +3083,7 @@ class TvScreenshotTest {
     @Test fun writingFadeInBring() = shoot("tv-writing-fadein-bring", settleMs = 1_500, act = {
         compose.onNodeWithText("Fade In").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(1_000)
-        compose.onNodeWithText("Bring into Nitrate").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithText("Bring into Raven").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(1_000)
         check(shows("Open a script in Fade In first.")) { "it says what to do" }
     }) { c -> dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c)) }
@@ -3572,10 +3572,10 @@ class TvScreenshotTest {
     @Test fun unwantedTracksRemoval() {
         lateinit var fake: dev.nitrate.testing.FakeServer
         shoot("tv-unwanted-removal", setup = { c -> fake = c.server as dev.nitrate.testing.FakeServer }, act = {
-            check(focusedHasText("Allow Nitrate to modify media files") && !shows("Run now")) { "off, and can't run; focused: ${focusedNodes()}" }
+            check(focusedHasText("Allow Raven to modify media files") && !shows("Run now")) { "off, and can't run; focused: ${focusedNodes()}" }
             check(shows("Permanently changes your video files") && shows("Modifies your media files")) { "says so" }
             press("ok"); settle(500)
-            check(shows("Allow Nitrate to modify media files?") && focusedHasText("Cancel")) { "asks first; focused: ${focusedNodes()}" }
+            check(shows("Allow Raven to modify media files?") && focusedHasText("Cancel")) { "asks first; focused: ${focusedNodes()}" }
             press("ok"); settle(500)
             check(!fake.unwantedTasks.allowed) { "Cancel leaves it off" }
         }) { c -> dev.nitrate.tv.ui.settings.ScheduledTaskScreen(c, "t5", onOpenTitle = {}) }
@@ -3720,9 +3720,9 @@ class TvScreenshotTest {
         press("down")
         check(focusedHasText("The audio format is not supported")) { "the reasons; focused: ${focusedNodes()}" }
         press("down")
-        check(focusedHasText("Nitrate")) { "the apps; focused: ${focusedNodes()}" }
+        check(focusedHasText("Raven")) { "the apps; focused: ${focusedNodes()}" }
         press(*Array(8) { "down" })
-        check(focusedHasText("Recorded by Nitrate Companion")) { "the note; focused: ${focusedNodes()}" }
+        check(focusedHasText("Recorded by Raven Companion")) { "the note; focused: ${focusedNodes()}" }
     }
 
     /** Server stats' playback further down: the reasons, apps and formats. */
@@ -4193,7 +4193,7 @@ class TvScreenshotTest {
         }, act = {
             compose.onNodeWithText("See what is sent").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             settle(1_000)
-            compose.onNodeWithText("Nitrate problem report", substring = true).assertExists()
+            compose.onNodeWithText("Raven problem report", substring = true).assertExists()
         }) { c -> dev.nitrate.tv.ui.settings.SendReportPanel(c, onDismiss = {}) }
         compose.onNodeWithText("Send").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(1_000)
@@ -4215,7 +4215,7 @@ class TvScreenshotTest {
 
     /** A subtitle list's labels as pills in the strings file's words (a kind, Forced, Not scanned, Nitrate, External, the format), each track's own title underneath, and an admin's Remove under a made track, asking again before it removes. */
     @Test fun subtitleMarks() = shoot("tv-subtitle-marks", act = {
-        check(shows("Nitrate") && shows("External") && shows("Not scanned") && shows("Forced")) { "the pills" }
+        check(shows("Raven") && shows("External") && shows("Not scanned") && shows("Forced")) { "the pills" }
         check(shows("English [Forced]") && shows("Latin America")) { "each track's own title underneath" }
         repeat(8) { if (!focusedHasText("Remove this track")) press("down") }
         check(focusedHasText("Remove this track")) { "Remove is reachable; focused: ${focusedNodes()}" }
@@ -4232,7 +4232,7 @@ class TvScreenshotTest {
         dev.nitrate.core.playback.TrackChoice(3, Words.plain("English · Full"), listOf(P.Language("eng"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.FORCED), P.Format(dev.nitrate.core.words.Words.plain("SRT"))), name = "English [Forced]"),
         dev.nitrate.core.playback.TrackChoice(4, Words.plain("Spanish · Full"), listOf(P.Language("spa"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.NOT_SCANNED), P.Format(dev.nitrate.core.words.Words.plain("SRT"))), name = "Latin America"),
         dev.nitrate.core.playback.TrackChoice(8, Words.plain("English · Forced"), listOf(P.Language("eng"), P.Mark(M.FORCED), P.Mark(M.NITRATE), P.Mark(M.EXTERNAL), P.Format(dev.nitrate.core.words.Words.plain("SRT"))),
-            name = "Nitrate foreign lines", madeFix = "fx0"),
+            name = "Raven foreign lines", madeFix = "fx0"),
     )
     }
 
@@ -4389,12 +4389,12 @@ class TvScreenshotTest {
         press("ok")
         settle(300)
         check(shows("Requires your phone · Film motion · 23.976")) { "OK says why" }
-        check(shows("Waiting for your phone · open Nitrate on your phone")) { "and asks the phones" }
+        check(shows("Waiting for your phone · open Raven on your phone")) { "and asks the phones" }
         check(!shows("Continue without it")) { "only a phone measures it" }
         check(focusedHasText("Cancel")) { "Cancel takes focus; focused: ${focusedNodes()}" }
         press("back")
         settle(300)
-        check(!shows("Waiting for your phone · open Nitrate on your phone")) { "Back closes the waiting" }
+        check(!shows("Waiting for your phone · open Raven on your phone")) { "Back closes the waiting" }
         check(focusedHasText("Film motion · 23.976")) { "focus back on the line; focused: ${focusedNodes()}" }
         press("ok")
         settle(300)
@@ -5510,7 +5510,7 @@ class TvScreenshotTest {
             listOf(
                 dev.nitrate.tv.ui.settings.SettingsSection(null, links("Picture & Sound" to "Sound · speakers · frame rate · formats", "Subtitles" to "Size · colour · background", "Display" to "Home · menu · colours · screensaver", "While watching" to "Recaps · credits · spoilers · theme music")),
                 dev.nitrate.tv.ui.settings.SettingsSection("Account & servers", links("Switch user" to "Other users, servers and PINs", "Sign out" to "http://jellyfin.local:8096")),
-                dev.nitrate.tv.ui.settings.SettingsSection("About", links("Updates" to "Nitrate 0.0.0-dev.18")),
+                dev.nitrate.tv.ui.settings.SettingsSection("About", links("Updates" to "Raven 0.0.0-dev.18")),
             ),
         )
     }
@@ -5711,7 +5711,7 @@ class TvScreenshotTest {
         check(shows("8-bit · This device's hardware (OMX.MTK.VIDEO.DECODER.MPEG2)")) { "MPEG-2's decoder" }
         list.performScrollToKey("vc1")
         settle(300)
-        check(shows("8-bit · Nitrate's decoder")) { "VC-1's decoder" }
+        check(shows("8-bit · Raven's decoder")) { "VC-1's decoder" }
     }) { c ->
         val v = { id: String, d: String, hardware: Boolean -> id to dev.nitrate.core.playback.VideoCodecCaps(id, "video/$id", d, hardware, 1920, 1088, false) }
         val caps = c.capabilities.copy(
@@ -6207,7 +6207,7 @@ class TvScreenshotTest {
     /** The update offer with a long "What's new": the notes sit in their own box, the choices below. */
     @Test fun updateOffer() = shoot("tv-update-offer", act = { focusOn("Update now") }) { _ ->
         val release = dev.nitrate.core.update.AppRelease(
-            "dev-120", "Nitrate dev-120", 1120, true, "nitrate-tv-dev-120.apk", "https://example.invalid/a.apk", null,
+            "dev-120", "Raven dev-120", 1120, true, "nitrate-tv-dev-120.apk", "https://example.invalid/a.apk", null,
             (1..24).map { "Change number $it: something better about watching, browsing or settings" },
         )
         dev.nitrate.tv.ui.components.UpdateDialog(dev.nitrate.android.update.UpdateState.Available(release), onUpdate = {}, onLater = {}, onDismiss = {})
@@ -6218,15 +6218,15 @@ class TvScreenshotTest {
         shoot("tv-update-offer-versions", act = { focusOn("Update now") }) { _ ->
             val all = (117..120).map { n ->
                 dev.nitrate.core.update.AppRelease(
-                    "v0.1.$n", "Nitrate 0.1.$n", 1000 + n, false, "nitrate-tv-0.1.$n.apk", "https://example.invalid/a.apk", null,
+                    "v0.1.$n", "Raven 0.1.$n", 1000 + n, false, "nitrate-tv-0.1.$n.apk", "https://example.invalid/a.apk", null,
                     listOf("Something better about watching in $n", "Something better about browsing in $n"),
                 )
             }
             val release = dev.nitrate.core.update.Releases.newest(all, 1100, dev.nitrate.core.update.UpdateChannel.STABLE)!!
             dev.nitrate.tv.ui.components.UpdateDialog(dev.nitrate.android.update.UpdateState.Available(release), onUpdate = {}, onLater = {}, onDismiss = {})
         }
-        compose.onAllNodesWithText("Nitrate 0.1.118").assertCountEquals(1)
-        compose.onAllNodesWithText("Nitrate 0.1.117").assertCountEquals(0)
+        compose.onAllNodesWithText("Raven 0.1.118").assertCountEquals(1)
+        compose.onAllNodesWithText("Raven 0.1.117").assertCountEquals(0)
     }
 
     /** A video playlist's page: how much is watched, Continue from where it was left, the entry you're up to marked NEXT. */
@@ -9372,17 +9372,17 @@ class TvScreenshotTest {
         press("ok")
         settle(300)
         check(shows("Checkup · 2 of 2")) { "on to the phone's part" }
-        check(shows("On your phone: Nitrate › Settings › Tools › Checkup › Check with your phone")) { "where to start it on the phone" }
+        check(shows("On your phone: Raven › Settings › Tools › Checkup › Check with your phone")) { "where to start it on the phone" }
         repeat(20) { if (!focusedHasText("Ask my phone")) { Thread.sleep(25); settle(100) } }
         check(focusedHasText("Ask my phone")) { "asking the phones takes focus; focused: ${focusedNodes()}" }
         // Asking: the waiting panel, its Cancel focused (audio sync has no going on without a phone); Back closes it, focus back on Ask my phone.
         press("ok")
         settle(300)
-        check(shows("Waiting for your phone · open Nitrate on your phone")) { "the TV waits for a phone" }
+        check(shows("Waiting for your phone · open Raven on your phone")) { "the TV waits for a phone" }
         check(focusedHasText("Cancel")) { "Cancel takes focus; focused: ${focusedNodes()}" }
         press("back")
         settle(300)
-        check(!shows("Waiting for your phone · open Nitrate on your phone")) { "Back closes the waiting" }
+        check(!shows("Waiting for your phone · open Raven on your phone")) { "Back closes the waiting" }
         check(focusedHasText("Ask my phone")) { "focus back where it was; focused: ${focusedNodes()}" }
         repeat(4) { if (!focusedHasText("Finish")) press("up") }
         check(focusedHasText("Finish")) { "Up reaches Finish while the phone does its part; focused: ${focusedNodes()}" }
@@ -9423,7 +9423,7 @@ class TvScreenshotTest {
         check(focusedHasText("Check with your phone")) { "Right reaches Check with your phone; focused: ${focusedNodes()}" }
         press("ok")
         settle(300)
-        check(shows("Waiting for your phone · open Nitrate on your phone")) { "the TV waits for a phone" }
+        check(shows("Waiting for your phone · open Raven on your phone")) { "the TV waits for a phone" }
         check(shows("TV & receiver check, then audio sync")) { "what the phone will run" }
         check(focusedHasText("Continue without it")) { "going on without it takes focus; focused: ${focusedNodes()}" }
         press("right")
@@ -9674,10 +9674,10 @@ private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertIsFocusedOrH
 private val sampleWatchTiming = dev.nitrate.core.diagnostics.WatchTimingReport(
     supported = true, running = false, endsAtMs = 0,
     presses = listOf(1900.0, 2100.0, 2000.0).map { dev.nitrate.core.diagnostics.TimedPress(0, true, it) },
-    saves = List(3) { dev.nitrate.core.diagnostics.TimedSave(0, "Nitrate", "TogglePlayed", 1810.0, emptyList()) },
+    saves = List(3) { dev.nitrate.core.diagnostics.TimedSave(0, "Raven", "TogglePlayed", 1810.0, emptyList()) },
     listeners = listOf(
         dev.nitrate.core.diagnostics.ListenerSummary("Trakt (ServerEntryPoint)", 3, 1800.0, 2000.0),
-        dev.nitrate.core.diagnostics.ListenerSummary("Nitrate Companion (ChangeStamps)", 3, 0.4, 0.9),
+        dev.nitrate.core.diagnostics.ListenerSummary("Raven Companion (ChangeStamps)", 3, 0.4, 0.9),
         dev.nitrate.core.diagnostics.ListenerSummary("Jellyfin (UserDataChangeNotifier)", 3, 0.2, 0.3),
     ),
 )

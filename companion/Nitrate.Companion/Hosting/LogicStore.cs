@@ -130,7 +130,7 @@ public sealed class LogicStore
                 var sig = File.ReadAllBytes(SigPath(version));
                 if (!LogicSignature.Verify(zip, sig, _publicKey))
                 {
-                    log.LogWarning("Nitrate Companion: the kept logic {Version} isn't signed with this plugin's key; not using it", version);
+                    log.LogWarning("Raven Companion: the kept logic {Version} isn't signed with this plugin's key; not using it", version);
                     continue;
                 }
 
@@ -143,7 +143,7 @@ public sealed class LogicStore
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or LogicPackageException)
             {
-                log.LogWarning(e, "Nitrate Companion: the kept logic {Version} can't be read", version);
+                log.LogWarning(e, "Raven Companion: the kept logic {Version} can't be read", version);
             }
         }
 
@@ -158,17 +158,17 @@ public sealed class LogicStore
                 }
                 else
                 {
-                    log.LogError("Nitrate Companion: the built-in logic is built for contract {Contract}", package.Manifest.Contract);
+                    log.LogError("Raven Companion: the built-in logic is built for contract {Contract}", package.Manifest.Contract);
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or LogicPackageException)
             {
-                log.LogError(e, "Nitrate Companion: the built-in logic can't be read");
+                log.LogError(e, "Raven Companion: the built-in logic can't be read");
             }
         }
         else
         {
-            log.LogWarning("Nitrate Companion: no built-in logic at {Path}", _builtInPath);
+            log.LogWarning("Raven Companion: no built-in logic at {Path}", _builtInPath);
         }
 
         // Newer first; at the same version, the built-in one (it came with this plugin).

@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
 class DeviceSummaryJsonTest {
     @Test
     fun receiverPartsAsTheCompanionReadsThem() {
-        val summary = DeviceSummary("TV", "AFTKRT", "Nitrate 1", 0, output = OutputFacts("DENON-AVR", "HDMI", 8, listOf("dts")), sound = SoundChoices(listOf("dts")))
+        val summary = DeviceSummary("TV", "AFTKRT", "Raven 1", 0, output = OutputFacts("DENON-AVR", "HDMI", 8, listOf("dts")), sound = SoundChoices(listOf("dts")))
         val json = JellyfinJson.encodeToJsonElement(DeviceSummary.serializer(), summary).jsonObject
         assertEquals("\"DENON-AVR\"", json["Output"]!!.jsonObject["Name"].toString())
         assertEquals("[\"dts\"]", json["Sound"]!!.jsonObject["DecodeHere"].toString())

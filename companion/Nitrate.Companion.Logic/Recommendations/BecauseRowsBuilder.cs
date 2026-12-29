@@ -49,10 +49,10 @@ public class BecauseRowsBuilder : IScheduledTask
     public string Key => "NitrateBecauseYouWatched";
 
     /// <inheritdoc />
-    public string Description => "Prepares each person's \"Because you watched\" rows overnight from the server's database (no media files are read), so Nitrate's Home does not have to request them when it opens.";
+    public string Description => "Prepares each person's \"Because you watched\" rows overnight from the server's database (no media files are read), so Raven's Home does not have to request them when it opens.";
 
     /// <inheritdoc />
-    public string Category => "Nitrate Companion";
+    public string Category => "Raven Companion";
 
     /// <inheritdoc />
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers() => new[]

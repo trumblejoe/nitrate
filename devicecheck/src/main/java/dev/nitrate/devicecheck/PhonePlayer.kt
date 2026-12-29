@@ -118,7 +118,7 @@ class PhonePlayer(private val touch: Touch, private val door: Door) {
         touch.back()
         expect("Back didn't leave the player") { !now().open }
         expect("The phone wasn't turned upright again after the player", 10_000) { touch.width < touch.height }
-        expect("Nothing of Nitrate's main pages showed after the player", 10_000) { touch.exactly(PhoneWords.home) || touch.exactly(PhoneWords.favourite) }
+        expect("Nothing of Raven's main pages showed after the player", 10_000) { touch.exactly(PhoneWords.home) || touch.exactly(PhoneWords.favourite) }
     }
 
     /** Out of the player however the checks ended. */

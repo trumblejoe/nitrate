@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Nitrate Companion</title>
+    <title>Raven Companion</title>
 </head>
 <body>
 <div id="NitrateCompanionConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-select">
@@ -20,7 +20,7 @@
     <div data-role="content">
         <div class="content-primary">
             <form id="NitrateCompanionConfigForm">
-                <h2>Nitrate Companion</h2>
+                <h2>Raven Companion</h2>
 
                 <!-- One part at a time: a tab for each, the one open last remembered. -->
                 <div class="nitrateTabs" role="tablist">
@@ -85,12 +85,12 @@
                         <input id="EnableComics" type="checkbox" is="emby-checkbox" />
                         <span>Comics page by page</span>
                     </label>
-                    <div class="fieldDescription checkboxFieldDescription">Nitrate shows a comic's first page immediately and then fetches the rest in a single request. CBR, CB7 and CBT books are unpacked once into the server's cache folder (the most recently read within 4 GB are kept), so they open on every device.</div>
+                    <div class="fieldDescription checkboxFieldDescription">Raven shows a comic's first page immediately and then fetches the rest in a single request. CBR, CB7 and CBT books are unpacked once into the server's cache folder (the most recently read within 4 GB are kept), so they open on every device.</div>
                 </div>
 
                 <h3>Comic catalogs</h3>
                 <div class="fieldDescription" style="margin-bottom:1em">
-                    Other comic servers that everyone signed in here can browse and read in Nitrate: any OPDS catalog (Komga, Kavita,
+                    Other comic servers that everyone signed in here can browse and read in Raven: any OPDS catalog (Komga, Kavita,
                     Calibre-web, CLU's feed…) or CLU with an API token (My Account → API Tokens). The server signs in for everyone,
                     so these details never reach the apps, and it serves the books page by page (CBR too). Each person's place in a
                     book is kept here, since the catalog sees one account for the whole household. Requires "Comics page by page".
@@ -127,7 +127,7 @@
                 <div class="nitratePanel" data-panel="people">
                 <h3>Private accounts</h3>
                 <div class="fieldDescription" style="margin-bottom:1em">
-                    Private accounts never appear in the Nitrate apps' lists of people (watch partners, sharing a script) and
+                    Private accounts never appear in the Raven apps' lists of people (watch partners, sharing a script) and
                     cannot be found by typing their name. Others can still send them a watch-partner request by exact user name;
                     it always reads "sent", and they only learn the account exists if its owner accepts. People can also make
                     themselves private in Nitrate.
@@ -137,7 +137,7 @@
 
                 <h3>Single sign-on (OpenID Connect)</h3>
                 <div class="fieldDescription" style="margin-bottom:1em">
-                    Lets people sign in to the Nitrate apps with your identity provider. Only existing Jellyfin users can sign in:
+                    Lets people sign in to the Raven apps with your identity provider. Only existing Jellyfin users can sign in:
                     matched by user name, by a verified email that is their Jellyfin user name, or by a link below.
                     Register this redirect address with the provider: <b><code id="RedirectUri"></code></b>
                 </div>
@@ -199,7 +199,7 @@
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label class="emby-checkbox-label">
                         <input id="TracksAllowed" type="checkbox" is="emby-checkbox" />
-                        <span>Allow Nitrate to modify media files</span>
+                        <span>Allow Raven to modify media files</span>
                     </label>
                     <div class="fieldDescription checkboxFieldDescription">While this is off, "Remove unwanted tracks" does nothing. While it is on, each run changes the files that the last check listed, without asking again.</div>
                 </div>
@@ -549,7 +549,7 @@
                     tracksCall('GET', 'DryRun?limit=0').then(function (d) {
                         var c = d && d.Counts;
                         el('TracksFound').textContent = !c ? 'Not checked yet.' : new Date(d.StartedAt).toLocaleString() + ': ' + c.Change + ' files would change, ' + c.Linked + ' wait on a hard link, ' + c.Unsure + ' left alone, ' + c.Failed + ' could not be read.'
-                            + (d.RulesChanged ? ' The choices have changed since: nothing is removed until the check has run again.' : '') + ' Each file\'s tracks are listed in the Nitrate apps, under Settings, Scheduled tasks.';
+                            + (d.RulesChanged ? ' The choices have changed since: nothing is removed until the check has run again.' : '') + ' Each file\'s tracks are listed in the Raven apps, under Settings, Scheduled tasks.';
                     }, function () { el('TracksFound').textContent = 'Not checked yet.'; });
                 }, function () { el('TracksProblem').textContent = 'These settings could not be read, so saving this page leaves them as they are.'; });
             }
@@ -575,7 +575,7 @@
                 }).then(loadTracks, function () { Dashboard.alert({ message: 'The settings for unwanted tracks were not saved.' }); });
             }
             el('TracksAllowed').addEventListener('change', function () {
-                if (this.checked && !window.confirm('Allow Nitrate to modify media files? Whenever "Remove unwanted tracks" runs, it permanently changes the video files that the last check listed, without asking again.')) this.checked = false;
+                if (this.checked && !window.confirm('Allow Raven to modify media files? Whenever "Remove unwanted tracks" runs, it permanently changes the video files that the last check listed, without asking again.')) this.checked = false;
             });
 
             // Tabs: one part of the page at a time; Save stays below every tab but Activity.
@@ -627,7 +627,7 @@
                 ApiClient.getScheduledTasks().then(function (tasks) {
                     var box = page.querySelector('#TaskList');
                     box.innerHTML = '';
-                    tasks.filter(function (t) { return t.Category === 'Nitrate Companion'; }).forEach(function (t) {
+                    tasks.filter(function (t) { return t.Category === 'Raven Companion'; }).forEach(function (t) {
                         var row = document.createElement('div');
                         row.className = 'nitrateTask';
                         var name = document.createElement('div');

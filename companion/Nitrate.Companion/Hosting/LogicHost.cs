@@ -272,12 +272,12 @@ public sealed class LogicHost : IHostedService, IAsyncDisposable
                 {
                     prepared = Prepare(package);
                     Volatile.Write(ref _current, await StartInstanceAsync(prepared, NoState, cancellationToken).ConfigureAwait(false));
-                    _log.LogInformation("Nitrate Companion: logic {Version} ({Source}) started", package.Version, package.Source);
+                    _log.LogInformation("Raven Companion: logic {Version} ({Source}) started", package.Version, package.Source);
                     return;
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    _log.LogError(e, "Nitrate Companion: logic {Version} ({Source}) didn't start", package.Version, package.Source);
+                    _log.LogError(e, "Raven Companion: logic {Version} ({Source}) didn't start", package.Version, package.Source);
                     if (package.Source == LogicStore.Downloaded)
                     {
                         _store.MarkBad(package.Version);
@@ -290,7 +290,7 @@ public sealed class LogicHost : IHostedService, IAsyncDisposable
                 }
             }
 
-            _log.LogError("Nitrate Companion: no logic could be started; its API answers 503 until an update arrives");
+            _log.LogError("Raven Companion: no logic could be started; its API answers 503 until an update arrives");
         }
         finally
         {
@@ -346,7 +346,7 @@ public sealed class LogicHost : IHostedService, IAsyncDisposable
             }
             catch (Exception e)
             {
-                _log.LogError(e, "Nitrate Companion: logic {Version} couldn't be loaded; {Running} keeps running", package.Version, from ?? "nothing");
+                _log.LogError(e, "Raven Companion: logic {Version} couldn't be loaded; {Running} keeps running", package.Version, from ?? "nothing");
                 _store.MarkBad(package.Version);
                 _lastSwap = $"Logic {package.Version} could not be loaded ({e.Message}); {(from is null ? "no logic is running" : from + " keeps running")}.";
                 return SwapOutcome.Refused;
@@ -364,11 +364,11 @@ public sealed class LogicHost : IHostedService, IAsyncDisposable
                     Volatile.Write(ref _current, await StartInstanceAsync(next, state, CancellationToken.None).ConfigureAwait(false));
                     outcome = SwapOutcome.Swapped;
                     _lastSwap = from is null ? $"Started logic {package.Version}." : $"Swapped logic {from} for {package.Version} without a restart.";
-                    _log.LogInformation("Nitrate Companion: logic {Old} swapped for {New} without a restart", from, package.Version);
+                    _log.LogInformation("Raven Companion: logic {Old} swapped for {New} without a restart", from, package.Version);
                 }
                 catch (Exception e)
                 {
-                    _log.LogError(e, "Nitrate Companion: logic {Version} failed to start; going back to {Old}", package.Version, from);
+                    _log.LogError(e, "Raven Companion: logic {Version} failed to start; going back to {Old}", package.Version, from);
                     _store.MarkBad(package.Version);
                     Unload(next);
                     Volatile.Write(ref _current, null);
@@ -382,7 +382,7 @@ public sealed class LogicHost : IHostedService, IAsyncDisposable
                         }
                         catch (Exception again)
                         {
-                            _log.LogError(again, "Nitrate Companion: logic {Old} didn't start again either", from);
+                            _log.LogError(again, "Raven Companion: logic {Old} didn't start again either", from);
                             Unload(old.Prepared);
                         }
                     }
@@ -502,7 +502,7 @@ public sealed class LogicHost : IHostedService, IAsyncDisposable
                 }
                 catch (Exception e)
                 {
-                    _log.LogWarning(e, "Nitrate Companion: a logic that failed to start also failed to stop");
+                    _log.LogWarning(e, "Raven Companion: a logic that failed to start also failed to stop");
                 }
 
                 try
@@ -511,7 +511,7 @@ public sealed class LogicHost : IHostedService, IAsyncDisposable
                 }
                 catch (Exception e)
                 {
-                    _log.LogWarning(e, "Nitrate Companion: a logic that failed to start also failed to close");
+                    _log.LogWarning(e, "Raven Companion: a logic that failed to start also failed to close");
                 }
             }
 
@@ -526,7 +526,7 @@ public sealed class LogicHost : IHostedService, IAsyncDisposable
         old.Close();
         if (await Task.WhenAny(old.Drained, Task.Delay(DrainTime)).ConfigureAwait(false) != old.Drained)
         {
-            _log.LogWarning("Nitrate Companion: logic {Version} still had requests after {Seconds} s; stopping it anyway", old.Prepared.Package.Version, DrainTime.TotalSeconds);
+            _log.LogWarning("Raven Companion: logic {Version} still had requests after {Seconds} s; stopping it anyway", old.Prepared.Package.Version, DrainTime.TotalSeconds);
         }
 
         try
@@ -536,7 +536,7 @@ public sealed class LogicHost : IHostedService, IAsyncDisposable
         }
         catch (Exception e)
         {
-            _log.LogWarning(e, "Nitrate Companion: logic {Version} didn't stop cleanly", old.Prepared.Package.Version);
+            _log.LogWarning(e, "Raven Companion: logic {Version} didn't stop cleanly", old.Prepared.Package.Version);
         }
 
         var state = NoState;
@@ -548,7 +548,7 @@ public sealed class LogicHost : IHostedService, IAsyncDisposable
             }
             catch (Exception e)
             {
-                _log.LogWarning(e, "Nitrate Companion: logic {Version} couldn't hand its state over", old.Prepared.Package.Version);
+                _log.LogWarning(e, "Raven Companion: logic {Version} couldn't hand its state over", old.Prepared.Package.Version);
             }
         }
 
@@ -558,7 +558,7 @@ public sealed class LogicHost : IHostedService, IAsyncDisposable
         }
         catch (Exception e)
         {
-            _log.LogWarning(e, "Nitrate Companion: logic {Version} didn't close cleanly", old.Prepared.Package.Version);
+            _log.LogWarning(e, "Raven Companion: logic {Version} didn't close cleanly", old.Prepared.Package.Version);
         }
 
         old.Stopping.Dispose();
@@ -580,7 +580,7 @@ public sealed class LogicHost : IHostedService, IAsyncDisposable
         {
             if (!await WaitForUnloadAsync(TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(5)).ConfigureAwait(false))
             {
-                _log.LogWarning("Nitrate Companion: an older logic ({Version}) is still in memory two minutes after its swap", version);
+                _log.LogWarning("Raven Companion: an older logic ({Version}) is still in memory two minutes after its swap", version);
             }
         });
     }

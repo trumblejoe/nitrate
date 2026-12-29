@@ -20,14 +20,14 @@ object OpenSource {
             note = "Decodes DTS, Dolby TrueHD, Dolby Digital (Plus), ALAC, MPEG audio (MP1, MP2, MP3) and Opus with more than two channels, and H.264 (including 10-bit), MPEG-2, " +
                 "MPEG-4 Part 2, VC-1, VP9 and (through dav1d) AV1 video up to 1080p, when the device cannot; and encodes processed audio to Dolby Digital " +
                 "(its AC-3 encoder) where that is chosen. Built from FFmpeg release/6.0 with only " +
-                "those decoders and that encoder (plus libswscale and libswresample) and nothing GPL or non-free, and with Nitrate's own changes, " +
+                "those decoders and that encoder (plus libswscale and libswresample) and nothing GPL or non-free, and with Raven's own changes, " +
                 "under the same licence, that decode VC-1 on several threads and 10-bit H.264 faster on ARM (ffmpeg-decoder/patches); it is a separate library " +
                 "(libffmpegJNI.so) the app loads at run time. Source: https://ffmpeg.org/download.html; build script and " +
                 "options: tools/build-ffmpeg.sh in https://github.com/trumblejoe/nitrate.",
         ),
         OpenSourceComponent(
             "dav1d", "BSD 2-Clause License", "BSD-2-dav1d.txt", "https://code.videolan.org/videolan/dav1d",
-            note = "AV1 decoding for Nitrate's software video decoder on devices without AV1 hardware. dav1d 1.5.1, " +
+            note = "AV1 decoding for Raven's software video decoder on devices without AV1 hardware. dav1d 1.5.1, " +
                 "built static into libffmpegJNI.so; build script: tools/build-ffmpeg.sh in https://github.com/trumblejoe/nitrate.",
         ),
         OpenSourceComponent(
@@ -158,14 +158,14 @@ object OpenSource {
                 "Hi10P, MKV and other containers as they are). MPVKit 1.1.0-n9.0.2's LGPL product, never its GPL one: " +
                 "libmpv with FFmpeg, libplacebo and libass (LGPL), MoltenVK (Apache 2.0), dav1d (BSD), FreeType, HarfBuzz, " +
                 "FriBidi, GnuTLS/Nettle (LGPL) and their own licences. Sources: https://github.com/mpvkit/MPVKit and the " +
-                "projects it builds; Nitrate's own source to rebuild the app with them: https://github.com/trumblejoe/nitrate.",
+                "projects it builds; Raven's own source to rebuild the app with them: https://github.com/trumblejoe/nitrate.",
         ),
         OpenSourceComponent(
             "mpv (libmpv, Windows app)", "GNU LGPL 2.1 or later (the LGPL build)", "LGPL-2.1.txt", "https://mpv.io",
             note = "The Windows app's player: libmpv 0.40.0 built with -Dgpl=false and no player program, never a GPL " +
                 "build, as a separate library (libmpv-2.dll) beside the app. Source: " +
                 "https://github.com/mpv-player/mpv; build script: tools/build-libmpv-windows.sh in " +
-                "https://github.com/trumblejoe/nitrate. Nitrate calls it through its own bindings (JNA), written from " +
+                "https://github.com/trumblejoe/nitrate. Raven calls it through its own bindings (JNA), written from " +
                 "mpv's public client.h and render.h. The DLLs' own licence files and sources are listed in the app's " +
                 "windows-x64/licenses folder.",
         ),
@@ -198,7 +198,7 @@ object OpenSource {
         ),
         OpenSourceComponent(
             "Java Native Access (JNA, Windows app)", APACHE, "Apache-2.0.txt", "https://github.com/java-native-access/jna",
-            note = "Calls libmpv from the app. JNA is offered under Apache 2.0 or LGPL 2.1+; Nitrate uses it under Apache 2.0.",
+            note = "Calls libmpv from the app. JNA is offered under Apache 2.0 or LGPL 2.1+; Raven uses it under Apache 2.0.",
         ),
         OpenSourceComponent(
             "JmDNS (Windows app)", APACHE, "Apache-2.0.txt", "https://github.com/jmdns/jmdns",

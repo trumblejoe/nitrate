@@ -1265,7 +1265,7 @@ class AppContainer(
             val parts = buildList {
                 addAll(extra)
                 playing?.let { p -> runCatching { playbackReport(p, screens) }.getOrNull()?.let { add(dev.nitrate.core.diagnostics.ReportPart("This playback", it, keepEnd = false)) } }
-                lastCrash()?.let { add(dev.nitrate.core.diagnostics.ReportPart("Nitrate closed unexpectedly", it, keepEnd = false)) }
+                lastCrash()?.let { add(dev.nitrate.core.diagnostics.ReportPart("Raven closed unexpectedly", it, keepEnd = false)) }
                 marks?.let { add(dev.nitrate.core.diagnostics.ReportPart("Watched marks", it)) }
                 addAll(runCatching { platform.reportParts() }.getOrElse { listOf(dev.nitrate.core.diagnostics.ReportPart("This device", "Could not read: ${it.message}")) })
                 runCatching { playbackReport(null, screens) }.getOrNull()?.let { add(dev.nitrate.core.diagnostics.ReportPart("Playback report", it, keepEnd = false)) }
@@ -1274,7 +1274,7 @@ class AppContainer(
             }
             dev.nitrate.core.diagnostics.ProblemReport(
                 number = dev.nitrate.core.diagnostics.ProblemReport.number(),
-                app = "Nitrate ${updater.versionName} (${platform.appKind})",
+                app = "Raven ${updater.versionName} (${platform.appKind})",
                 device = platform.identity.deviceName,
                 atMs = nowMs(),
                 sentAt = platform.timestamp(),

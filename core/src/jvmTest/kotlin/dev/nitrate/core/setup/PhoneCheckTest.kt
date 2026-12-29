@@ -92,7 +92,7 @@ class PhoneCheckTest {
         assertTrue(PhoneCheck.goesOn(PhoneCheck.NOTHING_HERE))
         assertFalse(PhoneCheck.goesOn("Stopped on the TV"))
         assertFalse(PhoneCheck.goesOn("The TV check closed"))
-        assertFalse(PhoneCheck.goesOn("Requires the Nitrate Companion on your server"))
+        assertFalse(PhoneCheck.goesOn("Requires the Raven Companion on your server"))
         // The TV forgot a phone it stopped hearing from (and told it so): the check went on without it.
         assertFalse(PhoneCheck.goesOn(dev.nitrate.core.playback.PhoneWatch.WENT_QUIET))
     }

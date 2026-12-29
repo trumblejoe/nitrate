@@ -285,7 +285,7 @@ object AvSync {
      */
     fun tvCandidates(sessions: List<dev.nitrate.core.admin.ServerSession>, thisDevice: String?, userId: String?): List<dev.nitrate.core.admin.ServerSession> =
         dev.nitrate.core.remote.RemoteDevices.controllable(sessions, thisDevice, userId)
-            .filter { it.client?.startsWith("Nitrate") == true && it.client != dev.nitrate.core.remote.RemotePrompt.PHONE_CLIENT }
+            .filter { dev.nitrate.core.remote.ClientNames.isOurs(it.client) && it.client != dev.nitrate.core.remote.RemotePrompt.PHONE_CLIENT }
             .sortedByDescending { it.choosable }
 
     /** The device's [DeviceCapabilities.passthroughExtras] as [UNTIMED] keys. */

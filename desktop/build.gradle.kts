@@ -20,7 +20,7 @@ kotlin {
 val versionName: String = System.getenv("NITRATE_VERSION_NAME") ?: "0.1.0"
 val versionCode: String = System.getenv("NITRATE_VERSION_CODE") ?: "1"
 val channel: String = System.getenv("NITRATE_DESKTOP_CHANNEL") ?: "none"
-// The Windows product: "Nitrate Dev" (its own install and upgrade id) while builds are signed with
+// The Windows product: "Raven Dev" (its own install and upgrade id) while builds are signed with
 // the public dev key, stable and beta alike, so turning betas on or off upgrades the same install.
 val devBuild = (System.getenv("NITRATE_DESKTOP_PRODUCT") ?: if (channel == "dev") "dev" else "release") == "dev"
 
@@ -74,20 +74,20 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
-            packageName = if (devBuild) "Nitrate Dev" else "Nitrate"
+            packageName = if (devBuild) "Raven Dev" else "Raven"
             // MSI versions are three numbers (the first at most 255): a release's own (a beta's without
             // "-beta", so stable and beta upgrade each other in order), else the build's run number.
             packageVersion = Regex("""^\d+\.\d+\.\d+""").find(versionName)?.value ?: "0.0.${versionCode.toInt() % 65_536}"
             description = "Jellyfin client"
-            vendor = "Nitrate"
-            copyright = "Nitrate contributors"
+            vendor = "Raven"
+            copyright = "Raven contributors"
             // libmpv and its DLLs (tools/build-libmpv-windows.sh puts them in resources/windows-x64).
             appResourcesRootDir.set(project.layout.projectDirectory.dir("resources"))
             // What the app uses of the JDK, plus the Java Access Bridge so screen readers reach it.
             modules("java.instrument", "java.management", "java.naming", "java.net.http", "java.prefs", "java.sql", "jdk.unsupported", "jdk.crypto.ec", "jdk.accessibility")
             windows {
                 iconFile.set(project.file("icons/nitrate.ico"))
-                menuGroup = "Nitrate"
+                menuGroup = "Raven"
                 shortcut = true
                 dirChooser = true
                 perUserInstall = true

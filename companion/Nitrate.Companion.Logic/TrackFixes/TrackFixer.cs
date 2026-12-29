@@ -280,7 +280,7 @@ public class TrackFixer
         return problems.Count == 0 ? null : problems;
     }
 
-    /// <summary>The language a made track's file name gives ("…Episode 1.eng.Nitrate foreign lines.forced.srt" → "eng").</summary>
+    /// <summary>The language a made track's file name gives ("…Episode 1.eng.Raven foreign lines.forced.srt" → "eng").</summary>
     private static string? LanguageOfMade(string? path)
     {
         var name = System.IO.Path.GetFileName(path ?? string.Empty);
@@ -696,7 +696,7 @@ public class TrackFixer
 
         if (IsMade(source) || All().Any(f => !f.Undone && f.MadeFile != null && string.Equals(f.MadeFile, source.Path, StringComparison.Ordinal)))
         {
-            throw new TrackFixException(Said.It("trackfix_track_made_by_nitrate_make", "This track was made by Nitrate. Make tracks from the title's own full subtitle track."));
+            throw new TrackFixException(Said.It("trackfix_track_made_by_nitrate_make", "This track was made by Raven. Make tracks from the title's own full subtitle track."));
         }
 
         var (text, extension) = await _subtitles.ReadSubtitleTextAsync(item, source, cancellationToken, priority: true).ConfigureAwait(false);

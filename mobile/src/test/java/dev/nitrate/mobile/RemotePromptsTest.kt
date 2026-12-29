@@ -35,7 +35,7 @@ class RemotePromptsTest {
         override val deviceId: String = "tv-1"
         override suspend fun controllableSessions() = listOf(
             ServerSession("phone", "Joe", RemotePrompt.PHONE_CLIENT, "Pixel", "phone-1", null, null, false, null, null, null, true, true, userId = "user-1"),
-            ServerSession("tv", "Joe", "Nitrate", "Living room TV", "tv-1", null, null, false, null, null, null, true, true, userId = "user-1"),
+            ServerSession("tv", "Joe", "Raven", "Living room TV", "tv-1", null, null, false, null, null, null, true, true, userId = "user-1"),
             ServerSession("web", "Joe", "Jellyfin Web", "Firefox", "web-1", null, null, false, null, null, null, true, true, userId = "user-1"),
             ServerSession("other", "Sam", RemotePrompt.PHONE_CLIENT, "Sam's phone", "phone-2", null, null, false, null, null, null, true, true, userId = "user-2"),
         )

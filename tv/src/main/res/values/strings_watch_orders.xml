@@ -13,13 +13,13 @@
     <string name="orders_none">There are no watch orders for the titles in your library yet.</string>
     <string name="orders_other_apps">In other Jellyfin apps</string>
     <string name="orders_start_next">Start at the next unwatched title</string>
-    <string name="orders_start_next_note">Other apps do not keep your place in a playlist, so watched titles are taken off the front. Leave this off if you only use Nitrate.</string>
+    <string name="orders_start_next_note">Other apps do not keep your place in a playlist, so watched titles are taken off the front. Leave this off if you only use Raven.</string>
     <string name="orders_settings_detail">Playlists in the order to watch them</string>
     <string name="orders_keep">Keep watch orders</string>
     <string name="orders_keep_note">Anyone can follow an order; each person gets a playlist of their own.</string>
     <string name="orders_off_note">Playlists that put a franchise’s films and episodes in the order to watch them. Turning this off again leaves the playlists as they are.</string>
-    <string name="orders_no_companion">This needs the latest Nitrate Companion plugin on your server.</string>
-    <string name="orders_old_plugin">The Watch Order Playlists plugin is still installed and keeps these playlists. Uninstall it and restart Jellyfin: Nitrate Companion then takes over its playlists and settings, and everyone keeps their place.</string>
+    <string name="orders_no_companion">This needs the latest Raven Companion plugin on your server.</string>
+    <string name="orders_old_plugin">The Watch Order Playlists plugin is still installed and keeps these playlists. Uninstall it and restart Jellyfin: Raven Companion then takes over its playlists and settings, and everyone keeps their place.</string>
     <string name="orders_not_here_yet">No lists match your library yet. They are downloaded from GitHub once a day, so the server must be able to reach it.</string>
     <string name="orders_names">Names that do not match</string>
     <string name="orders_names_note">If a show is in your library under another name, choose it here. The rest are not in your library.</string>

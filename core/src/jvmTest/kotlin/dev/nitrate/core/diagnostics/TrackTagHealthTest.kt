@@ -30,13 +30,13 @@ class TrackTagHealthTest {
 
     private fun check(title: HealthTitle, facts: Map<String, TrackFacts>) = TrackTagHealth.findings(HealthScan(listOf(title), emptyList()), facts, english)
 
-    @Test fun `tags that contradict contents are listed with what Nitrate does instead, never by episode name`() {
+    @Test fun `tags that contradict contents are listed with what Raven does instead, never by episode name`() {
         val tracks = (5..7).map { n -> episode(n) to listOf(audio(1, "jpn", true), audio(2, "eng"), sub(3, "eng", "English", forced = true), sub(4, "eng", "Signs")) }
         val facts = (5..7).associate { n -> "e2-$n" to TrackFacts("e2-$n", runtime, listOf(full(3), signs(4))) }
         val found = check(HealthTitle(show, true, true, emptyList(), tracks), facts)
         val forced = found.single { it.check == HealthCheck.TRACK_TAGS }
         assertEquals("Full English subtitles tagged as forced", forced.detail)
-        assertEquals("Nitrate treats the track as full subtitles", forced.instead)
+        assertEquals("Raven treats the track as full subtitles", forced.instead)
         // Three episodes with the same problem read as one run, by number, not their names.
         assertEquals("Harbour Lights · S2 E5–E7", forced.label)
         assertTrue(found.none { "Secret" in it.label })

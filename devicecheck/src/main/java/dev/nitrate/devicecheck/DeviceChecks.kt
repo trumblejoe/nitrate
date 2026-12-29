@@ -60,7 +60,7 @@ class DeviceChecks {
     /** Nitrate's titles on the TV's own home screen, put there by a background job a few seconds after signing in. */
     private fun homeScreen(): Finding {
         fun titles() = door.ask("homescreen").getInt("titles")
-        if (!remote.waitFor(60_000) { titles() > 0 }) error("Nitrate has put nothing on the TV's home screen (${titles()} titles)")
+        if (!remote.waitFor(60_000) { titles() > 0 }) error("Raven has put nothing on the TV's home screen (${titles()} titles)")
         return Finding("", Outcome.PASSED, "", mapOf("Titles" to "${titles()}"))
     }
 
@@ -75,12 +75,12 @@ class DeviceChecks {
     private fun reachesHome(): Finding {
         val fresh = remote.waitFor(4_000) { remote.shows(ScreenWords.connect) }
         // On the owner's TV Nitrate is signed in already; only the emulator's fresh install signs in here.
-        if (fresh && args.getString("server") == null) error("Nitrate isn't signed in on this TV. Sign in there, then start the checks again")
+        if (fresh && args.getString("server") == null) error("Raven isn't signed in on this TV. Sign in there, then start the checks again")
         if (fresh) {
             ways.signIn(arg("server"), arg("user"), arg("password"))
-        } else if (remote.shows(ScreenWords.whosWatching)) error("Nitrate asks who's watching. Choose on the TV, or turn that question off, then start the checks again")
+        } else if (remote.shows(ScreenWords.whosWatching)) error("Raven asks who's watching. Choose on the TV, or turn that question off, then start the checks again")
         atHome()
-        if (!door.ask("about").getBoolean("signedIn")) error("Nitrate opened without anyone signed in")
+        if (!door.ask("about").getBoolean("signedIn")) error("Raven opened without anyone signed in")
         return Finding("", Outcome.PASSED, if (fresh) "Signed in afresh" else "", pictures = listOf(remote.picture("home")))
     }
 

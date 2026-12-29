@@ -1129,7 +1129,7 @@ internal fun UpdatesSection(updater: dev.nitrate.android.update.AppUpdater, desk
     val channel by updater.channel.collectAsState()
     Column {
         ListItem(
-            headlineContent = { Text("Nitrate ${updater.versionName}") },
+            headlineContent = { Text("Raven ${updater.versionName}") },
             supportingContent = {
                 Text(
                     when (val s = state) {

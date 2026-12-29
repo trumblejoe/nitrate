@@ -135,7 +135,7 @@ fun ConnectScreen(actions: AppActions, onConnected: (serverUrl: String, serverNa
     }
 
     FormPage {
-        Text("Nitrate", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+        Text("Raven", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
         Text(stringResource(Res.string.auth_screens_connect_title), style = MaterialTheme.typography.titleMedium)
         Text(
             when {

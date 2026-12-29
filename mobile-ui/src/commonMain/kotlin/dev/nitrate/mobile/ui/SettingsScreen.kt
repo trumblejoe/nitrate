@@ -285,7 +285,7 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         }
 
         group(groupAbout)
-        item { Link(stringResource(Res.string.settings_screen_updates), "Nitrate ${c.updater.versionName}") { open(SettingsPage.UPDATES) } }
+        item { Link(stringResource(Res.string.settings_screen_updates), "Raven ${c.updater.versionName}") { open(SettingsPage.UPDATES) } }
         item { Link(stringResource(Res.string.settings_screen_plugins), null) { open(SettingsPage.PLUGINS) } }
         item { Link(stringResource(Res.string.settings_screen_licences), null) { actions.nav.navigate(LicensesRoute) } }
         // Where the app keeps its own log (the desktop): for a bug report after a crash.
@@ -309,7 +309,7 @@ private fun AppLogRows(log: dev.nitrate.android.AppLog) {
     val couldNotOpen = stringResource(Res.string.settings_screen_could_not_open, log.folder)
     androidx.compose.foundation.layout.Column {
         Link(stringResource(Res.string.settings_screen_open_log_folder), log.folder) { if (!log.openFolder()) platform.toast(couldNotOpen) }
-        Link(stringResource(Res.string.settings_screen_copy_log), stringResource(Res.string.settings_screen_copy_log_detail)) { platform.copy(log.text(), "Nitrate log") }
+        Link(stringResource(Res.string.settings_screen_copy_log), stringResource(Res.string.settings_screen_copy_log_detail)) { platform.copy(log.text(), "Raven log") }
     }
 }
 

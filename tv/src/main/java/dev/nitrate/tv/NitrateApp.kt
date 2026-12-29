@@ -18,7 +18,7 @@ class NitrateApp : Application(), SingletonImageLoader.Factory, AppContainer.Own
     override fun onCreate() {
         super.onCreate()
         dev.nitrate.android.CrashNote.install(this, BuildConfig.VERSION_NAME)
-        container = AppContainer(this, clientName = "Nitrate", version = BuildConfig.VERSION_NAME)
+        container = AppContainer(this, clientName = dev.nitrate.core.remote.ClientNames.MAIN, version = BuildConfig.VERSION_NAME)
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =

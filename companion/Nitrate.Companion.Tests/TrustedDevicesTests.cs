@@ -30,7 +30,7 @@ public sealed class TrustedDevicesTests : IDisposable
             Assert.Equal(_told, to);
             _news++;
         };
-        _trusted.Trust(Mom, Tv, "Living room TV", "Nitrate TV", PublicKey(_key));
+        _trusted.Trust(Mom, Tv, "Living room TV", "Raven TV", PublicKey(_key));
     }
 
     public void Dispose()
@@ -119,7 +119,7 @@ public sealed class TrustedDevicesTests : IDisposable
         Assert.Equal(ReturnState.Waiting, (await Ask()).State);
 
         // The device leaving its key again doesn't get round it.
-        _trusted.Trust(Mom, Tv, "Living room TV", "Nitrate TV", PublicKey(_key));
+        _trusted.Trust(Mom, Tv, "Living room TV", "Raven TV", PublicKey(_key));
         Assert.Equal(ReturnState.Waiting, (await Ask()).State);
         _trusted.Approve(Mom, Tv);
         Assert.Equal(ReturnState.Done, (await Ask()).State);
@@ -129,7 +129,7 @@ public sealed class TrustedDevicesTests : IDisposable
     [Fact]
     public async Task AdminsDevicesAlwaysWait()
     {
-        _trusted.Trust(Joe, "tv-joe", "Den", "Nitrate TV", PublicKey(_key));
+        _trusted.Trust(Joe, "tv-joe", "Den", "Raven TV", PublicKey(_key));
         Assert.Throws<TrustedException>(() => _trusted.SetAuto(Joe, "tv-joe", true));
 
         // Nor one whose person was made an admin after it was turned on (every admin is told).
@@ -154,7 +154,7 @@ public sealed class TrustedDevicesTests : IDisposable
         Assert.Empty(_accounts.SignIns);
 
         // Leaving another key for the same device starts it again, without its admin's leave.
-        _trusted.Trust(Mom, Tv, "Living room TV", "Nitrate TV", PublicKey(other));
+        _trusted.Trust(Mom, Tv, "Living room TV", "Raven TV", PublicKey(other));
         Assert.Equal(ReturnState.Waiting, (await Ask(other)).State);
         Assert.Equal(ReturnState.NotTrusted, (await Ask()).State);
     }

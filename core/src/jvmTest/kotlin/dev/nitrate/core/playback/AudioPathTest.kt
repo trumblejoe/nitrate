@@ -45,7 +45,7 @@ class AudioPathTest {
 
     @Test fun aDecoderThatFoldedSurroundDownIsNamed() {
         val took = rows(AudioPath("dts", 6, 48_000, 24, AudioDelivery.DECODED, "PCM 16-bit", 6, 48_000, deviceFoldedTo = 2, nitrateTookOver = true))
-        assertEquals("Decoded by Nitrate's decoder, as this device's own gave only stereo of the 5.1", took["Handling"])
+        assertEquals("Decoded by Raven's decoder, as this device's own gave only stereo of the 5.1", took["Handling"])
         val stayed = rows(AudioPath("dts", 6, 48_000, 24, AudioDelivery.DECODED, "PCM 16-bit", 6, 48_000, upmixedTo = Words.plain("5.1"), deviceFoldedTo = 2))
         assertEquals("Decoded on this device, which gave only stereo of the 5.1 · upmixed stereo → 5.1", stayed["Handling"])
     }

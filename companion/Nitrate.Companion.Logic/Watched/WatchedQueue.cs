@@ -280,7 +280,7 @@ public class WatchedQueue : IHostedService
                     {
                         if (tries >= MaxTries)
                         {
-                            _log.LogWarning(e, "Nitrate Companion: gave up marking {Item} {State} after {Tries} tries", item, mark.Played ? "watched" : "unwatched", tries);
+                            _log.LogWarning(e, "Raven Companion: gave up marking {Item} {State} after {Tries} tries", item, mark.Played ? "watched" : "unwatched", tries);
                             _db.DeleteRecord(Kind, user.ToString("N"), item.ToString("N"));
                         }
                         else
@@ -420,7 +420,7 @@ public class WatchedQueue : IHostedService
             }
             catch (Exception e)
             {
-                _log.LogWarning(e, "Nitrate Companion: saving Watched/Unwatched");
+                _log.LogWarning(e, "Raven Companion: saving Watched/Unwatched");
             }
 
             try
@@ -450,7 +450,7 @@ public class WatchedQueue : IHostedService
         }
     }
 
-    private void Save(Guid user, Guid item, PendingMark mark) => Nitrate.Companion.WatchLog.WatchLogBook.Saving(mark.Restore is null ? "pressed in Nitrate" : "undone in Nitrate", () =>
+    private void Save(Guid user, Guid item, PendingMark mark) => Nitrate.Companion.WatchLog.WatchLogBook.Saving(mark.Restore is null ? "pressed in Raven" : "undone in Raven", () =>
     {
         if (mark.Restore is { } state)
         {

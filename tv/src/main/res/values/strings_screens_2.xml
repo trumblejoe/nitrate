@@ -180,8 +180,8 @@
     <string name="checkup_run_screen_next">Next: %1$s</string>
     <string name="checkup_run_screen_finish">Finish</string>
     <string name="checkup_run_screen_audio_sync_title">Audio sync check</string>
-    <string name="checkup_run_screen_on_phone">On your phone: Nitrate › Settings › Tools › Checkup › %1$s</string>
-    <string name="checkup_run_screen_keep_open">Keep Nitrate open here · sit where you watch · %1$s</string>
+    <string name="checkup_run_screen_on_phone">On your phone: Raven › Settings › Tools › Checkup › %1$s</string>
+    <string name="checkup_run_screen_keep_open">Keep Raven open here · sit where you watch · %1$s</string>
     <string name="checkup_run_screen_arrives">Once saved on the phone, it arrives here automatically; then choose Finish</string>
     <string name="checkup_run_screen_ask_phone">Ask my phone</string>
     <string name="checkup_run_screen_done_title">Checkup done</string>
@@ -196,7 +196,7 @@
     <string name="sound_timing_title">Passthrough timing check</string>
     <string name="sound_timing_contacting">Contacting the server…</string>
     <string name="sound_timing_no_passthrough">This TV does not pass surround audio through untouched</string>
-    <string name="sound_timing_requires">Requires the Nitrate Companion and surround audio in your library</string>
+    <string name="sound_timing_requires">Requires the Raven Companion and surround audio in your library</string>
     <string name="sound_timing_intro">%1$s · plays audio from your library through your receiver</string>
     <string name="sound_timing_start">Start (about %1$d min)</string>
     <string name="sound_timing_check_again">Check again (about %1$d min)</string>
@@ -436,7 +436,7 @@
     <string name="preroll_settings_collection">Collection</string>
 
     <!-- Settings: query analyzer -->
-    <string name="query_analyzer_times_added_companion">Server times added (Nitrate Companion)</string>
+    <string name="query_analyzer_times_added_companion">Server times added (Raven Companion)</string>
     <string name="query_analyzer_visit_title">Visit: %1$s</string>
     <string name="query_analyzer_this_run">This run</string>
     <string name="query_analyzer_title">Query analyzer</string>
@@ -658,7 +658,7 @@
 
     <!-- Settings: TV and receiver check -->
     <string name="tv_check_closed">The TV check closed</string>
-    <string name="tv_check_requires_companion">Requires the Nitrate Companion on your server</string>
+    <string name="tv_check_requires_companion">Requires the Raven Companion on your server</string>
     <string name="tv_check_section_picture_switch">Picture: does the TV switch?</string>
     <string name="tv_check_section_picture_look">Picture: does it look right?</string>
     <string name="tv_check_section_audio">Audio: what does the receiver show?</string>
@@ -866,11 +866,11 @@
     <string name="playback_settings_direct_play">Allow direct play</string>
     <string name="playback_settings_direct_stream">Allow direct stream</string>
     <string name="playback_settings_formats_video">Formats: video</string>
-    <string name="playback_settings_formats_video_detail">Automatic → This device → Nitrate\'s decoder → Server converts · hold OK: clear limits</string>
+    <string name="playback_settings_formats_video_detail">Automatic → This device → Raven\'s decoder → Server converts · hold OK: clear limits</string>
     <string name="playback_settings_video_10bit">%1$s×%2$s, 10-bit · %3$s</string>
     <string name="playback_settings_video_8bit">%1$s×%2$s, 8-bit · %3$s</string>
-    <string name="playback_settings_video_10bit_ffmpeg">%1$s×%2$s, 10-bit · %3$s · 10-bit by Nitrate\'s decoder up to 1080p</string>
-    <string name="playback_settings_video_8bit_ffmpeg">%1$s×%2$s, 8-bit · %3$s · 10-bit by Nitrate\'s decoder up to 1080p</string>
+    <string name="playback_settings_video_10bit_ffmpeg">%1$s×%2$s, 10-bit · %3$s · 10-bit by Raven\'s decoder up to 1080p</string>
+    <string name="playback_settings_video_8bit_ffmpeg">%1$s×%2$s, 8-bit · %3$s · 10-bit by Raven\'s decoder up to 1080p</string>
     <string name="playback_settings_limit_height">limited to %1$sp</string>
     <string name="playback_settings_limit_level">up to level %1$s</string>
     <string name="playback_settings_limit_refs">up to %1$s reference frames</string>
@@ -881,7 +881,7 @@
     <string name="playback_settings_hdr_formats_detail">Off: tone-mapped by the server, or here with HDR to SDR</string>
     <string name="playback_settings_display_supports">display supports it</string>
     <string name="playback_settings_not_run_yet">not run yet</string>
-    <string name="playback_settings_h264_profiles">Not supported by this device\'s decoders. Automatic: Nitrate\'s software decoder, up to 1080p. Server converts suits boxes too slow for it.</string>
+    <string name="playback_settings_h264_profiles">Not supported by this device\'s decoders. Automatic: Raven\'s software decoder, up to 1080p. Server converts suits boxes too slow for it.</string>
     <string name="playback_settings_prefix_test">"Playback test: "</string>
     <string name="playback_settings_formats_audio">Formats: audio</string>
     <string name="playback_settings_formats_summary">Formats</string>
@@ -910,7 +910,7 @@
     <string name="playback_settings_updates">Updates</string>
     <string name="playback_settings_checking">Checking…</string>
     <string name="playback_settings_restarting">Restarting the server…</string>
-    <string name="playback_settings_companion">Nitrate Companion on your server</string>
+    <string name="playback_settings_companion">Raven Companion on your server</string>
     <string name="playback_settings_check_now">Check for updates now</string>
     <string name="playback_settings_version">Version %1$s</string>
     <string name="playback_settings_restart_now">Restart the server now</string>
@@ -922,18 +922,18 @@
     <string name="playback_settings_restart_note">Everyone using the server is cut off for a minute or two.</string>
     <string name="playback_settings_restart">Restart</string>
     <string name="playback_settings_check_updates">Check for updates</string>
-    <string name="playback_settings_app_version">Nitrate %1$s</string>
-    <string name="playback_settings_up_to_date">Nitrate is up to date</string>
+    <string name="playback_settings_app_version">Raven %1$s</string>
+    <string name="playback_settings_up_to_date">Raven is up to date</string>
     <string name="playback_settings_available">%1$s is available</string>
     <string name="playback_settings_downloading">Downloading %1$d%%</string>
     <string name="playback_settings_beta">Get beta updates</string>
     <string name="playback_settings_beta_detail">Fixes to try before everyone gets them</string>
     <string name="playback_settings_beta_detail_on_beta">Fixes to try before everyone gets them. Off: the next stable release newer than this beta</string>
     <string name="playback_settings_auto_check">Check automatically</string>
-    <string name="playback_settings_auto_check_detail">When Nitrate opens</string>
+    <string name="playback_settings_auto_check_detail">When Raven opens</string>
     <string name="playback_settings_auto_install">Install updates automatically</string>
-    <string name="playback_settings_auto_install_quiet">Downloaded quietly, installed when you leave Nitrate and nothing is playing</string>
-    <string name="playback_settings_auto_install_ask">This TV asks once: after Nitrate has updated itself one time (Android 12 and later), later updates need no confirmation</string>
+    <string name="playback_settings_auto_install_quiet">Downloaded quietly, installed when you leave Raven and nothing is playing</string>
+    <string name="playback_settings_auto_install_ask">This TV asks once: after Raven has updated itself one time (Android 12 and later), later updates need no confirmation</string>
     <string name="playback_settings_prefix_tv">"This device reports: "</string>
     <string name="playback_settings_not_supported">not supported</string>
     <string name="playback_settings_close">Close</string>
@@ -942,7 +942,7 @@
     <string name="playback_settings_refresh_matching_title">What matching does</string>
     <string name="playback_settings_refresh_matching_body">With Match frame rate on Always, the player switches the TV to a rate the video divides into evenly: 23.976 Hz for a film (else 47.952 or 119.88 Hz), 50 Hz for 25 fps, 59.94 Hz for 29.97 fps. Every frame is then shown for the same time and motion is smooth. The screen goes black for a second or two while the TV changes mode, with playback held; leaving the player gives the TV its own rate back.</string>
     <string name="playback_settings_refresh_near_title">When the TV has no exact rate</string>
-    <string name="playback_settings_refresh_near_body" formatted="false">Some TVs offer 24 Hz but not 23.976 Hz. Nitrate then uses 24 Hz: it is 0.1% fast, so one frame repeats about every 42 seconds, far less noticeable than 3:2 judder all the time. A TV already at a near rate is not switched.</string>
+    <string name="playback_settings_refresh_near_body" formatted="false">Some TVs offer 24 Hz but not 23.976 Hz. Raven then uses 24 Hz: it is 0.1% fast, so one frame repeats about every 42 seconds, far less noticeable than 3:2 judder all the time. A TV already at a near rate is not switched.</string>
     <string name="playback_settings_refresh_choices_title">The three choices</string>
     <string name="playback_settings_refresh_choices_body">Off: the TV keeps its own rate. Only when seamless: the player asks for a match, but only where the TV can change without a blank screen (many TVs cannot, so nothing changes). Always: switches for each video, with the short blank screen.</string>
     <string name="playback_settings_refresh_one_film_title">For one film, and checking</string>

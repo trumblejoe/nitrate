@@ -1,4 +1,4 @@
-# Glossary: the words Nitrate uses
+# Glossary: the words Raven uses
 
 One name for each thing, on every app (TV, phone and tablet, iPhone and iPad, Windows), in the Companion's
 pages and in the docs. A new screen, string or message uses the term here; where an existing string doesn't,
@@ -77,8 +77,8 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Child's profile** | A display profile with a child's limits | | `ChildLimits` |
 | **Parent PIN** | The PIN that guards locked titles and children's profiles | | `parent_pin` |
 | **Server** | A Jellyfin server; its addresses are "Server addresses" | | |
-| **Nitrate Companion** | The server plugin; "the Companion" after the first mention | The plugin | `companion` |
-| **Plugins** | Nitrate's built-in extras (Settings → About → Plugins) | | `NitratePlugin` |
+| **Raven Companion** | The server plugin; "the Companion" after the first mention | The plugin | `companion` |
+| **Plugins** | Raven's built-in extras (Settings → About → Plugins) | | `NitratePlugin` |
 | **Remote** | Using this device to control another | Control a device | `RemoteScreen` |
 | **Play on…** | Sending a title to play on another device | Play on another device… | phone `RemotePlay.kt` |
 

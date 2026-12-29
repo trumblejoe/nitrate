@@ -58,7 +58,7 @@ class PhoneChecks {
 
     private fun reachesHome(): Finding {
         val fresh = home()
-        if (!door.ask("about").getBoolean("signedIn")) error("Nitrate opened without anyone signed in")
+        if (!door.ask("about").getBoolean("signedIn")) error("Raven opened without anyone signed in")
         return Finding("", Outcome.PASSED, if (fresh) "Signed in afresh" else "")
     }
 
@@ -118,7 +118,7 @@ class PhoneChecks {
     private fun comesBack(): Finding {
         touch.leave()
         touch.open()
-        touch.await("Nitrate as it was left", 10_000, ways::atTabs)
+        touch.await("Raven as it was left", 10_000, ways::atTabs)
         return Finding("", Outcome.PASSED, "")
     }
 

@@ -35,7 +35,7 @@ class PlaybackSummaryTest {
         assertEquals("H.264, High 10, 10-bit, 1920x1080, 23.976 fps, SDR", s["File"])
         assertEquals("sends the file as it is", s["Server"])
         assertEquals("H.264, 10-bit, 1920x1080, SDR", s["Received"])
-        has(s["Decoded by"], "Nitrate's decoder")
+        has(s["Decoded by"], "Raven's decoder")
         assertEquals("file SDR -> received SDR -> sent on as SDR", s["Range"])
         assertEquals("none: the file is SDR", s["HDR"])
         assertEquals("14 in 6 min 0 s of playing", s["Dropped pictures"])
@@ -77,13 +77,13 @@ class PlaybackSummaryTest {
     @Test fun aConversionForAnotherReasonLosesTheHdr() {
         val s = lines(plan(hdr10, PlayMethod.TRANSCODE, "ContainerBitrateExceedsLimit"), caps(), h264)
         assertEquals("became SDR on the server, because the picture was converted for another reason (the bitrate is above the limit) and its H.264 carries no HDR", s["HDR"])
-        has(lines(plan(hdr10, PlayMethod.TRANSCODE), caps(), h264, forced = true)["HDR"], "Nitrate asked for a conversion")
+        has(lines(plan(hdr10, PlayMethod.TRANSCODE), caps(), h264, forced = true)["HDR"], "Raven asked for a conversion")
     }
 
     @Test fun thisDeviceTurnsItIntoSdr() {
         has(lines(plan(hdr10), noHdr, arrivedHdr.copy(toneMapped = true))["HDR"], "became SDR in this device's decoder", "the display does not report HDR10")
         val nitrate = lines(plan(hdr10.copy(codec = "vp9")), caps(), arrivedHdr.copy(software = true, displayHdr = setOf("HDR10")), "FFmpeg (software) vp9")
-        has(nitrate["HDR"], "became SDR in Nitrate's decoder", "does not tone-map")
+        has(nitrate["HDR"], "became SDR in Raven's decoder", "does not tone-map")
         has(nitrate["Range"], "received HDR10 -> sent on as SDR")
     }
 
@@ -99,14 +99,14 @@ class PlaybackSummaryTest {
         for (codec in listOf("h264", "vp9", "av1")) {
             val hdr = verdict(hd.copy(codec = codec, profile = null))
             assertEquals(PredictedDelivery.CONVERTED, hdr.delivery, codec)
-            has(hdr.reasons.english().joinToString(), "only Nitrate's decoder takes this file here")
+            has(hdr.reasons.english().joinToString(), "only Raven's decoder takes this file here")
             assertEquals(PredictedDelivery.DIRECT, verdict(hd.copy(codec = codec, profile = null, rangeType = "SDR")).delivery, codec)
         }
         // The hardware's own HDR is untouched by it: HEVC, and AV1 within the hardware's level.
         assertEquals(PredictedDelivery.DIRECT, verdict(hd.copy(profile = null)).delivery)
         assertEquals(PredictedDelivery.DIRECT, verdict(hd.copy(codec = "av1", profile = null, level = 12)).delivery)
         val s = lines(plan(hd.copy(codec = "h264"), PlayMethod.TRANSCODE, "VideoRangeTypeNotSupported"), device, h264)
-        has(s["HDR"], "became SDR on the server", "only Nitrate's decoder takes this file here")
+        has(s["HDR"], "became SDR on the server", "only Raven's decoder takes this file here")
     }
 
     @Test fun hdrKeptAndDolbyVisionSentAsHdr10() {

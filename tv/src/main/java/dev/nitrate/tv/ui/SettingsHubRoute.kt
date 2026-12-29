@@ -158,7 +158,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_manage_server), stringResource(R.string.settings_hub_manage_server_detail)) { nav.navigate(ServerAdminRoute) },
                 ) else emptyList())),
                 dev.nitrate.tv.ui.settings.SettingsSection(stringResource(R.string.settings_hub_about), listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_updates), "Nitrate ${container.updater.versionName}") { nav.navigate(UpdatesRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_updates), "Raven ${container.updater.versionName}") { nav.navigate(UpdatesRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_plugins)) { nav.navigate(PluginsRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_licences)) { nav.navigate(LicensesRoute) },
                 )),

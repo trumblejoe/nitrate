@@ -46,7 +46,7 @@ class PlayThereTest {
     private val server = object : MediaServer by FakeServer() {
         override val userId = "user-1"
         override suspend fun controllableSessions() = listOf(
-            ServerSession("tv", "Joe", "Nitrate", "Living room TV", "tv-1", null, null, false, null, null, null, true, true, userId = "user-1"),
+            ServerSession("tv", "Joe", "Raven", "Living room TV", "tv-1", null, null, false, null, null, null, true, true, userId = "user-1"),
             ServerSession("web", "Joe", "Jellyfin Web", "Firefox", "web-1", episode(1), 0, false, null, null, null, true, true, userId = "user-1"),
         )
         override suspend fun sendMessage(sessionId: String, header: String, text: String) { done += "say $sessionId $header $text" }

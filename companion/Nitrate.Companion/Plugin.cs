@@ -25,14 +25,17 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <summary>Gets the running plugin, once the server has loaded it.</summary>
     public static Plugin? Instance { get; private set; }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// The name Jellyfin 12.4 finds updates and replaced versions by: it keeps the app's first name
+    /// (tools/companion-manifest.py's NAME says why). Everything else says Raven Companion.
+    /// </summary>
     public override string Name => "Nitrate Companion";
 
     /// <inheritdoc />
     public override Guid Id => PluginId;
 
     /// <inheritdoc />
-    public override string Description => "Chat during watch-together sessions, shared screenplays, single sign-on and channels for the Nitrate apps.";
+    public override string Description => "Chat during watch-together sessions, shared screenplays, single sign-on and channels for the Raven apps.";
 
     /// <summary>Gets or sets the updater, once the server has started it: it knows the versions running.</summary>
     internal Updates.SelfUpdater? Updater { get; set; }

@@ -409,9 +409,9 @@
     <string name="phone_check_warning_text">For audio sync the TV flashes bright white and beeps about every 2 seconds for several minutes. If anyone watching has photosensitive epilepsy, or is sensitive to flashing light or loud sound, do not run it with them in the room.</string>
     <string name="phone_check_start">Start</string>
     <string name="phone_check_not_available">Not available on this device: it requires a phone's camera and microphone</string>
-    <string name="phone_check_open_on_phone">Open it in Nitrate on your phone · Settings › Tools</string>
+    <string name="phone_check_open_on_phone">Open it in Raven on your phone · Settings › Tools</string>
     <string name="phone_check_searching">Searching for your TVs…</string>
-    <string name="phone_check_open_on_tv">Open Nitrate on your TV, signed in as you</string>
+    <string name="phone_check_open_on_tv">Open Raven on your TV, signed in as you</string>
     <string name="phone_check_search_again">Search again</string>
     <string name="phone_check_sync_stopped">Stopped · nothing timed or saved</string>
     <string name="phone_check_sync_nothing_timed">Nothing timed</string>
@@ -430,7 +430,7 @@
     <string name="phone_check_warning_short">Warning: flashing light and loud beeps</string>
     <string name="phone_check_private">Nothing seen or heard leaves the phone</string>
     <string name="phone_check_not_allowed">Warning: camera and microphone not allowed</string>
-    <string name="phone_check_not_allowed_settings">Warning: camera and microphone not allowed · allow them in the phone's settings for Nitrate</string>
+    <string name="phone_check_not_allowed_settings">Warning: camera and microphone not allowed · allow them in the phone's settings for Raven</string>
     <string name="phone_check_ask_again">Ask again</string>
     <string name="phone_check_open_settings">Open settings</string>
     <string name="phone_check_start_on">Start on %1$s</string>
@@ -502,7 +502,7 @@
 
     <!-- App shell (MobileApp) -->
     <string name="mobile_app_play_on_failed">Could not play on %1$s</string>
-    <string name="mobile_app_play_on_failed_hint">Check that Nitrate is open on it, then try again.</string>
+    <string name="mobile_app_play_on_failed_hint">Check that Raven is open on it, then try again.</string>
     <string name="mobile_app_ok">OK</string>
     <string name="mobile_app_start_failed">Could not start</string>
     <string name="mobile_app_start_failed_hint">Something went wrong. Try again in a moment.</string>
@@ -516,7 +516,7 @@
     <string name="profiles_title">Who is watching?</string>
     <string name="profiles_add_account">Add account</string>
     <string name="profiles_ask_at_start">Ask who is watching</string>
-    <string name="profiles_ask_at_start_detail">Every time Nitrate opens</string>
+    <string name="profiles_ask_at_start_detail">Every time Raven opens</string>
     <string name="profiles_done">Done</string>
     <string name="profiles_enter_pin">Enter %1$s's PIN</string>
     <string name="profiles_new_pin">New PIN for %1$s</string>
@@ -537,7 +537,7 @@
     <!-- Check with your phone: audio sync part -->
     <string name="av_sync_part_saving">Saving…</string>
     <string name="av_sync_part_decoded_on">Decoded on %1$s</string>
-    <string name="av_sync_part_no_response">%1$s did not respond. Is Nitrate open on it?</string>
+    <string name="av_sync_part_no_response">%1$s did not respond. Is Raven open on it?</string>
     <string name="av_sync_part_calibrated">Calibrated against an Android phone's check · %1$s off, corrected from now on</string>
     <string name="av_sync_part_saved_on">Saved on %1$s</string>
     <string name="av_sync_part_starting">Starting…</string>
@@ -567,7 +567,7 @@
     <!-- Play on… and the remote -->
     <string name="remote_play_title">Play on…</string>
     <string name="remote_play_devices_failed">Could not ask your server which devices are on: %1$s</string>
-    <string name="remote_play_no_devices">No devices · open Nitrate or Jellyfin on your TV</string>
+    <string name="remote_play_no_devices">No devices · open Raven or Jellyfin on your TV</string>
     <string name="remote_play_play_failed">Could not play on %1$s: %2$s</string>
     <string name="remote_play_playing">Playing %1$s</string>
     <string name="remote_play_cast_failed">Could not cast to %1$s. Check that it is on the same network, then try again.</string>
@@ -575,7 +575,7 @@
     <string name="remote_play_remote_for">Remote for…</string>
     <string name="remote_play_unreachable">Could not reach the server</string>
     <string name="remote_play_try_again">Try again in a moment</string>
-    <string name="remote_play_open_on_tv">Open Nitrate on your TV</string>
+    <string name="remote_play_open_on_tv">Open Raven on your TV</string>
     <string name="remote_play_open_on_tv_detail">Once signed in to this account, it appears here</string>
     <string name="remote_play_casting_now">Casting now</string>
     <string name="remote_play_asks">%1$s asks: %2$s</string>
@@ -947,8 +947,8 @@
     <string name="unwanted_libraries_none">None</string>
     <string name="unwanted_libraries_line">Libraries</string>
     <string name="unwanted_modifies">Modifies your media files</string>
-    <string name="unwanted_allow">Allow Nitrate to modify media files</string>
-    <string name="unwanted_allow_ask">Allow Nitrate to modify media files?</string>
+    <string name="unwanted_allow">Allow Raven to modify media files</string>
+    <string name="unwanted_allow_ask">Allow Raven to modify media files?</string>
     <string name="unwanted_allow_detail">Whenever this task runs, it permanently changes the video files that the last check listed, without asking again.</string>
     <string name="unwanted_allow_yes">Allow</string>
     <string name="tasks_title">Scheduled tasks</string>
@@ -966,7 +966,7 @@
     <string name="server_stats_reading">Adding up the viewings…</string>
     <string name="server_stats_failed">The stats could not be read: %1$s</string>
     <string name="server_stats_try_again">Try again</string>
-    <string name="server_stats_none_yet">Nothing has been recorded yet. Nitrate Companion records viewings from the day it is installed.</string>
+    <string name="server_stats_none_yet">Nothing has been recorded yet. Raven Companion records viewings from the day it is installed.</string>
     <string name="server_stats_none">Nothing was watched in this time.</string>
     <string name="server_stats_watched">watched</string>
     <plurals name="server_stats_viewings">
@@ -984,7 +984,7 @@
     <string name="server_stats_when_detail">An average week. The stronger the colour, the more is watched.</string>
     <string name="server_stats_most_watched">Most watched</string>
     <string name="server_stats_no_titles">No film or show was watched by more than one person.</string>
-    <string name="server_stats_note">Recorded by Nitrate Companion since %1$s, from every Jellyfin app: videos only, viewings of a minute or more, with pauses left out. Titles only one person watched are part of the totals but are not listed.</string>
+    <string name="server_stats_note">Recorded by Raven Companion since %1$s, from every Jellyfin app: videos only, viewings of a minute or more, with pauses left out. Titles only one person watched are part of the totals but are not listed.</string>
     <string name="settings_screen_server_stats">Server stats</string>
     <string name="settings_screen_server_stats_detail">Hours watched, busiest times, most watched titles, library use and conversions</string>
     <!-- Server stats, Library use -->
@@ -1009,7 +1009,7 @@
     <string name="library_use_none">There are no films or shows in the libraries your account can see.</string>
     <!-- Server stats, Playback -->
     <string name="playback_stats_reading">Adding up the plays…</string>
-    <string name="playback_stats_none_yet">Nothing has been recorded yet. Nitrate Companion records how each play is sent from the version that added this page.</string>
+    <string name="playback_stats_none_yet">Nothing has been recorded yet. Raven Companion records how each play is sent from the version that added this page.</string>
     <string name="playback_stats_none">Nothing was played in this time.</string>
     <string name="playback_stats_as_is">sent as they are</string>
     <string name="playback_stats_at_once">most videos converted at once</string>
@@ -1026,7 +1026,7 @@
     <string name="playback_stats_key_light">Repackaged or audio converted</string>
     <string name="playback_stats_key_heavy">Video converted</string>
     <string name="playback_stats_key_converted">Converted</string>
-    <string name="playback_stats_note">Recorded by Nitrate Companion since %1$s, from every Jellyfin app: videos only, plays of a minute or more. Neither who watched, what they watched nor the name of the device is kept.</string>
+    <string name="playback_stats_note">Recorded by Raven Companion since %1$s, from every Jellyfin app: videos only, plays of a minute or more. Neither who watched, what they watched nor the name of the device is kept.</string>
     <plurals name="playback_stats_played">
         <item quantity="one">play</item>
         <item quantity="other">plays</item>

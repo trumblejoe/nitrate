@@ -174,7 +174,7 @@ class FadeInCopiesTest {
 
     @Test fun aScriptWithoutOneInFadeInIsSentAsNewOnlyWhenAsked() = runBlocking {
         val id = store.create("Title: Night: Shift\n\n$first")
-        assertTrue("Bring into Nitrate" in (send(id) as FadeInCopies.Outcome.AsNew).why.en())
+        assertTrue("Bring into Raven" in (send(id) as FadeInCopies.Outcome.AsNew).why.en())
         assertTrue(pages.files.isEmpty())
         assertEquals(FadeInCopies.Outcome.Sent(), send(id, asNew = true))
         assertEquals("Night Shift", pages.files.getValue("f=new").first)

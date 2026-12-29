@@ -79,7 +79,7 @@ class PlayThere(private val server: MediaServer, private val playlists: Playlist
         // Answered here ("Watch individually"): that decides, not what plays there.
         val beside = alongside && answer == null
         val there = if (counts.own && !beside) null else runCatching { server.controllableSessions() }.getOrNull()?.firstOrNull { it.id == sessionId }
-        val nitrate = there?.client?.startsWith("Nitrate") == true && (there.userId == null || there.userId == server.userId)
+        val nitrate = there != null && dev.nitrate.core.remote.ClientNames.isOurs(there.client) && (there.userId == null || there.userId == server.userId)
         if (nitrate) {
             hub().tellSitting(sessionId, RemoteSitting(item.id, counts.from, beside, item.seriesId, counts.groupId, counts.present))
             server.playOn(sessionId, listOf(item.id), startMs, audioIndex, subtitleIndex, mediaSourceId)
