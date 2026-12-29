@@ -13,9 +13,9 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.DefaultTimeBar
 import androidx.media3.ui.PlayerView
-import dev.raven.mobile.ui.accentColor
+import dev.raven.mobile.ui.LocalDisplayPrefs
+import dev.raven.mobile.ui.playerAccent
 import dev.raven.mobile.ui.scrim
-import dev.raven.showviews.look.LocalThemeTokens
 import dev.raven.showviews.look.LookColours
 import dev.raven.showviews.look.cardMark
 
@@ -24,7 +24,7 @@ internal data class ControlsLook(val glass: Int, val edge: Int, val edgeDp: Int,
 
 @Composable
 internal fun rememberControlsLook(): ControlsLook {
-    val tokens = LocalThemeTokens.current
+    val tokens = LocalDisplayPrefs.current.appTheme.darkTokens
     val mark = cardMark(tokens)
     val edged = mark.restFrameWidth > 0.dp
     return ControlsLook(
@@ -33,7 +33,7 @@ internal fun rememberControlsLook(): ControlsLook {
         edgeDp = if (edged) 2 else 1,
         // As pillShape(): round where the theme is round.
         cornerDp = tokens.cornerSmall.takeIf { it < 8 },
-        accent = accentColor().toArgb(),
+        accent = playerAccent().toArgb(),
         shade = scrim(0.9f).toArgb(),
         clear = scrim(0f).toArgb(),
     )
@@ -51,7 +51,7 @@ internal fun PlayerView.applyLook(look: ControlsLook) {
         setBufferedColor(0x73FFFFFF)
         setUnplayedColor(0x4DFFFFFF)
     }
-    // Only the accent moved (it eases from one title's colour to the next): the buttons don't have it.
+    // Only the accent moved (it follows the title's colour): the buttons don't have it.
     if (before != null && before.copy(accent = look.accent) == look) return
     // Shaded only where the controls sit, not the whole picture.
     findViewById<View>(androidx.media3.ui.R.id.exo_controls_background)?.background =

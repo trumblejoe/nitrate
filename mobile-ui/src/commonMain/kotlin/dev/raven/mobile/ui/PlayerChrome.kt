@@ -19,9 +19,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,7 +52,6 @@ import dev.raven.mobile.ui.res.player_screen_subtitles
 import dev.raven.mobile.ui.res.player_tools
 import dev.raven.mobile.ui.res.player_tools_write
 import dev.raven.mobile.ui.res.problem_reports_open
-import dev.raven.showviews.look.LocalThemeTokens
 import dev.raven.showviews.look.LookColours
 import dev.raven.showviews.look.cardMark
 import org.jetbrains.compose.resources.stringResource
@@ -66,7 +65,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun Modifier.playerGlass(): Modifier {
     val shape = pillShape()
-    val mark = cardMark(LocalThemeTokens.current)
+    val mark = cardMark(LocalDisplayPrefs.current.appTheme.darkTokens)
     val edged = mark.restFrameWidth > 0.dp
     return clip(shape).background(LookColours.ButtonGlass)
         .border(if (edged) 2.dp else 1.dp, if (edged) mark.restFrameColor else Color.White.copy(alpha = 0.16f), shape)
@@ -101,10 +100,15 @@ internal fun PlayerMark(icon: ImageVector, label: String, onClick: () -> Unit, m
 internal fun playerFade(top: Boolean): Brush =
     if (top) Brush.verticalGradient(listOf(scrim(0.8f), scrim(0f))) else Brush.verticalGradient(listOf(scrim(0f), scrim(0.9f)))
 
+/** The accent over a picture: the title's colour, else the theme's own for a dark page, whatever the page is. */
+@Composable
+internal fun playerAccent(): Color =
+    LocalDisplayPrefs.current.fixedAccent ?: LocalArtworkTint.current ?: Color(LocalDisplayPrefs.current.appTheme.darkTokens.accent)
+
 /** The timeline and volume in the title's (or the theme's) accent. */
 @Composable
 internal fun playerSliderColors() = SliderDefaults.colors(
-    thumbColor = accentColor(), activeTrackColor = accentColor(), inactiveTrackColor = Color.White.copy(alpha = 0.3f),
+    thumbColor = playerAccent(), activeTrackColor = playerAccent(), inactiveTrackColor = Color.White.copy(alpha = 0.3f),
 )
 
 /**
@@ -178,9 +182,9 @@ fun PlayerTools(onInfo: (() -> Unit)?, onWrite: (() -> Unit)?, onReport: (() -> 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(Res.string.player_tools), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            onInfo?.let { OutlinedButton(onClick = it, shape = pillShape()) { Text(stringResource(Res.string.player_screen_info)) } }
-            onWrite?.let { OutlinedButton(onClick = it, shape = pillShape()) { Text(stringResource(Res.string.player_tools_write)) } }
-            onReport?.let { OutlinedButton(onClick = it, shape = pillShape()) { Text(stringResource(Res.string.problem_reports_open)) } }
+            onInfo?.let { AssistChip(onClick = it, label = { Text(stringResource(Res.string.player_screen_info)) }) }
+            onWrite?.let { AssistChip(onClick = it, label = { Text(stringResource(Res.string.player_tools_write)) }) }
+            onReport?.let { AssistChip(onClick = it, label = { Text(stringResource(Res.string.problem_reports_open)) }) }
         }
     }
 }

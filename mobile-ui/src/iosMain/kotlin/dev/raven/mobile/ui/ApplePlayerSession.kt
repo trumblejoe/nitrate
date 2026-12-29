@@ -520,7 +520,8 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                 // A file with few full frames would start long before where it was left: then the exact place after all.
                 resumeAtMs?.let { at ->
                     val now = _positionMs.value
-                    if (now >= at) resumeAtMs = null
+                    // While it opens, mpv says the place it was asked for, not yet where it starts: past that is there.
+                    if (now > at + 500) resumeAtMs = null
                     else if (now > 0 && now < at - 12_000) seekTo(at)
                 }
                 // Apple's own controls take the touches: a pause, a play or a jump means someone's there.

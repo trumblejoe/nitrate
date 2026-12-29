@@ -201,7 +201,8 @@ class LibMpvPlayer(
     /** A file with few full frames would start long before where it was left: then the exact place after all. */
     private fun keepResume(position: Double) {
         val at = resumeAt ?: return
-        if (position >= at) resumeAt = null
+        // While it opens, mpv says the place it was asked for, not yet where it starts: past that is there.
+        if (position > at + 0.5) resumeAt = null
         else if (position > 0 && position < at - MOST_BACK_SECONDS) seek(at)
     }
 

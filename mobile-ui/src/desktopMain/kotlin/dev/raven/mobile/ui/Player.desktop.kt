@@ -823,6 +823,9 @@ private fun BoxScope.BottomBar(
     val trickplay by session.trickplay.collectAsState()
     val volume by session.volume.collectAsState()
     val muted by session.muted.collectAsState()
+    // No room for every name in one line: the window's own two buttons go by their marks.
+    var small by remember { mutableStateOf(false) }
+    val narrow = with(androidx.compose.ui.platform.LocalDensity.current) { 960.dp.toPx() }
     val duration = durationMs.coerceAtLeast(1)
     val timelineLabel = stringResource(Res.string.player_desktop_timeline)
     val timelineState = stringResource(Res.string.player_desktop_timeline_state, formatClock(positionMs), formatClock(durationMs))
@@ -842,7 +845,7 @@ private fun BoxScope.BottomBar(
             onValueChange = { drag = it; onDragging(true) },
             onValueChangeFinished = { drag?.let { session.seekTo((it * duration).toLong()) }; drag = null; onDragging(false); onPressed() },
             modifier = Modifier.fillMaxWidth()
-                .onGloballyPositioned { c -> barX = c.positionInRoot().x; barWidth = c.size.width.toFloat().coerceAtLeast(1f); barTop = c.positionInRoot().y }
+                .onGloballyPositioned { c -> barX = c.positionInRoot().x; barWidth = c.size.width.toFloat().coerceAtLeast(1f); small = barWidth < narrow; barTop = c.positionInRoot().y }
                 .onPointerEvent(PointerEventType.Move) { e -> hover = (e.changes.first().position.x / barWidth).coerceIn(0f, 1f) }
                 .onPointerEvent(PointerEventType.Exit) { hover = null }
                 .semantics { contentDescription = timelineLabel; stateDescription = timelineState },
@@ -869,12 +872,28 @@ private fun BoxScope.BottomBar(
                     modifier = Modifier.width(120.dp).semantics { contentDescription = volumeLabel; stateDescription = if (muted) mutedLabel else "$volume%" },
                         colors = playerSliderColors(),
                 )
-                PlayerPill(stringResource(Res.string.player_desktop_pip), { DesktopWindow.pip.value = true; onPressed() })
-                PlayerPill(if (fullscreen) stringResource(Res.string.player_desktop_exit_full_screen) else stringResource(Res.string.player_desktop_full_screen), { DesktopWindow.toggleFullscreen(); onPressed() })
+                val pipName = stringResource(Res.string.player_desktop_pip)
+                val sizeName = if (fullscreen) stringResource(Res.string.player_desktop_exit_full_screen) else stringResource(Res.string.player_desktop_full_screen)
+                val toPip = { DesktopWindow.pip.value = true; onPressed() }
+                val toSize = { DesktopWindow.toggleFullscreen(); onPressed() }
+                if (small) {
+                    PlayerMark(PipIcon, pipName, toPip)
+                    PlayerMark(if (fullscreen) ExitFullScreenIcon else FullScreenIcon, sizeName, toSize)
+                } else {
+                    PlayerPill(pipName, toPip)
+                    PlayerPill(sizeName, toSize)
+                }
             }
         }
     }
 }
+
+private fun mark(name: String, path: String) = androidx.compose.ui.graphics.vector.ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+    .addPath(androidx.compose.ui.graphics.vector.addPathNodes(path), pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd, fill = androidx.compose.ui.graphics.SolidColor(Color.Black)).build()
+
+private val FullScreenIcon by lazy { mark("FullScreen", "M7,14H5v5h5v-2H7v-3zM5,10h2V7h3V5H5v5zM17,17h-3v2h5v-5h-2v3zM14,5v2h3v3h2V5h-5z") }
+private val ExitFullScreenIcon by lazy { mark("ExitFullScreen", "M5,16h3v3h2v-5H5v2zM8,8H5v2h5V5H8v3zM14,19h2v-3h3v-2h-5v5zM16,8V5h-2v5h5V8h-3z") }
+private val PipIcon by lazy { mark("PictureInPicture", "M3,5H21V19H3zM5,7V17H19V7zM12,12H18V16H12z") }
 
 /** Info: how it plays (the server's decision) and what mpv says (decoder, picture, sound), refreshed each second. */
 @Composable

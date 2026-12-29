@@ -64,39 +64,50 @@ class MpvIntegrationTest {
         }
     }
 
-    /** With a full frame every 5 seconds: a resumed film starts on the one before, a chosen place and a seek exactly there. */
+    /** A resumed film starts on the full frame before (never long before), a chosen place and a seek exactly there. */
     @Test
     fun `libmpv resumes from the last full frame, and goes exactly where it's sent`() {
         val lib = LibMpvLoader.load()
         assumeTrue("no libmpv here", lib is LibMpvLoader.Result.Loaded)
-        val clip = File(kotlin.io.path.createTempDirectory("raven-resume").toFile(), "frames.mkv")
-        val made = runCatching {
-            ProcessBuilder("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=25", "-t", "20", "-c:v", "libx264", "-g", "125", "-keyint_min", "125", "-sc_threshold", "0", "-pix_fmt", "yuv420p", clip.path)
-                .inheritIO().start().waitFor() == 0
-        }.getOrDefault(false)
-        assumeTrue("no ffmpeg to make a clip", made && clip.exists())
-        fun firstPosition(resuming: Boolean, seekTo: Double? = null): Double {
+        val folder = kotlin.io.path.createTempDirectory("raven-resume").toFile()
+        /** Twenty seconds with a full frame every [every] frames, 25 a second. */
+        fun clip(name: String, every: Int): File {
+            val file = File(folder, name)
+            val made = runCatching {
+                ProcessBuilder("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=25", "-t", "20", "-c:v", "libx264", "-g", "$every", "-keyint_min", "$every", "-sc_threshold", "0", "-pix_fmt", "yuv420p", file.path)
+                    .inheritIO().start().waitFor() == 0
+            }.getOrDefault(false)
+            assumeTrue("no ffmpeg to make a clip", made && file.exists())
+            return file
+        }
+        fun startsAt(clip: File, from: Double, resuming: Boolean, seekTo: Double? = null): Double {
             val api = JnaMpvApi.create(lib as LibMpvLoader.Result.Loaded)!!
             api.setOption("ao", "null")
             val player = LibMpvPlayer(api, MpvConfig(VideoOutput.SOFTWARE, hardwareDecoding = false, spdif = "", volume = 100, userAgent = "Raven/test"), windowId = { 0 })
+            var at = 0.0
             try {
-                player.load(MpvMedia(clip.absolutePath, emptyMap(), startSeconds = 8.0, audioId = null, subtitleId = 0, resuming = resuming))
-                until { player.state.value.loaded && player.state.value.positionSeconds > 0 && player.framesDrawn > 0 }
-                player.pause()
-                if (seekTo != null) { player.seek(seekTo); Thread.sleep(700); return api.getDouble("time-pos")!! }
-                return player.state.value.positionSeconds
+                runDesktopComposeUiTest(320, 180) {
+                    setContent { player.Video(Modifier.size(320.dp, 180.dp)) }
+                    player.load(MpvMedia(clip.absolutePath, emptyMap(), startSeconds = from, audioId = null, subtitleId = 0, resuming = resuming))
+                    // On its way from wherever it started (while it opens, mpv says the place it was asked for).
+                    waitUntil(timeoutMillis = 15_000) { player.state.value.loaded && player.framesDrawn > 2 && player.state.value.positionSeconds.let { it > 0 && it != from } }
+                    player.pause()
+                    seekTo?.let(player::seek)
+                    // What mpv itself says, once it has settled there.
+                    Thread.sleep(700)
+                    at = api.getDouble("time-pos")!!
+                }
             } finally {
                 player.release()
             }
+            return at
         }
-        assertTrue(firstPosition(resuming = true) in 4.9..6.5, "the full frame at 5 s")
-        assertTrue(firstPosition(resuming = false) in 7.9..9.5, "exactly where it was asked for")
-        assertTrue(firstPosition(resuming = true, seekTo = 13.0) in 12.9..13.2, "a seek after resuming is exact")
-    }
-
-    private fun until(what: () -> Boolean) {
-        val end = System.currentTimeMillis() + 15_000
-        while (!what()) { check(System.currentTimeMillis() < end) { "it never came" }; Thread.sleep(10) }
+        fun near(expected: Double, at: Double, what: String) = assertTrue(at in expected - 0.1..expected + 1.5, "$what: $at")
+        val film = clip("frames.mkv", every = 125)
+        near(5.0, startsAt(film, 8.0, resuming = true), "the full frame before")
+        near(8.0, startsAt(film, 8.0, resuming = false), "exactly where it was asked for")
+        near(13.0, startsAt(film, 8.0, resuming = true, seekTo = 13.0), "a seek after resuming is exact")
+        near(15.0, startsAt(clip("one-frame.mkv", every = 1_000), 15.0, resuming = true), "its only full frame is too far back")
     }
 
     /** The real sound path: a 5.1 clip whose channels each have their own level, measured by mpv's own filter, then closed mid-measure. */

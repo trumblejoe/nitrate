@@ -211,7 +211,20 @@ class ScreenshotTest {
     }
 
     /** The phone's player controls over a bright picture: the row's buttons and Media3's own, in the theme. */
-    private fun playerChrome(name: String, theme: dev.raven.core.look.AppTheme) = shoot(name, setup = { c -> c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(appTheme = theme)) }) {
+    private fun playerChrome(name: String, theme: dev.raven.core.look.AppTheme) = shoot(name, setup = { c -> c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(appTheme = theme)) }, act = {
+        compose.runOnUiThread {
+            fun find(v: android.view.View): androidx.media3.ui.PlayerView? = v as? androidx.media3.ui.PlayerView
+                ?: (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
+            find(compose.activity.window.decorView)!!.apply {
+                // A bright picture behind them.
+                setShutterBackgroundColor(0xFFD08040.toInt())
+                controllerShowTimeoutMs = 0
+                showController()
+                showController()
+            }
+        }
+        settle(1_000)
+    }) {
         val player = androidx.compose.runtime.remember { androidx.media3.exoplayer.ExoPlayer.Builder(compose.activity).build() }
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
             dev.raven.mobile.platform.VideoSurface(player, onControlsVisible = {}, modifier = androidx.compose.ui.Modifier.fillMaxSize())

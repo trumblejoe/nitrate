@@ -8,7 +8,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
@@ -165,7 +165,7 @@ class DesktopPlayerTest {
 
     private fun SemanticsNodeInteractionsProvider.save(name: String) {
         val out = File("build/outputs/desktop").apply { mkdirs() }
-        javax.imageio.ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name.png"))
+        javax.imageio.ImageIO.write(onAllNodes(androidx.compose.ui.test.isRoot()).onLast().captureToImage().toAwtImage(), "png", File(out, "$name.png"))
     }
 
     @Test
@@ -181,15 +181,18 @@ class DesktopPlayerTest {
                 DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
             }
         }
-        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasContentDescription("More")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasContentDescription("More") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasContentDescription("More"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Clearer dialogue")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodes(hasText("Send a report…")).fetchSemanticsNodes().isNotEmpty(), "More offers a report")
         onAllNodes(hasText("Clearer dialogue"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { kotlinx.coroutines.runBlocking { dev.raven.core.playback.SoundMode.of(c.playbackSettings.current()) } == dev.raven.core.playback.SoundMode.CLEARER_DIALOGUE }
         onAllNodes(hasText("Close"))[0].performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Clearer dialogue")).fetchSemanticsNodes().isEmpty() && onAllNodes(hasContentDescription("More") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasContentDescription("More"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Playback info")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Playback info"))[0].performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Playing")).fetchSemanticsNodes().isNotEmpty() }
         // Info's report is the one report dialog, with this playback in it.
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Send a report…")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Send a report…"))[0].performClick()
@@ -235,7 +238,7 @@ class DesktopPlayerTest {
                 DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
             }
         }
-        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasContentDescription("More")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasContentDescription("More") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasContentDescription("More"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Find subtitles…")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Find subtitles…"))[0].performScrollTo().performClick()
@@ -243,9 +246,10 @@ class DesktopPlayerTest {
         val loadsBefore = mpv.loads.size
         onAllNodes(hasText("Film.2019.1080p.eng"))[0].performClick()
         waitUntil(timeoutMillis = 10_000) { fake.subtitlesDownloaded.isNotEmpty() && mpv.loads.size > loadsBefore }
-        assertEquals(5, session.plan.value?.subtitleIndex, "plays on with the downloaded subtitle")
+        // Plays on with the downloaded subtitle.
+        waitUntil(timeoutMillis = 5_000) { session.plan.value?.subtitleIndex == 5 }
 
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("More")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("More") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasContentDescription("More"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Play on…")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Play on…"))[0].performScrollTo().performClick()
@@ -324,6 +328,41 @@ class DesktopPlayerTest {
     }
 
     @Test
+    fun `what was asked as Play was pressed is what plays, and a resumed film may start on a full frame`() {
+        val server = PlayingServer()
+        val c = container(server)
+        val mpv = FakeMpvPlayer()
+        val session = DesktopPlayerSession(c, reported = true, player = mpv)
+        c.playAhead.begin("m1")
+        session.load("m1", fromStart = false, startMs = null)
+        val end = System.currentTimeMillis() + 10_000
+        while (mpv.loads.isEmpty() && System.currentTimeMillis() < end) Thread.sleep(10)
+        assertEquals(1, server.resolved.size, "asked once")
+        assertEquals(mpv.loads.single().startSeconds > 0, mpv.loads.single().resuming)
+        session.release()
+    }
+
+    @Test
+    fun `the controls take the theme's shapes, and a small window keeps every button`() = runDesktopComposeUiTest(760, 480) {
+        val c = container(PlayingServer())
+        kotlinx.coroutines.runBlocking { c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(appTheme = dev.raven.core.look.AppTheme.POSTER_BOARD)) }
+        val mpv = FakeMpvPlayer()
+        val session = DesktopPlayerSession(c, reported = true, player = mpv)
+        session.load("m1", fromStart = true, startMs = null)
+        setContent {
+            dev.raven.mobile.ui.ProvideDisplayPrefs(c, "user-1") {
+                RavenTheme {
+                    val actions = AppActions(c, rememberNavController(), play = { _, _ -> })
+                    DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
+                }
+            }
+        }
+        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasContentDescription("Full screen")).fetchSemanticsNodes().isNotEmpty() }
+        save("desktop-player-small")
+        session.release()
+    }
+
+    @Test
     fun `picture in picture shows play and the way back, and Esc leaves it`() = runDesktopComposeUiTest(480, 270) {
         val server = PlayingServer()
         val c = container(server)
@@ -346,7 +385,7 @@ class DesktopPlayerTest {
             check(silent.isEmpty()) { "a screen reader would say nothing for:\n" + silent.joinToString("\n") }
             onNodeWithTag("player").performKeyInput { pressKey(Key.Escape) }
             waitUntil(timeoutMillis = 5_000) { !dev.raven.mobile.platform.DesktopWindow.pip.value }
-            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Picture in picture")).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Picture in picture")).fetchSemanticsNodes().isNotEmpty() }
         } finally {
             dev.raven.mobile.platform.DesktopWindow.pip.value = false
             session.release()

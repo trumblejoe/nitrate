@@ -61,7 +61,7 @@ class LibMpvPlayerTest {
     fun `a resumed file starts on a full frame, but never long before where it was left`() {
         val api = FakeMpvApi()
         val player = LibMpvPlayer(api, config(), windowId = { 0 })
-        fun at(seconds: Double) = player.onProperty(MpvEvent.PropertyChange("time-pos", seconds))
+        fun at(seconds: Double) = player.onProperty(MpvEvent.PropertyChange(1L, "time-pos", seconds))
         val film = MpvMedia("http://server/v", emptyMap(), 600.0, null, 0)
         player.load(film)
         assertEquals("default", api.property("hr-seek"), "a place that was asked for is kept to")
@@ -69,11 +69,12 @@ class LibMpvPlayerTest {
         assertEquals("no", api.property("hr-seek"))
         at(595.0)
         assertTrue(api.commands.none { it.first() == "seek" }, "a few seconds early will do")
-        at(600.0)
+        at(601.0)
         at(300.0)
         assertTrue(api.commands.none { it.first() == "seek" }, "it was there already")
 
         player.load(film.copy(resuming = true))
+        at(600.0)
         at(20.0)
         assertEquals(listOf("seek", "600.000", "absolute+exact"), api.commands.last(), "its last full frame was minutes back")
         player.release()
@@ -138,7 +139,7 @@ class LibMpvPlayerTest {
         java.util.Locale.setDefault(java.util.Locale.GERMANY)
         try {
             player.seek(90.25)
-            assertEquals(listOf("seek", "90.250", "absolute"), api.commands.last())
+            assertEquals(listOf("seek", "90.250", "absolute+exact"), api.commands.last())
             player.setAudioDelay(-125)
             assertEquals("-0.125", api.property("audio-delay"))
         } finally {
