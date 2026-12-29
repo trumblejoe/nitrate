@@ -154,11 +154,10 @@ internal suspend fun JellyfinClient.companionBecause(): List<MediaRow>? {
  * would get, so its row jobs (and app rows on other pages) find them already there. Nothing
  * happens without the plugin; a failure just leaves the jobs to ask as usual.
  */
-internal suspend fun JellyfinClient.homeBundle(skip: Set<String>, combine: Boolean) {
+internal suspend fun JellyfinClient.homeBundle(skip: Set<String>) {
     if (!companionHas("home")) return
-    // The one row, or the two: hidden, or kept because nothing changed, its titles aren't asked for.
-    val wantsResume = (if (combine) dev.raven.core.rows.ContinueAndNext.KEY else "home/continue_watching") !in skip
-    val wantsNextUp = (if (combine) dev.raven.core.rows.ContinueAndNext.KEY else "home/next_up") !in skip
+    // Hidden, or kept because nothing changed: its titles aren't asked for.
+    val wantsWatching = dev.raven.core.rows.ContinueAndNext.KEY !in skip
     // Continue Reading and Listening come along (each a second's sort by date played when asked alone).
     val books = ("home/continue_reading" !in skip || "home/continue_listening" !in skip) && mayHoldBooks()
     val wantsReading = books && "home/continue_reading" !in skip
@@ -170,14 +169,14 @@ internal suspend fun JellyfinClient.homeBundle(skip: Set<String>, combine: Boole
             else -> null
         }
     }
-    if (!wantsResume && !wantsNextUp && !wantsReading && !wantsListening && libraries.isEmpty()) return
+    if (!wantsWatching && !wantsReading && !wantsListening && libraries.isEmpty()) return
     val since = answers.changesNow()
     runCatching {
         val bundle = withQueryOriginHere("Home in one request") {
             get(
                 "Raven", "Home",
                 query = mapOf(
-                    "resume" to wantsResume, "nextUp" to wantsNextUp, "because" to false, "limit" to rowLimit,
+                    "resume" to wantsWatching, "nextUp" to wantsWatching, "because" to false, "limit" to rowLimit,
                     "reading" to wantsReading.takeIf { it }, "listening" to wantsListening.takeIf { it },
                     "latest" to libraries.joinToString(",") { (v, kind) -> "${dashless(listOf(v.id))}:$kind" }.ifEmpty { null },
                 ),
@@ -217,15 +216,19 @@ internal suspend fun JellyfinClient.lastViews(): List<MediaItem>? {
  * in…" each library and "Because you watched". The libraries themselves aren't a Home row:
  * each app lists them already (the phone's Libraries tab, the TV menu).
  */
-internal fun JellyfinClient.homeJobs(fresh: Boolean = false, skip: Set<String> = emptySet(), combine: Boolean = false): List<dev.raven.core.rows.RowJob> {
+internal fun JellyfinClient.homeJobs(
+    fresh: Boolean = false,
+    skip: Set<String> = emptySet(),
+    jobs: List<dev.raven.core.rows.RowJob> = homeJobList(fresh, skip),
+): List<dev.raven.core.rows.RowJob> {
     // With the Companion plugin, Home's heaviest rows come in one request first; each job then
     // finds its answer kept (or asks as usual when the plugin isn't there or didn't answer).
     val bundle = kotlinx.coroutines.sync.Mutex()
     var bundled = false
-    val first: suspend () -> Unit = { bundle.withLock { if (!bundled) { bundled = true; homeBundle(skip, combine) } } }
+    val first: suspend () -> Unit = { bundle.withLock { if (!bundled) { bundled = true; homeBundle(skip) } } }
     // The groups' row and "Because you watched" find nothing in it: they start at once beside it.
     val apart = dev.raven.core.rows.BecauseYouWatched.slots().keys + dev.raven.core.partners.TogetherRow.KEY
-    return homeJobList(fresh, skip, combine).map { job -> if (job.keys.isNotEmpty() && job.keys.keys.all { it in apart }) job else job.after(first) }
+    return jobs.map { job -> if (job.keys.isNotEmpty() && job.keys.keys.all { it in apart }) job else job.after(first) }
 }
 
 /**
@@ -248,36 +251,40 @@ internal suspend fun JellyfinClient.stillQuiet(row: String): Boolean = quietLock
 
 internal suspend fun JellyfinClient.keepQuiet(row: String) = quietLock.withLock { quietRows[quietKey(row)] = nowEpochMs() + QUIET_ROW_MS }
 
-internal fun JellyfinClient.homeJobList(fresh: Boolean, skip: Set<String>, combine: Boolean): List<dev.raven.core.rows.RowJob> {
-    suspend fun nextUp() = items("Shows", "NextUp", query = nextUpQuery())
-    // What's half-watched with a group lives on the group's card when Watching together is shown, never twice.
-    suspend fun ownResume(): List<MediaItem> {
-        val items = resumeItems(parentId = null, types = null)
-        if (items.isEmpty()) return items
-        val (features, info) = runCatching { featuresAndPartners() }.getOrNull() ?: return items
-        if (dev.raven.core.partners.WatchPartners.RESUME_FEATURE !in features || info == null) return items
-        return dev.raven.core.partners.WatchPartners.continueWatching(items, info.groups, togetherShown = dev.raven.core.partners.TogetherRow.KEY !in skip)
-    }
-    // Continue Watching and Next Up as one row, or the two rows: the user's own (what's watched with groups has its own row).
-    val watching = if (combine) listOf(
+private suspend fun JellyfinClient.ownNextUp(): List<MediaItem> = items("Shows", "NextUp", query = nextUpQuery())
+
+/** The user's own started titles. What's half-watched with a group lives on the group's card when Watching together is shown ([skip]), never twice. */
+private suspend fun JellyfinClient.ownResume(skip: Set<String>): List<MediaItem> {
+    val items = resumeItems(parentId = null, types = null)
+    if (items.isEmpty()) return items
+    val (features, info) = runCatching { featuresAndPartners() }.getOrNull() ?: return items
+    if (dev.raven.core.partners.WatchPartners.RESUME_FEATURE !in features || info == null) return items
+    return dev.raven.core.partners.WatchPartners.continueWatching(items, info.groups, togetherShown = dev.raven.core.partners.TogetherRow.KEY !in skip)
+}
+
+/** Continue Watching and Next Up as two lists, for what reads them in the background ([JellyfinClient.watchingRows]); Home has them as one row. */
+internal fun JellyfinClient.watchingJobs(): List<dev.raven.core.rows.RowJob> = listOf(
+    dev.raven.core.rows.RowJob(words("row_continue_watching"), "home/continue_watching") {
+        ownResume(emptySet()).let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/continue_watching", words("row_continue_watching"), it, WIDE_DEFAULT)) }
+    },
+    dev.raven.core.rows.RowJob(words("row_next_up"), "home/next_up") {
+        ownNextUp().let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/next_up", words("row_next_up"), it, WIDE_DEFAULT)) }
+    },
+)
+
+internal fun JellyfinClient.homeJobList(fresh: Boolean, skip: Set<String>): List<dev.raven.core.rows.RowJob> {
+    val watchingHidden = dev.raven.core.rows.ContinueAndNext.KEY in skip
+    return listOf(
+        // The user's own; what's watched with groups has its own row.
         dev.raven.core.rows.RowJob(dev.raven.core.rows.ContinueAndNext.TITLE, dev.raven.core.rows.ContinueAndNext.KEY) {
             coroutineScope {
-                val resume = async { ownResume() }
-                val next = async { nextUp() }
+                val resume = async { ownResume(skip) }
+                val next = async { ownNextUp() }
                 dev.raven.core.rows.ContinueAndNext.merge(resume.await(), next.await()).let {
                     if (it.isEmpty()) emptyList() else listOf(MediaRow(dev.raven.core.rows.ContinueAndNext.KEY, dev.raven.core.rows.ContinueAndNext.TITLE, it, WIDE_DEFAULT, mixesNext = true))
                 }
             }
         },
-    ) else listOf(
-        dev.raven.core.rows.RowJob(words("row_continue_watching"), "home/continue_watching") {
-            ownResume().let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/continue_watching", words("row_continue_watching"), it, WIDE_DEFAULT, resumeMore(null, null))) }
-        },
-        dev.raven.core.rows.RowJob(words("row_next_up"), "home/next_up") {
-            nextUp().let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/next_up", words("row_next_up"), it, WIDE_DEFAULT, rowMore("Shows", "NextUp", query = mapOf("limit" to rowLimit, "fields" to ROW_FIELDS)))) }
-        },
-    )
-    return watching + listOf(
         // The groups' progress, right below the user's own.
         dev.raven.core.rows.RowJob(dev.raven.core.partners.TogetherRow.TITLE, dev.raven.core.partners.TogetherRow.KEY) {
             watchingTogether().let { if (it.isEmpty()) emptyList() else listOf(MediaRow(dev.raven.core.partners.TogetherRow.KEY, dev.raven.core.partners.TogetherRow.TITLE, it, WIDE_DEFAULT)) }
@@ -292,9 +299,9 @@ internal fun JellyfinClient.homeJobList(fresh: Boolean, skip: Set<String>, combi
         },
         dev.raven.core.rows.RowJob(dev.raven.core.rows.UnwatchedFavourites.TITLE, dev.raven.core.rows.UnwatchedFavourites.KEY) {
             coroutineScope {
-                // The rows above ask for the same lists, and the answers are shared; a hidden one's is never asked for.
-                val resume = async { if (hiddenWatching(skip, combine, "home/continue_watching")) emptyList() else runCatching { ownResume() }.getOrDefault(emptyList()) }
-                val next = async { if (hiddenWatching(skip, combine, "home/next_up")) emptyList() else runCatching { nextUp() }.getOrDefault(emptyList()) }
+                // Continue Watching and Next Up asks for the same lists, and the answers are shared; hidden, they're never asked for.
+                val resume = async { if (watchingHidden) emptyList() else runCatching { ownResume(skip) }.getOrDefault(emptyList()) }
+                val next = async { if (watchingHidden) emptyList() else runCatching { ownNextUp() }.getOrDefault(emptyList()) }
                 val favourites = items("Items", query = unwatchedFavouritesQuery(null))
                 dev.raven.core.rows.UnwatchedFavourites.notUnderWay(favourites, resume.await() + next.await()).let {
                     if (it.isEmpty()) emptyList() else listOf(MediaRow(dev.raven.core.rows.UnwatchedFavourites.KEY, dev.raven.core.rows.UnwatchedFavourites.TITLE, it, RowDisplay()))
@@ -472,10 +479,6 @@ internal fun JellyfinClient.booksQuery(parentId: String?, filters: String, limit
     "userId" to userId, "parentId" to parentId, "includeItemTypes" to "Book", "recursive" to true,
     "filters" to filters, "sortBy" to "DatePlayed", "sortOrder" to "Descending", "limit" to limit, "fields" to ROW_FIELDS,
 )
-
-/** Whether Home leaves out the row holding [own]'s titles: that row, or the one row it shares when they're combined. */
-private fun hiddenWatching(skip: Set<String>, combine: Boolean, own: String): Boolean =
-    (if (combine) dev.raven.core.rows.ContinueAndNext.KEY else own) in skip
 
 /** Favourite films and shows with something left to watch, in one library or all, newest added first. */
 internal fun JellyfinClient.unwatchedFavouritesQuery(libraryId: String?): Map<String, Any?> =

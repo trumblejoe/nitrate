@@ -39,14 +39,13 @@ object RowChanges {
             .filterIndexed { i, _ -> a[i + 2] != b[i + 2] }.toSet()
     }
 
-    /** The user's own progress, their playlists' with it. */
-    private val WATCHING = ContinueAndNext.keys(combine = true) + ContinueAndNext.keys(combine = false)
     private val BOOKS = setOf("home/continue_reading", "home/continue_listening")
 
     /** What a row's contents depend on (watched marks aside), or null when it always loads. */
     fun dependsOn(rowKey: String): Set<ChangeArea>? = when {
         rowKey.startsWith("home/latest/") -> setOf(ChangeArea.LIBRARY, ChangeArea.VIEWS)
-        rowKey in WATCHING -> setOf(ChangeArea.LIBRARY, ChangeArea.WATCH, ChangeArea.PLAYLISTS)
+        // The user's own progress, their playlists' with it.
+        rowKey == ContinueAndNext.KEY -> setOf(ChangeArea.LIBRARY, ChangeArea.WATCH, ChangeArea.PLAYLISTS)
         rowKey == UnwatchedFavourites.KEY -> setOf(ChangeArea.LIBRARY, ChangeArea.WATCH)
         rowKey in BOOKS -> setOf(ChangeArea.LIBRARY, ChangeArea.WATCH)
         rowKey in BecauseYouWatched.slots().keys -> setOf(ChangeArea.LIBRARY, ChangeArea.WATCH, ChangeArea.BECAUSE)

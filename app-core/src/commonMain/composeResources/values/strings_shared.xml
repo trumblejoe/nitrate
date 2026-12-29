@@ -2402,8 +2402,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_watched_marks_find">tick check played</string>
     <string name="ssearch_titles_under_cards">Titles under cards</string>
     <string name="ssearch_titles_under_cards_find">names labels</string>
-    <string name="ssearch_continue_watching_and_next">Continue Watching and Next Up as one row</string>
-    <string name="ssearch_continue_watching_and_next_find">combine merge home rows</string>
     <string name="ssearch_in_progress_labels">In-progress labels on Continue Watching</string>
     <string name="ssearch_in_progress_labels_find">pill started part way resume next up home</string>
     <string name="ssearch_group_chat">Group chat</string>
@@ -5389,8 +5387,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="style_off">Off</string>
     <string name="style_own_mix">Your own mix</string>
     <!-- Coming up (core comingup/ComingUp): the calendar page and Home's row -->
-    <string name="coming_row_title">Coming up this week</string>
-    <string name="approw_coming_up_what">The next episodes to air of the shows you follow</string>
     <string name="coming_week_reading">Reading what is coming up…</string>
     <string name="coming_week_empty">Nothing is coming up this week.</string>
     <string name="coming_week_failed">What is coming up could not be read.</string>
@@ -5400,7 +5396,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     </plurals>
     <string name="coming_week_today">%1$d today</string>
     <string name="coming_calendar_name">Full calendar</string>
-    <string name="coming_calendar_about">Everything coming up, day by day or by month.</string>
     <string name="coming_today">Today</string>
     <string name="coming_tomorrow">Tomorrow</string>
     <string name="coming_episode">S%1$d:E%2$d</string>

@@ -152,7 +152,7 @@ class TvScreenshotTest {
             "user-1", PageKeys.HOME,
             PageLayout(
                 listOf(
-                    RowEntry.builtIn("home/next_up"),
+                    RowEntry.builtIn(dev.raven.core.rows.ContinueAndNext.KEY),
                     RowEntry("h1", RowSource.Query(ItemQuery(genres = listOf("Horror"), watched = WatchFilter.UNWATCHED, sort = QuerySort.RANDOM)), title = "Unwatched horror"),
                     RowEntry.builtIn("home/latest/lib-movies").copy(hidden = true),
                 ),
@@ -161,8 +161,8 @@ class TvScreenshotTest {
         c.displaySettings.saveCustomPages("user-1", listOf(CustomPage("pg1", "Friday night")))
     }
 
-    /** Rows one at a time, with Continue Watching and Next Up as two rows: tests that move between rows count on both. */
-    private val rowsHome = dev.raven.core.pages.DisplayPrefs(tvArrangement = dev.raven.core.pages.PageArrangement.ROWS, combineContinueNextUp = false)
+    /** Rows one at a time. */
+    private val rowsHome = dev.raven.core.pages.DisplayPrefs(tvArrangement = dev.raven.core.pages.PageArrangement.ROWS)
 
     private fun fullArt(menu: dev.raven.core.pages.TvMenuStyle) =
         shoot("tv-home-full-art-${menu.name.lowercase()}", { c -> c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(tvMenu = menu)) }) { c ->
@@ -1921,10 +1921,10 @@ class TvScreenshotTest {
     @Test fun filmStripUpDownLeaveRow() = shoot("tv-film-strip-up-down", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsHome.copy(tvArrangement = dev.raven.core.pages.PageArrangement.STACKED))
         val rows = c.server.homeRows()
-        c.displaySettings.save("user-1", rows[2], dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.FILM_STRIP))
+        c.displaySettings.save("user-1", rows[1], dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.FILM_STRIP))
     }, act = {
         fun at() = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot
-        press("down", "down")
+        press("down")
         val strip = at()
         press("right")
         val next = at()
@@ -2023,7 +2023,7 @@ class TvScreenshotTest {
 
     /** Full art with "Up/Down along the row": ▼▲ step titles, changing rows only past a row's ends. */
     @Test fun fullArtUpDownAlong() = shoot("tv-full-art-up-down-along", setup = { c ->
-        c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(tvUpDownAlong = true, combineContinueNextUp = false))
+        c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(tvUpDownAlong = true))
     }, act = {
         fun label(n: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(n, substring = true)).fetchSemanticsNodes().isNotEmpty()
         settle(500)
@@ -2031,7 +2031,7 @@ class TvScreenshotTest {
         press("down"); settle(500)
         check(label("2 / 2")) { "▼ should step to the row's second title" }
         press("down"); settle(500)
-        check(label("NEXT UP  ·  1 / 1")) { "▼ past the row's last title should go to the next row" }
+        check(label("LATEST IN MOVIES  ·  1 / 4")) { "▼ past the row's last title should go to the next row" }
         press("up"); settle(500)
         check(label("2 / 2")) { "▲ past the first title should go back to the row above, at its last title" }
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
@@ -2056,9 +2056,9 @@ class TvScreenshotTest {
 
     /** Rows one at a time say which row this is, and holding ▲ goes straight back to the first. */
     @Test fun rowMarkerAndHoldUp() = shoot("tv-row-marker", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
-        press("down", "down", "down")
+        press("down", "down")
         settle(800)
-        check(hasWords("Row 4 of")) { "the marker should say the fourth row" }
+        check(hasWords("Row 3 of")) { "the marker should say the third row" }
         holdKey(android.view.KeyEvent.KEYCODE_DPAD_UP)
         check(hasWords("Row 1 of")) { "holding ▲ should go to the first row" }
         check(!focusedHasText("Home") && !menuOpen() && compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "focus should be on the first row's cards" }
@@ -2130,7 +2130,7 @@ class TvScreenshotTest {
 
     /** Continue Watching and Next Up as one row on Home. */
     @Test fun continueAndNextUpCombined() = shoot("tv-continue-and-next", setup = { c ->
-        c.displaySettings.savePrefs("user-1", rowsHome.copy(tvArrangement = dev.raven.core.pages.PageArrangement.STACKED, combineContinueNextUp = true))
+        c.displaySettings.savePrefs("user-1", rowsHome.copy(tvArrangement = dev.raven.core.pages.PageArrangement.STACKED))
     }, act = {
         settle(800)
         check(hasWords(dev.raven.testing.sayEnglish(dev.raven.core.rows.ContinueAndNext.TITLE))) { "the combined row should show" }
@@ -2139,7 +2139,7 @@ class TvScreenshotTest {
 
     /** The combined row's started titles say "In progress" on their cards; no other row's do. */
     @Test fun inProgressLabelsOnCards() = shoot("tv-in-progress-cards", setup = { c ->
-        c.displaySettings.savePrefs("user-1", rowsHome.copy(tvArrangement = dev.raven.core.pages.PageArrangement.STACKED, combineContinueNextUp = true, inProgressLabels = true))
+        c.displaySettings.savePrefs("user-1", rowsHome.copy(tvArrangement = dev.raven.core.pages.PageArrangement.STACKED, inProgressLabels = true))
     }, act = {
         settle(800)
         val labels = compose.onAllNodes(androidx.compose.ui.test.hasText("In progress"), useUnmergedTree = true).fetchSemanticsNodes().size
@@ -2168,7 +2168,7 @@ class TvScreenshotTest {
     }, act = {
         fun at() = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot
         fun label(n: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(n, substring = true)).fetchSemanticsNodes().isNotEmpty()
-        press("down", "down")
+        press("down")
         val first = at()
         // Along the row: with load more it runs past the four it started with.
         repeat(6) { press("right") }
@@ -2187,7 +2187,7 @@ class TvScreenshotTest {
         c.displaySettings.savePrefs("user-1", rowsHome.copy(tvArrangement = dev.raven.core.pages.PageArrangement.STACKED))
         val rows = c.server.homeRows()
         c.displaySettings.save("user-1", rows[0], dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.WIDE, showTitles = true, titlesOnFocus = true))
-        c.displaySettings.save("user-1", rows[2], dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.WIDE, logoCards = true))
+        c.displaySettings.save("user-1", rows[1], dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.WIDE, logoCards = true))
     }, act = { press("right"); settle(800) }) { c ->
         WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
@@ -2210,12 +2210,12 @@ class TvScreenshotTest {
     @Test fun rowsRememberTheirCard() = shoot("tv-rows-remember-card", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsHome)
         val rows = c.server.homeRows()
-        c.displaySettings.save("user-1", rows[2], dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.LIGHTNING))
+        c.displaySettings.save("user-1", rows[1], dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.LIGHTNING))
     }, act = {
         fun at() = steadyFocus()
         press("right")
         val first = at()
-        press("down", "down", "right", "right")
+        press("down", "right", "right")
         val bill = at()
         press("up")
         check(at() != bill) { "Up should leave the lightning row" }
@@ -2223,7 +2223,7 @@ class TvScreenshotTest {
         check(at() == bill) { "Back down should land on the same side of the same card: ${at()} vs $bill" }
         press("down", "up")
         check(at() == bill) { "Back up should land on it too: ${at()} vs $bill" }
-        press("up", "up")
+        press("up")
         check(at() == first) { "Continue Watching should still be on its second card: ${at()} vs $first" }
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
@@ -3425,8 +3425,8 @@ class TvScreenshotTest {
         }) { c -> dev.raven.tv.ui.home.ComingUpScreen(c, onOpenShow = { opened = it }, onOpenGroup = { _, _ -> }) }
     }
 
-    /** The user's own row, with a title of their own beside its playlist's card, and the coming up row: the playlist's name, what's due and when the next is on the cards, the whole calendar last; OK on it asks for the calendar. */
-    @Test fun comingUpOnHome() {
+    /** The user's own row, with a title of their own beside its playlist's card: the playlist's name, what's due and when the next is on the cards. */
+    @Test fun scheduledPlaylistsOnHome() {
         var opened: String? = null
         var played: String? = null
         fun card(id: String, n: Int, line: dev.raven.core.words.Words, waiting: Boolean) = dev.raven.core.model.MediaItem(id, "Episode $n", dev.raven.core.model.ItemKind.EPISODE,
@@ -3438,15 +3438,11 @@ class TvScreenshotTest {
             dev.raven.core.rows.MediaRow(dev.raven.core.rows.ContinueAndNext.KEY, dev.raven.core.rows.ContinueAndNext.TITLE,
                 card("e2", 2, dev.raven.core.words.words("broadcast_due_tonight"), false).let { due -> listOf(due, due.copy(playlistId = null, playlistCard = false, playlistName = null, onSchedule = null), soon) },
                 dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.WIDE, showTitles = true)),
-            dev.raven.core.rows.MediaRow("app/coming_up", dev.raven.core.comingup.ComingUp.TITLE, listOf(soon), dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.WIDE), comingUp = true),
         )
-        shoot("tv-coming-up-home", act = {
+        shoot("tv-scheduled-playlists-home", act = {
             check(shows("Every reel") && shows("Due tonight") && shows("Next: ")) { "the cards say which playlist, and when" }
             press("down"); settle(500); press("right", "right"); settle(300); compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.MediaPlay) }; settle(300)
             check(opened == "e4" && played == null) { "not out yet: Play opens it; opened $opened, played $played" }
-            press("down", "right", "ok"); settle(300)
-            check(shows("Full calendar")) { "the calendar card says what it is" }
-            check(opened == dev.raven.core.comingup.ComingUp.calendar.id) { "the calendar, not $opened; focused: ${focusedNodes()}" }
         }) { c -> dev.raven.tv.ui.rows.RowsPage(rows, emptyMap(), c.server, onOpen = { opened = it.id }, onPlay = { played = it.id }, onSaveDisplay = { _, _ -> }) }
     }
 
@@ -5326,7 +5322,7 @@ class TvScreenshotTest {
         c.displaySettings.savePrefs("user-1", rowsHome)
         val rows = c.server.homeRows()
         c.displaySettings.save("user-1", rows[1], dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.FILM_STRIP))
-        c.displaySettings.save("user-1", rows[3], dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.CRESSIDA))
+        c.displaySettings.save("user-1", rows[2], dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.CRESSIDA))
     }) { c ->
         WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }

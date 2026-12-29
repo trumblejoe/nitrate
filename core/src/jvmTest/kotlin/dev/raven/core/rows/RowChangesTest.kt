@@ -21,7 +21,7 @@ class RowChangesTest {
     }
 
     @Test fun onlyRowsNothingChangedForAreKept() {
-        val rows = listOf(row("home/continue_watching"), row("home/latest/m"), row("home/continue_reading"), row("home/up_next_together"), row("library/m/recently_added"))
+        val rows = listOf(row(ContinueAndNext.KEY), row("home/latest/m"), row("home/continue_reading"), row("home/up_next_together"), row("library/m/recently_added"))
         // Watched something: only "Latest in…" stays (its marks are read afresh).
         assertEquals(listOf("home/latest/m"), RowChanges.keepable(rows, setOf(ChangeArea.WATCH), 0).map { it.key })
         // A playlist changed: everything but the row the user's playlists are in and the group's (always loaded).

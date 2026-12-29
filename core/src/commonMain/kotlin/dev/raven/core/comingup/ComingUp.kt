@@ -11,8 +11,6 @@ import dev.raven.core.partners.WatchGroup
 import dev.raven.core.partners.WatchParty
 import dev.raven.core.partners.WithChip
 import dev.raven.core.playlists.BroadcastWords
-import dev.raven.core.rows.MediaRow
-import dev.raven.core.rows.RowDisplay
 import dev.raven.core.words.Clock
 import dev.raven.core.words.Words
 import dev.raven.core.words.joined
@@ -147,10 +145,8 @@ object ComingUp {
     /** How far ahead the months go: a long playlist's broadcast schedule runs for years. */
     const val MONTHS = 360
 
-    /** How far ahead the menu's stop, the phone's calendar button ([ComingUpWeek]) and the row for the user's own pages look. */
+    /** How far ahead the menu's stop and the phone's calendar button look ([ComingUpWeek]). */
     const val ROW_DAYS = 7
-
-    val TITLE = words("coming_row_title")
 
     private const val DAY_MS = 86_400_000L
 
@@ -195,29 +191,8 @@ object ComingUp {
     fun shownGroups(groups: List<WatchGroup>, shown: Set<String>): List<WatchGroup> =
         groups.mapNotNull { g -> g.titles.filter { it.id in shown }.takeIf { it.isNotEmpty() }?.let { kept -> g.copy(titleList = kept, titleParties = g.titleParties.filter { p -> kept.any { it.id == GroupIds.title(p.groupId) } }) } }
 
-    /**
-     * The row for the user's own pages (core `AppRows`), day by day: the next episodes still to come of the shows the user follows, one for each show
-     * and day, and the next title of each broadcast schedule they're up to date with ([rounds], with its day);
-     * null with none.
-     */
-    fun row(upcoming: List<UpcomingEpisode>, key: String, display: RowDisplay, limit: Int, rounds: List<Pair<Long, MediaItem>> = emptyList()): MediaRow? {
-        val airing = upcoming.filter { it.followed && it.episode.isMissing }
-            .sortedWith(ORDER)
-            .distinctBy { dayOf(it.episode) to (it.episode.seriesId ?: it.episode.id) }
-            .map { (dayOf(it.episode) ?: 0L) to it.episode }
-        return (airing + rounds).sortedBy { it.first }.take(limit).takeIf { it.isNotEmpty() }
-            ?.let { list -> MediaRow(key, TITLE, list.map { it.second }, display, comingUp = true) }
-    }
-
-    /** The last card of the row on the TV: opens the whole calendar. Not a server item (no art; the card shows its name, [CALENDAR_NAME], as the start card of Watching together does). */
-    val calendar = MediaItem("raven-coming-up-calendar", "", dev.raven.core.model.ItemKind.OTHER)
+    /** The way from the week ahead to the whole calendar. */
     val CALENDAR_NAME = words("coming_calendar_name")
-    val CALENDAR_ABOUT = words("coming_calendar_about")
-
-    fun isCalendar(item: MediaItem) = item.id == calendar.id
-
-    /** [row] with [calendar] last, when it's what's coming up. */
-    fun withCalendar(row: MediaRow): MediaRow = if (!row.comingUp || row.items.isEmpty()) row else row.copy(items = row.items.filterNot(::isCalendar) + calendar)
 
     /** A show the user follows: a favourite, begun, or one of their watch groups' titles ([groupTitles]). */
     fun follows(show: MediaItem, groupTitles: Set<String>): Boolean =

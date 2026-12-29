@@ -70,8 +70,7 @@ class CompanionShortcutsTest {
 
     @Test fun homeIsOneRequest() = runBlocking {
         val rows = client().homeRows()
-        assertEquals("Part way", rows.first { it.key == "home/continue_watching" }.items.single().name)
-        assertEquals("Next", rows.first { it.key == "home/next_up" }.items.single().name)
+        assertEquals(listOf("Part way", "Next"), rows.first { it.key == dev.raven.core.rows.ContinueAndNext.KEY }.items.map { it.name })
         val because = rows.first { it.key == "home/because_you_watched_1" }
         assertEquals("Because you watched Dune", because.title.english())
         // The app's rules over the facts: watched titles left out.

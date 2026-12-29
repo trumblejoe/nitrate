@@ -780,7 +780,6 @@ class AppContainer(
         // Kept as fresh as Home's row: an invite that arrived since the app opened answers a tap on its card.
         server.onPartnersLoaded { partnersState.value = withPendingMarks(it?.copy(live = groupSessions.liveNow.value)) }
         server.onPlaylistsChanged { playlists.playlistsChanged() }
-        server.comingRound = { days -> playlists.comingSoon(days) }
     }
 
     /** Requests to answer, shown when the app opens until answered or put off ("Later" hides them until next time). */

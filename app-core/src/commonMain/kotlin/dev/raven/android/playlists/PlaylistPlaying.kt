@@ -765,10 +765,6 @@ class PlaylistPlaying(
     private fun scheduleCard(on: Pair<String, BroadcastPace>): MediaItem =
         on.second.next!!.copy(playlistId = on.first, playlistCard = true, onSchedule = on.second.cardNote)
 
-    /** The next title of each broadcast schedule the user follows and is up to date with, where its day is one of the [days] from today on, with that day: for the Coming up row. */
-    suspend fun comingSoon(days: Int): List<Pair<Long, MediaItem>> =
-        onSchedules().mapNotNull { on -> on.second.nextDay?.takeIf { !on.second.isDue && it < today() + days }?.let { it to scheduleCard(on) } }
-
     /** The playlists followed on their broadcast schedule with something due, the latest due first. */
     private suspend fun dueOnSchedules(): List<Pair<String, BroadcastPace>> = onSchedules().filter { it.second.isDue }
 

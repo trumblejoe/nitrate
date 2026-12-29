@@ -37,6 +37,7 @@ class RowChangesPageTest {
     private val fake = FakeServer()
     // Only the user's watch state changed between them.
     private val t1 = dev.raven.core.rows.RowChanges.token("e", 1, 1, 1, 1, 0)
+    private val KEY = dev.raven.core.rows.ContinueAndNext.KEY
     private val t2 = dev.raven.core.rows.RowChanges.token("e", 1, 1, 1, 2, 0)
     private val playlistReads = mutableListOf<Int>()
     private val server = object : MediaServer by fake {
@@ -46,7 +47,7 @@ class RowChangesPageTest {
     }
     private val loader: (Set<String>) -> kotlinx.coroutines.flow.Flow<RowsProgress> = { hidden ->
         asked += hidden
-        flowOf(RowsProgress(listOf(row("home/continue_watching", "Continue new"), row("home/latest/m", "Latest new")).filter { it.key !in hidden }, true))
+        flowOf(RowsProgress(listOf(row(KEY, "Continue new"), row("home/latest/m", "Latest new")).filter { it.key !in hidden }, true))
     }
 
     private fun settle(vm: RowsViewModel, until: (List<String>) -> Boolean): List<String> {
@@ -72,8 +73,7 @@ class RowChangesPageTest {
     @Test fun onlyWhatChangedIsAskedFor() = withContainer { c ->
         val account = server.currentAccountKey ?: "${server.serverUrl}|${server.userId}"
         runBlocking {
-            c.displaySettings.savePrefs(server.userId!!, dev.raven.core.pages.DisplayPrefs(combineContinueNextUp = false))
-            c.dataCache.write(account, PageKeys.HOME, CachedPage(listOf(row("home/latest/m", "Latest"), row("home/continue_watching", "Continue")), stamps = t1))
+            c.dataCache.write(account, PageKeys.HOME, CachedPage(listOf(row("home/latest/m", "Latest"), row(KEY, "Continue")), stamps = t1))
         }
         val vm = RowsViewModel(PageKeys.HOME, { emptyList() }, c.displaySettings, server, cache = c.dataCache, loadProgressSkipping = loader)
         val titles = settle(vm) { "Continue new" in it }
@@ -85,13 +85,12 @@ class RowChangesPageTest {
         assertEquals(t2, saved?.stamps)
     }
 
-    /** Kept from before Continue Watching and Next Up became one row: the page loads whole, never the old rows beside the new. */
-    @Test fun rowsFromTheOtherChoiceAreLoadedAgain() = withContainer { c ->
+    /** Kept from before Continue Watching and Next Up became one row: the old rows go as the page loads, never beside the new. */
+    @Test fun theTwoRowsFromBeforeAreGone() = withContainer { c ->
         val account = server.currentAccountKey ?: "${server.serverUrl}|${server.userId}"
         runBlocking { c.dataCache.write(account, PageKeys.HOME, CachedPage(listOf(row("home/continue_watching", "Continue"), row("home/latest/m", "Latest")), stamps = t1)) }
         val vm = RowsViewModel(PageKeys.HOME, { emptyList() }, c.displaySettings, server, cache = c.dataCache, loadProgressSkipping = loader)
-        settle(vm) { "Latest new" in it }
-        assertTrue("home/latest/m" !in asked.single())
+        assertEquals(listOf("Continue new", "Latest (marks)"), settle(vm) { "Continue new" in it }.sorted())
     }
 
     @Test fun pullingToRefreshLoadsEverything() = withContainer { c ->
@@ -133,7 +132,7 @@ class RowChangesPageTest {
             override suspend fun playlistItems(playlistId: String) = listOf("one", "two").map { MediaItem(it, it, ItemKind.MOVIE) }
             override suspend fun cardsFor(ids: List<String>) = ids.map { MediaItem(it, "Marathon", ItemKind.PLAYLIST) }
             override suspend fun recentlyPlayed(limit: Int): List<MediaItem> { recent++; return emptyList() }
-            override fun homeRowsProgress(skip: Set<String>, combineContinueNextUp: Boolean) =
+            override fun homeRowsProgress(skip: Set<String>) =
                 kotlinx.coroutines.flow.flow {
                     val all = fake.homeRows().filter { it.key !in skip }
                     emit(RowsProgress(all.filterNot { it.key.startsWith("home/continue") }, false))
@@ -144,21 +143,19 @@ class RowChangesPageTest {
         val load = dev.raven.android.viewmodel.homeRowsLoader(home, c.displaySettings, playlists)
         suspend fun rows(hidden: Set<String> = emptySet()) = load(hidden).toList().last().also { assertTrue(it.complete) }.rows
         runBlocking {
-            c.displaySettings.savePrefs(home.userId!!, dev.raven.core.pages.DisplayPrefs(combineContinueNextUp = false))
             val before = rows()
             assertEquals("nothing under way: nothing more asked", 0, recent)
             playlists.stoppedOffline("p1", "one", 600_000, 6_000_000, played = false)
             val begun = rows()
             assertEquals(before.map { it.key }, begun.map { it.key })
-            assertEquals("Marathon", begun.first { it.key == "home/continue_watching" }.items.single { it.playlistCard }.playlistName)
+            assertEquals("Marathon", begun.first { it.key == KEY }.items.single { it.playlistCard }.playlistName)
             assertEquals("part way goes by its own time", 0, recent)
             playlists.stoppedOffline("p1", "one", 6_000_000, 6_000_000, played = true)
             val next = rows()
-            assertTrue(next.first { it.key == "home/continue_watching" }.items.none { it.playlistCard })
-            assertEquals("two", next.first { it.key == "home/next_up" }.items.single { it.playlistCard }.id)
+            assertEquals("two", next.first { it.key == KEY }.items.single { it.playlistCard }.id)
             assertEquals(1, recent)
-            // Both rows hidden: no playlists' row in their place.
-            assertTrue(rows(setOf("home/continue_watching", "home/next_up")).none { r -> r.items.any { it.playlistCard } })
+            // Their row hidden: no playlists' row in their place.
+            assertTrue(rows(setOf(KEY)).none { r -> r.items.any { it.playlistCard } })
         }
     }
 }

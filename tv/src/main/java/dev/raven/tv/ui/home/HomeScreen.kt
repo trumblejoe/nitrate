@@ -66,10 +66,6 @@ fun HomeScreen(
     val playlistOrders = dev.raven.tv.ui.pages.LocalTvContainer.current?.playlists
     val vm = viewModel(key = "home") { RowsViewModel(PageKeys.HOME, repository::homeRows, displaySettings, repository, changes, cache = dataCache, loadProgressSkipping = dev.raven.android.viewmodel.homeRowsLoader(repository, displaySettings, playlistOrders)) }
     val state by vm.state.collectAsStateWithLifecycle()
-    // Continue Watching and Next Up as one row or two: the page is loaded again when that changes.
-    val combineRows = dev.raven.tv.ui.components.LocalDisplayPrefs.current.combineContinueNextUp
-    var combineSeen by remember { mutableStateOf(combineRows) }
-    LaunchedEffect(combineRows) { if (combineRows != combineSeen) { combineSeen = combineRows; vm.refresh() } }
     // What's coming up, for the menu's stop: read once Home shows, never before it.
     val container = dev.raven.tv.ui.pages.LocalTvContainer.current
     val partners = container?.partners?.collectAsStateWithLifecycle()?.value

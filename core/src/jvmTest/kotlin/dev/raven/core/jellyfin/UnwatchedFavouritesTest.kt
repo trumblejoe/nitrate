@@ -49,23 +49,21 @@ class UnwatchedFavouritesTest {
         MemorySessionStorage(listOf(StoredSession("http://jf.example:8096", "token", "user-1", "sam"))), { caps() }, settings,
     ).also { runBlocking { it.restoreSession() } }
 
-    private suspend fun names(skip: Set<String>, combine: Boolean) =
-        client().homeRowsProgress(skip, combine).first { it.complete }.rows.firstOrNull { it.key == UnwatchedFavourites.KEY }?.items?.map { it.name }
+    private suspend fun names(skip: Set<String>) =
+        client().homeRowsProgress(skip).first { it.complete }.rows.firstOrNull { it.key == UnwatchedFavourites.KEY }?.items?.map { it.name }
 
     @Test fun whatIsUnderWayStaysInItsOwnRow() = runBlocking {
-        assertEquals(listOf("Saved film", "Saved show"), names(emptySet(), combine = true))
+        assertEquals(listOf("Saved film", "Saved show"), names(emptySet()))
         assertEquals("each list asked for once", 1, synchronized(asked) { asked.count { it == "/Shows/NextUp" } })
-        assertEquals(listOf("Saved film", "Saved show"), names(emptySet(), combine = false))
     }
 
     @Test fun nothingIsLeftOutForAHiddenRow() = runBlocking {
-        assertEquals(listOf("Begun film", "Begun show", "Saved film", "Saved show"), names(setOf(ContinueAndNext.KEY), combine = true))
+        assertEquals(listOf("Begun film", "Begun show", "Saved film", "Saved show"), names(setOf(ContinueAndNext.KEY)))
         assertTrue(synchronized(asked) { asked.none { it == "/Shows/NextUp" } })
-        assertEquals(listOf("Begun show", "Saved film", "Saved show"), names(setOf("home/next_up"), combine = false))
     }
 
     @Test fun hiddenItAsksNothing() = runBlocking {
-        assertEquals(null, names(setOf(UnwatchedFavourites.KEY), combine = true))
+        assertEquals(null, names(setOf(UnwatchedFavourites.KEY)))
     }
 
     @Test fun onAnotherPageNothingIsLeftOut() = runBlocking {

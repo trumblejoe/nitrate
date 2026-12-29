@@ -23,7 +23,6 @@ object AppRows {
     const val CONTINUE_READING = "continue_reading"
     const val UNWATCHED_FAVORITES = "unwatched_favorites"
     const val WATCHING_TOGETHER = "watching_together"
-    const val COMING_UP = "coming_up"
 
     val ALL = listOf(
         AppRowKind(CONTINUE_WATCHING, words("approw_continue_watching"), words("approw_continue_watching_what"), LibraryUse.OPTIONAL),
@@ -36,7 +35,6 @@ object AppRows {
         AppRowKind(CONTINUE_READING, words("approw_continue_reading"), words("approw_continue_reading_what"), LibraryUse.OPTIONAL),
         AppRowKind(UNWATCHED_FAVORITES, words("approw_unwatched_favorites"), words("approw_unwatched_favorites_what"), LibraryUse.OPTIONAL),
         AppRowKind(WATCHING_TOGETHER, words("approw_watching_together"), words("approw_watching_together_what")),
-        AppRowKind(COMING_UP, dev.raven.core.comingup.ComingUp.TITLE, words("approw_coming_up_what")),
     )
 
     fun kind(key: String): AppRowKind? = ALL.firstOrNull { it.key == key }

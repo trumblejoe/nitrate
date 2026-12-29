@@ -235,12 +235,8 @@ class RowsViewModel(
                 val check = runCatching { dev.raven.core.diagnostics.withQueryOrigin(origin) { server.changeCheck(stamps) } }.getOrNull()
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 check?.let { checked(it.token) }
-                // One row or two for Continue Watching and Next Up: rows loaded under the other choice are never kept
-                // (they'd stand beside the new ones), so the page loads whole, in its own order.
-                val combine = (userId?.let { id -> runCatching { store.prefs(id).first() }.getOrNull() } ?: dev.raven.core.pages.DisplayPrefs()).combineContinueNextUp
                 val before = lastRows.orEmpty()
-                val fits = dev.raven.core.rows.ContinueAndNext.fits(before, combine)
-                val kept = if (whole || !fits || check == null || stamps == null) emptyList() else {
+                val kept = if (whole || check == null || stamps == null) emptyList() else {
                     val keep = dev.raven.core.rows.RowChanges.keepable(before, check.changed, dev.raven.android.nowMs())
                     if (keep.isNotEmpty() && dev.raven.core.rows.ChangeArea.WATCH in check.changed)
                         dev.raven.core.diagnostics.withQueryOrigin(origin) { server.withFreshMarks(keep) } else keep
@@ -380,7 +376,7 @@ class RowsViewModel(
                     is RowSource.Playlist -> server.moreOfPlaylist(src.id)
                     else -> null
                 } ?: app?.more
-                items?.let { e.id to MediaRow(e.rowKey, e.title?.takeIf { it.isNotBlank() }?.let(Words::plain) ?: app?.title ?: defaultTitle(e), it, (e.display ?: app?.defaultDisplay ?: PageComposer.defaultDisplay(e.source)).normalized(), more, mixesNext = app?.mixesNext == true, comingUp = app?.comingUp == true) }
+                items?.let { e.id to MediaRow(e.rowKey, e.title?.takeIf { it.isNotBlank() }?.let(Words::plain) ?: app?.title ?: defaultTitle(e), it, (e.display ?: app?.defaultDisplay ?: PageComposer.defaultDisplay(e.source)).normalized(), more, mixesNext = app?.mixesNext == true) }
             }
         }.awaitAll().filterNotNull().toMap()
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -450,8 +446,7 @@ private const val TOKEN_REUSE_MS = 5_000L
 
 /**
  * Home's rows for [RowsViewModel] (`loadProgressSkipping`): the page's hidden rows left out, and
- * Continue Watching with Next Up as one row when the user's display settings say so. The user's
- * [playlists] under way are among them (core `ContinueAndNext.withPlaylists`), read side by side with
+ * the user's [playlists] under way among Continue Watching and Next Up (core `ContinueAndNext.withPlaylists`), read side by side with
  * the rest.
  */
 fun homeRowsLoader(
@@ -460,10 +455,9 @@ fun homeRowsLoader(
     playlists: dev.raven.android.playlists.PlaylistPlaying? = null,
 ): (Set<String>) -> kotlinx.coroutines.flow.Flow<dev.raven.core.rows.RowsProgress> = { hidden ->
     kotlinx.coroutines.flow.channelFlow {
-        val combine = server.userId?.let { runCatching { store.prefs(it).first() }.getOrNull() }.let { (it ?: dev.raven.core.pages.DisplayPrefs()).combineContinueNextUp }
         val rows = dev.raven.core.rows.ContinueAndNext
-        // Neither of their rows is loaded (hidden, or kept as it is): nothing to place them in.
-        val wanted = playlists != null && rows.keys(combine).any { it !in hidden }
+        // Their row isn't loaded (hidden, or kept as it is): nothing to place them in.
+        val wanted = playlists != null && rows.KEY !in hidden
         val lock = kotlinx.coroutines.sync.Mutex()
         var latest: dev.raven.core.rows.RowsProgress? = null
         var under: dev.raven.core.rows.PlaylistsUnderWay? = null
@@ -471,7 +465,7 @@ fun homeRowsLoader(
         var done = !wanted
         suspend fun emitMerged() {
             val p = latest ?: return
-            val merged = under?.let { rows.withPlaylists(p.rows, combine, it, played, hidden, whole = p.complete) } ?: p.rows
+            val merged = under?.let { rows.withPlaylists(p.rows, it, played, hidden, whole = p.complete) } ?: p.rows
             send(p.copy(rows = merged, complete = p.complete && done))
         }
         val job = if (wanted) launch {
@@ -482,7 +476,7 @@ fun homeRowsLoader(
                 lock.withLock { under = found; played = dates; done = true; emitMerged() }
             }
         } else null
-        server.homeRowsProgress(hidden, combine).collect { p -> lock.withLock { latest = p; emitMerged() } }
+        server.homeRowsProgress(hidden).collect { p -> lock.withLock { latest = p; emitMerged() } }
         job?.join()
     }
 }

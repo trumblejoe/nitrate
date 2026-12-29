@@ -187,7 +187,6 @@ object SettingsSearch {
         SettingEntry(words("ssearch_progress_on_cards"), SettingsPlace.DISPLAY_SHOWN, words("ssearch_progress_on_cards_find")),
         SettingEntry(words("ssearch_watched_marks"), SettingsPlace.DISPLAY_SHOWN, words("ssearch_watched_marks_find")),
         SettingEntry(words("ssearch_titles_under_cards"), SettingsPlace.DISPLAY_SHOWN, words("ssearch_titles_under_cards_find")),
-        SettingEntry(words("ssearch_continue_watching_and_next"), SettingsPlace.DISPLAY, words("ssearch_continue_watching_and_next_find")),
         SettingEntry(words("ssearch_in_progress_labels"), SettingsPlace.DISPLAY, words("ssearch_in_progress_labels_find")),
         SettingEntry(words("ssearch_group_chat"), SettingsPlace.WATCHING, words("ssearch_group_chat_find")),
         // While watching
