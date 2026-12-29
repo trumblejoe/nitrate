@@ -46,16 +46,16 @@ public class TaskRunTests
         var gate = new ReadGate();
         var run = new TaskRun("Test", NullLogger.Instance, TimeSpan.FromMinutes(2));
 
-        // Waiting 400 ms for the gate, then reading 50 ms, is within a 200 ms limit.
-        var other = Task.Run(() => gate.RunAsync(() => Task.Delay(400)));
+        // Waiting 2 s for the gate, then reading 10 ms, is within a 1 s limit (wide, for a busy build machine).
+        var other = Task.Run(() => gate.RunAsync(() => Task.Delay(2000)));
         while (!gate.Busy)
         {
             await Task.Delay(5);
         }
 
-        using (var quick = run.Title("Quick", null, CancellationToken.None, limit: TimeSpan.FromMilliseconds(200)))
+        using (var quick = run.Title("Quick", null, CancellationToken.None, limit: TimeSpan.FromSeconds(1)))
         {
-            await gate.RunAsync(() => Task.Delay(50, quick.Token), quick.Token);
+            await gate.RunAsync(() => Task.Delay(10, quick.Token), quick.Token);
             Assert.False(quick.TimedOut);
         }
 
