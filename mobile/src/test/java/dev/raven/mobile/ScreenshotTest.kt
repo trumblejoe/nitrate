@@ -1598,7 +1598,8 @@ class ScreenshotTest {
         override suspend fun allEpisodes(seriesId: String) = fake.allEpisodes(seriesId).map { it.copy(user = it.user.copy(played = true, positionMs = 0)) }
     }, act = {
         compose.onNode(androidx.compose.ui.test.hasText("Start a rewatch") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        settle(1_000)
+        // Started and read back on real threads: waited for, up to 10 seconds on a slow machine.
+        for (i in 1..100) { if (compose.onAllNodes(androidx.compose.ui.test.hasText("Stop rewatch")).fetchSemanticsNodes().isNotEmpty()) break; Thread.sleep(50); settle(100) }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Stop rewatch")).fetchSemanticsNodes().isNotEmpty()) { "started, and the page shows it" }
     }) { DetailsScreen(it, "series-1", null) }
 
