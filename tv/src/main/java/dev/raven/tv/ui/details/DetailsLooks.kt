@@ -786,10 +786,11 @@ internal fun PillAction(icon: ImageVector, label: String, active: Boolean = fals
         colors = androidx.tv.material3.OutlinedButtonDefaults.colors(containerColor = ButtonGlass, contentColor = Color.White),
         border = dev.raven.tv.ui.theme.glassEdge(),
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp).align(Alignment.CenterVertically),
-            tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current)
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp), maxLines = 1, modifier = Modifier.align(Alignment.CenterVertically))
+        // The bar's height, not the words' own: they stand in its middle.
+        Row(Modifier.fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current)
+            Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp), maxLines = 1)
+        }
     }
 }
 
