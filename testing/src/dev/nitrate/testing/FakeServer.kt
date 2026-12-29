@@ -444,7 +444,7 @@ class FakeServer : MediaServer {
             path = "/media/Movies/${i.name} (${i.productionYear})/${i.name} (${i.productionYear}) - Bluray-1080p.mkv",
         )
     }
-    /** Set: the Nitrate Metadata DB plugin is on the server and every title matches an entry, agreeing on some values and not others. */
+    /** Set: the Raven Metadata DB plugin is on the server and every title matches an entry, agreeing on some values and not others. */
     var metadataDbMatched = false
     override suspend fun databaseValues(itemId: String): dev.nitrate.core.admin.DatabaseValues {
         if (!metadataDbMatched) return dev.nitrate.core.admin.DatabaseValues.NONE

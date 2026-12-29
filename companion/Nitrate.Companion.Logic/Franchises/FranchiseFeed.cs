@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace Nitrate.Companion.Franchises;
 
 /// <summary>
-/// The collections of the Nitrate Metadata DB, as its plugin hands them over (its
+/// The collections of the Raven Metadata DB, as its plugin hands them over (its
 /// <c>Api/CollectionFeed</c>): JSON, since two plugins share no types.
 /// </summary>
 public sealed record FranchiseFeed(int Contract, IReadOnlyList<FeedCollection> Collections)
@@ -60,12 +60,12 @@ public sealed record FeedOrder(string? Name, IReadOnlyList<string> Items);
 /// <summary>Where the collections come from.</summary>
 public interface IFranchiseSource
 {
-    /// <summary>The collections, named in [language]; null when the Nitrate Metadata DB isn't there (or not downloaded yet).</summary>
+    /// <summary>The collections, named in [language]; null when the Raven Metadata DB isn't there (or not downloaded yet).</summary>
     FranchiseFeed? Read(string? language);
 }
 
 /// <summary>
-/// The Nitrate Metadata DB plugin in this server, asked through its plugin object by the method's
+/// The Raven Metadata DB plugin in this server, asked through its plugin object by the method's
 /// name (<c>CollectionsJson(string)</c>): each plugin's code is loaded apart, so there's no type to call.
 /// </summary>
 public class PluginFranchiseSource : IFranchiseSource
@@ -91,7 +91,7 @@ public class PluginFranchiseSource : IFranchiseSource
         }
         catch (Exception e) when (e is TargetInvocationException or InvalidOperationException)
         {
-            _log.LogWarning("The Nitrate Metadata DB's collections couldn't be read: {Message}", (e.InnerException ?? e).Message);
+            _log.LogWarning("The Raven Metadata DB's collections couldn't be read: {Message}", (e.InnerException ?? e).Message);
             return null;
         }
     }

@@ -8951,11 +8951,11 @@ class TvScreenshotTest {
 
     @Test fun manageItem() = shoot("tv-manage-item") { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "m1") }
 
-    /** Manage → Details with the Nitrate Metadata DB plugin: values that are the database's marked with their source, others with the database's and Use. */
+    /** Manage → Details with the Raven Metadata DB plugin: values that are the database's marked with their source, others with the database's and Use. */
     @Test fun manageItemDatabase() = shoot("tv-manage-item-database", setup = { c -> (c.server as FakeServer).metadataDbMatched = true }, act = {
-        compose.onAllNodesWithText("From Nitrate Metadata DB: Wikidata").onFirst().assertExists()
-        compose.onAllNodesWithText("Nitrate Metadata DB has: Nitrate").onFirst().assertExists()
-        compose.onNodeWithText("Nitrate Metadata DB has: Japanese").assertExists()
+        compose.onAllNodesWithText("From Raven Metadata DB: Wikidata").onFirst().assertExists()
+        compose.onAllNodesWithText("Raven Metadata DB has: Nitrate").onFirst().assertExists()
+        compose.onNodeWithText("Raven Metadata DB has: Japanese").assertExists()
     }) { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "m1") }
 
     /** A show's Manage → Details: when it ended, its status and the order its episodes are numbered in. */

@@ -4606,23 +4606,23 @@ class ScreenshotTest {
         compose.onNodeWithText("Change the episode order?").assertDoesNotExist()
     }) { ManageItemScreen(it, "series-1") }
 
-    /** Manage → Details with the Nitrate Metadata DB plugin: values that are the database's marked with their source, others with the database's and Use. */
+    /** Manage → Details with the Raven Metadata DB plugin: values that are the database's marked with their source, others with the database's and Use. */
     @Test fun manageDetailsDatabase() = shoot("phone-manage-details-database", setup = { c -> (c.server as FakeServer).metadataDbMatched = true }, act = {
-        compose.onAllNodesWithText("From Nitrate Metadata DB: Wikidata").onFirst().assertExists()
+        compose.onAllNodesWithText("From Raven Metadata DB: Wikidata").onFirst().assertExists()
         // The original title is the first that differs: Use takes the database's.
-        compose.onAllNodesWithText("Nitrate Metadata DB has: Nitrate").onFirst().assertExists()
+        compose.onAllNodesWithText("Raven Metadata DB has: Nitrate").onFirst().assertExists()
         compose.onAllNodesWithText("Use").onFirst().performClick()
         compose.waitForIdle()
-        compose.onAllNodesWithText("From Nitrate Metadata DB: Wikipedia (en), written by an AI").onFirst().assertExists()
-        compose.onAllNodesWithText("Nitrate Metadata DB has: 2023-10-20").onFirst().performScrollTo().assertExists()
+        compose.onAllNodesWithText("From Raven Metadata DB: Wikipedia (en), written by an AI").onFirst().assertExists()
+        compose.onAllNodesWithText("Raven Metadata DB has: 2023-10-20").onFirst().performScrollTo().assertExists()
         // The original language is named, not coded, and chosen from the server's list.
-        compose.onNodeWithText("Nitrate Metadata DB has: Japanese").assertExists()
+        compose.onNodeWithText("Raven Metadata DB has: Japanese").assertExists()
         compose.onNodeWithText("Original language").performScrollTo().performClick()
         settle(300)
         compose.onNodeWithText("Japanese").performClick()
         settle(300)
         compose.onNodeWithText("Japanese").assertExists()
-        compose.onNodeWithText("Nitrate Metadata DB has: Japanese").assertDoesNotExist()
+        compose.onNodeWithText("Raven Metadata DB has: Japanese").assertDoesNotExist()
     }) { ManageItemScreen(it, "m1") }
 
     /** A library's metadata settings: how often it refreshes, from its line. */

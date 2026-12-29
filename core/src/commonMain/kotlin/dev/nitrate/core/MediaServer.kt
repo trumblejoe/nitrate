@@ -614,7 +614,7 @@ interface MediaServer : dev.nitrate.core.playlists.WatchOrderServer {
     suspend fun remoteSearch(item: MediaItem, name: String, year: Int?, providerIds: Map<String, String>): List<RemoteMatch> = unsupported()
 
     /**
-     * What the Nitrate Metadata DB plugin would fill for this title, to mark which of its values are
+     * What the Raven Metadata DB plugin would fill for this title, to mark which of its values are
      * the database's ([dev.nitrate.core.admin.DatabaseValues.NONE] without the plugin, or when the
      * title matches no entry).
      */
