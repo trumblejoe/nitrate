@@ -587,7 +587,9 @@ class JellyfinClient(
         probes.awaitAll().firstNotNullOfOrNull { it } ?: error("No Jellyfin server found at \"$input\"")
     }
 
-    override fun discoverServers(): Flow<DiscoveredServer> = discoverJellyfinServers()
+    override fun discoverServers(): Flow<DiscoveredServer> = ServerSearch { address ->
+        probe(address, LOCAL_PROBE_TIMEOUT_MS)?.let { DiscoveredServer(it.id.orEmpty(), it.name, it.url) }
+    }.servers()
 
     override suspend fun publicUsers(serverUrl: String): List<ServerUser> = runCatching {
         selectServer(serverUrl)
