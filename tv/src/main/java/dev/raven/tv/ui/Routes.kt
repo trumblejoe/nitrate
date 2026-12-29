@@ -33,7 +33,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class PluginScreenRoute(val pluginId: String)
 @Serializable data class LibraryRoute(val libraryId: String)
 /** A playlist's page; [at]: opened at that title's entry (a "Continue your playlists" card). */
-@Serializable data class PlaylistRoute(val playlistId: String, val group: String? = null, val at: String? = null)
+@Serializable data class PlaylistRoute(val playlistId: String, val group: String? = null, val at: String? = null, val collection: String? = null)
 @Serializable object PagesRoute
 @Serializable data class CustomPageRoute(val pageId: String, val editNow: Boolean = false)
 @Serializable object DisplaySettingsRoute

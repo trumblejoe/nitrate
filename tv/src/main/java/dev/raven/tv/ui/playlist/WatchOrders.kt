@@ -149,14 +149,11 @@ private fun OrderLine(order: WatchOrder, state: WatchOrdersState, onOpen: (Watch
     onClick = { if (order.following) onOpen(order) else state.follow(order, true) { if (it.playlistId != null) onOpen(it) } },
     modifier = modifier.onFocusChanged { if (it.isFocused) onFocus() },
     leadingContent = { OrderCover(order.cover) },
-    headlineContent = {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(order.name, Modifier.weight(1f, fill = false))
-            if (order.recommended) RecommendedPill()
-        }
-    },
+    headlineContent = { Text(order.name) },
     supportingContent = {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Under the name, not beside it: beside, it squeezed the name into a narrow column.
+            if (order.recommended) RecommendedPill()
             Text((order.progress?.let(::listOf) ?: order.facts).map { it.text() }.joinToString("  ·  "))
             if (about) {
                 order.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
