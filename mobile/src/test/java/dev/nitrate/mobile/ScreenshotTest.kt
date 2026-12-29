@@ -418,12 +418,12 @@ class ScreenshotTest {
         settle(1_000)
     }) { actions -> WritingScreen(actions, onBack = {}) }
 
-    /** Fade In Access and Nitrate's own script (the page itself is Fade In's: no web here), a tap apart, with the scripts beside both. */
+    /** Fade In Access and Raven's own script (the page itself is Fade In's: no web here), a tap apart, with the scripts beside both. */
     @Test fun writingAccess() = shoot("phone-writing-access", act = {
         compose.onNodeWithText("Fade In").performClick()
         settle(1_000)
         compose.onNodeWithContentDescription("More").assertDoesNotExist()
-        compose.onNodeWithText("Nitrate").performClick()
+        compose.onNodeWithText("Raven").performClick()
         settle(500)
         compose.onNodeWithContentDescription("More").assertExists()
         compose.onNodeWithText("Fade In").performClick()
@@ -431,7 +431,7 @@ class ScreenshotTest {
         compose.onNodeWithContentDescription("Scripts").performClick()
         settle(500)
         compose.onNodeWithText("Open Writing in Fade In").assertExists()
-        compose.onNodeWithText("Nitrate").performClick()
+        compose.onNodeWithText("Raven").performClick()
         settle(500)
         compose.onNodeWithText("Open Writing in Fade In").assertDoesNotExist()
         compose.onNodeWithText("Fade In").performClick()
