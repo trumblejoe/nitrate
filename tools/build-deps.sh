@@ -41,7 +41,16 @@ case "$action" in
     gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "Build dependencies" --latest=false \
       --notes "Native libraries Raven's release builds compile themselves (FFmpeg, libass, libdovi, libmpv for Windows), kept between releases by tools/build-deps.sh. Not for installing."
     # Two jobs may build the same one at once; the second upload replaces the first (same content).
-    gh release upload "$tag" "$work/$asset" --clobber
+    # Uploading at the same moment, one can be refused (HTTP 404): tried again, and it's only a saved
+    # copy, so what was built is still used when it can't be saved.
+    for wait in 5 15 0; do
+      if gh release upload "$tag" "$work/$asset" --clobber; then break; fi
+      if [ "$wait" = 0 ]; then
+        echo "::warning::Couldn't save $asset; the next run builds it again."
+        exit 0
+      fi
+      sleep "$wait"
+    done
     echo "Saved $asset"
     ;;
   *)
