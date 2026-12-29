@@ -110,7 +110,10 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
         if (steps.isEmpty()) nav.navigate(PlayerRoute(item.id, fromStart), RollingOn.inPlace)
         else { dev.raven.tv.ui.preroll.PrerollPlan.steps = steps; nav.navigate(PrerollRoute(item.id, fromStart), RollingOn.inPlace) }
     }
-    val gate = rememberPlaybackGate(container.plugins, container::playStartMs, container::playTurnedDown, unlock = { container.mayPlay(it) }, episodeOf = { container.episodeToPlay(it) }) { item, fromStart, startMs ->
+    // To the player at once as Play is pressed, and on from one to the next, never by way of the page underneath.
+    val rolling = remember(nav) { RollingOn(nav, onGivenUp = { container.groupSessions.leave() }) }
+    val gate = rememberPlaybackGate(container.plugins, container::playStartMs, container::playTurnedDown, unlock = { container.mayPlay(it) }, episodeOf = { container.episodeToPlay(it) },
+        cover = rolling::open, ahead = { item, pressed -> container.playAhead.begin(item.id, pressed) }) { item, fromStart, startMs ->
         // A book opens in the reader, from wherever Play was pressed.
         if (item.kind == dev.raven.core.model.ItemKind.BOOK) nav.navigate(ComicRoute(item.id), RollingOn.inPlace)
         // A book carries on where it was left in the listening player.
@@ -128,8 +131,6 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
         else if (!fromStart && container.catchUpDue(item)) nav.navigate(CatchUpRoute, RollingOn.inPlace)
         else toPlayer(item, fromStart)
     }
-    // On from one player to the next, never by way of the page underneath.
-    val rolling = remember(nav) { RollingOn(nav, onGivenUp = { container.groupSessions.leave() }) }
     // The TV screens of plugins that are switched on.
     val enabledIds by container.plugins.enabledIds.collectAsState(emptySet())
     val enabledPlugins = TV_PLUGIN_UI.filter { it.pluginId in enabledIds }
@@ -791,7 +792,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
             else dev.raven.tv.ui.music.NowPlayingScreen(listening, container.server, onBack = { nav.popBackStack() }, bookmarkStore = container.bookmarks)
         }
         rollingOnPage(rolling, container.playersOpen)
-        composable<PlayerRoute> { entry ->
+        composable<PlayerRoute>(enterTransition = playerEnters) { entry ->
             LaunchedEffect(Unit) {
                 container.themeMusic.stop()
                 // A video takes over from the music.

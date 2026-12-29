@@ -55,6 +55,10 @@ class PlaybackGate(
     private val episodeOf: suspend (MediaItem) -> MediaItem? = { dev.raven.core.playback.PlayTargets.episodeFor(registry.host.server, it) },
     /** For the on-screen words of the "could not start" question. */
     private val context: android.content.Context? = null,
+    /** Shows at once that a video is about to play, while the checks run (`RollingOn.open`); its first argument is run when Back gives the play up. */
+    private val cover: (onGivenUp: () -> Unit, play: () -> Job?) -> Job? = { _, play -> play() },
+    /** What will play, unless a check objects, and when Play was pressed: what the player needs is asked for now (`PlayAhead.begin`). */
+    private val ahead: (MediaItem, Long) -> Unit = { _, _ -> },
 ) {
     internal var pending by mutableStateOf<Pair<GuardDecision.Ask, CompletableDeferred<GuardAction>>?>(null)
         private set
@@ -69,7 +73,15 @@ class PlaybackGate(
      */
     fun play(item: MediaItem, fromStart: Boolean = false, startMs: Long? = null, origin: dev.raven.core.partners.PlayOrigin? = null): Job? {
         if (checking) return null
+        if (!dev.raven.core.playback.PlayTargets.opensPlayer(item)) return check(item, fromStart, startMs, origin)
+        val plays = arrayOf(item)
+        return cover({ turnedDown(plays[0]) }) { check(item, fromStart, startMs, origin) { plays[0] = it } }
+    }
+
+    /** [play]'s checks, then the play itself. [plays] hears which title it is, once known and unlocked. */
+    private fun check(item: MediaItem, fromStart: Boolean, startMs: Long?, origin: dev.raven.core.partners.PlayOrigin?, plays: ((MediaItem) -> Unit)? = null): Job {
         checking = true
+        val pressed = dev.raven.android.nowMs()
         return scope.launch {
             val from = origin ?: dev.raven.core.partners.PlayOrigin.of(item).takeIf { it is dev.raven.core.partners.PlayOrigin.GroupCard }
             // A show or season on a card: its next episode (else its first) is what plays.
@@ -78,6 +90,7 @@ class PlaybackGate(
             } else item
             // Locked here: the parent PIN first, before any guard asks anything.
             if (!runCatching { unlock(item) }.getOrDefault(false)) { turnedDown(item); return@launch }
+            plays?.let { it(item); ahead(item, pressed) }
             val action = registry.checkBeforePlay(item, from) { ask ->
                 val answer = CompletableDeferred<GuardAction>()
                 pending = ask to answer
@@ -146,11 +159,13 @@ fun rememberPlaybackGate(
     turnedDown: (MediaItem) -> Unit = {},
     unlock: suspend (MediaItem) -> Boolean = { true },
     episodeOf: suspend (MediaItem) -> MediaItem? = { dev.raven.core.playback.PlayTargets.episodeFor(registry.host.server, it) },
+    cover: (onGivenUp: () -> Unit, play: () -> Job?) -> Job? = { _, play -> play() },
+    ahead: (MediaItem, Long) -> Unit = { _, _ -> },
     start: suspend (MediaItem, Boolean, Long?) -> Unit,
 ): PlaybackGate {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    return remember(registry) { PlaybackGate(registry, scope, start, groupStart, turnedDown, unlock, episodeOf, context) }
+    return remember(registry) { PlaybackGate(registry, scope, start, groupStart, turnedDown, unlock, episodeOf, context, cover, ahead) }
 }
 
 /** Shows a guard's question when there is one. Place once, near the root. */
