@@ -2613,29 +2613,47 @@ class TvScreenshotTest {
         }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
     }
 
-    /** Rows with their own look are listed under Style, by name; one is undone alone, and Back to the style clears the rest with everything else. */
+    /** Thirty rows with their own look are one line on Display; its panel undoes one alone, all of them, or everything (Back to the style), asking before the last two. */
     @Test fun styleChangesRows() {
         lateinit var container: AppContainer
         fun looks() = runBlocking { container.displaySettings.rowLooks("user-1").first() }
         val film = dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.FILM_STRIP)
+        fun prefs() = runBlocking { container.displaySettings.prefs("user-1").first() }
         fun row(key: String, name: String) = dev.raven.core.rows.MediaRow(key, dev.raven.core.words.Words.plain(name), emptyList(), dev.raven.core.rows.RowDisplay())
         shoot("tv-style-changes-rows", setup = { c ->
             container = c
             c.displaySettings.savePrefs("user-1", dev.raven.core.pages.Styles.pick(dev.raven.core.pages.DisplayPrefs(), dev.raven.core.pages.AppStyle.GLASS).copy(rowLook = dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.WIDE)))
             c.displaySettings.save("user-1", row("home/next_up", "Next up"), film)
             c.displaySettings.save("user-1", row("library/lib-movies/recently_added", "Recently added"), film)
+            repeat(28) { c.displaySettings.save("user-1", row("home/latest/$it", "Latest ${it + 1}"), film) }
         }, act = {
             settle(800)
-            check(shows("Every row: Artwork") && shows("Row “Next up”: Film strip") && shows("Row “Movies · Recently added”: Film strip")) { "each is listed" }
+            check(shows("1 setting · 30 rows") && !shows("Next up") && shows("Easy mode")) { "however many rows, Display has one line for them" }
+            wholeScreen("tv-style-changes-line")
+            press("down"); press("ok"); settle(800)
+            check(shows("Every row") && shows("Artwork") && shows("Undo all 30 rows…") && shows("Film strip")) { "the panel has them in groups" }
             wholeScreen("tv-style-changes-rows-list")
-            repeat(8) { if (!focusedHasText("Row “Next up”")) { press("down"); settle(150) } }
+            repeat(8) { if (!focusedHasText("Film strip")) { press("down"); settle(150) } }
             press("ok")
-            settleUntil("that row alone is put back") { looks().map { it.key } == listOf("library/lib-movies/recently_added") }
-            settle(400)
-            repeat(8) { if (!focusedHasText("Back to Glass")) { press("down"); settle(150) } }
-            check(focusedHasText("Back to Glass")) { "focused: ${focusedNodes()}" }
-            press("ok")
-            settleUntil("everything is back") { looks().isEmpty() && runBlocking { container.displaySettings.prefs("user-1").first() }.rowLook == null }
+            settleUntil("that row alone is put back") { looks().size == 29 }
+            settle(600)
+            check(focusedHasText("Film strip")) { "focus is on the next row; focused: ${focusedNodes()}" }
+            repeat(4) { if (!focusedHasText("Undo all 29 rows…")) { press("up"); settle(150) } }
+            press("ok"); settle(600)
+            check(shows("Undo all row changes?") && focusedHasText("Cancel")) { "it asks first; focused: ${focusedNodes()}" }
+            press("right"); press("ok")
+            settleUntil("every row is put back, the setting kept") { looks().isEmpty() && prefs().rowLook != null }
+            settle(1000)
+            check(focusedHasText("Every row")) { "focus is on what's left; focused: ${focusedNodes()}" }
+            press("up"); settle(200)
+            check(focusedHasText("Back to Glass…")) { "focused: ${focusedNodes()}" }
+            press("ok"); settle(600)
+            check(shows("Go back to Glass?") && focusedHasText("Cancel")) { "it asks first; focused: ${focusedNodes()}" }
+            wholeScreen("tv-style-back-question")
+            press("right"); press("ok")
+            settleUntil("everything is back") { prefs().rowLook == null }
+            settle(1200)
+            check(!shows("Your changes") && focusedHasText("Style")) { "the panel closes and Style has focus; focused: ${focusedNodes()}" }
         }) { c -> dev.raven.tv.ui.pages.DisplaySettingsScreen(c) }
     }
 
@@ -5667,7 +5685,7 @@ class TvScreenshotTest {
 
     // ---- Styles (docs/features/styles.md) ----
 
-    /** Display's Style line on Paper with two changes since (the menu, a page of its own), each with Undo, then Back to Paper. */
+    /** Display's Style line on Paper with two changes since (the menu, a page of its own): one line, opening the panel with an Undo for each. */
     @Test fun styleChanges() = shoot("tv-style-changes", { c ->
         val paper = dev.raven.core.pages.Styles.pick(DisplayPrefs(), dev.raven.core.pages.AppStyle.PAPER)
         c.displaySettings.savePrefs("user-1", paper.copy(
@@ -5676,13 +5694,15 @@ class TvScreenshotTest {
         ))
     }, act = {
         check(focusedHasText("Paper, with 2 changes")) { "the page opens on the style, saying how many changes; focused: ${focusedNodes()}" }
-        check(shows("Menu: Dial")) { "the changed menu is listed with what it is now" }
-        check(shows("Home has its own layout")) { "a page with its own layout is listed" }
-        check(shows("Back to Paper")) { "Back to the style is offered" }
-        press("down")
-        press("ok")
-        settle(400)
-        check(!shows("Menu: Dial")) { "Undo puts the menu back as Paper has it" }
+        check(shows("1 setting · 1 page")) { "the changes are one line, counted" }
+        press("down"); press("ok"); settle(600)
+        check(shows("Back to Paper…") && shows("Its own layout")) { "the panel lists them, with the way back to the style" }
+        check(focusedHasText("Menu") && focusedHasText("Dial")) { "it opens on the first change, with what it is now; focused: ${focusedNodes()}" }
+        press("ok"); settle(600)
+        check(!shows("Dial")) { "Undo puts the menu back as Paper has it" }
+        check(focusedHasText("Its own layout")) { "focus goes to the change that took its place; focused: ${focusedNodes()}" }
+        press("ok"); settle(1200)
+        check(!shows("Your changes") && focusedHasText("Paper")) { "nothing left: the panel closes and Style has focus; focused: ${focusedNodes()}" }
     }) { c -> DisplaySettingsScreen(c) }
 
     /** On Archive, a library with no view of its own opens as Archive has it: a list. */

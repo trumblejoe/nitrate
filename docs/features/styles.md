@@ -12,14 +12,17 @@ theme. A style sets them together.
   picker takes the screen (the styles down the left, the focused one previewed on the right; OK uses it, Back
   leaves unchanged); on the phone, tablet, iPhone and Windows they are a sheet, a tap uses one.
 - Any setting a style sets can still be changed afterwards. The Style line then reads "Glass, with 3
-  changes"; the changes are listed under it ("Changed since you picked Glass": each setting with what it is
-  now, each with its own Undo), and "Back to Glass" undoes them all. The phone counts only the settings it has
+  changes"; the changes are listed ("Changed since you picked Glass": each setting with what it is now, each with its own
+  Undo), and "Back to Glass" undoes them all. On TV they are one line under Style, "Your changes", counted ("3 settings
+  · 2 pages · 14 rows") so Display stays short however much is set up; it opens `StyleChangesPanel`: Settings, Pages and
+  libraries, Rows (with "Undo all … rows…"), and "Back to Glass…", those two asking first. On the phone they are listed
+  under the Style line. The phone counts only the settings it has
   (the TV's own layouts are set on the TV).
 - Pages with a layout of their own (TV Customize, `DisplayPrefs.pageLooks`) and libraries with a view of their own
   keep them when a style is picked, and are listed among the changes ("Home has its own layout", "Movies has its own
   view", each with Undo); Back to the style clears them too. So are rows with a look of their own (`StyleChange.Row`,
-  "Row “Next up”: Film strip", named by what's kept with the look; `DisplaySettingsStore.rowLooks`/`clearRowLooks`, on
-  the TV) and one look used on every row (`StyleSetting.ROW_LOOK`, `DisplayPrefs.rowLook`; every app). On TV, picking a style names them and asks at once: Use
+  "Next up", Film strip, named by what's kept with the look; `DisplaySettingsStore.rowLooks`/`clearRowLooks`, on
+  the TV) and one look used on every row (`StyleSetting.ROW_LOOK`, `DisplayPrefs.rowLook`; every app). On TV, picking a style names them (rows only counted) and asks at once: Use
   the style everywhere, or Keep them as they are (`StyleEverywhere`).
 - A library's first view is set by the style (`DisplayPrefs.libraryView`, read by `BrowseViewModel` until the library
   has saved options of its own; `DisplaySettingsStore.libraryViews`/`useLibraryView` for those that have, their sort,

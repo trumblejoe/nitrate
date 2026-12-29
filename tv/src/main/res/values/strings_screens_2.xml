@@ -1145,10 +1145,38 @@
     <string name="style_detail">A complete look: the theme and every layout that goes with it.</string>
     <string name="style_your_own">Your own</string>
     <string name="style_changes_heading">Changed since you picked %1$s</string>
-    <string name="style_change_line">%1$s: %2$s</string>
-    <string name="style_change_page">%1$s has its own layout</string>
-    <string name="style_change_library">%1$s has its own view</string>
-    <string name="style_change_row">Row “%1$s”: %2$s</string>
+    <string name="style_changes_title">Your changes</string>
+    <string name="style_changes_review">Review  ›</string>
+    <string name="style_group_settings">Settings</string>
+    <string name="style_group_pages">Pages and libraries</string>
+    <string name="style_group_rows">Rows</string>
+    <string name="style_change_page">Its own layout</string>
+    <string name="style_change_library">Its own view</string>
+    <plurals name="style_count_settings">
+        <item quantity="one">%1$d setting</item>
+        <item quantity="other">%1$d settings</item>
+    </plurals>
+    <plurals name="style_count_pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <plurals name="style_count_rows">
+        <item quantity="one">%1$d row</item>
+        <item quantity="other">%1$d rows</item>
+    </plurals>
+    <plurals name="style_undo_rows">
+        <item quantity="one">Undo %1$d row…</item>
+        <item quantity="other">Undo all %1$d rows…</item>
+    </plurals>
+    <string name="style_undo_rows_question">Undo all row changes?</string>
+    <plurals name="style_undo_rows_detail">
+        <item quantity="one">The look you set on %1$d row is removed.</item>
+        <item quantity="other">The looks you set on %1$d rows are removed.</item>
+    </plurals>
+    <string name="style_undo_rows_action">Undo all</string>
+    <string name="style_back_to_more">Back to %1$s…</string>
+    <string name="style_back_question">Go back to %1$s?</string>
+    <string name="style_back_question_detail">Everything you changed since you picked it is undone: %1$s.</string>
     <string name="style_row_in_library">%1$s · %2$s</string>
     <string name="style_own_title">Use %1$s on these too?</string>
     <string name="style_own_detail">You have set these up yourself. They can take the new style, or stay as they are.</string>

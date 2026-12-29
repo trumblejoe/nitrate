@@ -289,6 +289,14 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
             if (everywhere) container.backToStyle(style, own)
         }
     }
+    var reviewing by remember { mutableStateOf(false) }
+    if (reviewing) StyleChangesPanel(prefs, libraryViews, rowLooks, container, ::update) {
+        reviewing = false
+        // Nothing left to review: its line is gone, so focus goes to Style.
+        if (dev.raven.core.pages.Styles.state(prefs, tv = true, libraryViews, rowLooks.map { it.key }).changes.isEmpty()) scope.launch {
+            repeat(20) { kotlinx.coroutines.delay(40); if (runCatching { first.requestFocus() }.getOrDefault(false)) return@launch }
+        }
+    }
     if (suggestEasyStyle) EasyStyleSuggestion { take -> suggestEasyStyle = false; update { dev.raven.core.pages.StyleSuggestion.answer(it, take) } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(PagePadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         when (page) {
@@ -299,9 +307,9 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         dev.raven.tv.ui.settings.ScopeTag(dev.raven.core.settings.SettingScope.PROFILE, profileName)
                     }
                 }
-                // The style first: one choice for the whole look, what's changed since listed under it.
+                // The style first: one choice for the whole look, what's changed since one line under it.
                 item(key = "style") { StyleLine(prefs, libraryViews, rowLooks, Modifier.focusRequester(first)) { pickingStyle = true } }
-                styleChanges(prefs, libraryViews, rowLooks, container, ::update)
+                styleChanges(prefs, libraryViews, rowLooks) { reviewing = true }
                 item {
                     Toggle(stringResource(R.string.pages_easy_mode), stringResource(R.string.pages_easy_mode_detail), prefs.easyMode) {
                         val after = prefs.withEasyMode(!prefs.easyMode)
