@@ -29,10 +29,12 @@ class SharedAnswersTest {
     private val tags = mutableListOf<String>()
     private val counting = mutableListOf<String?>()
     private val paths = mutableListOf<String>()
+    private val parents = mutableMapOf<String, String?>()
 
     private val engine = MockEngine { request ->
         if (request.url.encodedPath.endsWith("/Similar") || request.url.encodedPath.endsWith("/NextUp")) asked.incrementAndGet()
         request.headers[JellyfinClient.QUERY_TAG_HEADER]?.let { synchronized(tags) { tags += it } }
+        synchronized(parents) { parents[request.url.encodedPath] = request.url.parameters["parentId"] }
         synchronized(paths) { paths += request.url.encodedPath }
         if (request.url.encodedPath == "/Items") synchronized(counting) { counting += request.url.parameters["enableTotalRecordCount"] }
         delay(200)
@@ -98,13 +100,22 @@ class SharedAnswersTest {
         val c = client()
         listOf(
             async { withQueryOrigin("Home") { c.homeRowsProgress(emptySet()).collect {} } },
-            async { withQueryOrigin("Custom page") { c.appRow(dev.raven.core.rows.AppRows.NEXT_UP) } },
+            async { withQueryOrigin("Custom page") { c.appRow(dev.raven.core.rows.AppRows.CONTINUE_AND_NEXT) } },
         ).awaitAll()
         val nextUps = c.queryLog.records.value.filter { it.endpoint == "/Shows/NextUp" }
         assertEquals(1, nextUps.count { it.outcome == QueryOutcome.FETCHED })
         // Whichever asked first fetched; the others (Unwatched Favourites leaves out what's next) shared it.
         assertEquals(3, nextUps.size)
         assertEquals(setOf("Home › home/continue_and_next", "Home › home/unwatched_favorites", "Custom page"), nextUps.map { it.origin }.toSet())
+    }
+
+    /** Continue Watching and Next Up limited to one library asks the server for that library's titles only. */
+    @Test fun theCombinedRowCanBeOneLibrarys() = runBlocking {
+        val library = "cccccccc-cccc-cccc-cccc-cccccccccccc"
+        val row = client().appRow(dev.raven.core.rows.AppRows.CONTINUE_AND_NEXT, library)!!
+        assertTrue(row.mixesNext)
+        assertEquals(setOf("/UserItems/Resume", "/Shows/NextUp"), synchronized(parents) { parents.toMap() }.filterValues { it?.replace("-", "") == library.replace("-", "") }.keys)
+        assertEquals(dev.raven.core.rows.LibraryUse.OPTIONAL, dev.raven.core.rows.AppRows.kind(dev.raven.core.rows.AppRows.CONTINUE_AND_NEXT)?.library)
     }
 
     /** A watched mark changing elsewhere fixes the kept list in place: nothing asked again. */

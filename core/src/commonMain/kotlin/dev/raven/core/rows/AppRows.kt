@@ -13,8 +13,6 @@ enum class LibraryUse { NONE, OPTIONAL, REQUIRED }
 
 /** The app rows on offer and their keys (stored in layouts: never rename one). */
 object AppRows {
-    const val CONTINUE_WATCHING = "continue_watching"
-    const val NEXT_UP = "next_up"
     const val CONTINUE_AND_NEXT = "continue_and_next"
     const val BECAUSE_1 = "because_you_watched_1"
     const val BECAUSE_2 = "because_you_watched_2"
@@ -25,9 +23,7 @@ object AppRows {
     const val WATCHING_TOGETHER = "watching_together"
 
     val ALL = listOf(
-        AppRowKind(CONTINUE_WATCHING, words("approw_continue_watching"), words("approw_continue_watching_what"), LibraryUse.OPTIONAL),
-        AppRowKind(NEXT_UP, words("approw_next_up"), words("approw_next_up_what"), LibraryUse.OPTIONAL),
-        AppRowKind(CONTINUE_AND_NEXT, words("approw_continue_and_next"), words("approw_continue_and_next_what")),
+        AppRowKind(CONTINUE_AND_NEXT, words("approw_continue_and_next"), words("approw_continue_and_next_what"), LibraryUse.OPTIONAL),
         AppRowKind(LATEST, words("approw_latest"), words("approw_latest_what"), LibraryUse.REQUIRED),
         AppRowKind(BECAUSE_1, words("approw_because_1"), words("approw_because_1_what")),
         AppRowKind(BECAUSE_2, words("approw_because_2"), words("approw_because_2_what")),

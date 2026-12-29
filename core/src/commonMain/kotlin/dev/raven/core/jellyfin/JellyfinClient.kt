@@ -1433,8 +1433,6 @@ class JellyfinClient(
             if (items.isEmpty()) null else MediaRow("app/$key", title, items, display, more)
         val nextUpQuery = mapOf("limit" to rowLimit, "fields" to ROW_FIELDS, "parentId" to libraryId)
         return when (key) {
-            rows.CONTINUE_WATCHING -> row(resumeItems(libraryId, null), words("row_continue_watching"), more = resumeMore(libraryId, null))
-            rows.NEXT_UP -> row(items("Shows", "NextUp", query = nextUpQuery), words("row_next_up"), more = rowMore("Shows", "NextUp", query = nextUpQuery))
             rows.CONTINUE_AND_NEXT -> coroutineScope {
                 val resume = async { resumeItems(libraryId, null) }
                 val next = async { items("Shows", "NextUp", query = nextUpQuery) }

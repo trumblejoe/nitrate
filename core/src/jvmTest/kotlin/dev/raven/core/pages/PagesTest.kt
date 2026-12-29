@@ -87,14 +87,14 @@ class PagesTest {
         assertEquals(1, Browse.firstOfLetter(listOf(MediaItem("1", "Arc", ItemKind.MOVIE), MediaItem("2", "The Brave", ItemKind.MOVIE)), "B", 2, descending = false))
     }
 
-    /** A layout saved with rows there are no more (the two rows, Coming up on the user's own page) shows and lists none of them. */
+    /** A layout saved with rows there are no more (the two rows, Next Up or Coming up on the user's own page) shows and lists none of them. */
     @Test fun rowsThereAreNoMoreAreDropped() {
         val layout = PageLayout(listOf(
             RowEntry.builtIn("home/next_up"), RowEntry.builtIn("home/latest/a"), RowEntry.builtIn("home/continue_watching").copy(hidden = true),
-            RowEntry("c1", RowSource.AppRow("coming_up")), RowEntry("c2", RowSource.AppRow(dev.raven.core.rows.AppRows.NEXT_UP, "a")),
+            RowEntry("c1", RowSource.AppRow("coming_up")), RowEntry("c2", RowSource.AppRow("next_up", "a")), RowEntry("c3", RowSource.AppRow(dev.raven.core.rows.AppRows.CONTINUE_AND_NEXT, "a")),
         ))
         assertEquals(
-            listOf("home/continue_and_next", "home/latest/a", "custom/c2"),
+            listOf("home/continue_and_next", "home/latest/a", "custom/c3"),
             PageComposer.entries(listOf("home/continue_and_next", "home/latest/a"), layout).map { it.rowKey },
         )
     }
