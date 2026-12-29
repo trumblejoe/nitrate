@@ -32,12 +32,13 @@ Each step costs more than the one before it: a conversion loads the server and c
 
 Every answer the player waits for in turn is a trip to the server the viewer sits through, so what can be asked together is, and nothing is asked twice:
 
-1. **Before the player opens**: the guards (`PluginRegistry.checkBeforePlay`) look at the title side by side; the first in order with a question still decides. The show's episodes, which picking what plays, the missed-episode check and Catch up all need, come from one asking (`MediaServer.episodesForPlay`: kept half a minute at most, let go as soon as anything watched changes; everything else reads `allEpisodes` afresh). Whether the Companion is there comes from what's known (`companionOffers`, five minutes).
-2. **The title**, with its file from the same answer (`itemToPlay`), and alongside it where the device is and the quality for that (`qualityFor`).
-3. **What the tracks are chosen by**, together: the show's original language, the Companion's subtitle readings and the account's languages (`AppContainer.decideTracks`, 3 seconds each at most).
-4. **How to play it** (`resolvePlayback`), then the TV's refresh-rate switch (only with Match frame rate at Always), then the file itself.
+1. **Play is pressed**: a dark page opens at once (`RollingOn.open`, both apps, for whatever opens the video player here: `PlayTargets.opensPlayer`), and the player takes its place without a fade. While the checks run, the player's first questions are already asked (app-core `PlayAhead`, begun once the title is known and unlocked): steps 3 and 4 below. The player takes each answer once, for the same title and account and within 30 seconds; anything else is asked afresh. The playback log says how long before the player opened Play was pressed.
+2. **The checks**: the guards (`PluginRegistry.checkBeforePlay`) look at the title side by side; the first in order with a question still decides. The show's episodes, which picking what plays, the missed-episode check and Catch up all need, come from one asking (`MediaServer.episodesForPlay`: kept half a minute at most, let go as soon as anything watched changes; everything else reads `allEpisodes` afresh). Whether the Companion is there comes from what's known (`companionOffers`, five minutes).
+3. **The title**, with its file from the same answer (`itemToPlay`), and alongside it where the device is and the quality for that (`qualityFor`).
+4. **What the tracks are chosen by**, together: the show's original language, the Companion's subtitle readings and the account's languages (`AppContainer.decideTracks`, 3 seconds each at most).
+5. **How to play it** (`resolvePlayback`), then the TV's refresh-rate switch (only with Match frame rate at Always), then the file itself.
 
-`PlayStartTest` fails when a new question joins the queue instead of going alongside.
+`PlayStartTest` fails when a new question joins the queue instead of going alongside, or when the player waits for more than step 5 after the rest was asked ahead.
 
 ## Stage 1: what the device reports
 

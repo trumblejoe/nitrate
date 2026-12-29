@@ -95,6 +95,8 @@ class PlaybackSession(
     private val keepLog: (dev.raven.android.PlayerReport) -> Unit = {},
     /** The quality limit for a title starting now (`AppContainer.qualityDecision`: home, away, mobile data); null: the home limit. */
     private val qualityFor: suspend () -> dev.raven.core.playback.QualityDecision? = { null },
+    /** What was asked for as Play was pressed (`AppContainer.playAhead`); null: asked for here. */
+    private val playAhead: PlayAhead? = null,
 ) : dev.raven.android.remote.RemotePlayer {
     private val appContext = context.applicationContext
 
@@ -1575,7 +1577,8 @@ class PlaybackSession(
         startJob = scope.launch {
             // Asked alongside the title: nothing about it is needed for this.
             val quality = if (qualityItem != itemId) async { askQuality() } else null
-            runCatching { server.itemToPlay(itemId) }
+            playAhead?.sincePressed(itemId)?.let { log("Play was pressed $it ms before this") }
+            runCatching { playAhead?.title(itemId) ?: server.itemToPlay(itemId) }
                 .onSuccess { (it, file) ->
                     _item.value = it
                     val asked = requestedTracks.also { requestedTracks = null }

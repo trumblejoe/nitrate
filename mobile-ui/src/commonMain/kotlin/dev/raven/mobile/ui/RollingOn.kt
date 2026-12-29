@@ -1,5 +1,6 @@
 package dev.raven.mobile.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
@@ -9,6 +10,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -20,9 +22,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * From one player to the next (Up Next, a session's part): the checks before a play can take a
- * moment, or ask something. The player gives way to a dark page meanwhile ([RollingOnRoute]), so the
- * page it was opened from never shows in between. Whatever then opens takes the dark page's place
+ * From Play to the player, and from one player to the next (Up Next, a session's part): the checks
+ * before a play can take a moment, or ask something. A dark page opens at once meanwhile
+ * ([RollingOnRoute]): a press is answered straight away, and between two players the page the first
+ * was opened from never shows. Whatever then opens takes the dark page's place
  * ([inPlace]); when nothing does (turned down, or Back), it closes and leaves that page.
  */
 class RollingOn(
@@ -31,12 +34,25 @@ class RollingOn(
     private val onGivenUp: () -> Unit = {},
 ) {
     private var work: Job? = null
+    private var givenUp: () -> Unit = onGivenUp
 
     /** Runs [play] (a play through the guards), behind the dark page when a player is open. */
     fun play(play: () -> Job?) {
         if (nav.currentBackStackEntry?.destination?.hasRoute(PlayerRoute::class) != true) { play(); return }
         nav.navigate(RollingOnRoute) { popUpTo<PlayerRoute> { inclusive = true } }
+        givenUp = onGivenUp
         work = play()
+    }
+
+    /**
+     * Runs [play] behind the dark page, from any page; already behind it (an Up Next's play), just
+     * runs it. [onGivenUp]: Back was pressed before the player opened.
+     */
+    fun open(onGivenUp: () -> Unit, play: () -> Job?): Job? {
+        if (nav.currentBackStackEntry?.destination?.isPlayer() == true) return play()
+        nav.navigate(RollingOnRoute)
+        givenUp = onGivenUp
+        return play().also { work = it }
     }
 
     /** Once the play has opened something or come to nothing (or there is none, as after a restart): closes if still showing. */
@@ -48,7 +64,7 @@ class RollingOn(
     /** Back: the play is given up. */
     internal fun giveUp() {
         work?.cancel()
-        onGivenUp()
+        givenUp()
         close()
     }
 
@@ -60,6 +76,11 @@ class RollingOn(
         /** For everything a play opens: in place of the dark page, when it's there. */
         val inPlace: NavOptionsBuilder.() -> Unit = { popUpTo<RollingOnRoute> { inclusive = true } }
     }
+}
+
+/** The player over the dark page: there at once, as fading in from black over black only hides its first pictures. */
+internal val playerEnters: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition? = {
+    if (initialState.destination.hasRoute(RollingOnRoute::class)) EnterTransition.None else null
 }
 
 /** A player is open, or about to be again: what waits for the player to close waits here too. */

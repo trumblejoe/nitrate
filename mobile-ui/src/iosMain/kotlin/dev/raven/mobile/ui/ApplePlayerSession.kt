@@ -331,11 +331,11 @@ class ApplePlayerSession(private val container: AppContainer, private val report
             runCatching {
                 // Asked alongside the title, and kept for [play].
                 val quality = launch { travel.maxBitrateFor(itemId) }
-                val (item, file) = server.itemToPlay(itemId)
+                val (item, file) = container.playAhead.title(itemId)
                 _item.value = item
                 askForBars(item.id)
                 val start = startMs ?: if (fromStart) 0L else item.user.positionMs
-                tracks = runCatching { container.trackSetup(item, usingFile = true, source = file) }.getOrNull()
+                tracks = runCatching { file?.let { container.playAhead.tracks(item, it) } ?: container.trackSetup(item, usingFile = true, source = file) }.getOrNull()
                 quality.join()
                 play(itemId, start, tracks?.audioIndex, tracks?.subtitleIndex)
                 launch {

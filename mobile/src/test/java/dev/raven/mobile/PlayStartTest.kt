@@ -91,6 +91,37 @@ class PlayStartTest {
         }
     }
 
+    @Test fun `what is asked as Play is pressed leaves the player one answer to wait for`() {
+        val server = SlowServer()
+        ActivityScenario.launch(ComponentActivity::class.java).onActivity { activity ->
+            val container = AppContainer(activity, "test", "0", serverOverride = server)
+            fun waitFor(done: () -> Boolean) {
+                val end = System.currentTimeMillis() + 20_000
+                while (!done() && System.currentTimeMillis() < end) { ShadowLooper.idleMainLooper(); Thread.sleep(5) }
+            }
+            server.asked.clear()
+            // Pressed: the checks before playing run meanwhile, for as long as these answers take.
+            container.playAhead.begin("s2e4")
+            waitFor { server.asked.any { it.what == "languages" } && server.asked.any { it.what == "track readings" } && server.asked.any { it.what == "network" } }
+            val session = PlaybackSession(
+                activity, server, container.playbackSettings, "This device", onEnded = {},
+                trackDecider = container.trackDecider, qualityFor = { container.qualityDecision() }, playAhead = container.playAhead,
+            )
+            val opened = System.nanoTime()
+            session.load("s2e4", fromStart = true)
+            waitFor { session.plan.value != null }
+            assertNotNull(session.error.value?.toString(), session.plan.value)
+            val all = server.asked.toList()
+            assertEquals(listOf(PLAN), all.filter { it.from >= opened && it.to <= all.first { a -> a.what == PLAN }.to }.map { it.what })
+            assertEquals("the title is asked for once", 1, all.count { it.what == "item and source s2e4" })
+            // Used once: played again, the title is asked for afresh (its resume point has moved).
+            session.load("s2e4", fromStart = true)
+            waitFor { server.asked.count { it.what == "item and source s2e4" } == 2 }
+            assertEquals(2, server.asked.count { it.what == "item and source s2e4" })
+            session.release()
+        }
+    }
+
     private companion object {
         const val TRIP_MS = 150L
         const val PLAN = "how to play it"

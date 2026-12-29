@@ -1716,10 +1716,18 @@ class AppContainer(
         )
     }
 
+    /** What the player asks for first, asked as Play is pressed. */
+    val playAhead = dev.raven.android.playback.PlayAhead(
+        server, scope = { playAheadScope },
+        decide = { item, source -> decideTracks(item, source, usingFile = true) },
+        quality = { qualityDecision() },
+    )
+    private val playAheadScope by lazy { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate + dev.raven.core.diagnostics.QueryOrigin("Player")) }
+
     /** [decideTracks] and [rememberPick] for the players. */
     val trackDecider: dev.raven.core.playback.TrackDecider = object : dev.raven.core.playback.TrackDecider {
         override suspend fun decide(item: MediaItem, source: dev.raven.core.model.MediaSource, facts: dev.raven.core.playback.TrackFacts?, originalLanguage: String?) =
-            decideTracks(item, source, facts, originalLanguage, usingFile = true)
+            (if (facts == null && originalLanguage == null) playAhead.tracks(item, source) else null) ?: decideTracks(item, source, facts, originalLanguage, usingFile = true)
 
         override suspend fun picked(item: MediaItem, setup: dev.raven.core.playback.TrackSetup, kind: dev.raven.core.model.StreamKind, index: Int, audioIndex: Int?, subtitleIndex: Int) =
             rememberPick(item, setup.source.streams, kind, index, audioIndex, subtitleIndex, setup.labels, setup.originalLanguage, setup.ways.isNotEmpty())

@@ -14,6 +14,10 @@ object PlayTargets {
     /** Whether Play on [item] picks an episode first. */
     fun needsEpisode(item: MediaItem): Boolean = item.kind == ItemKind.SERIES || item.kind == ItemKind.SEASON
 
+    /** Whether Play on [item] opens the video player (songs, audiobooks and books open their own). */
+    fun opensPlayer(item: MediaItem): Boolean =
+        needsEpisode(item) || (item.isPlayable && item.kind != ItemKind.AUDIO && item.kind != ItemKind.AUDIOBOOK)
+
     suspend fun episodeFor(server: MediaServer, item: MediaItem): MediaItem? = when (item.kind) {
         ItemKind.SERIES -> {
             val episodes = runCatching { server.episodesForPlay(item.id) }.getOrDefault(emptyList())

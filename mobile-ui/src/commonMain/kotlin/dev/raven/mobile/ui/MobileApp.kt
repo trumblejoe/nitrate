@@ -185,8 +185,14 @@ import org.jetbrains.compose.resources.stringResource
 @Serializable data class RemoteRoute(val sessionId: String)
 
 /** A destination that provides its animation scope, for shared artwork transitions. */
-inline fun <reified T : Any> NavGraphBuilder.screen(noinline content: @Composable (NavBackStackEntry) -> Unit) {
-    composable<T> { entry -> CompositionLocalProvider(LocalNavAnimatedScope provides this) { content(entry) } }
+inline fun <reified T : Any> NavGraphBuilder.screen(
+    /** How it comes in, from where it's opened (null: as every page does). */
+    noinline enter: (androidx.compose.animation.AnimatedContentTransitionScope<NavBackStackEntry>.() -> androidx.compose.animation.EnterTransition?)? = null,
+    noinline content: @Composable (NavBackStackEntry) -> Unit,
+) {
+    // Left out entirely when null, so the page keeps the app's own transitions.
+    if (enter != null) composable<T>(enterTransition = enter) { entry -> CompositionLocalProvider(LocalNavAnimatedScope provides this) { content(entry) } }
+    else composable<T> { entry -> CompositionLocalProvider(LocalNavAnimatedScope provides this) { content(entry) } }
 }
 
 /** Shared by every screen: the container, navigation, and play-with-plugin-checks. */
@@ -454,11 +460,18 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 answer.await().also { pending = null }
             }, dev.raven.core.partners.PlayOrigin.of(item).takeIf { it is dev.raven.core.partners.PlayOrigin.GroupCard }) { container.server.setPlayed(it, true) }
 
+        // To the player at once as Play is pressed, and on from one to the next, never by way of the page underneath.
+        val rolling = remember(nav) { RollingOn(nav, onGivenUp = { container.groupSessions.leave() }) }
+
         // A plugin's checks, then play: from the start, resuming, or from [startMs]. [origin]: where it's
         // played from (null: a watch group's card by its item's group, else elsewhere), handed on to the player.
-        fun guarded(picked: dev.raven.core.model.MediaItem, fromStart: Boolean, startMs: Long?, origin: dev.raven.core.partners.PlayOrigin? = null): Job {
+        fun guarded(picked: dev.raven.core.model.MediaItem, fromStart: Boolean, startMs: Long?, origin: dev.raven.core.partners.PlayOrigin? = null): Job? {
+                val pressed = dev.raven.android.nowMs()
+                // Played here, in the video player: not on a TV being chosen for, nor on the Chromecast.
+                val here = ChooseForTv.target.value == null && cast?.state?.value?.connected == null && dev.raven.core.playback.PlayTargets.opensPlayer(picked)
+                var plays = picked
                 val from = origin ?: dev.raven.core.partners.PlayOrigin.of(picked).takeIf { it is dev.raven.core.partners.PlayOrigin.GroupCard }
-                return scope.launch {
+                fun checked() = scope.launch {
                     // A show or season: its next episode (else its first) is what plays.
                     val item = if (dev.raven.core.playback.PlayTargets.needsEpisode(picked)) {
                         container.episodeToPlay(picked) ?: return@launch
@@ -487,6 +500,9 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                         }
                         return@launch
                     }
+                    plays = item
+                    // What the player needs first is asked for while the checks run (a download has it on the device).
+                    if (here && !playerRoute(item.id, fromStart).local) container.playAhead.begin(item.id, pressed)
                     val action = container.plugins.checkBeforePlay(item, from) { ask ->
                         val answer = CompletableDeferred<GuardAction>()
                         pending = ask to answer
@@ -530,9 +546,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                         }
                     }
                 }
+                return if (here) rolling.open({ container.playTurnedDown(plays) }) { checked() } else checked()
         }
-        // On from one player to the next, never by way of the page underneath.
-        val rolling = remember(nav) { RollingOn(nav, onGivenUp = { container.groupSessions.leave() }) }
 
         val actions = remember(nav) {
             AppActions(
@@ -724,7 +739,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 PersonScreen(actions, route.personId, route.name, route.studio, route.year)
             }
             rollingOnPage(rolling, actions.container.playersOpen)
-            screen<PlayerRoute> { entry ->
+            screen<PlayerRoute>(enter = playerEnters) { entry ->
                 val route = entry.toRoute<PlayerRoute>()
                 androidx.compose.runtime.LaunchedEffect(Unit) {
                     actions.container.themeMusic.stop()

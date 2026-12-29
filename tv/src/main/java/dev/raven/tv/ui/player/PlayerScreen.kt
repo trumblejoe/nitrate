@@ -253,6 +253,7 @@ fun PlayerScreen(
             keepLog = { report -> if (testPlay == null) watchGroups?.keepPlaybackLog(report) },
             // Away or on a slow line: a lower quality (test plays check the file as it is).
             qualityFor = { if (testPlay == null) watchGroups?.qualityDecision() else null },
+            playAhead = watchGroups?.playAhead,
         )
             .also {
                 if (testPlay != null) Unit // loaded below, once the title's length is known

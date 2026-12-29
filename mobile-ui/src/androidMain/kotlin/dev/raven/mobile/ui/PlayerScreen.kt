@@ -200,6 +200,7 @@ actual fun PlayerScreen(
             keepLog = { report -> if (testPlay == null) actions.container.keepPlaybackLog(report) },
             // Away or on mobile data: a lower quality (test plays check the file as it is).
             qualityFor = { if (testPlay == null) actions.container.qualityDecision() else null },
+            playAhead = actions.container.playAhead,
         )
             .also {
                 if (testPlay != null) Unit // loaded below, once the title's length is known

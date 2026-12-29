@@ -73,6 +73,48 @@ class RollingOnTest {
         atHome()
     }
 
+    /** Play pressed on Home, its checks under way. */
+    private fun press(givenUp: () -> Unit = {}) {
+        compose.setContent {
+            nav = rememberNavController()
+            rolling = RollingOn(nav)
+            NavHost(nav, startDestination = HomeRoute) {
+                composable<HomeRoute> { }
+                rollingOnPage(rolling, open)
+                composable<PlayerRoute>(enterTransition = playerEnters) { }
+            }
+        }
+        compose.runOnIdle {
+            rolling.open(givenUp) { CoroutineScope(Dispatchers.Main).launch { if (checks.await()) nav.navigate(PlayerRoute("one"), RollingOn.inPlace) } }
+        }
+        compose.waitForIdle()
+        assertTrue("answered before the checks are done", nav.currentBackStackEntry!!.destination.hasRoute(RollingOnRoute::class))
+    }
+
+    @Test fun aPressIsAnsweredAtOnce() {
+        press()
+        compose.runOnIdle { checks.complete(true) }
+        compose.waitForIdle()
+        assertEquals("one", nav.currentBackStackEntry!!.toRoute<PlayerRoute>().itemId)
+        compose.runOnIdle { nav.popBackStack() }
+        atHome()
+    }
+
+    @Test fun aPressTurnedDownGoesBack() {
+        press()
+        compose.runOnIdle { checks.complete(false) }
+        atHome()
+    }
+
+    @Test fun aPressGivenUpSaysSo() {
+        var given = 0
+        press { given++ }
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.runOnIdle { checks.complete(true) }
+        atHome()
+        assertEquals(1, given)
+    }
+
     @Test fun turnedDownGoesHome() {
         rollOn()
         compose.runOnIdle { checks.complete(false) }
