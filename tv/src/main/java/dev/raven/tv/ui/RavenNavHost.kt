@@ -249,7 +249,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
     }
     // A playlist's page: on its own (PlaylistRoute) or as a section of Home (pinned), with pinning in its More.
     fun savePrefs(change: (dev.raven.core.pages.DisplayPrefs) -> dev.raven.core.pages.DisplayPrefs) = container.changePrefs(change)
-    val playlistPage: @Composable (playlistId: String, header: (@Composable () -> Unit)?, at: String?, onDeleted: () -> Unit) -> Unit = { playlistId, header, at, onDeleted ->
+    val playlistPage: @Composable (playlistId: String, header: (@Composable () -> Unit)?, at: String?, from: String?, onDeleted: () -> Unit) -> Unit = { playlistId, header, at, from, onDeleted ->
             // Entered from a watch group (PlaylistRoute.group): its parts open in the group.
             val openGroup = LocalOpenGroup.current
             val pinning = dev.raven.tv.ui.playlist.PlaylistPinning(
@@ -273,6 +273,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 header = header,
                 pinning = pinning,
                 focusOn = at,
+                from = from,
                 onContinue = { pl, next, rest ->
                     scope.launch {
                         // Played through as a queue: each one a sitting of the playlist.
@@ -357,7 +358,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 changes = container.serverChanges,
                 dataCache = container.dataCache,
                 customPages = customPages,
-                playlistPage = { id, header -> playlistPage(id, header, null) { savePrefs { p -> p.copy(homePlaylists = p.homePlaylists - id, menuPlaylists = p.menuPlaylists - id) } } },
+                playlistPage = { id, header -> playlistPage(id, header, null, null) { savePrefs { p -> p.copy(homePlaylists = p.homePlaylists - id, menuPlaylists = p.menuPlaylists - id) } } },
                 onSignOut = {
                     // On a child's profile, the parent PIN first.
                     container.childTime.leave {
@@ -772,11 +773,11 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 val own = dev.raven.core.playlists.PlaylistRuns.playlist(id)
                 val page = dev.raven.core.partners.Viewing.playlistFor(own, to, container.partners.value)
                 if (page == own) viewing = to
-                else nav.navigate(PlaylistRoute(page, group = to)) { popUpTo<PlaylistRoute> { inclusive = true } }
+                else nav.navigate(PlaylistRoute(page, group = to, collection = route.collection)) { popUpTo<PlaylistRoute> { inclusive = true } }
             }
             dev.raven.tv.ui.partners.ProvideGroupMarks(container, viewing, onSwitch = switch, onOpenGroup = { g, t -> nav.navigate(GroupRoute(g, t)) }) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalOpenGroup provides viewing) {
-                    playlistPage(id, null, route.at) {
+                    playlistPage(id, null, route.at, route.collection) {
                         val own = dev.raven.core.playlists.PlaylistRuns.playlist(id)
                         savePrefs { p -> p.copy(homePlaylists = p.homePlaylists - own, menuPlaylists = p.menuPlaylists - own) }
                         nav.popBackStack()
@@ -1221,7 +1222,7 @@ fun NavController.openItem(item: MediaItem, group: String? = item.watchGroupId) 
             openDetails(DetailsRoute(seriesId, seasonId = item.id, group = group, playlist = item.playlistId, collection = item.collectionId))
         item.kind == ItemKind.LIBRARY ->
             navigate(LibraryRoute(item.id))
-        item.kind == ItemKind.PLAYLIST -> navigate(PlaylistRoute(item.id, group = group))
+        item.kind == ItemKind.PLAYLIST -> navigate(PlaylistRoute(item.id, group = group, collection = item.collectionId))
         // A title opened from a playlist (or its card) keeps it: plays from its page are sittings of it.
         else -> openDetails(DetailsRoute(item.id, group = group, playlist = item.playlistId, collection = item.collectionId, show = seriesId))
     }

@@ -6346,6 +6346,28 @@ class TvScreenshotTest {
         check(server.followed == listOf("cue-dots-release" to true) && opened == listOf("booth-timeline")) { "followed ${server.followed}, opened $opened" }
     }
 
+    /** Opened from a franchise's Watch orders: the playlist's page in the same frame, over the franchise's artwork, everything to do in one row and its entries on the first screen. */
+    private fun playlistFromFranchise(top: dev.raven.core.details.DetailsTop) {
+        val lists = dev.raven.testing.PlaylistsServer().apply { starts = 0 }
+        val asked = mutableListOf<String>()
+        val server = object : dev.raven.core.MediaServer by lists {
+            override suspend fun getItem(id: String) = if (id == "c-booth") dev.raven.core.model.MediaItem(id, "The Booth", dev.raven.core.model.ItemKind.BOX_SET) else lists.getItem(id)
+            override fun backdropUrl(item: dev.raven.core.model.MediaItem): String? { asked += item.id; return lists.backdropUrl(if (item.id == "c-booth") item.copy(id = "m1") else item) }
+        }
+        shoot("tv-playlist-from-franchise-${top.name.lowercase()}", server = server, settleMs = 1_500, setup = { c ->
+            c.displaySettings.savePrefs("user-1", DisplayPrefs(detailsStyle = dev.raven.core.details.DetailsLook.POSTER.style.copy(top = top))); c.refreshCompanionForTests()
+        }, act = {
+            settle(1_500)
+            check("c-booth" in asked) { "the franchise's artwork: $asked" }
+            check(focusedOn("Play from the start") && shows("Schedule")) { "opens on Play; focused: ${focusedNodes()}" }
+            fun box(text: String) = compose.onAllNodesWithText(text, substring = true).onFirst().fetchSemanticsNode().boundsInRoot
+            check(kotlin.math.abs(box("Schedule").center.y - box("Play from the start").center.y) < 4f) { "Schedule stands in Play's row" }
+            check(box("Night Reel Complete").top >= 0f) { "the title is on the screen whole" }
+        }) { c -> WithMenu(c) { dev.raven.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "reel-all", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists, from = "c-booth") } }
+    }
+    @Test fun playlistFromFranchisePoster() = playlistFromFranchise(dev.raven.core.details.DetailsTop.POSTER)
+    @Test fun playlistFromFranchiseArtwork() = playlistFromFranchise(dev.raven.core.details.DetailsTop.ARTWORK)
+
     /** A playlist of a watch order: More has the others, and stopping, which leaves the page. */
     @Test fun watchOrderPlaylist() {
         val server = dev.raven.testing.WatchOrdersServer(dev.raven.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10") })

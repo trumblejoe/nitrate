@@ -120,6 +120,8 @@ fun PlaylistScreen(
     pinning: PlaylistPinning? = null,
     /** Opens at this title's entry (a "Continue your playlists" card): scrolled to and focused. Null: the page's first button. */
     focusOn: String? = null,
+    /** The collection it was opened from (a franchise's Watch orders): its artwork stays behind the page. */
+    from: String? = null,
 ) {
     val id = PlaylistRuns.playlist(playlistId)
     // At the user's own pace, or on its broadcast schedule, each with a record of its own: a card says which,
@@ -134,7 +136,10 @@ fun PlaylistScreen(
     var entries by dev.raven.tv.ui.components.retained<List<MediaItem>?>("playlist-entries/$run") { null }
     // The run was asked for: the list waits for it, as it says what's watched and so what folds away.
     var read by remember(id, run) { mutableStateOf(false) }
+    var franchise by dev.raven.tv.ui.components.retained<MediaItem?>("playlist-from/$from") { null }
     LaunchedEffect(id, run, refresh) {
+        // Before the page is drawn, so the artwork never changes under it.
+        if (from != null && franchise == null) franchise = runCatching { repository.getItem(from) }.getOrNull()
         runCatching { repository.getItem(id) }.getOrNull()?.let { playlist = it }
         items = runCatching { repository.playlistItems(id) }.getOrElse { items ?: emptyList() }
         if (playlists != null && items.orEmpty().any { it.mediaKind != MediaKind.AUDIO }) {
@@ -295,11 +300,14 @@ fun PlaylistScreen(
     val suits by androidx.compose.runtime.produceState(false, id, schedules && video) { value = schedules && video && playlists?.suited(listOf(id))?.isNotEmpty() == true }
     // Whose watching the page shows, in one pill: Individual (while its broadcast schedule is followed, at one's own
     // pace or on that) or one of the user's groups. Beside it, that way's schedule: the user's own only where the playlist has one to follow.
+    val setSchedule: (() -> Unit)? = if (video && schedules && (suits || playlists?.followedFrom(id) != null)) ({ scheduling = true }) else null
+    // In a look, Schedule stands with the page's other buttons instead (a group's own is on its page).
+    val inLook = dev.raven.core.details.LookPages.draws(dev.raven.tv.ui.components.LocalDisplayPrefs.current.detailsStyle, dev.raven.core.details.LookPage.PLAYLIST)
     val viewingPill: @Composable () -> Unit = {
         dev.raven.tv.ui.partners.ViewingPill(
             pl, onSchedule = if (video && playlists?.followedFrom(id) != null) PlaylistRuns.isBroadcast(run) else null,
             onScheduled = { chosenRun = if (it) PlaylistRuns.broadcast(id) else id },
-            onSetSchedule = if (video && schedules && (suits || playlists?.followedFrom(id) != null)) ({ scheduling = true }) else null,
+            onSetSchedule = setSchedule.takeIf { !inLook },
         )
     }
     // Nothing due: when the next one is, in Continue's place, opening the coming weeks.
@@ -349,7 +357,7 @@ fun PlaylistScreen(
         val storyContinue = !video && inOrder && storyNext != null && storyNext != list.first() && onContinue != null
         val runtime = all.sumOf { it.runtimeMs ?: 0L }
         PlaylistLook(
-            look, pl, art = dev.raven.core.details.LookPages.listArt(pl, list, next) { repository.backdropUrl(it) != null },
+            look, pl, art = dev.raven.core.details.LookPages.listArt(franchise?.takeIf { repository.backdropUrl(it) != null } ?: pl, list, next) { repository.backdropUrl(it) != null },
             poster = dev.raven.core.details.LookPages.listPoster(pl, list, next),
             repository = repository, listState = listState, header = header,
             facts = listOfNotNull(pluralStringResource(R.plurals.playlist_screen_items, all.size, all.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString("  ·  "),
@@ -358,6 +366,7 @@ fun PlaylistScreen(
             missing = missing,
             onBreak = pauses.now != null || waits,
             viewingPill = viewingPill,
+            onSchedule = setSchedule.takeIf { group == null },
             line = paceLine?.takeIf { !waits }?.let { it to { comingShown = true } },
             restToo = pace == null && !tucked,
             main = when {
@@ -401,7 +410,7 @@ fun PlaylistScreen(
             }
         }
     } else Box(Modifier.fillMaxSize()) {
-        Backdrop(repository.backdropUrl(shown) ?: list.firstNotNullOfOrNull(repository::backdropUrl), Modifier.fillMaxSize())
+        Backdrop(franchise?.takeIf { shown.id == pl.id }?.let(repository::backdropUrl) ?: repository.backdropUrl(shown) ?: list.firstNotNullOfOrNull(repository::backdropUrl), Modifier.fillMaxSize())
         // Title theme: the cutout of the entry in focus, else of what's NEXT, standing beside the header.
         val themed = (focused ?: next)?.takeIf { it.kind in dev.raven.core.themes.TitleThemes.WITH_ART && dev.raven.core.themes.TitleThemes.on(prefsNow, dev.raven.core.pages.PageKeys.PLAYLISTS) }
         if (themed != null) androidx.compose.runtime.key(dev.raven.core.themes.themeOwnerId(themed)) {
@@ -774,7 +783,8 @@ private fun PlaylistEntry(
  * A playlist's page in a look (core `DetailsStyle`): its artwork (else what's next's) behind, the header in the
  * look's arrangement, type and touches (how many, how long, how far through), everything to do in the bar
  * under the words ([main], Continue, bright where there is one, else [playAll]; then Play from the start,
- * Shuffle and More), then its entries ([entries]). The list's first item is the header, so an entry's place
+ * Shuffle, Schedule and More), then its entries ([entries]). In the same frame as a collection's page
+ * ([dev.raven.tv.ui.details.ListFrame]), as one opens the other (Watch orders). The list's first item is the header, so an entry's place
  * in [listState] is one further on.
  */
 @Composable
@@ -789,6 +799,8 @@ private fun PlaylistLook(
     facts: String,
     /** Whose watching the page shows: Individual, its broadcast schedule or a group. */
     viewingPill: @Composable () -> Unit,
+    /** Sets its broadcast schedule; null: it has none to follow. */
+    onSchedule: (() -> Unit)?,
     status: dev.raven.core.playlists.PlaylistStatus?,
     recommended: Boolean,
     missing: Int,
@@ -817,17 +829,19 @@ private fun PlaylistLook(
                 item(key = "header") {
                     Column(Modifier.onFocusChanged { if (it.hasFocus) onHeaderFocus() }) {
                         header?.invoke()
-                        dev.raven.tv.ui.details.LookFrame(
+                        dev.raven.tv.ui.details.ListFrame(
                             look, poster = poster, letterbox = art, repository = repository,
                             title = { dev.raven.tv.ui.details.LookTitle(playlist, playlist.name, look.title, null, null, null) },
                             words = { inBand ->
                                 if (steady) dev.raven.tv.ui.components.SteadyKicker(stringResource(R.string.playlist_screen_kind))
                                 if (!inBand) dev.raven.tv.ui.details.LookTitle(playlist, playlist.name, look.title, null, null, null)
-                                GuidePills(recommended, missing)
-                                Text(
-                                    facts, style = if (steady) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
-                                    color = if (steady) dev.raven.tv.ui.components.steadyQuiet else Color.White.copy(alpha = 0.78f),
-                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        facts, style = if (steady) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                                        color = if (steady) dev.raven.tv.ui.components.steadyQuiet else Color.White.copy(alpha = 0.78f),
+                                    )
+                                    GuidePills(recommended, missing)
+                                }
                                 status?.takeIf { it.total > 0 }?.let { dev.raven.tv.ui.details.WatchedBar(it.share, it.line.text(), short = steady) }
                                 line?.let { Text(it.first, style = MaterialTheme.typography.titleSmall, color = Color.White) }
                                 playlist.overview?.takeIf { it.isNotBlank() }?.let { Box { dev.raven.tv.ui.details.Description(it, playlist.name) } }
@@ -842,6 +856,7 @@ private fun PlaylistLook(
                                         line?.let { dev.raven.tv.ui.details.RoundAction(androidx.compose.material.icons.Icons.Filled.DateRange, it.first, onClick = it.second) }
                                         if (!editing && main != null && restToo) dev.raven.tv.ui.details.RoundAction(androidx.compose.material.icons.Icons.Filled.Refresh, playAll.first, onClick = playAll.second)
                                         if (!editing && restToo) dev.raven.tv.ui.details.RoundAction(dev.raven.tv.ui.components.ShuffleIcon, stringResource(R.string.playlist_screen_shuffle), onClick = onShuffle)
+                                        if (!editing && onSchedule != null) dev.raven.tv.ui.details.PillAction(androidx.compose.material.icons.Icons.Filled.DateRange, dev.raven.core.playlists.BroadcastWords.title.text(), onClick = onSchedule)
                                         dev.raven.tv.ui.details.RoundAction(androidx.compose.material.icons.Icons.Filled.MoreVert, stringResource(R.string.playlist_screen_more), onClick = onMore)
                                     }
                                 }
