@@ -243,6 +243,20 @@ class ScreenshotTest {
 
     @Test fun playerChromeUpright() = playerChrome("phone-player-controls-upright", dev.raven.core.look.AppTheme.DEFAULT)
 
+    /** Dragged to the very end on a narrow screen: the picture of the spot stays whole. */
+    @Test fun seekPictureAtTheEnd() {
+        shoot("phone-seek-picture-end") { actions ->
+            val end = with(androidx.compose.ui.platform.LocalDensity.current) { 395.dp.toPx() to 700.dp.toPx() }
+            Box(Modifier.fillMaxSize().background(Color(0xFFD08040))) {
+                dev.raven.mobile.ui.TrickplayPreview(actions.server, "m1", dev.raven.core.model.TrickplayInfo(320, 180, 10, 10, 700, 10_000, "s"), 6_900_000, end.first, end.second)
+            }
+        }
+        val words = compose.onNodeWithText("1:55:00").fetchSemanticsNode().boundsInRoot
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        // The time sits under the picture's middle, and the picture is 200 dp wide.
+        check(words.center.x + 100 * compose.density.density <= screen.right) { "the picture runs off the edge: $words in $screen" }
+    }
+
     @Test fun mediaInfo() = shoot("phone-media-info") {
         val streams = listOf(
             dev.raven.core.model.MediaStream(0, dev.raven.core.model.StreamKind.VIDEO, codec = "hevc", profile = "Main 10", width = 3840, height = 2160, bitDepth = 10, rangeType = "HDR10"),
