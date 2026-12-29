@@ -1,0 +1,9 @@
+<resources>
+    <!-- Android 12 and later draw the opening themselves: a colour, a picture in the middle and one at the foot. -->
+    <style name="Theme.Raven.Opening">
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_red</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/splash_name</item>
+    </style>
+</resources>

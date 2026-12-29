@@ -23,6 +23,7 @@
 
         <activity
             android:name=".MainActivity"
+            android:theme="@style/Theme.Raven.Opening"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:exported="true"
             android:launchMode="singleTask"

@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The opening picture was the system's to show; the app's own window doesn't keep it. Before anything touches the window.
+        setTheme(R.style.Theme_Raven)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val container = (application as RavenApp).container

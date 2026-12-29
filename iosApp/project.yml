@@ -53,7 +53,10 @@ targets:
         CFBundleDisplayName: Raven
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
-        UILaunchScreen: {}
+        # The logo on one red (tools/generate-icons.py); the app's own Splash follows it in the same place.
+        UILaunchScreen:
+          UIColorName: LaunchRed
+          UIImageName: LaunchLogo
         UIBackgroundModes: [audio, fetch]
         BGTaskSchedulerPermittedIdentifiers: [dev.raven.ios.new-episodes]
         UIRequiresFullScreen: false

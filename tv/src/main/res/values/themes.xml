@@ -2,4 +2,8 @@
     <style name="Theme.Raven" parent="android:Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@color/raven_background</item>
     </style>
+    <!-- As the app opens (Android 11 and earlier, Fire TV): the banner, until MainActivity takes Theme.Raven. -->
+    <style name="Theme.Raven.Opening">
+        <item name="android:windowBackground">@drawable/splash</item>
+    </style>
 </resources>

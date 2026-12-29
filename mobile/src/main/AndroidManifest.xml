@@ -27,6 +27,7 @@
 
         <activity
             android:name=".MainActivity"
+            android:theme="@style/Theme.Raven.Opening"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode"
             android:exported="true"
             android:supportsPictureInPicture="true"

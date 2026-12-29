@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Draws every app's icon and the TV app's banner, so they all look alike.
+"""Draws every app's icon, the TV app's banner and what shows as an app opens, so they all look alike.
 
 The icon is a pale letter R in front of a black feather, on deep red; the banner is the feather alone
-on deep red with the name beside it. Mock-ups: https://claude.ai/artifact/76Ppb2hgTDXVY86ZD98G19
+on deep red with the name beside it. Opening, the TV app and the Windows app show the banner, the phone,
+tablet and iPhone apps the icon's letter and feather with the name below. Mock-ups: https://claude.ai/artifact/76Ppb2hgTDXVY86ZD98G19
 ("R over the feather", and "Black feather" on the page "Raven, quieter").
 
 Needs cairosvg and Pillow (pip install cairosvg pillow). Run from the repository root:
@@ -50,6 +51,16 @@ NAME = (
     "M127.51 0.57 108.8 -20.63Q107.49 -22.12 106.46 -22.7Q105.43 -23.29 104.39 -23.29Q104.31 -23.29 104.31 -23.52Q104.31 -23.75 104.39 -23.75L105.94 -23.71Q106.42 -23.67 107.29 -23.67L109.32 -23.71Q109.72 -23.75 110.23 -23.75Q110.55 -23.75 110.71 -23.6Q110.87 -23.45 111.19 -22.99L112.14 -21.77L127.63 -3.91L127.95 0.49Q127.95 0.57 127.77 0.61Q127.59 0.65 127.51 0.57Z"
     "M127.95 0.49 126.96 -0.68V-19.38Q126.96 -21.36 126.2 -22.32Q125.45 -23.29 123.86 -23.29Q123.78 -23.29 123.78 -23.52Q123.78 -23.75 123.86 -23.75L125.45 -23.71Q126.64 -23.64 127.47 -23.64Q128.19 -23.64 129.54 -23.71L131.21 -23.75Q131.28 -23.75 131.28 -23.52Q131.28 -23.29 131.21 -23.29Q127.95 -23.29 127.95 -19.38Z"
 )
+
+
+# ---- Opening: the letter and feather on one red, all that Android 12 and iOS can draw there ----
+
+SPLASH_RED = "#6E1214"
+# Within the circle Android 12 cuts out: the middle two thirds of its 288 dp square.
+LOGO_SCALE = 0.7
+LOGO_X, LOGO_Y = 54 - 54 * LOGO_SCALE, 56 - 54 * LOGO_SCALE
+# The name at the foot of Android 12's 200 by 80 dp "branding" box.
+NAME_SCALE, NAME_X, NAME_Y = 1.2, 20.5, 79
 
 
 def stops(colours):
@@ -115,6 +126,13 @@ def banner_svg(width):
 <path fill="{PALE}" transform="translate(174 103.3)" d="{NAME}"/></svg>"""
 
 
+def logo_svg(size):
+    """The letter and feather alone, on nothing."""
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 108 108">
+<g transform="translate({LOGO_X:.2f} {LOGO_Y:.2f}) scale({LOGO_SCALE})">{feather_svg(ICON_FEATHER)}
+<path fill="{PALE}" d="{STEM}{BOWL}{LEG}"/></g></svg>"""
+
+
 def image(svg):
     return Image.open(io.BytesIO(cairosvg.svg2png(svg.encode()))).convert("RGBA")
 
@@ -153,15 +171,33 @@ def android(app):
     lines = [(BARBS[-1], 1.5, barbs[-1]), (BARBS[1], 1.5, barbs[1]), (SHAFT, 1, shaft)]
     drawn = "\n".join(f"""        <path android:strokeColor="{c}" android:strokeWidth="{w}" android:strokeLineCap="round"
             android:pathData="{d}" />""" for c, w, d in lines)
-    write(f"{res}/ic_launcher_foreground.xml", f"""{HEAD}<vector {NS}
+
+    def letter_and_feather(size, x, y, scale):
+        return f"""{HEAD}<vector {NS}
     {size}>
-    <group android:translateX="{ICON_X}" android:translateY="{ICON_Y}" android:scaleX="{ICON_SCALE}" android:scaleY="{ICON_SCALE}">
+    <group android:translateX="{x}" android:translateY="{y}" android:scaleX="{scale}" android:scaleY="{scale}">
 {drawn}
         <path android:fillColor="{PALE}"
             android:pathData="{STEM}{BOWL}{LEG}" />
     </group>
 </vector>
-""")
+"""
+
+    write(f"{res}/ic_launcher_foreground.xml", letter_and_feather(size, ICON_X, ICON_Y, ICON_SCALE))
+    # As the app opens: for Android's own window, and for the screens the phone, iPhone and Windows apps share.
+    splash_size = size.replace("108dp", "288dp")
+    name = f"""{HEAD}<vector {NS}
+    android:width="200dp" android:height="80dp"
+    android:viewportWidth="200" android:viewportHeight="80">
+    <group android:translateX="{NAME_X}" android:translateY="{NAME_Y}" android:scaleX="{NAME_SCALE}" android:scaleY="{NAME_SCALE}">
+        <path android:fillColor="{PALE}"
+            android:pathData="{NAME}" />
+    </group>
+</vector>
+"""
+    for folder in [res] + (["mobile-ui/src/commonMain/composeResources/drawable"] if app == "mobile" else []):
+        write(f"{folder}/splash_logo.xml", letter_and_feather(splash_size, f"{LOGO_X:.2f}", f"{LOGO_Y:.2f}", LOGO_SCALE))
+        write(f"{folder}/splash_name.xml", name)
     # Android 7, before adaptive icons: the same two layers, square.
     write(f"{app}/src/main/res/mipmap/ic_launcher.xml", f"""{HEAD}<layer-list {NS}>
     <item android:drawable="@drawable/ic_launcher_background" />
@@ -179,6 +215,16 @@ def main():
         out.parent.mkdir(parents=True, exist_ok=True)
         image(banner_svg(width * 2)).convert("RGB").resize((width, width * 9 // 16), Image.LANCZOS).save(out, quality=95, method=6)
 
+    # The TV app opening: the banner filling the screen (TVs draw apps at 1080p, 4K ones too).
+    out = Path("tv/src/main/res/drawable-nodpi/splash.webp")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    image(banner_svg(1920)).convert("RGB").save(out, quality=92, method=6)
+    # The Windows app opening, before it has a window: Java shows it, the second on 200% displays.
+    out = Path("desktop/resources/common")
+    out.mkdir(parents=True, exist_ok=True)
+    for name, width in (("splash.png", 560), ("splash.scale-200.png", 1120)):
+        image(banner_svg(width * 2)).convert("RGB").resize((width, width * 9 // 16), Image.LANCZOS).save(out / name, optimize=True)
+
     # Corners rounded like Windows 11's app icons.
     pc = image(icon_svg(1024, corner=0.18))
     pc.resize((512, 512), Image.LANCZOS).save("desktop/icons/raven.png")
@@ -194,6 +240,20 @@ def main():
         "info": info,
     }, indent=2) + "\n")
     image(icon_svg(1024)).convert("RGB").save(assets / "AppIcon.appiconset/icon.png")
+
+    # Its launch screen (UILaunchScreen in project.yml): the letter and feather in the middle of one red.
+    red = [int(SPLASH_RED[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    write(assets / "LaunchRed.colorset/Contents.json", json.dumps({
+        "colors": [{"color": {"color-space": "srgb", "components": {
+            "red": f"{red[0]:.3f}", "green": f"{red[1]:.3f}", "blue": f"{red[2]:.3f}", "alpha": "1.000"}}, "idiom": "universal"}],
+        "info": info,
+    }, indent=2) + "\n")
+    write(assets / "LaunchLogo.imageset/Contents.json", json.dumps({
+        "images": [{"filename": f"logo@{n}x.png", "idiom": "universal", "scale": f"{n}x"} for n in (1, 2, 3)],
+        "info": info,
+    }, indent=2) + "\n")
+    for n in (1, 2, 3):
+        image(logo_svg(288 * n)).save(assets / f"LaunchLogo.imageset/logo@{n}x.png", optimize=True)
 
 
 if __name__ == "__main__":

@@ -72,6 +72,9 @@ compose.desktop {
         mainClass = "dev.raven.desktop.MainKt"
         jvmArgs += listOf("-Xmx1g", "-Dfile.encoding=UTF-8")
 
+        // The banner while Java starts, gone as the window appears (packaged builds only: resources/common).
+        jvmArgs += "-splash:\$APPDIR/resources/splash.png"
+
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = if (devBuild) "Raven Dev" else "Raven"

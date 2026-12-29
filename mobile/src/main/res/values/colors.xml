@@ -1,0 +1,4 @@
+<resources>
+    <!-- SPLASH_RED in tools/generate-icons.py, and mobile-ui's Splash. -->
+    <color name="splash_red">#FF6E1214</color>
+</resources>

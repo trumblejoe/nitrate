@@ -2,4 +2,8 @@
     <style name="Theme.Raven" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#FF0B0D12</item>
     </style>
+    <!-- As the app opens (Android 11 and earlier), until MainActivity takes Theme.Raven. -->
+    <style name="Theme.Raven.Opening">
+        <item name="android:windowBackground">@drawable/splash</item>
+    </style>
 </resources>

@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The opening picture was the system's to show; the app's own window doesn't keep it behind every page.
+        setTheme(R.style.Theme_Raven)
         super.onCreate(savedInstanceState)
         val container = (application as RavenApp).container
         if (savedInstanceState == null) take(intent)

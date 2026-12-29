@@ -1,0 +1,6 @@
+<!-- Placed as Android 12 places them, and as the app's own Splash (mobile-ui) draws them after. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_red" />
+    <item android:width="288dp" android:height="288dp" android:gravity="center" android:drawable="@drawable/splash_logo" />
+    <item android:width="200dp" android:height="80dp" android:bottom="60dp" android:gravity="bottom|center_horizontal" android:drawable="@drawable/splash_name" />
+</layer-list>
