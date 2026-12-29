@@ -225,11 +225,40 @@ class WaysOfWatchingTest {
         // A dub with signs and songs chosen before the two dubbed ways became one is the dub.
         assertEquals(4, choose(source, facts, original, way(WayOfWatching.DUB_SIGNS)).subtitleIndex)
         assertEquals(listOf(WayOfWatching.ORIGINAL_SUBTITLES, WayOfWatching.DUB), WayOfWatching.offered(source, original, english))
-        // Turned off in the player: off from then on.
-        assertEquals(-1, choose(source, facts, original, way(WayOfWatching.DUB).copy(subtitlesOff = true)).subtitleIndex)
+        // The short track itself turned off in the player: off from then on.
+        assertEquals(-1, choose(source, facts, original, way(WayOfWatching.DUB).copy(subtitlesOff = true, forcedOff = true)).subtitleIndex)
+        // Full subtitles turned off: the short track still shows.
+        assertEquals(4, choose(source, facts, original, way(WayOfWatching.DUB).copy(subtitlesOff = true)).subtitleIndex)
         // With no choice made, English audio from the settings: the Default mode shows it too (short, in the audio's language).
         val settings = choose(source, facts, original, languages = english.copy(playDefaultAudio = false))
         assertEquals(2 to 4, settings.audioIndex to settings.subtitleIndex)
+    }
+
+    @Test fun `subtitles turned off for a show still show a later episode's forced track, unless a forced one was turned off`() {
+        val before = listOf(audio(1, "eng", default = true), sub(3, "eng", "Full"))
+        val off = TrackMemory.remember(StreamKind.SUBTITLE, before, -1, null)
+        val next = MediaSource("s2", "mkv", null, listOf(audio(1, "eng", default = true), sub(3, "eng", "Full", default = true), sub(4, "eng", forced = true), sub(5, "spa", forced = true)))
+        val facts = TrackFacts("e2", runtime, listOf(fullFacts(3), signsFacts(4), signsFacts(5)))
+        // Read by the Companion or known only by its tag, in every mode but None.
+        for (read in listOf(facts, null)) for (mode in SubtitleMode.entries) {
+            val d = choose(next, read, "en", off, english.copy(subtitleMode = mode))
+            assertEquals(if (mode == SubtitleMode.NONE) -1 else 4, d.subtitleIndex, "$mode, read: ${read != null}")
+            assertEquals(TrackStep.PICKED, d.subtitleStep)
+        }
+        // No forced track in the audio's language, or one that holds every line: off, never the full track.
+        assertEquals(-1, choose(next.copy(streams = next.streams.filterNot { it.index == 4 }), facts, "en", off).subtitleIndex)
+        assertEquals(-1, choose(next, facts.copy(subtitles = listOf(fullFacts(3), fullFacts(4))), "en", off).subtitleIndex)
+        // The original in a language with only full subtitles in theirs: turned off stays off.
+        val foreign = MediaSource("s3", "mkv", null, listOf(audio(1, "jpn", default = true), audio(2, "eng"), sub(3, "eng", forced = true)))
+        assertEquals(-1, choose(foreign, TrackFacts("e3", runtime, listOf(fullFacts(3))), "ja", off, english.copy(subtitleMode = SubtitleMode.SMART)).subtitleIndex)
+        // The forced track itself turned off: none from then on, full subtitles on and off again included, until one is picked.
+        val none = TrackMemory.remember(StreamKind.SUBTITLE, next.streams, -1, off, shortBefore = true)
+        assertEquals(-1, choose(next, facts, "en", none).subtitleIndex)
+        val again = TrackMemory.remember(StreamKind.SUBTITLE, next.streams, -1, TrackMemory.remember(StreamKind.SUBTITLE, next.streams, 3, none))
+        assertEquals(-1, choose(next, facts, "en", again).subtitleIndex)
+        val wanted = TrackMemory.remember(StreamKind.SUBTITLE, next.streams, 4, none, shortNow = true)
+        val fullThenOff = TrackMemory.remember(StreamKind.SUBTITLE, next.streams, -1, TrackMemory.remember(StreamKind.SUBTITLE, next.streams, 3, wanted))
+        assertEquals(4, choose(next, facts, "en", fullThenOff).subtitleIndex)
     }
 
     // ---- This person's Jellyfin playback settings ----
