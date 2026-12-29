@@ -80,7 +80,7 @@ class TvBaselineProfile {
     /** The app opened, signed in the first time (it keeps its session between passes), and Home settled. */
     private fun MacrobenchmarkScope.openHome(): Pair<Remote, Ways> {
         pressHome()
-        // A TV app: only a TV launcher entry (LEANBACK_LAUNCHER), so its launch intent is that one.
+        // Opened as a TV's home screen does, by its TV launcher entry (LEANBACK_LAUNCHER).
         startActivityAndWait(instrumentation.context.packageManager.getLeanbackLaunchIntentForPackage(packageName)!!)
         val remote = Remote(packageName, instrumentation, File(instrumentation.context.cacheDir, "profile").apply { mkdirs() })
         val ways = Ways(remote)

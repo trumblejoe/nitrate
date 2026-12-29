@@ -32,6 +32,8 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <!-- Android boxes without a TV home screen (Ugoos and others) list only this one. -->
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <!-- Selecting something on the home screen channel or Play Next row. -->
             <intent-filter>
