@@ -1457,6 +1457,9 @@ class JellyfinClient(
                 words("row_continue_listening"), RowDisplay(),
             )
             rows.CONTINUE_READING -> row(continueReading(libraryId), words("row_continue_reading"), RowDisplay())
+            rows.UNWATCHED_FAVORITES -> unwatchedFavouritesQuery(libraryId).let { q ->
+                row(items("Items", query = q), dev.raven.core.rows.UnwatchedFavourites.TITLE, RowDisplay(), rowMore("Items", query = q))
+            }
             rows.WATCHING_TOGETHER -> row(watchingTogether(), dev.raven.core.partners.TogetherRow.TITLE)
             rows.COMING_UP -> comingUpRow("app/$key")
             else -> null
