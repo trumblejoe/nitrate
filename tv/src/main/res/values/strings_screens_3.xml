@@ -452,7 +452,6 @@
     <string name="effects_settings_day_more">%1$s: one day more</string>
     <string name="effects_settings_press_back">Press Back to close</string>
     <string name="effects_settings_close">Close</string>
-    <string name="effects_settings_page_theme_title">%1$s: theme</string>
     <string-array name="effects_settings_months_short">
         <item>Jan</item>
         <item>Feb</item>

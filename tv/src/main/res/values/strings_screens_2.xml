@@ -632,7 +632,6 @@
     <string name="page_setup_rename_section">Rename section</string>
     <string name="page_setup_default_page_name">My page</string>
     <string name="page_setup_own_section">Your own section</string>
-    <string name="page_setup_theme">Theme</string>
     <string name="page_setup_sections">Sections</string>
     <string name="page_setup_always">Always</string>
     <string name="page_setup_add_section">Add your own section</string>
@@ -647,15 +646,8 @@
     <string name="page_setup_library">Library</string>
     <string name="page_setup_default_section_name">My section</string>
     <string name="page_setup_background">Background</string>
-    <string name="page_setup_title_theme">Title theme</string>
-    <string name="page_setup_title_theme_on">On</string>
-    <string name="page_setup_title_theme_off">Off</string>
     <string name="page_setup_background_automatic">Automatic</string>
     <string name="page_setup_background_automatic_detail">The title\'s picture; plain behind library lists laid out posters first</string>
-    <string name="page_setup_background_title">%1$s: background</string>
-    <string name="page_setup_layout">Layout</string>
-    <string name="page_setup_default_layout">Uses the default layout</string>
-    <string name="page_setup_its_own">Its own</string>
 
     <!-- Settings: TV and receiver check -->
     <string name="tv_check_closed">The TV check closed</string>

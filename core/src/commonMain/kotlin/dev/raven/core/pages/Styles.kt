@@ -99,6 +99,9 @@ enum class AppStyle(val theme: AppTheme?, val detail: Words, val label: Words? =
     }
 
     companion object {
+        /** The styles offered first in Customize; the rest are under More styles. */
+        val RECOMMENDED = listOf(GLASS, MARQUEE, EDITORIAL, PAPER, SIGNAL, DRENCH, VELVET, STEADY)
+
         /** The style Easy mode suggests (once: [StyleSuggestion]). */
         val EASY = SOFT
 

@@ -115,19 +115,23 @@ fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.ra
     customize.preview.Settle(stored)
     // With a choice in focus in Customize, the page shows it before it's chosen.
     val prefs = dev.raven.core.pages.PageLooks.forPage(customize.preview.on(stored), pageKey)
-    val theme = pageKey?.let { prefs.pageThemes[it] }
+    val theme = pageKey?.let { dev.raven.core.pages.Atmosphere.theme(prefs, it) }
     val occasion = dev.raven.tv.ui.effects.rememberOccasion(prefs.effects)
     val themed = !prefs.easyMode
     val cornerRoom = LocalCornerRoom.current
     val clear = Modifier.padding(start = insets.start, top = insets.top, end = insets.end, bottom = insets.bottom)
     val behind = remember { dev.raven.tv.ui.effects.ThemeBehind() }
-    val backdrop = pageKey?.let { prefs.pageBackdrops[it] } ?: dev.raven.core.effects.PageBackdrop.ARTWORK
+    val chosenBackdrop = pageKey?.let { dev.raven.core.pages.Atmosphere.backdrop(prefs, it) }
+    val backdrop = chosenBackdrop ?: dev.raven.core.effects.PageBackdrop.ARTWORK
     // Drench takes the focused title's colour (only read in Drench: the picture's colour costs a small download).
     if (dev.raven.core.look.Drench.moves(prefs.appTheme)) dev.raven.showviews.look.DrenchFrom(dev.raven.tv.ui.effects.rememberArtColor(behind.artwork))
-    androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.effects.LocalThemeBehind provides behind) {
+    if (pageKey != null) dev.raven.tv.ui.pages.CustomizeLayer(customize, pageKey)
+    // The page in the theme being tried, if one is (the panel, the menu and everything else stay in the one in use).
+    val trying = prefs.appTheme != stored.appTheme || prefs.trueBlack != stored.trueBlack
+    androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.effects.LocalThemeBehind provides behind, dev.raven.tv.ui.components.LocalDisplayPrefs provides prefs) { dev.raven.tv.ui.theme.RavenTheme {
         // A menu's page is made smaller with its menu ([MainMenu]).
-        dev.raven.tv.ui.pages.BesideCustomize(host == null && customize.request != null) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-            if (behind.plain && pageKey?.let { prefs.pageBackdrops[it] } == null) androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(dev.raven.tv.ui.library.plainGround()))
+        dev.raven.tv.ui.pages.BesideCustomize(host == null && customize.request != null) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().then(if (trying) Modifier.background(MaterialTheme.colorScheme.background) else Modifier)) {
+            if (behind.plain && chosenBackdrop == null) androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(dev.raven.tv.ui.library.plainGround()))
             else if (behind.titles > 0 || !backdrop.followsTitle) dev.raven.tv.ui.effects.PageBackground(backdrop, behind.artwork, clean = behind.clean, steadyEnd = behind.steadyEnd)
             // Title theme: the focused title's ClearArt between the theme's far layer and its middle one
             // (snow falls in front of it); the title theme's own embers give way to a theme or occasion.
@@ -141,7 +145,6 @@ fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.ra
                 if (themed) dev.raven.tv.ui.effects.EffectsLayer(theme, occasion, prefs.effects, clear, depths = setOf(dev.raven.tv.ui.effects.Depth.MID))
             }
             androidx.compose.runtime.CompositionLocalProvider(
-                dev.raven.tv.ui.components.LocalDisplayPrefs provides prefs,
                 dev.raven.tv.ui.pages.LocalLayoutPage provides pageKey,
                 dev.raven.tv.ui.pages.LocalCustomizeHost provides customize.takeIf { pageKey != null },
                 // The clock and the menu's profile corner (Search, the avatar) both keep the top end clear.
@@ -149,10 +152,9 @@ fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.ra
             ) { content() }
             // The clock, top end, clear of the menu; the page keeps that corner free (LocalClockRoom).
             if (prefs.tvClock) dev.raven.tv.ui.components.PageClock(Modifier.align(androidx.compose.ui.Alignment.TopEnd).then(clear).padding(top = 20.dp, end = 28.dp + cornerRoom))
-            if (pageKey != null) dev.raven.tv.ui.pages.CustomizeLayer(customize, pageKey)
             if (themed) dev.raven.tv.ui.effects.EffectsLayer(theme, occasion, prefs.effects, clear, depths = dev.raven.tv.ui.effects.INFRONT)
         } }
-    }
+    } }
 }
 
 /** The focused title's ClearArt (if any) and owner once focus has rested on it a moment (so pressing along a row doesn't flash every title's). */

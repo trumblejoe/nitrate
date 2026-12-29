@@ -53,7 +53,6 @@ import dev.raven.core.effects.PageTheme
 import dev.raven.tv.ui.components.TvTextField
 import dev.raven.tv.ui.lists.TvDialog
 import dev.raven.tv.ui.rows.PageEditor
-import dev.raven.tv.ui.effects.withTheme
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import dev.raven.tv.R
@@ -75,16 +74,12 @@ fun HomeSetupScreen(container: AppContainer) {
     val stored = rememberStoredPrefs(container)
     val pages by remember(user) { user?.let { container.displaySettings.customPages(it) } ?: kotlinx.coroutines.flow.flowOf(emptyList()) }.collectAsState(emptyList())
     fun save(next: List<CustomPage>) { val u = user ?: return; scope.launch { container.displaySettings.saveCustomPages(u, next) } }
-    var choosingTheme by remember { mutableStateOf(false) }
     var actingHome by remember { mutableStateOf(false) }
     var acting by remember { mutableStateOf<CustomPage?>(null) }
     var renaming by remember { mutableStateOf<CustomPage?>(null) }
     var adding by remember { mutableStateOf(false) }
     var editingHome by remember { mutableStateOf(false) }
     var editingPage by remember { mutableStateOf<CustomPage?>(null) }
-    if (choosingTheme) ThemeChoice(container, PageKeys.HOME, stringResource(R.string.page_setup_home)) { choosingTheme = false }
-    var choosingBackground by remember { mutableStateOf(false) }
-    if (choosingBackground) BackgroundChoice(container, PageKeys.HOME, stringResource(R.string.page_setup_home)) { choosingBackground = false }
 
     // Only the sections: the page's theme, background and layout are beside them in Customize → This page.
     SetupPage(stringResource(R.string.page_setup_home), first) {
@@ -178,21 +173,6 @@ private fun SetupPage(title: String, first: FocusRequester, content: androidx.co
 }
 
 @Composable
-internal fun ThemeItem(theme: PageTheme?, focus: FocusRequester?, onClick: () -> Unit) {
-    // Focus starts here, once: asked for after the row is built (asking earlier does nothing), and
-    // never again (a list loading later used to pull focus back here, even out of an open picker).
-    var taken by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    if (focus != null) LaunchedEffect(Unit) { if (!taken) { kotlinx.coroutines.android.awaitFrame(); runCatching { focus.requestFocus() }; taken = true } }
-    val modifier = if (focus != null) Modifier.focusRequester(focus) else Modifier
-    ListItem(
-        selected = false, onClick = onClick,
-        headlineContent = { Text(stringResource(R.string.page_setup_theme)) },
-        trailingContent = { Text("${(theme ?: PageTheme.NONE).label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-        modifier = modifier,
-    )
-}
-
-@Composable
 private fun TabsLabel() {
     Text(stringResource(R.string.page_setup_sections), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
 }
@@ -275,11 +255,7 @@ fun LibraryTabsScreen(container: AppContainer, libraryId: String) {
     var renaming by remember { mutableStateOf<LibraryTab?>(null) }
     var adding by remember { mutableStateOf(false) }
     var editingRows by remember { mutableStateOf<LibraryTab?>(null) }
-    var choosingTheme by remember { mutableStateOf(false) }
     val prefs = dev.raven.tv.ui.components.LocalDisplayPrefs.current
-    if (choosingTheme) ThemeChoice(container, PageKeys.library(libraryId), lib?.name ?: stringResource(R.string.page_setup_library)) { choosingTheme = false }
-    var choosingBackground by remember { mutableStateOf(false) }
-    if (choosingBackground) BackgroundChoice(container, PageKeys.library(libraryId), lib?.name ?: stringResource(R.string.page_setup_library)) { choosingBackground = false }
 
     // Only the sections: the page's theme, background and layout are beside them in Customize → This page.
     SetupPage(lib?.name ?: stringResource(R.string.page_setup_library), first) {
@@ -340,109 +316,5 @@ fun LibraryTabsScreen(container: AppContainer, libraryId: String) {
             }
             PageEditor("${lib.name} · ${tab.label.text()}", vm, server, libraryId = lib.id, onDone = { editingRows = null })
         }
-    }
-}
-
-/** Picks [pageKey]'s theme and saves it in the display profile. */
-@Composable
-internal fun ThemeChoice(container: AppContainer, pageKey: String, name: String, onDone: () -> Unit) {
-    // What's stored, not the page's view of it (this opens from inside a page).
-    val prefs = rememberStoredPrefs(container)
-    dev.raven.tv.ui.effects.PageThemePicker(name, prefs.pageThemes[pageKey] ?: dev.raven.core.effects.PageTheme.NONE, onPick = { theme ->
-        // The stored settings, not a page's own view of them (this can open from inside a page).
-        container.changePrefs { it.withTheme(pageKey, theme) }
-        onDone()
-    }, onDismiss = onDone)
-}
-
-/** The page's background: the title's picture, a colour from it, a gradient or a flat colour. */
-@Composable
-internal fun TitleThemeItem(on: Boolean, onClick: () -> Unit) {
-    // The focused title's own cutout standing in the page's picture (core themes/TitleThemes), on or off for this page.
-    ListItem(
-        selected = false, onClick = onClick,
-        headlineContent = { Text(stringResource(R.string.page_setup_title_theme)) },
-        trailingContent = { Text(stringResource(if (on) R.string.page_setup_title_theme_on else R.string.page_setup_title_theme_off), color = dev.raven.tv.ui.theme.accentText()) },
-    )
-}
-
-@Composable
-internal fun BackgroundItem(choice: dev.raven.core.effects.PageBackdrop?, onClick: () -> Unit) {
-    val c = choice ?: dev.raven.core.effects.PageBackdrop.ARTWORK
-    ListItem(
-        selected = false, onClick = onClick,
-        headlineContent = { Text(stringResource(R.string.page_setup_background)) },
-        leadingContent = { Swatch(c) },
-        trailingContent = { Text("${choice?.label?.text() ?: stringResource(R.string.page_setup_background_automatic)}  ›", color = dev.raven.tv.ui.theme.accentText()) },
-    )
-}
-
-/** A small sample of a background (the smart ones in a stand-in colour). */
-@Composable
-private fun Swatch(choice: dev.raven.core.effects.PageBackdrop) {
-    Box(Modifier.size(width = 54.dp, height = 32.dp).clip(androidx.tv.material3.MaterialTheme.shapes.small).background(androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant)) {
-        when (choice.kind) {
-            dev.raven.core.effects.PageBackdrop.Kind.ARTWORK -> Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF6B4A2B), Color(0xFF24324A)))))
-            dev.raven.core.effects.PageBackdrop.Kind.SMART_GRADIENT -> Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF7A3B52), Color(0xFF2E1520), Color(0xFF050608)))))
-            dev.raven.core.effects.PageBackdrop.Kind.SMART_COLOUR -> Box(Modifier.fillMaxSize().background(Color(0xFF3A2131)))
-            else -> dev.raven.tv.ui.effects.PageBackground(choice, null)
-        }
-    }
-}
-
-/** Picks [pageKey]'s background and saves it in the display profile. */
-@Composable
-internal fun BackgroundChoice(container: AppContainer, pageKey: String, name: String, onDone: () -> Unit) {
-    val prefs = rememberStoredPrefs(container)
-    val now = prefs.pageBackdrops[pageKey]
-    val focus = remember { FocusRequester() }
-    TvDialog(onDismiss = onDone, width = 640) {
-        Text(stringResource(R.string.page_setup_background_title, name), style = MaterialTheme.typography.headlineSmall)
-        ListItem(
-            selected = now == null,
-            onClick = {
-                container.changePrefs { p -> p.copy(pageBackdrops = p.pageBackdrops - pageKey) }
-                onDone()
-            },
-            headlineContent = { Text(stringResource(R.string.page_setup_background_automatic)) },
-            supportingContent = { Text(stringResource(R.string.page_setup_background_automatic_detail)) },
-            leadingContent = { Swatch(dev.raven.core.effects.PageBackdrop.ARTWORK) },
-            modifier = if (now == null) Modifier.focusRequester(focus) else Modifier,
-        )
-        dev.raven.core.effects.PageBackdrop.entries.forEach { b ->
-            ListItem(
-                selected = b == now,
-                onClick = {
-                    container.changePrefs { p -> p.copy(pageBackdrops = p.pageBackdrops + (pageKey to b)) }
-                    onDone()
-                },
-                headlineContent = { Text(b.label.text()) },
-                supportingContent = { Text(b.detail.text()) },
-                leadingContent = { Swatch(b) },
-                modifier = if (b == now) Modifier.focusRequester(focus) else Modifier,
-            )
-        }
-    }
-    TakeFocus(focus)
-}
-
-/** A page's layout from its setup: the same choices as the Customize panel's Layout. */
-@Composable
-internal fun LayoutItem(container: AppContainer, pageKey: String) {
-    val prefs = rememberStoredPrefs(container)
-    var open by remember { mutableStateOf(false) }
-    ListItem(
-        selected = false, onClick = { open = true },
-        headlineContent = { Text(stringResource(R.string.page_setup_layout)) },
-        supportingContent = { Text(if (dev.raven.core.pages.PageLooks.hasOwn(prefs, pageKey)) stringResource(R.string.page_setup_its_own) else stringResource(R.string.page_setup_default_layout)) },
-        trailingContent = { Text("›", color = dev.raven.tv.ui.theme.accentText()) },
-    )
-    if (open) {
-        val focus = remember { FocusRequester() }
-        TvDialog(onDismiss = { open = false }, width = 620) {
-            Text(stringResource(R.string.page_setup_layout), style = MaterialTheme.typography.headlineSmall)
-            LazyColumn(Modifier.heightIn(max = 520.dp)) { layoutItems(container, pageKey, focus) }
-        }
-        TakeFocus(focus)
     }
 }

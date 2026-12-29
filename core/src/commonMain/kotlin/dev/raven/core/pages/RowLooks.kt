@@ -65,6 +65,9 @@ object RowLooks {
         return before.entries.fold(PageLooks.applyEverywhere(looked, LAYOUT).copy(pageLooks = emptyMap())) { p, (page, look) -> PageLooks.applyToPage(p, page, look) }
     }
 
+    /** [useOnEveryRow] chosen on [pageKey]'s page, which shows it too where its own layout has no cards. */
+    fun useOnEveryRow(prefs: DisplayPrefs, pageKey: String, display: RowDisplay): DisplayPrefs = showOnPage(useOnEveryRow(prefs, display), pageKey, display)
+
     /** Whether a custom row's look was chosen, not just what a new row of its kind starts with. */
     fun isOwn(entry: RowEntry): Boolean = entry.isCustom && entry.display != null && entry.display.normalized() != PageComposer.defaultDisplay(entry.source)
 }

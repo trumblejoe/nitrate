@@ -162,6 +162,8 @@ data class CustomPage(val id: String, val title: String, val pinned: Boolean = t
 /** Page keys: what layouts are saved against. */
 object PageKeys {
     const val HOME = "home"
+    /** What every page has until it has its own (its theme, background and title themes: [Atmosphere]). */
+    const val EVERY = "every"
     /** Every details page (films, shows, seasons, episodes): one setting for them all. */
     const val DETAILS = "details"
     /** Every playlist's page (for title themes: the entry marked NEXT, or the one in focus). */

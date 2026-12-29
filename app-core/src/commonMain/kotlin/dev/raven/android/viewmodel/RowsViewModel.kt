@@ -106,8 +106,46 @@ class RowsViewModel(
     /** Shows [row] as [display] without saving it; null: back as it was. */
     fun tryLook(row: MediaRow, display: RowDisplay?) { trying.value = if (display == null) emptyMap() else mapOf(row.key to display) }
 
+    /** Shows every row on the page as [look] makes it, without saving; null: back as they were. */
+    fun tryEveryRow(look: ((MediaRow) -> RowDisplay)?) {
+        trying.value = if (look == null) emptyMap() else (state.value as? RowsState.Loaded)?.rows.orEmpty().associate { it.key to look(it) }
+    }
+
+    /** The looks being tried were saved elsewhere (for every row): they go once the page shows the same, so no row flicks back. */
+    fun settleTried() {
+        if (tryingPlain.value) viewModelScope.launch {
+            kotlinx.coroutines.withTimeoutOrNull(SAVED_LOOK_MS) { everyRow.first { it == null } }
+            tryingPlain.value = false
+        }
+        val tried = trying.value
+        if (tried.isEmpty()) return
+        viewModelScope.launch {
+            kotlinx.coroutines.withTimeoutOrNull(SAVED_LOOK_MS) {
+                combine(saved, state) { s, now -> (now as? RowsState.Loaded)?.rows.orEmpty().filter { it.key in tried }.all { (s[it.key] ?: it.defaultDisplay) == tried[it.key] } }.first { it }
+            }
+            if (trying.value == tried) trying.value = emptyMap()
+        }
+    }
+
+    /** Saves the look [look] makes of each row on this page as its own. */
+    fun saveEveryRow(look: (MediaRow) -> RowDisplay) {
+        val rows = (state.value as? RowsState.Loaded)?.rows.orEmpty()
+        val (custom, app) = rows.partition { r -> entries.value.any { it.isCustom && it.rowKey == r.key } }
+        val looks = custom.associate { it.key to look(it) }
+        if (looks.isNotEmpty()) updateEntries { list -> list.map { e -> looks[e.rowKey]?.takeIf { e.isCustom }?.let { e.copy(display = it) } ?: e } }
+        val user = userId ?: return
+        viewModelScope.launch { app.forEach { store.save(user, it, look(it)) } }
+        settleTried()
+    }
+
     /** The look every row without its own has ("Use on every row"). */
     private val everyRow: Flow<RowDisplay?> = (userId?.let { u -> store.prefs(u).map { it.rowLook?.normalized() } } ?: flowOf(null)).distinctUntilChanged()
+
+    /** Trying the rows without that look, each as it comes ([tryRowsAsTheyCome]). */
+    private val tryingPlain = MutableStateFlow(false)
+
+    /** Shows the rows without a look of their own as they come, without "Use on every row"'s; false: back as it was. */
+    fun tryRowsAsTheyCome(on: Boolean) { tryingPlain.value = on }
 
     /** Every entry on the page, hidden ones included, in order: what the editor shows. */
     val entries: StateFlow<List<RowEntry>> = combine(layout, builtIn) { l, b -> PageComposer.entries(b?.getOrNull().orEmpty().map { it.key }, l) }
@@ -121,7 +159,7 @@ class RowsViewModel(
     private class HeardMark(val state: dev.raven.core.model.UserState, val saved: Boolean, val atMs: Long)
     private val heardMarks = MutableStateFlow<Map<String, HeardMark>>(emptyMap())
 
-    val state: StateFlow<RowsState> = combine(builtIn, entries, custom, combine(defaults, everyRow, ::Pair), heardMarks) { b, e, loaded, (look, every), heard ->
+    val state: StateFlow<RowsState> = combine(builtIn, entries, custom, combine(defaults, combine(everyRow, tryingPlain) { look, plain -> look.takeUnless { plain } }, ::Pair), heardMarks) { b, e, loaded, (look, every), heard ->
         // Custom rows with no look of their own take every row's too.
         val c = if (every == null) loaded else loaded.mapValues { (id, row) -> if (e.any { it.id == id && it.display != null }) row else row.copy(defaultDisplay = every) }
         when {

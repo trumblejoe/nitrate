@@ -289,7 +289,7 @@ fun BrowseLibrary(
             onColumns = { n -> vm.update { it.copy(columns = if (n == null) it.columns - it.view else it.columns + (it.view to n)) } },
             composition = options.composition, lines = options.collageLines,
             onComposition = { c -> vm.update { it.copy(composition = c) } }, onLines = { l -> vm.update { it.copy(collageLines = l) } },
-            gridDetails = options.gridDetails, onGridDetails = { d -> vm.update { it.copy(gridDetails = d) } },
+            gridDetails = options.gridDetails, onGridDetails = { d -> vm.update { it.copy(gridDetails = d) } }, wholeLibrary = true,
         ),
         refocus = sortButton,
     )
@@ -433,7 +433,7 @@ fun BrowseLibrary(
         cutout = shown?.takeIf { details }?.let(repository::clearArtUrl), cutoutOwner = shown?.takeIf { it.kind in dev.raven.core.themes.TitleThemes.WITH_ART }?.let { dev.raven.core.themes.themeOwnerId(it) },
         cutoutBottom = dev.raven.tv.ui.effects.GridCutoutBottom, plain = !details)
     // The picture whole behind the details; darker under the posters so their words read.
-    val backdropChoice = dev.raven.tv.ui.pages.LocalLayoutPage.current?.let { prefs.pageBackdrops[it] } ?: dev.raven.core.effects.PageBackdrop.ARTWORK.takeIf { details }
+    val backdropChoice = dev.raven.tv.ui.pages.LocalLayoutPage.current?.let { dev.raven.core.pages.Atmosphere.backdrop(prefs, it) } ?: dev.raven.core.effects.PageBackdrop.ARTWORK.takeIf { details }
     val wholeArtwork = backdropChoice?.kind == dev.raven.core.effects.PageBackdrop.Kind.ARTWORK && backdropUrl != null
     if (wholeArtwork) GridShade(details)
     // The user's own choice of artwork across the page has the picture already.

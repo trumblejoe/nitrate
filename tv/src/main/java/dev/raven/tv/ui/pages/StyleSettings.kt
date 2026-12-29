@@ -277,13 +277,21 @@ internal fun AppContainer.clearRowLooks(keys: Set<String>) {
     if (keys.isNotEmpty()) saveScope.launch { displaySettings.clearRowLooks(user, keys) }
 }
 
-/** Every row, on every page, takes [display]; none keeps a look of its own. */
-internal fun AppContainer.useOnEveryRow(display: dev.raven.core.rows.RowDisplay) {
+/** Every row, on every page, takes [display], chosen on [pageKey]'s page; none keeps a look of its own. */
+internal fun AppContainer.useOnEveryRow(pageKey: String, display: dev.raven.core.rows.RowDisplay) {
     val user = server.userId ?: return
     saveScope.launch {
-        displaySettings.updatePrefs(user) { dev.raven.core.pages.RowLooks.useOnEveryRow(it, display) }
+        displaySettings.updatePrefs(user) { dev.raven.core.pages.RowLooks.useOnEveryRow(it, pageKey, display) }
         displaySettings.clearRowLooks(user)
     }
+}
+
+/** The views chosen in each library, as they change. */
+@Composable
+internal fun rememberLibraryViews(container: AppContainer): LibraryViews {
+    val user = container.server.userId
+    val flow = remember(user) { user?.let { container.displaySettings.libraryViews(it) } ?: kotlinx.coroutines.flow.flowOf(emptyMap()) }
+    return flow.collectAsState(emptyMap()).value
 }
 
 /** The rows with a look of their own, as they change. */
