@@ -260,11 +260,11 @@ private fun HomeBar(actions: AppActions, scrolled: Boolean, title: (@Composable 
 }
 
 /** With nothing to carry on with: the newest titles, from the first Latest row there is. */
-private fun newestTitles(rows: List<MediaRow>): List<Pair<MediaItem, MediaRow>> =
+internal fun newestTitles(rows: List<MediaRow>): List<Pair<MediaItem, MediaRow>> =
     rows.firstOrNull { it.key.startsWith(LATEST) && it.items.isNotEmpty() }?.let { row -> row.items.filter { it.isPlayable || it.kind == ItemKind.SERIES }.take(5).map { it to row } }.orEmpty()
 
 /** [rows] with the large title left out of its own row (the row too, when it held nothing else). */
-private fun without(rows: List<MediaRow>, large: Pair<MediaItem, MediaRow>): List<MediaRow> =
+internal fun without(rows: List<MediaRow>, large: Pair<MediaItem, MediaRow>): List<MediaRow> =
     rows.map { if (it.key == large.second.key) it.copy(items = it.items - large.first) else it }.filter { it.key != large.second.key || it.items.isNotEmpty() }
 
 /** A library's newest titles on Home, by library. */
@@ -285,10 +285,10 @@ private class RowInView(private val list: androidx.compose.foundation.lazy.LazyL
 }
 
 /** How wide a window must be before Home sets a title beside its rows. */
-private val HERO_WIDTH = 1000.dp
+internal val HERO_WIDTH = 1000.dp
 
 /** The titles to carry on with (what's under way, then what's next; each once, up to eight) and the row they came from. */
-private fun heroTitles(rows: List<MediaRow>): List<Pair<MediaItem, MediaRow>> =
+internal fun heroTitles(rows: List<MediaRow>): List<Pair<MediaItem, MediaRow>> =
     rows.filter { it.key == dev.raven.core.rows.ContinueAndNext.KEY }
         .flatMap { row -> row.items.filter { it.isPlayable }.map { it to row } }
         .distinctBy { it.first.cardId }
@@ -299,7 +299,7 @@ private fun heroTitles(rows: List<MediaRow>): List<Pair<MediaItem, MediaRow>> =
  * and Resume or Play. Swiped for the next one; its row's name sits at the top, in capitals as on the TV.
  */
 @Composable
-private fun HomeHero(titles: List<Pair<MediaItem, MediaRow>>, rowActions: AppActions, modifier: Modifier) {
+internal fun HomeHero(titles: List<Pair<MediaItem, MediaRow>>, rowActions: AppActions, modifier: Modifier) {
     val server = rowActions.server
     val prefs = LocalDisplayPrefs.current
     val items = spoilerSafe(titles.map { it.first })

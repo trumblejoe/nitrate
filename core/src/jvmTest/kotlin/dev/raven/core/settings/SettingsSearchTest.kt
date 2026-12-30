@@ -42,9 +42,9 @@ class SettingsSearchTest {
         assertEquals(SettingsPlace.CUSTOMIZE_LAYOUT_FINE, place("clock", tv = true))
         assertEquals(SettingsPlace.CUSTOMIZE_STYLE_FINE, place("true black", tv = true))
         assertEquals(SettingsPlace.CUSTOMIZE_ATMOSPHERE, place("true black", tv = false))
-        // One place each app can open: the phone has no layout parts and no guide yet.
+        // One place each app can open: the phone has no layout parts.
         val phone = SettingsSearch.entries.filter { it.on != SettingsOn.TV }.map { it.place }.filter { it.name.startsWith("CUSTOMIZE") }.toSet()
-        assertEquals(setOf(SettingsPlace.CUSTOMIZE, SettingsPlace.CUSTOMIZE_STYLE, SettingsPlace.CUSTOMIZE_ROWS_FINE, SettingsPlace.CUSTOMIZE_INFORMATION_FINE, SettingsPlace.CUSTOMIZE_ATMOSPHERE, SettingsPlace.CUSTOMIZE_TITLES, SettingsPlace.CUSTOMIZE_TITLES_PARTS), phone)
+        assertEquals(setOf(SettingsPlace.CUSTOMIZE, SettingsPlace.CUSTOMIZE_GUIDE, SettingsPlace.CUSTOMIZE_STYLE, SettingsPlace.CUSTOMIZE_ROWS_FINE, SettingsPlace.CUSTOMIZE_INFORMATION_FINE, SettingsPlace.CUSTOMIZE_ATMOSPHERE, SettingsPlace.CUSTOMIZE_TITLES, SettingsPlace.CUSTOMIZE_TITLES_PARTS), phone)
     }
 
     @Test fun `every word typed must match`() {

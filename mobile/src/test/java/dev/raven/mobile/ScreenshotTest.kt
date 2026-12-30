@@ -118,6 +118,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performMouseInput
@@ -4397,12 +4398,95 @@ class ScreenshotTest {
     }) { SettingsPageScreen(it, SettingsPage.DISPLAY) }
 
     /** Display's card on Marquee with one change since (the season page); the TV's own menu isn't counted. */
+    private fun openGuide() { openCustomize(); tapInSheet("Help me choose"); settle(1_500) }
+
+    /** Taps the picture called [name] in Help me choose, swiping it into reach first. */
+    private fun pick(name: String) {
+        val it = androidx.compose.ui.test.hasContentDescription("$name. ", substring = true) and androidx.compose.ui.test.hasClickAction()
+        repeat(16) { n ->
+            if (compose.onAllNodes(it).fetchSemanticsNodes().isNotEmpty()) return@repeat
+            compose.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performTouchInput { if (n < 4) swipeRight() else swipeLeft() }
+            settle(700)
+        }
+        compose.onAllNodes(it).onFirst().performClick()
+        compose.waitForIdle(); settle(1_500); compose.waitForIdle()
+    }
+
+    /** Help me choose: the styles as pictures of the user's own Home, the one in use marked. */
+    @Test fun customizeGuide() {
+        shoot("phone-guide-style", act = ::openGuide) { MainScreen(it) {} }
+        compose.onNodeWithText("Which look do you like?").assertExists()
+        compose.onNodeWithContentDescription("Question 1 of 5").assertExists()
+        compose.onNodeWithContentDescription("Glass. ", substring = true).assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "In use"))
+        // Back on the first question is Customize again, and nothing changed.
+        compose.onNodeWithText("Back").performClick()
+        compose.waitForIdle(); settle(800)
+        compose.onNodeWithText("Every page").assertExists()
+        org.junit.Assert.assertEquals(DisplayPrefs(), prefsNow().copy(style = null))
+    }
+
+    @Test fun customizeGuideHome() {
+        shoot("phone-guide-home", act = { openGuide(); pick("Marquee") }) { MainScreen(it) {} }
+        compose.onNodeWithText("How should Home open?").assertExists()
+        // Back asks the one before again, with the answer given.
+        compose.onNodeWithText("Back").performClick()
+        compose.waitForIdle(); settle(1_000)
+        compose.onNodeWithContentDescription("Marquee. ", substring = true).assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "In use"))
+    }
+
+    @Test fun customizeGuideRows() = shoot("phone-guide-rows", act = { openGuide(); pick("Glass"); pick("Artwork rows") }) { MainScreen(it) {} }
+
+    @Test fun customizeGuideInformation() = shoot("phone-guide-information", act = { openGuide(); pick("Glass"); pick("Large title"); pick("Each its own") }) { MainScreen(it) {} }
+
+    /** The result: the page with the answers, nothing saved until Use this look, a line asking its question again; Undo takes it all back. */
+    @Test fun customizeGuideResult() {
+        shoot("phone-guide-result", act = { openGuide(); pick("Marquee"); pick("Artwork rows"); compose.onNodeWithText("Finish now").performClick(); compose.waitForIdle(); settle(2_000) }) { MainScreen(it) {} }
+        listOf("Nothing is saved until you use it.", "This is your page", "Marquee", "Artwork rows").forEach { compose.onNodeWithText(it).assertExists() }
+        val before = prefsNow()
+        org.junit.Assert.assertTrue("saved too soon", before.style != dev.raven.core.pages.AppStyle.MARQUEE)
+        tapInSheet("Information"); settle(1_000)
+        pick("Minimal")
+        compose.onNodeWithText("This is your page").assertExists()
+        tapInSheet("Use this look")
+        settleUntil("the look wasn't saved") { prefsNow().let { it.style == dev.raven.core.pages.AppStyle.MARQUEE && it.mobileHome == dev.raven.core.pages.MobileHome.ARTWORK_ROWS && dev.raven.core.pages.InformationLevel.matching(it) == dev.raven.core.pages.InformationLevel.MINIMAL } }
+        settleUntil("there's an Undo") { compose.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Undo").performClick()
+        settleUntil("Undo wasn't saved") { prefsNow() == before }
+    }
+
+    @Test fun customizeGuideLeave() {
+        shoot("phone-guide-left", act = { openGuide(); pick("Marquee"); compose.onNodeWithText("Finish now").performClick(); compose.waitForIdle(); settle(1_500); tapInSheet("Leave as it was") }) { MainScreen(it) {} }
+        compose.onNodeWithText("Every page").assertExists()
+        compose.onNodeWithText("Undo").assertDoesNotExist()
+        org.junit.Assert.assertTrue(prefsNow().style != dev.raven.core.pages.AppStyle.MARQUEE)
+    }
+
+    /** Rows and libraries set up on their own are asked about before the look is saved, and Undo brings them back. */
+    @Test fun customizeGuideKept() {
+        val row = dev.raven.core.rows.MediaRow("home/latest/lib-movies", dev.raven.core.words.Words.plain("Latest movies"), emptyList(), dev.raven.core.rows.RowDisplay())
+        val film = dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.FILM_STRIP)
+        shoot("phone-guide-kept", setup = { c -> c.displaySettings.save("user-1", row, film) }, wholeScreen = true, act = { openGuide(); pick("Glass"); pick("Large title"); pick("Large posters"); compose.onNodeWithText("Finish now").performClick(); compose.waitForIdle(); settle(1_500); tapInSheet("Use this look") }) { MainScreen(it) {} }
+        fun own() = kotlinx.coroutines.runBlocking { shot!!.displaySettings.rowLooks("user-1").first() }
+        org.junit.Assert.assertEquals(film, own().single().display)
+        compose.onNodeWithText("Use it everywhere").performClick()
+        settleUntil("every row has it") { prefsNow().rowLook?.size == dev.raven.core.rows.RowSize.LARGE && own().isEmpty() }
+        settleUntil("there's an Undo") { compose.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Undo").performClick()
+        settleUntil("the row's own look is back") { prefsNow().rowLook == null && own().singleOrNull()?.display == film }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi")
+    fun tabletCustomizeGuide() = shoot("tablet-guide", act = ::openGuide) { MainScreen(it) {} }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")
+    fun customizeGuideSideways() = shoot("phone-guide-sideways", act = ::openGuide) { MainScreen(it) {} }
+
     @Test fun displayLookCard() {
         shoot("phone-display-look", setup = { c ->
             val marquee = dev.raven.core.pages.Styles.pick(DisplayPrefs(), dev.raven.core.pages.AppStyle.MARQUEE)
             c.displaySettings.savePrefs("user-1", marquee.copy(seasonLayout = dev.raven.core.pages.SeasonLayout.GRID, tvMenu = dev.raven.core.pages.TvMenuStyle.TOP))
         }) { SettingsPageScreen(it, SettingsPage.DISPLAY) }
-        listOf("Marquee", "1 change", "Customize", "Easy mode").forEach { compose.onNodeWithText(it).assertExists() }
+        listOf("Marquee", "1 change", "Customize", "Help me choose", "Easy mode").forEach { compose.onNodeWithText(it).assertExists() }
         // One home for each setting: the theme and the rest are in Customize.
         compose.onNodeWithText("Accent colour").assertDoesNotExist()
     }

@@ -76,6 +76,8 @@ import dev.raven.core.pages.BrowseView
 import dev.raven.core.pages.DetailsLayout
 import dev.raven.core.pages.DisplayPrefs
 import dev.raven.core.pages.PageComposer
+import dev.raven.core.pages.PhoneGuide
+import dev.raven.core.pages.PhoneQuestion
 import dev.raven.core.pages.PageLayout
 import dev.raven.core.pages.RowEntry
 import dev.raven.core.pages.SeasonLayout
@@ -125,20 +127,22 @@ internal fun CustomizePages(state: CustomizeState, request: CustomizeRequest, ac
     val scope = Scope(state, request, actions, LocalDisplayPrefs.current, libraryViews, rowLooks, lightPages)
     val place = state.place
     Column(Modifier.fillMaxSize().padding(top = top)) {
-        Row(Modifier.fillMaxWidth().padding(start = if (state.path.size == 1) 20.dp else 4.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (state.path.size > 1) IconButton(onClick = { state.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.library_screens_back)) }
+        Row(Modifier.fillMaxWidth().padding(start = if (state.path.size == 1 && state.guide == null) 20.dp else 4.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (state.path.size > 1 || state.guide != null) IconButton(onClick = { state.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.library_screens_back)) }
             Column(Modifier.weight(1f)) {
                 Text(placeTitle(scope), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
                 val under = when (place) {
                     CustomizePlace.PAGE_ROWS -> Res.string.customize_rows_hint
                     CustomizePlace.TITLE -> Res.string.customize_titles_where
+                    CustomizePlace.GUIDE -> Res.string.guide_result_detail
                     else -> null
                 }
                 if (under != null) Text(stringResource(under), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             // Beside the picture otherwise.
             if (covers && state.steps.isNotEmpty()) TextButton(onClick = { state.undo() }) { Text(stringResource(Res.string.style_undo)) }
-            TextButton(onClick = { state.close() }) { Text(stringResource(Res.string.customize_done)) }
+            // Help me choose ends with one of its own two buttons.
+            if (state.guide == null) TextButton(onClick = { state.close() }) { Text(stringResource(Res.string.customize_done)) }
         }
         key(place) {
             val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp
@@ -158,6 +162,7 @@ internal fun CustomizePages(state: CustomizeState, request: CustomizeRequest, ac
                     CustomizePlace.PAGE_ROWS -> Unit
                     CustomizePlace.TITLE -> titlePages(scope)
                     CustomizePlace.TITLE_FINE -> titlePagesFine(scope)
+                    CustomizePlace.GUIDE -> guideResult(scope)
                     CustomizePlace.ROW -> item(key = "row") { OneRow(scope) }
                 }
                 item(key = "foot") { Box(Modifier.padding(bottom = bottom)) }
@@ -175,6 +180,7 @@ private fun placeTitle(scope: Scope): String = when (scope.state.place) {
     CustomizePlace.INFORMATION -> stringResource(Res.string.customize_information)
     CustomizePlace.ATMOSPHERE -> stringResource(Res.string.customize_atmosphere)
     CustomizePlace.STYLE_FINE, CustomizePlace.ROWS_FINE, CustomizePlace.INFORMATION_FINE, CustomizePlace.TITLE_FINE -> stringResource(Res.string.customize_fine_tune)
+    CustomizePlace.GUIDE -> stringResource(Res.string.guide_result)
     CustomizePlace.TITLE -> stringResource(if (scope.request.titlePage != null) Res.string.library_screens_customize else Res.string.customize_titles)
     CustomizePlace.CHANGES -> scope.prefs.style?.let { pluralStringResource(Res.plurals.customize_changes, scope.changes.size, scope.changes.size, styleName(it)) }.orEmpty()
     CustomizePlace.PAGE_ROWS -> stringResource(Res.string.customize_rows_on, scope.request.title)
@@ -203,6 +209,7 @@ internal fun placeWords(state: CustomizeState, request: CustomizeRequest): Tripl
             val look = DetailsLook.matching(LocalDisplayPrefs.current.detailsStyle)
             Triple(request.titlePage?.label?.text() ?: here, look?.label?.text() ?: stringResource(Res.string.style_your_own), look?.detail?.text() ?: stringResource(Res.string.customize_titles_own))
         }
+        CustomizePlace.GUIDE -> Triple(stringResource(Res.string.guide_result), stringResource(Res.string.guide_result_title), stringResource(Res.string.guide_result_about))
         CustomizePlace.ROW -> words(state.row?.title?.text().orEmpty(), stringResource(Res.string.customize_row_about))
     }
 }
@@ -283,6 +290,7 @@ private fun LazyListScope.main(scope: Scope) {
         item(key = "information") { Way(stringResource(Res.string.customize_information), InformationLevel.matching(prefs)?.label?.text() ?: stringResource(Res.string.style_your_own)) { state.go(CustomizePlace.INFORMATION) } }
         item(key = "atmosphere") { Way(stringResource(Res.string.customize_atmosphere), groundCalled(scope)) { state.go(CustomizePlace.ATMOSPHERE) } }
         val style = prefs.style
+        item(key = "guide") { Way(stringResource(Res.string.guide), detail = stringResource(Res.string.guide_detail)) { state.go(CustomizePlace.GUIDE) } }
         if (style != null && scope.changes.isNotEmpty()) item(key = "changes") {
             Way(pluralStringResource(Res.plurals.customize_changes, scope.changes.size, scope.changes.size, styleName(style)), detail = stringResource(Res.string.customize_changes_detail)) { state.go(CustomizePlace.CHANGES) }
         }
@@ -314,7 +322,7 @@ internal fun styleCalled(style: AppStyle?): String = style?.let { styleName(it) 
 
 /** What every row looks like, in a word or two. */
 @Composable
-private fun rowsCalled(prefs: DisplayPrefs): String =
+internal fun rowsCalled(prefs: DisplayPrefs): String =
     prefs.rowLook?.let { RowPick.matching(it)?.label?.text() ?: it.normalized().styleLabel.text() } ?: stringResource(Res.string.customize_rows_as_they_come)
 
 /** What's behind the pages: Raven's near-black, true black, or a light theme's paper. */
@@ -322,6 +330,68 @@ private fun rowsCalled(prefs: DisplayPrefs): String =
 private fun groundCalled(scope: Scope): String = stringResource(
     if (scope.lightPages) Res.string.customize_ground_light else if (scope.prefs.trueBlack) Res.string.customize_ground_black else Res.string.customize_ground_near_black,
 )
+
+// ---- Help me choose: what the answers came to ----
+
+private fun LazyListScope.guideResult(scope: Scope) {
+    val state = scope.state
+    val guide = state.guide ?: return
+    if (guide.at != null) return
+    val draft = guide.answers.on(scope.prefs)
+    val own = scope.rowLooks.map { it.key }.toSet()
+    item(key = "tried") {
+        val vm = scope.request.panel?.vm
+        // On the page itself, unsaved; rows with a look of their own keep it, as they would.
+        LaunchedEffect(draft) {
+            state.trying = draft
+            vm?.tryEveryRow { r -> if (r.key in own) vm.saved.value[r.key] ?: r.defaultDisplay else draft.rowLook?.normalized() ?: homeLook(draft, r.copy(defaultDisplay = vm.comesAs(r))) }
+        }
+    }
+    val light = guide.lightMode
+    PhoneQuestion.asked(draft, light).forEach { q ->
+        item(key = q.name) {
+            val value = when (q) {
+                PhoneQuestion.STYLE -> styleCalled(draft.style)
+                PhoneQuestion.HOME -> draft.mobileHome.label.text()
+                PhoneQuestion.ROWS -> rowsCalled(draft)
+                PhoneQuestion.INFORMATION -> InformationLevel.matching(draft)?.label?.text() ?: stringResource(Res.string.style_your_own)
+                PhoneQuestion.BACKGROUND -> stringResource(if (draft.trueBlack) Res.string.customize_ground_black else Res.string.customize_ground_near_black)
+            }
+            Way(stringResource(q.label), value) { state.untry(); guide.again(q) }
+        }
+    }
+    item(key = "end") {
+        var asking by remember { mutableStateOf<List<StyleChange>?>(null) }
+        val name = stringResource(Res.string.guide_chosen)
+        val detail = stringResource(Res.string.guide_chosen_detail)
+        fun use(everywhere: List<StyleChange>) {
+            val answers = guide.answers
+            state.leaveGuide(saved = true)
+            state.choose(name, detail) { user ->
+                updatePrefs(user) { answers.on(it) }
+                everywhere.filterIsInstance<StyleChange.Library>().map { it.libraryId }.toSet().takeIf { it.isNotEmpty() }?.let { useLibraryView(user, it, draft.libraryView) }
+                everywhere.filterIsInstance<StyleChange.Row>().map { it.key }.toSet().takeIf { it.isNotEmpty() }?.let { clearRowLooks(user, it) }
+            }
+        }
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = { state.leaveGuide() }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(Res.string.guide_leave), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+            androidx.compose.material3.Button(
+                onClick = {
+                    val kept = PhoneGuide.keptApart(scope.prefs, draft, scope.libraryViews, own)
+                    if (kept.isEmpty()) use(emptyList()) else asking = kept
+                }, Modifier.weight(1f).heightIn(min = 48.dp),
+            ) { Text(stringResource(Res.string.guide_use), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+        }
+        asking?.let { kept ->
+            RavenDialog(
+                onDismissRequest = { asking = null },
+                title = { Text(stringResource(Res.string.guide_own_title)) }, text = { Text(pluralStringResource(Res.plurals.guide_own_detail, kept.size, kept.size)) },
+                confirmButton = { TextButton(onClick = { asking = null; use(kept) }) { Text(stringResource(Res.string.guide_own_use)) } },
+                dismissButton = { TextButton(onClick = { asking = null; use(emptyList()) }) { Text(stringResource(Res.string.guide_own_keep)) } },
+            )
+        }
+    }
+}
 
 // ---- Style ----
 

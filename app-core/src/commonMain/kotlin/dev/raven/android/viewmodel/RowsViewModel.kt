@@ -112,6 +112,10 @@ class RowsViewModel(
         trying.value = if (look == null) emptyMap() else (state.value as? RowsState.Loaded)?.rows.orEmpty().associate { it.key to look(it) }
     }
 
+    /** [row]'s look as the server or its own settings give it, before every row's or how Home opens has a say. */
+    fun comesAs(row: MediaRow): RowDisplay =
+        (builtIn.value?.getOrNull()?.firstOrNull { it.key == row.key } ?: custom.value.values.firstOrNull { it.key == row.key } ?: row).defaultDisplay
+
     /** The looks being tried were saved elsewhere (for every row): they go once the page shows the same, so no row flicks back. */
     fun settleTried() {
         if (tryingPlain.value) viewModelScope.launch {

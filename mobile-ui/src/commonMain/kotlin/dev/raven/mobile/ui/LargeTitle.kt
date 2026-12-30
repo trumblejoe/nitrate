@@ -90,7 +90,7 @@ internal fun largeTitleHeight(width: Dp, height: Dp): Dp =
     if (width > height) height * 0.86f else (height * 0.62f).coerceIn(380.dp, 720.dp)
 
 /** What the large title fills with: its clean backdrop, else (none on the server) its poster. */
-private fun MediaServer.largeTitleImage(item: MediaItem): String? = backdropUrl(item, 1920) ?: fullShowcaseImage(item, portrait = true)
+internal fun MediaServer.largeTitleImage(item: MediaItem): String? = backdropUrl(item, 1920) ?: fullShowcaseImage(item, portrait = true)
 
 /**
  * The top of Home on a phone or an upright tablet (`MobileHome.LARGE_TITLE`): the title to carry on with, its artwork

@@ -130,4 +130,34 @@
     <string name="customize_titles_page">Page arrangement</string>
     <string name="customize_titles_extras">Extras</string>
     <string name="customize_titles_facts">Facts, on every page</string>
+    <!-- Help me choose -->
+    <string name="guide">Help me choose</string>
+    <string name="guide_detail">One question at a time</string>
+    <string name="guide_how">Tap the one you like. Swipe for more.</string>
+    <string name="guide_style">Which look do you like?</string>
+    <string name="guide_home">How should Home open?</string>
+    <string name="guide_rows">What should rows look like?</string>
+    <string name="guide_information">How much should be written about titles?</string>
+    <string name="guide_background">How dark should the background be?</string>
+    <string name="guide_step">Question %1$d of %2$d</string>
+    <string name="guide_finish">Finish now</string>
+    <string name="guide_in_use">In use</string>
+    <string name="guide_own_kept">What you have set up now.</string>
+    <string name="guide_near_black_detail">A very dark color, so panels and cards stand out from the page.</string>
+    <string name="guide_black_detail">Completely black, which saves power on an OLED screen.</string>
+    <string name="guide_result">Your look</string>
+    <string name="guide_result_detail">Tap a line to change that answer</string>
+    <string name="guide_result_title">This is your page</string>
+    <string name="guide_result_about">Nothing is saved until you use it.</string>
+    <string name="guide_use">Use this look</string>
+    <string name="guide_leave">Leave as it was</string>
+    <string name="guide_chosen">Your new look</string>
+    <string name="guide_chosen_detail">Every page has it now.</string>
+    <string name="guide_own_title">Use this look everywhere?</string>
+    <plurals name="guide_own_detail">
+        <item quantity="one">You have set up %1$d row or library yourself. It can take the new look, or stay as it is.</item>
+        <item quantity="other">You have set up %1$d rows and libraries yourself. They can take the new look, or stay as they are.</item>
+    </plurals>
+    <string name="guide_own_use">Use it everywhere</string>
+    <string name="guide_own_keep">Keep my own</string>
 </resources>

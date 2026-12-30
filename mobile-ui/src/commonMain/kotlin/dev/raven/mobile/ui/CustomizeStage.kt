@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import dev.raven.android.AppContainer
 import dev.raven.android.storage.DisplaySettingsStore
 import dev.raven.core.details.DetailsPageKind
+import dev.raven.core.pages.DisplayPrefs
 import dev.raven.core.rows.MediaRow
 import dev.raven.mobile.platform.PlatformBackHandler
 import dev.raven.mobile.platform.windowSizeDp
@@ -70,7 +71,9 @@ import org.jetbrains.compose.resources.stringResource
 enum class CustomizePlace {
     MAIN, STYLE, STYLE_FINE, LAYOUT, ROWS, ROWS_FINE, INFORMATION, INFORMATION_FINE, ATMOSPHERE, CHANGES, PAGE_ROWS, ROW,
     /** On a film's, show's, season's or episode's page. */
-    TITLE, TITLE_FINE;
+    TITLE, TITLE_FINE,
+    /** Help me choose: the questions one at a time over everything, then the look they make. */
+    GUIDE;
 
     val under: CustomizePlace? get() = when (this) {
         MAIN, TITLE -> null
@@ -105,6 +108,13 @@ class CustomizeState(private val container: AppContainer) {
     var everyPage by mutableStateOf(true)
     /** The row being looked at, outlined on the page. */
     var row by mutableStateOf<MediaRow?>(null)
+    /** Help me choose, while it's open. */
+    var guide by mutableStateOf<LookGuide?>(null)
+        private set
+    /** Settings the page is shown with, not saved: Help me choose's result. */
+    var trying by mutableStateOf<DisplayPrefs?>(null)
+    /** The result is saved: [trying] goes once the page has it. */
+    var settling by mutableStateOf(false)
     val steps = mutableStateListOf<CustomizeStep>()
     private val saving = Mutex()
 
@@ -115,19 +125,41 @@ class CustomizeState(private val container: AppContainer) {
         row = r.row
         everyPage = r.row == null && r.list == null && r.panel?.vm?.pageKey == dev.raven.core.pages.PageKeys.HOME
         path = generateSequence(r.start) { it.under }.toList().reversed()
+        guide = if (r.start == CustomizePlace.GUIDE) LookGuide() else null
+        trying = null
         request = r
     }
 
     fun close(r: CustomizeRequest? = request) {
         if (r == null || request !== r) return
+        if (guide != null) untry()
+        guide = null
         request = null
         row = null
         r.onClosed()
     }
 
-    fun go(place: CustomizePlace) { path = path + place }
+    fun go(place: CustomizePlace) {
+        if (place == CustomizePlace.GUIDE) guide = LookGuide()
+        path = path + place
+    }
+
+    /** The page as it's saved. */
+    fun untry() {
+        trying = null
+        request?.panel?.vm?.tryEveryRow(null)
+    }
+
+    /** Out of Help me choose, to the first page; [saved]: its look was, so the page keeps showing it until it's read back. */
+    fun leaveGuide(saved: Boolean = false) {
+        if (saved) { settling = true; request?.panel?.vm?.settleTried() } else untry()
+        guide = null
+        everyPage = true
+        path = listOf(CustomizePlace.MAIN)
+    }
 
     fun back() {
+        guide?.let { if (!it.back()) leaveGuide(); return }
         if (path.size < 2) return close()
         if (place == CustomizePlace.ROW) row = null
         path = path.dropLast(1)
@@ -221,6 +253,14 @@ fun CustomizeStage(actions: AppActions, content: @Composable () -> Unit) {
     // The sheet is always dark: whether the pages are is said before it.
     val lightPages = MaterialTheme.colorScheme.background.luminance() >= 0.5f
     val picture = stringResource(Res.string.customize_page_picture)
+    val saved = LocalDisplayPrefs.current
+    LaunchedEffect(saved, state.settling) {
+        if (!state.settling) return@LaunchedEffect
+        if (saved != state.trying) kotlinx.coroutines.delay(2_000)
+        state.trying = null
+        state.settling = false
+    }
+    val asking = state.guide?.at != null
     CompositionLocalProvider(LocalCustomize provides state) {
         Box(Modifier.fillMaxSize().then(if (showing != null) Modifier.background(BEHIND) else Modifier)) {
             Box(
@@ -240,7 +280,7 @@ fun CustomizeStage(actions: AppActions, content: @Composable () -> Unit) {
                         .clearAndSetSemantics { contentDescription = picture }
                         .focusProperties { onEnter = { cancelFocusChange() } }.focusGroup(),
                 ),
-            ) { content() }
+            ) { Tried(state.trying, saved, content) }
             if (showing != null) {
                 PlatformBackHandler(enabled = request != null) { state.back() }
                 // Over everything but the sheet: a tap on the page does nothing.
@@ -249,7 +289,7 @@ fun CustomizeStage(actions: AppActions, content: @Composable () -> Unit) {
                     Modifier.offset(places.left, places.top).size(places.picture).graphicsLayer { alpha = open }
                         .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(CORNER)),
                 )
-                AlwaysDark {
+                if (!asking) AlwaysDark {
                     Words(
                         state, showing,
                         if (places.side) Modifier.offset(places.left, places.top + places.picture.height + 16.dp).width(places.picture.width)
@@ -259,12 +299,26 @@ fun CustomizeStage(actions: AppActions, content: @Composable () -> Unit) {
                 }
                 // Down from (or beside) the picture; what fills it is the page's own.
                 val shape = if (places.side) RoundedCornerShape(topStart = glassCorner(), bottomStart = glassCorner()) else RoundedCornerShape(topStart = glassCorner(), topEnd = glassCorner())
-                Box(
+                if (!asking) Box(
                     (if (places.side) Modifier.align(Alignment.TopEnd).width(places.panel).height(window.height) else Modifier.align(Alignment.TopStart).padding(top = sheetTop(state, places, statusBar)))
                         .graphicsLayer { if (places.side) translationX = size.width * (1f - open) else translationY = size.height * (1f - open) }
                         .then(if (places.side) Modifier else Modifier.fillMaxSize())
                         .darkGlass(shape, solid = true),
                 ) { OnGlass { CompositionLocalProvider(LocalContentColor provides GlassTitle) { CustomizePages(state, showing, actions, lightPages, covers = !places.side && state.place in COVERING, if (places.side) statusBar else 0.dp) } } }
+                if (asking) state.guide?.let { guide -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = open }.background(BEHIND)) { AlwaysDark { GuideQuestion(state, guide, showing, actions, saved) } } }
+            }
+        }
+    }
+}
+
+/** [content] with [tried] settings where there are some, else as it is; always built the same way, so the page keeps its place. */
+@Composable
+private fun Tried(tried: DisplayPrefs?, saved: DisplayPrefs, content: @Composable () -> Unit) {
+    val ink = LocalContentColor.current
+    CompositionLocalProvider(LocalDisplayPrefs provides (tried ?: saved)) {
+        RavenTheme {
+            CompositionLocalProvider(LocalContentColor provides if (tried == null) ink else MaterialTheme.colorScheme.onBackground) {
+                Box(if (tried == null) Modifier else Modifier.background(MaterialTheme.colorScheme.background)) { content() }
             }
         }
     }
@@ -278,7 +332,8 @@ private fun sheetTop(state: CustomizeState, places: StagePlaces, statusBar: Dp):
 /** Beside the picture: what was just chosen here, else what this page of Customize is about; Undo while there's something to undo. */
 @Composable
 private fun Words(state: CustomizeState, request: CustomizeRequest, modifier: Modifier, under: Boolean, open: Float) {
-    val step = state.steps.lastOrNull()
+    // Help me choose saves nothing before its end: nothing of it to undo.
+    val step = state.steps.lastOrNull()?.takeIf { state.guide == null }
     // On the first page, the last thing chosen anywhere; on the others, only what was chosen there.
     val said = step?.takeIf { state.path.size == 1 || it.place == state.place }
     val (kicker, title, about) = said?.let { Triple(stringResource(if (it.picked) Res.string.customize_you_chose else Res.string.customize_you_changed), it.name, it.detail) } ?: placeWords(state, request)

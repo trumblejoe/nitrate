@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -523,6 +524,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
             SettingsPage.DISPLAY -> {
                 item { ScopeTag(dev.raven.core.settings.SettingScope.PROFILE, profile) }
                 item(key = "customize") { LookCard(actions, prefs) }
+                item { Link(stringResource(Res.string.guide), stringResource(Res.string.guide_detail)) { CustomizeAsk.open(actions, CustomizePlace.GUIDE) } }
                 easyMode(prefs, updatePrefs)
                 item { DisplayProfileRow(actions) }
                 item { Link(stringResource(Res.string.customize_titles), dev.raven.core.details.DetailsLook.matching(prefs.detailsStyle)?.label?.text() ?: stringResource(Res.string.style_your_own)) { CustomizeAsk.openTitle(actions, CustomizePlace.TITLE) } }
@@ -677,12 +679,27 @@ private fun LookCard(actions: AppActions, prefs: DisplayPrefs) {
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        dev.raven.showviews.look.StylePreview(prefs, prefs.appTheme, Modifier.fillMaxWidth(), gap = 8.dp)
-        Column {
-            Text(styleCalled(prefs.style), style = MaterialTheme.typography.titleLarge)
-            if (prefs.style != null && changes > 0) Text(org.jetbrains.compose.resources.pluralStringResource(Res.plurals.customize_change_count, changes, changes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Home as it is now, with the user's own titles; before it was ever loaded, the look drawn plainly.
+        val home = rememberHomeSample(actions, null)
+        val window = dev.raven.mobile.platform.windowSizeDp()
+        val own = rows.associate { it.key to it.display }
+        val name: @Composable (Modifier) -> Unit = { m ->
+            Column(m, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column {
+                    Text(styleCalled(prefs.style), style = MaterialTheme.typography.titleLarge)
+                    if (prefs.style != null && changes > 0) Text(org.jetbrains.compose.resources.pluralStringResource(Res.plurals.customize_change_count, changes, changes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                PillButton(stringResource(Res.string.customize_title), RavenIcons.Tune, primary = true, onClick = { CustomizeAsk.open(actions, CustomizePlace.MAIN) }, modifier = Modifier.fillMaxWidth())
+            }
         }
-        PillButton(stringResource(Res.string.customize_title), RavenIcons.Tune, primary = true, onClick = { CustomizeAsk.open(actions, CustomizePlace.MAIN) }, modifier = Modifier.fillMaxWidth())
+        if (home == null) {
+            dev.raven.showviews.look.StylePreview(prefs, prefs.appTheme, Modifier.fillMaxWidth(), gap = 8.dp)
+            name(Modifier.fillMaxWidth())
+        } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+            Box(Modifier.width(if (window.width > window.height) 220.dp else 116.dp).clip(shape).border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f), shape)) { HomePicture(actions, prefs, home, own) }
+            name(Modifier.weight(1f))
+        }
         Text(stringResource(Res.string.customize_settings_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

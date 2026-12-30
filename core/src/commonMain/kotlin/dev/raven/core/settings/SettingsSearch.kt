@@ -146,7 +146,7 @@ object SettingsSearch {
         // Display
         SettingEntry(words("ssearch_display"), SettingsPlace.DISPLAY, words("ssearch_display_find")),
         SettingEntry(words("ssearch_customize"), SettingsPlace.CUSTOMIZE, words("ssearch_customize_find")),
-        SettingEntry(words("ssearch_customize_guide"), SettingsPlace.CUSTOMIZE_GUIDE, words("ssearch_customize_guide_find"), T),
+        SettingEntry(words("ssearch_customize_guide"), SettingsPlace.CUSTOMIZE_GUIDE, words("ssearch_customize_guide_find")),
         SettingEntry(words("ssearch_style"), SettingsPlace.CUSTOMIZE_STYLE, words("ssearch_style_find")),
         SettingEntry(words("ssearch_easy_mode"), SettingsPlace.DISPLAY, words("ssearch_easy_mode_find")),
         SettingEntry(words("ssearch_true_black"), SettingsPlace.CUSTOMIZE_ATMOSPHERE, words("ssearch_true_black_find"), tvPlace = SettingsPlace.CUSTOMIZE_STYLE_FINE),

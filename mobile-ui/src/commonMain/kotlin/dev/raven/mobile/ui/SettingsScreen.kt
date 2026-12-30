@@ -318,6 +318,7 @@ internal fun openPlace(actions: AppActions, place: dev.raven.core.settings.Setti
         dev.raven.core.settings.SettingsPlace.SUBTITLES -> page(SettingsPage.SUBTITLES)
         dev.raven.core.settings.SettingsPlace.CUSTOMIZE -> CustomizeAsk.open(actions, CustomizePlace.MAIN)
         dev.raven.core.settings.SettingsPlace.CUSTOMIZE_STYLE -> CustomizeAsk.open(actions, CustomizePlace.STYLE)
+        dev.raven.core.settings.SettingsPlace.CUSTOMIZE_GUIDE -> CustomizeAsk.open(actions, CustomizePlace.GUIDE)
         dev.raven.core.settings.SettingsPlace.CUSTOMIZE_ROWS_FINE -> CustomizeAsk.open(actions, CustomizePlace.ROWS_FINE)
         dev.raven.core.settings.SettingsPlace.CUSTOMIZE_INFORMATION_FINE -> CustomizeAsk.open(actions, CustomizePlace.INFORMATION_FINE)
         dev.raven.core.settings.SettingsPlace.CUSTOMIZE_ATMOSPHERE -> CustomizeAsk.open(actions, CustomizePlace.ATMOSPHERE)
