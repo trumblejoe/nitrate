@@ -103,6 +103,9 @@ fun VideoSurface(
                 // Raven's own Subtitles button goes through the server when needed.
                 setShowSubtitleButton(false)
                 setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { onControlsVisible(it == android.view.View.VISIBLE) })
+                // Media3 shows its controls by itself only when the title isn't playing yet. One already playing (the next
+                // episode, started fast) would never show them nor say they hid, and the top row would stay for good.
+                showController()
                 if (gestures != null) attachGestures(this, gestures)
             }
         },
