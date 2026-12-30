@@ -101,6 +101,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.imageDecoderEnabled
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import dev.raven.mobile.ui.LoginScreen
 import dev.raven.mobile.ui.MainScreen
 import dev.raven.mobile.ui.RavenTheme
@@ -151,6 +152,12 @@ class ScreenshotTest {
         content: @Composable (AppActions) -> Unit,
     ) {
         val container = AppContainer(platform(dev.raven.android.AndroidPlatform(compose.activity, "test", "0")), "test", "0", serverOverride = server, downloadStoreOverride = MemoryDownloadStore(downloads))
+        // The family lock and what Customize was last asked for outlive a test in the same process too. The container reads the lock's file on this
+        // thread as it starts: waiting for the write without letting it run would never end.
+        val unlocked = kotlinx.coroutines.CoroutineScope(Dispatchers.Default).async { container.profiles.setTitleLock(dev.raven.core.family.TitleLockSettings()) }
+        while (!unlocked.isCompleted) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(2) }
+        dev.raven.mobile.ui.CustomizeAsk.place.value = null
+        dev.raven.mobile.ui.CustomizeAsk.title.value = null
         kotlinx.coroutines.runBlocking {
             // Stored settings outlive a test in the same process: start each one clean.
             container.displaySettings.import("user-1", emptyMap())
@@ -1945,7 +1952,7 @@ class ScreenshotTest {
         compose.onNodeWithText("Use on every row").performClick()
         fun own() = kotlinx.coroutines.runBlocking { shot!!.displaySettings.rowLooks("user-1").first() }
         settleUntil("every row has it") { prefsNow().rowLook?.size == dev.raven.core.rows.RowSize.LARGE && own().isEmpty() }
-        settle(500)
+        settleUntil("there's an Undo") { compose.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Undo").performClick()
         settleUntil("Undo brings the row's own look back") { prefsNow().rowLook == null && own().singleOrNull()?.display == film }
     }
@@ -2400,18 +2407,28 @@ class ScreenshotTest {
         compose.onAllNodesWithText("Critic rating").onFirst().assertExists()
     }
 
+    @androidx.compose.runtime.Composable
+    private fun DisplayAndTitles(actions: AppActions) = androidx.navigation.compose.NavHost(actions.nav as androidx.navigation.NavHostController, dev.raven.mobile.ui.MainRoute) {
+        composable<dev.raven.mobile.ui.MainRoute> { SettingsPageScreen(actions, SettingsPage.DISPLAY) }
+        composable<dev.raven.mobile.ui.DetailsRoute> { DetailsScreen(actions, it.toRoute<dev.raven.mobile.ui.DetailsRoute>().itemId, null) }
+    }
+
     /** Settings → Display → Film, show and episode pages: the newest film's page opens with Customize over it. */
     @Test fun customizeTitleFromSettings() {
         shoot("phone-customize-title-settings", act = {
             compose.onNodeWithText("Film, show and episode pages").performScrollTo().performClick()
             settleUntil("Customize didn't open on a film") { compose.onAllNodesWithText("Every film, show, season and episode page").fetchSemanticsNodes().isNotEmpty() }
             settle(1_000)
-        }) { actions ->
-            androidx.navigation.compose.NavHost(actions.nav as androidx.navigation.NavHostController, dev.raven.mobile.ui.MainRoute) {
-                composable<dev.raven.mobile.ui.MainRoute> { SettingsPageScreen(actions, SettingsPage.DISPLAY) }
-                composable<dev.raven.mobile.ui.DetailsRoute> { DetailsScreen(actions, it.toRoute<dev.raven.mobile.ui.DetailsRoute>().itemId, null) }
-            }
-        }
+        }) { DisplayAndTitles(it) }
+    }
+
+    /** With every film and show locked on this device, none is opened: Customize is asked for over Home. */
+    @Test fun customizeTitleAllLocked() {
+        shoot("phone-customize-title-locked", setup = { c -> c.profiles.setTitleLock(dev.raven.core.family.TitleLockSettings(aboveAge = 1)) }, act = {
+            compose.onNodeWithText("Film, show and episode pages").performScrollTo().performClick()
+            settleUntil("Home wasn't asked for Customize") { dev.raven.mobile.ui.CustomizeAsk.place.value == dev.raven.mobile.ui.CustomizePlace.TITLE }
+        }) { DisplayAndTitles(it) }
+        check(dev.raven.mobile.ui.CustomizeAsk.title.value == null) { "a locked title was opened" }
     }
 
     /** Easy mode's More has no Customize. */
