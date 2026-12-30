@@ -15,7 +15,6 @@ class SetupLookTest {
         listOf(true, false).forEach { tv ->
             assertEquals(AppStyle.GLASS, SetupLook.current(DisplayPrefs(), tv))
             assertTrue(SetupLook.shouldAsk(DisplayPrefs(), tv))
-            assertEquals(SetupLook.RECOMMENDED, SetupLook.styles(DisplayPrefs(), tv))
         }
     }
 
@@ -26,10 +25,9 @@ class SetupLookTest {
         val own = DisplayPrefs(appTheme = AppTheme.PAPER)
         assertNull(SetupLook.current(own, tv = true))
         assertFalse(SetupLook.shouldAsk(own, tv = true))
-        // Setting the device up again asks, with the one in use among those shown.
+        // Setting the device up again asks.
         assertTrue(SetupLook.shouldAsk(own, tv = true, again = true))
         assertTrue(SetupLook.shouldAsk(picked, tv = true, again = true))
-        assertEquals(SetupLook.RECOMMENDED + AppStyle.VELVET, SetupLook.styles(picked, tv = true))
     }
 
     @Test fun `subtitles are asked once a device, spoilers once a user`() {

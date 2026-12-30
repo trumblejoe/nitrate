@@ -4,13 +4,9 @@ import dev.raven.core.pages.AppStyle
 import dev.raven.core.pages.DisplayPrefs
 import dev.raven.core.pages.StyleChange
 import dev.raven.core.pages.Styles
-import dev.raven.core.pages.shortList
 
-/** The setup's look step ([SetupStep.LOOK]): a few styles that differ most, the rest under More. */
+/** The setup's look step ([SetupStep.LOOK]): choosing a style from pictures of Home, and the rest of the look when wanted. */
 object SetupLook {
-    /** Today's look, the calm frame, the cinema and the gentle one. */
-    val RECOMMENDED = listOf(AppStyle.GLASS, AppStyle.STEADY, AppStyle.MARQUEE, AppStyle.SOFT)
-
     /**
      * The style in use: the one picked, or Glass while nothing it sets was ever changed (Glass is the
      * defaults); null for a look of the user's own.
@@ -18,9 +14,6 @@ object SetupLook {
     fun current(prefs: DisplayPrefs, tv: Boolean): AppStyle? = prefs.style ?: AppStyle.GLASS.takeIf { glass ->
         Styles.state(prefs.copy(style = glass), tv).changes.none { it is StyleChange.Setting || it is StyleChange.Page }
     }
-
-    /** The styles shown first: the recommended ones and the one in use. */
-    fun styles(prefs: DisplayPrefs, tv: Boolean): List<AppStyle> = shortList(AppStyle.entries, RECOMMENDED, current(prefs, tv), everything = false)
 
     /**
      * Whether to ask: when the setup is run [again] on purpose, else only while the user has no look yet (looks

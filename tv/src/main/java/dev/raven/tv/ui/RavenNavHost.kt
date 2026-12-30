@@ -919,6 +919,8 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
         onSoundTiming = { nav.navigate(SoundTimingRoute(start = true)) },
         onRunChecks = { nav.navigate(CheckupRunRoute) },
     ) { a -> container.saveScope.launch { container.setup.finish() }; nav.navigate(ComeBackRoute(a, picked = true)) }
+    // Outside the pages: a style with another menu builds those anew.
+    dev.raven.tv.ui.setup.NewProfileHost(container)
     if (!setupActive) {
         dev.raven.tv.ui.components.UpdatePrompt(container.updater)
         dev.raven.tv.ui.settings.BackupPrompt(container.backups)

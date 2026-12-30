@@ -1,16 +1,12 @@
 package dev.raven.tv.ui.pages
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -336,47 +332,6 @@ private fun pageCalled(container: AppContainer, key: String): String {
     val own = rememberCustomPages(container)
     if (key.startsWith("custom/")) own.firstOrNull { PageKeys.custom(it.id) == key }?.let { return it.title }
     return name
-}
-
-/**
- * Choosing a style: all of them down the left, the one in focus shown on the right (a small Home and film page
- * in it, its name and what it's like), the one in use marked. OK picks it (pages with a layout of their own
- * keep it); Back leaves without changing anything.
- */
-@Composable
-internal fun StylePicker(current: AppStyle?, theme: AppTheme, onPick: (AppStyle) -> Unit, onClose: () -> Unit) {
-    androidx.activity.compose.BackHandler(onBack = onClose)
-    var shown by remember { mutableStateOf(current ?: AppStyle.GLASS) }
-    val first = remember { FocusRequester() }
-    TakeFocus(first)
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Row(Modifier.fillMaxSize().padding(58.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
-            Column(Modifier.weight(0.36f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.style_pick_heading), style = MaterialTheme.typography.headlineMedium)
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-                    items(AppStyle.entries) { s ->
-                        // Dense, so they all fit on the screen at once.
-                        androidx.tv.material3.DenseListItem(
-                            selected = s == current,
-                            onClick = { onPick(s); onClose() },
-                            modifier = Modifier
-                                .then(if (s == (current ?: AppStyle.GLASS)) Modifier.focusRequester(first) else Modifier)
-                                .onFocusChanged { if (it.isFocused) shown = s },
-                            leadingContent = { dev.raven.tv.ui.theme.ThemeSwatch(s.theme ?: theme) },
-                            headlineContent = { Text(styleName(s)) },
-                            trailingContent = if (s == current) ({ Text(stringResource(R.string.style_in_use), style = MaterialTheme.typography.labelMedium) }) else null,
-                        )
-                    }
-                }
-            }
-            Column(Modifier.weight(0.64f).padding(top = 52.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                dev.raven.showviews.look.StylePreview(shown, Modifier.fillMaxWidth(), own = theme)
-                Text(styleName(shown), style = MaterialTheme.typography.headlineSmall)
-                Text(shown.detail.text(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(stringResource(R.string.style_pick_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
 }
 
 /** Easy mode just turned on: suggests its style, once ([dev.raven.core.pages.StyleSuggestion]); it never switches by itself. */
