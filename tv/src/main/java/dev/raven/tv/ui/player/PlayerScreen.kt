@@ -351,6 +351,8 @@ fun PlayerScreen(
     val chatLabel = stringResource(R.string.player_screen_chat).takeIf { chatAvailable && !easy }
     // A Live Group Session on this part: the countdown, reports, and the others' pauses and jumps offered.
     val sessionPlayback = rememberSessionPlayback(watchGroups, item?.id, player, enabled = clipEndMs == null && testPlay == null)
+    // Who else is in it, and their reactions (read only where they're drawn).
+    val sessionScene = dev.raven.showviews.rememberSessionScene(sessionPlayback, groupChat, positionMs = { player.currentPosition }, durationMs = { player.duration }, segments = { session.segments.value })
     val sessionNotice = sessionPlayback?.notice?.collectAsState()?.value
     val sessionCountdown = sessionPlayback?.countdown?.collectAsState()?.value
     val sessionWaiting = sessionPlayback?.waiting?.collectAsState()?.value == true
@@ -925,7 +927,7 @@ fun PlayerScreen(
 
         if (groupChat != null && chatAvailable && panel != Panel.CHAT) {
             // Pop-ups from the others, out of the way of the controls (with the chat open, its column says the same).
-            dev.raven.tv.ui.together.NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 32.dp))
+            dev.raven.tv.ui.together.NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 32.dp, bottom = if (sessionScene != null) 88.dp else 0.dp))
         }
         if (panel == Panel.GROUP && groupLabel != null && withChip != null) {
             // Back goes back a page, then closes it; focus returns to the group button.
@@ -988,6 +990,11 @@ fun PlayerScreen(
             AskPhones(remote, ask) { choice -> if (choice == "play") rollOnTo(nextUp) else { upNextHidden = true; refocus() } }
         }
 
+
+        // Who is in the Live Group Session, above the title and the timeline: with the controls, as it starts and ends, and as they react.
+        if (sessionScene != null && shownPanel == null && panel != Panel.CHAT && panel != Panel.MORE && panel != Panel.INFO) {
+            SessionScenePeople(sessionScene, groupSession?.id.orEmpty(), repository) { controlsShown() }
+        }
 
         // The Live Group Session: the countdown in the middle, the others' news top right; neither ever takes focus.
         SessionCountdown(

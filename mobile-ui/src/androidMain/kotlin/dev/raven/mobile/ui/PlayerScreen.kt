@@ -283,6 +283,8 @@ actual fun PlayerScreen(
         position = { session.player.currentPosition }, paused = { !session.player.playWhenReady },
         play = { session.player.play() }, pause = { session.player.pause() }, seekTo = { session.seekTo(it) },
     )
+    // Who else is in it, and their reactions.
+    val sessionScene = dev.raven.showviews.rememberSessionScene(sessionPlayback, groupChat, positionMs = { session.player.currentPosition }, durationMs = { session.player.duration }, segments = { session.segments.value })
     val error by session.error.collectAsState()
     val notice by session.notice.collectAsState()
     val videoDecoder by session.videoDecoder.collectAsState()
@@ -607,7 +609,7 @@ actual fun PlayerScreen(
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), MaterialTheme.shapes.medium).padding(horizontal = 12.dp, vertical = 8.dp),
         )
         if (groupChat != null && chatAvailable && !chatOpen && !small) NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
-        if (!inPip) SessionOverlay(sessionPlayback, actions.container, Modifier.matchParentSize())
+        if (!inPip) SessionOverlay(sessionPlayback, actions.container, Modifier.matchParentSize(), sessionScene.takeIf { !small }) { controlsVisible }
     }
     if (withOpen && !easy && withChip != null) {
         PlayerGroupSheet(actions, company, withChip, item, positionMs = { session.player.currentPosition }) { withOpen = false }

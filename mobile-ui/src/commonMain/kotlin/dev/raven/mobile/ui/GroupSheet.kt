@@ -357,7 +357,7 @@ private fun ColumnScope.Conversation(
         return
     }
     // The emoji list takes the messages' place.
-    if (picking) EmojiList(Emojis.groupsFor(picks), Modifier.weight(1f)) { emoji -> send(emoji, ChatKind.REACTION); picking = false }
+    if (picking) EmojiList(Emojis.groupsFor(picks, chat.inSession), Modifier.weight(1f)) { emoji -> send(emoji, ChatKind.REACTION); picking = false }
     else LazyColumn(
         Modifier.weight(1f).fillMaxWidth(),
         state = list, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),

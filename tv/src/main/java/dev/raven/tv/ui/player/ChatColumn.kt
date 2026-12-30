@@ -232,7 +232,7 @@ fun ChatColumn(
             return@Column
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (picking) EmojiList(Emojis.groupsFor(picks), pickerFirst) { emoji -> send(emoji, ChatKind.REACTION); picking = false }
+            if (picking) EmojiList(Emojis.groupsFor(picks, chat.inSession), pickerFirst) { emoji -> send(emoji, ChatKind.REACTION); picking = false }
             else LazyColumn(
                 Modifier.fillMaxWidth().fillMaxHeight().fadeTop(), state = list,
                 verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom),

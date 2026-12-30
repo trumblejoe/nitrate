@@ -1,5 +1,6 @@
 package dev.raven.core.companion
 
+import dev.raven.core.partners.SessionReactions
 import dev.raven.core.words.Words
 import dev.raven.core.words.words
 /** One heading of the chat's emoji list and its emojis. */
@@ -38,10 +39,14 @@ object Emojis {
         ),
     )
 
-    /** "For this" ([picks]' emojis) then every group, without repeating one already shown above it. */
-    fun groupsFor(picks: QuickPicks): List<EmojiGroup> {
+    /**
+     * "For this" ([picks]' emojis) then every group, without repeating one already shown above it.
+     * [inSession]: with the ones that fill the screen in a Live Group Session after the first.
+     */
+    fun groupsFor(picks: QuickPicks, inSession: Boolean = false): List<EmojiGroup> {
         val seen = picks.emojis.toMutableSet()
         return listOf(EmojiGroup(words("emoji_for_this"), picks.emojis)) +
+            listOfNotNull(EmojiGroup(words("emoji_fill_screen"), SessionReactions.BIG.map(SessionReactions::big)).takeIf { inSession }) +
             GROUPS.map { g -> EmojiGroup(g.name, g.emojis.filter { seen.add(it) }) }.filter { it.emojis.isNotEmpty() }
     }
 }

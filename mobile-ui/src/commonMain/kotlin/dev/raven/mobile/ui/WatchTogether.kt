@@ -179,10 +179,17 @@ fun rememberSessionPlayback(
 /**
  * The session over the video: the countdown in the middle ("Starting together in 3", or while it
  * gathers "Waiting for Suzy to join" with the starter's Start now), and the others' news at the
- * top ("Sam paused · Pause too", "12 s behind Sam · Catch up") with its action as a button.
+ * top ("Sam paused · Pause too", "12 s behind Sam · Catch up") with its action as a button. Who is
+ * in it and what they react with are above the timeline ([scene]), with the controls ([controlsUp]).
  */
 @Composable
-fun SessionOverlay(playback: SessionPlayback?, container: AppContainer, modifier: Modifier = Modifier) {
+fun SessionOverlay(
+    playback: SessionPlayback?,
+    container: AppContainer,
+    modifier: Modifier = Modifier,
+    scene: dev.raven.showviews.SessionScene? = null,
+    controlsUp: () -> Boolean = { false },
+) {
     val p = playback ?: return
     val notice by p.notice.collectAsState()
     val countdown by p.countdown.collectAsState()
@@ -190,6 +197,7 @@ fun SessionOverlay(playback: SessionPlayback?, container: AppContainer, modifier
     val session by p.session.collectAsState()
     val groups by container.partners.collectAsState()
     androidx.compose.foundation.layout.Box(modifier) {
+        scene?.let { SessionScenePeople(it, session?.id.orEmpty(), container, controlsUp) }
         SessionCountdown(
             countdown,
             if (waiting) session?.let { s -> SessionPrompt.waiting(s, groups?.wholeGroup(s.groupId)) }?.text() else null,
@@ -198,6 +206,17 @@ fun SessionOverlay(playback: SessionPlayback?, container: AppContainer, modifier
         )
         SessionNoticeCard(notice, onAct = { p.act() }, onDismiss = { p.dismiss() }, modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp, start = 16.dp, end = 16.dp))
     }
+}
+
+/** Who is in the session, above the timeline, and the reactions that fill the screen. */
+@Composable
+fun androidx.compose.foundation.layout.BoxScope.SessionScenePeople(scene: dev.raven.showviews.SessionScene, sessionId: String, container: AppContainer, controlsUp: () -> Boolean) {
+    dev.raven.showviews.SessionBursts(scene, dev.raven.core.discover.Discover.moves(LocalDisplayPrefs.current), Modifier.matchParentSize())
+    dev.raven.showviews.SessionPeople(
+        scene, controlsUp, { container.server.userImageUrl(it.id, sessionId) },
+        dev.raven.showviews.SessionPeopleStyle(MaterialTheme.typography.labelLarge.copy(color = Color.White), 28.dp, 22f),
+        Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 104.dp),
+    )
 }
 
 /** "Starting together in 3", or "Waiting for Suzy to join" (with Start now for whoever started it). */
