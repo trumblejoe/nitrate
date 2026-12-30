@@ -104,6 +104,57 @@ class PlaylistPlayingTest {
         following.cancel()
     }
 
+    /** The same show on two watchlists: each its own place, moved on only by plays from it; never the user's own, a rewatch's or a playlist's. */
+    @Test
+    fun eachWatchlistKeepsItsOwnPlace() = runBlocking {
+        val timed = object : MediaServer by server {
+            override suspend fun allEpisodes(seriesId: String) = server.allEpisodes(seriesId).map { it.copy(runtimeMs = 1_250_000) }
+        }
+        val playing = PlaylistPlaying(timed, null, nowMs = { now })
+        val following = launch(kotlinx.coroutines.Dispatchers.Unconfined) { playing.followStops() }
+        val show = dev.raven.core.playlists.WatchlistTitle("series-1", ItemKind.SERIES, "The Night Reel")
+        val order = dev.raven.core.playlists.WatchlistTitle("p1", ItemKind.PLAYLIST, "Marathon")
+        val mornings = dev.raven.core.playlists.Watchlist("mornings1", "Mornings", listOf(show, order))
+        val evenings = dev.raven.core.playlists.Watchlist("evenings1", "Evenings", listOf(show))
+        val run = mornings.run(show)
+        // Put on one from its third episode, on the other from the first (made by itself).
+        playing.startOnList(run, "s1e3")
+        suspend fun cards() = playing.listCards(listOf(mornings, evenings)).associateBy { it.playlistId }
+        assertEquals("s1e3", cards()[run]?.id)
+        assertEquals("s1e1", cards()[evenings.run(show)]?.id)
+        // The playlist is one card, said by name, with how far through it is.
+        val set = cards()[mornings.run(order)]!!
+        assertEquals(listOf("m1", "Marathon", 1, 5), listOf(set.id, set.playlistName, set.playlistPlace?.at, set.playlistPlace?.of))
+        assertTrue(set.opensPlaylist && !cards()[run]!!.opensPlaylist)
+
+        // Played from the mornings: only its place moves on.
+        playing.startedFrom(run, "s1e3")
+        assertEquals("s1e4", playing.contextOf(episode(1, 3, null))!!.next?.id)
+        assertEquals(listOf("s1e3"), kept)
+        stops.emit(dev.raven.core.model.PlayStop("s1e3", 1_200_000, forGroup = false))
+        kotlinx.coroutines.delay(50)
+        assertEquals("s1e4", cards()[run]?.id)
+        assertEquals("s1e1", cards()[evenings.run(show)]?.id)
+        assertEquals("the user's own row never has them", emptyList<Any>(), playing.cards())
+        assertEquals(null, playing.rewatchOf("series-1"))
+
+        // Finished: off Home, still on its list, and may be started again.
+        playing.markIn(run, episode(1, 4, null), watched = true)
+        assertEquals(null, cards()[run])
+        assertEquals("watchlist_finished", playing.placeOnList(run)?.key)
+        playing.startOnList(run)
+        assertEquals("s1e1", cards()[run]?.id)
+
+        // Taken off while it plays: what's playing doesn't bring it back.
+        playing.startedFrom(run, "s1e1")
+        playing.contextOf(episode(1, 1, null))
+        playing.takenOff(run)
+        stops.emit(dev.raven.core.model.PlayStop("s1e1", 1_200_000, forGroup = false))
+        kotlinx.coroutines.delay(50)
+        assertTrue(playing.loadRecords().none { it.playlistId == run })
+        following.cancel()
+    }
+
     /** A show watched again: a record of its own, on Home as its next episode, moved by plays and marks, gone once it's over or stopped. */
     @Test
     fun aRewatchKeepsItsOwnPlaceAndEndsByItself() = runBlocking {
@@ -135,9 +186,9 @@ class PlaylistPlayingTest {
         assertEquals("s1e2", playing.nextInRewatch("series-1")?.id)
 
         // Marked ahead, and back again; the user's own marks are never asked for.
-        playing.markInRewatch("series-1", episode(1, 3, 1), watched = true)
+        playing.markIn(run, episode(1, 3, 1), watched = true)
         assertEquals("s1e4", playing.nextInRewatch("series-1")?.id)
-        playing.markInRewatch("series-1", episode(1, 2, 1), watched = false)
+        playing.markIn(run, episode(1, 2, 1), watched = false)
         assertEquals("s1e2", playing.nextInRewatch("series-1")?.id)
 
         // Looked at as the user's own: the page opens that way until switched back.
@@ -147,7 +198,7 @@ class PlaylistPlayingTest {
         // Never one of the evening's playlists.
         assertEquals(emptyList<Any>(), playing.underWay())
 
-        playing.markInRewatch("series-1", episode(1, 4, 1), watched = true)
+        playing.markIn(run, episode(1, 4, 1), watched = true)
         assertEquals("over after the last episode", null, playing.rewatchOf("series-1"))
         assertEquals(emptyList<Any>(), playing.cards())
 

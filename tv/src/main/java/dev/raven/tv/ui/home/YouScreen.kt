@@ -25,6 +25,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.raven.android.AppContainer
+import dev.raven.android.words.text
 import dev.raven.tv.R
 
 /** Where each line of the You page goes (null: not offered here). */
@@ -32,6 +33,7 @@ class YouActions(
     val onYear: () -> Unit,
     val onComingUp: () -> Unit,
     val onTrips: () -> Unit,
+    val onWatchlists: () -> Unit,
     /** The watch diary: only with the Companion's diary. */
     val onDiary: (() -> Unit)?,
     /** Watch groups (one group opens its page, more the list): only with the Companion's watch groups. */
@@ -40,7 +42,7 @@ class YouActions(
 
 /**
  * You (the profile corner's account panel → You): the user's own things to look at rather than
- * settings: Coming up, Your year, the watch diary, packing for a trip and watch groups, under their name and
+ * settings: Coming up, Your year, the watch diary, packing for a trip, their watchlists and watch groups, under their name and
  * picture. The menu's Watch groups stop stays as well; Settings keeps only the settings.
  */
 @Composable
@@ -54,6 +56,7 @@ fun YouScreen(container: AppContainer, actions: YouActions) {
         add(Triple(stringResource(R.string.you_your_year), stringResource(R.string.you_your_year_detail), actions.onYear))
         actions.onDiary?.let { add(Triple(stringResource(R.string.you_diary), stringResource(R.string.you_diary_detail), it)) }
         add(Triple(stringResource(R.string.you_trips), stringResource(R.string.you_trips_detail), actions.onTrips))
+        add(Triple(dev.raven.core.playlists.WatchlistWords.watchlists.text(), dev.raven.core.playlists.WatchlistWords.short.text(), actions.onWatchlists))
         actions.onWatchGroups?.let {
             add(Triple(stringResource(R.string.you_watch_groups), if (groups == 0) stringResource(R.string.you_watch_groups_none) else pluralStringResource(R.plurals.you_watch_groups_count, groups, groups), it))
         }

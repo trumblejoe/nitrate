@@ -150,7 +150,7 @@ fun DetailsScreen(
     val shownRewatch = androidx.compose.runtime.rememberUpdatedState(rewatch)
     val vm = viewModel(key = "details-$itemId") {
         DetailsViewModel(repository, itemId, seasonId, dataCache, wantsSimilar = { similarOn }, wants = { shownParts.value.shows(it) }, spoilersHidden = { shownParts.value.hideSpoilers },
-            opensOn = { episodes -> shownRewatch.value?.let { dev.raven.core.playlists.Rewatches.next(it, episodes) } })
+            opensOn = { episodes -> shownRewatch.value?.let { dev.raven.android.viewmodel.apartNext(it, episodes) } })
     }
     // A part turned on (or spoilers hidden) after the page opened: what it needs is asked for then.
     LaunchedEffect(shownParts.value.detailsOff, shownParts.value.hideSpoilers) { vm.partsChanged() }

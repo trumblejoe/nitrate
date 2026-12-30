@@ -117,7 +117,8 @@ private fun CollectionPageHere(
     canCollect: Boolean,
 ) {
     val prefs = LocalDisplayPrefs.current
-    val page = dev.raven.android.viewmodel.rememberCollectionPage(repository, dev.raven.tv.ui.pages.LocalTvContainer.current?.displaySettings, collection.id, contents, detail)
+    val page = dev.raven.android.viewmodel.rememberCollectionPage(repository, dev.raven.tv.ui.pages.LocalTvContainer.current?.displaySettings, collection.id, contents, detail,
+        onList = dev.raven.tv.ui.partners.LocalViewing.current?.rewatch, playlists = dev.raven.tv.ui.pages.LocalTvContainer.current?.playlists)
     val ordered = page.view.titles
     val status = page.view.status
     val next = page.continues
@@ -130,6 +131,8 @@ private fun CollectionPageHere(
     var more by remember { mutableStateOf(false) }
     var entryMenu by remember { mutableStateOf<MediaItem?>(null) }
     var removing by remember { mutableStateOf<MediaItem?>(null) }
+    var listing by remember { mutableStateOf(false) }
+    if (listing) dev.raven.tv.ui.watchlists.AddToWatchlistDialog(collection) { listing = false }
     val shown = dev.raven.tv.ui.partners.spoilerSafe(focused ?: collection)
     // A look other than Classic draws the page as a title's is drawn (core `LookPages`).
     val look = prefs.detailsStyle.takeIf { dev.raven.core.details.LookPages.draws(it, dev.raven.core.details.LookPage.COLLECTION) }?.let(dev.raven.core.details.LookPages::forList)
@@ -215,6 +218,7 @@ private fun CollectionPageHere(
                 headlineContent = { Text(if (collection.user.isFavorite) stringResource(R.string.collection_page_unfavorite) else stringResource(R.string.collection_page_favorite)) },
                 modifier = Modifier.focusRequester(firstItem),
             )
+            ListItem(selected = false, onClick = { more = false; listing = true }, headlineContent = { Text(dev.raven.core.playlists.WatchlistWords.add.text()) })
             if (onManage != null) ListItem(selected = false, onClick = { more = false; onManage(collection.id) }, headlineContent = { Text(stringResource(R.string.collection_page_manage)) })
             TakeFocus(firstItem)
         }

@@ -127,8 +127,10 @@ fun PlaylistScreen(
     // At the user's own pace, or on its broadcast schedule, each with a record of its own: a card says which,
     // else the one watched last; the page's switch changes it.
     val known = playlists?.recordsNow?.collectAsState()?.value
-    var chosenRun by androidx.compose.runtime.saveable.rememberSaveable(playlistId) { mutableStateOf(playlistId.takeIf { focusOn != null || PlaylistRuns.isBroadcast(it) }) }
-    val run = remember(known, chosenRun, id) { (chosenRun ?: playlists?.currentRun(id) ?: id).takeIf { it == id || playlists?.followedFrom(it) != null } ?: id }
+    var chosenRun by androidx.compose.runtime.saveable.rememberSaveable(playlistId) { mutableStateOf(playlistId.takeIf { !PlaylistRuns.isListed(it) && (focusOn != null || PlaylistRuns.isBroadcast(it)) }) }
+    // The page shows it on one of the user's watchlists: its place there.
+    val onList = dev.raven.tv.ui.partners.LocalViewing.current?.rewatch?.playlistId
+    val run = remember(known, chosenRun, id, onList) { onList ?: (chosenRun ?: playlists?.currentRun(id) ?: id).takeIf { it == id || playlists?.followedFrom(it) != null } ?: id }
     var refresh by remember { mutableStateOf(0) }
     // Kept while the page is in the back stack: coming back shows it at once, then refreshes quietly.
     var playlist by dev.raven.tv.ui.components.retained<MediaItem?>("playlist/$id") { null }
@@ -156,6 +158,7 @@ fun PlaylistScreen(
     var resetting by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     var placing by remember { mutableStateOf(false) }
+    var listing by remember { mutableStateOf(false) }
     var changing by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -300,7 +303,7 @@ fun PlaylistScreen(
     var comingShown by remember { mutableStateOf(false) }
     var scheduling by remember { mutableStateOf(false) }
     val suits by androidx.compose.runtime.produceState(false, id, schedules && video) { value = schedules && video && playlists?.suited(listOf(id))?.isNotEmpty() == true }
-    // Whose watching the page shows, in one pill: Individual (while its broadcast schedule is followed, at one's own
+    // Whose watching the page shows, in one pill: a watchlist it is on, Individual (while its broadcast schedule is followed, at one's own
     // pace or on that) or one of the user's groups. Beside it, that way's schedule: the user's own only where the playlist has one to follow.
     val setSchedule: (() -> Unit)? = if (video && schedules && (suits || playlists?.followedFrom(id) != null)) ({ scheduling = true }) else null
     // In a look, Schedule stands with the page's other buttons instead (a group's own is on its page).
@@ -524,6 +527,7 @@ fun PlaylistScreen(
         }
     }
 
+    if (listing) dev.raven.tv.ui.watchlists.AddToWatchlistDialog(pl) { listing = false }
     if (more) {
         val first = remember { FocusRequester() }
         // Few and each its own job: watching first, then the playlist itself (what's in it and where it appears one step in).
@@ -535,6 +539,7 @@ fun PlaylistScreen(
                 if (canContinue) add(stringResource(R.string.playlist_screen_play_from_start) to fromStart)
                 add(stringResource(R.string.playlist_screen_shuffle) to shuffle)
             }
+            if (video) add(dev.raven.core.playlists.WatchlistWords.add.text() to { listing = true })
             if (ofOrder && openOrders != null) add(stringResource(R.string.orders_title) to openOrders)
             if (pinning != null) add(stringResource(R.string.playlist_screen_appears) to { placing = true })
             if (mayEdit) add(stringResource(R.string.playlist_screen_edit_playlist) to { changing = true })

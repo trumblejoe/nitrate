@@ -251,12 +251,12 @@ class AppActions(
      * what plays from it is a sitting of that playlist (its own record and resume points).
      */
     fun fromPlaylist(playlistId: String?): AppActions = if (playlistId == null) this else tagging {
-        // A rewatch is its show's only: something similar opened from the page isn't part of it.
-        if (dev.raven.core.playlists.PlaylistRuns.isRewatch(playlistId) && !dev.raven.core.playlists.Rewatches.holds(playlistId, it)) it else it.copy(playlistId = playlistId)
+        // A rewatch, or a show or film on a watchlist, is that title's only: something similar opened from the page isn't part of it.
+        if (!dev.raven.core.playlists.PlaylistRuns.carries(playlistId, it)) it else it.copy(playlistId = playlistId)
     }
 
-    /** The rewatch [item] belongs to on this page, for the pages opened from it; null: none. */
-    fun rewatchOf(item: MediaItem): String? = tag(item).playlistId?.takeIf(dev.raven.core.playlists.PlaylistRuns::isRewatch)
+    /** The rewatch or watchlist [item] is watched in on this page, for the pages opened from it; null: none. */
+    fun rewatchOf(item: MediaItem): String? = tag(item).playlistId?.takeIf(dev.raven.core.playlists.PlaylistRuns::isApart)
 
     /** For [collectionId]'s page and those opened from it (null: this as it is): what plays from there is checked against what the user has watched of it. */
     fun fromCollection(collectionId: String?): AppActions = if (collectionId == null) this else tagging { it.copy(collectionId = collectionId) }
@@ -290,11 +290,11 @@ class AppActions(
         val playlistId = item.playlistId
         when {
             // A "Continue your playlists" card: its playlist, at this entry.
-            // (A rewatch's opens the episode's own page, in the rewatch.)
-            item.playlistCard && playlistId != null && !item.isRewatch -> nav.navigate(PlaylistRoute(playlistId, group = group, at = item.id))
+            // (A rewatch's, or a show's or film's on a watchlist, opens the title's own page, in it.)
+            item.opensPlaylist && playlistId != null -> nav.navigate(PlaylistRoute(playlistId, group = group, at = item.id))
             item.kind == ItemKind.SEASON && series != null -> nav.openDetails(DetailsRoute(series, seasonId = item.id, group = group, playlist = tag(item).playlistId, collection = tag(item).collectionId))
             item.kind == ItemKind.LIBRARY -> nav.navigate(LibraryRoute(item.id))
-            item.kind == ItemKind.PLAYLIST -> nav.navigate(PlaylistRoute(item.id, group = group, collection = tag(item).collectionId))
+            item.kind == ItemKind.PLAYLIST -> nav.navigate(PlaylistRoute(item.playlistId?.takeIf { item.isListed && dev.raven.core.playlists.PlaylistRuns.playlist(it) == item.id } ?: item.id, group = group, collection = tag(item).collectionId))
             // Opened from a playlist: its plays stay sittings of that playlist.
             else -> nav.openDetails(DetailsRoute(item.id, artKey = artKey, group = group, playlist = tag(item).playlistId, collection = tag(item).collectionId, show = series))
         }
@@ -726,6 +726,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<RemoteRoute> { entry -> RemoteScreen(actions, entry.toRoute<RemoteRoute>().sessionId) }
             screen<NowPlayingRoute> { NowPlayingScreen(actions, onBack = { nav.popBackStack() }) }
             screen<StatsRoute> { StatsScreen(actions) }
+            screen<WatchlistsRoute> { WatchlistsScreen(actions) }
+            screen<WatchlistRoute> { entry -> WatchlistScreen(actions, entry.toRoute<WatchlistRoute>().listId) }
             screen<TripsRoute> { TripsScreen(actions) }
             screen<TripRoute> { entry -> TripScreen(actions, entry.toRoute<TripRoute>().tripId) }
             screen<DiaryRoute> { DiaryScreen(actions) }

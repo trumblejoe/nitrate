@@ -102,6 +102,21 @@ fun togetherTabs(rows: List<dev.raven.core.rows.MediaRow>): List<dev.raven.core.
     if (LocalTogetherCards.current == null) emptyList()
     else dev.raven.showviews.rememberTogetherTabs(rows, dev.raven.tv.ui.components.LocalPartnersInfo.current, dev.raven.tv.ui.components.LocalGroupStandings.current)
 
+/** The names above [rows]' rows, by row key: Watching together's groups, and the user's watchlists in Continue Watching and Next Up. */
+@Composable
+fun rowNames(rows: List<dev.raven.core.rows.MediaRow>): Map<String, dev.raven.showviews.RowNames> {
+    val cards = LocalTogetherCards.current
+    val tabs = togetherTabs(rows)
+    val groups = rows.firstOrNull { it.key in dev.raven.core.partners.TogetherRow.ROW_KEYS }?.let { row ->
+        val shown = dev.raven.core.partners.TogetherTabs.shown(tabs, cards?.choice?.id) ?: return@let null
+        row.key to dev.raven.showviews.RowNames(
+            tabs, shown, choose = { cards?.choice?.choose(it.id) }, use = { cards?.choice?.choose(shown.id) },
+            open = { tab -> cards?.openGroup?.let { it(tab); true } ?: false }, hold = cards?.holdGroup,
+        )
+    }
+    return listOfNotNull(groups, dev.raven.showviews.rememberWatchlistNames(rows)).toMap()
+}
+
 val LocalTogetherCards = staticCompositionLocalOf<TogetherCards?> { null }
 
 /**
@@ -173,6 +188,8 @@ fun spoilerSafeRows(rows: List<dev.raven.core.rows.MediaRow>): List<dev.raven.co
     @Suppress("NAME_SHADOWING") val rows = rows.map { dev.raven.core.partners.TogetherRow.liveFirst(it, dev.raven.tv.ui.components.LocalPartnersInfo.current) }
     // Several groups: the row has one group's cards at a time, its names above them.
         .let { r -> val tabs = togetherTabs(r); val chosen = LocalTogetherCards.current?.choice?.id; r.map { dev.raven.core.partners.TogetherTabs.only(it, tabs, chosen) } }
+        // The same with the user's watchlists in Continue Watching and Next Up.
+        .let { dev.raven.showviews.shownWatchlist(it) }
     val all = spoilerSafe(rows.flatMap { it.items })
     return androidx.compose.runtime.remember(rows, all) {
         var at = 0

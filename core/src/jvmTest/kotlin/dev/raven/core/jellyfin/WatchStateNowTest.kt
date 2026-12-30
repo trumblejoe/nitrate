@@ -307,7 +307,7 @@ class WatchStateNowTest {
         s.reportStopped(plan, 1_500_000)
         assertEquals(true, byServer.await().recordedByServer)
         assertEquals(1, putBack())
-        s.removeRewatch(run)
+        s.removeRecord(run)
         assertTrue("DELETE /Raven/Playlists/Records/${playlist.replace("-", "")}" in synchronized(paths) { paths.toList() })
     }
 

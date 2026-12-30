@@ -51,6 +51,9 @@ import kotlinx.serialization.Serializable
 @Serializable object DiaryRoute
 @Serializable object ComingUpRoute
 @Serializable object TripsRoute
+/** The user's watchlists, and one of them. */
+@Serializable object WatchlistsRoute
+@Serializable data class WatchlistRoute(val listId: String)
 @Serializable data class TripRoute(val tripId: String = "")
 @Serializable object ServerSettingsRoute
 @Serializable data class ManageItemRoute(val itemId: String, val images: Boolean = false, val run: Boolean = false)

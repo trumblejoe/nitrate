@@ -15,7 +15,8 @@ namespace Raven.Companion.Playlists;
 /// <param name="Broadcast">Watched on the playlist's broadcast schedule, rather than at their own pace.</param>
 /// <param name="Channel">Watched on a channel, not from a playlist: it goes in their channel history (<see cref="Raven.Companion.Channels.ChannelHistory"/>).</param>
 /// <param name="Rewatch">Watched in a rewatch: <paramref name="PlaylistId"/> is the show.</param>
-public record PlaylistSittingState(Guid UserId, Guid ItemId, Guid PlaylistId, OwnState Before, DateTimeOffset At, bool Broadcast = false, bool Channel = false, bool Rewatch = false);
+/// <param name="List">Watched from this watchlist of theirs: <paramref name="PlaylistId"/> is the title on it.</param>
+public record PlaylistSittingState(Guid UserId, Guid ItemId, Guid PlaylistId, OwnState Before, DateTimeOffset At, bool Broadcast = false, bool Channel = false, bool Rewatch = false, string? List = null);
 
 /// <summary>
 /// Keeps a playlist sitting out of the person's own watch state and in the playlist's own record (and,
@@ -72,15 +73,15 @@ public class PlaylistSittings : IHostedService
 
     /// <summary>
     /// [user]'s playback of [itemId] is a sitting of [playlistId] (on its broadcast schedule with [broadcast]), their own state before it being
-    /// [before]; with [rewatch], [playlistId] is a show watched again. Said again for the same playback, the state from the first time is kept.
+    /// [before]; with [rewatch], [playlistId] is a show watched again; with [list], a title on that watchlist of theirs. Said again for the same playback, the state from the first time is kept.
     /// </summary>
-    public void Playing(Guid user, Guid itemId, Guid playlistId, OwnState before, bool broadcast = false, bool rewatch = false)
+    public void Playing(Guid user, Guid itemId, Guid playlistId, OwnState before, bool broadcast = false, bool rewatch = false, string? list = null)
     {
         Prune();
         _sittings.AddOrUpdate(
             (user, itemId),
-            _ => new PlaylistSittingState(user, itemId, playlistId, before, _time.GetUtcNow(), broadcast, Rewatch: rewatch),
-            (_, old) => old with { PlaylistId = playlistId, Broadcast = broadcast, Channel = false, Rewatch = rewatch, At = _time.GetUtcNow() });
+            _ => new PlaylistSittingState(user, itemId, playlistId, before, _time.GetUtcNow(), broadcast, Rewatch: rewatch, List: list),
+            (_, old) => old with { PlaylistId = playlistId, Broadcast = broadcast, Channel = false, Rewatch = rewatch, List = list, At = _time.GetUtcNow() });
         _log?.Note(user, Raven.Companion.WatchLog.WatchLogBook.Said, itemId, e => e with { PlaylistId = playlistId, Before = before });
     }
 
@@ -91,7 +92,7 @@ public class PlaylistSittings : IHostedService
         _sittings.AddOrUpdate(
             (user, itemId),
             _ => new PlaylistSittingState(user, itemId, Guid.Empty, before, _time.GetUtcNow(), Channel: true),
-            (_, old) => old with { PlaylistId = Guid.Empty, Broadcast = false, Channel = true, Rewatch = false, At = _time.GetUtcNow() });
+            (_, old) => old with { PlaylistId = Guid.Empty, Broadcast = false, Channel = true, Rewatch = false, List = null, At = _time.GetUtcNow() });
         _log?.Note(user, Raven.Companion.WatchLog.WatchLogBook.Said, itemId, e => e with { Reason = "channel", Before = before });
     }
 
@@ -105,8 +106,8 @@ public class PlaylistSittings : IHostedService
     public Guid? For(Guid user, Guid itemId) =>
         _sittings.TryGetValue((user, itemId), out var s) && !s.Channel && _time.GetUtcNow() - s.At < Keep ? s.PlaylistId : null;
 
-    /// <summary>Whether [user]'s playback of [itemId] is part of a rewatch: a viewing of their own, unlike a playlist's (their diary says it so).</summary>
-    public bool InRewatch(Guid user, Guid itemId) => _sittings.TryGetValue((user, itemId), out var s) && s.Rewatch && _time.GetUtcNow() - s.At < Keep;
+    /// <summary>Whether [user]'s playback of [itemId] is part of a rewatch or from a watchlist: a viewing of their own, unlike a playlist's (their diary says it so).</summary>
+    public bool OwnViewing(Guid user, Guid itemId) => _sittings.TryGetValue((user, itemId), out var s) && (s.Rewatch || s.List is not null) && _time.GetUtcNow() - s.At < Keep;
 
     /// <summary>
     /// Whether what [sitting] played also counts as the person's own: an episode reached in a rewatch that they
@@ -147,7 +148,7 @@ public class PlaylistSittings : IHostedService
         // The record first: an app waiting for the own state to come back then reads it moved on.
         if (!sitting.Channel)
         {
-            _book.Stopped(user, sitting.PlaylistId, itemId, positionMs, runtime, ended, _time.GetUtcNow().ToUnixTimeMilliseconds(), sitting.Broadcast, sitting.Rewatch);
+            _book.Stopped(user, sitting.PlaylistId, itemId, positionMs, runtime, ended, _time.GetUtcNow().ToUnixTimeMilliseconds(), sitting.Broadcast, sitting.Rewatch, sitting.List);
         }
         else if (ended || (runtime is > 0 && positionMs >= runtime.Value * PlaylistRules.WatchedShare))
         {

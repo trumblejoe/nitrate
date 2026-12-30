@@ -1,5 +1,6 @@
 package dev.raven.mobile.ui
 
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
 import dev.raven.core.partners.withId
 import dev.raven.android.words.text
@@ -108,7 +109,7 @@ fun GroupMarkToggle(actions: AppActions, item: MediaItem, marker: GroupMarker, m
     )
 }
 
-/** A page's viewing: Group ([groupId]) or Individual (null), as the show's [rewatch] or not, and how its pill switches it (to a group's id, a rewatch's (`PlaylistRuns.rewatch`), or null: Individual). */
+/** A page's viewing: Group ([groupId]) or Individual (null), as the show's rewatch or on a watchlist ([rewatch]: that one's record) or not, and how its pill switches it (to a group's id, a rewatch's or a watchlist's (`PlaylistRuns.rewatch`), or null: Individual). */
 class Viewing(val groupId: String?, val switch: (String?) -> Unit, val rewatch: dev.raven.core.playlists.PlaylistRecord? = null)
 
 /** The group this page is watched in, when [titleId] (a playlist) is one of its titles; null on Individual. */
@@ -150,17 +151,21 @@ fun ViewingPill(
     val records by actions.container.playlists.recordsNow.collectAsState()
     val again = if (viewing == null) null else actions.container.playlists.rewatchIn(records, show)
     val rewatch = rememberRewatchControl(actions, show, null, again != null)
+    // The user's watchlists it's on, each its own way to watch it.
+    val lists by actions.container.watchlists.lists.collectAsState()
+    val held = if (viewing == null) emptyList() else dev.raven.core.playlists.Watchlists.holding(lists, item)
+    val listed = viewing?.rewatch?.playlistId?.takeIf(dev.raven.core.playlists.PlaylistRuns::isListed)
     // Offered where the user has seen it all, on their own page (Easy mode: under More).
-    val starts = finished && again == null && current == null && viewing != null && !LocalDisplayPrefs.current.easyMode
-    val ways = dev.raven.core.partners.Viewing.choices(groups, scheduled = onSchedule != null, rewatch = again != null)
-    val now = dev.raven.core.partners.Viewing.current(ways, current, onSchedule == true, rewatch = viewing?.rewatch != null)
-    val schedules = onSetSchedule != null && current == null
+    val starts = finished && again == null && current == null && listed == null && viewing != null && !LocalDisplayPrefs.current.easyMode
+    val ways = dev.raven.core.partners.Viewing.choices(groups, scheduled = onSchedule != null, rewatch = again != null, lists = held.map { (l, run) -> run to l.name })
+    val now = dev.raven.core.partners.Viewing.current(ways, current, onSchedule == true, rewatch = dev.raven.core.playlists.PlaylistRuns.isRewatch(viewing?.rewatch?.playlistId), list = listed)
+    val schedules = onSetSchedule != null && current == null && listed == null
     if (now == null && !schedules && !starts) return
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         if (now != null) ViewingWays(ways, now) { way ->
-            if (way.group == null) onScheduled(way.broadcast)
-            if (again != null && show != null && way.group == null) actions.container.playlists.showAs(show, way.rewatch)
-            if (way != now) viewing?.switch?.invoke(way.group?.id ?: again?.playlistId?.takeIf { way.rewatch })
+            if (way.group == null && way.list == null) onScheduled(way.broadcast)
+            if (again != null && show != null && way.group == null && way.list == null) actions.container.playlists.showAs(show, way.rewatch)
+            if (way != now) viewing?.switch?.invoke(way.group?.id ?: way.list ?: again?.playlistId?.takeIf { way.rewatch })
         }
         if (now?.rewatch == true) androidx.compose.material3.AssistChip(
             onClick = { rewatch.choose(dev.raven.core.playlists.RewatchChoice.STOP) },
@@ -198,6 +203,7 @@ private fun ViewingWays(ways: List<dev.raven.core.partners.ViewingWay>, now: dev
     var open by remember { mutableStateOf(false) }
     fun icon(way: dev.raven.core.partners.ViewingWay) = when {
         way.group != null -> RavenIcons.Group
+        way.list != null -> androidx.compose.material.icons.Icons.AutoMirrored.Default.List
         way.broadcast -> androidx.compose.material.icons.Icons.Default.DateRange
         way.rewatch -> androidx.compose.material.icons.Icons.Default.Refresh
         else -> androidx.compose.material.icons.Icons.Default.Check

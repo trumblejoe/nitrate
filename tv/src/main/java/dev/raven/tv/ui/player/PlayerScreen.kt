@@ -1,5 +1,6 @@
 package dev.raven.tv.ui.player
 
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.focusGroup
 import dev.raven.tv.ui.isFirst
@@ -902,7 +903,7 @@ fun PlayerScreen(
                     PlayerAction(stringResource(R.string.player_screen_subtitles), ready) { panel = Panel.SUBTITLES },
                     // The group button (who it counts for, Live Group Sessions); in easy mode only who it counts for, said beside the buttons.
                     // The viewing pill: the people mark and the group, or the check and Individual (one look on the page and here).
-                    groupLabel?.let { PlayerAction(it.text(), key = WITH_KEY, icon = if (withChip?.isGroup == true) dev.raven.tv.ui.partners.GroupIcon else androidx.compose.material.icons.Icons.Filled.Check) { toggle(Panel.GROUP) } },
+                    groupLabel?.let { PlayerAction(it.text(), key = WITH_KEY, icon = if (withChip?.isGroup == true) dev.raven.tv.ui.partners.GroupIcon else if (withChip?.isList == true) androidx.compose.material.icons.Icons.AutoMirrored.Filled.List else androidx.compose.material.icons.Icons.Filled.Check) { toggle(Panel.GROUP) } },
                     // The chat: the last few messages and a row to answer from, over the picture.
                     chatLabel?.let { PlayerAction(it, key = CHAT_KEY, mark = chatNew, markWords = stringResource(R.string.player_screen_new_messages)) { chatWhole = false; panel = Panel.CHAT } },
                     PlayerAction(stringResource(R.string.player_screen_more), ready) { panel = Panel.MORE }.takeIf { !easy },

@@ -64,7 +64,8 @@ fun HomeScreen(
     playlistPage: (@Composable (playlistId: String, header: @Composable () -> Unit) -> Unit)? = null,
 ) {
     val playlistOrders = dev.raven.tv.ui.pages.LocalTvContainer.current?.playlists
-    val vm = viewModel(key = "home") { RowsViewModel(PageKeys.HOME, repository::homeRows, displaySettings, repository, changes, cache = dataCache, loadProgressSkipping = dev.raven.android.viewmodel.homeRowsLoader(repository, displaySettings, playlistOrders)) }
+    val watchlists = dev.raven.tv.ui.pages.LocalTvContainer.current?.watchlists
+    val vm = viewModel(key = "home") { RowsViewModel(PageKeys.HOME, repository::homeRows, displaySettings, repository, changes, cache = dataCache, loadProgressSkipping = dev.raven.android.viewmodel.homeRowsLoader(repository, displaySettings, playlistOrders, watchlists?.let { it::cards })) }
     val state by vm.state.collectAsStateWithLifecycle()
     // What's coming up, for the menu's stop: read once Home shows, never before it.
     val container = dev.raven.tv.ui.pages.LocalTvContainer.current

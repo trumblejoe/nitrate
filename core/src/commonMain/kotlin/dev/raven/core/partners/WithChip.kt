@@ -5,6 +5,7 @@ import dev.raven.core.words.Words
 import dev.raven.core.words.words
 import dev.raven.core.model.MediaItem
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,9 +29,11 @@ data class WithChip(
     val session: List<String> = emptyList(),
     val room: SameRoom? = null,
     val startedByMe: Boolean = false,
+    /** The watchlist it's played from, by name (it counts there alone); null: none, or a group's after all. */
+    val list: String? = null,
 ) {
-    /** Shown only for a title shared with a group, or while in a Live Group Session. */
-    val shown: Boolean get() = groups.isNotEmpty() || inSession
+    /** Shown only for a title shared with a group, played from a watchlist, or while in a Live Group Session. */
+    val shown: Boolean get() = groups.isNotEmpty() || inSession || list != null
 
     /** The group "Counts for" has chosen now (null: just the user). */
     val group: WatchGroup? get() = context.groups.firstOrNull()
@@ -50,6 +53,7 @@ data class WithChip(
     val label: Words get() = when {
         inSession -> if (session.isEmpty()) words("partners_chip_session_waiting") else words("partners_chip_session_with", and(session))
         roomNames.isNotEmpty() -> words("partners_chip_room_with", and(roomNames))
+        isList -> Words.plain(list!!)
         context.justMe -> Viewing.INDIVIDUAL
         context.groups.singleOrNull()?.name?.isNotBlank() == true -> Viewing.group(context.groups.single())
         else -> words("partners_viewing_group_named", and(context.groups.flatMap { g -> g.others.map { it.name } }.distinct()))
@@ -63,8 +67,11 @@ data class WithChip(
     val button: Words get() = when {
         inSession -> if (session.isEmpty()) words("partners_chip_session") else words("partners_chip_session_named", and(session))
         roomNames.isNotEmpty() -> words("partners_chip_in_room", and(roomNames))
-        else -> group?.let { nameOf(it) } ?: Viewing.INDIVIDUAL
+        else -> group?.let { nameOf(it) } ?: list?.let { Words.plain(it) } ?: Viewing.INDIVIDUAL
     }
+
+    /** Whether the pill is one of the user's watchlists. */
+    val isList: Boolean get() = !isGroup && list != null
 
     /** Whether the pill is Group (the people mark) rather than Individual (the check). */
     val isGroup: Boolean get() = inSession || roomNames.isNotEmpty() || group != null
@@ -128,6 +135,8 @@ data class WithChip(
             room: SameRoom? = null,
             /** Where the playback started (a group's card, "for myself"). */
             origin: PlayOrigin = PlayOrigin.Elsewhere,
+            /** The watchlist it's played from, by name. */
+            list: String? = null,
         ): WithChip? {
             if (item == null) return null
             val inIt = session?.takeIf { it.live && it.itemId == item.id }
@@ -136,7 +145,7 @@ data class WithChip(
             val groups = context.titleId?.let { info?.on(it) }.orEmpty()
             val chip = WithChip(
                 context, groups, inSession = inIt != null, session = others,
-                room = room?.takeIf { r -> groups.any { GroupIds.same(it.id, r.groupId) } && r.present.isNotEmpty() }, startedByMe = inIt?.startedByMe == true,
+                room = room?.takeIf { r -> groups.any { GroupIds.same(it.id, r.groupId) } && r.present.isNotEmpty() }, startedByMe = inIt?.startedByMe == true, list = list,
             )
             return chip.takeIf { it.shown }
         }
@@ -190,24 +199,26 @@ object Viewing {
     /**
      * What a page's one pill chooses between: Individual (with [scheduled], also on its broadcast
      * schedule, a record of its own) and each of its [groups]. In no group, the user's two ways by
-     * themselves; empty where there's nothing to choose. A show with a [rewatch] under way has that beside Individual.
+     * themselves; empty where there's nothing to choose. A show with a [rewatch] under way has that beside Individual;
+     * then each watchlist the title is on ([lists]: what its place there is kept under, and the list's name).
      */
-    fun choices(groups: List<WatchGroup>, scheduled: Boolean = false, rewatch: Boolean = false): List<ViewingWay> {
+    fun choices(groups: List<WatchGroup>, scheduled: Boolean = false, rewatch: Boolean = false, lists: List<Pair<String, String>> = emptyList()): List<ViewingWay> {
         val own = when {
             // A show being watched again: the user's own marks, and the rewatch's.
             rewatch -> listOf(ViewingWay(null, false, INDIVIDUAL), ViewingWay(null, false, words("partners_on_rewatch", INDIVIDUAL), rewatch = true))
-            groups.isEmpty() && !scheduled -> return emptyList()
-            groups.isEmpty() -> listOf(ViewingWay(null, false, BroadcastWords.runOwnPace), ViewingWay(null, true, BroadcastWords.runSchedule))
+            groups.isEmpty() && !scheduled && lists.isEmpty() -> return emptyList()
+            groups.isEmpty() && scheduled -> listOf(ViewingWay(null, false, BroadcastWords.runOwnPace), ViewingWay(null, true, BroadcastWords.runSchedule))
             else -> listOfNotNull(ViewingWay(null, false, INDIVIDUAL), if (scheduled) ViewingWay(null, true, words("partners_on_broadcast", INDIVIDUAL)) else null)
         }
-        return own + names(groups).mapIndexed { i, name -> ViewingWay(groups[i], false, name) }
+        return own + lists.map { (run, name) -> ViewingWay(null, false, Words.plain(name), list = run) } + names(groups).mapIndexed { i, name -> ViewingWay(groups[i], false, name) }
     }
 
-    /** The one of [choices] a page shows: [group]'s, else Individual, at one's own pace, on the [broadcast] schedule or as the [rewatch]. */
-    fun current(choices: List<ViewingWay>, group: WatchGroup?, broadcast: Boolean = false, rewatch: Boolean = false): ViewingWay? =
+    /** The one of [choices] a page shows: [group]'s, else Individual, at one's own pace, on the [broadcast] schedule, as the [rewatch] or from a watchlist ([list]). */
+    fun current(choices: List<ViewingWay>, group: WatchGroup?, broadcast: Boolean = false, rewatch: Boolean = false, list: String? = null): ViewingWay? =
         if (group != null) choices.firstOrNull { it.group?.id == group.id }
+        else if (list != null) choices.firstOrNull { it.list == list }
         else if (rewatch) choices.firstOrNull { it.rewatch }
-        else choices.firstOrNull { it.group == null && it.broadcast == broadcast } ?: choices.firstOrNull { it.group == null }
+        else choices.firstOrNull { it.group == null && it.list == null && it.broadcast == broadcast } ?: choices.firstOrNull { it.group == null }
 
     /** "Group · Will", where a sentence names it. */
     fun group(g: WatchGroup): Words = words("partners_viewing_group_named", name(g))
@@ -241,11 +252,11 @@ object Viewing {
      * the unwatched count), never a standing line ([TogetherRow.cardLine]).
      */
     fun withAGroup(item: dev.raven.core.model.MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Boolean =
-        item.watchGroupId == null && !TogetherRow.isStart(item) && groupsOn(item, info, standings).isNotEmpty()
+        item.watchGroupId == null && !item.isListed && !TogetherRow.isStart(item) && groupsOn(item, info, standings).isNotEmpty()
 }
 
-/** One choice of a page's viewing pill: a [group], or Individual (null), there also on the playlist's [broadcast] schedule, or a show's [rewatch]. */
-data class ViewingWay(val group: WatchGroup?, val broadcast: Boolean, val name: Words, val rewatch: Boolean = false)
+/** One choice of a page's viewing pill: a [group], or Individual (null), there also on the playlist's [broadcast] schedule, a show's [rewatch], or from a watchlist ([list]: what the title's place there is kept under, `PlaylistRuns.listed`). */
+data class ViewingWay(val group: WatchGroup?, val broadcast: Boolean, val name: Words, val rewatch: Boolean = false, val list: String? = null)
 
 /** Where the item playing had got to, sampled as it plays (with where it counts as watched). */
 data class PlaySample(val itemId: String, val positionMs: Long, val durationMs: Long, val watchedAtMs: Long?) {
@@ -304,6 +315,8 @@ class WatchCompany(
      * cancelled: launched there, a count never reached the server.
      */
     private val writes: CoroutineScope = scope,
+    /** What plays from one of the user's watchlists: the list's name, by item. */
+    private val onLists: Flow<Map<String, String>> = kotlinx.coroutines.flow.flowOf(emptyMap()),
 ) {
     private val item = MutableStateFlow<MediaItem?>(null)
     private val with = MutableStateFlow<WatchingWith?>(null)
@@ -368,8 +381,8 @@ class WatchCompany(
     private data class Inputs(val item: MediaItem?, val with: WatchingWith?, val room: SameRoom?, val origin: PlayOrigin)
 
     /** The chip now (null: none to show). */
-    val chip: StateFlow<WithChip?> = combine(inputs, partners, standings, session) { x, info, st, p ->
-        WithChip.of(x.item ?: return@combine null, info, st, p, selfName(), x.with, x.room, x.origin)
+    val chip: StateFlow<WithChip?> = combine(inputs, partners, standings, session, onLists) { x, info, st, p, lists ->
+        WithChip.of(x.item ?: return@combine null, info, st, p, selfName(), x.with, x.room, x.origin, list = lists[x.item.id])
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
     /**

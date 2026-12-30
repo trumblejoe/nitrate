@@ -364,6 +364,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
             )
         }
         composable<HomeRoute> {
+            dev.raven.tv.ui.watchlists.ProvideWatchlistNames(container, onOpen = { nav.navigate(WatchlistRoute(it)) }) {
             dev.raven.tv.ui.partners.TogetherHost(container, togetherRowOn, onPlay = { item -> gate.play(item) }, onOpenShow = { id, group -> nav.openDetails(DetailsRoute(id, group = group)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }) {
             HomeScreen(
                 repository = container.server,
@@ -387,6 +388,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 },
             )
             }
+            }
         }
         composable<DetailsRoute> { entry ->
             // A locked title's page asks for the parent PIN first (it can be opened from a link or notification).
@@ -405,11 +407,11 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
             }
             // Group (entered from a watch group, or picked in the page's pill) or Individual: the page's marks and plays follow it.
             var viewing by androidx.compose.runtime.saveable.rememberSaveable(route.itemId) { androidx.compose.runtime.mutableStateOf(container.playlists.viewingOf(route.itemId, route.group, route.playlist)) }
-            // A show being watched again: its rewatch, or the user's own marks.
+            // A show being watched again: its rewatch; from a watchlist: its place there; else the user's own marks.
             val records by container.playlists.recordsNow.collectAsState()
-            val rewatch = container.playlists.rewatchShown(records, viewing)
-            val inGroup = viewing?.takeUnless(dev.raven.core.playlists.PlaylistRuns::isRewatch)
-            val from = rewatch?.playlistId ?: route.playlist?.takeUnless(dev.raven.core.playlists.PlaylistRuns::isRewatch)
+            val rewatch = container.playlists.shownApart(records, viewing)
+            val inGroup = viewing?.takeUnless(dev.raven.core.playlists.PlaylistRuns::isApart)
+            val from = rewatch?.playlistId ?: route.playlist?.takeUnless(dev.raven.core.playlists.PlaylistRuns::isApart)
             dev.raven.tv.ui.partners.ProvideGroupMarks(container, inGroup, onSwitch = { viewing = it }, onOpenGroup = { g, t -> nav.navigate(GroupRoute(g, t)) }, rewatch = rewatch) {
             // The cast's faces and cards open each person's page, as Search's people do.
             androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.details.LocalOpenPerson provides { p -> nav.navigate(PersonRoute(p.id, p.name)) },
@@ -566,6 +568,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                     onYear = { nav.navigate(StatsRoute) },
                     onComingUp = { nav.navigate(ComingUpRoute) },
                     onTrips = { nav.navigate(TripsRoute) },
+                    onWatchlists = { nav.navigate(WatchlistsRoute) },
                     onDiary = if (companion?.features?.contains(dev.raven.core.diary.Diary.FEATURE) == true) ({ nav.navigate(DiaryRoute) }) else null,
                     // As the menu's stop: one group opens its page, more (or none yet) the list.
                     onWatchGroups = if (partnersOn) ({
@@ -573,6 +576,10 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                         if (groups.size == 1) nav.navigate(GroupRoute(groups.single().id)) else nav.navigate(WatchGroupsRoute)
                     }) else null,
             ))
+        }
+        composable<WatchlistsRoute> { dev.raven.tv.ui.watchlists.WatchlistsScreen(container) { id -> nav.navigate(WatchlistRoute(id)) } }
+        composable<WatchlistRoute> { entry ->
+            dev.raven.tv.ui.watchlists.WatchlistScreen(container, entry.toRoute<WatchlistRoute>().listId, onPlay = { gate.play(it) }, onOpen = { nav.openItem(it) }, onGone = { nav.popBackStack() })
         }
         composable<TripsRoute> { dev.raven.tv.ui.settings.TripsScreen(container) { id -> nav.navigate(TripRoute(id)) } }
         composable<TripRoute> { entry -> dev.raven.tv.ui.settings.TripScreen(container, entry.toRoute<TripRoute>().tripId) { nav.popBackStack() } }
@@ -784,16 +791,19 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
             val route = entry.toRoute<PlaylistRoute>()
             val id = route.playlistId
             // Group (entered from a watch group, or picked in the page's pill) or Individual: its parts' marks and plays follow it.
-            var viewing by androidx.compose.runtime.saveable.rememberSaveable(id) { androidx.compose.runtime.mutableStateOf(route.group) }
+            var viewing by androidx.compose.runtime.saveable.rememberSaveable(id) { androidx.compose.runtime.mutableStateOf(route.group ?: id.takeIf(dev.raven.core.playlists.PlaylistRuns::isListed)) }
+            val records by container.playlists.recordsNow.collectAsState()
+            val onList = container.playlists.shownApart(records, viewing)
+            val inGroup = viewing?.takeUnless(dev.raven.core.playlists.PlaylistRuns::isApart)
             val switch = { to: String? ->
                 // A group watches its own copy of a playlist everyone has their own of: the page gives way to that one's.
                 val own = dev.raven.core.playlists.PlaylistRuns.playlist(id)
-                val page = dev.raven.core.partners.Viewing.playlistFor(own, to, container.partners.value)
+                val page = dev.raven.core.partners.Viewing.playlistFor(own, to?.takeUnless(dev.raven.core.playlists.PlaylistRuns::isApart), container.partners.value)
                 if (page == own) viewing = to
                 else nav.navigate(PlaylistRoute(page, group = to, collection = route.collection)) { popUpTo<PlaylistRoute> { inclusive = true } }
             }
-            dev.raven.tv.ui.partners.ProvideGroupMarks(container, viewing, onSwitch = switch, onOpenGroup = { g, t -> nav.navigate(GroupRoute(g, t)) }) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalOpenGroup provides viewing) {
+            dev.raven.tv.ui.partners.ProvideGroupMarks(container, inGroup, onSwitch = switch, onOpenGroup = { g, t -> nav.navigate(GroupRoute(g, t)) }, rewatch = onList) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalOpenGroup provides inGroup) {
                     playlistPage(id, null, route.at, route.collection) {
                         val own = dev.raven.core.playlists.PlaylistRuns.playlist(id)
                         savePrefs { p -> p.copy(homePlaylists = p.homePlaylists - own, menuPlaylists = p.menuPlaylists - own) }
@@ -1235,13 +1245,13 @@ fun NavController.openItem(item: MediaItem, group: String? = item.watchGroupId) 
     val playlistId = item.playlistId
     when {
         // A "Continue your playlists" card: its playlist, at this entry.
-        // (A rewatch's opens the episode's own page, in the rewatch.)
-        item.playlistCard && playlistId != null && !item.isRewatch -> navigate(PlaylistRoute(playlistId, group = group, at = item.id))
+        // (A rewatch's, or a show's or film's on a watchlist, opens the title's own page, in it.)
+        item.opensPlaylist && playlistId != null -> navigate(PlaylistRoute(playlistId, group = group, at = item.id))
         item.kind == ItemKind.SEASON && seriesId != null ->
             openDetails(DetailsRoute(seriesId, seasonId = item.id, group = group, playlist = item.playlistId, collection = item.collectionId))
         item.kind == ItemKind.LIBRARY ->
             navigate(LibraryRoute(item.id))
-        item.kind == ItemKind.PLAYLIST -> navigate(PlaylistRoute(item.id, group = group, collection = item.collectionId))
+        item.kind == ItemKind.PLAYLIST -> navigate(PlaylistRoute(item.playlistId?.takeIf { item.isListed && dev.raven.core.playlists.PlaylistRuns.playlist(it) == item.id } ?: item.id, group = group, collection = item.collectionId))
         // A title opened from a playlist (or its card) keeps it: plays from its page are sittings of it.
         else -> openDetails(DetailsRoute(item.id, group = group, playlist = item.playlistId, collection = item.collectionId, show = seriesId))
     }
@@ -1249,10 +1259,10 @@ fun NavController.openItem(item: MediaItem, group: String? = item.watchGroupId) 
 
 /**
  * [this] as played from a details page: a sitting of the [playlist], or from the [collection], the page was opened
- * from (neither: as it is). A page viewed as its show's rewatch: only that show's parts are of it.
+ * from (neither: as it is). A page viewed as its show's rewatch or on a watchlist: only that title's parts are of it.
  */
 private fun MediaItem.openedFrom(playlist: String?, collection: String?): MediaItem = copy(
-    playlistId = playlist?.takeUnless { dev.raven.core.playlists.PlaylistRuns.isRewatch(it) && !dev.raven.core.playlists.Rewatches.holds(it, this) } ?: playlistId,
+    playlistId = playlist?.takeIf { dev.raven.core.playlists.PlaylistRuns.carries(it, this) } ?: playlistId,
     collectionId = collection ?: collectionId,
 )
 

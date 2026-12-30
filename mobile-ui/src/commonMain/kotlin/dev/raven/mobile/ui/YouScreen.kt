@@ -1,5 +1,6 @@
 package dev.raven.mobile.ui
 
+import dev.raven.android.words.text
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,7 +65,7 @@ fun YouButton(actions: AppActions) {
 
 /**
  * You (Home's avatar): the user's own things to look at rather than settings: Your year, the watch
- * diary, packing for a trip, watch groups and downloads, under their name. Settings keeps only the
+ * diary, packing for a trip, their watchlists, watch groups and downloads, under their name. Settings keeps only the
  * settings; the Downloads tab and the Watch groups heading on Home stay as they are.
  */
 @Composable
@@ -97,6 +98,7 @@ fun YouScreen(actions: AppActions) {
             Link(stringResource(Res.string.you_diary), stringResource(Res.string.you_diary_detail)) { actions.nav.navigate(DiaryRoute) }
         }
         item("trips") { Link(stringResource(Res.string.you_trips), stringResource(Res.string.you_trips_detail)) { actions.nav.navigate(TripsRoute) } }
+        item("watchlists") { Link(dev.raven.core.playlists.WatchlistWords.watchlists.text(), dev.raven.core.playlists.WatchlistWords.short.text()) { actions.nav.navigate(WatchlistsRoute) } }
         if (groupsOn) item("groups") {
             val n = partners?.whole.orEmpty().size
             Link(

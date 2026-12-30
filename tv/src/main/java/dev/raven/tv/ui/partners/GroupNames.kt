@@ -56,27 +56,26 @@ import dev.raven.showviews.personColour
 import dev.raven.tv.ui.components.LocalGroupStandings
 
 /**
- * The Watching together row's groups by name, each with its one status, and who is in the one shown.
- * Moving along the names shows that group's cards below as it goes ([onChoose]); ▼ goes to them ([toCards]),
- * past the people, who are only there to read. OK opens the group's page, holding it offers the group's own
- * choices ([LocalTogetherCards]).
+ * The names above a row (Watching together's groups; the user's watchlists), each with its one status, and who is
+ * in the group shown. Moving along the names shows that one's cards below as it goes; ▼ goes to them ([toCards]),
+ * past the people, who are only there to read. OK opens the group's or list's page, holding a group's offers the
+ * group's own choices.
  */
 @Composable
 internal fun GroupNames(
-    tabs: List<TogetherTab>,
-    shown: TogetherTab,
+    names: dev.raven.showviews.RowNames,
     /** The card in use: the people say where each of them is on it. */
     item: MediaItem?,
     /** Takes the name of the group shown. */
     requester: FocusRequester,
-    onChoose: (TogetherTab) -> Unit,
     onFocused: (Boolean) -> Unit,
     toCards: () -> Unit,
     modifier: Modifier = Modifier,
     /** Room at each end of the line, which runs to the screen's edge. */
     edge: Dp,
 ) {
-    val cards = LocalTogetherCards.current
+    val tabs = names.tabs
+    val shown = names.shown
     Column(modifier.fillMaxWidth()) {
         val state = rememberLazyListState()
         KeepInView(state, tabs, shown)
@@ -91,18 +90,18 @@ internal fun GroupNames(
             itemsIndexed(tabs, key = { _, t -> t.id }) { _, tab ->
                 val chosen = tab.id == shown.id
                 Surface(
-                    onClick = { cards?.openGroup?.invoke(tab) ?: toCards() },
-                    onLongClick = cards?.holdGroup?.let { hold -> { hold(tab) } },
+                    onClick = { if (!names.open(tab)) toCards() },
+                    onLongClick = names.hold?.let { hold -> { hold(tab) } },
                     shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.small),
                     colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White, focusedContainerColor = LookColours.ButtonGlass, focusedContentColor = Color.White),
                     border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = MaterialTheme.shapes.small)),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                     modifier = Modifier.then(if (chosen) Modifier.focusRequester(requester) else Modifier)
-                        .onFocusChanged { if (it.isFocused && !chosen) onChoose(tab) }.semantics { selected = chosen },
+                        .onFocusChanged { if (it.isFocused && !chosen) names.choose(tab) }.semantics { selected = chosen },
                 ) { NameWords(tab, chosen) }
             }
         }
-        GroupPeople(shown, item, Modifier.padding(start = edge, end = edge, top = 6.dp, bottom = 8.dp))
+        if (names.hasPeople) GroupPeople(shown, item, Modifier.padding(start = edge, end = edge, top = 6.dp, bottom = 8.dp)) else Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -111,7 +110,9 @@ internal fun GroupNames(
  * while the page's keys move along the names.
  */
 @Composable
-internal fun GroupNamesOnArt(tabs: List<TogetherTab>, shown: TogetherTab, item: MediaItem?, lit: Boolean, modifier: Modifier = Modifier) {
+internal fun GroupNamesOnArt(names: dev.raven.showviews.RowNames, item: MediaItem?, lit: Boolean, modifier: Modifier = Modifier) {
+    val tabs = names.tabs
+    val shown = names.shown
     Column(modifier.fillMaxWidth()) {
         val state = rememberLazyListState()
         KeepInView(state, tabs, shown)
@@ -124,7 +125,7 @@ internal fun GroupNamesOnArt(tabs: List<TogetherTab>, shown: TogetherTab, item: 
                 ) { NameWords(tab, chosen) }
             }
         }
-        GroupPeople(shown, item, Modifier.padding(start = NamePad, top = 6.dp))
+        if (names.hasPeople) GroupPeople(shown, item, Modifier.padding(start = NamePad, top = 6.dp))
     }
 }
 

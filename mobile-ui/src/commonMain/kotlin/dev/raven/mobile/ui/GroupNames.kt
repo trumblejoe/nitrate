@@ -46,7 +46,7 @@ import dev.raven.showviews.personColour
  * right-click) offers the group's own choices. Its people are only there to read (each card says where they are).
  */
 @Composable
-internal fun GroupNames(tabs: List<TogetherTab>, shown: TogetherTab, onChoose: (TogetherTab) -> Unit, onOpen: (TogetherTab) -> Unit, onHold: (TogetherTab) -> Unit, modifier: Modifier = Modifier) {
+internal fun GroupNames(tabs: List<TogetherTab>, shown: TogetherTab, onChoose: (TogetherTab) -> Unit, onOpen: (TogetherTab) -> Unit, onHold: ((TogetherTab) -> Unit)?, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val state = rememberLazyListState()
         val at = tabs.indexOfFirst { it.id == shown.id }
@@ -60,7 +60,7 @@ internal fun GroupNames(tabs: List<TogetherTab>, shown: TogetherTab, onChoose: (
             items(tabs, key = { it.id }) { tab ->
                 val chosen = tab.id == shown.id
                 Column(
-                    Modifier.clip(MaterialTheme.shapes.small).pressable({ if (chosen) onOpen(tab) else onChoose(tab) }, Role.Tab, onLongClick = { onHold(tab) }).semantics { selected = chosen }
+                    Modifier.clip(MaterialTheme.shapes.small).pressable({ if (chosen) onOpen(tab) else onChoose(tab) }, Role.Tab, onLongClick = onHold?.let { hold -> { hold(tab) } }).semantics { selected = chosen }
                         .heightIn(min = 48.dp).width(IntrinsicSize.Max).widthIn(max = 220.dp).padding(horizontal = NamePad, vertical = 5.dp),
                 ) {
                     Text(tab.name.text(), fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, color = onPage().copy(alpha = if (chosen) 1f else 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -72,7 +72,7 @@ internal fun GroupNames(tabs: List<TogetherTab>, shown: TogetherTab, onChoose: (
                 }
             }
         }
-        LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (tabs.any { it.people.isNotEmpty() }) LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(shown.people.size) { i ->
                 val name = shown.people[i].name
                 Row(

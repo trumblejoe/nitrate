@@ -206,6 +206,8 @@ public class CompanionController : ControllerBase
         features.Add("playlistrecords");
         // A show watched again beside the person's own marks: a record of its own (`rewatch` on the same calls, DELETE stops it).
         features.Add("rewatches");
+        // Watchlists: a title on one keeps a record there, apart from the person's own marks (`list` on the same calls, DELETE lets it go).
+        features.Add("watchlists");
         // Timing Watched/Unwatched and each watch-state listener for an admin (/Raven/WatchTiming).
         features.Add("watchtiming");
         // What changed the caller's own watched marks, and when (GET /Raven/WatchLog).

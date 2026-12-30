@@ -28,7 +28,8 @@ public record BroadcastOut(bool Suits, IReadOnlyList<BroadcastPartOut> Parts);
 /// <param name="Before">The caller's own state for it from before.</param>
 /// <param name="Broadcast">Watched on the playlist's broadcast schedule, rather than at their own pace.</param>
 /// <param name="Rewatch">Watched in the caller's rewatch of a show: <paramref name="PlaylistId"/> is the show.</param>
-public record PlaylistSittingPost(Guid ItemId, Guid? PlaylistId, OwnState? Before, bool Broadcast = false, bool Rewatch = false);
+/// <param name="List">Watched from this watchlist of the caller's: <paramref name="PlaylistId"/> is the title on it.</param>
+public record PlaylistSittingPost(Guid ItemId, Guid? PlaylistId, OwnState? Before, bool Broadcast = false, bool Rewatch = false, string? List = null);
 
 /// <summary>
 /// Each person's playlist records (see <see cref="PlaylistRecordBook"/>) and their playlist sittings
@@ -65,18 +66,18 @@ public class PlaylistsController : ControllerBase
     [HttpGet("Records")]
     public ActionResult<IReadOnlyList<PlaylistRecord>> Records() => Me() is { } me ? Ok(_book.All(me)) : Unauthorized();
 
-    /// <summary>The caller's record of one playlist: at their own pace, or (<paramref name="broadcast"/>) on its broadcast schedule; or of their <paramref name="rewatch"/> of a show.</summary>
+    /// <summary>The caller's record of one playlist: at their own pace, or (<paramref name="broadcast"/>) on its broadcast schedule; or of their <paramref name="rewatch"/> of a show, or of a title on their watchlist <paramref name="list"/>.</summary>
     [HttpGet("Records/{id}")]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public ActionResult<PlaylistRecord> Record([FromRoute] Guid id, [FromQuery] bool broadcast = false, [FromQuery] bool rewatch = false) =>
-        Me() is not { } me ? Unauthorized() : _book.Get(me, id, broadcast, rewatch) is { } r ? r : NotFound();
+    public ActionResult<PlaylistRecord> Record([FromRoute] Guid id, [FromQuery] bool broadcast = false, [FromQuery] bool rewatch = false, [FromQuery] string? list = null) =>
+        Me() is not { } me ? Unauthorized() : _book.Get(me, id, broadcast, rewatch, list) is { } r ? r : NotFound();
 
     /// <summary>
-    /// Keeps the caller's record of one playlist (at their own pace, or on its broadcast schedule), or of their rewatch of a show (its first starts it), and gives back what's kept.
+    /// Keeps the caller's record of one playlist (at their own pace, or on its broadcast schedule), or of their rewatch of a show or a title on one of their watchlists (its first starts it), and gives back what's kept.
     /// </summary>
     [HttpPut("Records/{id}")]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public ActionResult<PlaylistRecord> Put([FromRoute] Guid id, [FromBody] PlaylistRecordPut body, [FromQuery] bool broadcast = false, [FromQuery] bool rewatch = false)
+    public ActionResult<PlaylistRecord> Put([FromRoute] Guid id, [FromBody] PlaylistRecordPut body, [FromQuery] bool broadcast = false, [FromQuery] bool rewatch = false, [FromQuery] string? list = null)
     {
         if (Me() is not { } me)
         {
@@ -85,7 +86,7 @@ public class PlaylistsController : ControllerBase
 
         try
         {
-            var kept = _book.Put(me, new PlaylistRecord(id, body.Watched ?? Array.Empty<Guid>(), body.Resume ?? new Dictionary<Guid, long>(), body.LastId, body.LastAtMs, body.StartYear, broadcast && !rewatch, rewatch));
+            var kept = _book.Put(me, new PlaylistRecord(id, body.Watched ?? Array.Empty<Guid>(), body.Resume ?? new Dictionary<Guid, long>(), body.LastId, body.LastAtMs, body.StartYear, broadcast && !rewatch && list is null, rewatch && list is null, list));
 
             // Jellyfin's own watch state didn't change, but "Continue your playlists" has to be made again, on every device.
             _changes.WatchChanged(me);
@@ -97,19 +98,19 @@ public class PlaylistsController : ControllerBase
         }
     }
 
-    /// <summary>Stops the caller's rewatch of a show: its progress goes, their own watched state was never part of it.</summary>
+    /// <summary>Stops the caller's rewatch of a show, or lets go of a title's place on their watchlist <paramref name="list"/>: its progress goes, their own watched state was never part of it.</summary>
     [HttpDelete("Records/{id}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public ActionResult EndRewatch([FromRoute] Guid id, [FromQuery] bool rewatch = false)
+    public ActionResult EndRecord([FromRoute] Guid id, [FromQuery] bool rewatch = false, [FromQuery] string? list = null)
     {
         if (Me() is not { } me)
         {
             return Unauthorized();
         }
 
-        // Only a rewatch ends; a playlist's record is always there.
-        if (!rewatch || !_book.EndRewatch(me, id))
+        // Only a rewatch or a watchlist's title ends; a playlist's record is always there.
+        if ((!rewatch && list is null) || !_book.End(me, id, list))
         {
             return NotFound();
         }
@@ -159,9 +160,14 @@ public class PlaylistsController : ControllerBase
             return BadRequest(Said.It("partner_own_state_before_playback_required", "Your own state from before the playback is required.").Body);
         }
 
+        if (body.List is { } list && !PlaylistRecordBook.IsList(list))
+        {
+            return BadRequest(Said.It("request_not_valid", "The request is not valid: " + "Not a watchlist", "Not a watchlist").Body);
+        }
+
         // A Watched/Unwatched still waiting is saved first, and is what's put back afterwards.
         var before = _watched.SaveNow(me, body.ItemId) is { } pressed ? pressed.Over(body.Before, _time.GetUtcNow().ToUnixTimeMilliseconds()) : body.Before;
-        _sittings.Playing(me, body.ItemId, playlist, before, body.Broadcast && !body.Rewatch, body.Rewatch);
+        _sittings.Playing(me, body.ItemId, playlist, before, body.Broadcast && !body.Rewatch && body.List is null, body.Rewatch && body.List is null, body.List);
         return NoContent();
     }
 

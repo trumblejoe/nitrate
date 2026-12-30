@@ -87,7 +87,7 @@ internal fun rememberRewatchControl(viewing: TvViewing?, showId: String?, fromId
 /** More's rewatch choices for a details page, and what does them (none on a group's page, or one shown alone). */
 @Composable
 internal fun rewatchChoices(item: dev.raven.core.model.MediaItem, season: dev.raven.core.model.MediaItem?, state: dev.raven.android.viewmodel.DetailsState): Pair<List<RewatchChoice>, (RewatchChoice) -> Unit> {
-    val viewing = LocalViewing.current?.takeIf { it.switch != null && it.groupId == null } ?: return emptyList<RewatchChoice>() to {}
+    val viewing = LocalViewing.current?.takeIf { it.switch != null && it.groupId == null && !PlaylistRuns.isListed(it.rewatch?.playlistId) } ?: return emptyList<RewatchChoice>() to {}
     val show = if (item.kind == dev.raven.core.model.ItemKind.SERIES) item.id else item.seriesId
     val records by viewing.container.playlists.recordsNow.collectAsState()
     val underWay = viewing.container.playlists.rewatchIn(records, show) != null
@@ -96,14 +96,14 @@ internal fun rewatchChoices(item: dev.raven.core.model.MediaItem, season: dev.ra
     return dev.raven.core.playlists.Rewatches.choices(item, season, episodes, underWay, dev.raven.tv.ui.components.LocalDisplayPrefs.current.easyMode) to control::choose
 }
 
-/** The page's Watched check: the rewatch's while the page shows it, else the user's own (a [season]'s page marks that season). */
+/** The page's Watched check: the rewatch's or the watchlist's while the page shows it, else the user's own (a [season]'s page marks that season). */
 @Composable
 internal fun watchedCheck(vm: dev.raven.android.viewmodel.DetailsViewModel, item: dev.raven.core.model.MediaItem, season: dev.raven.core.model.MediaItem?): () -> Unit {
     val viewing = LocalViewing.current
-    val show = if (item.kind == dev.raven.core.model.ItemKind.SERIES) item.id else item.seriesId
     val played = (season ?: item).user.played
     return {
-        if (viewing?.rewatch == null || show == null) vm.togglePlayed()
-        else vm.toggleInRewatch(played) { it, watched -> viewing.container.playlists.markInRewatch(show, it, watched) }
+        val run = viewing?.rewatch?.playlistId
+        if (run == null) vm.togglePlayed()
+        else vm.toggleInRewatch(played) { it, watched -> viewing.container.playlists.markIn(run, it, watched) }
     }
 }

@@ -15,8 +15,12 @@ import dev.raven.core.playlists.Rewatches
 fun DetailsState.marks(seasonPage: Boolean): MediaItem? =
     if (seasonPage && item?.kind == ItemKind.SERIES) seasons.getOrNull(selectedSeason) ?: item else item
 
+/** What comes next in [record]: a rewatch's ends with the show, a watchlist's goes back for what was passed over. */
+fun apartNext(record: PlaylistRecord, episodes: List<MediaItem>): MediaItem? =
+    if (dev.raven.core.playlists.PlaylistRuns.isListed(record.playlistId)) dev.raven.core.playlists.Watchlists.next(record, episodes) else Rewatches.next(record, episodes)
+
 /**
- * The page as its show's rewatch ([record]) has it: the title's, its seasons' and its episodes' marks, resume
+ * The page as its show's rewatch or a watchlist ([record]) has it: the title's, its seasons' and its episodes' marks, resume
  * points and what's next, in place of the user's own. Everything drawn from the state follows, in every
  * layout; what's done to the user's own marks goes by the state itself.
  */
@@ -37,7 +41,7 @@ fun DetailsState.inRewatch(record: PlaylistRecord): DetailsState {
         seasons = ShowPages.counted(seasons.map { it.copy(user = whole(it.user)) }, all),
         episodes = over(episodes),
         allEpisodes = all,
-        nextUp = Rewatches.next(record, all),
+        nextUp = apartNext(record, all),
         // How often it was finished, and when, stay the user's own.
     )
 }

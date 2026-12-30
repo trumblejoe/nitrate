@@ -294,7 +294,7 @@ class DetailsViewModel(
     }
 
     /**
-     * Watched/Unwatched in the show's rewatch ([mark] saves it, `PlaylistPlaying.markInRewatch`): the user's own
+     * Watched/Unwatched in the show's rewatch or on the watchlist the page shows ([mark] saves it, `PlaylistPlaying.markIn`): the user's own
      * marks stay as they are. Not done: the page says why.
      */
     fun toggleInRewatch(played: Boolean, mark: suspend (item: MediaItem, watched: Boolean) -> Unit) {

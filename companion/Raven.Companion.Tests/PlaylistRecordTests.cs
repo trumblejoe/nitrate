@@ -83,11 +83,60 @@ public class PlaylistRecordTests
         Assert.Equal([Two], book.Get(Sam, Playlist)!.Watched);
 
         // Stopped by its owner only, and a playback still going doesn't bring it back.
-        Assert.False(book.EndRewatch(Alex, Playlist));
-        Assert.True(book.EndRewatch(Sam, Playlist));
-        Assert.False(book.EndRewatch(Sam, Playlist));
+        Assert.False(book.End(Alex, Playlist));
+        Assert.True(book.End(Sam, Playlist));
+        Assert.False(book.End(Sam, Playlist));
         Assert.Null(book.Stopped(Sam, Playlist, Two, 1_200_000, 1_200_000, ended: true, atMs: 40, rewatch: true));
         Assert.Equal([Two], Assert.Single(book.All(Sam)).Watched);
+    }
+
+    [Fact]
+    public void ATitleKeepsItsOwnPlaceOnEachWatchlist()
+    {
+        using var db = new CompanionDb(":memory:");
+        var book = new PlaylistRecordBook(db);
+
+        // Not on the list: a stop doesn't put it there.
+        Assert.Null(book.Stopped(Sam, Playlist, One, 1_200_000, 1_200_000, ended: true, atMs: 10, list: "mornings"));
+
+        // The same show on two lists, and being watched again besides: each its own record.
+        PlaylistRecord On(string? list, bool rewatch = false) => new(Playlist, [], new Dictionary<Guid, long>(), null, 5, Rewatch: rewatch, List: list);
+        book.Put(Sam, On("mornings"));
+        book.Put(Sam, On("evenings.playlist"));
+        book.Put(Sam, On(null, rewatch: true));
+        book.Stopped(Sam, Playlist, One, 1_200_000, 1_200_000, ended: true, atMs: 20, list: "mornings");
+        Assert.Equal([One], book.Get(Sam, Playlist, list: "mornings")!.Watched);
+        Assert.Empty(book.Get(Sam, Playlist, list: "evenings.playlist")!.Watched);
+        Assert.Empty(book.Get(Sam, Playlist, rewatch: true)!.Watched);
+        Assert.Null(book.Get(Sam, Playlist));
+        Assert.Equal(3, book.All(Sam).Count);
+
+        // Taken off one list: the other and the rewatch stay, and nobody else can do it.
+        Assert.False(book.End(Alex, Playlist, "mornings"));
+        Assert.True(book.End(Sam, Playlist, "mornings"));
+        Assert.Null(book.Stopped(Sam, Playlist, Two, 1_200_000, 1_200_000, ended: true, atMs: 30, list: "mornings"));
+        Assert.Equal(2, book.All(Sam).Count);
+
+        // Only an id the apps make names a list.
+        Assert.Throws<ArgumentException>(() => book.Put(Sam, On("Mornings~rewatch")));
+        Assert.Throws<ArgumentException>(() => book.Put(Sam, On(string.Empty)));
+    }
+
+    [Fact]
+    public void WhatsWatchedFromAWatchlistNeverCountsAsTheirOwn()
+    {
+        var at = DateTimeOffset.UnixEpoch;
+        var fresh = new OwnState(false, 0, 0, null);
+
+        // New to them or not, their own state is put back; the diary has it as a viewing of theirs.
+        Assert.False(PlaylistSittings.CountsAsOwn(new PlaylistSittingState(Sam, One, Playlist, fresh, at, List: "mornings")));
+        var sittings = new PlaylistSittings(null!, null!, null!, null!, null!, new FakeTimeProvider(at));
+        sittings.Playing(Sam, One, Playlist, fresh, list: "mornings");
+        Assert.True(sittings.OwnViewing(Sam, One));
+
+        // Started again as their own rewatch: the list is out of it.
+        sittings.Playing(Sam, One, Playlist, fresh, rewatch: true);
+        Assert.Null(Assert.Single(sittings.ExportState()).List);
     }
 
     [Fact]
@@ -104,8 +153,8 @@ public class PlaylistRecordTests
         var sittings = new PlaylistSittings(null!, null!, null!, null!, null!, new FakeTimeProvider(at));
         sittings.Playing(Sam, One, Playlist, seen, rewatch: true);
         sittings.Playing(Sam, Two, Playlist, seen);
-        Assert.True(sittings.InRewatch(Sam, One));
-        Assert.False(sittings.InRewatch(Sam, Two));
+        Assert.True(sittings.OwnViewing(Sam, One));
+        Assert.False(sittings.OwnViewing(Sam, Two));
     }
 
     [Fact]

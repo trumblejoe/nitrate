@@ -1,0 +1,139 @@
+package dev.raven.android.playlists
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.raven.android.storage.DisplaySettingsStore
+import dev.raven.core.MediaServer
+import dev.raven.core.model.MediaItem
+import dev.raven.core.pages.DisplayProfiles
+import dev.raven.core.playlists.Watchlist
+import dev.raven.core.playlists.WatchlistTitle
+import dev.raven.core.playlists.Watchlists
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+
+/** A title on a watchlist's own page: [item] for its picture and page (null: not on the server now), what's [next] in it (null: finished) and where that is. */
+class WatchlistLine(val title: WatchlistTitle, val run: String, val item: MediaItem?, val next: MediaItem?, val place: dev.raven.core.words.Words?)
+
+/**
+ * The signed-in user's watchlists (core [Watchlists]): kept with their synced settings, one shared entry a
+ * list, so they're theirs alone and on all their devices; each title's place on a list is a record of its own
+ * ([PlaylistPlaying.startOnList]). Which list Home shows is this device's ([chosen]).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class WatchlistBook(
+    private val server: MediaServer,
+    private val settings: DisplaySettingsStore,
+    private val playlists: PlaylistPlaying,
+    private val device: DataStore<Preferences>,
+    private val account: Flow<Account?>,
+    private val scope: CoroutineScope,
+    private val nowMs: () -> Long,
+    /** The lists changed, here or on another device: Home's rows are made again. */
+    private val onChanged: () -> Unit = {},
+) {
+    /** Whose lists: [key] says which account on which server (`MediaServer.currentAccountKey`). */
+    data class Account(val key: String, val userId: String)
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private val lock = Mutex()
+
+    private val kept: Flow<List<Watchlist>> = account.distinctUntilChanged().flatMapLatest { if (it == null) flowOf(emptyList()) else stored(it.userId) }.distinctUntilChanged()
+
+    /** The user's lists, the oldest first; none while signed out. */
+    val lists: StateFlow<List<Watchlist>> = kept.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /** The name Home shows on this device (`WatchlistTabs`: a list's id, or their own), as last used; null: never chosen. */
+    val chosen: StateFlow<String?> = account.distinctUntilChanged().flatMapLatest { a -> if (a == null) flowOf(null) else device.data.map { it[choiceKey(a.key)] } }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    init {
+        scope.launch { kept.drop(1).collect { onChanged() } }
+    }
+
+    private fun choiceKey(account: String) = stringPreferencesKey("home_list/$account")
+
+    private fun stored(user: String? = server.userId): Flow<List<Watchlist>> {
+        if (user == null) return flowOf(emptyList())
+        return settings.entriesStartingWith(user, DisplayProfiles.WATCHLIST).map { entries ->
+            entries.values.mapNotNull { runCatching { json.decodeFromString(Watchlist.serializer(), it) }.getOrNull() }.sortedWith(compareBy({ it.createdAtMs }, { it.id }))
+        }
+    }
+
+    /** What the lists carry on with, for Home ([PlaylistPlaying.listCards]). */
+    suspend fun cards(): List<MediaItem> = playlists.listCards(stored().first())
+
+    /** List [list]'s titles as its own page shows them, in the order they were put on it. */
+    suspend fun lines(list: Watchlist): List<WatchlistLine> {
+        val items = runCatching { server.cardsFor(list.titles.map { it.id }) }.getOrDefault(emptyList()).associateBy { it.id }
+        val next = playlists.listCards(listOf(list)).associateBy { it.playlistId }
+        return list.titles.map { t -> list.run(t).let { run -> WatchlistLine(t, run, items[t.id]?.copy(playlistId = run), next[run], playlists.placeOnList(run)) } }
+    }
+
+    /** Home opens on [id] (`WatchlistTabs`) on this device from now on. */
+    fun choose(id: String) {
+        if (chosen.value == id) return
+        scope.launch { account.first()?.let { a -> device.edit { it[choiceKey(a.key)] = id } } }
+    }
+
+    private suspend fun save(list: Watchlist) {
+        settings.saveEntry(server.userId ?: return, DisplayProfiles.WATCHLIST + list.id, json.encodeToString(Watchlist.serializer(), list))
+    }
+
+    private suspend fun list(id: String) = stored().first().firstOrNull { it.id == id }
+
+    /** A new, empty list called [name]; null: that's no name. */
+    suspend fun create(name: String): Watchlist? {
+        val list = Watchlist(Watchlists.newId(), Watchlists.named(name) ?: return null, createdAtMs = nowMs())
+        lock.withLock { save(list) }
+        return list
+    }
+
+    suspend fun rename(id: String, name: String) = lock.withLock {
+        list(id)?.let { l -> Watchlists.named(name)?.let { save(l.copy(name = it)) } }
+        Unit
+    }
+
+    /**
+     * [title] on list [id], from [fromId] on ([resumeMs] into it; null: the beginning). There already: it's started
+     * again from there. Its place is saved first, so it's never on a list without one. Throws when it can't be saved.
+     */
+    suspend fun add(id: String, title: WatchlistTitle, fromId: String? = null, resumeMs: Long = 0) = lock.withLock {
+        val list = list(id) ?: return@withLock
+        playlists.startOnList(list.run(title), fromId, resumeMs)
+        save(Watchlists.added(list, title.copy(addedAtMs = nowMs())))
+    }
+
+    /** [titleId] off list [id], with its place there; the user's own marks were never part of it. Throws when it can't be saved, changing nothing. */
+    suspend fun remove(id: String, titleId: String) = lock.withLock {
+        val list = list(id) ?: return@withLock
+        list.titles.firstOrNull { it.id == titleId }?.let { playlists.takenOff(list.run(it)) }
+        save(Watchlists.removed(list, titleId))
+    }
+
+    /** Deletes list [id] with each title's place on it. Throws when it can't be saved (what's left stays on it). */
+    suspend fun delete(id: String) = lock.withLock {
+        var list = list(id) ?: return@withLock
+        for (t in list.titles) {
+            playlists.takenOff(list.run(t))
+            list = Watchlists.removed(list, t.id).also { save(it) }
+        }
+        settings.saveEntry(server.userId ?: return@withLock, DisplayProfiles.WATCHLIST + id, null)
+    }
+}

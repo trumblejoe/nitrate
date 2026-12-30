@@ -156,7 +156,7 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
         RowsViewModel(
             PageKeys.HOME, container.server::homeRows, container.displaySettings, container.server, container.serverChanges,
             defaults = (user?.let { container.displaySettings.prefs(it) } ?: kotlinx.coroutines.flow.flowOf(dev.raven.core.pages.DisplayPrefs())).map { it.mobileHome }.distinctUntilChanged().map { home -> home::display },
-            cache = container.dataCache, loadProgressSkipping = dev.raven.android.viewmodel.homeRowsLoader(container.server, container.displaySettings, container.playlists),
+            cache = container.dataCache, loadProgressSkipping = dev.raven.android.viewmodel.homeRowsLoader(container.server, container.displaySettings, container.playlists, container.watchlists::cards),
         )
     }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -180,6 +180,7 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
         onPauseOrDispose { }
     }
 
+    ProvideWatchlistNames(actions) {
     TogetherHost(actions, togetherRowOn(actions)) {
     when (val s = state) {
         RowsState.Loading -> RowsPlaceholder(modifier.padding(top = 56.dp))
@@ -194,7 +195,8 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
             // Narrower, it fills the top of the page (unless Home opens on its rows, or its first row fills the screen itself).
             val window = dev.raven.mobile.platform.windowSizeDp()
             val beside = window.width >= HERO_WIDTH && window.width > window.height
-            val heroItems = remember(s.rows) { heroTitles(s.rows) }
+            val shownRows = dev.raven.showviews.shownWatchlist(s.rows)
+            val heroItems = remember(shownRows) { heroTitles(shownRows) }
             val firstFills = s.rows.firstOrNull()?.let { (overrides[it.key] ?: it.defaultDisplay).normalized().cardsHidden } == true
             val above = !beside && !firstFills && LocalDisplayPrefs.current.mobileHome == dev.raven.core.pages.MobileHome.LARGE_TITLE
             val largeItems = if (above) heroItems.ifEmpty { newestTitles(s.rows) } else emptyList()
@@ -237,6 +239,7 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
               }
             }
         }
+    }
     }
     }
 }
@@ -413,7 +416,11 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     val groupCards = LocalTogetherCards.current
     val groupChoice = groupCards?.choice
     val groupShown = dev.raven.core.partners.TogetherTabs.shown(groupTabs, groupChoice?.id)
+    // The user's watchlists stand the same way above Continue Watching and Next Up.
+    val listNames = dev.raven.showviews.rememberWatchlistNames(listOf(row))?.second
+    val shownName = groupShown?.id ?: listNames?.shown?.id
     val groupNames: (@Composable () -> Unit)? = groupShown?.takeIf { groupCards != null }?.let { g -> { GroupNames(groupTabs, g, onChoose = { groupChoice?.choose(it.id) }, onOpen = { groupCards?.openGroup?.invoke(it) }, onHold = { groupCards?.holdGroup?.invoke(it) }) } }
+        ?: listNames?.let { n -> { GroupNames(n.tabs, n.shown, onChoose = n.choose, onOpen = { n.open(it) }, onHold = null) } }
     @Suppress("NAME_SHADOWING") val row = spoilerSafeRows(listOf(row)).first()
     // What's watched together sits in Continue Watching: invites answer a tap themselves, a long press
     // on a shared title offers its choices, and those cards say whose turn it is. Others are as anywhere.
@@ -430,7 +437,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     val display = shownAs.normalized()
     // Poster and Artwork rows: the next cards' pictures load before they scroll in (the other styles do their own).
     // Another group's cards start from their first.
-    val cardState = androidx.compose.runtime.key(groupShown?.id) { rememberLazyListState() }
+    val cardState = androidx.compose.runtime.key(shownName) { rememberLazyListState() }
     if (display.style == RowStyle.POSTER || display.style == RowStyle.WIDE) {
         val cardPrefs = LocalDisplayPrefs.current
         PrefetchAlongRow(cardState, row.items) { listOf(actions.server.rowCardImage(cardPrefs.cardPicture(it), display)) }
@@ -443,7 +450,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     androidx.compose.runtime.CompositionLocalProvider(LocalCardLine provides ::line, LocalInProgressLabels provides dev.raven.core.rows.ContinueAndNext.marks(row, LocalDisplayPrefs.current)) {
         // Cards hidden: the whole screen, with its own header over the artwork.
         if (display.cardsHidden) {
-            Box(keys) { androidx.compose.runtime.key(groupShown?.id) { FullShowcaseRow(row, display, actions, groupNames) } }
+            Box(keys) { androidx.compose.runtime.key(shownName) { FullShowcaseRow(row, display, actions, groupNames) } }
             return@CompositionLocalProvider
         }
         Column(keys) {
@@ -466,7 +473,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                 }
             }
             groupNames?.invoke()
-            androidx.compose.runtime.key(groupShown?.id) { when (display.style) {
+            androidx.compose.runtime.key(shownName) { when (display.style) {
                 RowStyle.FILM_STRIP -> FilmStripRow(row, actions)
                 RowStyle.LIGHTNING -> LightningRow(row, actions)
                 RowStyle.CRESSIDA -> CressidaRow(row, actions, display)

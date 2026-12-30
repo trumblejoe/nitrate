@@ -1,5 +1,6 @@
 package dev.raven.tv.ui.partners
 
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
 import dev.raven.core.partners.withId
 import dev.raven.android.words.text
@@ -69,7 +70,7 @@ class TvGroupMarks internal constructor(val container: AppContainer, val groupId
 /** The page's group marks (null: not entered from a group). */
 val LocalGroupMarks = staticCompositionLocalOf<TvGroupMarks?> { null }
 
-/** A page's viewing: Group ([groupId]) or Individual (null), as the show's [rewatch] or not, how its pill switches it (to a group's id, a rewatch's (`PlaylistRuns.rewatch`), or null: Individual), and how its "Group page" opens a group's page (group id, title id). */
+/** A page's viewing: Group ([groupId]) or Individual (null), as the show's rewatch or on a watchlist ([rewatch]: that one's record) or not, how its pill switches it (to a group's id, a rewatch's or a watchlist's run (`PlaylistRuns`), or null: Individual), and how its "Group page" opens a group's page (group id, title id). */
 class TvViewing(val container: AppContainer, val groupId: String?, val switch: ((String?) -> Unit)?, val openGroup: ((String, String?) -> Unit)? = null, val rewatch: dev.raven.core.playlists.PlaylistRecord? = null)
 
 /** The group this page is watched in, when [titleId] (a playlist) is one of its titles; null on Individual. */
@@ -88,7 +89,7 @@ val LocalViewing = staticCompositionLocalOf<TvViewing?> { null }
  * or picked in its pill) or Individual ([groupId] null), and shows the marks' one question.
  * [onSwitch] is the pill's: the page redraws in the other viewing. [onOpenGroup] opens a group's
  * page on a title (the "Group page" button beside the pill while the page is a group's). [rewatch]: the
- * show's rewatch the page is viewed as.
+ * show's rewatch, or the title's place on a watchlist, the page is viewed as.
  */
 @Composable
 fun ProvideGroupMarks(container: AppContainer, groupId: String?, onSwitch: ((String?) -> Unit)? = null, onOpenGroup: ((String, String?) -> Unit)? = null, rewatch: dev.raven.core.playlists.PlaylistRecord? = null, content: @Composable () -> Unit) {
@@ -123,18 +124,21 @@ fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier, onSchedule: Bool
     val records = viewing?.container?.playlists?.recordsNow?.collectAsState()?.value.orEmpty()
     val again = viewing?.container?.playlists?.rewatchIn(records, show)
     val rewatch = rememberRewatchControl(viewing, show, null, again != null)
+    // The user's watchlists it's on, each its own way to watch it.
+    val held = viewing?.container?.watchlists?.lists?.collectAsState()?.value.orEmpty().let { dev.raven.core.playlists.Watchlists.holding(it, item) }
+    val listed = viewing?.rewatch?.playlistId?.takeIf(dev.raven.core.playlists.PlaylistRuns::isListed)
     // Offered where the user has seen it all, on their own page (Easy mode: under More).
-    val starts = finished && again == null && current == null && viewing != null && !dev.raven.tv.ui.components.LocalDisplayPrefs.current.easyMode
-    val ways = dev.raven.core.partners.Viewing.choices(groups, scheduled = onSchedule != null, rewatch = again != null)
-    val now = dev.raven.core.partners.Viewing.current(ways, current, onSchedule == true, rewatch = viewing?.rewatch != null)
-    val schedules = onSetSchedule != null && current == null
+    val starts = finished && again == null && current == null && listed == null && viewing != null && !dev.raven.tv.ui.components.LocalDisplayPrefs.current.easyMode
+    val ways = dev.raven.core.partners.Viewing.choices(groups, scheduled = onSchedule != null, rewatch = again != null, lists = held.map { (l, run) -> run to l.name })
+    val now = dev.raven.core.partners.Viewing.current(ways, current, onSchedule == true, rewatch = dev.raven.core.playlists.PlaylistRuns.isRewatch(viewing?.rewatch?.playlistId), list = listed)
+    val schedules = onSetSchedule != null && current == null && listed == null
     if (now == null && !schedules && !starts) return
     // Wraps where it's narrow (the details looks' side panel).
     androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         if (now != null) ViewingWays(ways, now) { way ->
-            if (way.group == null) onScheduled(way.broadcast)
-            if (again != null && show != null && way.group == null) viewing?.container?.playlists?.showAs(show, way.rewatch)
-            if (way != now) viewing?.switch?.invoke(way.group?.id ?: again?.playlistId?.takeIf { way.rewatch })
+            if (way.group == null && way.list == null) onScheduled(way.broadcast)
+            if (again != null && show != null && way.group == null && way.list == null) viewing?.container?.playlists?.showAs(show, way.rewatch)
+            if (way != now) viewing?.switch?.invoke(way.group?.id ?: way.list ?: again?.playlistId?.takeIf { way.rewatch })
         }
         val padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp)
         // One button in the pill's row at a time: starting and stopping keep focus where it was.
@@ -168,6 +172,7 @@ private fun ViewingWays(ways: List<dev.raven.core.partners.ViewingWay>, now: dev
     var choosing by remember { mutableStateOf(false) }
     fun icon(way: dev.raven.core.partners.ViewingWay) = when {
         way.group != null -> GroupIcon
+        way.list != null -> androidx.compose.material.icons.Icons.AutoMirrored.Filled.List
         way.broadcast -> androidx.compose.material.icons.Icons.Filled.DateRange
         way.rewatch -> androidx.compose.material.icons.Icons.Filled.Refresh
         else -> androidx.compose.material.icons.Icons.Filled.Check

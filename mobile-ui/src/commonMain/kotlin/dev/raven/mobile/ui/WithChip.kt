@@ -1,5 +1,6 @@
 package dev.raven.mobile.ui
 
+import androidx.compose.material.icons.automirrored.filled.List
 import dev.raven.android.words.text
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -127,7 +128,7 @@ fun GroupButton(chip: WithChip?, easy: Boolean, onOpen: () -> Unit, modifier: Mo
     ) {
         // The viewing pill, as on the title's page: the people mark for Group, the check for Individual.
         androidx.compose.material3.Icon(
-            if (chip?.isGroup == true) RavenIcons.Group else androidx.compose.material.icons.Icons.Default.Check, null,
+            if (chip?.isGroup == true) RavenIcons.Group else if (chip?.isList == true) androidx.compose.material.icons.Icons.AutoMirrored.Default.List else androidx.compose.material.icons.Icons.Default.Check, null,
             tint = Color.White, modifier = Modifier.padding(start = 4.dp).size(18.dp),
         )
         Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,

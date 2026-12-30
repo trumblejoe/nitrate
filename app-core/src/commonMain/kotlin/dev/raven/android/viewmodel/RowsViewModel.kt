@@ -516,13 +516,14 @@ private const val TOKEN_REUSE_MS = 5_000L
 
 /**
  * Home's rows for [RowsViewModel] (`loadProgressSkipping`): the page's hidden rows left out, and
- * the user's [playlists] under way among Continue Watching and Next Up (core `ContinueAndNext.withPlaylists`), read side by side with
+ * the user's [playlists] under way among Continue Watching and Next Up (core `ContinueAndNext.withPlaylists`) with what their watchlists carry on with ([listCards]), read side by side with
  * the rest.
  */
 fun homeRowsLoader(
     server: MediaServer,
     store: DisplaySettingsStore,
     playlists: dev.raven.android.playlists.PlaylistPlaying? = null,
+    listCards: (suspend () -> List<dev.raven.core.model.MediaItem>)? = null,
 ): (Set<String>) -> kotlinx.coroutines.flow.Flow<dev.raven.core.rows.RowsProgress> = { hidden ->
     kotlinx.coroutines.flow.channelFlow {
         val rows = dev.raven.core.rows.ContinueAndNext
@@ -533,10 +534,13 @@ fun homeRowsLoader(
         var under: dev.raven.core.rows.PlaylistsUnderWay? = null
         var played = emptyMap<String, Long>()
         var done = !wanted
+        val listed = listCards.takeIf { rows.KEY !in hidden }
+        var onLists = emptyList<dev.raven.core.model.MediaItem>()
+        var listsDone = listed == null
         suspend fun emitMerged() {
             val p = latest ?: return
             val merged = under?.let { rows.withPlaylists(p.rows, it, played, hidden, whole = p.complete) } ?: p.rows
-            send(p.copy(rows = merged, complete = p.complete && done))
+            send(p.copy(rows = rows.withLists(merged, onLists, hidden, whole = p.complete && done), complete = p.complete && done && listsDone))
         }
         val job = if (wanted) launch {
             dev.raven.core.diagnostics.withQueryOrigin("Home › Playlists under way") {
@@ -546,7 +550,14 @@ fun homeRowsLoader(
                 lock.withLock { under = found; played = dates; done = true; emitMerged() }
             }
         } else null
+        val lists = if (listed != null) launch {
+            dev.raven.core.diagnostics.withQueryOrigin("Home › Watchlists") {
+                val found = try { listed() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
+                lock.withLock { onLists = found; listsDone = true; emitMerged() }
+            }
+        } else null
         server.homeRowsProgress(hidden).collect { p -> lock.withLock { latest = p; emitMerged() } }
         job?.join()
+        lists?.join()
     }
 }

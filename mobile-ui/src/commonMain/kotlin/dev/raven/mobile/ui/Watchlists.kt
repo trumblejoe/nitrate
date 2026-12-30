@@ -1,0 +1,262 @@
+package dev.raven.mobile.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import dev.raven.android.playlists.AddingToWatchlist
+import dev.raven.android.playlists.WatchlistLine
+import dev.raven.android.playlists.WatchlistStep
+import dev.raven.android.words.said
+import dev.raven.android.words.text
+import dev.raven.core.model.ImageKind
+import dev.raven.core.model.MediaItem
+import dev.raven.core.playlists.Watchlist
+import dev.raven.core.playlists.WatchlistTitle
+import dev.raven.core.playlists.WatchlistWords
+import dev.raven.core.playlists.Watchlists
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+
+/** The user's watchlists, and one of them. */
+@Serializable object WatchlistsRoute
+@Serializable data class WatchlistRoute(val listId: String)
+
+/** "Add to watchlist" for [item]'s title, a question at a time ([AddingToWatchlist]). */
+@Composable
+fun AddToWatchlistSheet(actions: AppActions, item: MediaItem, onDismiss: () -> Unit) {
+    WatchlistSheet(actions, remember(item.id) { Watchlists.titleOf(item) } ?: return, null, onDismiss)
+}
+
+/** The same; [again]: starting it again on that list. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WatchlistSheet(actions: AppActions, title: WatchlistTitle, again: Watchlist?, onDismiss: () -> Unit) {
+    val container = actions.container
+    val scope = rememberCoroutineScope()
+    val adding = remember(title.id) { AddingToWatchlist(title, container.watchlists, container.playlists, scope, again) }
+    val step by adding.step.collectAsState()
+    val busy by adding.busy.collectAsState()
+    val failed by adding.failed.collectAsState()
+    RavenSheet(onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            when (val s = step) {
+                WatchlistStep.Reading -> Heading(title.name, WatchlistWords.loading.text().takeIf { failed == null })
+                WatchlistStep.Lists -> {
+                    val lists by container.watchlists.lists.collectAsState()
+                    Heading(WatchlistWords.add.text(), title.name)
+                    LazyColumn(Modifier.weight(1f, fill = false)) {
+                        items(lists, key = { it.id }) { l -> Choice(l.name, WatchlistWords.count(l.titles.size).text(), on = l.holds(title.id)) { adding.pick(l) } }
+                        item(key = "new") { Choice(WatchlistWords.new.text(), null, icon = Icons.Default.Add) { adding.show(WatchlistStep.Naming) } }
+                    }
+                }
+                WatchlistStep.Naming -> {
+                    var name by remember { mutableStateOf("") }
+                    Heading(WatchlistWords.new.text(), WatchlistWords.about.text())
+                    NameField(name, Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)) { name = it }
+                    Row(Modifier.padding(horizontal = 8.dp)) {
+                        TextButton(onClick = { adding.create(name) }, enabled = name.isNotBlank() && !busy) { Text(WatchlistWords.create.text()) }
+                        TextButton(onClick = { adding.back() }) { Text(WatchlistWords.back.text()) }
+                    }
+                }
+                is WatchlistStep.There -> {
+                    Heading(title.name, WatchlistWords.on(s.list.name).text())
+                    Choice(WatchlistWords.again.text(), null) { adding.again(s.list) }
+                    Choice(WatchlistWords.remove.text(), WatchlistWords.removeAbout.text()) { adding.remove(s.list) }
+                }
+                is WatchlistStep.Where -> {
+                    Heading(WatchlistWords.whereOn(title.name).text(), WatchlistWords.on(s.list.name).text())
+                    s.ways.forEach { way -> Choice(way.label(title.kind).text(), null) { adding.start(s.list, way) } }
+                }
+                is WatchlistStep.Choose -> {
+                    var part by remember(s) { mutableStateOf(s.parts.singleOrNull()) }
+                    Heading(WatchlistWords.whereOn(title.name).text(), part?.first?.text() ?: WatchlistWords.on(s.list.name).text())
+                    val shown = part
+                    LazyColumn(Modifier.weight(1f, fill = false)) {
+                        if (shown == null) items(s.parts.size) { i -> Choice(s.parts[i].first?.text().orEmpty(), null) { part = s.parts[i] } }
+                        else itemsIndexed(shown.second, key = { i, e -> "$i:${e.id}" }) { _, e -> Choice(spoilerSafe(e).displayTitle, null) { adding.startAt(s.list, e) } }
+                    }
+                }
+                is WatchlistStep.Done -> {
+                    Heading(s.said.text(), null)
+                    TextButton(onClick = onDismiss, modifier = Modifier.padding(horizontal = 8.dp)) { Text(WatchlistWords.close.text()) }
+                }
+            }
+            failed?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = ScreenPadding)) }
+        }
+    }
+}
+
+@Composable
+private fun Heading(title: String, under: String?) = Column(Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
+    under?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
+@Composable
+private fun Choice(label: String, about: String?, on: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) = ListItem(
+    modifier = Modifier.pressable(onClick).semantics { if (on) selected = true }, colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    headlineContent = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) }, supportingContent = about?.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+    leadingContent = icon?.let { { Icon(it, null) } }, trailingContent = if (on) ({ Icon(Icons.Default.Check, null) }) else null,
+)
+
+@Composable
+private fun NameField(name: String, modifier: Modifier = Modifier, onName: (String) -> Unit) =
+    OutlinedTextField(name, { onName(it.take(Watchlists.MAX_NAME)) }, modifier, label = { Text(WatchlistWords.name.text()) }, singleLine = true)
+
+/** Naming a list: a new one ([start] empty), or an old one again. */
+@Composable
+private fun NameDialog(heading: String, start: String, action: String, onDismiss: () -> Unit, onName: (String) -> Unit) {
+    var name by remember { mutableStateOf(start) }
+    RavenDialog(
+        onDismissRequest = onDismiss, title = { Text(heading) }, text = { NameField(name) { name = it } },
+        confirmButton = { TextButton(onClick = { onName(name) }, enabled = name.isNotBlank()) { Text(action) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(WatchlistWords.cancel.text()) } },
+    )
+}
+
+/** You › Watchlists: the user's lists, and New watchlist. */
+@Composable
+fun WatchlistsScreen(actions: AppActions) {
+    val book = actions.container.watchlists
+    val lists by book.lists.collectAsState()
+    val scope = rememberCoroutineScope()
+    var naming by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { runCatching { actions.container.settingsSync.syncNow() } }
+    BackScaffold(WatchlistWords.watchlists.text(), onBack = { actions.nav.popBackStack() }) { padding ->
+        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+            item(key = "about") {
+                Column(Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (lists.isEmpty()) Text(WatchlistWords.none.text())
+                    Text(WatchlistWords.about.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    PillButton(WatchlistWords.new.text(), Icons.Default.Add, primary = true, onClick = { naming = true })
+                }
+            }
+            items(lists, key = { it.id }) { l ->
+                Choice(l.name, listOf(WatchlistWords.count(l.titles.size).text(), l.titles.take(3).joinToString { it.name }).filter { it.isNotEmpty() }.joinToString("  ·  ")) { actions.nav.navigate(WatchlistRoute(l.id)) }
+            }
+        }
+    }
+    if (naming) NameDialog(WatchlistWords.new.text(), "", WatchlistWords.create.text(), { naming = false }) { name ->
+        naming = false
+        scope.launch { runCatching { book.create(name) }.getOrNull()?.let { actions.nav.navigate(WatchlistRoute(it.id)) } }
+    }
+}
+
+/** One watchlist: what's on it, where the user is in each, and what can be done with it (a tap on a title: play, its page, start again, remove). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WatchlistScreen(actions: AppActions, listId: String) {
+    val container = actions.container
+    val book = container.watchlists
+    val lists by book.lists.collectAsState()
+    val list = lists.firstOrNull { it.id == listId } ?: return
+    val records by container.playlists.recordsNow.collectAsState()
+    var lines by retained<List<WatchlistLine>?>("watchlist/$listId") { null }
+    LaunchedEffect(list.titles, records) { runCatching { book.lines(list) }.getOrNull()?.let { lines = it } }
+    val scope = rememberCoroutineScope()
+    var chosen by remember { mutableStateOf<WatchlistLine?>(null) }
+    var restarting by remember { mutableStateOf<WatchlistLine?>(null) }
+    var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    BackScaffold(list.name, onBack = { actions.nav.popBackStack() }, topActions = {
+        TextButton(onClick = { renaming = true }) { Text(WatchlistWords.rename.text()) }
+    }) { padding ->
+        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+            item(key = "top") {
+                Column(Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp)) {
+                    Text(if (list.titles.isEmpty()) WatchlistWords.empty.text() else WatchlistWords.count(list.titles.size).text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            }
+            items(lines?.filter { list.holds(it.title.id) } ?: list.titles.map { WatchlistLine(it, list.run(it), null, null, null) }, key = { it.title.id }) { line ->
+                ListItem(
+                    modifier = Modifier.pressable({ chosen = line }), colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    leadingContent = {
+                        Box(Modifier.size(width = 48.dp, height = 72.dp).clip(MaterialTheme.shapes.small)) {
+                            AsyncImage(line.item?.let { container.server.imageUrl(it, ImageKind.PRIMARY, 200) }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        }
+                    },
+                    headlineContent = { Text(line.title.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = { Text((line.place ?: WatchlistWords.loading).text()) },
+                )
+            }
+            item(key = "delete") { TextButton(onClick = { deleting = true }, modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)) { Text(WatchlistWords.delete.text(), color = MaterialTheme.colorScheme.error) } }
+        }
+    }
+
+    chosen?.let { line ->
+        RavenSheet({ chosen = null }) {
+            Column(Modifier.padding(bottom = 24.dp)) {
+                Heading(line.title.name, line.place?.text())
+                line.next?.let { n -> Choice(WatchlistWords.play.text(), spoilerSafe(n).displayTitle) { chosen = null; actions.play(n, false) } }
+                line.item?.let { i -> Choice(WatchlistWords.open.text(), null) { chosen = null; actions.fromPlaylist(line.run).open(i) } }
+                Choice(WatchlistWords.again.text(), null) { chosen = null; restarting = line }
+                Choice(WatchlistWords.remove.text(), WatchlistWords.removeAbout.text()) {
+                    chosen = null
+                    scope.launch { problem = runCatching { book.remove(listId, line.title.id) }.exceptionOrNull()?.said() }
+                }
+            }
+        }
+    }
+    restarting?.let { line -> WatchlistSheet(actions, line.title, list) { restarting = null } }
+    if (renaming) NameDialog(WatchlistWords.rename.text(), list.name, WatchlistWords.save.text(), { renaming = false }) { renaming = false; scope.launch { book.rename(listId, it) } }
+    if (deleting) RavenDialog(
+        onDismissRequest = { deleting = false }, title = { Text(WatchlistWords.askDelete(list.name).text()) }, text = { Text(WatchlistWords.deleteAbout.text()) },
+        confirmButton = {
+            TextButton(onClick = {
+                deleting = false
+                scope.launch { runCatching { book.delete(listId) }.onSuccess { actions.nav.popBackStack() }.onFailure { problem = it.said() } }
+            }) { Text(WatchlistWords.delete.text()) }
+        },
+        dismissButton = { TextButton(onClick = { deleting = false }) { Text(WatchlistWords.cancel.text()) } },
+    )
+}
+
+/** Gives Home the user's watchlists' names ([dev.raven.showviews.LocalWatchlistNames]). */
+@Composable
+fun ProvideWatchlistNames(actions: AppActions, content: @Composable () -> Unit) {
+    val book = actions.container.watchlists
+    val lists by book.lists.collectAsState()
+    val chosen by book.chosen.collectAsState()
+    val names = remember(lists, chosen, actions) { dev.raven.showviews.WatchlistNames(lists, chosen, book::choose) { actions.nav.navigate(WatchlistRoute(it)) } }
+    androidx.compose.runtime.CompositionLocalProvider(dev.raven.showviews.LocalWatchlistNames provides names) { content() }
+}

@@ -1596,7 +1596,7 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
      * without it, this app puts back their watched mark and resume point after its own stop report.
      *
      * An episode the user hasn't watched yet, played in a rewatch (`PlaylistRuns.isRewatch`), counts for both:
-     * the record moves on and nothing is put back.
+     * the record moves on and nothing is put back. Played from a watchlist it never does.
      */
     suspend fun keepOwnState(itemId: String, playlistId: String, before: dev.raven.core.model.UserState) {}
 
@@ -1627,8 +1627,11 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
     /** Whether the server keeps rewatches' records too (the Companion, feature [dev.raven.core.playlists.Rewatches.FEATURE]). */
     suspend fun keepsRewatches(): Boolean = false
 
-    /** Lets go of the user's rewatch [run]'s record (`PlaylistRuns.rewatch`; only when [keepsRewatches]). */
-    suspend fun removeRewatch(run: String) { unsupported() }
+    /** Whether the server keeps the records of titles on watchlists (the Companion, feature [dev.raven.core.playlists.Watchlists.FEATURE]). */
+    suspend fun keepsWatchlists(): Boolean = false
+
+    /** Lets go of the record of [run], a rewatch or a title on a watchlist (`PlaylistRuns.isApart`; only when [keepsRewatches], [keepsWatchlists]). */
+    suspend fun removeRecord(run: String) { unsupported() }
 
     /** The user's record of [playlistId] the server keeps; null: none yet (only when [keepsPlaylistRecords]). */
     suspend fun playlistRecord(playlistId: String): dev.raven.core.playlists.PlaylistRecord? = unsupported()

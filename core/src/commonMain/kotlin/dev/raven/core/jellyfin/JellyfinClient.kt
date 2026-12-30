@@ -3350,12 +3350,19 @@ class JellyfinClient(
 
     /** Whether the Companion counts sittings of [run] itself. */
     private suspend fun countsSittings(run: String) =
-        companionHas(if (dev.raven.core.playlists.PlaylistRuns.isRewatch(run)) dev.raven.core.playlists.Rewatches.FEATURE else PLAYLIST_RECORDS)
+        companionHas(
+            when {
+                dev.raven.core.playlists.PlaylistRuns.isListed(run) -> dev.raven.core.playlists.Watchlists.FEATURE
+                dev.raven.core.playlists.PlaylistRuns.isRewatch(run) -> dev.raven.core.playlists.Rewatches.FEATURE
+                else -> PLAYLIST_RECORDS
+            },
+        )
 
     private fun sittingBody(itemId: String, run: String, before: dev.raven.core.model.UserState) = PlaylistSittingDto(
         dashless(listOf(itemId)), dashless(listOf(dev.raven.core.playlists.PlaylistRuns.playlist(run))),
         OwnStateDto(before.played, before.positionMs, before.playCount, before.lastPlayedMs),
         dev.raven.core.playlists.PlaylistRuns.isBroadcast(run), dev.raven.core.playlists.PlaylistRuns.isRewatch(run),
+        dev.raven.core.playlists.PlaylistRuns.listKey(run),
     )
 
     override suspend fun sittingElsewhere(itemId: String, playlistId: String, before: dev.raven.core.model.UserState): Boolean {
@@ -3397,19 +3404,22 @@ class JellyfinClient(
 
     override suspend fun keepsRewatches(): Boolean = companionHas(PLAYLIST_RECORDS) && companionHas(dev.raven.core.playlists.Rewatches.FEATURE)
 
-    override suspend fun removeRewatch(run: String) {
+    override suspend fun keepsWatchlists(): Boolean = companionHas(PLAYLIST_RECORDS) && companionHas(dev.raven.core.playlists.Watchlists.FEATURE)
+
+    override suspend fun removeRecord(run: String) {
         try {
             http.delete(url("Raven", "Playlists", "Records", dashless(listOf(dev.raven.core.playlists.PlaylistRuns.playlist(run))), query = runOf(run))) { auth() }
         } catch (e: ClientRequestException) {
-            // Gone already (stopped on another device).
+            // Gone already (stopped, or taken off the list, on another device).
             if (e.response.status != HttpStatusCode.NotFound) throw e
         }
     }
 
-    /** Which of the user's records of one playlist or show is meant. */
+    /** Which of the user's records of one title is meant. */
     private fun runOf(run: String): Map<String, Any?> = mapOf(
         "broadcast" to dev.raven.core.playlists.PlaylistRuns.isBroadcast(run),
         "rewatch" to dev.raven.core.playlists.PlaylistRuns.isRewatch(run).takeIf { it },
+        "list" to dev.raven.core.playlists.PlaylistRuns.listKey(run),
     )
 
     override suspend fun playlistRecords(): List<dev.raven.core.playlists.PlaylistRecord> =

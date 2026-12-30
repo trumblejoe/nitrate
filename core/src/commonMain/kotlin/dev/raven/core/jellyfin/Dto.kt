@@ -405,7 +405,7 @@ internal data class OwnStateDto(val played: Boolean, val positionMs: Long, val p
 
 /** A playback that's a sitting of a playlist (POST /Raven/Playlists/Sitting). */
 @Serializable
-internal data class PlaylistSittingDto(val itemId: String, val playlistId: String?, val before: OwnStateDto?, val broadcast: Boolean = false, val rewatch: Boolean = false)
+internal data class PlaylistSittingDto(val itemId: String, val playlistId: String?, val before: OwnStateDto?, val broadcast: Boolean = false, val rewatch: Boolean = false, val list: String? = null)
 
 /** A playback on a channel (POST /Raven/Channels/Sitting). */
 @Serializable
@@ -441,8 +441,9 @@ internal data class PlaylistRecordDto(
     val startYear: Int? = null,
     val broadcast: Boolean = false,
     val rewatch: Boolean = false,
+    val list: String? = null,
 ) {
-    fun toRecord(id: String = normalizeId(playlistId).let { if (rewatch) dev.raven.core.playlists.PlaylistRuns.rewatch(it) else if (broadcast) dev.raven.core.playlists.PlaylistRuns.broadcast(it) else it }) = dev.raven.core.playlists.PlaylistRecord(
+    fun toRecord(id: String = normalizeId(playlistId).let { if (list != null) dev.raven.core.playlists.PlaylistRuns.fromListKey(it, list) else if (rewatch) dev.raven.core.playlists.PlaylistRuns.rewatch(it) else if (broadcast) dev.raven.core.playlists.PlaylistRuns.broadcast(it) else it }) = dev.raven.core.playlists.PlaylistRecord(
         playlistId = normalizeId(id),
         watched = watched.map(::normalizeId).toSet(),
         resume = resume.mapKeys { normalizeId(it.key) },

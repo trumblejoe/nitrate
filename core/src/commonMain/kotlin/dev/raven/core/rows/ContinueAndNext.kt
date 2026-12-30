@@ -54,6 +54,18 @@ object ContinueAndNext {
     }
 
     /**
+     * Home's [rows] with what the user's watchlists carry on with ([cards], each list's together) after everything of
+     * their own: the page shows one list's at a time ([dev.raven.core.partners.WatchlistTabs]). With only lists in
+     * it the row is made once the page is [whole], and never when it's in [hidden].
+     */
+    fun withLists(rows: List<MediaRow>, cards: List<MediaItem>, hidden: Set<String> = emptySet(), whole: Boolean = true): List<MediaRow> = when {
+        cards.isEmpty() || KEY in hidden -> rows
+        rows.any { it.key == KEY } -> rows.map { if (it.key == KEY) it.copy(items = it.items + cards) else it }
+        whole -> listOf(MediaRow(KEY, TITLE, cards, RowDisplay(RowStyle.WIDE, showTitles = true), mixesNext = true)) + rows
+        else -> rows
+    }
+
+    /**
      * [own] as the server ordered it (watched last first), each of [places] before the first title watched
      * longer ago. A title whose time isn't known was watched no longer ago than the ones after it.
      */

@@ -57,6 +57,9 @@ class AppContainer(
     /** Replaces the downloads database, for screenshot tests. */
     downloadStoreOverride: DownloadStore? = null,
 ) {
+    /** The accounts signed in on this device. */
+    private val signIns = SessionStore(platform.stores.session)
+
     /** Which built-in display profile this device starts on. */
     val deviceKind: dev.raven.core.pages.DeviceKind = platform.deviceKind
 
@@ -103,7 +106,7 @@ class AppContainer(
 
     /** Video playlists in their own order: where each was left, what plays next, those under way for Home. */
     val playlists: dev.raven.android.playlists.PlaylistPlaying by lazy {
-        dev.raven.android.playlists.PlaylistPlaying(server, dataCache, ::nowMs, playlistRecords, groups = { partners.value?.groups.orEmpty() }, onMarked = ::pagesChanged, utcOffsetMs = platform::utcOffsetMs).also { p ->
+        dev.raven.android.playlists.PlaylistPlaying(server, dataCache, ::nowMs, playlistRecords, groups = { partners.value?.groups.orEmpty() }, onMarked = ::pagesChanged, utcOffsetMs = platform::utcOffsetMs, collectionInOrder = ::collectionInOrder).also { p ->
             // A playlist sitting's stop goes to the playlist's own record; seen in a playlist isn't a spoiler.
             dev.raven.core.partners.Spoilers.seenInPlaylists = p::seenInPlaylists
             recordsScope.launch { p.followStops() }
@@ -123,9 +126,12 @@ class AppContainer(
         /** The Companion's, when it keeps them. */
         private suspend fun onServer(): Boolean = runCatching { server.keepsPlaylistRecords() }.getOrDefault(false)
 
-        /** Whether [id]'s is there: a rewatch's only with a Companion that knows them. */
-        private suspend fun onServer(id: String): Boolean =
-            if (dev.raven.core.playlists.PlaylistRuns.isRewatch(id)) runCatching { server.keepsRewatches() }.getOrDefault(false) else onServer()
+        /** Whether [id]'s is there: a rewatch's, or a watchlist title's, only with a Companion that knows them. */
+        private suspend fun onServer(id: String): Boolean = when {
+            dev.raven.core.playlists.PlaylistRuns.isListed(id) -> runCatching { server.keepsWatchlists() }.getOrDefault(false)
+            dev.raven.core.playlists.PlaylistRuns.isRewatch(id) -> runCatching { server.keepsRewatches() }.getOrDefault(false)
+            else -> onServer()
+        }
 
         override suspend fun get(playlistId: String) = if (onServer(playlistId)) server.playlistRecord(playlistId) else inSettings.get(playlistId)
         override suspend fun put(record: dev.raven.core.playlists.PlaylistRecord) =
@@ -133,11 +139,15 @@ class AppContainer(
         override suspend fun all(): List<dev.raven.core.playlists.PlaylistRecord> {
             inSettings.dropOld()
             if (!onServer()) return inSettings.all()
-            // An earlier Companion: playlists' records there, rewatches with the settings.
-            val here = if (runCatching { server.keepsRewatches() }.getOrDefault(true)) emptyList() else inSettings.all().filter { dev.raven.core.playlists.PlaylistRuns.isRewatch(it.playlistId) }
+            // An earlier Companion: playlists' records there, rewatches and what's on watchlists with the settings.
+            val rewatches = runCatching { server.keepsRewatches() }.getOrDefault(true)
+            val lists = runCatching { server.keepsWatchlists() }.getOrDefault(true)
+            val here = if (rewatches && lists) emptyList() else inSettings.all().filter { r ->
+                !lists && dev.raven.core.playlists.PlaylistRuns.isListed(r.playlistId) || !rewatches && dev.raven.core.playlists.PlaylistRuns.isRewatch(r.playlistId)
+            }
             return server.playlistRecords() + here
         }
-        override suspend fun remove(run: String) = if (onServer(run)) server.removeRewatch(run) else inSettings.remove(run)
+        override suspend fun remove(run: String) = if (onServer(run)) server.removeRecord(run) else inSettings.remove(run)
     }
 
     /** Playlist records in the user's synced settings (one shared `plrecord:` entry per playlist). */
@@ -174,6 +184,16 @@ class AppContainer(
         }
     }
 
+    /** From the sign-in kept on the device, never from the server: Home has the lists' names as it opens, and offline. */
+    private val watchlistAccount: kotlinx.coroutines.flow.Flow<dev.raven.android.playlists.WatchlistBook.Account?> =
+        if (serverOverride != null) kotlinx.coroutines.flow.flowOf(serverOverride.userId?.let { dev.raven.android.playlists.WatchlistBook.Account(serverOverride.currentAccountKey ?: it, it) })
+        else signIns.signedIn.map { s -> s?.let { dev.raven.android.playlists.WatchlistBook.Account(it.key, it.userId) } }
+
+    /** The user's watchlists, and which of them Home shows on this device. */
+    val watchlists: dev.raven.android.playlists.WatchlistBook by lazy {
+        dev.raven.android.playlists.WatchlistBook(server, displaySettings, playlists, platform.stores.session, watchlistAccount, recordsScope, ::nowMs, onChanged = ::pagesChanged)
+    }
+
     /**
      * Where a play starts that wasn't given a place: a watch group's card at the group's own resume
      * point (0: the start); a playlist's card ([MediaItem.playlistId]) as a sitting of that playlist, at
@@ -200,7 +220,7 @@ class AppContainer(
     val server: MediaServer = serverOverride ?: JellyfinClient(
         engine = platform.serverEngine(),
         identity = platform.identity,
-        sessionStorage = SessionStore(platform.stores.session),
+        sessionStorage = signIns,
         capabilities = { capabilities },
         playbackSettings = playbackSettings,
         textCache = dataCache.text,
@@ -756,6 +776,8 @@ class AppContainer(
      * already and being watched again carries on with its rewatch.
      */
     suspend fun episodeToPlay(picked: MediaItem): MediaItem? {
+        // From a collection or playlist on a watchlist: the show's next one there.
+        if (picked.isListed && (picked.kind == dev.raven.core.model.ItemKind.SERIES || picked.kind == dev.raven.core.model.ItemKind.SEASON)) playlists.nextOnList(picked.playlistId!!, picked)?.let { return it }
         if (picked.kind == dev.raven.core.model.ItemKind.SERIES && picked.watchGroupId == null && playlists.rewatchOf(picked.id) != null) {
             val own = runCatching { dev.raven.core.playback.PlayTargets.nextOf(server, picked.id) }
             if (own.isSuccess && own.getOrNull() == null) playlists.nextInRewatch(picked.id)?.let { return it }
@@ -1468,6 +1490,9 @@ class AppContainer(
         dev.raven.core.partners.WatchCompany(
             scope, partners, groupStandings, groupSessions.current,
             selfName = { accountState.value?.name },
+            onLists = kotlinx.coroutines.flow.combine(playlists.sittingsNow, watchlists.lists) { now, lists ->
+                now.mapNotNull { (item, run) -> lists.firstOrNull { it.id == dev.raven.core.playlists.PlaylistRuns.listOf(run) }?.let { item to it.name } }.toMap()
+            },
             chosen = { title -> watchPartners.chosenOn(plugins.host, title) },
             onChosen = { title, with -> watchPartners.choose(plugins.host, title, with) },
             room = { title -> watchPartners.roomOn(plugins.host, title) },
@@ -2918,26 +2943,32 @@ class AppContainer(
 
     private val pluginStore = PluginStore(platform.stores.plugins)
 
+    /** Collection [id]'s titles in the order the user chose for it ([detail]: what the Companion adds, where it's known). */
+    private suspend fun collectionInOrder(id: String, detail: dev.raven.core.collections.CollectionDetail?): List<dev.raven.core.model.MediaItem> {
+        val view = displaySettings.view(server.userId.orEmpty(), dev.raven.core.collections.CollectionsView.KEY, dev.raven.core.collections.CollectionsView()).first()
+        return dev.raven.core.details.CollectionPages.view(id, server.collectionItems(id), detail, view).titles
+    }
+
+    private suspend fun collectionInOrder(id: String) = collectionInOrder(id, runCatching { server.collectionDetail(id) }.getOrNull())
+
     /** The playlist or collection's page something is played from, for the check on what's ahead of the user in it. */
     private fun playedLists() = object : dev.raven.core.episodes.PlayedLists {
         override fun seen(itemId: String) = playlists.seenInPlaylists(itemId)
 
         override suspend fun listOf(item: dev.raven.core.model.MediaItem): dev.raven.core.episodes.PlayedList? {
-            // A rewatch isn't a list: the show's own order says what's ahead of the user.
-            item.playlistId?.takeUnless { item.isRewatch }?.let { run ->
+            // A rewatch isn't a list, nor is a show or film on a watchlist: the show's own order says what's ahead of the user.
+            item.playlistId?.takeUnless(dev.raven.core.playlists.PlaylistRuns::isTitle)?.let { run ->
                 return dev.raven.core.episodes.PlayedList(
-                    dev.raven.core.playlists.PlaylistRuns.playlist(run), isPlaylist = true,
+                    dev.raven.core.playlists.PlaylistRuns.playlist(run), isPlaylist = !dev.raven.core.playlists.PlaylistRuns.isCollection(run),
                     entries = playlists.inOrderOwn(run).map { it.copy(playlistId = run) },
                 )
             }
             val id = item.collectionId ?: return null
             val detail = runCatching { server.collectionDetail(id) }.getOrNull()
-            val key = dev.raven.core.collections.CollectionsView.KEY
-            val view = displaySettings.view(server.userId.orEmpty(), key, dev.raven.core.collections.CollectionsView()).first()
             return dev.raven.core.episodes.PlayedList(
                 id, isPlaylist = false,
                 // In the order the user chose for it.
-                entries = dev.raven.core.details.CollectionPages.view(id, server.collectionItems(id), detail, view).titles.map { it.copy(collectionId = id) },
+                entries = collectionInOrder(id, detail).map { it.copy(collectionId = id) },
                 isStory = dev.raven.core.episodes.AheadInList.isStory(detail?.section),
             )
         }

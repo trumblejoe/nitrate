@@ -86,7 +86,7 @@ internal fun CollectionPage(actions: AppActions, collection: MediaItem, contents
     val server = actions.server
     val prefs = LocalDisplayPrefs.current
     val account by actions.container.account.collectAsState()
-    val page = dev.raven.android.viewmodel.rememberCollectionPage(server, actions.container.displaySettings, collection.id, contents, detail)
+    val page = dev.raven.android.viewmodel.rememberCollectionPage(server, actions.container.displaySettings, collection.id, contents, detail, onList = LocalViewing.current?.rewatch, playlists = actions.container.playlists)
     val ordered = page.view.titles
     val status = page.view.status
     val next = page.continues

@@ -587,9 +587,11 @@ object TogetherRow {
 
     private fun standingOf(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Standing? {
         if (ofPlaylist(item)) {
-            val says = listOfNotNull(if (item.isRewatch) words("rewatch_card") else item.playlistName?.let(Words::plain), item.onSchedule?.line)
+            val says = listOfNotNull(if (item.isRewatch) words("rewatch_card") else item.playlistName?.let(Words::plain), item.onSchedule?.line, item.playlistPlace?.let { words("watchlist_place_of", it.at, it.of) })
             return Standing(says.joined(), says.joined(), word = says.first(), partners = says.getOrNull(1) ?: Words.NONE)
         }
+        // On a watchlist: the user's own there, whatever groups the title is in.
+        if (item.playlistCard && item.isListed) return null
         if (isStart(item)) return Standing(
             words("partners_start_short"), words("partners_start_long"), word = words("partners_start_word"), partners = words("partners_start_partners"),
         )

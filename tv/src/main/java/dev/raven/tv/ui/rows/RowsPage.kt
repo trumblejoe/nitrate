@@ -105,13 +105,13 @@ fun RowsPage(
     // switched off on this device the Watching together row isn't shown (its cards would open nothing that works).
     val togetherOn = dev.raven.tv.ui.partners.LocalTogetherCards.current != null
     val context = LocalContext.current
-    // Several watch groups: their names stand above the row, which has one group's cards at a time.
-    val groupTabs = dev.raven.tv.ui.partners.togetherTabs(rows)
-    val groupChoice = dev.raven.tv.ui.partners.LocalTogetherCards.current?.choice
-    val groupShown = dev.raven.core.partners.TogetherTabs.shown(groupTabs, groupChoice?.id)
-    fun named(key: String?) = groupShown != null && key in dev.raven.core.partners.TogetherRow.ROW_KEYS
-    val groupNames = remember { androidx.compose.ui.focus.FocusRequester() }
-    var onGroupNames by remember { mutableStateOf(false) }
+    // Several watch groups, or watchlists: their names stand above the row, which has one name's cards at a time.
+    val rowNames = dev.raven.tv.ui.partners.rowNames(rows)
+    fun named(key: String?) = key in rowNames
+    val nameFocus = remember { mutableMapOf<String, androidx.compose.ui.focus.FocusRequester>() }
+    fun namesOf(key: String) = nameFocus.getOrPut(key) { androidx.compose.ui.focus.FocusRequester() }
+    // The names focus is on: their row's.
+    var onNamesOf by remember { mutableStateOf<String?>(null) }
     @Suppress("NAME_SHADOWING") val rows = dev.raven.tv.ui.partners.spoilerSafeRows(if (togetherOn) rows else rows.filter { it.key !in dev.raven.core.partners.TogetherRow.ROW_KEYS })
         // Steady starts its rows as wide cards; a look picked for a row is kept.
         .let { shown -> LocalDisplayPrefs.current.let { p -> remember(shown, p.tvArrangement) { dev.raven.core.pages.Steady.rows(p, shown) } } }
@@ -205,8 +205,8 @@ fun RowsPage(
         val before = shownRows
         shownRows = rows
         // Along the groups' names: focus stays there, and the page (its picture and words) goes to the group's first card.
-        if (onGroupNames) {
-            val at = rows.indexOfFirst { named(it.key) }
+        if (onNamesOf != null) {
+            val at = rows.indexOfFirst { it.key == onNamesOf }
             val first = rows.getOrNull(at)?.items?.firstOrNull() ?: return@LaunchedEffect
             if (rows[at].items.none { it.cardId == focused?.cardId }) {
                 focused = first
@@ -359,9 +359,9 @@ fun RowsPage(
             // (a column's cards are moved along first), and they take their own ▼.
             val down = !oneAtATime || rowsAcross
             if (named(rows[focusedRowIndex].key)) {
-                if (onGroupNames && e.key == Key.DirectionDown) return@onPreviewKeyEvent false
-                if (!onGroupNames && down && e.key == Key.DirectionUp && runCatching { groupNames.requestFocus() }.getOrDefault(false)) return@onPreviewKeyEvent true
-                if (onGroupNames && oneAtATime && !rowsAcross && e.key == Key.DirectionUp) return@onPreviewKeyEvent toRow(focusedRowIndex - 1)
+                if (onNamesOf != null && e.key == Key.DirectionDown) return@onPreviewKeyEvent false
+                if (onNamesOf == null && down && e.key == Key.DirectionUp && runCatching { namesOf(rows[focusedRowIndex].key).requestFocus() }.getOrDefault(false)) return@onPreviewKeyEvent true
+                if (onNamesOf != null && oneAtATime && !rowsAcross && e.key == Key.DirectionUp) return@onPreviewKeyEvent toRow(focusedRowIndex - 1)
             }
             // One at a time with rows across the screen (rows down a side move along their column first).
             if (!oneAtATime || !rowsAcross) return@onPreviewKeyEvent false
@@ -585,10 +585,11 @@ fun RowsPage(
                         }
                         val prefs = LocalDisplayPrefs.current
                         val fx = dev.raven.tv.ui.effects.rememberCardFx(display, prefs.effects, prefs.easyMode)
-                        val rowActions = remember(actions, rowIndex, moreOnFocus, groupShown?.id) {
+                        val above = rowNames[row.key]
+                        val rowActions = remember(actions, rowIndex, moreOnFocus, above) {
                             RowActions(onFocus = { item ->
                                 // The group whose card is in use stays the one shown.
-                                if (named(row.key)) groupShown?.let { g -> groupChoice?.choose(g.id) }
+                                above?.use?.invoke()
                                 lastCard = rowIndex to item.cardId; rowLast[row.key] = item.cardId; moreOnFocus(item); actions.onFocus(item) }, onOpen = actions.onOpen, onPlay = actions.onPlay, onEditRow = actions.onEditRow)
                         }
                         val actions = fx?.wrap(rowActions) ?: rowActions
@@ -638,11 +639,11 @@ fun RowsPage(
                         val shownItem = (if (display.cardsHidden) row.items.getOrNull((showcaseIndex[row.key] ?: 0).coerceIn(0, row.items.lastIndex.coerceAtLeast(0))) else null)
                             ?: focused?.takeIf { f -> row.items.any { it.cardId == f.cardId } } ?: row.items.firstOrNull()
                         // The groups' names and who is in the one shown, above whichever cards the row's look draws.
-                        val names: (@Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit)? = groupShown?.takeIf { named(row.key) }?.let { g ->
+                        val names: (@Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit)? = above?.let { n ->
                             { m, edge ->
                                 dev.raven.tv.ui.partners.GroupNames(
-                                    groupTabs, g, shownItem, groupNames, edge = edge, modifier = m,
-                                    onChoose = { groupChoice?.choose(it.id) }, onFocused = { onGroupNames = it },
+                                    n, shownItem, namesOf(row.key), edge = edge, modifier = m,
+                                    onFocused = { if (it) onNamesOf = row.key else if (onNamesOf == row.key) onNamesOf = null },
                                     toCards = {
                                         rowScope.launch {
                                             repeat(20) {
@@ -696,7 +697,7 @@ fun RowsPage(
                                 Column {
                                     if (LocalRowTitle.current) Text(rowTitle, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = RowPadding, bottom = 4.dp))
                                     names(Modifier, RowPadding)
-                                    CompositionLocalProvider(LocalRowHeaded provides true) { androidx.compose.runtime.key(groupShown?.id) { styled() } }
+                                    CompositionLocalProvider(LocalRowHeaded provides true) { androidx.compose.runtime.key(above?.shown?.id) { styled() } }
                                 }
                             })
                             if (oneAtATime) {
@@ -757,8 +758,8 @@ fun RowsPage(
                                                 if (names == null) ColumnCards(row, display, repository, actions, m.width(ColumnWidth), onPastEnd = { by -> toRow(rowIndex + by) })
                                                 else Column(m.width(ColumnWidth)) {
                                                     names(Modifier.padding(top = 16.dp), 8.dp)
-                                                    androidx.compose.runtime.key(groupShown?.id) {
-                                                        ColumnCards(row, display, repository, actions, Modifier.weight(1f), onPastEnd = { by -> if (by < 0) runCatching { groupNames.requestFocus() }.getOrDefault(false) else toRow(rowIndex + by) })
+                                                    androidx.compose.runtime.key(above?.shown?.id) {
+                                                        ColumnCards(row, display, repository, actions, Modifier.weight(1f), onPastEnd = { by -> if (by < 0) runCatching { namesOf(row.key).requestFocus() }.getOrDefault(false) else toRow(rowIndex + by) })
                                                     }
                                                 }
                                             }

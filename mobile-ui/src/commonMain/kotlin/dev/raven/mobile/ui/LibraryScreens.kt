@@ -404,16 +404,20 @@ private fun LibraryGrid(actions: AppActions, library: MediaItem) {
 @Composable
 fun PlaylistScreen(actions: AppActions, playlistId: String, group: String? = null, at: String? = null, from: String? = null) {
     // Group (entered from a watch group, or picked in the page's pill) or Individual: its parts' marks and plays follow it.
-    var viewing by androidx.compose.runtime.saveable.rememberSaveable(playlistId) { mutableStateOf(group) }
-    val here = remember(actions, viewing) { actions.fromGroup(viewing) }
+    var viewing by androidx.compose.runtime.saveable.rememberSaveable(playlistId) { mutableStateOf(group ?: playlistId.takeIf(dev.raven.core.playlists.PlaylistRuns::isListed)) }
+    val records by actions.container.playlists.recordsNow.collectAsStateWithLifecycle()
+    // On one of the user's watchlists: its place there.
+    val onList = actions.container.playlists.shownApart(records, viewing)
+    val inGroup = viewing?.takeUnless(dev.raven.core.playlists.PlaylistRuns::isApart)
+    val here = remember(actions, inGroup) { actions.fromGroup(inGroup) }
     val switch = { to: String? ->
         // A group watches its own copy of a playlist everyone has their own of: the page gives way to that one's.
         val own = dev.raven.core.playlists.PlaylistRuns.playlist(playlistId)
-        val page = dev.raven.core.partners.Viewing.playlistFor(own, to, actions.container.partners.value)
+        val page = dev.raven.core.partners.Viewing.playlistFor(own, to?.takeUnless(dev.raven.core.playlists.PlaylistRuns::isApart), actions.container.partners.value)
         if (page == own) viewing = to
         else actions.nav.navigate(PlaylistRoute(page, group = to, collection = from)) { popUpTo<PlaylistRoute> { inclusive = true } }
     }
-    androidx.compose.runtime.CompositionLocalProvider(LocalViewing provides Viewing(viewing, switch)) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalViewing provides Viewing(inGroup, switch, onList)) {
         PlaylistPage(here, playlistId, at, from)
     }
 }
@@ -425,9 +429,10 @@ private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = nu
     // At the user's own pace, or on its broadcast schedule, each with a record of its own: a card says which,
     // else the one watched last; the page's switch changes it.
     val records by actions.container.playlists.recordsNow.collectAsStateWithLifecycle()
-    var chosenRun by androidx.compose.runtime.saveable.rememberSaveable(openedAs) { mutableStateOf(openedAs.takeIf { at != null || dev.raven.core.playlists.PlaylistRuns.isBroadcast(it) }) }
-    val sitting = remember(records, chosenRun, playlistId) {
-        (chosenRun ?: actions.container.playlists.currentRun(playlistId)).takeIf { it == playlistId || actions.container.playlists.followedFrom(it) != null } ?: playlistId
+    var chosenRun by androidx.compose.runtime.saveable.rememberSaveable(openedAs) { mutableStateOf(openedAs.takeIf { !dev.raven.core.playlists.PlaylistRuns.isListed(it) && (at != null || dev.raven.core.playlists.PlaylistRuns.isBroadcast(it)) }) }
+    val onList = LocalViewing.current?.rewatch?.playlistId
+    val sitting = remember(records, chosenRun, playlistId, onList) {
+        onList ?: (chosenRun ?: actions.container.playlists.currentRun(playlistId)).takeIf { it == playlistId || actions.container.playlists.followedFrom(it) != null } ?: playlistId
     }
     val scope = rememberCoroutineScope()
     // Entered from a watch group (its card, or Watch groups): each part has the group's own mark too.
@@ -486,6 +491,8 @@ private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = nu
     val paceLine = pace?.line?.text()
     var breakShown by remember { mutableStateOf<dev.raven.core.playlists.PlaylistBreak?>(null) }
     var menuFor by remember { mutableStateOf<MediaItem?>(null) }
+    var listing by remember { mutableStateOf(false) }
+    if (listing) playlist?.let { AddToWatchlistSheet(actions, it) { listing = false } }
     var editing by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -595,6 +602,7 @@ private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = nu
                 onShuffle = if (tucked && pace == null && list.isNotEmpty()) ({ shuffled() }) else null,
                 carryOn = inOrder,
                 onCarryOn = if (video) null else { on -> playlist?.let { pl -> scope.launch { actions.container.setRecapPlaylist(pl.id, on) } } },
+                onWatchlist = if (video) ({ listing = true }) else null,
                 onEdit = if (mayEdit) ({ editing = true }) else null,
                 // Only once something in it was watched, by the record the page shows.
                 onReset = if (video && run != null && dev.raven.core.playlists.PlaylistPlaces.started(run)) ({ resetting = true }) else null,
@@ -890,6 +898,8 @@ private fun PlaylistMoreSheet(
     /** Music: carries on from the first track not played yet; null: video, which always carries on. */
     carryOn: Boolean,
     onCarryOn: ((Boolean) -> Unit)?,
+    /** On one of the user's watchlists; null: music. */
+    onWatchlist: (() -> Unit)?,
     /** Its titles, its name and deleting it; null: not the user's to change. */
     onEdit: (() -> Unit)?,
     /** From the beginning again; null: nothing watched in it. */
@@ -917,6 +927,7 @@ private fun PlaylistMoreSheet(
         if (onFromStart != null) choice(stringResource(Res.string.library_screens_play_from_start), null, closing(onFromStart))
         if (onShuffle != null) choice(stringResource(Res.string.library_screens_shuffle), null, closing(onShuffle))
         if (onCarryOn != null) choice(if (carryOn) stringResource(Res.string.library_screens_carry_on_on) else stringResource(Res.string.library_screens_carry_on_off), null, closing { onCarryOn(!carryOn) })
+        if (onWatchlist != null) choice(dev.raven.core.playlists.WatchlistWords.add.text(), null, closing(onWatchlist))
         if (onEdit != null) choice(stringResource(Res.string.library_screens_edit_playlist), null) { changing = true }
         if (onReset != null) choice(stringResource(Res.string.library_screens_reset), null, closing(onReset))
         if (onOrders != null) choice(stringResource(Res.string.orders_title), null, closing(onOrders))

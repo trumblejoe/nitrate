@@ -29,6 +29,8 @@ data class PlaylistContext(val playlistId: String, val index: Int, val total: In
  * Watching and Next Up and each playlist page's Continue. A playlist's contents are kept [STRUCTURE_MS], in
  * memory and on disk, and read again after this app changes a playlist.
  *
+ * What's on the user's watchlists is played the same way, each title with a record of its own on each list.
+ *
  * One person can watch a playlist both at their own pace and on its broadcast schedule: an id here names
  * which (core [PlaylistRuns]), each with its own record, order and card.
  */
@@ -44,6 +46,8 @@ class PlaylistPlaying(
     private val onMarked: () -> Unit = {},
     /** How far east of UTC the user is: a broadcast schedule goes by their day. */
     private val utcOffsetMs: () -> Long = { 0L },
+    /** A collection's titles in the order the user has it in. */
+    private val collectionInOrder: suspend (String) -> List<MediaItem> = { server.collectionItems(it) },
 ) {
     // ---- Each playlist's own record ----
 
@@ -233,8 +237,8 @@ class PlaylistPlaying(
     private suspend fun recordFor(playlistId: String, raw: List<MediaItem>?, fresh: Boolean = false): dev.raven.core.playlists.PlaylistRecord? {
         if (!fresh) known.value[knownKey(playlistId)]?.let { return it }
         val stored = runCatching { records.get(playlistId) }.getOrNull()
-            // A rewatch is there only once it's started ([startRewatch]), and gone once it's stopped.
-            ?: raw?.takeUnless { PlaylistRuns.isRewatch(playlistId) }?.let { dev.raven.core.playlists.PlaylistRecord(playlistId) }
+            // A rewatch, or a title on a watchlist, is there only once it's started, and gone once it's stopped or taken off.
+            ?: raw?.takeUnless { PlaylistRuns.isApart(playlistId) }?.let { dev.raven.core.playlists.PlaylistRecord(playlistId) }
             ?: return null
         known.update { it + (knownKey(playlistId) to stored) }
         return stored
@@ -249,10 +253,10 @@ class PlaylistPlaying(
     suspend fun loadRecords(): List<dev.raven.core.playlists.PlaylistRecord> {
         val before = known.value.keys
         val all = try { records.all() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return emptyList() }
-        // A rewatch stopped on another device is gone here too (not one started here since this was asked).
+        // A rewatch stopped (a title taken off its watchlist) on another device is gone here too (not one started here since this was asked).
         val there = all.map { knownKey(it.playlistId) }.toSet()
         val account = knownKey("")
-        known.update { k -> k.filterKeys { it !in before || !it.startsWith(account) || !PlaylistRuns.isRewatch(it) || it in there } + all.associateBy { knownKey(it.playlistId) } }
+        known.update { k -> k.filterKeys { it !in before || !it.startsWith(account) || !PlaylistRuns.isApart(it) || it in there } + all.associateBy { knownKey(it.playlistId) } }
         return all
     }
 
@@ -344,10 +348,15 @@ class PlaylistPlaying(
         // A show watched again: its episodes in watch order.
         if (PlaylistRuns.isRewatch(run)) return@coroutineScope dev.raven.core.episodes.UpNext.inOrder(server.allEpisodes(PlaylistRuns.playlist(run))) to true
         val playlistId = PlaylistRuns.playlist(run)
-        val items = server.playlistItems(playlistId)
+        // A show or film on a watchlist: the show's episodes the same way, or the film alone.
+        if (PlaylistRuns.isTitle(run)) {
+            val title = server.getItem(playlistId)
+            return@coroutineScope if (title.kind == dev.raven.core.model.ItemKind.SERIES) dev.raven.core.episodes.UpNext.inOrder(server.allEpisodes(playlistId)) to true else listOf(title) to true
+        }
+        val items = if (PlaylistRuns.isCollection(run)) collectionInOrder(playlistId).filterNot { it.isMissing } else server.playlistItems(playlistId)
         val shows = PlaylistPlaces.wholeShows(items).map { id -> async { id to runCatching { server.allEpisodes(id) }.getOrDefault(emptyList()) } }
         val seasons = PlaylistPlaces.wholeSeasons(items).map { s -> async { s.id to runCatching { server.episodes(s.seriesId ?: s.parentId.orEmpty(), s.id) }.getOrDefault(emptyList()) } }
-        PlaylistPlaces.entries(items, (shows + seasons).awaitAll().toMap()) to (shows.isNotEmpty() || seasons.isNotEmpty())
+        PlaylistPlaces.entries(items, (shows + seasons).awaitAll().toMap()) to (shows.isNotEmpty() || seasons.isNotEmpty() || PlaylistRuns.isCollection(run))
     }
 
     private fun arranged(playlistId: String, entries: List<MediaItem>) = scheduleOf(playlistId)?.arrange(entries) ?: entries
@@ -479,11 +488,11 @@ class PlaylistPlaying(
             return remember(playlistId, entries, at, groupId)
         }
         val from = started.value[item.id] ?: return null
-        // The rewatch was stopped meanwhile: the user's own play.
-        if (PlaylistRuns.isRewatch(from) && recordFor(from, null) == null) return null
+        // The rewatch was stopped (or the title taken off its watchlist) meanwhile: the user's own play.
+        if (PlaylistRuns.isApart(from) && recordFor(from, null) == null) return null
         val entries = runCatching { inOrder(from, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return null
         // A special with no place in the show's order can still be part of its rewatch: nothing follows it.
-        val at = PlaylistPlaces.placeIndex(entries, item.id).takeIf { it >= 0 || PlaylistRuns.isRewatch(from) } ?: return null
+        val at = PlaylistPlaces.placeIndex(entries, item.id).takeIf { it >= 0 || PlaylistRuns.isTitle(from) } ?: return null
         val id = entries.getOrNull(at)?.id ?: item.id
         // Left and started again: the first sitting is over, and the user's own state back, before this one is said.
         server.stopsSettled()
@@ -504,8 +513,8 @@ class PlaylistPlaying(
         // On a broadcast schedule it stops at a title whose day hasn't come.
         if (entries.getOrNull(at + 1)?.let { next -> schedule(playlistId, group)?.dayOf(next.id) }?.let { it > today() } == true) return PlaylistContext(playlistId, at, entries.size, null, nameOf(playlistId))
         // Entries from the Companion's facts are ids and watch state only: the next one is read whole.
-        // A rewatch goes past what's marked watched in it.
-        val following = if (PlaylistRuns.isRewatch(playlistId)) entries.drop(at + 1).firstOrNull { !it.user.played } else entries.getOrNull(at + 1)
+        // A rewatch or a watchlist goes past what's marked watched in it.
+        val following = if (PlaylistRuns.isApart(playlistId)) entries.drop(at + 1).firstOrNull { !it.user.played } else entries.getOrNull(at + 1)
         val next = following?.let { n -> if (n.name.isNotEmpty()) n else runCatching { server.getItem(n.id) }.getOrDefault(n) }
             ?.copy(playlistId = playlistId, watchGroupId = groupId)
         // The next one rolls on as a sitting of this playlist too (a group's is said as it starts, `playStartMs`).
@@ -515,9 +524,9 @@ class PlaylistPlaying(
 
     private val names = HashMap<String, String>()
 
-    /** A playlist's name, for "Next in …" (from the list kept, else asked once); none for a rewatch, which goes on episode by episode. */
+    /** A playlist's name, for "Next in …" (from the list kept, else asked once); none for a show or film of its own (a rewatch, one on a watchlist), which goes on episode by episode. */
     private suspend fun nameOf(run: String): String? {
-        if (PlaylistRuns.isRewatch(run)) return null
+        if (PlaylistRuns.isTitle(run)) return null
         val playlistId = PlaylistRuns.playlist(run)
         lock.withLock { names[playlistId] }?.let { return it }
         val name = runCatching { server.getItem(playlistId).name }.getOrNull() ?: return null
@@ -568,12 +577,15 @@ class PlaylistPlaying(
         return run
     }
 
+    /** What's playing here now as sittings, by item. */
+    val sittingsNow: kotlinx.coroutines.flow.StateFlow<Map<String, String>> get() = sittings
+
     /** What [itemId], playing here now, is a sitting of; null: the user's own play (or a group's). */
     fun sittingNow(itemId: String): String? = sittings.value[itemId]
 
-    /** Whether [item] belongs to [run]: an episode of the rewatched show, or a title of the playlist. */
+    /** Whether [item] belongs to [run]: an episode of the show (or the film itself), or a title of the playlist. */
     suspend fun inRun(run: String, item: MediaItem): Boolean =
-        if (PlaylistRuns.isRewatch(run)) dev.raven.core.playlists.Rewatches.holds(run, item)
+        if (PlaylistRuns.isTitle(run)) dev.raven.core.playlists.Rewatches.holds(run, item)
         else runCatching { rawEntries(run, fresherThanMs = STRUCTURE_MS) }.getOrNull().orEmpty().any { it.id == item.id }
 
     /** What [itemId] was last played as a sitting of, this run. */
@@ -598,15 +610,15 @@ class PlaylistPlaying(
     fun rewatchToShow(showId: String): String? = rewatchOf(showId)?.playlistId?.takeIf { shownAs.value[knownKey(showId)] != false }
 
     /**
-     * How a details page opens (what its pill switches): the [group] or rewatch it was opened from ([playlist]), a
-     * show's as its rewatch while one is under way ([rewatchToShow]); null: Individual. A group's id or a rewatch's.
+     * How a details page opens (what its pill switches): the [group], rewatch or watchlist it was opened from ([playlist]), a
+     * show's as its rewatch while one is under way ([rewatchToShow]); null: Individual. A group's id, or a rewatch's or a watchlist's run.
      */
     fun viewingOf(itemId: String, group: String?, playlist: String?): String? =
-        group ?: playlist?.takeIf(PlaylistRuns::isRewatch) ?: if (playlist == null) rewatchToShow(itemId) else null
+        group ?: playlist?.takeIf(PlaylistRuns::isApart) ?: if (playlist == null) rewatchToShow(itemId) else null
 
-    /** The rewatch a page viewed as [viewing] ([viewingOf]) shows, by [records]; null: a group's, Individual, or a rewatch that's over. */
-    fun rewatchShown(records: Map<String, dev.raven.core.playlists.PlaylistRecord>, viewing: String?): dev.raven.core.playlists.PlaylistRecord? =
-        viewing?.takeIf(PlaylistRuns::isRewatch)?.let { rewatchIn(records, PlaylistRuns.playlist(it)) }
+    /** The rewatch's or watchlist's record a page viewed as [viewing] ([viewingOf]) shows, by [records]; null: a group's, Individual, a rewatch that's over or a title taken off its list. */
+    fun shownApart(records: Map<String, dev.raven.core.playlists.PlaylistRecord>, viewing: String?): dev.raven.core.playlists.PlaylistRecord? =
+        viewing?.takeIf(PlaylistRuns::isApart)?.let { records[knownKey(it)] }
 
     /**
      * Starts watching [showId] again, from [fromId] on (an episode, or a season's id; null: the beginning), or over
@@ -633,11 +645,10 @@ class PlaylistPlaying(
     }
 
     /**
-     * [item] (an episode, a season or the show) marked [watched] in [showId]'s rewatch, or not: the user's own
-     * marks stay as they are. Marked to its end, the rewatch is over. Throws when it can't be saved, changing nothing.
+     * [item] (an episode, a season or the show) marked [watched] in [run] (a rewatch, or a title on a watchlist), or not: the user's own
+     * marks stay as they are. Marked to its end, a rewatch is over. Throws when it can't be saved, changing nothing.
      */
-    suspend fun markInRewatch(showId: String, item: MediaItem, watched: Boolean) {
-        val run = PlaylistRuns.rewatch(showId)
+    suspend fun markIn(run: String, item: MediaItem, watched: Boolean) {
         val entries = rawEntries(run, fresherThanMs = STRUCTURE_MS)
         // Read as kept now (a sitting elsewhere may have moved it on since).
         val record = recordFor(run, null, fresh = true) ?: return
@@ -664,9 +675,95 @@ class PlaylistPlaying(
         runCatching { stopRewatch(PlaylistRuns.playlist(run)) }
     }
 
-    /** Playlists sat in since [sinceMs] (their own records), the most recent first: what "Shows you're watching" follows. */
+    // ---- Watchlists: each title's own place on each of them (core Watchlists) ----
+
+    /** What's in [title], in order, with the user's own marks (a playlist's: its own record's): what tells where they are in it. */
+    suspend fun ownEntries(title: dev.raven.core.playlists.WatchlistTitle): List<MediaItem> {
+        if (title.kind == dev.raven.core.model.ItemKind.PLAYLIST) return entries(title.id)
+        return rawEntries(PlaylistRuns.listed(title.id, title.kind, ""))
+    }
+
+    /**
+     * [run] (a title on a watchlist) from [fromId] on (an episode or title in it, or a season's id; null: the beginning),
+     * [resumeMs] into it: when it's put on the list, or started again there. The user's own marks stay as they are.
+     * Throws when it can't be saved, changing nothing.
+     */
+    suspend fun startOnList(run: String, fromId: String? = null, resumeMs: Long = 0) {
+        val now = records.put(dev.raven.core.playlists.Watchlists.start(run, rawEntries(run, fresherThanMs = STRUCTURE_MS), fromId, nowMs(), resumeMs))
+        known.update { it + (knownKey(run) to now) }
+        onMarked()
+    }
+
+    /** [run]'s place on its watchlist goes with it: it was taken off, or the list deleted. Throws when it can't be saved, changing nothing. */
+    suspend fun takenOff(run: String) {
+        records.remove(run)
+        known.update { it - knownKey(run) }
+        onMarked()
+    }
+
+    /** [run]'s record on its watchlist; made when the server has none (the lists were made before it kept them), null when it can't be asked. */
+    private suspend fun onList(run: String): dev.raven.core.playlists.PlaylistRecord? {
+        known.value[knownKey(run)]?.let { return it }
+        return try {
+            (records.get(run) ?: records.put(dev.raven.core.playlists.PlaylistRecord(run))).also { r -> known.update { it + (knownKey(run) to r) } }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * What each of [lists] carries on with, for Home's names (core `WatchlistTabs`): every title on it with something left,
+     * played or not, those part way first and the last watched before the others. Each card stands for
+     * its title on that list, so playing it counts there alone. One finished stays on its list, off Home.
+     */
+    suspend fun listCards(lists: List<dev.raven.core.playlists.Watchlist>): List<MediaItem> = coroutineScope {
+        if (lists.all { it.titles.isEmpty() }) return@coroutineScope emptyList()
+        loadRecords()
+        val few = kotlinx.coroutines.sync.Semaphore(AT_ONCE)
+        lists.flatMap { list ->
+            list.titles.map { title ->
+                async {
+                    few.acquire()
+                    try { cardOn(list, title) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } finally { few.release() }
+                }
+            }.awaitAll().filterNotNull().sortedWith(compareBy({ !dev.raven.core.rows.ContinueAndNext.started(it.first) }, { -it.second })).map { it.first }
+        }
+    }
+
+    private suspend fun cardOn(list: dev.raven.core.playlists.Watchlist, title: dev.raven.core.playlists.WatchlistTitle): Pair<MediaItem, Long>? {
+        val run = list.run(title)
+        val record = onList(run) ?: return null
+        val entries = dev.raven.core.playlists.PlaylistRecords.apply(rawEntries(run, fresherThanMs = STRUCTURE_MS), record)
+        val next = dev.raven.core.playlists.Watchlists.next(record, entries) ?: return null
+        val named = if (next.name.isNotEmpty()) next else server.getItem(next.id).copy(user = next.user)
+        val one = PlaylistRuns.isTitle(run)
+        return named.copy(
+            playlistId = run, playlistCard = true, playlistName = title.name.takeUnless { one },
+            playlistPlace = if (one) null else dev.raven.core.model.PlaylistPlaceNote(entries.indexOfFirst { it.id == next.id } + 1, entries.size),
+        ) to maxOf(record.lastAtMs, title.addedAtMs)
+    }
+
+    /** What comes next on its watchlist in [within] (a show or season in [run]); all of it watched: its first. Null when it isn't in it. */
+    suspend fun nextOnList(run: String, within: MediaItem): MediaItem? {
+        val record = onList(run) ?: return null
+        val entries = runCatching { rawEntries(run, fresherThanMs = STRUCTURE_MS) }.getOrNull().orEmpty().filter { it.seriesId == within.id || it.seasonId == within.id }
+        return (dev.raven.core.playlists.Watchlists.next(record, entries) ?: entries.firstOrNull())?.let { n -> if (n.name.isNotEmpty()) n else runCatching { server.getItem(n.id) }.getOrDefault(n) }?.copy(playlistId = run)
+    }
+
+    /** Where the user is in [run] on its watchlist, in a few words; null when it can't be read. */
+    suspend fun placeOnList(run: String): dev.raven.core.words.Words? {
+        val record = onList(run) ?: return null
+        val raw = runCatching { rawEntries(run, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return null
+        return dev.raven.core.playlists.Watchlists.place(record, dev.raven.core.playlists.PlaylistRecords.apply(raw, record))
+    }
+
+    /** Playlists (and what's on the watchlists) sat in since [sinceMs] (their own records), the most recent first: what "Shows you're watching" follows. */
     suspend fun satInSince(sinceMs: Long): List<dev.raven.core.playlists.PlaylistRecord> =
-        loadRecords().filter { it.lastAtMs >= sinceMs && it.lastId != null }.sortedByDescending { it.lastAtMs }
+        loadRecords().filter { it.lastAtMs >= sinceMs && it.lastId != null }
+            // Only put on a watchlist so far: not being watched yet.
+            .filterNot { PlaylistRuns.isListed(it.playlistId) && it.watched.isEmpty() && it.resume.isEmpty() }.sortedByDescending { it.lastAtMs }
 
     /** A playlist's name, for the Downloads page; a rewatch's is its show's. */
     suspend fun name(playlistId: String): String? = nameOf(PlaylistRuns.playlist(playlistId))
@@ -677,8 +774,8 @@ class PlaylistPlaying(
      */
     suspend fun stoppedOffline(playlistId: String, itemId: String, positionMs: Long, runtimeMs: Long?, played: Boolean) {
         val raw = rawEntries(playlistId, fresherThanMs = STRUCTURE_MS)
-        // A rewatch stopped meanwhile: nothing to count it in.
-        val record = recordFor(playlistId, raw, fresh = true) ?: if (PlaylistRuns.isRewatch(playlistId)) return else error("No record for $playlistId")
+        // A rewatch stopped (or a title taken off its watchlist) meanwhile: nothing to count it in.
+        val record = recordFor(playlistId, raw, fresh = true) ?: if (PlaylistRuns.isApart(playlistId)) return else error("No record for $playlistId")
         val next = dev.raven.core.playlists.PlaylistRecords.stopped(record, itemId, positionMs, runtimeMs, ended = played, atMs = nowMs())
         records.put(next)
         known.update { it + (knownKey(playlistId) to next) }
@@ -708,7 +805,7 @@ class PlaylistPlaying(
     suspend fun underWayOnHome(max: Int = 12): dev.raven.core.rows.PlaylistsUnderWay {
         val now = nowMs()
         val since = now - PlaylistPlaces.ACTIVE_MS
-        if (loadRecords().none { it.lastId != null || it.startYear != null }) return dev.raven.core.rows.PlaylistsUnderWay()
+        if (loadRecords().none { !PlaylistRuns.isListed(it.playlistId) && (it.lastId != null || it.startYear != null) }) return dev.raven.core.rows.PlaylistsUnderWay()
         val (active, guides) = activeRecords(since)
         // Good until the user's day turns (something comes round), or a break ends before that.
         var until = (today() + 1) * DAY_MS - utcOffsetMs()
@@ -802,7 +899,8 @@ class PlaylistPlaying(
     /** The records sat in since [since], the latest first (with a break after it, counted from when that ends), and what the plugin says. */
     private suspend fun activeRecords(since: Long): Pair<List<dev.raven.core.playlists.PlaylistRecord>, Map<String, dev.raven.core.playlists.PlaylistGuide>> {
         // One followed on its broadcast schedule goes by its dates ([dueOnSchedules]), not by when it was last watched.
-        val all = loadRecords().filter { it.lastId != null && !PlaylistRuns.isBroadcast(it.playlistId) }
+        // What's on a watchlist is under that list's name ([listCards]).
+        val all = loadRecords().filter { it.lastId != null && !PlaylistRuns.isBroadcast(it.playlistId) && !PlaylistRuns.isListed(it.playlistId) }
         val guides = if (all.isEmpty()) emptyMap() else loadGuides()
         fun longest(id: String) = guides[PlaylistRuns.playlist(id)]?.breaks.orEmpty().maxOfOrNull { it.lengthMs } ?: 0L
         return all.filter { it.lastAtMs + longest(it.playlistId) >= since }.sortedByDescending { it.lastAtMs }.take(LOOK_IN) to guides

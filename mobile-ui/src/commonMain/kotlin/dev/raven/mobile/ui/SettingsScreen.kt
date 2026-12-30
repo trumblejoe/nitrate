@@ -338,6 +338,7 @@ internal fun openPlace(actions: AppActions, place: dev.raven.core.settings.Setti
         dev.raven.core.settings.SettingsPlace.SERVERS -> actions.nav.navigate(ServerAddressesRoute)
         dev.raven.core.settings.SettingsPlace.STATS -> actions.nav.navigate(StatsRoute)
         dev.raven.core.settings.SettingsPlace.TRIPS -> actions.nav.navigate(TripsRoute)
+        dev.raven.core.settings.SettingsPlace.WATCHLISTS -> actions.nav.navigate(WatchlistsRoute)
         dev.raven.core.settings.SettingsPlace.DIARY -> actions.nav.navigate(DiaryRoute)
         dev.raven.core.settings.SettingsPlace.PARTNERS -> actions.nav.navigate(WatchPartnersRoute)
         dev.raven.core.settings.SettingsPlace.CATALOGS -> actions.nav.navigate(CatalogsRoute)

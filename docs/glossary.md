@@ -27,6 +27,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Watched** | The user's own mark that they have seen a title, and the group's mark for the group (with the people mark) | Seen, Played, Finished | `played` (Jellyfin) |
 | **Broadcast schedule** | A playlist (or, in a group, a show) followed with each title on its original weekday and time of year, from a year chosen; runs beside **Your own pace**, each with its own progress | Broadcast pace, Real time, Air-date mode | `BroadcastSchedule`, `startYear`, `broadcasts` |
 | **Rewatch** | A show watched again with its own progress, beside the user's own Watched marks; on its page **Individual (rewatch)**, with Start a rewatch, Rewatch from here, Start the rewatch again and Stop rewatch | Replay, Second watch, Watch-through | `Rewatches`, `PlaylistRuns.rewatch` |
+| **Watchlist** | A person's own set of titles for a time of day or for watching with someone at home, each title with its own place on it, apart from the person's Watched marks | Queue, Profile, Group (that's a watch group) | `Watchlist`, `WatchlistBook`, `PlaylistRuns.listed` |
 | **Unwatched** | Not yet watched | Unplayed, Not seen | |
 | **Favourite** / **Favourites** | The user's own favourites (Jellyfin's row: "Favourites") | Favorite, Liked | `favorites` |
 | **Resume** | The main button for something under way | Continue, Carry on | |
@@ -103,7 +104,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Menu stops** | The places in the TV menu | | `MenuStops` |
 | **Easy mode** | Bigger text, fewer menus | | `easyMode` |
 | **Packing for a trip** | Downloads planned for days away | | `trips` |
-| **You** | The user's own page: Coming up, Your year, Watch diary, Packing for a trip, Watch groups (phone: Downloads) | Your watching (for the page) | `YouScreen` |
+| **You** | The user's own page: Coming up, Your year, Watch diary, Packing for a trip, Watchlists, Watch groups (phone: Downloads) | Your watching (for the page) | `YouScreen` |
 | **Coming up** | The next four weeks, or any month ahead: episodes airing, broadcast schedules and watch groups' plans | Calendar, Upcoming | `ComingUpScreen`, `ComingUp` |
 | **Free up space** | Large titles nobody has watched for a long time (admins) | Clean up, Storage | `FreeSpaceScreen`, `FreeSpace` |
 | **Unwanted tracks** | Audio and subtitle tracks outside the languages an admin keeps, what removing them would do (Check for unwanted tracks, Preview), and removing them (Remove unwanted tracks, with Undo): two of the server's Scheduled tasks | Track cleaner, Strip tracks, Dry run | `UnwantedTracksScreen`, `UnwantedTracks` |

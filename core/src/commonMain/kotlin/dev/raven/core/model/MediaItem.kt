@@ -121,9 +121,17 @@ data class MediaItem(
     val onSchedule: ScheduleNote? = null,
     /** Not from the server: [playlistId]'s name, on its card ([playlistCard]), to tell it from the title's own. */
     val playlistName: String? = null,
+    /** Not from the server: on the card of a playlist or collection on a watchlist, which of its titles this is, and of how many. */
+    val playlistPlace: PlaylistPlaceNote? = null,
 ) {
     /** Played (or its card opened) as part of a rewatch ([playlistId]: core `Rewatches`), not from a playlist. */
     val isRewatch: Boolean get() = dev.raven.core.playlists.PlaylistRuns.isRewatch(playlistId)
+
+    /** Whether opening it opens a playlist's page ([playlistCard]), rather than its own title's. */
+    val opensPlaylist: Boolean get() = playlistCard && dev.raven.core.playlists.PlaylistRuns.isPlaylist(playlistId)
+
+    /** Played (or its card opened) from one of the user's watchlists (core `Watchlists`). */
+    val isListed: Boolean get() = dev.raven.core.playlists.PlaylistRuns.isListed(playlistId)
 
     /** What tells this card from others in its row: a title can be there for the user, for a playlist and for a group. */
     val cardId: String get() = listOfNotNull(id, playlistId?.let { "playlist:$it" }, watchGroupId?.let { "group:$it" }).joinToString("@")
@@ -163,6 +171,10 @@ data class MediaItem(
 
 @Serializable
 enum class ItemKind { MOVIE, SERIES, SEASON, EPISODE, VIDEO, MUSIC_VIDEO, AUDIO, MUSIC_ALBUM, MUSIC_ARTIST, TV_CHANNEL, PLAYLIST, BOX_SET, LIBRARY, FOLDER, PERSON, OTHER, BOOK, AUDIOBOOK }
+
+/** The [at]th title of [of]. */
+@Serializable
+data class PlaylistPlaceNote(val at: Int, val of: Int)
 
 @Serializable
 enum class MediaKind { VIDEO, AUDIO }

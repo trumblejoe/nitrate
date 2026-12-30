@@ -1,6 +1,7 @@
 package dev.raven.tv
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -184,6 +185,82 @@ class TvScreenshotTest {
 
     private fun prefsShot(name: String, prefs: dev.raven.core.pages.DisplayPrefs, check: () -> Unit = {}, content: @Composable (AppContainer) -> Unit) =
         shoot(name, { c -> c.displaySettings.savePrefs("user-1", prefs) }, act = check, content = content)
+
+    /** Two watchlists: the show from its third episode on one, a film and the show from its start on the other; Home on the first. */
+    private suspend fun twoWatchlists(c: AppContainer) {
+        val show = dev.raven.core.playlists.WatchlistTitle("series-1", dev.raven.core.model.ItemKind.SERIES, "The Night Reel")
+        val mornings = c.watchlists.create("Saturday mornings")!!
+        c.watchlists.add(mornings.id, show, "s1e3")
+        val evenings = c.watchlists.create("Evenings")!!
+        c.watchlists.add(evenings.id, dev.raven.core.playlists.WatchlistTitle("m1", dev.raven.core.model.ItemKind.MOVIE, c.server.getItem("m1").name))
+        c.watchlists.add(evenings.id, show)
+        c.watchlists.choose(mornings.id)
+    }
+
+    @Composable private fun HomeWithLists(c: AppContainer, opened: MutableList<String> = mutableListOf()) = WithMenu(c) {
+        dev.raven.tv.ui.watchlists.ProvideWatchlistNames(c, onOpen = { opened += it }) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
+    }
+
+    /** Continue Watching and Next Up with watchlists: their names above it, on the one last used; along them each shows its own, and OK opens its page. */
+    @Test fun homeWatchlists() {
+        val opened = mutableListOf<String>()
+        shoot("tv-home-watchlists", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome); twoWatchlists(c) }, act = {
+            settleUntil("the names are there") { shows("Saturday mornings") && shows("Evenings") && shows("Individual") }
+            press("up")
+            settleUntil("up from the cards goes to the names, on the list last used") { focusedHasText("Saturday mornings") }
+            press("ok"); check(opened.size == 1) { "OK opens the list's page: $opened" }
+            press("right")
+            settleUntil("the next name keeps focus as its cards come") { focusedHasText("Evenings") }
+        }) { c -> HomeWithLists(c, opened) }
+    }
+
+    /** The same over full-screen artwork. */
+    @Test fun homeWatchlistsFullArt() = shoot("tv-home-watchlists-full-art", setup = { c -> twoWatchlists(c) }, act = {
+        settleUntil("the names are there") { shows("Saturday mornings") && shows("Evenings") }
+    }) { c -> HomeWithLists(c) }
+
+    /** A show the user is part way through, put on a new list: named, then where it starts. */
+    @Test fun addToWatchlist() {
+        lateinit var used: AppContainer
+        shoot("tv-watchlist-where", setup = { c -> used = c }, act = {
+            press("ok")
+            settleUntil("naming the first list") { shows("Create") }
+            press("ok"); settle(400)
+            compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("With Kim")
+            settle(300)
+            compose.onNode(androidx.compose.ui.test.hasText("Create") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            settleUntil("asked where it starts") { shows("From where I am") && shows("Choose an episode") }
+        }) { c ->
+            val show by androidx.compose.runtime.produceState<dev.raven.core.model.MediaItem?>(null) { value = c.server.getItem("series-1") }
+            androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.pages.LocalTvContainer provides c) { show?.let { dev.raven.tv.ui.watchlists.AddToWatchlistDialog(it) {} } }
+        }
+        compose.onNode(androidx.compose.ui.test.hasText("From where I am") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settleUntil("done, and said") { shows("Done") }
+        val list = used.watchlists.lists.value.single()
+        check(list.name == "With Kim" && list.holds("series-1")) { "$list" }
+        val record = used.playlists.recordsNow.value.values.single { it.playlistId == list.run(list.titles.single()) }
+        check(record.lastId == "s2e4" && "s2e3" in record.watched) { "from the user's own place: $record" }
+    }
+
+    /** A list's own page: each title with its place on it. */
+    @Test fun watchlistPage() = shoot("tv-watchlist", setup = { c -> twoWatchlists(c) }, act = {
+        settleUntil("where each is") { shows("Season 1, episode 1") && shows("Not started") }
+    }) { c -> dev.raven.tv.ui.watchlists.WatchlistScreen(c, c.watchlists.lists.collectAsState().value.lastOrNull()?.id.orEmpty(), {}, {}, {}) }
+
+    @Test fun watchlistsPage() = shoot("tv-watchlists", setup = { c -> twoWatchlists(c) }) { c -> dev.raven.tv.ui.watchlists.WatchlistsScreen(c) {} }
+
+    /** A show's page from a list: the list's own place, and the pill to go to the others. */
+    @Test fun showOnAWatchlist() = shoot("tv-show-on-watchlist", setup = { c -> twoWatchlists(c) }, act = {
+        settleUntil("its place on the list") { shows("Saturday mornings  ▾") && shows("S1:E3") }
+        check(!shows("Stop rewatch"))
+    }) { c ->
+        val lists by c.watchlists.lists.collectAsState()
+        val records by c.playlists.recordsNow.collectAsState()
+        val run = lists.firstOrNull { it.name == "Saturday mornings" }?.let { it.run(it.titles.first()) }
+        dev.raven.tv.ui.partners.ProvideGroupMarks(c, null, onSwitch = {}, rewatch = c.playlists.shownApart(records, run)) {
+            dev.raven.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {})
+        }
+    }
 
     /** Left from the page opens the overlay (the default menu) on Home; Right goes back to the page. */
     /**
@@ -8657,7 +8734,7 @@ class TvScreenshotTest {
     @Composable private fun RewatchedShow(c: AppContainer, seasonId: String? = null) {
         var viewing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(c.playlists.viewingOf("series-1", null, null)) }
         val records by c.playlists.recordsNow.collectAsState()
-        dev.raven.tv.ui.partners.ProvideGroupMarks(c, null, onSwitch = { viewing = it }, rewatch = c.playlists.rewatchShown(records, viewing)) {
+        dev.raven.tv.ui.partners.ProvideGroupMarks(c, null, onSwitch = { viewing = it }, rewatch = c.playlists.shownApart(records, viewing)) {
             dev.raven.tv.ui.details.DetailsScreen(c.server, "series-1", seasonId, onPlay = { _, _ -> }, onOpen = {})
         }
     }
@@ -10352,7 +10429,7 @@ class TvScreenshotTest {
         check(focusedHasText("Coming up")) { "Coming up takes focus; focused: ${focusedNodes()}" }
         check(shows("Your year") && shows("Watch diary") && shows("Packing for a trip") && shows("Watch groups")) { "the diary, trips and watch groups" }
     }) { c ->
-        dev.raven.tv.ui.home.YouScreen(c, dev.raven.tv.ui.home.YouActions(onYear = {}, onComingUp = {}, onTrips = {}, onDiary = {}, onWatchGroups = {}))
+        dev.raven.tv.ui.home.YouScreen(c, dev.raven.tv.ui.home.YouActions(onYear = {}, onComingUp = {}, onTrips = {}, onWatchlists = {}, onDiary = {}, onWatchGroups = {}))
     }
 
     /** The account panel lists the other users here, each switched to in one press (what holding OK on Switch user does). */

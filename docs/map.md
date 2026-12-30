@@ -57,6 +57,9 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Recommended, breaks in a playlist** | Come with the watch orders (turned on in Settings → Tools → Watch orders). A break's details: OK on its line, or on "Break: 6 days left" | The same; a tap on either |
 | **Go between a playlist's own pace and its broadcast schedule** | The playlist's page → its viewing pill, which also has your groups; each has a card on Home | The same |
 | **Watch a show again without losing its Watched marks** | A finished show's page → Start a rewatch, beside its viewing pill; any time from the page's More; Rewatch from here in an episode's or season's More. The pill goes between it and your own marks; Stop rewatch beside it | The same |
+| **Watchlists** (your lists, and one list's titles) | The account panel → You → Watchlists; OK on the list's name above Continue Watching and Next Up | Home's avatar → You → Watchlists; a tap on the list's name above Continue Watching and Next Up when it's the one shown |
+| **Put a title on a watchlist, start it again there, take it off** | The title's, playlist's or collection's page → More → Add to watchlist; the list's own page | The same |
+| **Go between your own place in a title and a watchlist's** | The title's page → its viewing pill; on Home, the names above Continue Watching and Next Up | The same |
 | **Follow a playlist's broadcast schedule** | The playlist's page → Schedule, among its buttons on the TV (on the Classic look, beside its viewing pill), beside its viewing pill on the phone (only where it has one to follow); the coming weeks' "Change the schedule" | The same |
 | **Which title the next live session plays** (a group with several) | The group page of that title → Play this in the live session; the group page → Schedule → Titles for titles in turn or a session each | The same |
 | **A group's schedule** (its pace, sessions, which titles follow their broadcast schedule; voted on) | The group page → Schedule (from a title's page shown in the group: Group page, beside the pill); starting a group | The same |
@@ -85,7 +88,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Automatic channels, on or off** (admins) | Channels, at the foot of the page | Channels, at the foot of the page |
 | **Comic catalogs** | Menu stop "Comic catalogs" (in More); Settings → Your watching → "Comic catalogs" | Library tab card (when the server has catalogs, not in easy mode); Settings → Your watching → "Comic catalogs" |
 | **Downloads** | (TV has none) | Downloads tab; the offline screen. Per title: Details' Download and "Download season"; a show's "Download as you watch" (its smart download rule, also in Downloads → Smart downloads) |
-| **You** (Coming up, Your year, Watch diary, Packing for a trip, Watch groups; the phone adds Downloads) | The account panel's first line, "You" | Home's avatar, top right |
+| **You** (Coming up, Your year, Watch diary, Packing for a trip, Watchlists, Watch groups; the phone adds Downloads) | The account panel's first line, "You" | Home's avatar, top right |
 | **Coming up** | The menu's Coming up stop (the week shows as it is reached, OK opens the calendar); You; Settings search | Home's calendar button (the week drops down) → Full calendar; You; Settings search |
 | **Packing for a trip** | You | Downloads → "Plan a trip" / "All trips"; You |
 | **Your year** | You; Settings search | You; Settings search |

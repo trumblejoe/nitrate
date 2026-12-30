@@ -3458,6 +3458,59 @@ class ScreenshotTest {
         check(opened == listOf("movies~series-1")) { "a tap on the one shown opens its page: $opened" }
     }
 
+    /** Two watchlists: the show from its third episode on one, a film and the show from its start on the other; Home on the first. */
+    private suspend fun twoWatchlists(c: AppContainer) {
+        val show = dev.raven.core.playlists.WatchlistTitle("series-1", dev.raven.core.model.ItemKind.SERIES, "The Night Reel")
+        val mornings = c.watchlists.create("Saturday mornings")!!
+        c.watchlists.add(mornings.id, show, "s1e3")
+        val evenings = c.watchlists.create("Evenings")!!
+        c.watchlists.add(evenings.id, dev.raven.core.playlists.WatchlistTitle("m1", dev.raven.core.model.ItemKind.MOVIE, c.server.getItem("m1").name))
+        c.watchlists.add(evenings.id, show)
+        c.watchlists.choose(mornings.id)
+    }
+
+    /** Continue Watching and Next Up with watchlists: their names above it, on the one last used; a tap on a name shows its own cards. */
+    @Test fun homeWatchlists() = shoot("phone-home-watchlists", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(mobileHome = dev.raven.core.pages.MobileHome.ARTWORK_ROWS)); twoWatchlists(c)
+    }, act = {
+        settleUntil("the names are there") { shows("Saturday mornings") && shows("Evenings") && shows("Individual") }
+        val first = compose.onAllNodes(androidx.compose.ui.test.hasText("Saturday mornings") and androidx.compose.ui.test.isSelected()).fetchSemanticsNodes().size
+        check(first == 1) { "on the list last used" }
+        tapText("Evenings")
+        settleUntil("its own cards") { compose.onAllNodes(androidx.compose.ui.test.hasText("Evenings") and androidx.compose.ui.test.isSelected()).fetchSemanticsNodes().size == 1 }
+    }) { MainScreen(it) {} }
+
+    /** A show the user is part way through, put on a list: where it starts is asked, then said. */
+    @Test fun addToWatchlist() {
+        lateinit var used: AppContainer
+        shoot("phone-watchlist-where", wholeScreen = true, setup = { c -> used = c; c.watchlists.create("With Kim") }, act = {
+            settleUntil("the lists") { shows("With Kim") }
+            tapInSheet("With Kim")
+            settleUntil("asked where it starts") { shows("From where I am") && shows("Choose an episode") }
+        }) { a ->
+            val show by androidx.compose.runtime.produceState<dev.raven.core.model.MediaItem?>(null) { value = a.server.getItem("series-1") }
+            show?.let { dev.raven.mobile.ui.AddToWatchlistSheet(a, it) {} }
+        }
+        tapInSheet("From the beginning")
+        settleUntil("done, and said") { shows("Done") }
+        val list = used.watchlists.lists.value.single()
+        check(used.playlists.recordsNow.value.values.single { it.playlistId == list.run(list.titles.single()) }.lastId == "s1e1")
+    }
+
+    @Test fun watchlistPage() = shoot("phone-watchlist", setup = { c -> twoWatchlists(c) }, act = {
+        settleUntil("where each is") { shows("Season 1, episode 1") && shows("Not started") }
+    }) { a -> dev.raven.mobile.ui.WatchlistScreen(a, a.container.watchlists.lists.collectAsState().value.lastOrNull()?.id.orEmpty()) }
+
+    @Test fun watchlistsPage() = shoot("phone-watchlists", setup = { c -> twoWatchlists(c) }) { a -> dev.raven.mobile.ui.WatchlistsScreen(a) }
+
+    /** A show's page from a list: the list's own place, its name in the pill. */
+    @Test fun showOnAWatchlist() = shoot("phone-show-on-watchlist", setup = { c -> twoWatchlists(c) }, act = {
+        settleUntil("its place on the list") { shows("Saturday mornings", part = true) && shows("S1:E3", part = true) }
+    }) { a ->
+        val lists by a.container.watchlists.lists.collectAsState()
+        lists.firstOrNull { it.name == "Saturday mornings" }?.let { l -> dev.raven.mobile.ui.DetailsScreen(a, "series-1", null, playlist = l.run(l.titles.first())) }
+    }
+
     /** One title at a time over its picture: the names and people at the top of it. */
     @Test fun togetherGroupsShowcase() = shoot("phone-together-groups-showcase") { a ->
         val groups = dev.raven.testing.SampleGroups()

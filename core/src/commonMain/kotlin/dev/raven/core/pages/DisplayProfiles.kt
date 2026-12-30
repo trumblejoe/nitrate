@@ -46,6 +46,8 @@ object DisplayProfiles {
      * are dropped ([OLD_PLAYLIST_RECORD]).
      */
     const val PLAYLIST_RECORD = "plrecord:"
+    /** One entry per watchlist ("watchlist:<list id>": its name and titles, core `playlists/Watchlist`); each title's place on it is a [PLAYLIST_RECORD]. */
+    const val WATCHLIST = "watchlist:"
     /** One entry per show or film with its own title-theme choices ("ttheme:<id>", core `themes/TitleThemeChoice`); belongs to the profile. */
     const val TITLE_THEME = "ttheme:"
     /**
@@ -67,7 +69,7 @@ object DisplayProfiles {
      * Stays the same on every device: custom pages (and their rows), per-series languages,
      * audiobook bookmarks, saved layouts, the profile list and shared settings. Everything else belongs to a profile.
      */
-    fun isShared(name: String) = name == PAGES || name == TRACKS || name == PROFILES || name == SHARED || name == REPLIES || name.startsWith(BOOKMARKS) || name.startsWith(TRIP) || name.startsWith(PACKER) || name.startsWith(PLAYLIST_RECORD) || name.startsWith(WRITING) ||
+    fun isShared(name: String) = name == PAGES || name == TRACKS || name == PROFILES || name == SHARED || name == REPLIES || name.startsWith(BOOKMARKS) || name.startsWith(TRIP) || name.startsWith(PACKER) || name.startsWith(PLAYLIST_RECORD) || name.startsWith(WATCHLIST) || name.startsWith(WRITING) ||
         name.startsWith(SavedLayouts.PREFIX) ||
         name.startsWith(LAYOUT + PageKeys.custom(""))
 

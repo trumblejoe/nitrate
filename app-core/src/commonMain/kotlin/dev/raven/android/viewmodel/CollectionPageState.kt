@@ -34,7 +34,11 @@ class CollectionPageState(
 )
 
 @Composable
-fun rememberCollectionPage(server: MediaServer, settings: DisplaySettingsStore?, collectionId: String, contents: List<MediaItem>, detail: CollectionDetail?): CollectionPageState {
+fun rememberCollectionPage(server: MediaServer, settings: DisplaySettingsStore?, collectionId: String, contents: List<MediaItem>, detail: CollectionDetail?,
+    /** The watchlist the page shows it on (its place there), and what reads it; null: the user's own marks. */
+    onList: dev.raven.core.playlists.PlaylistRecord? = null, playlists: dev.raven.android.playlists.PlaylistPlaying? = null): CollectionPageState {
+    val entries by produceState(emptyList<MediaItem>(), onList, playlists) { value = onList?.let { r -> runCatching { playlists?.entries(r.playlistId) }.getOrNull() }.orEmpty() }
+    @Suppress("NAME_SHADOWING") val contents = remember(contents, entries, onList) { if (onList == null) contents else dev.raven.core.playlists.PlaylistPlaces.asListed(contents, entries) }
     val user = server.userId.orEmpty()
     val kept by remember(user, settings) { settings?.view(user, CollectionsView.KEY, CollectionsView()) ?: flowOf(CollectionsView()) }.collectAsState(CollectionsView())
     val scope = rememberCoroutineScope()
@@ -43,9 +47,10 @@ fun rememberCollectionPage(server: MediaServer, settings: DisplaySettingsStore?,
     val kind = kindName?.let(ItemKind::valueOf)
     val view = remember(contents, detail, kept, part, kind) { CollectionPages.view(collectionId, contents, detail, kept, part, kind) }
     val next = view.status.next
-    val continues by produceState(next, next) {
+    val continues by produceState(next, next, entries) {
         value = next
-        if (next?.kind == ItemKind.SERIES) runCatching { PlayTargets.nextOf(server, next.id) }.getOrNull()?.let { value = it }
+        if (onList != null) { dev.raven.core.playlists.Watchlists.next(onList, entries)?.let { value = it } }
+        else if (next?.kind == ItemKind.SERIES) runCatching { PlayTargets.nextOf(server, next.id) }.getOrNull()?.let { value = it }
     }
     return CollectionPageState(
         view, remember(view, kept, part, kind) { CollectionChoices.of(view, kept, part, kind) },

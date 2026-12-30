@@ -233,6 +233,8 @@ fun spoilerSafeRows(rows: List<dev.raven.core.rows.MediaRow>): List<dev.raven.co
     @Suppress("NAME_SHADOWING") val rows = rows.map { dev.raven.core.partners.TogetherRow.liveFirst(it, LocalPartnersInfo.current) }
         // Several groups: the row has one group's cards at a time, its names above them.
         .let { r -> val tabs = togetherTabs(r); val chosen = LocalTogetherCards.current?.choice?.id; r.map { dev.raven.core.partners.TogetherTabs.only(it, tabs, chosen) } }
+        // The same with the user's watchlists in Continue Watching and Next Up.
+        .let { dev.raven.showviews.shownWatchlist(it) }
     val all = spoilerSafe(rows.flatMap { it.items })
     return androidx.compose.runtime.remember(rows, all) {
         var at = 0

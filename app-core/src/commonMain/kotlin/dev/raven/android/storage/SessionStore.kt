@@ -6,7 +6,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.raven.core.jellyfin.SessionStorage
 import dev.raven.core.jellyfin.StoredSession
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -91,11 +93,12 @@ class SessionStore(private val store: DataStore<Preferences>) : SessionStorage {
         }
     }
 
-    override suspend fun load(): StoredSession? {
-        val prefs = store.data.first()
-        val current = prefs.currentKey() ?: return null
-        return prefs.sessions().firstOrNull { it.key == current }
-    }
+    private fun Preferences.session(): StoredSession? = currentKey()?.let { current -> sessions().firstOrNull { it.key == current } }
+
+    /** Who is signed in, as it changes: known without asking the server (offline too). */
+    val signedIn: Flow<StoredSession?> = store.data.map { it.session() }
+
+    override suspend fun load(): StoredSession? = store.data.first().session()
 
     override suspend fun all(): List<StoredSession> = store.data.first().sessions()
 

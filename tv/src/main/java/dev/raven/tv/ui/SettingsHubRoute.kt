@@ -210,6 +210,7 @@ internal fun androidx.navigation.NavHostController.openSettingsPlace(place: dev.
         dev.raven.core.settings.SettingsPlace.DEVICE_PLAYS -> nav.navigate(DevicePlaysRoute)
         dev.raven.core.settings.SettingsPlace.STATS -> nav.navigate(StatsRoute)
         dev.raven.core.settings.SettingsPlace.TRIPS -> nav.navigate(TripsRoute)
+        dev.raven.core.settings.SettingsPlace.WATCHLISTS -> nav.navigate(WatchlistsRoute)
         dev.raven.core.settings.SettingsPlace.DIARY -> nav.navigate(DiaryRoute)
         dev.raven.core.settings.SettingsPlace.PARTNERS -> nav.navigate(WatchPartnersRoute)
         dev.raven.core.settings.SettingsPlace.CATALOGS -> nav.navigate(CatalogsRoute)

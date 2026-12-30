@@ -1,5 +1,6 @@
 package dev.raven.mobile.ui
 
+import androidx.compose.material.icons.automirrored.filled.List
 import dev.raven.android.words.text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.toArgb
@@ -167,13 +168,13 @@ fun DetailsScreen(actions: AppActions, itemId: String, seasonId: String?, artKey
     /** A show's page: the season last looked at from it, brought into sight coming back. */
     lastSeason: String? = null) {
     // Group (entered from a watch group, or picked in the page's pill) or Individual: the page's marks and plays follow it.
-    // A show being watched again: its rewatch ([dev.raven.core.playlists.Rewatches]), or the user's own marks.
+    // A show being watched again: its rewatch ([dev.raven.core.playlists.Rewatches]); from a watchlist: its place there; else the user's own marks.
     val playlists = actions.container.playlists
     var viewing by androidx.compose.runtime.saveable.rememberSaveable(itemId) { mutableStateOf(playlists.viewingOf(itemId, group, playlist)) }
     val records by playlists.recordsNow.collectAsState()
-    val rewatch = playlists.rewatchShown(records, viewing)
-    val inGroup = viewing?.takeUnless(dev.raven.core.playlists.PlaylistRuns::isRewatch)
-    val from = rewatch?.playlistId ?: playlist?.takeUnless(dev.raven.core.playlists.PlaylistRuns::isRewatch)
+    val rewatch = playlists.shownApart(records, viewing)
+    val inGroup = viewing?.takeUnless(dev.raven.core.playlists.PlaylistRuns::isApart)
+    val from = rewatch?.playlistId ?: playlist?.takeUnless(dev.raven.core.playlists.PlaylistRuns::isApart)
     val here = remember(actions, inGroup, from, collection) { actions.fromGroup(inGroup).fromPlaylist(from).fromCollection(collection) }
     androidx.compose.runtime.CompositionLocalProvider(LocalViewing provides Viewing(inGroup, { viewing = it }, rewatch)) {
         // Over the title's artwork: dark in a light system too, so its words stay readable.
@@ -332,13 +333,13 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                 { if (trailer != null) actions.play(trailer, true) else runCatching { uri.openUri(item.remoteTrailers.first().url) } }
             }
             // Individual: the check (the user's own Watched); Group: the people mark (the group's), never both.
-            // In a rewatch the check is the rewatch's; a season's page marks that season.
+            // In a rewatch or a watchlist the check is that one's; a season's page marks that season.
             val marked = season ?: item
             if (!music && LocalViewing.current?.groupId == null) RoundAction(
                 Icons.Default.Check, stringResource(Res.string.details_screen_watched), active = marked.user.played, iconOnly = true,
                 onClick = {
-                    if (rewatch == null || showId == null) vm.togglePlayed()
-                    else vm.toggleInRewatch(marked.user.played) { it, watched -> actions.container.playlists.markInRewatch(showId, it, watched) }
+                    if (rewatch == null) vm.togglePlayed()
+                    else vm.toggleInRewatch(marked.user.played) { it, watched -> actions.container.playlists.markIn(rewatch.playlistId, it, watched) }
                 },
             )
             if (!music) GroupMarkAction(actions, item, marker)
@@ -352,7 +353,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             var more by remember { mutableStateOf(false) }
             // Watching the show again, on the user's own page (never a group's).
             val underWay = actions.container.playlists.rewatchIn(actions.container.playlists.recordsNow.collectAsState().value, showId) != null
-            val rewatches = if (LocalViewing.current?.groupId != null) emptyList()
+            val rewatches = if (LocalViewing.current?.groupId != null || dev.raven.core.playlists.PlaylistRuns.isListed(rewatch?.playlistId)) emptyList()
                 else dev.raven.core.playlists.Rewatches.choices(item, season, if (season != null) seasonEpisodes else state.allEpisodes, underWay, prefs.easyMode)
             val rewatchControl = rememberRewatchControl(actions, showId, (season ?: item).id, underWay)
             RoundAction(Icons.Default.MoreVert, stringResource(Res.string.details_screen_more), iconOnly = true, onClick = { more = true })
@@ -1175,6 +1176,7 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
             // In one of the user's watch groups: the same choices as a long press on its Watching together card.
             if (together) add(dev.raven.core.details.MoreEntry.WATCH_GROUP to SheetChoice(RavenIcons.Group, stringResource(Res.string.details_screen_watch_group)) { open = "together" })
             if (item.isPlayable || item.kind == ItemKind.SERIES || item.kind == ItemKind.MUSIC_ALBUM) add(dev.raven.core.details.MoreEntry.ADD_TO_LIST to SheetChoice(Icons.Default.Add, stringResource(Res.string.details_screen_add_to_list)) { open = "add" })
+            if (dev.raven.android.playlists.AddingToWatchlist.offered(item)) add(dev.raven.core.details.MoreEntry.WATCHLIST to SheetChoice(Icons.AutoMirrored.Filled.List, dev.raven.core.playlists.WatchlistWords.add.text()) { open = "watchlist" })
             if (themeOn) add(dev.raven.core.details.MoreEntry.TITLE_THEME to SheetChoice(Icons.Default.Star, stringResource(Res.string.details_screen_title_theme), themeChoiceLabel) { open = "ttheme" })
             onCustomize?.let { customize -> add(dev.raven.core.details.MoreEntry.PAGE_LOOK to SheetChoice(RavenIcons.Tune, stringResource(Res.string.library_screens_customize), dev.raven.core.details.DetailsLook.matching(prefs.detailsStyle)?.label?.text() ?: stringResource(Res.string.style_your_own)) { onDismiss(); customize() }) }
             onTrailer?.let { play -> add(dev.raven.core.details.MoreEntry.TRAILER to SheetChoice(Icons.Default.PlayArrow, stringResource(Res.string.details_screen_trailer)) { onDismiss(); play() }) }
@@ -1204,6 +1206,7 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
     when (open) {
         "plays" -> CheckPlaybackDialog(actions, item, onDismiss)
         "moments" -> GroupNotesDialog(actions, item, { at -> dev.raven.android.playback.ChatChoices.arm(item.id); actions.playFrom(item, at) }, onDismiss)
+        "watchlist" -> AddToWatchlistSheet(actions, item, onDismiss)
         "add" -> AddToListDialog(actions, item, onDismiss)
         "together" -> TogetherChoicesSheet(actions, item, onStart = {}, groupPages = true, onDismiss = onDismiss)
         "maketrack" -> MakeTrackDialog(actions, item, onDismiss)

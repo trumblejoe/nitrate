@@ -77,8 +77,7 @@ fun FullArtPage(
     // switched off on this device the Watching together row isn't shown (its cards would open nothing that works).
     val togetherOn = dev.raven.tv.ui.partners.LocalTogetherCards.current != null
     // Several watch groups: their names stand on the picture, and the row steps through one group's titles at a time.
-    val groupTabs = dev.raven.tv.ui.partners.togetherTabs(rows)
-    val groupChoice = dev.raven.tv.ui.partners.LocalTogetherCards.current?.choice
+    val rowNames = dev.raven.tv.ui.partners.rowNames(rows)
     @Suppress("NAME_SHADOWING") val rows = dev.raven.tv.ui.partners.spoilerSafeRows(if (togetherOn) rows else rows.filter { it.key !in dev.raven.core.partners.TogetherRow.ROW_KEYS })
     val pageFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val shown = rows.filter { it.items.isNotEmpty() }
@@ -105,12 +104,14 @@ fun FullArtPage(
     val context = androidx.compose.ui.platform.LocalContext.current
 
     val row = shown[rowIndex]
-    val groupShown = if (row.key in dev.raven.core.partners.TogetherRow.ROW_KEYS) dev.raven.core.partners.TogetherTabs.shown(groupTabs, groupChoice?.id) else null
+    val names = rowNames[row.key]
+    val groupShown = names?.shown
     // ▲ from the row's titles goes to the names: ◀ ▶ change the group there, ▼ or OK goes back to the titles.
     var onNames by remember(row.key) { mutableStateOf(false) }
     fun stepGroup(by: Int) {
-        val to = groupTabs.getOrNull(groupTabs.indexOfFirst { it.id == groupShown?.id } + by) ?: return
-        groupChoice?.choose(to.id)
+        val tabs = names?.tabs ?: return
+        val to = tabs.getOrNull(tabs.indexOfFirst { it.id == groupShown?.id } + by) ?: return
+        names.choose(to)
         itemIndex[row.key] = 0
     }
     val current = (itemIndex[row.key] ?: 0).coerceIn(0, row.items.lastIndex)
@@ -165,16 +166,16 @@ fun FullArtPage(
                 if (!selfFocused) return@onPreviewKeyEvent false
                 val down = event.type == KeyEventType.KeyDown
                 // A title in use keeps its group the one shown.
-                if (down && groupShown != null) groupChoice?.choose(groupShown.id)
-                if (onNames && groupShown != null) when (event.key) {
-                    Key.DirectionLeft -> { if (down) { if (groupTabs.first().id == groupShown.id) reachMenu(event.key) else stepGroup(-1) }; return@onPreviewKeyEvent true }
-                    Key.DirectionRight -> { if (down) { if (groupTabs.last().id == groupShown.id) reachMenu(event.key) else stepGroup(1) }; return@onPreviewKeyEvent true }
+                if (down) names?.use?.invoke()
+                if (onNames && names != null && groupShown != null) when (event.key) {
+                    Key.DirectionLeft -> { if (down) { if (names.tabs.first().id == groupShown.id) reachMenu(event.key) else stepGroup(-1) }; return@onPreviewKeyEvent true }
+                    Key.DirectionRight -> { if (down) { if (names.tabs.last().id == groupShown.id) reachMenu(event.key) else stepGroup(1) }; return@onPreviewKeyEvent true }
                     Key.DirectionDown -> { if (down) onNames = false; return@onPreviewKeyEvent true }
-                    // OK opens the group's page as its press comes up; held, the group's own choices.
+                    // OK opens the group's or list's page as its press comes up; held, the group's own choices.
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
                         if (down && event.nativeKeyEvent.repeatCount == 0) longPressHandled = false
-                        else if (down && !longPressHandled) { longPressHandled = true; together?.holdGroup?.invoke(groupShown) }
-                        else if (!down) { if (!longPressHandled) { together?.openGroup?.invoke(groupShown) ?: run { onNames = false } }; longPressHandled = false }
+                        else if (down && !longPressHandled) { longPressHandled = true; names.hold?.invoke(groupShown) }
+                        else if (!down) { if (!longPressHandled) { if (!names.open(groupShown)) onNames = false }; longPressHandled = false }
                         return@onPreviewKeyEvent true
                     }
                 }
@@ -247,9 +248,9 @@ fun FullArtPage(
         // The groups' names near the top, or under the page's label where the page draws one (not when the menu bar has it).
         val labelled = header != null && LocalSectionHost.current?.namedByBar != true
         val namesTop = if (labelled) dev.raven.tv.ui.partners.GroupNamesUnderLabel else dev.raven.tv.ui.partners.GroupNamesTop
-        if (groupShown != null) {
+        if (names != null) {
             if (!capTop) dev.raven.tv.ui.components.ArtCaptionShade(top = true)
-            dev.raven.tv.ui.partners.GroupNamesOnArt(groupTabs, groupShown, item, lit = onNames && selfFocused, modifier = Modifier.padding(start = 48.dp + insets.start, end = maxOf(58.dp, dev.raven.tv.ui.components.LocalClockRoom.current) + insets.end, top = namesTop + insets.top))
+            dev.raven.tv.ui.partners.GroupNamesOnArt(names, item, lit = onNames && selfFocused, modifier = Modifier.padding(start = 48.dp + insets.start, end = maxOf(58.dp, dev.raven.tv.ui.components.LocalClockRoom.current) + insets.end, top = namesTop + insets.top))
         }
         AnimatedContent(item, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "details", contentKey = { it.cardId },
             modifier = Modifier.fillMaxSize()) { it ->
