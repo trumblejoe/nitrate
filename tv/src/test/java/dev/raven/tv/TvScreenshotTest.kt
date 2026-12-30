@@ -8411,7 +8411,22 @@ class TvScreenshotTest {
         press("ok")
         settle(400)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Picked: ", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "OK picks it" }
-        press("up", "up")
+        // Next is above the posters, one ▶ from the end of a row, and ▼ goes back into the picker.
+        fun onPoster() = compose.onAllNodes(androidx.compose.ui.test.isFocused() and (androidx.compose.ui.test.hasStateDescription("Picked") or androidx.compose.ui.test.hasStateDescription("Not picked"))).fetchSemanticsNodes().isNotEmpty()
+        press("down")
+        check(onPoster()) { "▼ to the second row; focused: ${focusedNodes()}" }
+        press("up")
+        check(onPoster()) { "▲ to the row above, scrolled away or not, before the header; focused: ${focusedNodes()}" }
+        press("down")
+        repeat(7) { if (!focusedHasText("Next")) press("right") }
+        check(focusedHasText("Next")) { "▶ from a row's end reaches Next; focused: ${focusedNodes()}" }
+        val posters = compose.onAllNodes(androidx.compose.ui.test.hasStateDescription("Picked") or androidx.compose.ui.test.hasStateDescription("Not picked")).fetchSemanticsNodes()
+        val next = compose.onNode(androidx.compose.ui.test.isFocused()).fetchSemanticsNode().boundsInRoot
+        check(posters.map { it.boundsInRoot }.filter { it.height > 0f }.all { it.top >= next.bottom }) { "Next is above every poster" }
+        press("down")
+        check(!focusedHasText("Next") && !focusedHasText("Cancel") && compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "▼ back into the picker; focused: ${focusedNodes()}" }
+        repeat(4) { if (!focusedHasText("Recently watched") && !focusedHasText("A–Z") && !focusedHasText("Movies")) press("up") }
+        repeat(2) { if (!focusedHasText("Movies")) press("left") }
         check(focusedHasText("Movies")) { "▲ back to the libraries; focused: ${focusedNodes()}" }
         press("up")
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() || focusedHasText("Find a show")) { "and the search box; focused: ${focusedNodes()}" }

@@ -4,6 +4,8 @@ import dev.raven.android.words.said
 import dev.raven.core.words.Words
 import dev.raven.android.words.text
 import dev.raven.android.words.string
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -923,10 +925,11 @@ fun groupLine(g: dev.raven.core.partners.WatchGroup, withNames: Boolean = true):
  * Collections; one opened shows its posters A–Z (a letter jumps there) or Recently added, more
  * loading as focus reaches the last row. "Recently watched" opens its own side panel over the
  * picker. A poster toggles its title; what's picked shows above. Nothing loads until opened. Easy
- * mode: no order, letters or hints.
+ * mode: no order, letters or hints. [onward] is the page's own button above the posters: ▶ from the
+ * end of any row of them goes straight to it.
  */
 @Composable
-fun TitlePicker(container: AppContainer, isPicked: (String) -> Boolean, picked: List<String>, onToggle: (MediaItem) -> Unit, field: Modifier = Modifier) {
+fun TitlePicker(container: AppContainer, isPicked: (String) -> Boolean, picked: List<String>, onToggle: (MediaItem) -> Unit, field: Modifier = Modifier, onward: FocusRequester? = null) {
     val prefs = LocalDisplayPrefs.current
     val easy = prefs.easyMode
     var query by remember { mutableStateOf("") }
@@ -973,7 +976,7 @@ fun TitlePicker(container: AppContainer, isPicked: (String) -> Boolean, picked: 
     if (query.isNotBlank()) {
         Text(stringResource(R.string.watch_partners_found), style = MaterialTheme.typography.titleSmall)
         if (found.isEmpty()) Text(stringResource(R.string.watch_partners_nothing_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        PosterPicks(container, spoilerSafe(found), 7, isPicked, onToggle)
+        PosterPicks(container, spoilerSafe(found), 7, isPicked, onToggle, onward = onward)
     } else {
         // What the posters show, on one line: the library, its order, and what was watched lately in a panel of its own.
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -992,7 +995,7 @@ fun TitlePicker(container: AppContainer, isPicked: (String) -> Boolean, picked: 
             if (!easy) {
                 if (order == dev.raven.core.partners.TitleBrowse.Order.NAME) LetterJump(letter ?: "#") { letter = it }
             }
-            PosterPicks(container, spoilerSafe(pages.items), 7, isPicked, onToggle, onLastRow = ::more)
+            PosterPicks(container, spoilerSafe(pages.items), 7, isPicked, onToggle, onLastRow = ::more, onward = onward)
             when {
                 loading -> Text(stringResource(R.string.watch_partners_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 pages.items.isEmpty() -> Text(stringResource(R.string.watch_partners_no_titles), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1043,13 +1046,13 @@ private fun LetterJump(current: String, onJump: (String) -> Unit) {
 /**
  * Titles as a grid of posters, [columns] across: OK toggles one; a picked one has an outline and a
  * tick, and says "Picked". [onLastRow] when focus reaches the last row (to load more); [first] on the
- * first poster. Playlists on their own are square, as their pictures are, and at most five across, so
+ * first poster; ▶ from a row's end goes to [onward]. Playlists on their own are square, as their pictures are, and at most five across, so
  * their long, much alike names can be read.
  */
 @Composable
 private fun PosterPicks(
     container: AppContainer, items: List<MediaItem>, columns: Int, isPicked: (String) -> Boolean, onToggle: (MediaItem) -> Unit,
-    onLastRow: () -> Unit = {}, first: Modifier = Modifier,
+    onLastRow: () -> Unit = {}, first: Modifier = Modifier, onward: FocusRequester? = null,
 ) {
     val square = items.isNotEmpty() && items.all { it.kind == ItemKind.PLAYLIST }
     val across = if (square) minOf(columns, 5) else columns
@@ -1060,7 +1063,8 @@ private fun PosterPicks(
                 row.forEachIndexed { c, item ->
                     PosterPick(
                         container, item, square, isPicked(item.id), { onToggle(item) },
-                        (if (r == 0 && c == 0) first else Modifier).weight(1f),
+                        (if (r == 0 && c == 0) first else Modifier)
+                            .then(if (onward != null && c == row.lastIndex) Modifier.focusProperties { right = onward } else Modifier).weight(1f),
                         onFocus = { if (r == rows.lastIndex) onLastRow() },
                     )
                 }
@@ -1126,7 +1130,7 @@ private fun RecentlyWatchedPanel(container: AppContainer, isPicked: (String) -> 
     dev.raven.tv.ui.lists.TvPanel(onDismiss, width = 480) {
         val scroll = androidx.compose.foundation.rememberScrollState()
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll)
+            Modifier.fillMaxSize()
                 .onFocusChanged { inside = it.hasFocus }
                 // Back as a key too (as the picker's own panel does), so one press always closes it.
                 .onKeyEvent { e ->
@@ -1136,16 +1140,17 @@ private fun RecentlyWatchedPanel(container: AppContainer, isPicked: (String) -> 
                 },
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.watch_partners_recently_watched), style = MaterialTheme.typography.headlineSmall)
-            if (!easy) Text(stringResource(R.string.watch_partners_pick_many), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            when {
-                shows == null -> Text(stringResource(R.string.watch_partners_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                shows!!.isEmpty() -> Text(stringResource(R.string.watch_partners_nothing_recent), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else -> PosterPicks(container, spoilerSafe(shows!!), 4, isPicked, onToggle, first = Modifier.focusRequester(first).onFocusChanged { firstFocused = it.hasFocus })
-            }
-            // Room around it so its focused (larger) look isn't cut off.
-            Box(Modifier.padding(vertical = 8.dp, horizontal = 4.dp)) {
+            // Done stays above the posters, in reach however far they're scrolled.
+            HeadedButtons(stringResource(R.string.watch_partners_recently_watched)) {
                 OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(done)) { Text(stringResource(R.string.watch_partners_done)) }
+            }
+            Column(Modifier.weight(1f).fillMaxWidth().focusGroup().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!easy) Text(stringResource(R.string.watch_partners_pick_many), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                when {
+                    shows == null -> Text(stringResource(R.string.watch_partners_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    shows!!.isEmpty() -> Text(stringResource(R.string.watch_partners_nothing_recent), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else -> PosterPicks(container, spoilerSafe(shows!!), 4, isPicked, onToggle, first = Modifier.focusRequester(first).onFocusChanged { firstFocused = it.hasFocus }, onward = done)
+                }
             }
         }
     }
@@ -1197,17 +1202,24 @@ fun GroupSetupDialog(container: AppContainer, start: dev.raven.core.partners.Gro
             sending = false
         }
     }
-    TvDialog(back, width = 900) {
-        // Back as a key too (a page steps back one), so one press always does it.
-        Column(
-            Modifier.onKeyEvent { e ->
-                if (e.key != androidx.compose.ui.input.key.Key.Back && e.key != androidx.compose.ui.input.key.Key.Escape) return@onKeyEvent false
-                if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) back()
-                true
-            },
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(stringResource(R.string.watch_partners_watch_something), style = MaterialTheme.typography.headlineSmall)
+    // Back as a key too (a page steps back one), so one press always does it.
+    val backKey = Modifier.onKeyEvent { e ->
+        if (e.key != androidx.compose.ui.input.key.Key.Back && e.key != androidx.compose.ui.input.key.Key.Escape) return@onKeyEvent false
+        if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) back()
+        true
+    }
+    val onward = remember { FocusRequester() }
+    val buttons = @Composable {
+        // Kept focusable while sending (a disabled button lets focus fall out of the dialog); a second press does nothing.
+        Button(onClick = { if (!sending) go() }, enabled = setup.canGoOn, modifier = Modifier.focusRequester(onward)) { Text(if (setup.last) (if (sending) stringResource(R.string.watch_partners_sending) else stringResource(R.string.watch_partners_send_invitation)) else stringResource(R.string.watch_partners_next)) }
+        QuietButton({ back() }) { Text(if (setup.back() == null) stringResource(R.string.watch_partners_cancel) else stringResource(R.string.watch_partners_back)) }
+    }
+    // The posters go on and on, so on their page the buttons stay above them; the short pages have them below.
+    val above = !sent && setup.step == dev.raven.core.partners.GroupSetup.Step.WHAT
+    TvDialog(back, width = 900, header = {
+        Box(backKey) { HeadedButtons(stringResource(R.string.watch_partners_watch_something)) { if (above) buttons() } }
+    }) {
+        Column(backKey, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (sent) {
                 Text(dev.raven.core.partners.GroupSetup.SENT.text())
                 // Room around it so its focused (larger) look isn't cut off at the dialog's edge.
@@ -1221,7 +1233,7 @@ fun GroupSetupDialog(container: AppContainer, start: dev.raven.core.partners.Gro
             setup.note?.let { Text(it.text(), color = MaterialTheme.colorScheme.onSurface) }
             when (setup.step) {
                 dev.raven.core.partners.GroupSetup.Step.WHAT -> {
-                    TitlePicker(container, setup::picked, setup.titles.map { it.name }, { setup = setup.toggle(it) }, Modifier.focusRequester(first))
+                    TitlePicker(container, setup::picked, setup.titles.map { it.name }, { setup = setup.toggle(it) }, Modifier.focusRequester(first), onward.takeIf { setup.canGoOn })
                 }
                 dev.raven.core.partners.GroupSetup.Step.WHO -> {
                     // People known from other groups, then everyone listed (never private accounts).
@@ -1246,11 +1258,7 @@ fun GroupSetupDialog(container: AppContainer, start: dev.raven.core.partners.Gro
             }
             if (setup.last) Text(setup.summary.text(), style = MaterialTheme.typography.titleSmall)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Kept focusable while sending (a disabled button lets focus fall out of the dialog); a second press does nothing.
-                Button(onClick = { if (!sending) go() }, enabled = setup.canGoOn) { Text(if (setup.last) (if (sending) stringResource(R.string.watch_partners_sending) else stringResource(R.string.watch_partners_send_invitation)) else stringResource(R.string.watch_partners_next)) }
-                QuietButton({ back() }) { Text(if (setup.back() == null) stringResource(R.string.watch_partners_cancel) else stringResource(R.string.watch_partners_back)) }
-            }
+            if (!above) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { buttons() }
         }
     }
     // Each page's first thing takes focus, asked until it has it (after sending, Done: the Send button it
@@ -1264,25 +1272,36 @@ fun GroupSetupDialog(container: AppContainer, start: dev.raven.core.partners.Gro
     }
 }
 
-/** "Add a title to the group": pick one or more, then they're added (any member may). */
+/** A panel's title with its buttons at the end of the same line, for a panel whose contents scroll under them. */
+@Composable
+private fun HeadedButtons(title: String, buttons: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+        buttons()
+    }
+}
+
+/** "Add a title to the group": pick one or more, then they're added (any member may). Its buttons stay above the posters. */
 @Composable
 fun AddTitlesDialog(container: AppContainer, group: dev.raven.core.partners.WatchGroup, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf(emptyList<MediaItem>()) }
     var error by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
-    TvDialog(onDismiss, width = 900) {
-        Text(stringResource(R.string.watch_partners_add_to_group, group.titleNames.text(), group.label.text()), style = MaterialTheme.typography.headlineSmall)
+    val onward = remember { FocusRequester() }
+    TvDialog(onDismiss, width = 900, header = {
+        HeadedButtons(stringResource(R.string.watch_partners_add_to_group, group.titleNames.text(), group.label.text())) {
+            Button(onClick = { scope.launch { val e = container.addGroupTitles(group.id, picked); if (e != null) error = e else onDismiss() } }, enabled = picked.isNotEmpty(), modifier = Modifier.focusRequester(onward)) { Text(stringResource(R.string.watch_partners_add)) }
+            QuietButton(onDismiss) { Text(stringResource(R.string.watch_partners_cancel)) }
+        }
+    }) {
+        // Above the posters, by the button that failed.
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         TitlePicker(
             container, { id -> picked.any { it.id == id } || group.hasAtOwnPace(id) }, picked.map { it.name },
             { s -> if (!group.hasAtOwnPace(s.id)) picked = if (picked.any { it.id == s.id }) picked.filter { it.id != s.id } else picked + s },
-            Modifier.focusRequester(focus),
+            Modifier.focusRequester(focus), onward.takeIf { picked.isNotEmpty() },
         )
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { scope.launch { val e = container.addGroupTitles(group.id, picked); if (e != null) error = e else onDismiss() } }, enabled = picked.isNotEmpty()) { Text(stringResource(R.string.watch_partners_add)) }
-            QuietButton(onDismiss) { Text(stringResource(R.string.watch_partners_cancel)) }
-        }
     }
     TakeFocus(focus)
 }

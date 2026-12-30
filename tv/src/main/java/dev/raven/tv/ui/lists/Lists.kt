@@ -2,6 +2,7 @@ package dev.raven.tv.ui.lists
 
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -76,20 +77,26 @@ fun TakeFocus(on: FocusRequester, vararg keys: Any?) {
  * A solid panel down the right edge of the screen, full height, the page still in view beside it (a light
  * shade over it, no more): choices, confirmations and short forms. It slides in, holds focus until it
  * closes, and Back closes it. [width] is the panel's width (never more than the screen less a margin);
- * the contents scroll (a `LazyColumn` inside needs a set height).
+ * the contents scroll (a `LazyColumn` inside needs a set height). [header] stays put above them: for
+ * a long page's title and buttons, in view however far it's scrolled.
  */
 @Composable
-fun TvDialog(onDismiss: () -> Unit, width: Int = 520, content: @Composable () -> Unit) {
+fun TvDialog(onDismiss: () -> Unit, width: Int = 520, header: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         SidePanel(width) {
             val scroll = rememberScrollState()
-            Column(
-                // Some open from a long press: the held OK mustn't click the first choice.
-                // The whole panel's height scrolls (not just the content's): a focused button growing at
-                // the end isn't clipped at the bottom of its row.
-                Modifier.ignoreHeldSelect().fillMaxSize().fadingEdges(scroll).verticalScroll(scroll).padding(horizontal = 32.dp, vertical = 40.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) { content() }
+            // Some open from a long press: the held OK mustn't click the first choice.
+            Column(Modifier.ignoreHeldSelect().fillMaxSize()) {
+                header?.let { androidx.compose.foundation.layout.Box(Modifier.padding(start = 32.dp, end = 32.dp, top = 32.dp, bottom = 4.dp)) { it() } }
+                Column(
+                    // The whole panel's height scrolls (not just the content's): a focused button growing at
+                    // the end isn't clipped at the bottom of its row. A focus group, so ▲ goes to what's
+                    // scrolled away above before it goes to the header.
+                    Modifier.weight(1f).fillMaxWidth().focusGroup().fadingEdges(scroll).verticalScroll(scroll)
+                        .padding(start = 32.dp, end = 32.dp, top = if (header == null) 40.dp else 8.dp, bottom = 40.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) { content() }
+            }
         }
     }
 }
