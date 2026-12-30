@@ -335,12 +335,18 @@ private fun MenuPanelItem(
     }
 }
 
+/** The way to the top bar's stop for the open page, which may be scrolled out of view (and then isn't there to take focus). */
+internal class BarReach {
+    var bring: (suspend () -> Unit)? = null
+}
+
 /**
  * The top bar, one line: the stops with the current page underlined, then Search and the avatar at its
  * end ([corner], given the way back to the stops). ▶ from the last stop goes on to them
  * ([cornerFocus]), ◀ comes back, ▼ from anywhere goes to the page, and ▲ nowhere: there's nothing above.
  * The open page's stop is its section switcher too: it says the section showing ("Movies · All ⌄") and
  * OK on it lists them ([onSections], given where the stop is); other stops stay one word.
+ * More stops than fit scroll: at rest the open page's is in view, and [reach] brings it there before focus is asked for.
  */
 @Composable
 internal fun MenuBar(
@@ -349,6 +355,7 @@ internal fun MenuBar(
     onSections: (NavEntry, androidx.compose.ui.geometry.Rect?) -> Unit = { _, _ -> },
     /** Where the Coming up stop is once it takes focus; null as it loses it. */
     onComingUp: (androidx.compose.ui.geometry.Rect?) -> Unit = {},
+    reach: BarReach? = null,
 ) {
     val shade = dev.raven.tv.ui.theme.scrim(0.6f)
     val background = when {
@@ -373,7 +380,25 @@ internal fun MenuBar(
     var inBar by remember { mutableStateOf(false) }
     LaunchedEffect(inBar) { if (!inBar) { kotlinx.coroutines.delay(48); openGroup = null } }
     LaunchedEffect(focusFirst, openGroup) { if (focusFirst && openGroup != null) { kotlinx.coroutines.delay(16); runCatching { firstChild.requestFocus() }; focusFirst = false } }
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Not saved with the page: come back to, the bar would be where it was left, the open page's stop out of view.
+    val listState = remember { androidx.compose.foundation.lazy.LazyListState() }
+    // The stop the menu's focus goes to.
+    fun isFocusTarget(e: NavEntry) = if (e.id.contains('/')) e.selected else e == target && !(e.children.isNotEmpty() && e.children.any { it.selected })
+    val targetIndex by androidx.compose.runtime.rememberUpdatedState(shown.indexOfFirst(::isFocusTarget))
+    val bring: suspend () -> Unit = remember(listState) {
+        {
+            val info = listState.layoutInfo
+            val at = info.visibleItemsInfo.firstOrNull { it.index == targetIndex }
+            val whole = at != null && at.offset >= 0 && at.offset + at.size <= info.viewportEndOffset - info.afterContentPadding
+            if (targetIndex >= 0 && !whole) listState.scrollToItem(targetIndex)
+        }
+    }
+    if (reach != null) androidx.compose.runtime.DisposableEffect(reach, bring) {
+        reach.bring = bring
+        onDispose { if (reach.bring === bring) reach.bring = null }
+    }
+    // At rest it shows where you are (once focus has really left, as for the groups above).
+    LaunchedEffect(inBar, targetIndex) { if (!inBar) { kotlinx.coroutines.delay(48); bring() } }
     val lastStop = remember { FocusRequester() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val lastIndex = shown.lastIndex
@@ -417,7 +442,7 @@ internal fun MenuBar(
             val member = entry.id.contains('/')
             val group = entry.children.isNotEmpty()
             val firstOfGroup = member && shown.getOrNull(shown.indexOf(entry) - 1)?.children?.isNotEmpty() == true
-            val focusTarget = if (member) entry.selected else entry == target && !(group && entry.children.any { it.selected })
+            val focusTarget = isFocusTarget(entry)
             BarItem(
                 if (group) entry.copy(label = entry.label + if (isOpen(entry)) "  ▾" else "  ▸", onClick = {
                     if (openGroup == entry.id) openGroup = null else { openGroup = entry.id; focusFirst = true }

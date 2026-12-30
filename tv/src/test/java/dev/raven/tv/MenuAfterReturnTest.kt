@@ -18,9 +18,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import dev.raven.android.AppContainer
+import dev.raven.core.MediaServer
 import dev.raven.core.pages.DisplayPrefs
+import dev.raven.core.pages.MenuStops
 import dev.raven.core.pages.PageArrangement
 import dev.raven.core.pages.TvMenuStyle
+import dev.raven.testing.CollectionsServer
 import dev.raven.testing.FakeServer
 import dev.raven.tv.ui.RavenNavHost
 import dev.raven.tv.ui.home.UnfocusedMenuKey
@@ -78,10 +81,10 @@ class MenuAfterReturnTest {
         if (style == TvMenuStyle.RADIAL) there(hasText("Movies") or hasContentDescription("Movies"))
         else there(isFocused() and (hasText(stop, substring = true) or hasContentDescription("Joe, account", substring = true)))
 
-    private fun start(prefs: DisplayPrefs) {
+    private fun start(prefs: DisplayPrefs, serve: (FakeServer) -> MediaServer = { it }) {
         style = prefs.tvMenu
         val server = FakeServer().apply { partnerInfo = partnerInfo.copy(incoming = emptyList(), groups = emptyList()) }
-        container = AppContainer(dev.raven.android.AndroidPlatform(compose.activity, "test", "0"), "test", "0", serverOverride = server)
+        container = AppContainer(dev.raven.android.AndroidPlatform(compose.activity, "test", "0"), "test", "0", serverOverride = serve(server))
         runBlocking {
             container.displaySettings.import("user-1", emptyMap())
             container.displaySettings.savePrefs("user-1", prefs)
@@ -156,4 +159,38 @@ class MenuAfterReturnTest {
         check(focused().isNotEmpty()) { "the page should have focus again" }
         opensMenu("after the change", "Home", KeyEvent.KEYCODE_MENU)
     }
+
+    /**
+     * A bar with more stops than fit: the open page's may be scrolled out of view (one far along it, or Home's
+     * once back from there, as the bar was left), and the Menu key still goes to it.
+     */
+    private fun farAlongTheBar(arrangement: PageArrangement, fades: Boolean) {
+        val fillers = (1..9).associate { "list$it" to "A playlist with a long name $it" }
+        start(
+            DisplayPrefs(
+                tvMenu = TvMenuStyle.TOP, tvMenuAutoHide = fades, tvArrangement = arrangement, menuPlaylists = fillers, tvMoreStops = emptyList(),
+                tvMenuStops = listOf(MenuStops.HOME) + fillers.keys.map(MenuStops::playlist) + listOf(MenuStops.COMING_UP, MenuStops.library("lib-boxsets"), MenuStops.SETTINGS),
+            ),
+        ) { CollectionsServer(it) }
+        for (stop in listOf("Coming up", "Collections")) for (wait in listOf(100L, 2_000L)) {
+            opensMenu("before $stop", "Home", KeyEvent.KEYCODE_MENU)
+            press(KeyEvent.KEYCODE_MENU)
+            repeat(14) { if (!there(isFocused() and hasText(stop, substring = true))) press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            check(there(isFocused() and hasText(stop, substring = true))) { "$stop should be on the bar; focused: ${focused()}" }
+            // Down to the page and back up: the open page's stop again, however far along the bar was left.
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            opensMenu("after moving along the bar", "Home", KeyEvent.KEYCODE_MENU)
+            press(KeyEvent.KEYCODE_MENU)
+            repeat(14) { if (!there(isFocused() and hasText(stop, substring = true))) press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            send(KeyEvent.KEYCODE_DPAD_CENTER); settle(wait)
+            opensMenu("$wait ms on $stop", stop, KeyEvent.KEYCODE_MENU)
+            opensMenu("on $stop", stop, KeyEvent.KEYCODE_DPAD_UP)
+            send(KeyEvent.KEYCODE_BACK); settle(wait)
+            opensMenu("$wait ms back from $stop", "Home", KeyEvent.KEYCODE_MENU)
+        }
+    }
+
+    @Test fun farAlongTheBarRows() = farAlongTheBar(PageArrangement.ROWS, fades = false)
+    @Test fun farAlongTheBarFullArt() = farAlongTheBar(PageArrangement.FULL_ART, fades = false)
+    @Test fun farAlongTheFadingBar() = farAlongTheBar(PageArrangement.ROWS, fades = true)
 }

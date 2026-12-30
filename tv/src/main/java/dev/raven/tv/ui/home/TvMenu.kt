@@ -352,9 +352,11 @@ fun TvMenu(
         dialOpen = false; forcedTop = false; panelOpen = false
         if (!runCatching { avatarFocus.requestFocus() }.getOrDefault(false)) focusAvatar++
     }
-    // The bar may only just have been placed: focus it once it's there.
+    // The bar may only just have been placed: focus it once it's there, its stop brought into view first.
+    val barReach = remember { BarReach() }
     LaunchedEffect(focusBar) {
         if (focusBar > 0) repeat(10) {
+            runCatching { barReach.bring?.invoke() }
             if (runCatching { menuFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
             kotlinx.coroutines.delay(16)
         }
@@ -517,12 +519,12 @@ fun TvMenu(
                     androidx.compose.runtime.SideEffect { onBarShown(barShown && (!autoHide || inMenu || sectionsOf != null)) }
                     Box(Modifier.fillMaxSize()) {
                         page(if (autoHide || !barShown) MenuInsets() else MenuInsets(top = BarHeight))
-                        if (barShown) MenuBar(stops, overlay = true, menuFocus, toContent, Modifier.align(Alignment.TopStart).then(trackMenu), barCorner, cornerFocus, openSections, onComingUp = { comingUpAt = it })
+                        if (barShown) MenuBar(stops, overlay = true, menuFocus, toContent, Modifier.align(Alignment.TopStart).then(trackMenu), barCorner, cornerFocus, openSections, onComingUp = { comingUpAt = it }, reach = barReach)
                     }
                 } else {
                     // The classic rows scroll on their own, so the bar stays at the top.
                     Column(Modifier.fillMaxSize()) {
-                        MenuBar(stops, overlay = false, menuFocus, toContent, trackMenu, barCorner, cornerFocus, openSections, onComingUp = { comingUpAt = it })
+                        MenuBar(stops, overlay = false, menuFocus, toContent, trackMenu, barCorner, cornerFocus, openSections, onComingUp = { comingUpAt = it }, reach = barReach)
                         Box(Modifier.weight(1f)) { page(MenuInsets()) }
                     }
                 }
