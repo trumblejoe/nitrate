@@ -556,6 +556,21 @@ class AppContainer(
         return dev.raven.core.companion.QuickReplies.forTitle(item, show)
     }
 
+    /** [quickPicks] with the user's most used replies first, kept up as they send more. */
+    fun quickPicksFlow(item: dev.raven.core.model.MediaItem): kotlinx.coroutines.flow.Flow<dev.raven.core.companion.QuickPicks> = kotlinx.coroutines.flow.flow {
+        val picks = quickPicks(item)
+        val user = server.userId
+        if (user == null) emit(picks)
+        else displaySettings.repliesUsed(user).collect { emit(dev.raven.core.companion.QuickReplies.withMostUsed(picks, it)) }
+    }
+
+    /** A message went out: counted when it's one of [picks]' replies, so the most used come first. */
+    suspend fun replySent(text: String, picks: dev.raven.core.companion.QuickPicks) {
+        val user = server.userId ?: return
+        val line = picks.replies.flatMap { it.lines }.firstOrNull { it.string() == text } ?: return
+        displaySettings.replyUsed(user, line, nowMs())
+    }
+
     /** Tests: asks the (fake) server for its Companion plugin now, as signing in does. */
     suspend fun refreshCompanionForTests() = refreshCompanion()
 

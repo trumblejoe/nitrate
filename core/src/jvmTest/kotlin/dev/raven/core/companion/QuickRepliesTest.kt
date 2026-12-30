@@ -43,16 +43,37 @@ class QuickRepliesTest {
 
     @Test fun theRepliesListSuitsTheTitle() {
         val groups = QuickReplies.forTitle(arena).replies.map { g -> g.name.english() to g.lines.map { it.english() } }
-        assertEquals(listOf("For this", "Reactions", "Questions", "Characters", "Opinions", "Watching together", "The ending"), groups.map { it.first })
+        assertEquals(listOf("For this", "Reactions", "Answers", "At the screen", "Questions", "Characters", "Opinions", "Teasing", "Together", "Ending"), groups.map { it.first })
         // Its leads, then what suits an action film and science fiction; nothing from kinds it isn't.
-        assertEquals(listOf("Kestrel!", "Pell!", "Teddy!", "What a fight!", "How did they survive that?", "That stunt!", "My brain hurts"), groups[0].second.take(7))
+        assertEquals(listOf("Kestrel!", "Pell!", "Teddy!", "What a fight!", "How did they survive that?", "That stunt!"), groups[0].second.take(6))
+        assertTrue("My brain hurts" in groups[0].second)
         assertTrue("Don't go in there!" !in groups[0].second)
-        assertEquals(listOf("I love Kestrel", "I don't trust Kestrel"), groups[3].second.take(2))
+        assertEquals(listOf("I love Kestrel", "I don't trust Kestrel"), groups[5].second.take(2))
         // No line twice, whatever the title: every one is a key in the list.
         val all = (QuickReplies.GROUPS.flatMap { it.lines } + QuickReplies.SUITED.flatMap { it.lines }).map { it.english() }
         assertEquals(all.size, all.toSet().size)
         // Nothing known: the usual ones, with no empty headings.
         assertEquals(QuickReplies.GROUPS, QuickReplies.forTitle(MediaItem("x", "Nothing known", ItemKind.MOVIE)).replies)
+    }
+
+    @Test fun theMostUsedComeFirst() {
+        val picks = QuickReplies.forTitle(arena)
+        assertEquals(picks, QuickReplies.withMostUsed(picks, emptyMap()))
+        fun line(english: String) = (picks.replies + QuickReplies.GROUPS).flatMap { it.lines }.first { it.english() == english }
+        var used = emptyMap<String, ReplyUse>()
+        listOf("Ha!", "Pause?", "Ha!", "Kestrel!").forEachIndexed { i, l -> used = QuickReplies.used(used, line(l), i.toLong()) }
+        // By how often, then by how lately.
+        val first = QuickReplies.withMostUsed(picks, used).replies.first()
+        assertEquals("Most used", first.name.english())
+        assertEquals(listOf("Ha!", "Kestrel!", "Pause?"), first.lines.map { it.english() })
+        // Elsewhere, no one is called Kestrel.
+        val other = QuickReplies.withMostUsed(QuickReplies.forTitle(MediaItem("x", "Other", ItemKind.MOVIE)), used)
+        assertEquals(listOf("Ha!", "Pause?"), other.replies.first().lines.map { it.english() })
+        // Old favourites fade: counts are halved now and then.
+        repeat(38) { used = QuickReplies.used(used, line("Ha!"), 10) }
+        assertEquals(20, used.getValue("quick_ha").count)
+        assertTrue("quick_pause" !in used)
+        assertTrue(dev.raven.core.pages.DisplayProfiles.isShared(dev.raven.core.pages.DisplayProfiles.REPLIES))
     }
 
     @Test fun rolesReadAsPeopleWouldCallThem() {

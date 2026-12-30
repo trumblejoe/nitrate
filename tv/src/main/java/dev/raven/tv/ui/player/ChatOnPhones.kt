@@ -32,10 +32,13 @@ internal fun ChatOnPhones(
     picks: QuickPicks,
     positionMs: () -> Long,
     onTurn: (Boolean) -> Unit,
+    /** A message a phone sent went out (the most used replies are counted). */
+    onSaid: suspend (String) -> Unit = {},
 ) {
     if (remote == null || deviceId == null) return
     val currentWho by rememberUpdatedState(who)
     val currentPicks by rememberUpdatedState(picks)
+    val said by rememberUpdatedState(onSaid)
     val turn by rememberUpdatedState(onTurn)
     val position by rememberUpdatedState(positionMs)
     val offsetAt = { ms: Long -> java.util.TimeZone.getDefault().getOffset(ms) / 60_000 }
@@ -43,7 +46,7 @@ internal fun ChatOnPhones(
         launch {
             remote.chatDos.collect { d ->
                 when (d.kind) {
-                    RemoteChatDo.Kind.TEXT -> d.text?.trim()?.takeIf { it.isNotEmpty() }?.let { chat.send(it.take(500), ChatKind.TEXT, position()) }
+                    RemoteChatDo.Kind.TEXT -> d.text?.trim()?.takeIf { it.isNotEmpty() }?.let { text -> chat.send(text.take(500), ChatKind.TEXT, position()).onSuccess { said(text) } }
                     RemoteChatDo.Kind.REACTION -> d.text?.takeIf { it.isNotEmpty() }?.let { chat.send(it.take(16), ChatKind.REACTION, position()) }
                     RemoteChatDo.Kind.TURN -> d.on?.let(turn)
                 }

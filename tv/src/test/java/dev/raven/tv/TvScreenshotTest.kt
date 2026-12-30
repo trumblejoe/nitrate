@@ -5168,9 +5168,28 @@ class TvScreenshotTest {
         check(focusedHasText("Iris!")) { "the lead character's name comes first among the lines; focused: ${focusedNodes()}" }
         press("right")
         check(focusedHasText("The Projectionist!")) { "◀▶ along the lines; focused: ${focusedNodes()}" }
-        // Down through every heading to the last line, and back out.
-        repeat(80) { if (!focusedHasText("I'd watch that again") && !focusedHasText("Good night")) press("down") }
-        check(focusedHasText("I'd watch that again") || focusedHasText("Good night")) { "▼ reaches the last line; focused: ${focusedNodes()}" }
+        // ▶ past the edge turns the page; ▲ reaches its tab, and ◀▶ along the tabs turn pages too.
+        press("right")
+        settle(400)
+        check(focusedHasText("No way!")) { "▶ past the edge turns to Reactions; focused: ${focusedNodes()}" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-player-chat-replies-reactions.png")
+        press("left")
+        settle(400)
+        check(focusedHasText("Iris!")) { "◀ turns back; focused: ${focusedNodes()}" }
+        press("down")
+        press("left")
+        check(focusedHasText("Don't go in there!")) { "◀ on the first page's edge stays; focused: ${focusedNodes()}" }
+        press("right")
+        check(focusedHasText("Behind you!")) { "▶ inside a row goes along it; focused: ${focusedNodes()}" }
+        press("right")
+        settle(400)
+        press("up")
+        check(focusedExact("Reactions")) { "▲ reaches the page's tab; focused: ${focusedNodes()}" }
+        repeat(12) { press("right"); settle(200) }
+        check(focusedExact("Ending")) { "▶ along the tabs to the last; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasText("What an ending!")) { "▼ into its page; focused: ${focusedNodes()}" }
+        settle(400)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-player-chat-replies-end.png")
         press("back")
         settle(600)
@@ -5179,7 +5198,13 @@ class TvScreenshotTest {
         settle(600)
         press("ok")
         settle(600)
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("For this")).fetchSemanticsNodes().isEmpty()) { "sending closes the list" }
+        check(focusedHasDescription("Quick replies")) { "sending closes the list; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(600)
+        check(focusedHasText("Iris!") && compose.onAllNodes(androidx.compose.ui.test.hasText("Most used")).fetchSemanticsNodes().isNotEmpty()) { "what was sent is on the first page now, Most used; focused: ${focusedNodes()}" }
+        press("back")
+        settle(600)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("For this")).fetchSemanticsNodes().isEmpty()) { "the list is closed" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Iris!")).fetchSemanticsNodes().isNotEmpty()) { "one press sent it: it's in the column" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("👻")).fetchSemanticsNodes().isNotEmpty()) { "and the reaction" }
     }

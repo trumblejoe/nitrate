@@ -1,6 +1,13 @@
 package dev.raven.tv.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -114,7 +121,7 @@ internal fun PlayerChatColumn(
 ) {
     // The title's quick replies (the usual ones until its own are worked out: an episode's show is asked for once).
     val picks by produceState(QuickReplies.forTitle(item), item?.id) {
-        if (item != null && container != null) value = container.quickPicks(item)
+        if (item != null && container != null) container.quickPicksFlow(item).collect { value = it }
     }
     // The title's artwork behind it and its colour through the glass; people's own pictures.
     val art = remember(item?.id) { container?.let { dev.raven.showviews.chatArtUrl(it.server, item) } }
@@ -131,6 +138,7 @@ internal fun PlayerChatColumn(
         positionMs = positionMs,
         picks = picks,
         onTurn = onTurn,
+        onSaid = { container?.replySent(it, picks) },
         reactions = container?.companionOffers("notereactions") == true,
         replies = container?.companionOffers("notereplies") == true,
         modifier = modifier,
@@ -156,6 +164,8 @@ fun ChatColumn(
     positionMs: () -> Long = { 0L },
     picks: QuickPicks = QuickPicks.PLAIN,
     onTurn: (Boolean) -> Unit = {},
+    /** A message went out (the most used replies are counted). */
+    onSaid: suspend (String) -> Unit = {},
     /** The server takes reactions to messages (Companion `notereactions`). */
     reactions: Boolean = false,
     /** The server takes replies to messages (Companion `notereplies`). */
@@ -202,7 +212,7 @@ fun ChatColumn(
         val answering = replying.takeIf { kind == ChatKind.TEXT }
         scope.launch {
             chat.send(text, kind, positionMs(), answering)
-                .onSuccess { if (kind == ChatKind.TEXT) { draft = ""; replying = null }; sendProblem = null }
+                .onSuccess { if (kind == ChatKind.TEXT) { draft = ""; replying = null; onSaid(text) }; sendProblem = null }
                 .onFailure { sendProblem = it.said() ?: couldNotSend }
         }
     }
@@ -351,21 +361,67 @@ private fun ListButton(mark: String, label: String, open: Boolean, modifier: Mod
     modifier = modifier.semantics(mergeDescendants = true) { contentDescription = label },
 ) { Text(mark, fontSize = 20.sp) }
 
-/** The replies in place of the messages, by heading ("For this" first), as many to a line as fit; OK sends one. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/**
+ * The replies in place of the messages, a page for each kind under a row of tabs (the user's most used
+ * first, once there are any). OK sends one. ◀ and ▶ past a page's edge turn to the next; ▲ from its top reaches
+ * the tabs, where ◀ and ▶ turn pages too.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun ReplyList(groups: List<dev.raven.core.companion.ReplyGroup>, first: FocusRequester, onPick: (String) -> Unit) {
-    // Room for a focused line, which grows a little, at either end.
-    LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(), contentPadding = PaddingValues(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(groups.size, key = { groups[it].name.code() }) { g ->
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(groups[g].name.text(), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.75f), modifier = Modifier.padding(top = 4.dp, start = 4.dp))
+    var page by remember { mutableStateOf(0) }
+    // A page turned from inside it: focus goes to the new one's first line.
+    var turned by remember { mutableStateOf(0) }
+    val tab = remember { FocusRequester() }
+    val tabs = rememberLazyListState()
+    val shown = page.coerceIn(0, (groups.size - 1).coerceAtLeast(0))
+    LaunchedEffect(shown) { tabs.animateScrollToItem((shown - 1).coerceAtLeast(0)) }
+    LaunchedEffect(turned) { if (turned > 0) runCatching { first.requestFocus() } }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        androidx.compose.foundation.lazy.LazyRow(
+            Modifier.fillMaxWidth().focusProperties { enter = { tab } }.focusGroup(), state = tabs,
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            items(groups.size, key = { groups[it].name.code() }) { g ->
+                Button(
+                    onClick = { page = g; turned++ },
+                    colors = if (g == shown) androidx.tv.material3.ButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), contentColor = Color.White)
+                    else androidx.tv.material3.ButtonDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White.copy(alpha = 0.75f)),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    modifier = (if (g == shown) Modifier.focusRequester(tab) else Modifier)
+                        // The last tab keeps ▶, which would otherwise reach the options button above.
+                        .focusProperties { if (g == groups.lastIndex) right = FocusRequester.Cancel }
+                        .onFocusChanged { if (it.isFocused) page = g }.semantics { selected = g == shown },
+                ) { Text(groups[g].name.text(), maxLines = 1, style = MaterialTheme.typography.labelMedium) }
+            }
+        }
+        androidx.compose.runtime.key(shown) {
+            // Where each line sits, to know a row's ends: left to itself, ▶ there goes to any longer row below.
+            val tops = remember { mutableMapOf<Int, Float>() }
+            Column(
+                Modifier.fillMaxWidth().weight(1f)
+                    .focusGroup()
+                    // Room for a focused line, which grows a little, at every edge.
+                    .verticalScroll(rememberScrollState()).padding(vertical = 6.dp, horizontal = 4.dp),
+            ) {
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    groups[g].lines.forEachIndexed { i, words ->
+                    groups.getOrNull(shown)?.lines.orEmpty().forEachIndexed { i, words ->
                         val line = words.text()
                         Button(
                             onClick = { onPick(line) }, colors = quietFill(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            modifier = if (g == 0 && i == 0) Modifier.focusRequester(first) else Modifier,
+                            modifier = (if (i == 0) Modifier.focusRequester(first) else Modifier)
+                                .onPlaced { tops[i] = it.positionInParent().y }
+                                .onPreviewKeyEvent { e ->
+                                    val step = when (e.key) {
+                                        Key.DirectionRight -> 1
+                                        Key.DirectionLeft -> -1
+                                        else -> return@onPreviewKeyEvent false
+                                    }
+                                    if (e.type != KeyEventType.KeyDown || tops[i + step] == tops[i]) return@onPreviewKeyEvent false
+                                    // Held, it stops at the edge rather than running through the pages.
+                                    if (e.nativeKeyEvent.repeatCount == 0 && shown + step in groups.indices) { page = shown + step; turned++ }
+                                    true
+                                },
                         ) { Text(line, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium) }
                     }
                 }

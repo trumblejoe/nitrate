@@ -386,6 +386,11 @@ class ScreenshotTest {
     /** The replies in place of the messages, by heading; a tap sends one and brings the messages back. */
     @Test fun chatReplies() {
         chatsPanel("phone-chat-replies", list = dev.raven.mobile.ui.ChatList.REPLIES)
+        compose.onNodeWithText("Reactions").performClick()
+        settle(800)
+        compose.onNodeWithText("No way!").assertIsDisplayed()
+        compose.onNodeWithText("For this").performClick()
+        settle(800)
         compose.onNodeWithText("Iris!").performClick()
         settle(600)
         compose.onNodeWithText("For this").assertDoesNotExist()
