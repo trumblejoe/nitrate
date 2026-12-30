@@ -297,7 +297,7 @@ private fun SectionPage(actions: AppActions, lib: MediaItem, tab: dev.raven.core
         val unwatched = tab.kind == dev.raven.core.pages.LibraryTabKind.UNWATCHED
         browseViewModel(actions, lib, key, if (unwatched) dev.raven.core.pages.BrowseOptions(watched = dev.raven.core.pages.WatchFilter.UNWATCHED, sort = dev.raven.core.pages.QuerySort.DATE_ADDED, descending = true) else dev.raven.core.pages.BrowseOptions())
     }
-    if (customizing && list != null) CustomizeSheet(null, null, actions, onDismiss = onCustomized, list = ListPanel(lib.name, lib.id, list))
+    if (customizing && list != null) CustomizeSheet(null, null, onDismiss = onCustomized, list = ListPanel(lib.name, lib.id, list))
     when (tab.kind) {
         dev.raven.core.pages.LibraryTabKind.RECOMMENDED -> LibraryRows(actions, lib, customizing, onCustomized)
         dev.raven.core.pages.LibraryTabKind.ALL -> if (artists) ArtistsGrid(actions, lib) else BrowseLibrary(actions, lib, vm = list!!, controls = controls, onView = { onCustomizing(true) })
@@ -350,13 +350,14 @@ private fun LibraryRows(actions: AppActions, library: MediaItem, customizing: Bo
     val vm = viewModel(key = "rows-${library.id}") { RowsViewModel(PageKeys.library(library.id), { c.server.libraryRows(library) }, c.displaySettings, c.server, c.serverChanges, cache = c.dataCache, loadProgressSkipping = { c.server.libraryRowsProgress(library, it) }) }
     val state by vm.state.collectAsStateWithLifecycle()
     val overrides by vm.overrides.collectAsStateWithLifecycle()
-    if (customizing) CustomizeSheet(null, PagePanel(library.name, vm, library.id), actions, onDismiss = onCustomized)
+    if (customizing) CustomizeSheet(null, PagePanel(library.name, vm, library.id), onDismiss = onCustomized)
     when (val s = state) {
         RowsState.Loading -> RowsPlaceholder()
         is RowsState.Error -> ErrorMessage(s.message, vm::refresh)
         is RowsState.Loaded -> {
             val list = androidx.compose.foundation.lazy.rememberLazyListState()
             PrefetchRows(list, s.rows, overrides, actions.server)
+            FollowCustomizedRow(list, s.rows)
             LazyColumn(state = list, contentPadding = PaddingValues(top = 16.dp, bottom = bottomInset(16.dp)), verticalArrangement = Arrangement.spacedBy(26.dp)) {
             items(s.rows, key = { it.key }) { row -> Box(Modifier.animateItem()) { androidx.compose.runtime.CompositionLocalProvider(LocalPagePanel provides remember(vm) { PagePanel(library.name, vm, library.id) }) { CinematicRow(row, overrides[row.key] ?: row.defaultDisplay, actions, onDisplay = { vm.save(row, it) }) } } }
             }

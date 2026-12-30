@@ -2,22 +2,20 @@
 
 ## The idea
 
-A style is a complete look: one choice (TV: Customize → Style; phone: Settings → Display) that sets the theme and every layout that goes
+A style is a complete look: one choice (TV: Customize → Style; phone: the same) that sets the theme and every layout that goes
 with it, so the pages look the way the theme was designed. Today a theme sets only colours, typefaces and
 corners (core `look/AppTheme`); about a dozen separate layout settings decide the rest, and they win over the
 theme. A style sets them together.
 
-- TV: Customize → Style tries the style in focus on the page itself. The phone's Settings → Display opens on Style. Elsewhere picking one shows it first: a small Home and a small film
+- TV: Customize → Style tries the style in focus on the page itself. The phone's does the same: a tap uses the style, shown on the page drawn small, with Undo. In first-run setup picking one shows it first: a small Home and a small film
   page drawn in it (show-views `look/StylePreview`, pictures only), with its name and what it's like. In the TV's first-run setup the
   picker (`StylePicker`) takes the screen (the styles down the left, the focused one previewed on the right; OK uses it, Back
   leaves unchanged); on the phone, tablet, iPhone and Windows they are a sheet, a tap uses one.
-- Any setting a style sets can still be changed afterwards. The phone's Style line and the TV's Display page then read "Glass, with 3
-  changes"; the changes are listed ("Changed since you picked Glass": each setting with what it is now, each with its own
+- Any setting a style sets can still be changed afterwards. Settings → Display then says how many; the changes are listed ("Changed since you picked Glass": each setting with what it is now, each with its own
   Undo), and "Back to Glass" undoes them all. On TV they are one line at the foot of Customize, "19 changes from Glass", however much is set up; it opens `StyleChangesPanel`: "Back to
   Glass…", then a line for each page (core `RowLooks.byPage`: "Every page" for the shared settings, Home, the
   libraries, the user's own pages) saying how much changed on it, "Its own layout · 8 rows". OK unfolds one into its
-  changes, with "Undo all 9…" where there are several; that and Back to the style ask first. On the phone they are listed
-  under the Style line. The phone counts only the settings it has
+  changes, with "Undo all 9…" where there are several; that and Back to the style ask first. The phone's are the same, in Customize's sheet (`phone-ui.md` "Customize"). It counts and undoes only the settings it has
   (the TV's own layouts are set on the TV).
 - Pages with a layout of their own (TV Customize, `DisplayPrefs.pageLooks`) and libraries with a view of their own
   keep them when a style is picked, and are listed among the changes ("Home has its own layout", "Movies has its own

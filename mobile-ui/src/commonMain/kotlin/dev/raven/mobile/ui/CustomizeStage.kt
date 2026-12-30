@@ -1,0 +1,307 @@
+package dev.raven.mobile.ui
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import dev.raven.android.AppContainer
+import dev.raven.android.storage.DisplaySettingsStore
+import dev.raven.core.rows.MediaRow
+import dev.raven.mobile.platform.PlatformBackHandler
+import dev.raven.mobile.platform.windowSizeDp
+import dev.raven.mobile.ui.res.Res
+import dev.raven.mobile.ui.res.customize_page_picture
+import dev.raven.mobile.ui.res.customize_you_changed
+import dev.raven.mobile.ui.res.customize_you_chose
+import dev.raven.mobile.ui.res.style_undo
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.jetbrains.compose.resources.stringResource
+
+/** Each page of the Customize sheet; [under] is where Back goes. */
+enum class CustomizePlace {
+    MAIN, STYLE, STYLE_FINE, LAYOUT, ROWS, ROWS_FINE, INFORMATION, INFORMATION_FINE, ATMOSPHERE, CHANGES, PAGE_ROWS, ROW;
+
+    val under: CustomizePlace? get() = when (this) {
+        MAIN -> null
+        STYLE_FINE -> STYLE
+        ROWS_FINE -> ROWS
+        INFORMATION_FINE -> INFORMATION
+        else -> MAIN
+    }
+}
+
+/** What Customize was opened on: a page of rows ([panel], maybe one [row] of it) or a library's full list ([list]), at [start]. */
+class CustomizeRequest(val row: MediaRow?, val panel: PagePanel?, val list: ListPanel?, val start: CustomizePlace, val onClosed: () -> Unit) {
+    val title: String get() = list?.title ?: panel?.title.orEmpty()
+}
+
+/** One change made in Customize: what it was called ([picked]: one of several, rather than something switched or moved), where it was made, and what was stored before and after, for Undo. */
+class CustomizeStep(val place: CustomizePlace, val name: String, val detail: String?, val picked: Boolean, val before: Map<String, String>, val after: Map<String, String>)
+
+/**
+ * Customize, open over any page: which of its pages is showing, and each change made since it opened. A change is
+ * saved at once ([choose]); Undo takes back the last one, then the one before it.
+ */
+class CustomizeState(private val container: AppContainer) {
+    var request by mutableStateOf<CustomizeRequest?>(null)
+        private set
+    /** The pages gone through, the last one showing. */
+    var path by mutableStateOf(listOf(CustomizePlace.MAIN))
+        private set
+    /** Every page's settings, or this page's alone. */
+    var everyPage by mutableStateOf(true)
+    /** The row being looked at, outlined on the page. */
+    var row by mutableStateOf<MediaRow?>(null)
+    val steps = mutableStateListOf<CustomizeStep>()
+    private val saving = Mutex()
+
+    val place: CustomizePlace get() = path.last()
+
+    fun open(r: CustomizeRequest) {
+        steps.clear()
+        row = r.row
+        everyPage = r.row == null && r.list == null && r.panel?.vm?.pageKey == dev.raven.core.pages.PageKeys.HOME
+        path = generateSequence(r.start) { it.under }.toList().reversed()
+        request = r
+    }
+
+    fun close(r: CustomizeRequest? = request) {
+        if (r == null || request !== r) return
+        request = null
+        row = null
+        r.onClosed()
+    }
+
+    fun go(place: CustomizePlace) { path = path + place }
+
+    fun back() {
+        if (path.size < 2) return close()
+        if (place == CustomizePlace.ROW) row = null
+        path = path.dropLast(1)
+    }
+
+    /** Saves [change] at once, called [name] beside the page's picture, with what's needed to undo it. */
+    fun choose(name: String, detail: String? = null, picked: Boolean = true, change: suspend DisplaySettingsStore.(userId: String) -> Unit) {
+        val user = container.server.userId ?: return
+        val at = place
+        container.saveScope.launch {
+            saving.withLock {
+                val store = container.displaySettings
+                val before = store.export(user)
+                store.change(user)
+                val after = store.export(user)
+                if (after != before) steps += CustomizeStep(at, name, detail, picked, before, after)
+            }
+        }
+    }
+
+    fun undo() {
+        val user = container.server.userId ?: return
+        container.saveScope.launch {
+            saving.withLock {
+                val last = steps.removeLastOrNull() ?: return@withLock
+                container.displaySettings.putBack(user, last.before, last.after)
+            }
+        }
+    }
+}
+
+/** Customize for the page showing; null where nothing can be customized (outside [CustomizeStage]). */
+val LocalCustomize = staticCompositionLocalOf<CustomizeState?> { null }
+
+/** Asked for from elsewhere (Settings, its search): Home opens Customize at this place once it's showing. */
+object CustomizeAsk {
+    val place = kotlinx.coroutines.flow.MutableStateFlow<CustomizePlace?>(null)
+
+    fun open(actions: AppActions, at: CustomizePlace) {
+        place.value = at
+        RemoteTabs.ask.value = RemoteTabs.Ask(search = false)
+        actions.nav.popBackStack(MainRoute, inclusive = false)
+    }
+}
+
+/** Where the page's picture, the words about it and the sheet go, in a window of [window]. */
+private class StagePlaces(window: DpSize, statusBar: Dp) {
+    /** A wide window has the sheet down its right side, the words under the picture. */
+    val side = window.width >= 600.dp
+    val panel = minOf(380.dp, window.width * 0.46f)
+    private val room = if (side) window.width - panel - EDGE * 2 else window.width
+    val top = statusBar + (if (side) EDGE else 10.dp)
+    val scale: Float = if (side) minOf(room / window.width, (window.height - top - 170.dp) / window.height).coerceAtLeast(0.2f)
+    else ((window.height * 0.455f - top) / window.height).coerceAtLeast(0.2f)
+    val picture = DpSize(window.width * scale, window.height * scale)
+    val left = if (side) EDGE + (room - picture.width) / 2 else 20.dp
+    val sheetTop = if (side) 0.dp else top + picture.height + 22.dp
+
+    companion object { val EDGE = 24.dp }
+}
+
+/**
+ * The app, with Customize over it: while that's open the page itself is drawn small, whole, and shows each change as
+ * it's made (nothing on it can be pressed); beside it what was chosen, with Undo; under it the sheet of choices
+ * ([CustomizePages]), or down the right side of a wide window.
+ */
+@Composable
+fun CustomizeStage(actions: AppActions, content: @Composable () -> Unit) {
+    val state = remember(actions.container) { CustomizeState(actions.container) }
+    val request = state.request
+    // Kept while the sheet goes away.
+    var last by remember { mutableStateOf<CustomizeRequest?>(null) }
+    LaunchedEffect(request) { if (request != null) last = request }
+    val open by animateFloatAsState(if (request != null) 1f else 0f, tween(300), label = "customize")
+    val showing = request ?: last?.takeIf { open > 0f }
+    val window = windowSizeDp()
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val places = remember(window, statusBar) { StagePlaces(window, statusBar) }
+    // The sheet is always dark: whether the pages are is said before it.
+    val lightPages = MaterialTheme.colorScheme.background.luminance() >= 0.5f
+    val picture = stringResource(Res.string.customize_page_picture)
+    CompositionLocalProvider(LocalCustomize provides state) {
+        Box(Modifier.fillMaxSize().then(if (showing != null) Modifier.background(BEHIND) else Modifier)) {
+            Box(
+                Modifier.fillMaxSize().then(
+                    if (showing == null) Modifier else Modifier
+                        .graphicsLayer {
+                            val s = 1f + (places.scale - 1f) * open
+                            scaleX = s
+                            scaleY = s
+                            transformOrigin = TransformOrigin(0f, 0f)
+                            translationX = places.left.toPx() * open
+                            translationY = places.top.toPx() * open
+                            shape = RoundedCornerShape(CORNER / places.scale * open)
+                            clip = true
+                        }
+                        // A picture of the page: nothing on it to press, focus or read out.
+                        .clearAndSetSemantics { contentDescription = picture }
+                        .focusProperties { onEnter = { cancelFocusChange() } }.focusGroup(),
+                ),
+            ) { content() }
+            if (showing != null) {
+                PlatformBackHandler(enabled = request != null) { state.back() }
+                // Over everything but the sheet: a tap on the page does nothing.
+                Box(Modifier.fillMaxSize().pointerInput(Unit) {})
+                Box(
+                    Modifier.offset(places.left, places.top).size(places.picture).graphicsLayer { alpha = open }
+                        .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(CORNER)),
+                )
+                AlwaysDark {
+                    Words(
+                        state, showing,
+                        if (places.side) Modifier.offset(places.left, places.top + places.picture.height + 16.dp).width(places.picture.width)
+                        else Modifier.offset(places.left + places.picture.width + 18.dp, places.top).width(window.width - places.left - places.picture.width - 36.dp).height(places.picture.height),
+                        places.side, open,
+                    )
+                }
+                // Down from (or beside) the picture; what fills it is the page's own.
+                val shape = if (places.side) RoundedCornerShape(topStart = glassCorner(), bottomStart = glassCorner()) else RoundedCornerShape(topStart = glassCorner(), topEnd = glassCorner())
+                Box(
+                    (if (places.side) Modifier.align(Alignment.TopEnd).width(places.panel).height(window.height) else Modifier.align(Alignment.TopStart).padding(top = sheetTop(state, places, statusBar)))
+                        .graphicsLayer { if (places.side) translationX = size.width * (1f - open) else translationY = size.height * (1f - open) }
+                        .then(if (places.side) Modifier else Modifier.fillMaxSize())
+                        .darkGlass(shape, solid = true),
+                ) { OnGlass { CompositionLocalProvider(LocalContentColor provides GlassTitle) { CustomizePages(state, showing, actions, lightPages, if (places.side) statusBar else 0.dp) } } }
+            }
+        }
+    }
+}
+
+/** The changes are a list, not a look: there the sheet covers the picture. */
+private fun sheetTop(state: CustomizeState, places: StagePlaces, statusBar: Dp): Dp = if (state.place == CustomizePlace.CHANGES) statusBar + 10.dp else places.sheetTop
+
+/** Beside the picture: what was just chosen here, else what this page of Customize is about; Undo while there's something to undo. */
+@Composable
+private fun Words(state: CustomizeState, request: CustomizeRequest, modifier: Modifier, under: Boolean, open: Float) {
+    val step = state.steps.lastOrNull()
+    // On the first page, the last thing chosen anywhere; on the others, only what was chosen there.
+    val said = step?.takeIf { state.place == CustomizePlace.MAIN || it.place == state.place }
+    val (kicker, title, about) = said?.let { Triple(stringResource(if (it.picked) Res.string.customize_you_chose else Res.string.customize_you_changed), it.name, it.detail) } ?: placeWords(state, request)
+    Column(
+        modifier.graphicsLayer { alpha = open }, verticalArrangement = if (under) Arrangement.Top else Arrangement.Center,
+    ) {
+        Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+            Text(kicker, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            if (about != null) Text(about, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (under) 2 else 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+        }
+        if (step != null) OutlinedButton(onClick = { state.undo() }, Modifier.padding(top = 10.dp)) { Text(stringResource(Res.string.style_undo)) }
+    }
+}
+
+/**
+ * Opens Customize over the page while this is composed: on the page ([panel]), one [row] of it, or a library's full
+ * list ([list]); [onDismiss] once it's closed.
+ */
+@Composable
+fun CustomizeSheet(row: MediaRow?, panel: PagePanel?, onDismiss: () -> Unit, list: ListPanel? = null, start: CustomizePlace = if (row != null) CustomizePlace.ROW else CustomizePlace.MAIN) {
+    val state = LocalCustomize.current ?: return
+    DisposableEffect(state) {
+        val request = CustomizeRequest(row, panel, list, start, onDismiss)
+        state.open(request)
+        onDispose { state.close(request) }
+    }
+}
+
+/** What's behind the small page. */
+private val BEHIND = Color(0xFF05070C)
+
+private val CORNER = 18.dp
+
+/** Brings the row being customized into the small picture: a page's [rows] are always the last items of its [list]. */
+@Composable
+internal fun FollowCustomizedRow(list: androidx.compose.foundation.lazy.LazyListState, rows: List<dev.raven.core.rows.MediaRow>) {
+    val key = LocalCustomize.current?.row?.key ?: return
+    // Clear of the page's own bar.
+    val bar = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.roundToPx() }
+    LaunchedEffect(key) {
+        val at = rows.indexOfFirst { it.key == key }
+        if (at >= 0) list.animateScrollToItem((list.layoutInfo.totalItemsCount - rows.size + at).coerceAtLeast(0), -bar)
+    }
+}

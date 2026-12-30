@@ -33,14 +33,18 @@ class SettingsSearchTest {
         assertTrue(find("phone watches", tv = true).isEmpty())
     }
 
-    @Test fun `the TV leads to Customize, the phone to its own pages`() {
+    @Test fun `both lead to Customize, each to the pages it has`() {
         fun place(query: String, tv: Boolean) = find(query, tv).first().place
         assertEquals(SettingsPlace.CUSTOMIZE_INFORMATION_FINE, place("critic", tv = true))
-        assertEquals(SettingsPlace.DISPLAY_SHOWN, place("critic", tv = false))
+        assertEquals(SettingsPlace.CUSTOMIZE_INFORMATION_FINE, place("critic", tv = false))
         assertEquals(SettingsPlace.CUSTOMIZE_TITLES, place("details pages", tv = true))
         assertEquals(SettingsPlace.DISPLAY_DETAILS, place("details pages", tv = false))
         assertEquals(SettingsPlace.CUSTOMIZE_LAYOUT_FINE, place("clock", tv = true))
-        assertTrue(find("customize", tv = true).isNotEmpty() && find("anything", tv = false).none { it.place.name.startsWith("CUSTOMIZE") })
+        assertEquals(SettingsPlace.CUSTOMIZE_STYLE_FINE, place("true black", tv = true))
+        assertEquals(SettingsPlace.CUSTOMIZE_ATMOSPHERE, place("true black", tv = false))
+        // One place each app can open: the phone has no layout parts, no title pages in Customize and no guide yet.
+        val phone = SettingsSearch.entries.filter { it.on != SettingsOn.TV }.map { it.place }.filter { it.name.startsWith("CUSTOMIZE") }.toSet()
+        assertEquals(setOf(SettingsPlace.CUSTOMIZE, SettingsPlace.CUSTOMIZE_STYLE, SettingsPlace.CUSTOMIZE_ROWS_FINE, SettingsPlace.CUSTOMIZE_INFORMATION_FINE, SettingsPlace.CUSTOMIZE_ATMOSPHERE), phone)
     }
 
     @Test fun `every word typed must match`() {

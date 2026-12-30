@@ -7,15 +7,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -23,14 +19,8 @@ import androidx.compose.ui.unit.dp
 import dev.raven.android.words.text
 import dev.raven.core.pages.AppStyle
 import dev.raven.core.pages.DisplayPrefs
-import dev.raven.core.pages.StyleChange
 import dev.raven.core.pages.StyleSuggestion
-import dev.raven.core.pages.Styles
 import dev.raven.mobile.ui.res.Res
-import dev.raven.mobile.ui.res.style_back_to
-import dev.raven.mobile.ui.res.style_change_line
-import dev.raven.mobile.ui.res.style_changes_heading
-import dev.raven.mobile.ui.res.style_detail
 import dev.raven.mobile.ui.res.style_easy_detail
 import dev.raven.mobile.ui.res.style_easy_not_now
 import dev.raven.mobile.ui.res.style_easy_title
@@ -38,69 +28,16 @@ import dev.raven.mobile.ui.res.style_easy_use
 import dev.raven.mobile.ui.res.style_in_use
 import dev.raven.mobile.ui.res.style_pick_heading
 import dev.raven.mobile.ui.res.style_pick_hint
-import dev.raven.mobile.ui.res.style_title
-import dev.raven.mobile.ui.res.style_undo
-import dev.raven.mobile.ui.res.style_with_changes
-import dev.raven.mobile.ui.res.style_your_own
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** A style's name: its own, else its theme's. */
 @Composable
 internal fun styleName(style: AppStyle): String = style.label?.text() ?: stringResource(themeName(style.theme ?: dev.raven.core.look.AppTheme.GLASS))
 
-/**
- * Display's Style line (`docs/features/styles.md`): the style and how many changes since (only those this
- * app has: the TV's own layouts aren't counted here), or Your own; a tap opens the styles in a sheet. What's
- * changed is listed under it, each with Undo, then Back to the style.
- */
-internal fun LazyListScope.styleSettings(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
-    val state = Styles.state(prefs, tv = false)
-    item(key = "style") {
-        var choosing by remember { mutableStateOf(false) }
-        val now = state.style?.let { s ->
-            val name = styleName(s)
-            if (state.changes.isEmpty()) name else pluralStringResource(Res.plurals.style_with_changes, state.changes.size, name, state.changes.size)
-        } ?: stringResource(Res.string.style_your_own)
-        ListItem(
-            modifier = Modifier.clickable { choosing = true },
-            headlineContent = { Text(stringResource(Res.string.style_title)) },
-            supportingContent = { Text(stringResource(Res.string.style_detail)) },
-            trailingContent = { Text(now, color = MaterialTheme.colorScheme.primary) },
-        )
-        if (choosing) StyleSheet(prefs.style, prefs.appTheme, onPick = { s -> update { Styles.pick(it, s) }; choosing = false }, onDismiss = { choosing = false })
-    }
-    val style = state.style ?: return
-    if (state.changes.isEmpty()) return
-    item(key = "style-changes") {
-        Text(
-            stringResource(Res.string.style_changes_heading, styleName(style)),
-            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 16.dp, top = 4.dp),
-        )
-    }
-    state.changes.filterIsInstance<StyleChange.Setting>().forEach { change ->
-        item(key = "style-change-" + change.setting.name) {
-            val value = change.setting.value(prefs)?.text() ?: stringResource(themeName(prefs.appTheme))
-            ListItem(
-                modifier = Modifier.padding(start = 12.dp),
-                headlineContent = { Text(stringResource(Res.string.style_change_line, change.setting.label.text(), value)) },
-                trailingContent = { TextButton(onClick = { update { Styles.undo(it, change) } }) { Text(stringResource(Res.string.style_undo)) } },
-            )
-        }
-    }
-    item(key = "style-back") {
-        ListItem(
-            modifier = Modifier.padding(start = 12.dp).clickable { update { Styles.reset(it) } },
-            headlineContent = { Text(stringResource(Res.string.style_back_to, styleName(style))) },
-        )
-    }
-}
-
 /** The styles, each its preview (a small Home and film page in it), name and what it's like; a tap uses it. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun StyleSheet(current: AppStyle?, theme: dev.raven.core.look.AppTheme, onPick: (AppStyle) -> Unit, onDismiss: () -> Unit) {
+fun StyleSheet(current: AppStyle?, theme: dev.raven.core.look.AppTheme, onPick: (AppStyle) -> Unit, onDismiss: () -> Unit) {
     RavenSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Text(stringResource(Res.string.style_pick_heading), style = MaterialTheme.typography.titleLarge)

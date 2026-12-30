@@ -14,6 +14,7 @@ import dev.raven.core.pages.facts
 import dev.raven.core.pages.PageKeys
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -140,6 +141,9 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
     val homeTitle: (@Composable () -> Unit)? = if (sections.size > 1) ({
         SectionTitle(homeName, section.label.text().takeIf { !section.isHome }, onClick = if (railShown) null else ({ choosing = true }))
     }) else null
+    // Customize asked for from Settings is Home's own: a pinned page showing makes way.
+    val asked by CustomizeAsk.place.collectAsState()
+    LaunchedEffect(asked) { if (asked != null) sectionId = null }
     // A pinned page: its rows in Home's place, Back to Home itself.
     section.customPageId?.let { pageId ->
         dev.raven.mobile.platform.PlatformBackHandler(enabled = true) { sectionId = null }
@@ -162,8 +166,10 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
     var pulled by remember { mutableStateOf(false) }
     LaunchedEffect(reloading) { if (!reloading) pulled = false }
     val refreshing = pulled && reloading
-    var customizing by remember { mutableStateOf(false) }
-    if (customizing) CustomizeSheet(null, PagePanel(homeName, vm, null), actions, onDismiss = { customizing = false })
+    // Opened from the bar, or asked for from Settings at one of its places.
+    var customizing by remember { mutableStateOf<CustomizePlace?>(null) }
+    LaunchedEffect(asked) { asked?.let { customizing = it; CustomizeAsk.place.value = null } }
+    customizing?.let { CustomizeSheet(null, PagePanel(homeName, vm, null), onDismiss = { customizing = null }, start = it) }
 
     // Refresh "Continue Watching" when coming back from the player or details.
     // Saved with the screen, so coming back (from the player) counts as coming back.
@@ -205,6 +211,7 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
                 val below = if (largeItems.isEmpty()) Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 56.dp) else Modifier
                 PullToRefreshBox(isRefreshing = refreshing, onRefresh = { pulled = true; vm.refresh() }, modifier = below) {
                     // The rows run on behind the navigation pill, to the foot of the screen; the last one scrolls clear of it.
+                    FollowCustomizedRow(list, rows)
                     val inView = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides remember(list) { RowInView(list) }) {
                     LazyColumn(state = list, contentPadding = PaddingValues(top = if (largeItems.isEmpty()) 14.dp else 0.dp, bottom = NavBarClearance + 24.dp), verticalArrangement = Arrangement.spacedBy(26.dp), modifier = Modifier.fillMaxSize()) {
@@ -224,7 +231,7 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
                 val scrolled by remember(away) { androidx.compose.runtime.derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > away } }
                 // Over the large title's artwork the bar is light on dark, whatever the page.
                 val onArt = largeItems.isNotEmpty() && !scrolled
-                val bar: @Composable () -> Unit = { HomeBar(actions, scrolled, homeTitle, onCustomize = { customizing = true }, onSearch) }
+                val bar: @Composable () -> Unit = { HomeBar(actions, scrolled, homeTitle, onCustomize = { customizing = CustomizePlace.MAIN }, onSearch) }
                 if (onArt) AlwaysDark(bar) else bar()
                 }
               }
@@ -430,7 +437,9 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     }
     // Every style says where the user stands on a shared title (the Watching together row's cards), not just Poster and Artwork.
     // A keyboard's [ ] over this row: its previous or next look (as the TV's ⏪ ⏩ on a row).
-    val keys = with(RowStyleKeys) { Modifier.hovered(display, onDisplay) }
+    val outlined = LocalCustomize.current?.row?.key == row.key
+    val outline = if (outlined) Modifier.padding(horizontal = 4.dp).border(3.dp, accentColor(), MaterialTheme.shapes.medium) else Modifier
+    val keys = with(RowStyleKeys) { Modifier.hovered(display, onDisplay) }.then(outline)
     androidx.compose.runtime.CompositionLocalProvider(LocalCardLine provides ::line, LocalInProgressLabels provides dev.raven.core.rows.ContinueAndNext.marks(row, LocalDisplayPrefs.current)) {
         // Cards hidden: the whole screen, with its own header over the artwork.
         if (display.cardsHidden) {
@@ -469,8 +478,9 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                             imageUrl = actions.server.cardImage(LocalDisplayPrefs.current.cardPicture(item), CardShape.WIDE),
                             shape = CardShape.WIDE,
                             width = cardWidth(CardShape.WIDE, display),
-                            title = item.displayTitle.takeIf { display.showTitles },
-                            subtitle = line(item)?.text() ?: listOfNotNull(dev.raven.core.model.AirDates.status(item, dev.raven.android.nowMs())?.text() ?: item.episodeLabel ?: LocalDisplayPrefs.current.yearOf(item), timeLeft(item)).joinToString(" · ").takeIf { display.showTitles },
+                            title = item.displayTitle.takeIf { display.showTitles && !display.logoCards },
+                            logoUrl = if (display.logoCards) actions.server.logoUrl(item).orEmpty() else null,
+                            subtitle = line(item)?.text() ?: listOfNotNull(dev.raven.core.model.AirDates.status(item, dev.raven.android.nowMs())?.text() ?: item.episodeLabel ?: LocalDisplayPrefs.current.yearOf(item), timeLeft(item)).joinToString(" · ").takeIf { display.showTitles && !display.logoCards },
                             subtitleLines = if (line(item) != null) 2 else 1,
                             sharedKey = key,
                             onClick = { actions.open(item, key) },
@@ -522,7 +532,7 @@ private fun cardWidth(shape: CardShape, display: RowDisplay): androidx.compose.u
 private fun Modifier.rowCustomize(row: MediaRow, actions: AppActions): Modifier {
     val panel = LocalPagePanel.current ?: return this
     var open by remember { mutableStateOf(false) }
-    if (open) CustomizeSheet(row, panel, actions, onDismiss = { open = false })
+    if (open) CustomizeSheet(row, panel, onDismiss = { open = false })
     val name = stringResource(Res.string.home_screen_customize_row)
     return pointerInput(row.key) { detectTapGestures(onLongPress = { open = true }) }
         .semantics { customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(name) { open = true; true }) }

@@ -468,6 +468,14 @@ class DisplaySettingsStore(
         }
     }
 
+    /** Undoes one change: the entries that differ between [before] and [after] it ([export]) go back; anything else, changed since or not, stays. */
+    suspend fun putBack(userId: String, before: Map<String, String>, after: Map<String, String>) {
+        val names = (before.keys + after.keys).filter { before[it] != after[it] }
+        if (names.isEmpty()) return
+        change { prefs -> names.forEach { name -> before[name]?.let { prefs[prefKey(userId, name)] = it } ?: prefs.remove(prefKey(userId, name)) } }
+        onChanged(userId)
+    }
+
     /** A sync's outcome: [merged] with whatever changed here since [local] was read. Does not trigger [onChanged]. */
     suspend fun applySync(userId: String, local: Map<String, String>, merged: Map<String, String>) {
         change { prefs ->

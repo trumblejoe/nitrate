@@ -47,7 +47,6 @@
     <string name="settings_pages_deinterlace">Server deinterlaces</string>
     <string name="settings_pages_deinterlace_detail">For screens that show 1080i combed</string>
     <string name="settings_pages_convert_size">Server converts at</string>
-    <string name="settings_pages_whats_shown">What's shown</string>
     <string name="settings_pages_details_pages">Details pages</string>
     <string name="settings_pages_details_pages_own">Your own</string>
     <string name="settings_pages_hide_spoilers">Hide spoilers</string>
@@ -74,7 +73,6 @@
     <string name="settings_pages_easy_mode">Easy mode</string>
     <string name="settings_pages_easy_mode_detail">Bigger text, fewer buttons</string>
     <string name="settings_pages_theme">Theme</string>
-    <string name="settings_pages_theme_detail">Colours, fonts, corners and focus for every screen. Each page's and row's own choices stay as they are.</string>
     <string name="settings_theme_glass">Glass</string>
     <string name="settings_theme_marquee">Marquee</string>
     <string name="settings_theme_editorial">Editorial</string>
@@ -88,7 +86,6 @@
     <string name="settings_pages_accent_colour">Accent colour</string>
     <string name="settings_pages_true_black">True black</string>
     <string name="settings_pages_card_titles">Titles under cards</string>
-    <string name="settings_pages_home_opens">Home opens on</string>
     <string name="settings_pages_in_progress_labels">In-progress labels on Continue Watching</string>
     <string name="settings_pages_in_progress_labels_detail">Marks titles you have started, to tell them from the next episodes</string>
     <string name="settings_pages_row_titles">Titles per row</string>
@@ -797,7 +794,6 @@
     <string name="settings_page_title_advanced">Picture &amp; Sound: Advanced</string>
     <string name="settings_page_title_subtitles">Subtitles</string>
     <string name="settings_page_title_display">Display</string>
-    <string name="settings_page_title_shown">What's shown</string>
     <string name="settings_page_title_details">Details pages</string>
     <string name="settings_page_title_watching">While watching</string>
     <string name="settings_page_title_notifications">Notifications</string>

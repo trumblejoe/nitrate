@@ -23,6 +23,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
@@ -452,11 +453,12 @@ class RowsViewModel(
         else -> e.copy(title = null).titleBySource() ?: Words.plain("")
     }
 
-    fun save(row: MediaRow, display: RowDisplay) {
-        val user = userId ?: return
+    /** Saves [display] as the row's own look; the job ends once it's stored. */
+    fun save(row: MediaRow, display: RowDisplay): Job? {
+        val user = userId ?: return null
         // Custom rows keep their display in the layout entry, so it travels with the row.
         val entry = entries.value.firstOrNull { it.isCustom && it.rowKey == row.key }
-        if (entry != null) updateEntries { list -> list.map { if (it.id == entry.id) it.copy(display = display) else it } }
+        val saving = if (entry != null) updateEntries { list -> list.map { if (it.id == entry.id) it.copy(display = display) else it } }
         else viewModelScope.launch { store.save(user, row, display) }
         // Being tried and now chosen: what's tried goes only once what's saved shows the same, so the row never flicks back.
         if (row.key in trying.value) viewModelScope.launch {
@@ -465,15 +467,16 @@ class RowsViewModel(
             }
             if (trying.value[row.key] == display) trying.value = emptyMap()
         }
+        return saving
     }
 
     // ---- Editing ----
 
-    fun updateEntries(change: (List<RowEntry>) -> List<RowEntry>) {
-        val user = userId ?: return
+    fun updateEntries(change: (List<RowEntry>) -> List<RowEntry>): Job? {
+        val user = userId ?: return null
         val appRows = builtIn.value?.getOrNull().orEmpty().map { it.key }
         // From the layout as it's stored then, so rows moved quickly one after the other all move.
-        viewModelScope.launch { store.updateLayout(user, pageKey) { PageLayout(change(PageComposer.entries(appRows, it))) } }
+        return viewModelScope.launch { store.updateLayout(user, pageKey) { PageLayout(change(PageComposer.entries(appRows, it))) } }
     }
 
     fun move(id: String, delta: Int) = updateEntries { PageComposer.move(it, id, delta) }

@@ -178,7 +178,8 @@ fun CustomPageScreen(actions: AppActions, pageId: String, editNow: Boolean) {
 
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     (state as? RowsState.Loaded)?.let { PrefetchRows(list, it.rows, overrides, actions.server) }
-    if (customizing) CustomizeSheet(null, PagePanel(title, vm, null), actions, onDismiss = { customizing = false })
+    (state as? RowsState.Loaded)?.let { FollowCustomizedRow(list, it.rows) }
+    if (customizing) CustomizeSheet(null, PagePanel(title, vm, null), onDismiss = { customizing = false })
     PlainBackdrop(null) {
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = bottomInset(40.dp)), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             item {
