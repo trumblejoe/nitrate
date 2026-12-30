@@ -42,17 +42,18 @@ import kotlinx.serialization.Serializable
 }
 @Serializable internal data class PartyTimeDto(
     val days: List<Int> = emptyList(), val hour: Int = 20, val minute: Int = 0,
-    val titles: String = dev.raven.core.partners.PartyTime.ONE, val each: List<PartyTitleTimeDto> = emptyList(),
+    val titles: String = dev.raven.core.partners.PartyTime.ONE, val each: List<PartyTitleTimeDto> = emptyList(), val withReleases: Boolean = false,
 ) {
     fun toModel() = dev.raven.core.partners.PartyTime(
         days, hour, minute, titles,
-        each.map { dev.raven.core.partners.PartyTitle(normalizeId(it.titleId), it.name, dev.raven.core.partners.PartyTime(it.days, it.hour, it.minute)) },
+        each.map { dev.raven.core.partners.PartyTitle(normalizeId(it.titleId), it.name, dev.raven.core.partners.PartyTime(it.days, it.hour, it.minute, withReleases = it.withReleases)) },
+        withReleases,
     )
 }
-@Serializable internal data class PartyTitleTimeDto(val titleId: String, val name: String = "", val days: List<Int> = emptyList(), val hour: Int = 20, val minute: Int = 0)
+@Serializable internal data class PartyTitleTimeDto(val titleId: String, val name: String = "", val days: List<Int> = emptyList(), val hour: Int = 20, val minute: Int = 0, val withReleases: Boolean = false)
 
 internal fun dev.raven.core.partners.PartyTime.toDto() =
-    PartyTimeDto(days, hour, minute, titles, each.filter { it.time.days.isNotEmpty() }.map { PartyTitleTimeDto(it.titleId, it.name, it.time.days, it.time.hour, it.time.minute) })
+    PartyTimeDto(days, hour, minute, titles, each.filter { it.time.meets }.map { PartyTitleTimeDto(it.titleId, it.name, it.time.days, it.time.hour, it.time.minute, it.time.withReleases) }, withReleases)
 @Serializable internal data class PartyJoinDto(val start: Boolean = false, val sessionId: String? = null, val partId: String? = null, val runId: String? = null)
 
 private fun partyMs(iso: String): Long = runCatching { kotlin.time.Instant.parse(iso).toEpochMilliseconds() }.getOrDefault(0L)

@@ -700,7 +700,7 @@ class FakeServer : MediaServer {
     val asked = mutableListOf<dev.raven.core.partners.OutgoingRequest>()
     override suspend fun askPartner(
         toUserId: String?, toName: String?, seriesId: String, seriesName: String, groupId: String?,
-        schedule: dev.raven.core.partners.GroupSchedule?, titles: List<dev.raven.core.partners.GroupTitle>?, batch: String?,
+        schedule: dev.raven.core.partners.GroupSchedule?, titles: List<dev.raven.core.partners.GroupTitle>?, batch: String?, name: String?,
     ) = dev.raven.core.partners.OutgoingRequest("rq-${asked.size + 10}", toName ?: toUserId.orEmpty(), seriesId, seriesName, groupId, 0).also { asked += it }
 
     /** The Live Group Session the session calls answer with (null: none going). */

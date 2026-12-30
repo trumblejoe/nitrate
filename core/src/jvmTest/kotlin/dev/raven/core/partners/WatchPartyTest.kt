@@ -26,11 +26,11 @@ class WatchPartyTest {
         assertEquals("Mondays and Thursdays at 8:30 PM", PartyTime(listOf(4, 1), 20, 30).label?.english())
         assertEquals("Every day at 7:00 PM", PartyTime((0..6).toList(), 19).label?.english())
         val s = GroupSchedule(GroupSchedule.WEEKLY, day = 4, hour = 19, party = PartyTime(listOf(5), 21))
-        assertEquals("Every Thursday, 7:00 PM, Live Group Session Fridays at 9:00 PM", s.label?.english())
-        assertEquals("Live Group Session Fridays at 9:00 PM", s.partyLabel?.english())
+        assertEquals("Every Thursday, 7:00 PM, Live Group Session: Fridays at 9:00 PM", s.label?.english())
+        assertEquals("Live Group Session: Fridays at 9:00 PM", s.partyLabel?.english())
         assertTrue(GroupSchedule(party = PartyTime(listOf(5))).kept)
         assertFalse(GroupSchedule(party = PartyTime(listOf(5))).active)
-        assertTrue(GroupSchedule(party = PartyTime(listOf(5))).terms.english().contains("Live Group Session Fridays at 8:00 PM"))
+        assertTrue(GroupSchedule(party = PartyTime(listOf(5))).terms.english().contains("Live Group Session: Fridays at 8:00 PM"))
         assertEquals("", GroupSchedule().terms?.english())
     }
 
@@ -242,5 +242,44 @@ class WatchPartyTest {
         assertEquals(SessionChoosing(60_000, listOf(SessionOption("g~dune", "dune", "Dune", "d1", "Part One"))), s.choosing)
         val ask = ScheduleNews.decode("""{"Kind":"schedule-ask","GroupId":"g","ChangeId":"c","FromName":"sam","Proposed":{"Cadence":"binge","Party":{"Days":[],"Titles":"each","Each":[{"TitleId":"dune","Name":"Dune","Days":[5],"Hour":21}]}}}""")!!
         assertEquals("Live Group Sessions: Dune (Fridays at 9:00 PM)", ask.proposed.partyLabel!!.english())
+    }
+
+    /** A session with each release comes round as the pace does, not once a week. */
+    @Test fun sessionsFollowTheReleases() {
+        val day = PartyTime.DAY_MS
+        val time = PartyTime(emptyList(), 20, withReleases = true)
+        fun after(s: GroupSchedule, from: Long = thursday8pm) = (s.copy(party = time).sessionAfter(null, from, 0)!! - from) / day
+        assertEquals(1L, after(GroupSchedule(GroupSchedule.DAILY)))
+        assertEquals(3L, after(GroupSchedule(GroupSchedule.EVERY_FEW_DAYS, everyDays = 3)))
+        assertEquals(4L, after(GroupSchedule(GroupSchedule.WEEKLY, weekdays = listOf(1, 4))))
+        // Every other week: the rest of this one, then the one after next.
+        assertEquals(1L, after(GroupSchedule(GroupSchedule.WEEKLY, weekdays = listOf(4, 5), everyWeeks = 2)))
+        assertEquals(13L, after(GroupSchedule(GroupSchedule.WEEKLY, weekdays = listOf(4, 5), everyWeeks = 2), thursday8pm + day))
+        // 19 November, then 1 December.
+        assertEquals(12L, after(GroupSchedule(GroupSchedule.MONTHLY, monthDay = 1)))
+        assertNull(GroupSchedule(party = time).sessionAfter(null, thursday8pm, 0))
+        assertEquals("With each release at 8:00 PM", time.label.english())
+        assertTrue(time.set)
+        // Back to everything at once: no releases to follow.
+        assertNull(GroupSchedule(GroupSchedule.DAILY, party = time).picked(GroupSchedule.BINGE).party)
+        assertEquals(PartyTime(listOf(4)), GroupSchedule(GroupSchedule.DAILY, party = PartyTime(listOf(4))).picked(GroupSchedule.BINGE).party)
+    }
+
+    @Test fun theDaysLineOffersEveryDayAndEachRelease() {
+        val daily = GroupSchedule(GroupSchedule.DAILY, hour = 21, minute = 15)
+        fun names(p: PartyTime, s: GroupSchedule, releases: Boolean = true) = p.answers(s, releases).map { it.first.english() }
+        val none = PartyTime(emptyList())
+        assertEquals(listOf("None", "Every day", "With each release"), names(none, daily))
+        assertEquals(listOf("None", "Every day"), names(none, GroupSchedule()))
+        assertEquals(listOf("None", "Every day"), names(none, daily, releases = false))
+        assertEquals((0..6).toList(), none.answers(daily, true)[1].third.days)
+        // From none, at the time parts open; from another day, its time kept.
+        assertEquals(PartyTime(emptyList(), 21, 15, withReleases = true), none.answers(daily, true)[2].third)
+        assertEquals(PartyTime(emptyList(), 20, withReleases = true), PartyTime(listOf(4)).answers(daily, true)[2].third)
+        assertEquals(listOf(false, false, true), PartyTime(emptyList(), withReleases = true).answers(daily, true).map { it.second })
+        assertEquals(PartyTime(listOf(2)), PartyTime(emptyList(), withReleases = true).toggled(2))
+        // One each, on the same days: an hour apart.
+        val titles = listOf(GroupTitle("a", "A"), GroupTitle("b", "B"))
+        assertEquals(listOf(20, 21), PartyTime(emptyList(), 20, withReleases = true).sharing(PartyTime.EACH, titles).each.map { it.time.hour })
     }
 }

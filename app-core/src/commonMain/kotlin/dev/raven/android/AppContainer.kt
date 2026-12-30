@@ -959,6 +959,9 @@ class AppContainer(
     /** Whether groups with several titles can share their sessions out, choose the next one's title, and go on with another ([dev.raven.core.partners.SessionTitles]). */
     fun sessionTitles(): Boolean = companionOffers(dev.raven.core.partners.SessionTitles.FEATURE)
 
+    /** Whether a group's sessions can follow its releases ([dev.raven.core.partners.PartyTime.withReleases]). */
+    fun sessionReleases(): Boolean = companionOffers(dev.raven.core.partners.PartyTime.RELEASES)
+
     /** Opens [groupId]'s waiting schedule change (a tapped notification): the groups looked at once, then its Yes/No. */
     suspend fun openScheduleAsk(groupId: String) {
         refreshPartners()

@@ -1065,6 +1065,8 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
         titles: List<dev.raven.core.partners.GroupTitle>? = null,
         /** Invites sent together for one new group share it (Companion feature `invitebatch`): they all end up in one group. */
         batch: String? = null,
+        /** What a new group is called to begin with (Companion feature `invitename`); null: it goes by its people. */
+        name: String? = null,
     ): dev.raven.core.partners.OutgoingRequest = unsupported()
 
     /** Adds a title to one of the user's groups (Companion feature `groupwatch`; any member may). */

@@ -236,7 +236,7 @@ object ComingUp {
             // The ones after it: by the group's day and time, which part isn't known yet.
             var last = party.atMs
             while (true) {
-                val next = group.schedule?.party?.of(GroupIds.title(group.id))?.nextAfter(last, party.offsetMinutes) ?: break
+                val next = group.schedule?.sessionAfter(GroupIds.title(group.id), last, party.offsetMinutes) ?: break
                 if (AirDates.dayNumber(next, offsetMs) > window.last) break
                 if (next > nowMs) add(planned(next, null, true))
                 last = next

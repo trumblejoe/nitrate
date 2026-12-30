@@ -120,7 +120,7 @@ public class GroupSchedule
 
     /// <summary>
     /// Gets or sets the group's Live Group Session time (stored as its party time): one or more
-    /// weekdays at a time of day, in this schedule's time zone (null: none; groups stored before it
+    /// weekdays, or the days new parts open, at a time of day, in this schedule's time zone (null: none; groups stored before it
     /// have none). It holds nothing back: it's when the group meets to watch its next part
     /// together (see <see cref="PartyRules"/>).
     /// </summary>
@@ -230,29 +230,42 @@ public static class ScheduleRules
         return result;
     }
 
+    /// <summary>The most days to look ahead for the next one a new part opens on.</summary>
+    public const int LongestWait = 62;
+
+    /// <summary>Whether the pace opens new parts on <paramref name="date"/> (in the schedule's time zone).</summary>
+    public static bool OpensOn(GroupSchedule s, DateTime date)
+    {
+        var since = TimeZoneInfo.ConvertTime(s.Since, Zone(s)).Date;
+        switch (s.Cadence)
+        {
+            case GroupSchedule.Weekly:
+                // The Sunday starting the week it was set: every 2 weeks counts from it.
+                var sinceWeek = since > DateTime.MinValue.AddDays(7) ? since.AddDays(-(int)since.DayOfWeek) : date.AddDays(-(int)date.DayOfWeek);
+                return (s.Weekdays.Count > 0 ? s.Weekdays : new List<int> { s.Day }).Contains((int)date.DayOfWeek) &&
+                    (Math.Clamp(s.EveryWeeks, 1, 2) == 1 || ((int)Math.Floor((date - sinceWeek).TotalDays / 7)) % 2 == 0);
+            case GroupSchedule.Days2:
+                return (date - since).Days % 2 == 0;
+            case GroupSchedule.Days3:
+                return (date - since).Days % 3 == 0;
+            case GroupSchedule.EveryFewDays:
+                return (date - since).Days % Math.Clamp(s.EveryDays, 2, 7) == 0;
+            case GroupSchedule.Monthly:
+                return date.Day == Math.Clamp(s.MonthDay, 1, 28);
+            default:
+                return true;
+        }
+    }
+
     /// <summary>The first time after [after] that a new part opens.</summary>
     public static DateTimeOffset NextRelease(GroupSchedule s, DateTimeOffset after)
     {
         var zone = Zone(s);
         var local = TimeZoneInfo.ConvertTime(after, zone);
-        var since = TimeZoneInfo.ConvertTime(s.Since, zone).Date;
-        var weekdays = s.Weekdays.Count > 0 ? s.Weekdays : new List<int> { s.Day };
-        // The Sunday starting the week it was set (every 2 weeks counts from it; none set: any week).
-        var sinceWeek = since > DateTime.MinValue.AddDays(7) ? since.AddDays(-(int)since.DayOfWeek) : local.Date.AddDays(-(int)local.DayOfWeek);
-        for (var day = 0; day <= 62; day++)
+        for (var day = 0; day <= LongestWait; day++)
         {
             var date = local.Date.AddDays(day);
-            var wanted = s.Cadence switch
-            {
-                GroupSchedule.Weekly => weekdays.Contains((int)date.DayOfWeek) &&
-                    (Math.Clamp(s.EveryWeeks, 1, 2) == 1 || ((int)Math.Floor((date - sinceWeek).TotalDays / 7)) % 2 == 0),
-                GroupSchedule.Days2 => (date - since).Days % 2 == 0,
-                GroupSchedule.Days3 => (date - since).Days % 3 == 0,
-                GroupSchedule.EveryFewDays => (date - since).Days % Math.Clamp(s.EveryDays, 2, 7) == 0,
-                GroupSchedule.Monthly => date.Day == Math.Min(Math.Clamp(s.MonthDay, 1, 28), DateTime.DaysInMonth(date.Year, date.Month)),
-                _ => true,
-            };
-            if (!wanted)
+            if (!OpensOn(s, date))
             {
                 continue;
             }

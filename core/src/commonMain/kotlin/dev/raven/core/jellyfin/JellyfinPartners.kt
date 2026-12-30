@@ -63,7 +63,7 @@ import kotlin.time.Instant
 @Serializable internal data class VoteDto(val yes: Boolean)
 @Serializable internal data class OutgoingDto(val id: String, val to: String = "", val seriesId: String, val seriesName: String = "", val groupId: String? = null, val at: String? = null, val titles: List<TitleRefDto>? = null)
 @Serializable internal data class PartnersDto(val groups: List<GroupDto> = emptyList(), val incoming: List<IncomingDto> = emptyList(), val outgoing: List<OutgoingDto> = emptyList())
-@Serializable internal data class AskDto(val toUserId: String?, val toName: String?, val seriesId: String, val seriesName: String, val groupId: String?, val schedule: ScheduleDto? = null, val titles: List<TitleRefDto>? = null, val batch: String? = null)
+@Serializable internal data class AskDto(val toUserId: String?, val toName: String?, val seriesId: String, val seriesName: String, val groupId: String?, val schedule: ScheduleDto? = null, val titles: List<TitleRefDto>? = null, val batch: String? = null, val name: String? = null)
 @Serializable internal data class ProgressDto(val groupId: String, val userId: String, val userName: String = "", val watched: List<String> = emptyList(), val last: String? = null, val nextId: String? = null, val runId: String? = null)
 @Serializable internal data class TitleStandingDto(val id: String, val order: List<String> = emptyList(), val mine: List<String> = emptyList(), val episodes: Boolean = false, val progress: List<ProgressDto> = emptyList())
 @Serializable internal data class GroupTitlesDto(val titles: List<TitleStandingDto> = emptyList(), val cards: List<ItemDto> = emptyList())
@@ -104,10 +104,10 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
 
     suspend fun ask(
         toUserId: String?, toName: String?, seriesId: String, seriesName: String, groupId: String?,
-        schedule: dev.raven.core.partners.GroupSchedule? = null, titles: List<dev.raven.core.partners.GroupTitle>? = null, batch: String? = null,
+        schedule: dev.raven.core.partners.GroupSchedule? = null, titles: List<dev.raven.core.partners.GroupTitle>? = null, batch: String? = null, name: String? = null,
     ): OutgoingRequest = call {
         client.http.post(client.url("Raven", "Partners", "Requests")) {
-            json(AskDto(toUserId, toName?.trim(), seriesId, seriesName, groupId?.let(::whole), schedule?.toDto(), titles?.map { TitleRefDto(it.id, it.name) }, batch))
+            json(AskDto(toUserId, toName?.trim(), seriesId, seriesName, groupId?.let(::whole), schedule?.toDto(), titles?.map { TitleRefDto(it.id, it.name) }, batch, name))
         }
     }.decode<OutgoingDto>().toModel()
 

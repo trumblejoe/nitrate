@@ -8511,6 +8511,49 @@ class TvScreenshotTest {
         dev.raven.tv.ui.partners.GroupSetupDialog(c, start) {}
     }
 
+    /** The group's name: typed or one at random, another each press. */
+    @Test fun groupSetupName() {
+        val fake = FakeServer().apply { companionFeatures += dev.raven.core.partners.GroupNames.FEATURE }
+        val names = dev.raven.core.partners.GroupNames.RANDOM.map { it.en() }
+        shoot("tv-group-setup-name", server = fake, setup = { c -> c.refreshCompanionForTests() }, act = {
+            check(shows("Step 6 of 6 · Group name") && focusedHasText("Group name")) { "focus on the name; focused: ${focusedNodes()}" }
+            press("right")
+            check(focusedHasText("Random name")) { "▶ reaches it; focused: ${focusedNodes()}" }
+            press("ok"); settle(300)
+            val one = names.single(::shows)
+            press("ok"); settle(300)
+            check(names.single(::shows) != one) { "another each press" }
+        }) { c ->
+            val start = dev.raven.core.partners.GroupSetup(
+                dev.raven.core.partners.GroupSetup.Step.NAME,
+                listOf(dev.raven.core.partners.GroupTitle("series-1", "The Night Reel")), people = listOf("user-2"),
+                schedule = dev.raven.core.partners.GroupSchedule(dev.raven.core.partners.GroupSchedule.DAILY, hour = 21),
+            )
+            dev.raven.tv.ui.partners.GroupSetupDialog(c, start) {}
+        }
+    }
+
+    /** A daily release's live sessions: every day, or with each release, in one choice; from then at the time parts open. */
+    @Test fun groupSetupSessionWithReleases() = shoot("tv-group-setup-session", server = FakeServer().apply { companionFeatures += dev.raven.core.partners.PartyTime.RELEASES }, setup = { c -> c.refreshCompanionForTests() }, act = {
+        check(focusedHasText("Days") && focusedHasText("None")) { "focus on the days; focused: ${focusedNodes()}" }
+        press("ok")
+        settleUntil("the days") { panelOpen() }
+        press("down", "down")
+        check(focusedHasText("With each release")) { "after None and Every day; focused: ${focusedNodes()}" }
+        press("ok")
+        settleUntil("focus back on the line; focused: ${focusedNodes()}") { panelClosed() && focusedHasText("Days") && focusedHasText("With each release") }
+        check(shows("9:00")) { "at the time parts open" }
+        press("ok")
+        settleUntil("open again, on what is chosen; focused: ${focusedNodes()}") { panelOpen() && focusedHasText("With each release") }
+    }) { c ->
+        val start = dev.raven.core.partners.GroupSetup(
+            dev.raven.core.partners.GroupSetup.Step.SESSION,
+            listOf(dev.raven.core.partners.GroupTitle("series-1", "The Night Reel")), people = listOf("user-2"),
+            schedule = dev.raven.core.partners.GroupSchedule(dev.raven.core.partners.GroupSchedule.DAILY, hour = 21),
+        )
+        dev.raven.tv.ui.partners.GroupSetupDialog(c, start) {}
+    }
+
     /** Sending the invite: Done takes focus (the Send button it replaces had it), plainly focused. */
     @Test fun groupSetupSentFocusesDone() = shoot("tv-group-setup-sent", setup = { c -> c.refreshCompanionForTests() }, act = {
         compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Send the invitation"))

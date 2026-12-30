@@ -302,6 +302,7 @@
     <string name="group_name_add">Name this group</string>
     <string name="group_name_change">Rename this group</string>
     <string name="group_name_field">Group name</string>
+    <string name="group_name_random">Random name</string>
     <string name="group_name_about">Everyone in the group sees it. Leave it empty to use its members\' names.</string>
     <string name="group_name_save">Save</string>
     <string name="group_name_cancel">Cancel</string>

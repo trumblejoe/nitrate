@@ -465,4 +465,45 @@ public class PartyTests
         Assert.Empty(hub.DueChanges());
         Assert.Equal(4, said.Count);
     }
+
+    [Fact]
+    public void SessionsWithEachReleaseFollowThePace()
+    {
+        GroupSchedule S(string cadence) => new() { Cadence = cadence, TimeZone = "UTC", Since = At("2026-11-19T18:00:00Z"), Party = new PartyTime { WithReleases = true, Hour = 20 } };
+        var thursday = At("2026-11-19T20:00:00Z");
+        Assert.Equal(thursday, PartyRules.Next(S(GroupSchedule.Daily), At("2026-11-19T18:00:00Z")));
+        Assert.Equal(thursday.AddDays(1), PartyRules.Next(S(GroupSchedule.Daily), thursday));
+        var few = S(GroupSchedule.EveryFewDays);
+        few.EveryDays = 3;
+        Assert.Equal(thursday.AddDays(3), PartyRules.Next(few, thursday));
+        var fortnight = S(GroupSchedule.Weekly);
+        fortnight.EveryWeeks = 2;
+        Assert.Equal(thursday.AddDays(14), PartyRules.Next(fortnight, thursday));
+        Assert.Equal(At("2026-12-01T20:00:00Z"), PartyRules.Next(S(GroupSchedule.Monthly), thursday));
+
+        // Everything out at once has no releases to follow.
+        Assert.Null(PartyRules.Next(S(GroupSchedule.Binge), thursday));
+        Assert.Null(PartyRules.Valid(S(GroupSchedule.Binge).Party, Array.Empty<GroupTitle>(), paced: false));
+        Assert.True(PartyRules.Valid(S(GroupSchedule.Daily).Party, Array.Empty<GroupTitle>(), paced: true)!.WithReleases);
+    }
+
+    [Fact]
+    public void ADailyReleaseHasASessionEveryDayWithThatDaysPart()
+    {
+        var hub = Hub();
+        var gid = Group(hub, schedule: new GroupSchedule { Cadence = GroupSchedule.Daily, Hour = 20, TimeZone = "UTC", Party = new PartyTime { WithReleases = true, Hour = 20 } });
+        var first = hub.Party(Joe, gid)!;
+        Assert.Equal(At("2026-11-19T20:00:00Z"), first.At);
+        Assert.Equal(Ep1, first.PartId);
+        Assert.Equal(At("2026-11-20T20:00:00Z"), first.NextAt);
+
+        // Watched together that evening: the next day's plays the next part, out as it starts.
+        _time.SetUtcNow(At("2026-11-19T20:50:00Z"));
+        hub.Mark(Joe, new[] { new GroupRef(gid) }, new[] { Ep1 });
+        hub.Mark(Sam, new[] { new GroupRef(gid) }, new[] { Ep1 });
+        _time.SetUtcNow(At("2026-11-20T10:00:00Z"));
+        var next = hub.Party(Joe, gid)!;
+        Assert.Equal(At("2026-11-20T20:00:00Z"), next.At);
+        Assert.Equal(Ep2, next.PartId);
+    }
 }

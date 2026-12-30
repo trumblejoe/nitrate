@@ -184,6 +184,9 @@ public class PartnerRequest
     /// <summary>Gets or sets the titles a new group starts with (empty for invites stored before: <see cref="SeriesId"/> alone).</summary>
     public List<GroupTitle> Titles { get; set; } = new();
 
+    /// <summary>Gets or sets what a new group is called to begin with (empty: it goes by its people).</summary>
+    public string Name { get; set; } = string.Empty;
+
     /// <summary>Gets or sets when it was asked.</summary>
     public DateTimeOffset At { get; set; }
 

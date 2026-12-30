@@ -53,12 +53,13 @@ import androidx.compose.ui.res.stringResource
 import dev.raven.tv.R
 
 /**
- * The schedule picker's watch party: none, or one or more days at a time ("Thursdays 8pm"). It
+ * The schedule picker's watch party: none, every day, with each release ([releases]: the server keeps
+ * that) or one or more days, at a time ("Thursdays 8pm"). It
  * holds nothing back; changing it later passes by majority like the rest of the schedule. With several
  * [titles], how the sessions share them out as well: one for all of them, in turn, or one each at its own time.
  */
 @Composable
-fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit, first: Modifier = Modifier, titles: List<dev.raven.core.partners.GroupTitle> = emptyList()) {
+fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit, first: Modifier = Modifier, titles: List<dev.raven.core.partners.GroupTitle> = emptyList(), releases: Boolean = false) {
     val party = schedule.party
     Text(GroupSchedule.SESSION_NOTE.text(), Modifier.widthIn(max = 620.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     val all = titles.distinctBy { it.id }
@@ -72,23 +73,21 @@ fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit, 
     if (party?.separate == true) {
         all.forEach { t ->
             val time = party.of(t.id) ?: PartyTime(emptyList(), party.hour, party.minute)
-            fun set(to: PartyTime) = onChange(schedule.copy(party = party.with(t, to)))
             LinesHeading(t.name)
-            SettingLines {
-                DaysLine(time.days, none = { set(time.copy(days = emptyList())) }) { i -> set(time.copy(days = (if (i in time.days) time.days - i else time.days + i).sorted())) }
-                if (time.days.isNotEmpty()) TimeLine(time.hour, time.minute) { h, m -> set(time.copy(hour = h, minute = m)) }
-            }
+            SettingLines { DaysAndTime(time, schedule, releases) { onChange(schedule.copy(party = party.with(t, it))) } }
         }
         return
     }
     SettingLines {
-        DaysLine(party?.days.orEmpty(), none = { onChange(schedule.copy(party = null)) }, first) { i ->
-            val now = party?.days.orEmpty()
-            val days = (if (i in now) now - i else now + i).sorted()
-            onChange(schedule.copy(party = if (days.isEmpty()) null else (party ?: PartyTime(emptyList())).copy(days = days)))
-        }
-        if (party != null) TimeLine(party.hour, party.minute) { h, m -> onChange(schedule.copy(party = party.copy(hour = h, minute = m))) }
+        DaysAndTime(party ?: PartyTime(emptyList()), schedule, releases, first) { onChange(schedule.copy(party = it.takeIf { p -> p.meets })) }
     }
+}
+
+/** A session's days (none: no session) and, with any, its time. */
+@Composable
+private fun DaysAndTime(time: PartyTime, schedule: GroupSchedule, releases: Boolean, first: Modifier = Modifier, onChange: (PartyTime) -> Unit) {
+    DaysLine(time.days, first, time.answers(schedule, releases).map { (name, on, to) -> Triple(name.text(), on) { onChange(to) } }) { onChange(time.toggled(it)) }
+    if (time.meets) TimeLine(time.hour, time.minute) { h, m -> onChange(time.copy(hour = h, minute = m)) }
 }
 
 /**

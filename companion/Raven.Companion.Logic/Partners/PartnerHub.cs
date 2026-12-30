@@ -418,16 +418,18 @@ public partial class PartnerHub
     /// which carries the group's titles), or as a new group with the caller for <paramref name="titles"/>
     /// (else the one title <paramref name="seriesId"/>). By id (someone the caller can see, or
     /// already shares a group with) or by exact name (anyone, private too). Always "sent": nothing
-    /// tells the caller whether the account exists.
+    /// tells the caller whether the account exists. A new group is called <paramref name="name"/>
+    /// (empty: it goes by its people) until a member renames it.
     /// </summary>
-    public OutgoingView Request(Guid from, Guid? toId, string? toName, Guid seriesId, string seriesName, Guid? groupId = null, GroupSchedule? schedule = null, IReadOnlyList<GroupTitle>? titles = null, Guid? batch = null)
+    public OutgoingView Request(Guid from, Guid? toId, string? toName, Guid seriesId, string seriesName, Guid? groupId = null, GroupSchedule? schedule = null, IReadOnlyList<GroupTitle>? titles = null, Guid? batch = null, string? name = null)
     {
         RequireSuits(schedule);
+        var called = CleanName(name);
         Guid? told = null;
         OutgoingView view;
         lock (_lock)
         {
-            view = RequestLocked(from, toId, toName, seriesId, seriesName, groupId, schedule, titles, batch, out told);
+            view = RequestLocked(from, toId, toName, seriesId, seriesName, groupId, schedule, titles, batch, called, out told);
         }
 
         // Only the invitee's own apps hear of it, so they can notify at once; the inviter learns nothing.
@@ -449,7 +451,7 @@ public partial class PartnerHub
     /// <summary>Raised (with the invitee) when a new invite is made to an account that exists.</summary>
     public event Action<Guid>? RequestMade;
 
-    private OutgoingView RequestLocked(Guid from, Guid? toId, string? toName, Guid seriesId, string seriesName, Guid? groupId, GroupSchedule? schedule, IReadOnlyList<GroupTitle>? titles, Guid? batch, out Guid? told)
+    private OutgoingView RequestLocked(Guid from, Guid? toId, string? toName, Guid seriesId, string seriesName, Guid? groupId, GroupSchedule? schedule, IReadOnlyList<GroupTitle>? titles, Guid? batch, string called, out Guid? told)
     {
         told = null;
         {
@@ -526,6 +528,7 @@ public partial class PartnerHub
                 {
                     Id = Guid.NewGuid(), From = from, To = to, ToLabel = label, GroupId = gidOrEmpty, Batch = batchOrEmpty,
                     SeriesId = first, SeriesName = wanted[0].Name, Titles = wanted, At = _time.GetUtcNow(),
+                    Name = group is null ? called : string.Empty,
                     // A new group's schedule is the inviter's choice; joining a group takes the group's.
                     Schedule = group is not null ? null
                         : schedule is not null && (schedule.Active || schedule.Party is not null) ? Valid(schedule, wanted) : null,
@@ -557,7 +560,7 @@ public partial class PartnerHub
                     var titles = Names(group?.Titles ?? r.Titles);
                     return new IncomingView(
                         r.Id, r.From, _directory.NameOf(r.From) ?? "Someone", titles.FirstOrDefault()?.Id ?? r.SeriesId, titles.FirstOrDefault()?.Name ?? r.SeriesName,
-                        group?.Id, willSee, r.At, group?.Schedule ?? r.Schedule, titles) { GroupName = group?.Name ?? string.Empty };
+                        group?.Id, willSee, r.At, group?.Schedule ?? r.Schedule, titles) { GroupName = group?.Name ?? r.Name };
                 })
                 .OrderBy(r => r.At).ToList();
         }
@@ -618,7 +621,7 @@ public partial class PartnerHub
 
                 group = new WatchGroup
                 {
-                    Id = Guid.NewGuid(), Titles = Names(r.Titles),
+                    Id = Guid.NewGuid(), Name = r.Name, Titles = Names(r.Titles),
                     Members = new() { r.From, user }, CreatedBy = r.From, Since = _time.GetUtcNow(), Schedule = schedule, RecordKept = true, FromBatch = r.Batch,
                 };
                 FollowSchedule(group);
@@ -722,13 +725,7 @@ public partial class PartnerHub
     /// <summary>Names the caller's group for everyone in it (any member may, with no vote); empty takes its name away.</summary>
     public void Rename(Guid user, Guid groupId, string name)
     {
-        // One line, whatever was typed or pasted.
-        var said = string.Join(' ', new string((name ?? string.Empty).Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        if (said.Length > NameLength)
-        {
-            throw new PartnerException(PartnerError.Invalid, Said.It("partner_name_too_long", "Choose a name of 40 characters or fewer."));
-        }
-
+        var said = CleanName(name);
         lock (_lock)
         {
             var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
@@ -741,6 +738,14 @@ public partial class PartnerHub
             g.Name = said;
             _storage.Save(_state);
         }
+    }
+
+    /// <summary>A name as typed or pasted, made one line; refused when it's too long.</summary>
+    private static string CleanName(string? name)
+    {
+        var said = string.Join(' ', new string((name ?? string.Empty).Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return said.Length <= NameLength ? said
+            : throw new PartnerException(PartnerError.Invalid, Said.It("partner_name_too_long", "Choose a name of 40 characters or fewer."));
     }
 
     /// <summary>
@@ -915,7 +920,7 @@ public partial class PartnerHub
             return;
         }
 
-        s.Party = PartyRules.Valid(s.Party, g.Titles);
+        s.Party = PartyRules.Valid(s.Party, g.Titles, s.Paced);
         g.Schedule = !s.Active && s.Party is null ? null : s;
     }
 
@@ -970,7 +975,7 @@ public partial class PartnerHub
         v.Minute = Math.Clamp(v.Minute, 0, 59);
         v.TimeZone = string.IsNullOrWhiteSpace(v.TimeZone) ? string.Empty : ScheduleRules.Zone(v).Id;
         v.SoftLock = false;
-        v.Party = PartyRules.Valid(v.Party, titles);
+        v.Party = PartyRules.Valid(v.Party, titles, v.Paced);
         return v;
     }
 

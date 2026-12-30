@@ -1209,4 +1209,20 @@ public class PartnerTests
         hub.Vote(Joe, gid, hub.Groups(Joe).Single().Pending!.Id, yes: true);
         Assert.Null(hub.Groups(Joe).Single().Schedule);
     }
+
+    [Fact]
+    public void ANewGroupIsNamedWithItsInvites()
+    {
+        var hub = Hub();
+        hub.Request(Joe, Sam, null, Bear, "The Bear", name: "  Horror \n Club ");
+        var invite = hub.Incoming(Sam).Single();
+        Assert.Equal("Horror Club", invite.GroupName);
+        Assert.Equal("Horror Club", hub.Accept(Sam, invite.Id).Name);
+        Assert.Throws<PartnerException>(() => hub.Request(Joe, Kid, null, Bear, "The Bear", name: new string('x', 41)));
+
+        // An invite into a group there already never renames it.
+        var gid = hub.Groups(Joe).Single().Id;
+        hub.Request(Joe, Kid, null, Bear, "The Bear", gid, name: "Something else");
+        Assert.Equal("Horror Club", hub.Incoming(Kid).Single().GroupName);
+    }
 }

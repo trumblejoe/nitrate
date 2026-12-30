@@ -1677,6 +1677,40 @@ class ScreenshotTest {
         check(saysAny("Mon") && !saysAny("Tuesday")) { "on the line" }
     }
 
+    /** The group's name: typed or one at random, another each press. */
+    @Test fun groupSetupName() {
+        val fake = FakeServer().apply { companionFeatures += dev.raven.core.partners.GroupNames.FEATURE }
+        val names = dev.raven.core.partners.GroupNames.RANDOM.map { it.en() }
+        shoot("phone-group-setup-name", server = fake, setup = { c -> c.refreshCompanionForTests() }, act = {
+            compose.onAllNodesWithText("Random name").onFirst().performClick(); settle(300)
+            val one = names.single(::saysAny)
+            compose.onAllNodesWithText("Random name").onFirst().performClick(); settle(300)
+            check(names.single(::saysAny) != one) { "another each press" }
+        }) { actions ->
+            val start = dev.raven.core.partners.GroupSetup(
+                dev.raven.core.partners.GroupSetup.Step.NAME,
+                listOf(dev.raven.core.partners.GroupTitle("series-1", "The Night Reel")), people = listOf("user-2"),
+                schedule = dev.raven.core.partners.GroupSchedule(dev.raven.core.partners.GroupSchedule.DAILY, hour = 21),
+            )
+            dev.raven.mobile.ui.GroupSetupPages(actions, start) {}
+        }
+    }
+
+    /** A daily release's live sessions: with each release, in one choice, at the time parts open. */
+    @Test fun groupSetupSessionWithReleases() = shoot("phone-group-setup-session", server = FakeServer().apply { companionFeatures += dev.raven.core.partners.PartyTime.RELEASES }, setup = { c -> c.refreshCompanionForTests() }, act = {
+        compose.onAllNodesWithText("Days").onFirst().performClick(); settle(800)
+        check(saysAny("Every day") && saysAny("Monday")) { "every day, or single ones" }
+        compose.onAllNodesWithText("With each release").onFirst().performClick(); settle(800)
+        check(saysAny("With each release") && !saysAny("Monday") && saysAny("9:00\u202FPM")) { "chosen, its sheet closed, at the time parts open" }
+    }) { actions ->
+        val start = dev.raven.core.partners.GroupSetup(
+            dev.raven.core.partners.GroupSetup.Step.SESSION,
+            listOf(dev.raven.core.partners.GroupTitle("series-1", "The Night Reel")), people = listOf("user-2"),
+            schedule = dev.raven.core.partners.GroupSchedule(dev.raven.core.partners.GroupSchedule.DAILY, hour = 21),
+        )
+        dev.raven.mobile.ui.GroupSetupPages(actions, start) {}
+    }
+
     /** Its last step: the Together switch, what it means, what's chosen, and Send the invite. */
     @Test fun groupSetupTogether() = shoot("phone-group-setup-together", setup = { c -> c.refreshCompanionForTests() }) { actions ->
         val start = dev.raven.core.partners.GroupSetup(

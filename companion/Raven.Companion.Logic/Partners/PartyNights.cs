@@ -29,6 +29,9 @@ public class PartyTime
     /// <summary>Gets or sets the weekdays (0 = Sunday … 6 = Saturday).</summary>
     public List<int> Days { get; set; } = new();
 
+    /// <summary>Gets or sets a value indicating whether it's on the days the group's pace opens new parts (<see cref="ScheduleRules.OpensOn"/>), whatever they are, in place of <see cref="Days"/>.</summary>
+    public bool WithReleases { get; set; }
+
     /// <summary>Gets or sets the hour (0–23).</summary>
     public int Hour { get; set; } = 20;
 
@@ -37,10 +40,10 @@ public class PartyTime
 
     /// <summary>When the session of <paramref name="title"/> is (null: it has none); the group's own time unless each title has its own.</summary>
     public PartyTime? For(Guid title) =>
-        !Separate ? this : Each.FirstOrDefault(e => e.TitleId == title) is { } e ? new PartyTime { Days = e.Days.ToList(), Hour = e.Hour, Minute = e.Minute } : null;
+        !Separate ? this : Each.FirstOrDefault(e => e.TitleId == title) is { } e ? new PartyTime { Days = e.Days.ToList(), Hour = e.Hour, Minute = e.Minute, WithReleases = e.WithReleases } : null;
 
     /// <summary>A copy.</summary>
-    public PartyTime Copy() => new() { Days = Days.ToList(), Hour = Hour, Minute = Minute, Titles = Titles, Each = Each.Select(e => e with { Days = e.Days.ToList() }).ToList() };
+    public PartyTime Copy() => new() { Days = Days.ToList(), Hour = Hour, Minute = Minute, WithReleases = WithReleases, Titles = Titles, Each = Each.Select(e => e with { Days = e.Days.ToList() }).ToList() };
 }
 
 /// <summary>When one of a group's titles has its own session.</summary>
@@ -49,7 +52,8 @@ public class PartyTime
 /// <param name="Days">The weekdays (0 = Sunday … 6 = Saturday).</param>
 /// <param name="Hour">The hour (0–23).</param>
 /// <param name="Minute">The minute.</param>
-public record PartyTitleTime(Guid TitleId, string Name, List<int> Days, int Hour = 20, int Minute = 0);
+/// <param name="WithReleases">Whether it's on the days new parts open, in place of <paramref name="Days"/>.</param>
+public record PartyTitleTime(Guid TitleId, string Name, List<int> Days, int Hour = 20, int Minute = 0, bool WithReleases = false);
 
 /// <summary>
 /// One occurrence of a group's watch party that something happened to: pushed back, asked to be
@@ -252,9 +256,10 @@ public static class PartyRules
 
     /// <summary>
     /// A party time as sent, made sensible for a group with <paramref name="titles"/> (null when it
-    /// names no day). Sharing titles out needs more than one of them.
+    /// names no day). Sharing titles out needs more than one of them, and following the releases a
+    /// pace that has some (<paramref name="paced"/>).
     /// </summary>
-    public static PartyTime? Valid(PartyTime? p, IReadOnlyCollection<GroupTitle> titles)
+    public static PartyTime? Valid(PartyTime? p, IReadOnlyCollection<GroupTitle> titles, bool paced)
     {
         if (p is null)
         {
@@ -265,17 +270,18 @@ public static class PartyRules
         if (p.Separate)
         {
             var each = (p.Each ?? new()).Where(e => titles.Any(t => t.Id == e.TitleId)).DistinctBy(e => e.TitleId)
-                .Select(e => new PartyTitleTime(e.TitleId, titles.First(t => t.Id == e.TitleId).Name, Weekdays(e.Days), Math.Clamp(e.Hour, 0, 23), Math.Clamp(e.Minute, 0, 59)))
-                .Where(e => e.Days.Count > 0).ToList();
+                .Select(e => new PartyTitleTime(e.TitleId, titles.First(t => t.Id == e.TitleId).Name, Weekdays(e.Days), Math.Clamp(e.Hour, 0, 23), Math.Clamp(e.Minute, 0, 59), e.WithReleases && paced))
+                .Where(e => e.WithReleases || e.Days.Count > 0).ToList();
             return each.Count == 0 ? null
                 : several ? new PartyTime { Titles = PartyTime.EachTitle, Each = each, Days = Weekdays(p.Days), Hour = Math.Clamp(p.Hour, 0, 23), Minute = Math.Clamp(p.Minute, 0, 59) }
-                : new PartyTime { Days = each[0].Days, Hour = each[0].Hour, Minute = each[0].Minute };
+                : new PartyTime { Days = each[0].Days, Hour = each[0].Hour, Minute = each[0].Minute, WithReleases = each[0].WithReleases };
         }
 
         var days = Weekdays(p.Days);
-        return days.Count == 0 ? null : new PartyTime
+        var releases = p.WithReleases && paced;
+        return days.Count == 0 && !releases ? null : new PartyTime
         {
-            Days = days, Hour = Math.Clamp(p.Hour, 0, 23), Minute = Math.Clamp(p.Minute, 0, 59),
+            Days = days, WithReleases = releases, Hour = Math.Clamp(p.Hour, 0, 23), Minute = Math.Clamp(p.Minute, 0, 59),
             Titles = several && p.Titles == PartyTime.InTurn ? PartyTime.InTurn : PartyTime.OneSession,
         };
     }
@@ -285,17 +291,17 @@ public static class PartyRules
     /// <summary>The first time after [after] the party (<paramref name="title"/>'s own, where each has one) is set for (null without a party time).</summary>
     public static DateTimeOffset? Next(GroupSchedule? s, DateTimeOffset after, Guid title = default)
     {
-        if (s?.Party?.For(title) is not { Days.Count: > 0 } p)
+        if (s?.Party?.For(title) is not { } p || (p.WithReleases ? !s.Paced : p.Days.Count == 0))
         {
             return null;
         }
 
         var zone = ScheduleRules.Zone(s);
         var local = TimeZoneInfo.ConvertTime(after, zone);
-        for (var day = 0; day <= 8; day++)
+        for (var day = 0; day <= (p.WithReleases ? ScheduleRules.LongestWait : 8); day++)
         {
             var date = local.Date.AddDays(day);
-            if (!p.Days.Contains((int)date.DayOfWeek))
+            if (p.WithReleases ? !ScheduleRules.OpensOn(s, date) : !p.Days.Contains((int)date.DayOfWeek))
             {
                 continue;
             }

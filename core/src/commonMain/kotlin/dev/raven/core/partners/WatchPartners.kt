@@ -8,6 +8,7 @@ import dev.raven.core.words.joined
 import dev.raven.core.words.listed
 import dev.raven.core.words.plural
 import dev.raven.core.words.words
+import dev.raven.core.model.AirDates
 import dev.raven.core.model.ItemKind
 import dev.raven.core.model.MediaItem
 import dev.raven.core.pages.DisplayPrefs
@@ -362,7 +363,32 @@ data class GroupSchedule(
         id == EVERY_FEW_DAYS && cadence == DAYS2 -> copy(cadence = id, everyDays = 2)
         id == EVERY_FEW_DAYS && cadence == DAYS3 -> copy(cadence = id, everyDays = 3)
         id == WEEKLY && weekdays.isEmpty() -> copy(cadence = id, weekdays = listOf(day.coerceIn(0, 6)))
+        // No releases left for a session to follow.
+        id == BINGE -> copy(cadence = id, party = party?.withoutReleases())
         else -> copy(cadence = id)
+    }
+
+    /**
+     * When [titleId]'s session (null: the group's one) comes round after the one set for [lastMs], in the
+     * server's time zone [offsetMinutes] from UTC; null: no more. With each release, counted on from that one.
+     */
+    fun sessionAfter(titleId: String?, lastMs: Long, offsetMinutes: Int): Long? {
+        val time = party?.of(titleId) ?: return null
+        if (!time.withReleases) return time.nextAfter(lastMs, offsetMinutes)
+        if (!paced) return null
+        val last = (lastMs + offsetMinutes * 60_000L).floorDiv(PartyTime.DAY_MS)
+        fun week(day: Long) = (day - PartyTime.weekday(day)).floorDiv(7L)
+        val next = (last + 1..last + 62).firstOrNull { day ->
+            when (cadence) {
+                DAYS2 -> (day - last) % 2 == 0L
+                DAYS3 -> (day - last) % 3 == 0L
+                EVERY_FEW_DAYS -> (day - last) % everyDays.coerceIn(2, 7) == 0L
+                WEEKLY -> PartyTime.weekday(day) in days && (everyWeeks < 2 || (week(day) - week(last)) % 2 == 0L)
+                MONTHLY -> AirDates.civil(day * PartyTime.DAY_MS).day == monthDay.coerceIn(1, 28)
+                else -> true
+            }
+        } ?: return null
+        return lastMs + (next - last) * PartyTime.DAY_MS
     }
 
     /** [WEEKLY] with [weekday] added or taken off (one always stays). */
@@ -396,7 +422,7 @@ data class GroupSchedule(
         else -> words("partners_lock_on_paced")
     }
 
-    /** "Live Group Session Thursdays 8pm" (null without a time). */
+    /** "Live Group Session: Thursdays 8pm" (null without a time). */
     val partyLabel: Words? get() = party?.takeIf { it.set }?.let { if (it.separate) words("partners_schedule_sessions_each", it.label) else words("partners_schedule_session", it.label) }
 
     /** Whether there's anything to keep: it holds something back, or the group has a party time. */

@@ -201,7 +201,7 @@ private fun BlockDialog(server: MediaServer, block: ChannelBlock, onChange: (Cha
             item { TvTextField(block.name, { onChange(block.copy(name = it)) }, stringResource(R.string.channel_editor_guide_name), modifier = Modifier.width(SettingLineWidth)) }
             item {
                 SettingLines {
-                    DaysLine(block.days, none = null) { d -> onChange(block.copy(days = if (d in block.days) block.days - d else (block.days + d).sorted())) }
+                    DaysLine(block.days) { d -> onChange(block.copy(days = if (d in block.days) block.days - d else (block.days + d).sorted())) }
                     ClockLine(stringResource(R.string.channel_editor_starts), block.startMinute, { Channels.time(it) }) { onChange(block.copy(startMinute = it)) }
                     ClockLine(stringResource(R.string.channel_editor_ends), block.endMinute, { Channels.time(it) }) { onChange(block.copy(endMinute = it)) }
                     MixLine(block.mix) { onChange(block.copy(mix = it)) }

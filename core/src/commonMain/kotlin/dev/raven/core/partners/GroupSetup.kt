@@ -12,7 +12,7 @@ import dev.raven.core.model.MediaItem
  * nothing tells whether they exist; all invited together into one group, Companion feature
  * `invitebatch`, else one person as before),
  * 3) Release schedule (the pace), 4) Live Group Session (optional days and time), 5) Together on
- * or off. Then the invite is sent ([send]); accepting agrees to the schedule. Back steps back one
+ * or off, 6) what the group is called (optional; Companion feature [GroupNames.FEATURE]). Then the invite is sent ([send]); accepting agrees to the schedule. Back steps back one
  * page ([back]; null on the first: the setup closes).
  */
 data class GroupSetup(
@@ -25,6 +25,10 @@ data class GroupSetup(
     val schedule: GroupSchedule = GroupSchedule(),
     /** Whether the server invites several people into one group (feature `invitebatch`); else one person. */
     val several: Boolean = true,
+    /** What the group is called; blank: it goes by its people. */
+    val name: String = "",
+    /** Whether the server takes a new group's name with its invites ([GroupNames.FEATURE]); else that page is left out. */
+    val naming: Boolean = true,
 ) {
     enum class Step(val title: Words) {
         WHAT(words("partners_setup_what")),
@@ -32,13 +36,16 @@ data class GroupSetup(
         PACE(words("partners_setup_pace")),
         SESSION(words("partners_setup_session")),
         TOGETHER(words("partners_setup_together")),
+        NAME(words("partners_setup_name")),
     }
+
+    private val steps: List<Step> get() = if (naming) Step.entries else Step.entries - Step.NAME
 
     /** What the page says under its heading: the first, that Group viewing is kept apart ([Viewing.EXPLAINED]). */
     val note: Words? get() = if (step == Step.WHAT) Viewing.EXPLAINED else null
 
-    /** "Step 2 of 5 · Who with". */
-    val heading: Words get() = words("partners_setup_heading", step.ordinal + 1, Step.entries.size, step.title)
+    /** "Step 2 of 6 · Who with". */
+    val heading: Words get() = words("partners_setup_heading", step.ordinal + 1, steps.size, step.title)
 
     /** Whether this page has what it needs to go on. */
     val canGoOn: Boolean get() = when (step) {
@@ -48,7 +55,7 @@ data class GroupSetup(
     }
 
     /** The last page: its button sends the invite. */
-    val last: Boolean get() = step == Step.TOGETHER
+    val last: Boolean get() = step == steps.last()
 
     /** The next page (this one when it can't go on yet, or it's the last). */
     fun next(): GroupSetup = if (!canGoOn || last) this else copy(step = Step.entries[step.ordinal + 1])
@@ -92,7 +99,8 @@ data class GroupSetup(
     suspend fun send(server: MediaServer, batchId: String = newBatchId()): List<OutgoingRequest> {
         val first = titles.first()
         val batch = batchId.takeIf { invitees.size > 1 }
-        return invitees.map { (id, name) -> server.askPartner(id, name, first.id, first.name, null, schedule, titles, batch = batch) }
+        val called = name.trim().takeIf { naming && it.isNotEmpty() }
+        return invitees.map { (id, person) -> server.askPartner(id, person, first.id, first.name, null, schedule, titles, batch = batch, name = called) }
     }
 
     companion object {

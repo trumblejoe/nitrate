@@ -96,6 +96,8 @@ public class CompanionController : ControllerBase
         // A group's own name, changed by any member (PUT /Raven/Partners/Groups/{id}/Name, GroupView.Name, IncomingView.GroupName).
         features.Add("groupnames");
         features.Add("invitebatch");
+        // A new group's name, sent with its invites (PartnerRequestPost.Name).
+        features.Add("invitename");
         // Broadcast schedules: a playlist's or show's dates (GET /Raven/Playlists/{id}/Broadcast), followed by a person
         // (PlaylistRecord.StartYear) or by a watch group (GroupSchedule.Broadcasts), beside their own pace:
         // records and progress of its own (Records/{id}?broadcast=true, TitleView.RunId).
@@ -112,6 +114,8 @@ public class CompanionController : ControllerBase
         features.Add("sessiontitles");
         // The very part a session plays, chosen by any member (/Raven/Partners/Groups/{id}/Party/Choices, PUT …/Party/Part).
         features.Add("sessionparts");
+        // Sessions on the days the group's pace opens new parts (PartyTime.WithReleases).
+        features.Add("sessionreleases");
         // Asks to watch together (/Raven/Sessions/Asks): the group asked to start a session, now or a postpone step later; the first to take it hosts.
         features.Add("asks");
         // Movie nights: the apps' Tonight, votes from phones, and guests by a code.

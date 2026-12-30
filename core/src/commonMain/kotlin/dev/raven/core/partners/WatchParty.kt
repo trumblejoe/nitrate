@@ -19,24 +19,32 @@ data class PartyTime(
     val titles: String = ONE,
     /** Each title's own time, for [EACH] (one without days has no session). */
     val each: List<PartyTitle> = emptyList(),
+    /** On the days the group's pace opens new parts, whatever they are, in place of [days] (Companion feature [RELEASES]). */
+    val withReleases: Boolean = false,
 ) {
+    /** Whether this time falls on any day. */
+    val meets: Boolean get() = withReleases || days.isNotEmpty()
+
     /** Whether each title has a session of its own. */
     val separate: Boolean get() = titles == EACH
 
     /** Whether it names a time at all. */
-    val set: Boolean get() = if (separate) each.any { it.time.days.isNotEmpty() } else days.isNotEmpty()
+    val set: Boolean get() = if (separate) each.any { it.time.meets } else meets
 
     /** When [titleId]'s session is: the group's time, unless each title has its own (null: it has none). */
     fun of(titleId: String?): PartyTime? = if (!separate) this else each.firstOrNull { it.titleId == titleId }?.time
 
     /**
      * The same times with a group's [all] titles shared out another way. Going over to one session
-     * each, the titles start on days following one another, so that no two are at the same time.
+     * each, the titles start on days following one another, so that no two are at the same time;
+     * where the days are the same for all of them (every day, or with each release), an hour apart.
      */
     fun sharing(way: String, all: List<GroupTitle>): PartyTime = when {
         way == titles -> this
-        way == EACH -> copy(titles = EACH, each = all.distinctBy { it.id }.mapIndexed { i, t -> PartyTitle(t.id, t.name, PartyTime(days.map { (it + i) % 7 }.sorted(), hour, minute)) })
-        separate -> (each.firstOrNull { it.time.days.isNotEmpty() }?.time ?: PartyTime(days, hour, minute)).copy(titles = way)
+        way == EACH -> copy(titles = EACH, each = all.distinctBy { it.id }.mapIndexed { i, t ->
+            PartyTitle(t.id, t.name, if (withReleases || days.size == 7) PartyTime(days, (hour + i) % 24, minute, withReleases = withReleases) else PartyTime(days.map { (it + i) % 7 }.sorted(), hour, minute))
+        })
+        separate -> (each.firstOrNull { it.time.meets }?.time ?: PartyTime(days, hour, minute, withReleases = withReleases)).copy(titles = way)
         else -> copy(titles = way)
     }
 
@@ -45,17 +53,38 @@ data class PartyTime(
         each = PartyTitle(title.id, title.name, time).let { own -> if (each.any { it.titleId == title.id }) each.map { if (it.titleId == title.id) own else it } else each + own },
     )
 
+    /** On [weekday] as well, or no longer (from "with each release": on that day alone). */
+    fun toggled(weekday: Int): PartyTime = copy(days = (if (weekday in days) days - weekday else days + weekday).sorted(), withReleases = false)
+
+    /**
+     * The answers beside single days, each with whether it's this one and the time it gives: no session, every day and, where [schedule]
+     * paces its titles and the server keeps it ([releases]), with each release (at the time parts open, until another is chosen).
+     */
+    fun answers(schedule: GroupSchedule, releases: Boolean): List<Triple<Words, Boolean, PartyTime>> = listOfNotNull(
+        Triple(words("partners_party_no_days"), !meets, copy(days = emptyList(), withReleases = false)),
+        Triple(words("partners_party_every_day"), !withReleases && days.size == 7, copy(days = (0..6).toList(), withReleases = false)),
+        Triple(
+            words("partners_party_with_releases"), withReleases,
+            if (meets) copy(days = emptyList(), withReleases = true) else copy(days = emptyList(), hour = schedule.hour, minute = schedule.minute, withReleases = true),
+        ).takeIf { withReleases || (releases && schedule.paced) },
+    )
+
+    /** Without what follows a pace's releases, for a schedule that has none; null when that leaves no session. */
+    fun withoutReleases(): PartyTime? =
+        copy(withReleases = false, each = each.map { it.copy(time = it.time.copy(withReleases = false)) }).takeIf { it.set }
+
     /** "Thursdays at 8:00 PM"; ", each title in turn" after it; "The Bear (Thursdays at 8:00 PM) and Severance (Fridays at 9:00 PM)" where each has its own. */
     val label: Words get() = when {
-        separate -> WatchPartners.names(each.filter { it.time.days.isNotEmpty() }.map { words("partners_party_title_at", it.name, it.time.when_) })
+        separate -> WatchPartners.names(each.filter { it.time.meets }.map { words("partners_party_title_at", it.name, it.time.when_) })
         titles == TURNS -> words("partners_party_in_turn", when_)
         else -> when_
     }
 
-    /** "Thursdays 8pm", "Mondays and Thursdays 8:30pm", "Every day 8pm". */
+    /** "Thursdays 8pm", "Mondays and Thursdays 8:30pm", "Every day 8pm", "With each release 8pm". */
     private val when_: Words get() {
         val d = days.distinct().sorted().filter { it in 0..6 }
         val when_ = when {
+            withReleases -> words("partners_party_with_releases")
             d.size == 7 -> words("partners_party_every_day")
             else -> WatchPartners.names(d.map { EVERY[it] })
         }
@@ -63,7 +92,7 @@ data class PartyTime(
     }
 
     /**
-     * The first time after [nowMs] it's set for, with the server's time zone [offsetMinutes] from
+     * The first time after [nowMs] it's set for by its [days] (with releases: [GroupSchedule.sessionAfter]), with the server's time zone [offsetMinutes] from
      * UTC (as the server last said; a clock change between loads is put right at the next load).
      */
     fun nextAfter(nowMs: Long, offsetMinutes: Int): Long? {
@@ -89,6 +118,9 @@ data class PartyTime(
 
         /** A session of its own for each title. */
         const val EACH = "each"
+
+        /** The Companion feature that keeps [withReleases]. */
+        const val RELEASES = "sessionreleases"
 
         /** The ways to share out several titles, with what each means under it. */
         val WAYS: List<Triple<String, Words, Words>> = listOf(

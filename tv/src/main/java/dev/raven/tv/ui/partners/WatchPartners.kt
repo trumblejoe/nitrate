@@ -215,6 +215,9 @@ fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String?
     var result by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var schedule by remember { mutableStateOf(dev.raven.core.partners.GroupSchedule()) }
+    var name by remember { mutableStateOf("") }
+    val naming = canName(container)
+    val taken = info?.whole.orEmpty().map { it.name }
     val focus = remember { FocusRequester() }
     var resultFocused by remember { mutableStateOf(false) }
     val inGroup = groups.firstOrNull { it.id == target }?.others?.map { it.id }.orEmpty().toSet()
@@ -224,7 +227,7 @@ fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String?
         error = null
         scope.launch {
             val titles = groups.firstOrNull { it.id == target }?.titles?.distinctBy { it.id } ?: listOf(dev.raven.core.partners.GroupTitle(series.id, series.name))
-            runCatching { container.server.askPartner(chosen, typed.takeIf { chosen == null }, series.id, series.name, target, schedule.takeIf { target == null }, titles) }
+            runCatching { container.server.askPartner(chosen, typed.takeIf { chosen == null }, series.id, series.name, target, schedule.takeIf { target == null }, titles, name = name.trim().takeIf { naming && target == null && it.isNotEmpty() }) }
                 .onSuccess { result = sentText; container.refreshPartners() }
                 .onFailure { error = it.said() }
         }
@@ -247,7 +250,10 @@ fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String?
             }
             TvTextField(typed, { typed = it; if (it.isNotBlank()) chosen = null }, stringResource(R.string.watch_partners_user_name), modifier = Modifier.width(620.dp))
             // A new group's schedule is the inviter's choice; accepting agrees to it.
-            if (target == null) SchedulePicker(schedule, lockable(container)) { schedule = it }
+            if (target == null) {
+                if (naming) GroupNameField(name, taken) { name = it }
+                SchedulePicker(schedule, lockable(container), releases = container.sessionReleases()) { schedule = it }
+            }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = ::send, enabled = chosen != null || typed.isNotBlank()) { Text(stringResource(R.string.watch_partners_send)) }
@@ -272,11 +278,11 @@ fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String?
  * they mean.
  */
 @Composable
-fun SchedulePicker(schedule: dev.raven.core.partners.GroupSchedule, lockable: Boolean = true, titles: List<dev.raven.core.partners.GroupTitle> = emptyList(), started: Set<String> = emptySet(), shared: Boolean = true, onChange: (dev.raven.core.partners.GroupSchedule) -> Unit) {
+fun SchedulePicker(schedule: dev.raven.core.partners.GroupSchedule, lockable: Boolean = true, titles: List<dev.raven.core.partners.GroupTitle> = emptyList(), started: Set<String> = emptySet(), shared: Boolean = true, releases: Boolean = false, onChange: (dev.raven.core.partners.GroupSchedule) -> Unit) {
     LinesHeading(stringResource(R.string.watch_partners_release_schedule))
     PacePicker(schedule, onChange, titles = titles, started = started)
     LinesHeading(stringResource(R.string.watch_party_picker_title))
-    PartyTimePicker(schedule, onChange, titles = if (shared) titles else emptyList())
+    PartyTimePicker(schedule, onChange, titles = if (shared) titles else emptyList(), releases = releases)
     TogetherSwitch(schedule, onChange)
     if (lockable) PlayAheadPicker(schedule, onChange)
     Text(schedule.note.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -286,6 +292,25 @@ fun SchedulePicker(schedule: dev.raven.core.partners.GroupSchedule, lockable: Bo
 @Composable
 internal fun LinesHeading(text: String) =
     Text(text, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/** Whether the server takes a new group's name with its invites ([dev.raven.core.partners.GroupNames.FEATURE]). */
+@Composable
+private fun canName(container: AppContainer): Boolean =
+    container.companion.collectAsState().value?.features?.contains(dev.raven.core.partners.GroupNames.FEATURE) == true
+
+/** A new group's name: typed, or one at random (another each press, none of those [taken] by the user's groups); left empty, it goes by its people. */
+@Composable
+private fun GroupNameField(name: String, taken: List<String>, first: Modifier = Modifier, onChange: (String) -> Unit) {
+    val names = dev.raven.core.partners.GroupNames.RANDOM.map { it.text() }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        TvTextField(
+            name, { onChange(it.take(WatchPartners.NAME_LENGTH)) }, stringResource(R.string.group_name_field), first.width(520.dp),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+        )
+        OutlinedButton(onClick = { onChange(dev.raven.core.partners.GroupNames.another(names, name, taken)) }) { Text(stringResource(R.string.group_name_random)) }
+    }
+    Text(stringResource(R.string.group_name_about), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
 
 /** Whether the server keeps a schedule's "If someone plays ahead" (Companion feature `schedulelock`; older plugins drop it). */
 @Composable
@@ -344,7 +369,7 @@ private fun PaceChoices(
                 ChoiceLine(stringResource(R.string.watch_partners_interval), (2..7).map { it to pluralStringResource(R.plurals.watch_partners_every_days, it, it) }, every) { onChange(schedule.copy(cadence = g.EVERY_FEW_DAYS, everyDays = it)) }
             }
             g.WEEKLY -> {
-                DaysLine(schedule.days, none = null) { onChange(schedule.toggleDay(it)) }
+                DaysLine(schedule.days) { onChange(schedule.toggleDay(it)) }
                 ChoiceLine(stringResource(R.string.watch_partners_repeats), listOf(1 to stringResource(R.string.watch_partners_every_week), 2 to stringResource(R.string.watch_partners_every_other_week)), schedule.everyWeeks) { onChange(schedule.copy(everyWeeks = it)) }
             }
             g.MONTHLY -> ChoiceLine(stringResource(R.string.watch_partners_month_day), (1..28).map { it to it.toString() }, schedule.monthDay) { onChange(schedule.copy(monthDay = it)) }
@@ -359,15 +384,16 @@ private fun PaceChoices(
     }
 }
 
-/** Days of the week, any number of them, ticked in a panel that stays open; [none] (when no day is an answer too) clears them. */
+/** Days of the week, any number of them, ticked in a panel that stays open, after the [answers] that are more or less than single days (each its name, whether it's chosen, and choosing it, which closes the panel). */
 @Composable
-internal fun DaysLine(days: List<Int>, none: (() -> Unit)?, modifier: Modifier = Modifier, onToggle: (Int) -> Unit) {
-    val noneName = stringResource(R.string.watch_party_none)
-    val value = if (days.isEmpty()) noneName else dev.raven.core.words.listed(days.sorted().map { dev.raven.core.words.Weekday(it, short = true) }).text()
+internal fun DaysLine(days: List<Int>, modifier: Modifier = Modifier, answers: List<Triple<String, Boolean, () -> Unit>> = emptyList(), onToggle: (Int) -> Unit) {
+    val value = answers.firstOrNull { it.second }?.first ?: dev.raven.core.words.listed(days.sorted().map { dev.raven.core.words.Weekday(it, short = true) }).text()
     SettingLine(stringResource(R.string.watch_partners_days), value, modifier) { close ->
         val first = remember { FocusRequester() }
-        val at = remember { days.minOrNull() ?: if (none != null) -1 else 0 }
-        if (none != null) OptionLine(noneName, days.isEmpty(), if (at == -1) Modifier.focusRequester(first) else Modifier) { none(); close() }
+        // Focus starts on what's chosen: an answer, else the first day.
+        val answer = remember { answers.indexOfFirst { it.second } }
+        val at = remember { if (answer >= 0) -1 else days.minOrNull() ?: 0 }
+        answers.forEachIndexed { i, (name, on, choose) -> OptionLine(name, on, if (i == answer) Modifier.focusRequester(first) else Modifier) { choose(); close() } }
         dev.raven.core.partners.GroupSchedule.DAYS.forEachIndexed { i, d ->
             OptionLine(Words("", listOf(d)).text(), i in days, if (i == at) Modifier.focusRequester(first) else Modifier) { onToggle(i) }
         }
@@ -453,7 +479,7 @@ fun ScheduleChangeDialog(container: AppContainer, group: dev.raven.core.partners
     TvDialog(onDismiss, width = 900) {
         Text(stringResource(R.string.watch_partners_change_schedule, dev.raven.core.partners.Viewing.name(group).text()), style = MaterialTheme.typography.headlineSmall)
         Text((group.schedule?.label?.text() ?: stringResource(R.string.watch_partners_binge)).let { now -> if (group.others.size == 1) stringResource(R.string.watch_partners_now_one_agrees, now, group.label.text()) else stringResource(R.string.watch_partners_now_most_agree, now) }, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SchedulePicker(schedule, lockable(container), group.allTitles.distinctBy { it.id }, remember(group) { container.startedInGroup(group) }, container.sessionTitles()) { schedule = it }
+        SchedulePicker(schedule, lockable(container), group.allTitles.distinctBy { it.id }, remember(group) { container.startedInGroup(group) }, container.sessionTitles(), container.sessionReleases()) { schedule = it }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = { scope.launch { error = container.proposeSchedule(group.id, schedule); if (error == null) { if (container.askedGroup(group.id)) asked = true else onDismiss() } } }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.watch_partners_ask_group)) }
@@ -884,7 +910,7 @@ fun RemoveTitleDialog(container: AppContainer, choice: dev.raven.core.partners.T
 @Composable
 fun StartTogetherDialog(container: AppContainer, onDismiss: () -> Unit) = GroupSetupDialog(container, onDismiss = onDismiss)
 
-/** A group's line in lists: "With Tommy · Thursdays 7pm · Live Group Session Fridays 9pm · Together on". */
+/** A group's line in lists: "With Tommy · Thursdays 7pm · Live Group Session: Fridays 9pm · Together on". */
 @Composable
 fun groupLine(g: dev.raven.core.partners.WatchGroup, withNames: Boolean = true): String {
     val s = g.schedule ?: dev.raven.core.partners.GroupSchedule()
@@ -1138,7 +1164,7 @@ private fun RecentlyWatchedPanel(container: AppContainer, isPicked: (String) -> 
 /**
  * "Watch something with someone", step by step ([dev.raven.core.partners.GroupSetup]): what
  * (one or more titles), who, the release schedule, the Live Group Session (optional), Together on
- * or off; then the invite is sent. A side panel: focus on each page's first choice, Back steps
+ * or off, the group's name (optional); then the invite is sent. A side panel: focus on each page's first choice, Back steps
  * back a page (from the first, closes). Easy mode: the same steps, without the explanations.
  */
 @Composable
@@ -1151,6 +1177,8 @@ fun GroupSetupDialog(container: AppContainer, start: dev.raven.core.partners.Gro
     val several = container.companion.collectAsState().value?.features?.contains("invitebatch") == true
     var setup by remember { mutableStateOf(start) }
     if (setup.several != several) setup = setup.copy(several = several)
+    val naming = canName(container)
+    if (setup.naming != naming) setup = setup.copy(naming = naming)
     var sent by remember { mutableStateOf(false) }
     var doneFocused by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
@@ -1205,15 +1233,18 @@ fun GroupSetupDialog(container: AppContainer, start: dev.raven.core.partners.Gro
                     PacePicker(setup.schedule, { setup = setup.copy(schedule = it) }, Modifier.focusRequester(first), setup.titles)
                 }
                 dev.raven.core.partners.GroupSetup.Step.SESSION -> {
-                    PartyTimePicker(setup.schedule, { setup = setup.copy(schedule = it) }, Modifier.focusRequester(first), if (container.sessionTitles()) setup.titles else emptyList())
+                    PartyTimePicker(setup.schedule, { setup = setup.copy(schedule = it) }, Modifier.focusRequester(first), if (container.sessionTitles()) setup.titles else emptyList(), container.sessionReleases())
                 }
                 dev.raven.core.partners.GroupSetup.Step.TOGETHER -> {
                     TogetherSwitch(setup.schedule, { setup = setup.copy(schedule = it) }, Modifier.focusRequester(first))
                     // Whether anyone may play ahead of what the schedule and Together hold back (shown once something is held back).
                     if (lockable(container)) PlayAheadPicker(setup.schedule, { setup = setup.copy(schedule = it) })
-                    Text(setup.summary.text(), style = MaterialTheme.typography.titleSmall)
+                }
+                dev.raven.core.partners.GroupSetup.Step.NAME -> {
+                    GroupNameField(setup.name, info?.whole.orEmpty().map { it.name }, Modifier.focusRequester(first)) { setup = setup.copy(name = it) }
                 }
             }
+            if (setup.last) Text(setup.summary.text(), style = MaterialTheme.typography.titleSmall)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Kept focusable while sending (a disabled button lets focus fall out of the dialog); a second press does nothing.

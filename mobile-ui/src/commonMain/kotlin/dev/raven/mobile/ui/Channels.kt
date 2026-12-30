@@ -352,7 +352,7 @@ private fun BlockSheet(server: MediaServer, block: ChannelBlock, onChange: (Chan
             Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(block.name, { onChange(block.copy(name = it)) }, label = { Text(stringResource(Res.string.channels_slot_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 SettingLines {
-                    DaysLine(block.days, onClear = null) { d -> onChange(block.copy(days = if (d in block.days) block.days - d else (block.days + d).sorted())) }
+                    DaysLine(block.days) { d -> onChange(block.copy(days = if (d in block.days) block.days - d else (block.days + d).sorted())) }
                     SlotTime(stringResource(Res.string.channels_slot_starts), block.startMinute) { onChange(block.copy(startMinute = it)) }
                     SlotTime(stringResource(Res.string.channels_slot_ends), block.endMinute) { onChange(block.copy(endMinute = it)) }
                     MixLine(block.mix) { onChange(block.copy(mix = it)) }

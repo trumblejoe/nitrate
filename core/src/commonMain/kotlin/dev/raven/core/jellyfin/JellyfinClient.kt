@@ -2313,8 +2313,8 @@ class JellyfinClient(
 
     private var listsListener: (() -> Unit)? = null
     override fun onPlaylistsChanged(listener: () -> Unit) { listsListener = listener }
-    override suspend fun askPartner(toUserId: String?, toName: String?, seriesId: String, seriesName: String, groupId: String?, schedule: dev.raven.core.partners.GroupSchedule?, titles: List<dev.raven.core.partners.GroupTitle>?, batch: String?) =
-        partnersApi.ask(toUserId, toName, seriesId, seriesName, groupId, schedule, titles, batch)
+    override suspend fun askPartner(toUserId: String?, toName: String?, seriesId: String, seriesName: String, groupId: String?, schedule: dev.raven.core.partners.GroupSchedule?, titles: List<dev.raven.core.partners.GroupTitle>?, batch: String?, name: String?) =
+        partnersApi.ask(toUserId, toName, seriesId, seriesName, groupId, schedule, titles, batch, name)
     override suspend fun addGroupTitle(groupId: String, titleId: String, name: String) = partnersApi.addTitle(groupId, titleId, name)
     override suspend fun renameGroup(groupId: String, name: String) = partnersApi.rename(groupId, name)
     override suspend fun removeGroupTitle(groupId: String, titleId: String) = partnersApi.removeTitle(groupId, titleId)

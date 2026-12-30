@@ -22,7 +22,7 @@ class GroupSetupTest {
 
     @Test fun stepsOnlyGoOnWithWhatTheyNeedAndBackStepsBack() {
         var s = GroupSetup()
-        assertEquals("Step 1 of 5 · What to watch", s.heading?.english())
+        assertEquals("Step 1 of 6 · What to watch", s.heading?.english())
         assertFalse(s.canGoOn)
         assertEquals(s, s.next())
         assertNull(s.back())
@@ -45,8 +45,14 @@ class GroupSetupTest {
         assertEquals(listOf("tommy" to null), one.invitees)
         s = s.next().next().next()
         assertEquals(GroupSetup.Step.TOGETHER, s.step)
+        assertFalse(s.last)
+        assertEquals(GroupSetup.Step.NAME, s.next().step)
+        assertTrue(s.next().last)
+        // A server that doesn't take the name with the invites: no page for it.
+        s = s.copy(naming = false)
         assertTrue(s.last)
         assertEquals(s, s.next())
+        assertEquals("Step 5 of 5 · Keep pace", s.heading.english())
         assertEquals(GroupSetup.Step.SESSION, s.back()!!.step)
         s = s.copy(schedule = s.schedule.copy(together = true))
         assertEquals("The Bear and Severance · Binge, keep pace", s.summary)
@@ -58,10 +64,11 @@ class GroupSetupTest {
     @Test fun everyoneInvitedTogetherSharesOneBatch() = kotlinx.coroutines.runBlocking {
         val asked = mutableListOf<Pair<String?, String?>>()
         val batches = mutableSetOf<String?>()
+        val names = mutableSetOf<String?>()
         val unused = java.lang.reflect.Proxy.newProxyInstance(dev.raven.core.MediaServer::class.java.classLoader, arrayOf(dev.raven.core.MediaServer::class.java)) { _, m, _ -> error("not used: ${m.name}") } as dev.raven.core.MediaServer
         val server = object : dev.raven.core.MediaServer by unused {
-            override suspend fun askPartner(toUserId: String?, toName: String?, seriesId: String, seriesName: String, groupId: String?, schedule: GroupSchedule?, titles: List<GroupTitle>?, batch: String?): OutgoingRequest {
-                asked += toUserId to toName; batches += batch
+            override suspend fun askPartner(toUserId: String?, toName: String?, seriesId: String, seriesName: String, groupId: String?, schedule: GroupSchedule?, titles: List<GroupTitle>?, batch: String?, name: String?): OutgoingRequest {
+                asked += toUserId to toName; batches += batch; names += name
                 return OutgoingRequest("r${asked.size}", toName ?: toUserId!!, seriesId, seriesName, null, 0)
             }
         }
@@ -72,5 +79,19 @@ class GroupSetupTest {
         // One person: no batch.
         batches.clear(); GroupSetup(titles = listOf(GroupTitle("bear", "The Bear"))).pick("tommy").send(server, batchId = "b2")
         assertEquals(setOf<String?>(null), batches)
+        // The group's name goes with every invite, where the server takes it; a blank one is none.
+        assertEquals(setOf<String?>(null), names)
+        names.clear(); setup.copy(name = " Horror Club ").send(server)
+        assertEquals(setOf<String?>("Horror Club"), names)
+        names.clear(); setup.copy(name = "Horror Club", naming = false).send(server); setup.copy(name = "  ").send(server)
+        assertEquals(setOf<String?>(null), names)
+    }
+
+    @Test fun aRandomNameIsAnotherEachTimeAndNotOneInUse() {
+        val all = GroupNames.RANDOM.map { it.english() }
+        assertEquals(all.size, all.toSet().size)
+        assertTrue(all.all { it.length <= WatchPartners.NAME_LENGTH })
+        repeat(50) { assertEquals("c", GroupNames.another(listOf("a", "b", "c"), "a", listOf("b"))) }
+        assertEquals("b", GroupNames.another(listOf("a", "b"), "a", listOf("a", "b")))
     }
 }

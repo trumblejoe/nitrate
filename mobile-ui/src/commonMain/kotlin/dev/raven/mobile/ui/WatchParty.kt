@@ -38,13 +38,14 @@ import dev.raven.mobile.ui.res.watch_party_yes
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The schedule picker's watch party: none, or one or more days at a time ("Thursdays 8pm"). It
+ * The schedule picker's watch party: none, every day, with each release ([releases]: the server keeps
+ * that) or one or more days, at a time ("Thursdays 8pm"). It
  * holds nothing back; changing it later passes by majority like the rest of the schedule. With several
  * [titles], how the sessions share them out as well: one for all of them, in turn, or one each at its own time.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PartyTimePicker(schedule: GroupSchedule, titles: List<dev.raven.core.partners.GroupTitle> = emptyList(), onChange: (GroupSchedule) -> Unit) {
+fun PartyTimePicker(schedule: GroupSchedule, titles: List<dev.raven.core.partners.GroupTitle> = emptyList(), releases: Boolean = false, onChange: (GroupSchedule) -> Unit) {
     val party = schedule.party
     Text(stringResource(Res.string.watch_party_title), style = MaterialTheme.typography.labelLarge)
     Text(GroupSchedule.SESSION_NOTE.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -57,16 +58,16 @@ fun PartyTimePicker(schedule: GroupSchedule, titles: List<dev.raven.core.partner
     if (party?.separate == true) all.forEach { t ->
         val time = party.of(t.id) ?: PartyTime(emptyList(), party.hour, party.minute)
         Text(t.name, style = MaterialTheme.typography.titleSmall)
-        DaysAndTime(time) { onChange(schedule.copy(party = party.with(t, it))) }
-    } else DaysAndTime(party ?: PartyTime(emptyList())) { onChange(schedule.copy(party = it.takeIf { p -> p.days.isNotEmpty() })) }
+        DaysAndTime(time, schedule, releases) { onChange(schedule.copy(party = party.with(t, it))) }
+    } else DaysAndTime(party ?: PartyTime(emptyList()), schedule, releases) { onChange(schedule.copy(party = it.takeIf { p -> p.meets })) }
     schedule.partyLabel?.let { Text(it.text(), style = MaterialTheme.typography.titleSmall) }
 }
 
 /** A session's days (none: no session) and, with any, its time. */
 @Composable
-private fun DaysAndTime(time: PartyTime, onChange: (PartyTime) -> Unit) = SettingLines {
-    DaysLine(time.days, onClear = { onChange(time.copy(days = emptyList())) }) { i -> onChange(time.copy(days = (if (i in time.days) time.days - i else time.days + i).sorted())) }
-    if (time.days.isNotEmpty()) TimeLine(time.hour, time.minute) { h, m -> onChange(time.copy(hour = h, minute = m)) }
+private fun DaysAndTime(time: PartyTime, schedule: GroupSchedule, releases: Boolean, onChange: (PartyTime) -> Unit) = SettingLines {
+    DaysLine(time.days, time.answers(schedule, releases).map { (name, on, to) -> Triple(name.text(), on) { onChange(to) } }) { onChange(time.toggled(it)) }
+    if (time.meets) TimeLine(time.hour, time.minute) { h, m -> onChange(time.copy(hour = h, minute = m)) }
 }
 
 /**
