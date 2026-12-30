@@ -5669,6 +5669,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">%1$d title</item>
         <item quantity="other">%1$d titles</item>
     </plurals>
+    <plurals name="session_names_others">
+        <item quantity="one">%1$s, %2$s and %3$d other</item>
+        <item quantity="other">%1$s, %2$s and %3$d others</item>
+    </plurals>
     <plurals name="coll_others">
         <item quantity="one">%1$d other title</item>
         <item quantity="other">%1$d other titles</item>

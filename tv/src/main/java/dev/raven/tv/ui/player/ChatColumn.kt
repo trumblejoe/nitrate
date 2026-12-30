@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -117,8 +118,17 @@ internal fun PlayerChatColumn(
     val picks by produceState(QuickReplies.forTitle(item), item?.id) {
         if (item != null && container != null) value = container.quickPicks(item)
     }
-    ChatColumn(
+    // The title's artwork behind it and its colour through the glass; people's own pictures.
+    val art = remember(item?.id) { container?.let { dev.raven.showviews.chatArtUrl(it.server, item) } }
+    val tint = dev.raven.tv.ui.effects.rememberArtColor(art)
+    val today = remember { "${System.currentTimeMillis() / 86_400_000}" }
+    androidx.compose.runtime.CompositionLocalProvider(
+        dev.raven.tv.ui.lists.LocalDialogTint provides (tint ?: dev.raven.tv.ui.lists.LocalDialogTint.current),
+        dev.raven.showviews.LocalFaceUrl provides { id -> container?.server?.userImageUrl(id, today) },
+    ) { ChatColumn(
         chat = chat,
+        art = art,
+        people = chip?.group?.others.orEmpty().map { dev.raven.core.partners.SessionPerson(it.id, it.name) },
         who = WithChip.chatWho(chip, chatTitle).text(),
         positionMs = positionMs,
         picks = picks,
@@ -126,7 +136,7 @@ internal fun PlayerChatColumn(
         reactions = container?.companionOffers("notereactions") == true,
         replies = container?.companionOffers("notereplies") == true,
         modifier = modifier,
-    )
+    ) }
 }
 
 /**
@@ -153,6 +163,10 @@ fun ChatColumn(
     /** The server takes replies to messages (Companion `notereplies`). */
     replies: Boolean = false,
     modifier: Modifier = Modifier,
+    /** The title's artwork, behind the top of it. */
+    art: String? = null,
+    /** Who it's with, for the faces beside its name (none given: whoever has written). */
+    people: List<dev.raven.core.partners.SessionPerson> = emptyList(),
     /** The device's offset from UTC (minutes) at a moment, for a replay's date. */
     offsetAt: (Long) -> Int = { java.util.TimeZone.getDefault().getOffset(it) / 60_000 },
 ) {
@@ -195,10 +209,13 @@ fun ChatColumn(
     fun react(note: TimelineNote, emoji: String, add: Boolean) {
         scope.launch { chat.react(note, emoji, add).onFailure { sendProblem = it.said() ?: couldNotSend } }
     }
+    val faces = people.ifEmpty { history.filter { !chat.line(it).mine }.map { dev.raven.core.partners.SessionPerson(it.userId, it.userName) }.distinctBy { it.id } }
+    val colours = remember(faces, history) { dev.raven.showviews.coloursFor(faces.map { it.name } + history.map { it.userName }) }
+    // The side panels' dark glass, in the theme's colours, corners and edge.
+    androidx.compose.runtime.CompositionLocalProvider(dev.raven.showviews.LocalPeopleColours provides colours) { Box(modifier.width(CHAT_COLUMN_WIDTH).fillMaxHeight().glassPanel()) {
+    dev.raven.showviews.ChatArt(art, Modifier.fillMaxWidth().height(190.dp))
     Column(
-        modifier.width(CHAT_COLUMN_WIDTH).fillMaxHeight()
-            // The side panels' dark glass, in the theme's colours, corners and edge.
-            .glassPanel()
+        Modifier.fillMaxSize()
             .onKeyEvent { e ->
                 if (e.key != Key.Back && e.key != Key.Escape || !picking) return@onKeyEvent false
                 if (e.type == KeyEventType.KeyUp) picking = false
@@ -211,6 +228,8 @@ fun ChatColumn(
     ) {
         // Which conversation this is (chosen before playing), and its options.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val pictures = dev.raven.showviews.LocalFaceUrl.current
+            if (on) dev.raven.showviews.Faces(faces, { pictures(it.id) }, 30.dp, most = 3)
             Text(
                 if (on) dev.raven.core.companion.Threads.line(replaying, threads, who, solo, offsetAt).text() else stringResource(R.string.chat_strip_off),
                 style = MaterialTheme.typography.titleSmall,
@@ -235,7 +254,7 @@ fun ChatColumn(
             if (picking) EmojiList(Emojis.groupsFor(picks, chat.inSession), pickerFirst) { emoji -> send(emoji, ChatKind.REACTION); picking = false }
             else LazyColumn(
                 Modifier.fillMaxWidth().fillMaxHeight().fadeTop(), state = list,
-                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom),
+                verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.Bottom),
             ) {
                 if (missed.isNotEmpty()) item("missed") {
                     OutlinedButton(onClick = { chat.showMissed() }) { Text(stringResource(R.string.chat_strip_show_missed, missed.size)) }
@@ -243,26 +262,33 @@ fun ChatColumn(
                 if (history.isEmpty()) item("empty") {
                     Text(stringResource(R.string.chat_strip_no_messages), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
                 }
-                items(history, key = { it.id }) { note ->
-                    val line = chat.line(note)
+                items(history.size, key = { history[it].id }) { i ->
+                    val line = chat.line(history[i])
                     // Each message takes focus (the theme's mark) so the D-pad moves through the conversation; OK reacts or replies.
-                    FocusableMessage(onClick = { if (canChoose) choosing = line }) { MessageLine(line) }
+                    FocusableMessage(onClick = { if (canChoose) choosing = line }) { focused ->
+                        MessageLine(line, history.getOrNull(i - 1)?.let(chat::line), history.getOrNull(i + 1)?.let(chat::line), focused)
+                    }
                 }
             }
         }
         replying?.let { note ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val colour = dev.raven.showviews.colourOf(note.userName)
+            Row(
+                Modifier.clip(MaterialTheme.shapes.medium).background(colour.copy(alpha = 0.16f)).padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.group_page_replying_to, note.userName), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.group_page_replying_to, note.userName), style = MaterialTheme.typography.labelSmall, color = colour)
                     Text(note.text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                OutlinedButton(onClick = { replying = null }) { Text(stringResource(R.string.group_page_stop_replying), style = MaterialTheme.typography.labelSmall) }
+                Button(onClick = { replying = null }, colors = quietFill(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) { Text(stringResource(R.string.group_page_stop_replying), style = MaterialTheme.typography.labelSmall) }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             // One emoji button opens the whole list, as chat apps do.
-            OutlinedButton(
+            Button(
                 onClick = { returnTo = first; picking = !picking },
+                colors = quietFill(),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 modifier = Modifier.focusRequester(first).semantics(mergeDescendants = true) { contentDescription = emojiLabel },
             ) { Text("🙂", fontSize = 20.sp) }
@@ -270,7 +296,7 @@ fun ChatColumn(
             Row(Modifier.weight(1f).fadeEnd().horizontalScroll(rememberScrollState()).focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 picks.lines.forEach { words ->
                     val line = words.text()
-                    OutlinedButton(onClick = { send(line, ChatKind.TEXT) }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+                    Button(onClick = { send(line, ChatKind.TEXT) }, colors = quietFill(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
                         Text(line, maxLines = 1, style = MaterialTheme.typography.labelMedium)
                     }
                 }
@@ -283,10 +309,12 @@ fun ChatColumn(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (draft.isNotBlank()) send(draft, ChatKind.TEXT) }),
             )
-            Button(onClick = { send(draft, ChatKind.TEXT) }, enabled = draft.isNotBlank()) { Text(stringResource(R.string.chat_strip_send)) }
+            // Only once there's something to send.
+            if (draft.isNotBlank()) Button(onClick = { runCatching { box.requestFocus() }; send(draft, ChatKind.TEXT) }) { Text(stringResource(R.string.chat_strip_send)) }
         }
         sendProblem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
+    } }
     if (options) TvDialog({ options = false }, width = 420) {
         val top = remember { FocusRequester() }
         Text(optionsLabel, style = MaterialTheme.typography.headlineSmall)
@@ -312,6 +340,10 @@ fun ChatColumn(
         runCatching { first.requestFocus() }
     }
 }
+
+/** The chat's small buttons: a soft light fill rather than an outline, taking the theme's focus as every button does. */
+@Composable
+private fun quietFill() = androidx.tv.material3.ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.12f), contentColor = Color.White)
 
 /** Fades the top of the messages, where older ones scroll away. */
 private fun Modifier.fadeTop(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
@@ -340,8 +372,9 @@ private fun EmojiList(groups: List<EmojiGroup>, first: FocusRequester, onPick: (
             }
             group.emojis.forEachIndexed { i, emoji ->
                 item(key = "e-$emoji") {
-                    OutlinedButton(
+                    Button(
                         onClick = { onPick(emoji) },
+                        colors = quietFill(),
                         contentPadding = PaddingValues(4.dp),
                         modifier = (if (g == 0 && i == 0) Modifier.focusRequester(first) else Modifier).height(44.dp),
                     ) { Text(emoji, fontSize = 20.sp) }

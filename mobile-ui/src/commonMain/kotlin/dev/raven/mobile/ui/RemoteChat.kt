@@ -47,6 +47,8 @@ import dev.raven.core.partners.SessionReactions
 import dev.raven.core.remote.RemoteChatDo
 import dev.raven.core.remote.RemoteChatState
 import dev.raven.mobile.ui.res.Res
+import dev.raven.mobile.ui.res.group_page_byline
+import dev.raven.mobile.ui.res.group_page_you
 import dev.raven.mobile.ui.res.remote_chat_close_emoji
 import dev.raven.mobile.ui.res.remote_chat_emoji
 import dev.raven.mobile.ui.res.remote_chat_message
@@ -95,11 +97,26 @@ fun RemoteChatCard(chat: RemoteChatState, deviceName: String, send: (RemoteChatD
             return@Column
         }
         if (chat.recent.isEmpty()) Text(stringResource(Res.string.remote_chat_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        chat.recent.forEach { m ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(m.name, style = MaterialTheme.typography.labelMedium, color = accentColor(), fontWeight = FontWeight.Bold)
-                Text(m.at, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(m.text, fontSize = if (m.reaction) 22.sp else 14.sp)
+        val server = LocalAppContainer.current?.server
+        val me = server?.userId
+        val today = remember { "${dev.raven.android.nowMs() / 86_400_000}" }
+        val you = stringResource(Res.string.group_page_you)
+        androidx.compose.runtime.CompositionLocalProvider(
+            dev.raven.showviews.LocalFaceUrl provides { id -> server?.userImageUrl(id, today) },
+            dev.raven.showviews.LocalPeopleColours provides remember(chat.recent) { dev.raven.showviews.coloursFor(chat.recent.map { it.name }) },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                chat.recent.forEachIndexed { i, m ->
+                    fun joins(a: RemoteChatState.Line?, b: RemoteChatState.Line?) = a != null && b != null && a.name == b.name && a.userId == b.userId
+                    val mine = m.userId.isNotEmpty() && m.userId == me
+                    dev.raven.showviews.ChatBubble(
+                        dev.raven.core.partners.SessionPerson(m.userId, m.name),
+                        byline = stringResource(Res.string.group_page_byline, if (mine) you else m.name, m.at),
+                        text = m.text, reaction = m.reaction, mine = mine,
+                        first = !joins(chat.recent.getOrNull(i - 1), m), last = !joins(m, chat.recent.getOrNull(i + 1)),
+                        style = chatBubbleStyle(),
+                    )
+                }
             }
         }
         // Watching live together: one press each, without opening the list.
@@ -107,23 +124,15 @@ fun RemoteChatCard(chat: RemoteChatState, deviceName: String, send: (RemoteChatD
             ReactionRow(null, chat.emojis) { send(RemoteChatDo(RemoteChatDo.Kind.REACTION, text = it)) }
             ReactionRow(dev.raven.core.words.words("emoji_fill_screen").text(), SessionReactions.BIG) { send(RemoteChatDo(RemoteChatDo.Kind.REACTION, text = SessionReactions.big(it))) }
         }
-        if (chat.lines.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(chat.lines) { line -> SuggestionChip(onClick = { send(RemoteChatDo(RemoteChatDo.Kind.TEXT, text = line)) }, label = { Text(line) }) }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { picking = !picking }) {
-                Text(if (picking) "⌨️" else "🙂", fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = if (picking) closeEmojiLabel else emojiLabel })
-            }
-            OutlinedTextField(
-                draft, { draft = it.take(500) },
-                placeholder = { Text(stringResource(Res.string.remote_chat_message)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { sendText() }),
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = { sendText() }, enabled = draft.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(Res.string.remote_chat_send), tint = accentColor()) }
-        }
+        if (chat.lines.isNotEmpty()) ChatLines(chat.lines) { send(RemoteChatDo(RemoteChatDo.Kind.TEXT, text = it)) }
+        ChatMessageBox(
+            draft, { draft = it.take(500) }, stringResource(Res.string.remote_chat_message), stringResource(Res.string.remote_chat_send), onSend = { sendText() },
+            leading = {
+                IconButton(onClick = { picking = !picking }) {
+                    Text(if (picking) "⌨️" else "🙂", fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = if (picking) closeEmojiLabel else emojiLabel })
+                }
+            },
+        )
         if (picking) EmojiList(Emojis.groupsFor(QuickPicks(chat.emojis, chat.lines.map(dev.raven.core.words.Words::plain)), chat.session)) { emoji -> send(RemoteChatDo(RemoteChatDo.Kind.REACTION, text = emoji)); picking = false }
     }
 }

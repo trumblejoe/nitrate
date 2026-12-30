@@ -43,6 +43,18 @@ sealed interface ConversationLine {
     ) : ConversationLine
 }
 
+/** Which messages are drawn as one run: the same person's, one after another, close together, named and pictured once. */
+object ChatRuns {
+    private const val CLOSE_MS = 60_000L
+
+    fun joins(before: ConversationLine.Message?, after: ConversationLine.Message?): Boolean {
+        if (before == null || after == null || after.reply != null) return false
+        if (before.note.userId != after.note.userId || before.between != after.between || before.new != after.new) return false
+        val apart = if (after.between) after.note.atMs - before.note.atMs else after.note.positionMs - before.note.positionMs
+        return apart in 0..CLOSE_MS
+    }
+}
+
 /** The message a reply answers, as the viewer may see it. */
 sealed interface Reply {
     /** One the viewer has reached: quoted. */

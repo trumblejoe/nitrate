@@ -119,6 +119,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performMouseInput
 import org.junit.Rule
+import dev.raven.mobile.ui.SessionScenePeople
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlinx.coroutines.flow.first
@@ -326,8 +327,9 @@ class ScreenshotTest {
             chat.start("s1e2", 1_000_000) { true }
             chat.focus(listOf("g1"))
         }
+        val item by androidx.compose.runtime.produceState<dev.raven.core.model.MediaItem?>(null) { value = actions.server.getItem("s1e2") }
         PlayerSplit {
-            dev.raven.mobile.ui.ChatPane(chat, "Will", positionMs = { 1_000_000 }, picks = picks.value, reactions = true, replies = true, onClose = {}, showEmojis = emojis)
+            dev.raven.mobile.ui.ChatPane(chat, "Will", art = dev.raven.showviews.chatArtUrl(actions.server, item), positionMs = { 1_000_000 }, picks = picks.value, reactions = true, replies = true, onClose = {}, showEmojis = emojis)
         }
     }
 
@@ -4136,13 +4138,32 @@ class ScreenshotTest {
             recent = listOf(
                 dev.raven.core.remote.RemoteChatState.Line("Will", "0:04", "The opening shot!"),
                 dev.raven.core.remote.RemoteChatState.Line("Will", "0:06", "😱", reaction = true),
+                dev.raven.core.remote.RemoteChatState.Line("Me", "0:09", "I called it.", userId = "user-1"),
+                dev.raven.core.remote.RemoteChatState.Line("Suzy", "0:12", "You always say that", userId = "user-3"),
             ),
             emojis = listOf("👻") + dev.raven.core.companion.QUICK_REACTIONS, lines = listOf("Iris!", "No way!", "Called it"),
         )
-        shoot("phone-remote-chat") { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { dev.raven.mobile.ui.RemoteChatCard(state, "Living room TV") { sent += it } } }
+        shoot("phone-remote-chat") { a -> androidx.compose.runtime.CompositionLocalProvider(dev.raven.mobile.ui.LocalAppContainer provides a.container) { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { dev.raven.mobile.ui.RemoteChatCard(state, "Living room TV") { sent += it } } } }
+        compose.onNodeWithText("You · 0:09").assertExists()
         compose.onNodeWithText("Iris!").performClick()
         compose.onNodeWithText("Turn off").performClick()
         check(sent == listOf(dev.raven.core.remote.RemoteChatDo(dev.raven.core.remote.RemoteChatDo.Kind.TEXT, text = "Iris!"), dev.raven.core.remote.RemoteChatDo(dev.raven.core.remote.RemoteChatDo.Kind.TURN, on = false))) { sent.toString() }
+    }
+
+    /** A session of a dozen on a phone held upright: everyone fits, on two lines; once some react, only they show. */
+    @Test fun sessionPeopleDozen() {
+        val names = listOf("Will", "Suzy", "Frank", "Tommy", "Jane", "Alexandria", "Kim", "Marcus", "Priya", "Oliver", "Beatriz", "Sam")
+        val dozen = names.mapIndexed { i, n -> dev.raven.core.partners.SessionPerson("person-$i", n) }
+        val scene = dev.raven.showviews.SessionScene().apply { people = dozen }
+        shoot("phone-session-people-dozen") { a ->
+            Box(Modifier.fillMaxSize().background(Color(0xFF203040))) { SessionScenePeople(scene, "s", a.container, { true }) }
+        }
+        names.forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.runOnUiThread { dozen.take(9).forEach { scene.react(it, "😂", 1_000) }; scene.react(dozen[9], "😮", 1_000) }
+        settle(1_200)
+        compose.onNodeWithText("Will, Suzy and 7 others").assertIsDisplayed()
+        compose.onNodeWithText("Sam").assertDoesNotExist()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/phone-session-reactions.png")
     }
 
     /** In a Live Group Session the card has reactions to send with one press, and those that fill the screen. */

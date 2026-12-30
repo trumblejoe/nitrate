@@ -1,6 +1,7 @@
 package dev.raven.tv.ui.partners
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -435,7 +436,8 @@ private fun ConversationPanel(
             // The newest always whole: what there's no room for goes from the top.
             val lines = androidx.compose.foundation.lazy.rememberLazyListState()
             LazyColumn(Modifier.weight(1f).fadingEdges(lines, 24.dp, reversed = true), lines, reverseLayout = true, userScrollEnabled = false, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Top)) {
-                items(shown?.latest.orEmpty().asReversed()) { MessageLine(it) }
+                val latest = shown?.latest.orEmpty().asReversed()
+                items(latest) { MessageLine(it) }
             }
             shown?.furtherOn?.let { FurtherOn(it) }
         }
@@ -460,25 +462,29 @@ private fun ConversationPanel(
     }
 }
 
+/** A message as the chat draws it (show-views `ChatBubble`), in a run with those [before] and [after] it; [focused]: the theme's focus mark round it. */
 @Composable
-internal fun MessageLine(line: ConversationLine.Message) {
+internal fun MessageLine(line: ConversationLine.Message, before: ConversationLine.Message? = null, after: ConversationLine.Message? = null, focused: Boolean = false) {
     val note = line.note
+    val tokens = dev.raven.tv.ui.theme.LocalThemeTokens.current
     val who = if (line.mine) stringResource(R.string.group_page_you) else note.userName
     val whenSaid = if (line.between) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(note.atMs))
     else stringResource(R.string.group_page_at, formatClock(note.positionMs))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Avatar(who, 28.dp)
-        Column {
-            Text(
-                stringResource(R.string.group_page_byline, who, whenSaid), style = MaterialTheme.typography.labelMedium,
-                color = if (line.new) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            line.reply?.let { ReplyQuote(it) }
-            if (note.kind == dev.raven.core.companion.ChatKind.REACTION) Text(note.text, fontSize = 24.sp)
-            else Text(dev.raven.core.companion.Notes.text(note).text(), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (line.reactions.isNotEmpty()) Reactions(line.reactions)
-        }
-    }
+    dev.raven.showviews.ChatBubble(
+        dev.raven.core.partners.SessionPerson(note.userId, note.userName),
+        byline = stringResource(R.string.group_page_byline, who, whenSaid),
+        text = dev.raven.core.companion.Notes.text(note).text(),
+        reaction = note.kind == dev.raven.core.companion.ChatKind.REACTION, mine = line.mine, new = line.new,
+        first = !dev.raven.core.companion.ChatRuns.joins(before, line), last = !dev.raven.core.companion.ChatRuns.joins(line, after),
+        style = dev.raven.showviews.ChatBubbleStyle(
+            name = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+            text = MaterialTheme.typography.bodyMedium, emojiSp = 34f, face = 28.dp, corner = tokens.cornerLarge.dp,
+            accent = MaterialTheme.colorScheme.primary, maxWidth = 300.dp, maxLines = 6,
+        ),
+        frame = if (focused) androidx.compose.foundation.BorderStroke(tokens.focusWidth.dp.coerceIn(2.dp, 3.dp), Color(tokens.focus)) else null,
+        reply = line.reply?.let { { ReplyQuote(it) } },
+        reactions = line.reactions.takeIf { it.isNotEmpty() }?.let { { Reactions(it) } },
+    )
 }
 
 /** A card's focus frame in the theme's focus colour and width, in its medium corner. */
@@ -494,27 +500,24 @@ internal fun themedCardFrame(): androidx.tv.material3.CardBorder {
 
 /**
  * A message that takes focus (the D-pad moves through the conversation; OK offers reactions and
- * Reply): framed in the theme's focus colour at its focus width, in its medium corner, over a faint wash.
+ * Reply): the whole line, so ▲ and ▼ find it at either side, with the theme's focus mark drawn round its bubble.
  */
 @Composable
-internal fun FocusableMessage(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val tokens = dev.raven.tv.ui.theme.LocalThemeTokens.current
-    val shape = MaterialTheme.shapes.medium
+internal fun FocusableMessage(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable (focused: Boolean) -> Unit) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val words = MaterialTheme.colorScheme.onSurface
     androidx.tv.material3.Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape),
+        interactionSource = interaction,
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.ui.graphics.RectangleShape),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            focusedContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-            focusedContentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        border = androidx.tv.material3.ClickableSurfaceDefaults.border(
-            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(tokens.focusWidth.dp.coerceAtLeast(2.dp), Color(tokens.focus)), shape = shape),
+            containerColor = Color.Transparent, contentColor = words, focusedContainerColor = Color.Transparent, focusedContentColor = words,
+            pressedContainerColor = Color.Transparent, pressedContentColor = words,
         ),
         scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1f),
-    ) { Box(Modifier.padding(8.dp)) { content() } }
+    ) { Box(Modifier.padding(2.dp)) { content(focused) } }
 }
 
 /** The message a reply answers: quoted when the user has reached it, else only who wrote it. */
@@ -538,10 +541,10 @@ private fun ReplyQuote(reply: Reply) {
 /** A message's reactions ("emoji 2"), the user's own lit. */
 @Composable
 private fun Reactions(reactions: List<ReactionCount>) {
-    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         reactions.forEach { r ->
             Row(
-                Modifier.background(if (r.mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant, dev.raven.tv.ui.theme.pillShape())
+                Modifier.background(if (r.mine) androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.primary, 0.45f) else MaterialTheme.colorScheme.surfaceVariant, dev.raven.tv.ui.theme.pillShape())
                     .padding(horizontal = 8.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -599,9 +602,10 @@ private fun WholeConversation(shown: ShownConversation?, onSeen: () -> Unit, onC
     val lines = shown?.lines.orEmpty()
     val list = rememberLazyListState()
     LaunchedEffect(lines.size) { if (lines.isNotEmpty()) list.scrollToItem(lines.size); onSeen() }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val colours = remember(lines) { dev.raven.showviews.coloursFor(lines.filterIsInstance<ConversationLine.Message>().map { it.note.userName }) }
+    androidx.compose.runtime.CompositionLocalProvider(dev.raven.showviews.LocalPeopleColours provides colours) { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.group_page_conversation), style = MaterialTheme.typography.headlineSmall)
-        LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (lines.isEmpty() && shown?.furtherOn == null) item("empty") { Text(stringResource(R.string.group_page_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(lines.size) { i ->
                 when (val line = lines[i]) {
@@ -610,12 +614,14 @@ private fun WholeConversation(shown: ShownConversation?, onSeen: () -> Unit, onC
                         modifier = Modifier.padding(start = 8.dp, top = 6.dp),
                     )
                     // Each message takes focus so the D-pad moves through the conversation; OK reacts or replies.
-                    is ConversationLine.Message -> FocusableMessage(onClick = { onChoose?.invoke(line) }) { MessageLine(line) }
+                    is ConversationLine.Message -> FocusableMessage(onClick = { onChoose?.invoke(line) }) { focused ->
+                        MessageLine(line, lines.getOrNull(i - 1) as? ConversationLine.Message, lines.getOrNull(i + 1) as? ConversationLine.Message, focused)
+                    }
                 }
             }
             shown?.furtherOn?.let { item("further") { FurtherOn(it) } }
         }
-    }
+    } }
 }
 
 /**

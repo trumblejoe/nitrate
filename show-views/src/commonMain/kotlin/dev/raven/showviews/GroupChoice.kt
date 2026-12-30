@@ -53,7 +53,29 @@ fun rememberTogetherTabs(rows: List<MediaRow>, info: PartnersInfo?, standings: M
 /** The colour behind a person's initial, the same wherever they're shown. */
 fun personColour(name: String): Color = PersonColours[(name.hashCode() and 0x7fffffff) % PersonColours.size]
 
+/**
+ * A colour each for people shown together: [personColour] where it's free, else the next one, so no
+ * two share one until there are more people than colours. The same whatever order they come in.
+ */
+fun coloursFor(names: Collection<String>): Map<String, Color> {
+    val taken = HashSet<Int>()
+    return names.distinct().sorted().associateWith { name ->
+        if (taken.size == PersonColours.size) taken.clear()
+        var i = (name.hashCode() and 0x7fffffff) % PersonColours.size
+        while (!taken.add(i)) i = (i + 1) % PersonColours.size
+        PersonColours[i]
+    }
+}
+
+/** The colours of the people shown together here ([coloursFor]); anyone else has their usual one. */
+val LocalPeopleColours = androidx.compose.runtime.staticCompositionLocalOf<Map<String, Color>> { emptyMap() }
+
+@androidx.compose.runtime.Composable
+fun colourOf(name: String): Color = LocalPeopleColours.current[name] ?: personColour(name)
+
 /** The initial on [personColour]. */
 val PersonInk = Color(0xFF10131C)
 
-private val PersonColours = listOf(Color(0xFFE0A25B), Color(0xFF6FC3B2), Color(0xFF7C9CFF), Color(0xFFC98BE0), Color(0xFFE07A7A), Color(0xFF9AD07A))
+private val PersonColours = listOf(Color(0xFFE0A25B), Color(0xFF6FC3B2), Color(0xFF7C9CFF), Color(0xFFC98BE0), Color(0xFFE07A7A), Color(0xFF9AD07A),
+    // A dozen, so a large group rarely shares one.
+    Color(0xFFF2C94C), Color(0xFF5BC0EB), Color(0xFFF29AB2), Color(0xFFB8A9FF), Color(0xFF7ADBA0), Color(0xFFF08A5D))

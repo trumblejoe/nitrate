@@ -65,11 +65,12 @@ internal fun rememberSessionPlayback(container: AppContainer?, itemId: String?, 
  */
 @Composable
 internal fun androidx.compose.foundation.layout.BoxScope.SessionScenePeople(scene: dev.raven.showviews.SessionScene, sessionId: String, server: dev.raven.core.MediaServer, controlsUp: () -> Boolean) {
-    dev.raven.showviews.SessionBursts(scene, dev.raven.core.discover.Discover.moves(dev.raven.tv.ui.components.LocalDisplayPrefs.current), Modifier.matchParentSize())
+    val moves = dev.raven.core.discover.Discover.moves(dev.raven.tv.ui.components.LocalDisplayPrefs.current)
+    dev.raven.showviews.SessionBursts(scene, moves, Modifier.matchParentSize())
     dev.raven.showviews.SessionPeople(
         scene, controlsUp, { server.userImageUrl(it.id, sessionId) },
-        dev.raven.showviews.SessionPeopleStyle(MaterialTheme.typography.titleSmall.copy(color = Color.White), 32.dp, 24f),
-        Modifier.align(Alignment.BottomStart).padding(start = 48.dp, end = 48.dp, bottom = CONTROLS_HEIGHT),
+        dev.raven.showviews.SessionPeopleStyle(MaterialTheme.typography.labelMedium.copy(color = Color.White), 44.dp, 30f),
+        Modifier.align(Alignment.BottomStart).padding(start = 48.dp, end = 48.dp, bottom = CONTROLS_HEIGHT), moves,
     )
 }
 

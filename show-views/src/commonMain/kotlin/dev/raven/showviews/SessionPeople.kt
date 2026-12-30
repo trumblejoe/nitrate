@@ -5,23 +5,22 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -32,20 +31,22 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import dev.raven.android.nowMs
 import dev.raven.android.partners.SessionPlayback
 import dev.raven.android.words.text
@@ -55,13 +56,12 @@ import dev.raven.core.partners.SessionGreeting
 import dev.raven.core.partners.SessionPerson
 import dev.raven.core.partners.SessionReaction
 import dev.raven.core.partners.SessionReactions
-import dev.raven.core.words.Words
-import dev.raven.core.words.listed
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** One reaction filling the screen, until it's over. */
 class SessionBurst(val id: Int, val emoji: String)
@@ -130,63 +130,70 @@ fun rememberSessionScene(playback: SessionPlayback?, chat: TimelineChat?, positi
 data class SessionPeopleStyle(val name: TextStyle, val picture: Dp, val emojiSp: Float)
 
 /**
- * Who is in the Live Group Session, by picture and name: while [controlsUp], for a few seconds as it
- * starts and at the credits, and whoever reacts as they do, with what they reacted with. Nothing here
- * takes focus or a touch. Place it where the names go.
+ * Who is in the Live Group Session, each a face with their name under it: everyone while
+ * [controlsUp] and for a few seconds as it starts and at the credits; while a reaction shows, only
+ * whoever left it, with what they reacted with. A dozen people take one line on a TV and wrap on a
+ * narrow phone. Nothing here takes focus or a touch. Place it where the names go.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SessionPeople(scene: SessionScene, controlsUp: () -> Boolean, pictureOf: (SessionPerson) -> String?, style: SessionPeopleStyle, modifier: Modifier = Modifier) {
-    val shown = controlsUp() || scene.greeting
-    val reacting = scene.reactions.filter { scene.nowMs - it.atMs < SessionReactions.SHOW_MS }.flatMap { it.people }.map { it.id }.toSet()
-    Row(modifier, verticalAlignment = Alignment.Bottom) {
-        scene.reactions.forEach { r ->
-            key(r.emoji) {
-                val there = remember { MutableTransitionState(false) }
-                there.targetState = scene.nowMs - r.atMs < SessionReactions.SHOW_MS
-                AnimatedVisibility(there, enter = fadeIn(), exit = fadeOut(tween(FADE_MS))) {
-                    val size by animateFloatAsState(if (r.big) maxOf(r.size, 1.6f) else r.size, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow), label = "joined")
-                    Chip {
-                        r.people.take(MOST).forEach { Picture(it, pictureOf(it), style) }
-                        BasicText(listed(r.people.map { Words.plain(it.name) }).text(), Modifier.widthIn(max = NAMES_WIDTH), style = style.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        BasicText(r.emoji, style = TextStyle(fontSize = (style.emojiSp * size).sp))
+fun SessionPeople(scene: SessionScene, controlsUp: () -> Boolean, pictureOf: (SessionPerson) -> String?, style: SessionPeopleStyle, modifier: Modifier = Modifier, moves: Boolean = true) {
+    val everyone = (controlsUp() || scene.greeting) && scene.reactions.isEmpty()
+    // Read over any picture without a slab behind them.
+    val name = style.name.copy(shadow = Shadow(Color.Black, Offset(0f, 1f), 8f), textAlign = TextAlign.Center)
+    val cell = style.picture * 1.55f
+    val colours = remember(scene.people) { coloursFor(scene.people.map { it.name }) }
+    CompositionLocalProvider(LocalPeopleColours provides colours) { Box(modifier, contentAlignment = Alignment.BottomStart) {
+        AnimatedVisibility(everyone, enter = fadeIn(), exit = fadeOut()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                scene.people.forEach { p ->
+                    key(p.id) {
+                        Column(Modifier.width(cell), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            PersonFace(p, pictureOf(p), style.picture)
+                            BasicText(p.name, style = name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
         }
-        scene.people.forEach { p ->
-            key(p.id) {
-                AnimatedVisibility(shown && p.id !in reacting, enter = fadeIn(), exit = fadeOut()) {
-                    Chip {
-                        Picture(p, pictureOf(p), style)
-                        BasicText(p.name, Modifier.widthIn(max = NAMES_WIDTH), style = style.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.Bottom) {
+            scene.reactions.forEach { r ->
+                key(r.emoji) {
+                    val there = remember { MutableTransitionState(false) }
+                    there.targetState = scene.nowMs - r.atMs < SessionReactions.SHOW_MS
+                    AnimatedVisibility(there, enter = fadeIn(), exit = fadeOut(tween(FADE_MS))) { Reacted(r, pictureOf, style, name, cell, moves) }
                 }
             }
         }
+    } }
+}
+
+/** One reaction: the faces of whoever left it, overlapping, the emoji popping out beside them, and their names. */
+@Composable
+private fun Reacted(r: SessionReaction, pictureOf: (SessionPerson) -> String?, style: SessionPeopleStyle, name: TextStyle, cell: Dp, moves: Boolean) {
+    val full = if (r.big) maxOf(r.size, 1.6f) else r.size
+    val size = remember { Animatable(if (moves) 0.3f else full) }
+    LaunchedEffect(full, r.atMs) {
+        if (!moves) { size.snapTo(full); return@LaunchedEffect }
+        // It jumps each time someone joins in.
+        size.animateTo(full, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow), initialVelocity = 4f)
     }
-}
-
-@Composable
-private fun Chip(content: @Composable () -> Unit) {
-    Row(
-        Modifier.padding(end = 10.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(start = 4.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) { content() }
-}
-
-/** Their picture in a circle, over their initial (which shows without one). */
-@Composable
-private fun Picture(person: SessionPerson, url: String?, style: SessionPeopleStyle) {
-    Box(Modifier.size(style.picture).clip(CircleShape).background(personColour(person.name)), contentAlignment = Alignment.Center) {
-        BasicText(person.name.take(1).uppercase(), style = style.name.copy(color = PersonInk, fontWeight = FontWeight.Bold))
-        if (url != null) AsyncImage(url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(-style.picture * 0.22f)) {
+            Faces(r.people, { pictureOf(it) }, style.picture)
+            // Laid out at its full size and scaled as it's drawn, so nothing beside it shifts while it bounces.
+            BasicText(
+                r.emoji, style = TextStyle(fontSize = (style.emojiSp * full).sp, shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 2f), 10f)),
+                modifier = Modifier.graphicsLayer { val s = size.value / full; scaleX = s; scaleY = s; transformOrigin = TransformOrigin(0.2f, 0.9f) },
+            )
+        }
+        BasicText(SessionReactions.names(r.people).text(), Modifier.widthIn(min = cell, max = NAMES_WIDTH), style = name, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /**
- * The reactions that fill the screen, rising over the video for a moment. Without [moves] (Reduce
- * motion, effects off, Easy mode) nothing rises: the reaction beside the name is larger instead.
+ * The reactions that fill the screen, each in its own way for a moment. Without [moves] (Reduce
+ * motion, effects off, Easy mode) nothing moves: the reaction beside the name is larger instead.
  */
 @Composable
 fun SessionBursts(scene: SessionScene, moves: Boolean, modifier: Modifier = Modifier) {
@@ -198,17 +205,36 @@ fun SessionBursts(scene: SessionScene, moves: Boolean, modifier: Modifier = Modi
     }
 }
 
-private class Riser(val x: Float, val start: Float, val scale: Float, val sway: Float, val turns: Float)
+/** How each fills the screen: hearts float up beating, hands clap where they appear, faces roll up laughing, confetti falls, flames lick up from the bottom. */
+private enum class BurstKind(val glow: Color) {
+    FLOAT(Color(0xFFFF3B5C)), CLAP(Color(0xFFFFC24B)), ROLL(Color(0xFFFFD84B)), CONFETTI(Color(0xFF9B6BFF)), FLAMES(Color(0xFFFF6A1F));
+
+    companion object {
+        fun of(emoji: String) = when (emoji) {
+            "👏" -> CLAP
+            "😂" -> ROLL
+            "🎉" -> CONFETTI
+            "🔥" -> FLAMES
+            else -> FLOAT
+        }
+    }
+}
+
+/** One piece of a burst: where across, when it starts (0..1), and what sets it apart from its neighbours (0..1 each). */
+private class Piece(val x: Float, val start: Float, val a: Float, val b: Float, val c: Float)
 
 @Composable
 private fun Burst(burst: SessionBurst, modifier: Modifier, onOver: () -> Unit) {
     val measurer = rememberTextMeasurer()
+    val kind = remember(burst.emoji) { BurstKind.of(burst.emoji) }
     // Measured once and moved in the draw phase only: a Fire TV has little to spare while it plays.
     val glyph = remember(burst.emoji) { measurer.measure(burst.emoji, TextStyle(fontSize = 44.sp)) }
-    val risers = remember(burst.id) {
-        val random = Random(burst.id)
-        List(RISERS) { i -> Riser((i + random.nextFloat()) / RISERS, random.nextFloat() * 0.4f, 0.6f + random.nextFloat() * 0.8f, random.nextFloat() * 2f - 1f, 1f + random.nextFloat()) }
+    fun pieces(count: Int, seed: Int): List<Piece> {
+        val random = Random(seed)
+        return List(count) { i -> Piece((i + random.nextFloat()) / count, random.nextFloat() * 0.4f, random.nextFloat(), random.nextFloat(), random.nextFloat()) }
     }
+    val glyphs = remember(burst.id) { pieces(if (kind == BurstKind.CONFETTI) 8 else GLYPHS, burst.id) }
+    val paper = remember(burst.id) { if (kind == BurstKind.CONFETTI) pieces(PAPER, burst.id + 1) else emptyList() }
     val time = remember { Animatable(0f) }
     val over by rememberUpdatedState(onOver)
     LaunchedEffect(Unit) {
@@ -217,18 +243,62 @@ private fun Burst(burst: SessionBurst, modifier: Modifier, onOver: () -> Unit) {
     }
     Canvas(modifier) {
         val t = time.value
-        risers.forEach { r ->
-            val along = ((t - r.start) / 0.6f).takeIf { it in 0f..1f } ?: return@forEach
-            val x = r.x * size.width + sin(along * r.turns * 2 * PI).toFloat() * r.sway * 24.dp.toPx() - glyph.size.width / 2f
-            val y = size.height - along * size.height * 0.95f
-            withTransform({ translate(x, y); scale(r.scale, r.scale, Offset.Zero) }) {
-                drawText(glyph, alpha = (minOf(along / 0.12f, (1f - along) / 0.35f)).coerceIn(0f, 1f) * 0.9f)
+        // A breath of its colour from the bottom edge.
+        drawRect(Brush.verticalGradient(0.55f to Color.Transparent, 1f to kind.glow.copy(alpha = 0.3f * sin(t * PI).toFloat())))
+        paper.forEach { p ->
+            val along = ((t - p.start) / 0.6f).takeIf { it in 0f..1f } ?: return@forEach
+            val x = p.x * size.width + sin((along * 2 + p.a) * 2 * PI).toFloat() * 18.dp.toPx()
+            val y = -20.dp.toPx() + along * size.height * (0.7f + 0.35f * p.b)
+            withTransform({ translate(x, y); rotate(along * 720f * (p.c - 0.5f) * 2f, Offset.Zero); scale(1f, 0.35f + 0.65f * abs(sin((along * 3 + p.b) * PI)).toFloat(), Offset.Zero) }) {
+                drawRect(PAPER_COLOURS[(p.c * 97).toInt() % PAPER_COLOURS.size], Offset(-5.dp.toPx(), -8.dp.toPx()), Size(10.dp.toPx(), 16.dp.toPx()), alpha = ((1f - along) / 0.3f).coerceIn(0f, 1f))
+            }
+        }
+        glyphs.forEach { p ->
+            val along = ((t - p.start) / 0.6f).takeIf { it in 0f..1f } ?: return@forEach
+            var x = p.x * size.width
+            var y = size.height - along * size.height * 0.95f
+            var scale = 0.6f + p.a * 0.8f
+            var turn = 0f
+            var alpha = minOf(along / 0.12f, (1f - along) / 0.35f)
+            when (kind) {
+                BurstKind.FLOAT -> {
+                    x += sin(along * (1f + p.b) * 2 * PI).toFloat() * (p.c * 2f - 1f) * 28.dp.toPx()
+                    scale *= 1f + 0.12f * sin(along * 10 * PI).toFloat()
+                    turn = (p.c - 0.5f) * 30f
+                }
+                BurstKind.CLAP -> {
+                    y = size.height * (0.3f + 0.6f * p.b) - along * 40.dp.toPx()
+                    // In with a bounce, then clapping.
+                    scale *= if (along < 0.2f) along / 0.2f * 1.25f else 1f + 0.2f * abs(sin(along * 7 * PI)).toFloat()
+                    turn = sin(along * 14 * PI).toFloat() * 10f
+                    alpha = minOf(along / 0.08f, (1f - along) / 0.25f)
+                }
+                BurstKind.ROLL -> turn = (p.b - 0.5f) * 60f + sin(along * 6 * PI).toFloat() * 28f
+                BurstKind.CONFETTI -> {
+                    // Thrown up from both bottom corners, falling back.
+                    val left = p.x < 0.5f
+                    x = if (left) along * size.width * (0.15f + 0.3f * p.b) else size.width - along * size.width * (0.15f + 0.3f * p.b)
+                    y = size.height * (1f - (0.5f + 0.35f * p.a) * 4f * along * (1f - along))
+                    turn = along * if (left) 200f else -200f
+                }
+                BurstKind.FLAMES -> {
+                    val rise = along * along
+                    y = size.height * (1.02f - rise * (0.3f + 0.35f * p.b))
+                    x += sin((along * 5 + p.c) * PI).toFloat() * 10.dp.toPx()
+                    scale = (1.1f + p.a) * (1f - 0.6f * rise) * (1f + 0.08f * sin((along * 16 + p.b) * PI).toFloat())
+                    alpha = minOf(along / 0.1f, (1f - along) / 0.5f)
+                }
+            }
+            val centre = Offset(glyph.size.width / 2f, glyph.size.height / 2f)
+            withTransform({ translate(x - centre.x, y - centre.y); rotate(turn, centre); scale(scale, scale, centre) }) {
+                drawText(glyph, alpha = alpha.coerceIn(0f, 1f) * 0.92f)
             }
         }
     }
 }
 
-private const val RISERS = 22
+private const val GLYPHS = 24
+private const val PAPER = 60
+private val PAPER_COLOURS = listOf(Color(0xFFFF5C7A), Color(0xFFFFC24B), Color(0xFF5CD6A0), Color(0xFF5CA8FF), Color(0xFFB07CFF), Color.White)
 private const val FADE_MS = 600
-private const val MOST = 4
-private val NAMES_WIDTH = 220.dp
+private val NAMES_WIDTH = 240.dp

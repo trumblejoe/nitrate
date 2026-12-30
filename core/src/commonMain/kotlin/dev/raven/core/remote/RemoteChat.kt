@@ -34,7 +34,7 @@ data class RemoteChatState(
     /** In a Live Group Session: the phone offers one-press reactions, and those that fill the screen. */
     val session: Boolean = false,
 ) {
-    @Serializable data class Line(val name: String, val at: String, val text: String, val reaction: Boolean = false)
+    @Serializable data class Line(val name: String, val at: String, val text: String, val reaction: Boolean = false, val userId: String = "")
 
     companion object {
         const val STATE = "Raven.ChatState"
@@ -66,7 +66,7 @@ data class RemoteChatState(
             itemId = itemId,
             on = on,
             line = say(Threads.line(replaying.takeIf { on }, threads, who, offsetAt = offsetAt)),
-            recent = if (on) history.takeLast(RECENT).map { Line(it.userName, Moments.clock(it.positionMs), say(Notes.text(it)), it.kind == ChatKind.REACTION) } else emptyList(),
+            recent = if (on) history.takeLast(RECENT).map { Line(it.userName, Moments.clock(it.positionMs), say(Notes.text(it)), it.kind == ChatKind.REACTION, it.userId) } else emptyList(),
             emojis = emojis,
             lines = lines.map { say(it) },
             session = session,

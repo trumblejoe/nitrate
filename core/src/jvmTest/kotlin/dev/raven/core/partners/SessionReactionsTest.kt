@@ -2,6 +2,7 @@ package dev.raven.core.partners
 
 import dev.raven.core.model.MediaSegment
 import dev.raven.core.model.SegmentKind
+import dev.raven.core.words.english
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -73,5 +74,12 @@ class SessionReactionsTest {
         assertFalse(g.showing(10_000, 990_000, 1_000_000, emptyList(), held = false))
         assertEquals(980_000L, SessionGreeting.endAtMs(1_000_000, emptyList()))
         assertEquals(null, SessionGreeting.endAtMs(0, emptyList()))
+    }
+
+    @Test fun namesUpToThreeThenCounts() {
+        fun of(n: Int) = SessionReactions.names(List(n) { SessionPerson("$it", "P$it") })
+        assertEquals("P0, P1 and P2", of(3).english())
+        assertEquals("P0, P1 and 2 others", of(4).english())
+        assertEquals("P0, P1 and 10 others", of(12).english())
     }
 }

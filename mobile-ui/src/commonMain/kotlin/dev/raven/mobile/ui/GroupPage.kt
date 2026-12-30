@@ -48,6 +48,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -381,7 +383,7 @@ internal fun Avatars(names: List<String>, size: androidx.compose.ui.unit.Dp = 36
 @Composable
 internal fun Avatar(name: String, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
     Box(
-        modifier.size(size).border(2.dp, MaterialTheme.colorScheme.background, CircleShape).background(dev.raven.showviews.personColour(name), CircleShape),
+        modifier.size(size).border(2.dp, MaterialTheme.colorScheme.background, CircleShape).background(dev.raven.showviews.colourOf(name), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(name.take(1).uppercase(), color = dev.raven.showviews.PersonInk, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
@@ -490,7 +492,8 @@ fun GroupConversationScreen(actions: AppActions, groupId: String, titleId: Strin
             Text(state.group?.label?.text() ?: "", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text(state.title?.name ?: "", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(horizontal = ScreenPadding, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val colours = remember(lines) { dev.raven.showviews.coloursFor(lines.filterIsInstance<ConversationLine.Message>().map { it.note.userName }) }
+        androidx.compose.runtime.CompositionLocalProvider(dev.raven.showviews.LocalPeopleColours provides colours) { LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(horizontal = ScreenPadding, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             if (shown != null && lines.isEmpty() && shown.furtherOn == null) item("empty") {
                 Text(stringResource(Res.string.group_page_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -501,7 +504,7 @@ fun GroupConversationScreen(actions: AppActions, groupId: String, titleId: Strin
                         modifier = Modifier.fillMaxWidth().padding(top = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                     is ConversationLine.Message -> MessageBubble(
-                        line,
+                        line, before = lines.getOrNull(i - 1) as? ConversationLine.Message, after = lines.getOrNull(i + 1) as? ConversationLine.Message,
                         onChoose = if (canChoose) ({ choosing = line }) else null,
                         onReaction = if (page.reactionsOn) ({ r -> react(line.note, r.emoji, !r.mine) }) else null,
                     )
@@ -521,7 +524,7 @@ fun GroupConversationScreen(actions: AppActions, groupId: String, titleId: Strin
                     }
                 }
             }
-        }
+        } }
         error?.let { Text(it.text(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = ScreenPadding)) }
         replying?.let { note ->
             Row(
@@ -535,16 +538,10 @@ fun GroupConversationScreen(actions: AppActions, groupId: String, titleId: Strin
                 IconButton(onClick = { replying = null }) { Icon(Icons.Filled.Close, stringResource(Res.string.group_page_stop_replying)) }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            val label = stringResource(Res.string.group_page_message)
-            OutlinedTextField(
-                text, { text = it }, Modifier.weight(1f), placeholder = { Text(label) }, singleLine = true, shape = RoundedCornerShape(24.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }),
-            )
-            IconButton(onClick = { send() }, enabled = text.isNotBlank()) {
-                Icon(Icons.AutoMirrored.Filled.Send, stringResource(Res.string.group_page_send))
-            }
-        }
+        ChatMessageBox(
+            text, { text = it }, stringResource(Res.string.group_page_message), stringResource(Res.string.group_page_send), onSend = { send() },
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+        )
     }
     choosing?.let { line ->
         MessageChoices(
@@ -589,33 +586,81 @@ internal fun MessageChoices(
     }
 }
 
+/** A message as every chat draws it (show-views `ChatBubble`), in a run with those [before] and [after] it. */
 @Composable
-internal fun MessageBubble(line: ConversationLine.Message, onChoose: (() -> Unit)?, onReaction: ((ReactionCount) -> Unit)?) {
+internal fun MessageBubble(
+    line: ConversationLine.Message,
+    onChoose: (() -> Unit)?,
+    onReaction: ((ReactionCount) -> Unit)?,
+    before: ConversationLine.Message? = null,
+    after: ConversationLine.Message? = null,
+) {
     val note = line.note
     val who = if (line.mine) stringResource(Res.string.group_page_you) else note.userName
     val whenSaid = if (line.between) formatDateTime(note.atMs) else stringResource(Res.string.group_page_at, formatClock(note.positionMs))
     val choices = stringResource(Res.string.group_page_message_choices)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (line.mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Top) {
-        if (!line.mine) {
-            Avatar(note.userName, 30.dp)
-            Spacer(Modifier.width(8.dp))
-        }
-        Column(horizontalAlignment = if (line.mine) Alignment.End else Alignment.Start) {
-            Column(
-                Modifier.widthIn(max = 300.dp).clip(MaterialTheme.shapes.large)
-                    .background(if (line.mine) accentColor().copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant)
-                    .then(if (onChoose != null) Modifier.clickable(onClickLabel = choices, onClick = onChoose) else Modifier)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-                Text(
-                    stringResource(Res.string.group_page_byline, who, whenSaid), style = MaterialTheme.typography.labelSmall,
-                    color = if (line.new) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                line.reply?.let { ReplyQuote(it) }
-                if (note.kind == dev.raven.core.companion.ChatKind.REACTION) Text(note.text, fontSize = 28.sp)
-                else Text(dev.raven.core.companion.Notes.text(note).text(), style = MaterialTheme.typography.bodyLarge)
-            }
-            if (line.reactions.isNotEmpty()) Reactions(line.reactions, onReaction, Modifier.padding(top = 4.dp))
+    dev.raven.showviews.ChatBubble(
+        dev.raven.core.partners.SessionPerson(note.userId, note.userName),
+        byline = stringResource(Res.string.group_page_byline, who, whenSaid),
+        text = dev.raven.core.companion.Notes.text(note).text(),
+        reaction = note.kind == dev.raven.core.companion.ChatKind.REACTION, mine = line.mine, new = line.new,
+        first = !dev.raven.core.companion.ChatRuns.joins(before, line), last = !dev.raven.core.companion.ChatRuns.joins(line, after),
+        style = chatBubbleStyle(),
+        choose = if (onChoose != null) Modifier.clip(MaterialTheme.shapes.medium).clickable(onClickLabel = choices, onClick = onChoose) else Modifier,
+        // Bubbles are dark on a light page too, so what's quoted inside takes the dark colours.
+        reply = line.reply?.let { { AlwaysDark { ReplyQuote(it) } } },
+        reactions = line.reactions.takeIf { it.isNotEmpty() }?.let { { Reactions(it, onReaction) } },
+    )
+}
+
+@Composable
+internal fun chatBubbleStyle() = dev.raven.showviews.ChatBubbleStyle(
+    name = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+    text = MaterialTheme.typography.bodyLarge, emojiSp = 40f, face = 30.dp,
+    corner = LocalDisplayPrefs.current.appTheme.tokens.cornerLarge.dp, accent = accentColor(), maxWidth = 300.dp,
+    light = MaterialTheme.colorScheme.background.luminance() > 0.5f,
+)
+
+/** The chat's message box: one soft pill, the emoji button ([leading]) inside it, and a bright round Send once there's something to send. */
+@Composable
+internal fun ChatMessageBox(
+    draft: String,
+    onDraft: (String) -> Unit,
+    placeholder: String,
+    sendLabel: String,
+    onSend: () -> Unit,
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    val accent = accentColor()
+    val fill = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.material3.TextField(
+            draft, onDraft, Modifier.weight(1f), placeholder = { Text(placeholder) }, singleLine = true, shape = pillShape(),
+            leadingIcon = leading,
+            colors = androidx.compose.material3.TextFieldDefaults.colors(
+                focusedContainerColor = fill, unfocusedContainerColor = fill,
+                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+            ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { if (draft.isNotBlank()) onSend() }),
+        )
+        if (draft.isNotBlank()) Box(
+            Modifier.size(48.dp).clip(CircleShape).background(accent).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onSend),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.AutoMirrored.Filled.Send, sendLabel, tint = if (accent.luminance() > 0.45f) Color.Black else Color.White) }
+    }
+}
+
+/** Short lines sent with one press each: soft pills in the accent. */
+@Composable
+internal fun ChatLines(lines: List<String>, onPick: (String) -> Unit) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(lines) { line ->
+            Box(
+                Modifier.heightIn(min = 40.dp).clip(pillShape()).background(accentColor().copy(alpha = 0.2f)).clickable(role = androidx.compose.ui.semantics.Role.Button) { onPick(line) }.padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(line, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1) }
         }
     }
 }
@@ -647,7 +692,7 @@ internal fun Reactions(reactions: List<ReactionCount>, onReaction: ((ReactionCou
             val shape = pillShape()
             Row(
                 Modifier.clip(shape)
-                    .background(if (r.mine) accentColor().copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant, shape)
+                    .background(if (r.mine) androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceVariant, accentColor(), 0.45f) else MaterialTheme.colorScheme.surfaceVariant, shape)
                     .then(if (onReaction != null) Modifier.clickable { onReaction(r) } else Modifier)
                     .semantics(mergeDescendants = true) { if (r.mine) stateDescription = yours }
                     .padding(horizontal = 8.dp, vertical = 3.dp),

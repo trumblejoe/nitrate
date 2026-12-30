@@ -211,11 +211,12 @@ fun SessionOverlay(
 /** Who is in the session, above the timeline, and the reactions that fill the screen. */
 @Composable
 fun androidx.compose.foundation.layout.BoxScope.SessionScenePeople(scene: dev.raven.showviews.SessionScene, sessionId: String, container: AppContainer, controlsUp: () -> Boolean) {
-    dev.raven.showviews.SessionBursts(scene, dev.raven.core.discover.Discover.moves(LocalDisplayPrefs.current), Modifier.matchParentSize())
+    val moves = dev.raven.core.discover.Discover.moves(LocalDisplayPrefs.current)
+    dev.raven.showviews.SessionBursts(scene, moves, Modifier.matchParentSize())
     dev.raven.showviews.SessionPeople(
         scene, controlsUp, { container.server.userImageUrl(it.id, sessionId) },
-        dev.raven.showviews.SessionPeopleStyle(MaterialTheme.typography.labelLarge.copy(color = Color.White), 28.dp, 22f),
-        Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 104.dp),
+        dev.raven.showviews.SessionPeopleStyle(MaterialTheme.typography.labelMedium.copy(color = Color.White), 38.dp, 26f),
+        Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 104.dp), moves,
     )
 }
 

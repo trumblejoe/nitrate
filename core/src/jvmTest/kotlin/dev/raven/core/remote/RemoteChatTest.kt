@@ -20,7 +20,7 @@ class RemoteChatTest {
             history = history, emojis = listOf("👻"), lines = listOf(Words.plain("Iris!")), say = { it.english() }, offsetAt = { 0 })
         assertEquals("Chat · Will", s.line)
         assertEquals(RemoteChatState.RECENT, s.recent.size)
-        assertEquals(RemoteChatState.Line("Will", "9:00", "🔥", reaction = true), s.recent.last())
+        assertEquals(RemoteChatState.Line("Will", "9:00", "🔥", reaction = true, userId = "will"), s.recent.last())
         assertEquals(s, RemoteChatState.decode(RemoteChatState.encode(s)))
         assertEquals("Replaying 1970/01/01 · Will", RemoteChatState.of("tv1", "ep1", true, "Will", "old", threads, history, emptyList(), emptyList(), { it.english() }) { 0 }.line)
         // Off: nothing of what was said goes to the phone.

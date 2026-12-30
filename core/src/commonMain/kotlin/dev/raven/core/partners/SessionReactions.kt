@@ -2,6 +2,9 @@ package dev.raven.core.partners
 
 import dev.raven.core.model.MediaSegment
 import dev.raven.core.model.SegmentKind
+import dev.raven.core.words.Words
+import dev.raven.core.words.listed
+import dev.raven.core.words.plural
 
 /** Someone in a Live Group Session as the player shows them: their name, and their picture by [id]. */
 data class SessionPerson(val id: String, val name: String)
@@ -61,6 +64,11 @@ object SessionReactions {
         )
         return others.map { if (it === same) joined else it }
     }
+
+    /** Whose it is: "Will, Suzy and Frank", and from four on "Will, Suzy and 10 others". */
+    fun names(people: List<SessionPerson>): Words =
+        if (people.size <= 3) listed(people.map { Words.plain(it.name) })
+        else plural("session_names_others", people.size - 2, people[0].name, people[1].name, people.size - 2)
 
     /** Those of [shown] still showing at [nowMs]. */
     fun current(shown: List<SessionReaction>, nowMs: Long): List<SessionReaction> = shown.filter { nowMs - it.atMs < SHOW_MS }

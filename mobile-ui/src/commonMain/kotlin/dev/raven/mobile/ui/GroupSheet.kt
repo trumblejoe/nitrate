@@ -3,7 +3,10 @@ package dev.raven.mobile.ui
 import dev.raven.android.words.said
 import dev.raven.core.words.code
 import dev.raven.android.words.text
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.filled.Close
@@ -244,8 +247,13 @@ fun PlayerChatPane(
     onClose: () -> Unit,
 ) {
     val container = actions.container
-    ChatPane(
+    // The title's artwork behind it and its colour through it; people's own pictures.
+    val art = remember(item?.id) { dev.raven.showviews.chatArtUrl(container.server, item) }
+    val today = remember { "${dev.raven.android.nowMs() / 86_400_000}" }
+    androidx.compose.runtime.CompositionLocalProvider(dev.raven.showviews.LocalFaceUrl provides { id -> container.server.userImageUrl(id, today) }) { ChatPane(
         chat = chat,
+        art = art,
+        people = chip?.group?.others.orEmpty().map { dev.raven.core.partners.SessionPerson(it.id, it.name) },
         who = WithChip.chatWho(chip, chatTitle).text(),
         positionMs = positionMs,
         picks = rememberPicks(actions, item),
@@ -253,7 +261,7 @@ fun PlayerChatPane(
         reactions = container.companionOffers("notereactions"),
         replies = container.companionOffers("notereplies"),
         onClose = onClose,
-    )
+    ) }
 }
 
 /** The chat as a pane (see [PlayerChatPane]). */
@@ -271,12 +279,23 @@ fun ChatPane(
     showEmojis: Boolean = false,
     /** The device's offset from UTC (minutes) at a moment, for a replay's date. */
     offsetAt: (Long) -> Int = { (timeZoneOffsetMsAt(it) / 60_000).toInt() },
-) {
-    Column(
+    /** The title's artwork, behind the top of it. */
+    art: String? = null,
+    /** Who it's with, for the faces beside its name (none given: whoever has written). */
+    people: List<dev.raven.core.partners.SessionPerson> = emptyList(),
+) = AlwaysDark {
+    val tint by dev.raven.mobile.platform.rememberArtworkColor(art)
+    val said by chat.history.collectAsState()
+    val colours = remember(people, said) { dev.raven.showviews.coloursFor(people.map { it.name } + said.map { it.userName }) }
+    // Dark like the player it's part of, on a light theme too.
+    TintedBackdrop(tint, Modifier) {
+    dev.raven.showviews.ChatArt(art, Modifier.fillMaxWidth().height(200.dp))
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground, dev.raven.showviews.LocalPeopleColours provides colours) { Column(
         Modifier.fillMaxSize().padding(horizontal = 14.dp).padding(top = 6.dp, bottom = 10.dp).imePadding(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Conversation(chat, who, positionMs, picks, offsetAt, onTurn, showEmojis, reactions, replies, onClose)
+        Conversation(chat, who, positionMs, picks, offsetAt, onTurn, showEmojis, reactions, replies, onClose, people)
+    } }
     }
 }
 
@@ -298,6 +317,7 @@ private fun ColumnScope.Conversation(
     reactions: Boolean,
     replies: Boolean,
     onClose: () -> Unit,
+    people: List<dev.raven.core.partners.SessionPerson>,
 ) {
     val on by chat.on.collectAsState()
     val unread by chat.unread.collectAsState()
@@ -335,6 +355,9 @@ private fun ColumnScope.Conversation(
     }
     // Which conversation this is (chosen before playing), its options, and close.
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        val faces = people.ifEmpty { history.filter { !chat.line(it).mine }.map { dev.raven.core.partners.SessionPerson(it.userId, it.userName) }.distinctBy { it.id } }
+        val pictures = dev.raven.showviews.LocalFaceUrl.current
+        if (on && faces.isNotEmpty()) dev.raven.showviews.Faces(faces, { pictures(it.id) }, 34.dp, Modifier.padding(end = 10.dp), most = 3)
         Text(
             if (on) dev.raven.core.companion.Threads.line(replaying, threads, who, solo, offsetAt).text() else stringResource(Res.string.group_sheet_chat_off),
             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
@@ -360,48 +383,38 @@ private fun ColumnScope.Conversation(
     if (picking) EmojiList(Emojis.groupsFor(picks, chat.inSession), Modifier.weight(1f)) { emoji -> send(emoji, ChatKind.REACTION); picking = false }
     else LazyColumn(
         Modifier.weight(1f).fillMaxWidth(),
-        state = list, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
+        state = list, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.Bottom),
     ) {
         if (history.isEmpty()) item("empty") {
             Text(stringResource(Res.string.group_sheet_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        items(history, key = { it.id }) { n ->
+        items(history.size, key = { history[it].id }) { i ->
+            val n = history[i]
             val line = chat.line(n)
             MessageBubble(
-                line,
+                line, before = history.getOrNull(i - 1)?.let(chat::line), after = history.getOrNull(i + 1)?.let(chat::line),
                 onChoose = if (canChoose) ({ choosing = line }) else null,
                 onReaction = if (reactions && answerable) ({ r -> react(n, r.emoji, !r.mine) }) else null,
             )
         }
     }
     replying?.let { note ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        val colour = dev.raven.showviews.colourOf(note.userName)
+        Row(Modifier.clip(MaterialTheme.shapes.medium).background(colour.copy(alpha = 0.16f)).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(Res.string.group_page_replying_to, note.userName), style = MaterialTheme.typography.labelMedium, color = accentColor())
+                Text(stringResource(Res.string.group_page_replying_to, note.userName), style = MaterialTheme.typography.labelMedium, color = colour)
                 Text(note.text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             IconButton(onClick = { replying = null }) { Icon(Icons.Default.Close, stringResource(Res.string.group_page_stop_replying)) }
         }
     }
     // Its characters' names and short lines: one tap sends.
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(picks.lines) { words -> val line = words.text(); SuggestionChip(onClick = { send(line, ChatKind.TEXT) }, label = { Text(line) }) }
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        // One emoji button opens the whole list (the title's own and the usual ones first), as chat apps do.
-        IconButton(onClick = { picking = !picking }) { Text(if (picking) "⌨️" else "🙂", fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = if (picking) closeEmojiLabel else emojiLabel }) }
-        OutlinedTextField(
-            draft, { draft = it.take(500) },
-            placeholder = { Text(stringResource(Res.string.group_sheet_message)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { if (draft.isNotBlank()) send(draft, ChatKind.TEXT) }),
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(onClick = { send(draft, ChatKind.TEXT) }, enabled = draft.isNotBlank()) {
-            Icon(Icons.AutoMirrored.Filled.Send, stringResource(Res.string.group_sheet_send), tint = accentColor())
-        }
-    }
+    ChatLines(picks.lines.map { it.text() }) { send(it, ChatKind.TEXT) }
+    // One emoji button opens the whole list (the title's own and the usual ones first), as chat apps do.
+    ChatMessageBox(
+        draft, { draft = it.take(500) }, stringResource(Res.string.group_sheet_message), stringResource(Res.string.group_sheet_send), onSend = { send(draft, ChatKind.TEXT) },
+        leading = { IconButton(onClick = { picking = !picking }) { Text(if (picking) "⌨️" else "🙂", fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = if (picking) closeEmojiLabel else emojiLabel }) } },
+    )
     sendProblem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     choosing?.let { line ->
         MessageChoices(
