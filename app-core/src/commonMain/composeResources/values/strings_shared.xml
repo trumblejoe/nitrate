@@ -5766,11 +5766,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="coming_calendar_name">Full calendar</string>
     <string name="coming_today">Today</string>
     <string name="coming_tomorrow">Tomorrow</string>
-    <string name="coming_episode">S%1$d:E%2$d</string>
-    <string name="coming_episode_run">S%1$d:E%2$d–E%3$d</string>
-    <plurals name="coming_episodes">
-        <item quantity="one">%1$d episode</item>
-        <item quantity="other">%1$d episodes</item>
+    <string name="coming_new_season">New season</string>
+    <string name="coming_new_special">New special</string>
+    <plurals name="coming_new_episodes">
+        <item quantity="one">%1$d new episode</item>
+        <item quantity="other">%1$d new episodes</item>
     </plurals>
     <string name="coming_here">In your library</string>
     <string name="coming_not_going">You are not attending</string>

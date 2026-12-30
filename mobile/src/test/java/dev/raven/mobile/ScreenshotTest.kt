@@ -998,7 +998,7 @@ class ScreenshotTest {
     /** Coming up: today's episode, the group's sessions, two episodes of one day in one line; then every show. */
     @Test fun comingUp() {
         shoot("phone-coming-up", setup = { c -> comingUpGroup(c); c.refreshPartners() }) { dev.raven.mobile.ui.ComingUpScreen(it) }
-        compose.onNodeWithText("9:00\u202fPM · S4:E1 · Episode title 1").assertExists()
+        compose.onNodeWithText("9:00\u202fPM · New season").assertExists()
         compose.onAllNodesWithText("Harbour Lights").assertCountEquals(0)
         compose.onNodeWithText("All shows").performClick()
         compose.onNodeWithText("Harbour Lights").assertExists()
@@ -1168,7 +1168,7 @@ class ScreenshotTest {
         compose.onNodeWithContentDescription("Coming up").performClick()
         settle(1_000)
         compose.onNodeWithText("Today").assertExists()
-        compose.onNodeWithText("9:00\u202fPM · S4:E1").assertExists()
+        compose.onNodeWithText("9:00\u202fPM · New season").assertExists()
         compose.onNodeWithText("Full calendar").assertExists()
         compose.onAllNodesWithText("Harbour Lights").assertCountEquals(0)
         compose.onNode(androidx.compose.ui.test.isPopup()).captureRoboImage("build/outputs/roborazzi/phone-coming-up-dropdown.png")
