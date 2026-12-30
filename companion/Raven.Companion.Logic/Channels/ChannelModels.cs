@@ -204,6 +204,18 @@ public interface IChannelLibrary
     /// <summary>The show or franchise the title is part of (null: neither).</summary>
     ChannelRun? RunOf(Guid itemId) => null;
 
-    /// <summary>Whether <paramref name="userId"/> has marked the title watched.</summary>
-    bool Watched(Guid itemId, Guid userId) => false;
+    /// <summary>
+    /// The order a channel's own list plays in: a playlist's entries as they are, a collection's films as they
+    /// came out. Null for what tells no story: a library, a smart collection or a list of titles.
+    /// </summary>
+    ChannelOrder? OrderOf(ChannelSource source) => null;
+
+    /// <summary>
+    /// The lists of <paramref name="userId"/>'s that hold the title: the watch orders open to them, and the playlists
+    /// that are theirs (<see cref="ChannelOrder.OnlyHere"/>).
+    /// </summary>
+    IReadOnlyList<ChannelOrder> ListsOf(Guid itemId, Guid userId) => Array.Empty<ChannelOrder>();
+
+    /// <summary>Whether one of <paramref name="sources"/> plays the title.</summary>
+    bool Holds(IReadOnlyList<ChannelSource> sources, Guid itemId) => sources.Any(s => Expand(s).Any(p => p.Id == itemId));
 }

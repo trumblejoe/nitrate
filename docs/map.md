@@ -83,6 +83,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Together choices** (mark, catch up, ask, in the room) | Hold OK on a card in the groups' row on Home; Details More "Watch group…" | Long-press or right-click a card in the groups' row on Home; Details More "Watch group…"; group page "Watch together" |
 | **Live Group Session** | The group page; prompts; notifications | "Live Group Session" on the group page; long-press choices; prompts; notifications |
 | **A channel live with a group** | The channels page: Individual / the group's name, then the channel; "Join Will on Comedy" there; prompts | The channels page: Individual / the group's name, then Tune in; "Join Will on Comedy" there; prompts |
+| **A show started over on a channel** | The channels page: Start over…, for the viewing in the pill | The channels page: Start over…, for the viewing in the pill |
 | **Conversation** | Group page → "Open the whole conversation"; the player's Chat | Group page → "Open the whole conversation" (Home → Group pages → group → it); the player's Chat; Details "Chat" pill; More "Group notes" |
 | **Channels** | Menu stop (in More; Companion and plugin) | Library tab card; Settings → Plugins → "Channels" |
 | **Automatic channels, on or off** (admins) | Channels, at the foot of the page | Channels, at the foot of the page |

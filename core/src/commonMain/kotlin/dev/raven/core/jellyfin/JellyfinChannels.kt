@@ -2,6 +2,9 @@ package dev.raven.core.jellyfin
 
 import dev.raven.core.channels.ChannelBlock
 import dev.raven.core.channels.ChannelGuide
+import dev.raven.core.channels.ChannelPlace
+import dev.raven.core.channels.ChannelPlaying
+import dev.raven.core.partners.GroupIds
 import dev.raven.core.channels.ChannelMix
 import dev.raven.core.channels.ChannelProgram
 import dev.raven.core.channels.ChannelSource
@@ -74,7 +77,14 @@ internal data class GuideProgramDto(
     val kind: String = "",
     val block: String? = null,
     val available: Boolean = true,
+    val later: Boolean = false,
 )
+
+@Serializable
+internal data class ChannelPlaceDto(val channelId: String, val itemId: String, val title: String = "", val watched: Int = 0, val total: Int = 0)
+
+@Serializable
+internal data class ChannelStartOverDto(val itemId: String, val groupId: String? = null)
 
 @Serializable
 internal data class GuideChannelDto(val channel: ChannelDto, val programs: List<GuideProgramDto> = emptyList())
@@ -84,12 +94,27 @@ internal class JellyfinChannels(private val client: JellyfinClient) {
 
     suspend fun list(): List<HouseChannel> = call { client.get("Raven", "Channels") }.decode<List<ChannelDto>>().map { it.toModel() }
 
-    suspend fun guide(fromMs: Long, toMs: Long): List<ChannelGuide> =
-        call { client.get("Raven", "Channels", "Guide", query = mapOf("fromMs" to fromMs, "toMs" to toMs)) }
+    suspend fun guide(fromMs: Long, toMs: Long, groupId: String?): List<ChannelGuide> =
+        call { client.get("Raven", "Channels", "Guide", query = mapOf("fromMs" to fromMs, "toMs" to toMs, "groupId" to groupId?.let(GroupIds::whole))) }
             .decode<List<GuideChannelDto>>().map { g -> ChannelGuide(g.channel.toModel(), g.programs.map { it.toModel() }) }
 
-    suspend fun tune(id: String, count: Int, fromMs: Long?): List<ChannelProgram> =
-        call { client.get("Raven", "Channels", id, "Tune", query = mapOf("count" to count, "fromMs" to fromMs)) }.decode<List<GuideProgramDto>>().map { it.toModel() }
+    suspend fun tune(id: String, fromMs: Long?, after: ChannelPlaying?): ChannelProgram? =
+        call { client.get("Raven", "Channels", id, "Tune", query = mapOf("fromMs" to fromMs, "afterMs" to after?.startMs, "finished" to after?.itemId)) }
+            .decode<List<GuideProgramDto>>().firstOrNull()?.toModel()
+
+    suspend fun places(groupId: String?): List<ChannelPlace> =
+        call { client.get("Raven", "Channels", "Places", query = mapOf("groupId" to groupId?.let(GroupIds::whole))) }
+            .decode<List<ChannelPlaceDto>>().map { ChannelPlace(normalizeId(it.channelId), normalizeId(it.itemId), it.title, it.watched, it.total) }
+
+    suspend fun startOver(id: String, itemId: String, groupId: String?) {
+        call {
+            client.http.post(client.url("Raven", "Channels", id, "StartOver")) {
+                with(client) { auth() }
+                contentType(ContentType.Application.Json)
+                setBody(ChannelStartOverDto(itemId, groupId?.let(GroupIds::whole)))
+            }
+        }
+    }
 
     suspend fun save(channel: HouseChannel, startOver: Boolean): HouseChannel {
         val segments = if (channel.id.isEmpty()) arrayOf("Raven", "Channels") else arrayOf("Raven", "Channels", channel.id)
@@ -144,7 +169,7 @@ internal class JellyfinChannels(private val client: JellyfinClient) {
 
     private fun HouseChannel.toEdit() = ChannelEditDto(name.trim(), number, sources.map { it.toDto() }, mix.wire, alignMinutes, blocks.map { it.toDto() }, everyone, users)
 
-    private fun GuideProgramDto.toModel() = ChannelProgram(normalizeId(itemId), ms(start), ms(end), title, subtitle, kind, block, available)
+    private fun GuideProgramDto.toModel() = ChannelProgram(normalizeId(itemId), ms(start), ms(end), title, subtitle, kind, block, available, later)
 
     private companion object {
         const val MAKING_MS = 180_000L

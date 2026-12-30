@@ -18,7 +18,7 @@ public partial class SessionTests
 
         public HashSet<(Guid Item, Guid User)> Hidden { get; } = new();
 
-        public SessionChannel Tune(Guid channel, Guid user, IReadOnlyList<Guid> with) => new(channel, "Comedy", Programs.ToList());
+        public SessionChannel Tune(Guid channel, Guid user) => new(channel, "Comedy", Programs.ToList());
 
         public bool CanWatch(Guid channel, Guid user) => channel == Comedy && !NotGranted.Contains(user);
 
@@ -26,7 +26,17 @@ public partial class SessionTests
 
         public HashSet<(Guid Item, Guid User)> Finished { get; } = new();
 
-        public void Watched(Guid itemId, Guid user) => Finished.Add((itemId, user));
+        /// <summary>Ep1 and Ep2 are a story, in that order.</summary>
+        public bool Story { get; set; }
+
+        public SessionPick? Choose(Guid channel, Guid group, SessionProgram program, IReadOnlyList<Guid> people)
+        {
+            bool All(Guid item) => people.All(p => Finished.Contains((item, p)));
+            var item = Story && program.ItemId == Ep2 && !All(Ep2) && !All(Ep1) ? Ep1 : program.ItemId;
+            return people.Any(p => Hidden.Contains((item, p))) ? null : new SessionPick(item, item == Late ? "Late Film" : "Bear", Story && item != Late && !All(item), 22 * 60_000);
+        }
+
+        public void Watched(Guid channel, Guid group, Guid itemId, Guid user) => Finished.Add((itemId, user));
     }
 
     /// <summary>Ep1 on since ten minutes ago, then Ep2 and Late, half an hour each.</summary>
@@ -138,6 +148,63 @@ public partial class SessionTests
         Assert.NotEmpty(sessions.Mine(Sam));
         Assert.Equal(WatchSessions.Ended, sessions.Next(Sam, id, 2).Session.State);
         Assert.Empty(sessions.Mine(Sam));
+    }
+
+    [Fact]
+    public void ANewPartOfAStoryStartsAtItsBeginning()
+    {
+        var (sessions, gid, _) = OnAir();
+        _channels.Story = true;
+        Assert.Equal(0, sessions.StartChannel(Joe, gid, Comedy).StartMs);
+        // Watched there before: where the channel has got to.
+        var (again, group, _) = OnAir();
+        _channels.Finished.Add((Ep1, Joe));
+        Assert.Equal(600_000, again.StartChannel(Joe, group, Comedy).StartMs);
+    }
+
+    [Fact]
+    public void NobodyJoinsAStoryAheadOfWhereTheyAre()
+    {
+        var (sessions, gid, _) = OnAir(three: true);
+        _channels.Story = true;
+        var id = sessions.StartChannel(Joe, gid, Comedy).Session.Id;
+        Assert.Equal(Ep2, sessions.Next(Joe, id, 0).Session.ItemId);
+        // Sam missed the first: not let in on the second, but the next program is chosen for them both.
+        Assert.Equal("partner_channel_program_ahead", Assert.Throws<PartnerException>(() => sessions.Join(Sam, id, false)).Said.Code);
+        Assert.Single(sessions.Get(Joe, id).Members);
+        var next = sessions.Next(Joe, id, 1);
+        Assert.Equal(Late, next.Session.ItemId);
+        Assert.True(sessions.Join(Sam, id, false).Session.Joined);
+    }
+
+    [Fact]
+    public void WhoeverWasQuietAsTheGroupWentOnIsntTakenPastWhereTheyAre()
+    {
+        var (sessions, gid, _) = OnAir();
+        _channels.Story = true;
+        var id = sessions.StartChannel(Joe, gid, Comedy).Session.Id;
+        sessions.Join(Sam, id, false);
+        Wait(120);
+        sessions.Next(Joe, id, 0);
+        _channels.Finished.RemoveWhere(f => f.User == Sam);
+        // Sam's player says it ended: that part is watched, and the group's is the next for Sam too.
+        Assert.True(sessions.Next(Sam, id, 0).Session.Joined);
+        // Leaving with the end in sight counts as having watched it.
+        sessions.Report(Joe, id, 21 * 60_000, false, null, 1);
+        sessions.Leave(Joe, id);
+        Assert.Contains((Ep2, Joe), _channels.Finished);
+    }
+
+    [Fact]
+    public void OneStillInTheMiddleIsntLeftBehind()
+    {
+        var (sessions, gid, _) = OnAir();
+        _channels.Story = true;
+        var id = sessions.StartChannel(Joe, gid, Comedy).Session.Id;
+        sessions.Join(Sam, id, false);
+        sessions.Report(Sam, id, 300_000, true, null, 0);
+        // The second would be ahead of Sam, and the first only a repeat for Joe: the film that's in no story.
+        Assert.Equal(Late, sessions.Next(Joe, id, 0).Session.ItemId);
     }
 
     [Fact]

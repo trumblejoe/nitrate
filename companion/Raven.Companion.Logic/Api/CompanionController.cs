@@ -84,7 +84,7 @@ public class CompanionController : ControllerBase
         }
 
         features.Add("channels");
-        // Channels made from the library (GET/PUT /Raven/Channels/Automatic), and a channel history of each person's own (POST /Raven/Channels/Sitting).
+        // Channels made from the library (GET/PUT /Raven/Channels/Automatic), and each person's own places on channels (POST /Raven/Channels/Sitting).
         features.Add("autochannels");
         features.Add("partners");
         // Groups keep their own watched record; "Watching in the same room" (POST /Raven/Partners/Groups/{id}/Watched).

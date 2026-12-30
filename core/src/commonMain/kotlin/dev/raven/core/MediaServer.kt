@@ -1327,15 +1327,21 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
     /** The household's channels this user can watch (Companion feature "channels"); admins see all. */
     suspend fun houseChannels(): List<dev.raven.core.channels.HouseChannel> = unsupported()
 
-    /** Every channel's programs between [fromMs] and [toMs]. */
-    suspend fun channelGuide(fromMs: Long, toMs: Long): List<dev.raven.core.channels.ChannelGuide> = unsupported()
+    /** Every channel's programs between [fromMs] and [toMs], as the user would watch them alone or with [groupId]. */
+    suspend fun channelGuide(fromMs: Long, toMs: Long, groupId: String? = null): List<dev.raven.core.channels.ChannelGuide> = unsupported()
 
     /**
-     * Tuning in: what's on now (or at [fromMs]), to play from its start, and what follows, in order, skipping what this
-     * user can't watch. A show or franchise plays from where they've got to on channels (its beginning at first),
-     * except what they've marked watched, which can come round as a repeat.
+     * Tuning in to a channel alone: the program on now, or at [fromMs], or the next one once [after] has ended; what it plays
+     * is chosen for the user. In a show, a film series or a playlist it's never a title further on than they've got
+     * to on this channel. One at a time, since what follows depends on what was watched to its end; null when there's nothing for them.
      */
-    suspend fun tuneChannel(channelId: String, count: Int = dev.raven.core.channels.Channels.TUNE_COUNT, fromMs: Long? = null): List<dev.raven.core.channels.ChannelProgram> = unsupported()
+    suspend fun tuneChannel(channelId: String, fromMs: Long? = null, after: dev.raven.core.channels.ChannelPlaying? = null): dev.raven.core.channels.ChannelProgram? = unsupported()
+
+    /** What the user has a place in on their channels, alone or with [groupId]. */
+    suspend fun channelPlaces(groupId: String? = null): List<dev.raven.core.channels.ChannelPlace> = emptyList()
+
+    /** The show, film series or list [itemId] is in starts from its beginning again for the user on this channel, alone or with [groupId]; nowhere else. */
+    suspend fun startChannelOver(channelId: String, itemId: String, groupId: String? = null): Unit = unsupported()
 
     /** Saves a channel (admins); a new one when its id is empty. [startOver]: every show from its beginning. */
     suspend fun saveChannel(channel: dev.raven.core.channels.HouseChannel, startOver: Boolean = false): dev.raven.core.channels.HouseChannel = unsupported()
@@ -1349,10 +1355,10 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
     suspend fun setAutomaticChannels(on: Boolean): Unit = unsupported()
 
     /**
-     * [itemId] is about to play on a channel: it counts in the user's channel history, kept by the Companion, and
+     * [itemId] is about to play on a channel: it moves the user's place there, kept by the Companion, and
      * their own state from before ([before]) is put back when it stops. Nothing without a Companion that does.
      */
-    suspend fun keepChannelState(itemId: String, before: dev.raven.core.model.UserState) {}
+    suspend fun keepChannelState(itemId: String, channelId: String, before: dev.raven.core.model.UserState) {}
 
     /**
      * The broadcast schedule of [titleId] (a playlist, collection or show) starting in [startYear], as far

@@ -154,6 +154,14 @@
     <string name="channels_screen_edit_a_channel">Edit a channel</string>
     <string name="channels_screen_loading">Loading…</string>
     <string name="channels_screen_empty">No channels yet</string>
+    <string name="channels_screen_start_over">Start over…</string>
+    <string name="channels_screen_start_over_which">What should start over?</string>
+    <string name="channels_screen_start_over_title">Start %1$s over?</string>
+    <string name="channels_screen_start_over_note">It plays from its beginning again on %1$s when you watch alone. Nothing changes on other channels, with your groups or in your own progress.</string>
+    <string name="channels_screen_start_over_note_group">It plays from its beginning again on %1$s when you watch with %2$s. Nothing changes on other channels, when you watch alone or in your own progress.</string>
+    <string name="channels_screen_start_over_do">Start over</string>
+    <string name="channels_screen_keep_place">Keep my place</string>
+    <string name="channels_screen_later_in_playlist">This comes later in one of your playlists, after a title this channel does not have. Tuning in skips it until you reach it in the playlist.</string>
     <string name="channels_screen_not_available">Not available to you · skipped</string>
     <string name="channels_screen_watch_from_here">Watch from here now</string>
     <string name="channels_screen_tune_in_now">Tune in (%1$s)</string>

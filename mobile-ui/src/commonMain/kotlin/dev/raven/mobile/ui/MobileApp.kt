@@ -170,6 +170,8 @@ import org.jetbrains.compose.resources.stringResource
     val itemId: String, val fromStart: Boolean = false, val queue: String = "", val local: Boolean = false, val startMs: Long = -1, val clipEndMs: Long = -1,
     /** A test play from the playback overview; [queue] then holds the titles still to test. */
     val test: Boolean = false,
+    /** Tuned in to alone: the channel, and when the program began on its schedule; what follows is asked for as it ends. */
+    val channel: String = "", val channelStartMs: Long = 0,
 )
 
 /** The dark page between one player and the next, while the next one is checked ([RollingOn]). */
@@ -341,10 +343,10 @@ class AppActions(
         scope.launch { beforeShuffle(rest.shuffled().map(tag))?.let { left -> playQueue(left.map { it.id }) } }
     }
 
-    /** Plays what tuning in to a channel gave: in the user's channel history, not their own marks. */
-    fun playChannel(ids: List<String>) {
-        container.playlists.startedOnChannel(ids)
-        playQueue(ids)
+    /** Plays what a channel gave: it moves the user's place there, not their own marks. The next program follows as it ends. */
+    fun playChannel(playing: dev.raven.core.channels.ChannelPlaying) {
+        container.playlists.startedOnChannel(playing)
+        nav.navigate(PlayerRoute(playing.itemId, fromStart = true, channel = playing.channelId, channelStartMs = playing.startMs))
     }
 
     /** Plays the first id, queueing the rest; queues start from the beginning and skip plugin checks. */
@@ -780,12 +782,23 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     startMs = route.startMs.takeIf { it >= 0 },
                     clipEndMs = route.clipEndMs.takeIf { it >= 0 },
                     // Playlists queue their own next item; single episodes get Up Next (not a "Watch from here" stretch).
-                    onPlayNext = if (route.queue.isBlank() && route.clipEndMs < 0 && !route.test) { next -> rolling.play { guarded(next, false, null, container.upNextOrigin(next)) } } else null,
+                    onPlayNext = if (route.queue.isBlank() && route.channel.isBlank() && route.clipEndMs < 0 && !route.test) { next -> rolling.play { guarded(next, false, null, container.upNextOrigin(next)) } } else null,
                     onExit = { nav.popBackStack() },
                     onEnded = onEnded@{
                         // Watched live with a group: on to the channel's next program, or whichever of its titles they choose (ContinuePrompt).
                         if (container.groupSessions.rollsOn(route.itemId)) {
                             appScope.launch { if (!container.groupSessions.next() && nav.currentBackStackEntry == entry) nav.popBackStack() }
+                            return@onEnded
+                        }
+                        // Tuned in to a channel alone: its next program, chosen now that this one is watched.
+                        if (route.channel.isNotBlank()) {
+                            appScope.launch {
+                                val next = container.playlists.nextOnChannel(dev.raven.core.channels.ChannelPlaying(route.channel, route.channelStartMs, route.itemId))
+                                // Left meanwhile: nothing opens.
+                                if (nav.currentBackStackEntry != entry) return@launch
+                                nav.popBackStack()
+                                next?.let(actions::playChannel)
+                            }
                             return@onEnded
                         }
                         val next = route.queue.split(',').filter(String::isNotBlank)

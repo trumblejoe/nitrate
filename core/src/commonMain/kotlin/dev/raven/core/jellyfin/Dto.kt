@@ -409,7 +409,7 @@ internal data class PlaylistSittingDto(val itemId: String, val playlistId: Strin
 
 /** A playback on a channel (POST /Raven/Channels/Sitting). */
 @Serializable
-internal data class ChannelSittingDto(val itemId: String, val before: OwnStateDto)
+internal data class ChannelSittingDto(val itemId: String, val channelId: String, val before: OwnStateDto)
 
 /** A playlist kept in a watch order (GET /Raven/WatchOrders/Guides, or the Watch Order Playlists plugin's /WatchOrder/Guides). */
 @Serializable

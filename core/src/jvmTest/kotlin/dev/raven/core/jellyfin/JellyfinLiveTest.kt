@@ -519,13 +519,14 @@ class JellyfinLiveTest {
             val now = System.currentTimeMillis()
             val guide = client.channelGuide(now, now + 6 * 3_600_000L).single { it.channel.id == made.id }
             assertTrue(guide.programs.isNotEmpty())
-            val tuned = client.tuneChannel(made.id, 5)
-            assertTrue(tuned.isNotEmpty())
+            val tuned = client.tuneChannel(made.id)!!
             // The guide names the show, never an episode; tuning in gives one.
             assertTrue(guide.programs.all { it.itemId == show.id && it.title == show.name && it.subtitle == null })
-            assertEquals(show.id, client.getItem(tuned.first().itemId).seriesId)
-            // Each queued title is a real item.
-            assertEquals(tuned.first().itemId, client.getItem(tuned.first().itemId).id)
+            assertEquals(show.id, client.getItem(tuned.itemId).seriesId)
+            // Finished: another program follows, and nothing's been watched there yet.
+            assertTrue(client.tuneChannel(made.id, after = dev.raven.core.channels.ChannelPlaying(made.id, tuned.startMs, tuned.itemId)) != null)
+            assertTrue(client.channelPlaces().none { it.channelId == made.id })
+            client.startChannelOver(made.id, tuned.itemId)
             val renamed = client.saveChannel(made.copy(name = "Renamed"), startOver = true)
             assertEquals("Renamed", renamed.name)
             val bad = runCatching { client.saveChannel(made.copy(alignMinutes = 7)) }

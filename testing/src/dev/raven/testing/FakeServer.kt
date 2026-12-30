@@ -654,7 +654,7 @@ class FakeServer : MediaServer {
         dev.raven.core.channels.HouseChannel("c2", "Movie Night", 7, listOf(dev.raven.core.channels.ChannelSource(dev.raven.core.channels.SourceKind.LIBRARY, "lib-movies", "Movies")), everyone = false, users = listOf("user-1")),
     )
     override suspend fun houseChannels() = houseChannels.toList()
-    override suspend fun channelGuide(fromMs: Long, toMs: Long) = houseChannels.mapIndexed { c, ch ->
+    override suspend fun channelGuide(fromMs: Long, toMs: Long, groupId: String?) = houseChannels.mapIndexed { c, ch ->
         val now = System.currentTimeMillis()
         val base = now - now % (30 * 60_000L) - c * 15 * 60_000L
         val titles = if (c == 0) listOf("The Long Night" to null, "Northern Lights" to "2019", "The Long Night" to null, "Northern Lights" to "2019", "The Long Night" to null)
@@ -664,15 +664,25 @@ class FakeServer : MediaServer {
         dev.raven.core.channels.ChannelGuide(ch, titles.mapIndexed { i, (title, sub) ->
             val start = t
             t += lengths[i] * 60_000L
-            dev.raven.core.channels.ChannelProgram("ep-$i", start, t, title, sub, if (sub == null) "Series" else "Movie", null, i != 3)
+            dev.raven.core.channels.ChannelProgram("ep-$i", start, t, title, sub, if (sub == null) "Series" else "Movie", null, i != 3, later = c == 0 && i == 3)
         })
     }
-    override suspend fun tuneChannel(channelId: String, count: Int, fromMs: Long?) = channelGuide(0, 0).first { it.channel.id == channelId }.programs.filter { fromMs == null || it.endMs > fromMs }
+    /** What each channel plays next, asked after these (null: tuned in). */
+    val tunedAfter = mutableListOf<dev.raven.core.channels.ChannelPlaying?>()
+    override suspend fun tuneChannel(channelId: String, fromMs: Long?, after: dev.raven.core.channels.ChannelPlaying?): dev.raven.core.channels.ChannelProgram? {
+        tunedAfter += after
+        return channelGuide(0, 0, null).first { it.channel.id == channelId }.programs.firstOrNull { if (after != null) it.startMs > after.startMs else fromMs == null || it.endMs > fromMs }
+    }
+    var channelPlaces = listOf(dev.raven.core.channels.ChannelPlace(houseChannels.first().id, "ep-0", "The Long Night", 3, 24))
+    override suspend fun channelPlaces(groupId: String?) = if (groupId == null) channelPlaces else channelPlaces.map { it.copy(watched = 1) }
+    val startedOver = mutableListOf<Triple<String, String, String?>>()
+    override suspend fun startChannelOver(channelId: String, itemId: String, groupId: String?) { startedOver += Triple(channelId, itemId, groupId) }
     var automaticChannels: Boolean? = true
     override suspend fun automaticChannels() = automaticChannels
     override suspend fun setAutomaticChannels(on: Boolean) { automaticChannels = on }
     val onChannels = mutableListOf<Pair<String, dev.raven.core.model.UserState>>()
-    override suspend fun keepChannelState(itemId: String, before: dev.raven.core.model.UserState) { onChannels += itemId to before }
+    val onWhichChannel = mutableListOf<String>()
+    override suspend fun keepChannelState(itemId: String, channelId: String, before: dev.raven.core.model.UserState) { onChannels += itemId to before; onWhichChannel += channelId }
     override suspend fun saveChannel(channel: dev.raven.core.channels.HouseChannel, startOver: Boolean) = channel
     var partnerInfo = dev.raven.core.partners.PartnersInfo(
         groups = listOf(

@@ -69,18 +69,34 @@ class PlaylistPlayingTest {
     fun whatAChannelPlaysIsSaidOnceAndIsNoPlaylists() = runBlocking {
         val playing = PlaylistPlaying(server, null, nowMs = { now })
         playing.startedFrom("p1", "s1e1")
-        playing.startedOnChannel(listOf("s1e1", "s1e2", "m1"))
+        fun on(channel: String, item: String) = playing.startedOnChannel(dev.raven.core.channels.ChannelPlaying(channel, 0, item))
+        on("c1", "s1e1")
         assertEquals(null, playing.contextOf(episode(1, 1, null)))
         assertEquals(null, playing.contextOf(episode(1, 1, null)))
         assertEquals(listOf("s1e1"), fake.onChannels.map { it.first })
+        assertEquals(listOf("c1"), fake.onWhichChannel)
+        on("c1", "s1e2")
         playing.playsOnItsOwn("s1e2")
         playing.contextOf(episode(1, 2, null))
         assertEquals(listOf("s1e1"), fake.onChannels.map { it.first })
         // Another channel tuned in to: what the last one had left is dropped.
-        playing.startedOnChannel(listOf("s1e3"))
+        on("c1", "m1")
+        on("c2", "s1e3")
         playing.contextOf(MediaItem("m1", "Raven", ItemKind.MOVIE))
         assertEquals(1, fake.onChannels.size)
         assertEquals(emptyList<String>(), kept)
+    }
+
+    /** What follows is asked for once a program has ended, saying which: nothing is queued ahead of what was watched. */
+    @Test
+    fun aChannelsNextProgramIsAskedForAsTheLastOneEnds() = runBlocking {
+        val playing = PlaylistPlaying(server, null, nowMs = { now })
+        val first = dev.raven.core.channels.ChannelPlaying(fake.houseChannels.first().id, 0, "s1e1")
+        val next = playing.nextOnChannel(first)!!
+        assertEquals(listOf<Any?>(first), fake.tunedAfter)
+        assertEquals(first.channelId, next.channelId)
+        playing.contextOf(MediaItem(next.itemId, "Next", ItemKind.EPISODE))
+        assertEquals(listOf(next.itemId), fake.onChannels.map { it.first })
     }
 
     @Test

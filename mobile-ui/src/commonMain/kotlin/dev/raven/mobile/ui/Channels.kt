@@ -105,6 +105,14 @@ import dev.raven.mobile.ui.res.channels_automatic_off_title
 import dev.raven.mobile.ui.res.channels_automatic_turn_off
 import dev.raven.mobile.ui.res.channels_keep_them
 import dev.raven.mobile.ui.res.channels_section_who
+import dev.raven.mobile.ui.res.channels_keep_place
+import dev.raven.mobile.ui.res.channels_later_in_playlist
+import dev.raven.mobile.ui.res.channels_start_over
+import dev.raven.mobile.ui.res.channels_start_over_do
+import dev.raven.mobile.ui.res.channels_start_over_note
+import dev.raven.mobile.ui.res.channels_start_over_note_group
+import dev.raven.mobile.ui.res.channels_start_over_title
+import dev.raven.mobile.ui.res.channels_start_over_which
 import dev.raven.mobile.ui.res.channels_shuffle
 import dev.raven.mobile.ui.res.channels_slot_ends
 import dev.raven.mobile.ui.res.channels_slot_name
@@ -125,8 +133,9 @@ private val ALIGN_CHOICES = listOf(0 to Res.string.channels_align_back_to_back, 
 
 /**
  * The household's channels on the phone: each channel with what's on and what's next. Tune in
- * plays what's on from its beginning, then the channel in order; a later program can be watched
- * from there on. With a watch group chosen in the page's pill (Individual / Will), Tune in joins
+ * plays what's on from its beginning, then each next program as the last one ends; a later program can be
+ * watched from there on. Every channel keeps the user's own place in its shows, film series and lists, alone and
+ * with each group; "Start over" begins one again there. With a watch group chosen in the page's pill (Individual / Will), Tune in joins
  * the channel live with them, where it has got to, in a Live Group Session. Programs are shows, films and
  * franchises, never named episodes: tuning in gives each person theirs. Admins can make and change channels.
  */
@@ -147,6 +156,9 @@ fun ChannelsScreen(actions: AppActions) {
     var viewing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val company = Channels.groupsToTuneInWith(groups).takeIf { state.withGroups }.orEmpty()
     val with = company.firstOrNull { it.id == viewing }
+    LaunchedEffect(with?.id) { vm.view(with?.id) }
+    var startingOver by remember { mutableStateOf(false) }
+    var overAgain by remember { mutableStateOf<dev.raven.core.channels.ChannelPlace?>(null) }
     fun tuneIn(g: ChannelGuide) {
         when {
             with != null -> scope.launch { vm.say(actions.container.groupSessions.tuneIn(with.id, g.channel.id)) }
@@ -160,6 +172,7 @@ fun ChannelsScreen(actions: AppActions) {
                 Text(stringResource(Res.string.channels_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
                 if (admin) OutlinedButton(onClick = { actions.nav.navigate(ChannelEditorRoute()) }) { Text(stringResource(Res.string.channels_new)) }
                 if (company.isNotEmpty()) ViewingChoice(company, with) { viewing = it }
+                if (state.startable.isNotEmpty()) OutlinedButton(onClick = { startingOver = true }) { Text(stringResource(Res.string.channels_start_over)) }
                 // A group already watching one: straight in with them.
                 state.live.forEach { s ->
                     groups.firstOrNull { it.id == s.groupId }?.let { g ->
@@ -201,6 +214,36 @@ fun ChannelsScreen(actions: AppActions) {
         confirmButton = { TextButton(onClick = { turningOff = false; vm.setAutomatic(false) }) { Text(stringResource(Res.string.channels_automatic_turn_off)) } },
         dismissButton = { TextButton(onClick = { turningOff = false }) { Text(stringResource(Res.string.channels_keep_them)) } },
     )
+    if (startingOver) RavenDialog(
+        onDismissRequest = { startingOver = false },
+        title = { Text(stringResource(Res.string.channels_start_over_which)) },
+        text = {
+            LazyColumn {
+                items(state.startable, key = { it.channelId + it.itemId }) { p ->
+                    Column(Modifier.fillMaxWidth().clickable { startingOver = false; overAgain = p }.padding(vertical = 10.dp)) {
+                        Text(p.shownTitle.text(), style = MaterialTheme.typography.bodyLarge)
+                        Text(p.line(vm.channelName(p)).text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = { startingOver = false }) { Text(stringResource(Res.string.channels_keep_place)) } },
+    )
+    overAgain?.let { p ->
+        RavenDialog(
+            onDismissRequest = { overAgain = null },
+            title = { Text(stringResource(Res.string.channels_start_over_title, p.shownTitle.text())) },
+            text = {
+                Text(
+                    if (with == null) stringResource(Res.string.channels_start_over_note, vm.channelName(p).text())
+                    else stringResource(Res.string.channels_start_over_note_group, vm.channelName(p).text(), dev.raven.core.partners.Viewing.name(with).text()),
+                )
+            },
+            confirmButton = { TextButton(onClick = { overAgain = null; vm.startOver(p) }) { Text(stringResource(Res.string.channels_start_over_do)) } },
+            dismissButton = { TextButton(onClick = { overAgain = null }) { Text(stringResource(Res.string.channels_keep_place)) } },
+        )
+    }
     chosen?.let { (g, p) ->
         RavenDialog(
             onDismissRequest = { chosen = null },
@@ -209,7 +252,8 @@ fun ChannelsScreen(actions: AppActions) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     p.subtitle?.let { Text(it) }
                     Text("${g.channel.shownName.text()} · ${clock(p.startMs)} – ${clock(p.endMs)}" + (p.block?.let { " · $it" } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (!p.available) Text(stringResource(Res.string.channels_not_available), color = MaterialTheme.colorScheme.error)
+                    if (p.later) Text(stringResource(Res.string.channels_later_in_playlist))
+                    else if (!p.available) Text(stringResource(Res.string.channels_not_available), color = MaterialTheme.colorScheme.error)
                 }
             },
             confirmButton = {

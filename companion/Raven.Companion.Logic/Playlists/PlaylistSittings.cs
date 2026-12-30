@@ -13,14 +13,14 @@ namespace Raven.Companion.Playlists;
 /// <param name="Before">Their own state before it started.</param>
 /// <param name="At">When it was said.</param>
 /// <param name="Broadcast">Watched on the playlist's broadcast schedule, rather than at their own pace.</param>
-/// <param name="Channel">Watched on a channel, not from a playlist: it goes in their channel history (<see cref="Raven.Companion.Channels.ChannelHistory"/>).</param>
+/// <param name="Channel">Watched on a channel, not from a playlist: it moves their place on that channel (<see cref="Raven.Companion.Channels.ChannelPlaces"/>); <paramref name="PlaylistId"/> is the channel.</param>
 /// <param name="Rewatch">Watched in a rewatch: <paramref name="PlaylistId"/> is the show.</param>
 /// <param name="List">Watched from this watchlist of theirs: <paramref name="PlaylistId"/> is the title on it.</param>
 public record PlaylistSittingState(Guid UserId, Guid ItemId, Guid PlaylistId, OwnState Before, DateTimeOffset At, bool Broadcast = false, bool Channel = false, bool Rewatch = false, string? List = null);
 
 /// <summary>
 /// Keeps a playlist sitting out of the person's own watch state and in the playlist's own record (and,
-/// likewise, what's watched on a channel out of it and in their channel history).
+/// likewise, what's watched on a channel out of it and in their place on that channel).
 /// The app says, as a playback starts, that it's a sitting of a playlist (with the person's own state
 /// from before); when Jellyfin says it stopped (whichever app, and even if the app was closed
 /// meanwhile and the server ended the session), the playlist's record moves on (watched, or where it
@@ -38,13 +38,13 @@ public class PlaylistSittings : IHostedService
     private readonly IUserDataManager _userData;
     private readonly PlaylistRecordBook _book;
     private readonly TimeProvider _time;
-    private readonly Raven.Companion.Channels.ChannelHistory? _channels;
+    private readonly Raven.Companion.Channels.ChannelPlaces? _channels;
     private readonly GoingOn _goingOn;
     private readonly Raven.Companion.WatchLog.WatchLogBook? _log;
     private readonly ConcurrentDictionary<(Guid User, Guid Item), PlaylistSittingState> _sittings = new();
 
     /// <summary>Initializes a new instance of the <see cref="PlaylistSittings"/> class.</summary>
-    public PlaylistSittings(ISessionManager sessions, ILibraryManager library, IUserManager users, IUserDataManager userData, PlaylistRecordBook book, TimeProvider time, Raven.Companion.Channels.ChannelHistory? channels = null, Raven.Companion.WatchLog.WatchLogBook? log = null)
+    public PlaylistSittings(ISessionManager sessions, ILibraryManager library, IUserManager users, IUserDataManager userData, PlaylistRecordBook book, TimeProvider time, Raven.Companion.Channels.ChannelPlaces? channels = null, Raven.Companion.WatchLog.WatchLogBook? log = null)
     {
         _log = log;
         _channels = channels;
@@ -85,14 +85,14 @@ public class PlaylistSittings : IHostedService
         _log?.Note(user, Raven.Companion.WatchLog.WatchLogBook.Said, itemId, e => e with { PlaylistId = playlistId, Before = before });
     }
 
-    /// <summary>[user]'s playback of [itemId] is on a channel, their own state before it being [before] (kept from the first time it's said).</summary>
-    public void OnChannel(Guid user, Guid itemId, OwnState before)
+    /// <summary>[user]'s playback of [itemId] is on channel [channel], watched alone (with a group, <see cref="WatchSessions"/> keeps it); their own state before it being [before] (kept from the first time it's said).</summary>
+    public void OnChannel(Guid user, Guid itemId, Guid channel, OwnState before)
     {
         Prune();
         _sittings.AddOrUpdate(
             (user, itemId),
-            _ => new PlaylistSittingState(user, itemId, Guid.Empty, before, _time.GetUtcNow(), Channel: true),
-            (_, old) => old with { PlaylistId = Guid.Empty, Broadcast = false, Channel = true, Rewatch = false, List = null, At = _time.GetUtcNow() });
+            _ => new PlaylistSittingState(user, itemId, channel, before, _time.GetUtcNow(), Channel: true),
+            (_, old) => old with { PlaylistId = channel, Broadcast = false, Channel = true, Rewatch = false, List = null, At = _time.GetUtcNow() });
         _log?.Note(user, Raven.Companion.WatchLog.WatchLogBook.Said, itemId, e => e with { Reason = "channel", Before = before });
     }
 
@@ -152,7 +152,7 @@ public class PlaylistSittings : IHostedService
         }
         else if (ended || (runtime is > 0 && positionMs >= runtime.Value * PlaylistRules.WatchedShare))
         {
-            _channels?.Add(user, itemId);
+            _channels?.Add(user, new Raven.Companion.Channels.ChannelUse(sitting.PlaylistId), itemId);
         }
 
         if (CountsAsOwn(sitting))

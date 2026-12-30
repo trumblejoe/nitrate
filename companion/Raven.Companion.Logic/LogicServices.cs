@@ -81,13 +81,17 @@ public static class LogicServices
             Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "lines.db")));
         serviceCollection.AddSingleton(sp => new ChannelHub(
             new FileChannelStorage(Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "channels")),
-            new JellyfinChannelLibrary(sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>(), sp.GetRequiredService<IUserDataManager>(), sp.GetRequiredService<ChannelFranchises>()),
+            new JellyfinChannelLibrary(sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>(), sp.GetRequiredService<ChannelFranchises>(),
+                sp.GetRequiredService<MediaBrowser.Controller.Playlists.IPlaylistManager>(), sp.GetRequiredService<Raven.Companion.Playlists.PlaylistRecordBook>(),
+                // A smart collection or a list of titles (a studio's films) tells no story.
+                id => sp.GetRequiredService<Raven.Companion.Franchises.FranchiseStore>().Of(id)?.Plan?.Kind == "list"
+                    || sp.GetRequiredService<Raven.Companion.SmartCollections.SmartCollectionStore>() is var smart && smart.Rules().Any(r => smart.Get(r) == id)),
             sp.GetRequiredService<TimeProvider>(),
             null,
-            sp.GetRequiredService<ChannelHistory>(),
+            sp.GetRequiredService<ChannelPlaces>(),
             sp.GetRequiredService<AutoChannelStore>()));
-        // What each person watched on channels, apart from their own marks; and the channels made from the library.
-        serviceCollection.AddSingleton(sp => new ChannelHistory(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(), sp.GetRequiredService<TimeProvider>()));
+        // Each person's places on channels, alone and with each group, apart from their own marks; and the channels made from the library.
+        serviceCollection.AddSingleton(sp => new ChannelPlaces(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(), sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddSingleton(sp => new AutoChannelStore(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton<ChannelFranchises>();
         serviceCollection.AddSingleton<ChannelKeeper>();
@@ -112,7 +116,7 @@ public static class LogicServices
         // Live Group Sessions: a group watching one part at the same moment, each on their own player.
         serviceCollection.AddSingleton(sp => new WatchSessions(
             sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<TimeProvider>(),
-            new SessionChannels(sp.GetRequiredService<ChannelHub>(), id => sp.GetRequiredService<IUserManager>().GetUserById(id)?.HasPermission(PermissionKind.IsAdministrator) == true, sp.GetRequiredService<TimeProvider>())));
+            new SessionChannels(sp.GetRequiredService<ChannelHub>(), id => sp.GetRequiredService<IUserManager>().GetUserById(id)?.HasPermission(PermissionKind.IsAdministrator) == true)));
         // Asks to watch together: a member asks the group to start a session, someone else hosts it.
         serviceCollection.AddSingleton(sp => new WatchAsks(sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<TimeProvider>()));
         // Movie nights (the apps' Tonight): who's here, three picks, votes and guests, held for one evening.

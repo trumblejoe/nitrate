@@ -20,11 +20,11 @@ public partial class ChannelTests
     private static IReadOnlyList<AutoPlan> Plan(AutoLibrary library, params string[] kept) => AutoChannels.Plan(library, kept.ToHashSet());
 
     /// <summary>The Wire (6 hours), scheduled from its first episode at 07:00.</summary>
-    private (ChannelHub Hub, StoredChannel Channel, List<Guid> Wire) Wire(ChannelHistory? history = null)
+    private (ChannelHub Hub, StoredChannel Channel, List<Guid> Wire) Wire(ChannelPlaces? places = null)
     {
         var wire = _library.Show(ShowA, "The Wire", 6, 60);
         _library.Run(ShowA, "The Wire", ChannelRun.Series, wire);
-        var hub = new ChannelHub(_storage, _library, _time, TimeZoneInfo.Utc, history);
+        var hub = new ChannelHub(_storage, _library, _time, TimeZoneInfo.Utc, places);
         return (hub, hub.Create(Edit(ShowA), Admin, true), wire);
     }
 
@@ -37,89 +37,6 @@ public partial class ChannelTests
         Assert.Equal(4, programs.Count);
         Assert.All(programs, p => Assert.Equal(("The Wire", null, "Series", ShowA), (p.Title, p.Subtitle, p.Kind, p.ItemId)));
         Assert.DoesNotContain(programs, p => wire.Contains(p.ItemId));
-    }
-
-    [Fact]
-    public void AShowStartsFreshForAnyoneWhoHasntWatchedWhatsOn()
-    {
-        var (hub, c, wire) = Wire();
-        _time.Advance(TimeSpan.FromHours(3)); // 10:10: the fourth episode's hour.
-        Assert.Equal(wire.Take(3), hub.Tune(c.Id, Guest, false, 3).Select(p => p.ItemId));
-
-        // Watched it: a repeat is fine. The next one they haven't, so that's from the beginning.
-        _library.Marked.Add((wire[3], Kid));
-        Assert.Equal(new[] { wire[3], wire[0], wire[1] }, hub.Tune(c.Id, Kid, false, 3).Select(p => p.ItemId));
-    }
-
-    [Fact]
-    public void AShowGoesOnFromWhereTheyGotToOnChannels()
-    {
-        var (hub, c, wire) = Wire();
-        _time.Advance(TimeSpan.FromHours(3));
-        hub.Watched(Guest, wire[0]);
-        hub.Watched(Guest, wire[1]);
-        Assert.Equal(new[] { wire[2], wire[3] }, hub.Tune(c.Id, Guest, false, 2).Select(p => p.ItemId));
-        // Each person's own.
-        Assert.Equal(wire[0], hub.Tune(c.Id, Kid, false, 1).Single().ItemId);
-        // All of it watched on channels: what's scheduled.
-        wire.ForEach(e => hub.Watched(Guest, e));
-        Assert.Equal(wire[3], hub.Tune(c.Id, Guest, false, 1).Single().ItemId);
-    }
-
-    [Fact]
-    public void ALaterProgramCanBeTunedInTo()
-    {
-        var (hub, c, wire) = Wire();
-        wire.ForEach(e => _library.Marked.Add((e, Guest)));
-        Assert.Equal(wire[2], hub.Tune(c.Id, Guest, false, 1, _time.GetUtcNow().AddHours(2)).Single().ItemId);
-    }
-
-    [Fact]
-    public void AFilmFurtherIntoAFranchiseIsRecommendedAsTheFranchise()
-    {
-        var films = _library.Show(ShowB, "Marvel", 4, 60);
-        _library.Run(ShowB, "Marvel Cinematic Universe", ChannelRun.Franchise, films);
-        var hub = Hub();
-        var c = hub.Create(Edit(ShowB), Admin, true);
-        _library.Marked.Add((films[2], Guest));
-        var from = _time.GetUtcNow();
-        var programs = hub.Guide(Guest, false, from, from.AddHours(3)).Single().Programs;
-        // The first film, one further on, one they've watched, one further on.
-        Assert.Equal(new[] { "Marvel 1", "Marvel Cinematic Universe", "Marvel 3", "Marvel Cinematic Universe" }, Titles(programs));
-        Assert.Equal(new[] { films[0], films[1], films[2], films[3] }, hub.Tune(c.Id, Guest, false, 4).Select(p => p.ItemId));
-        _time.Advance(TimeSpan.FromHours(3));
-        Assert.Equal(films[0], hub.Tune(c.Id, Guest, false, 1).Single().ItemId);
-    }
-
-    [Fact]
-    public void AGroupIsGivenARepeatOnlyOfWhatTheyveAllWatched()
-    {
-        var (hub, c, wire) = Wire();
-        _time.Advance(TimeSpan.FromHours(3));
-        _library.Marked.Add((wire[3], Kid));
-        var sessions = new SessionChannels(hub, _ => false, _time);
-        var both = new[] { Kid, Guest };
-        var on = sessions.Tune(c.Id, Kid, both).Programs[0];
-        // Not the schedule's: from its beginning, now.
-        Assert.Equal((wire[0], _time.GetUtcNow()), (on.ItemId, on.Start));
-        // One of them has seen the first on a channel; the other hasn't.
-        hub.Watched(Kid, wire[0]);
-        Assert.Equal(wire[0], sessions.Tune(c.Id, Kid, both).Programs[0].ItemId);
-        _library.Marked.Add((wire[3], Guest));
-        on = sessions.Tune(c.Id, Kid, both).Programs[0];
-        Assert.Equal(wire[3], on.ItemId);
-        Assert.True(on.Start < _time.GetUtcNow());
-    }
-
-    [Fact]
-    public void WhatsWatchedOnAChannelGoesInItsOwnHistory()
-    {
-        var history = new ChannelHistory(null, _time);
-        var book = new PlaylistSittings(null!, null!, null!, null!, null!, _time, history);
-        book.OnChannel(Guest, ShowA, new OwnState(false, 0, 0, null));
-        // The diary's: watched, but in no playlist.
-        Assert.Null(book.For(Guest, ShowA));
-        Assert.True(book.ExportState().Single().Channel);
     }
 
     [Fact]
@@ -262,7 +179,7 @@ public partial class ChannelTests
         Assert.Equal(1, c.Number);
         Assert.Empty(hub.List(Admin, true));
         Assert.Empty(hub.Guide(Admin, true, _time.GetUtcNow(), _time.GetUtcNow().AddHours(1)));
-        Assert.Equal(ChannelError.NotFound, Assert.Throws<ChannelException>(() => hub.Tune(c.Id, Admin, true, 1)).Error);
+        Assert.Equal(ChannelError.NotFound, Assert.Throws<ChannelException>(() => hub.Tune(c.Id, Admin, true)).Error);
         Assert.Equal(ChannelError.NotFound, Assert.Throws<ChannelException>(() => hub.Update(c.Id, Edit(ShowA), true)).Error);
         Assert.Equal(ChannelError.NotFound, Assert.Throws<ChannelException>(() => hub.Delete(c.Id, true)).Error);
     }

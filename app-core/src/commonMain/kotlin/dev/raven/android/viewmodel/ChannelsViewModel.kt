@@ -8,6 +8,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.raven.core.MediaServer
 import dev.raven.core.channels.ChannelGuide
+import dev.raven.core.channels.ChannelPlace
+import dev.raven.core.channels.ChannelPlaying
 import dev.raven.core.channels.HouseChannel
 import dev.raven.core.livetv.Guide
 import dev.raven.core.model.MediaItem
@@ -32,14 +34,21 @@ data class ChannelsState(
     val live: List<GroupWatchSession> = emptyList(),
     /** Whether the Companion makes channels by itself (null: not known, or it can't). */
     val automatic: Boolean? = null,
+    /** The watch group the page is looked at with (null: alone): the guide and places are for that. */
+    val groupId: String? = null,
+    /** What the user has a place in on the channels, alone or with that group. */
+    val places: List<ChannelPlace> = emptyList(),
     /** They're being made or removed. */
     val changing: Boolean = false,
-)
+) {
+    /** What can be started over: the places on channels in the guide. */
+    val startable: List<ChannelPlace> get() = places.filter { p -> guides.orEmpty().any { it.channel.id == p.channelId } }
+}
 
 /**
  * The household's channels (Raven Companion): a shared guide, moved by half hours, and tuning
- * in, which gives the program on now from its start and what follows in order, to play as a queue.
- * Nothing is streamed until the queue plays.
+ * in, which gives what to play now; what follows is asked for as it ends ([dev.raven.android.playlists.PlaylistPlaying.nextOnChannel]).
+ * Each channel keeps the user's own place, alone and with each watch group ([view]).
  */
 class ChannelsViewModel(private val server: MediaServer, private val now: () -> Long = ::nowMs) : ViewModel() {
     private val _state = MutableStateFlow(ChannelsState(windowStartMs = Guide.windowStart(now()), nowMs = now()))
@@ -82,11 +91,39 @@ class ChannelsViewModel(private val server: MediaServer, private val now: () -> 
     fun refresh() {
         viewModelScope.launch(dev.raven.core.diagnostics.QueryOrigin("Channels")) {
             val s = _state.value
-            runCatching { server.channelGuide(s.windowStartMs, s.windowStartMs + WINDOW_MS) }
-                .onSuccess { g -> _state.update { it.copy(guides = g, error = null, nowMs = now()) } }
+            launch {
+                val places = runCatching { server.channelPlaces(s.groupId) }.getOrNull() ?: return@launch
+                _state.update { if (it.groupId == s.groupId) it.copy(places = places) else it }
+            }
+            runCatching { server.channelGuide(s.windowStartMs, s.windowStartMs + WINDOW_MS, s.groupId) }
+                .onSuccess { g -> _state.update { if (it.groupId == s.groupId && it.windowStartMs == s.windowStartMs) it.copy(guides = g, error = null, nowMs = now()) else it } }
                 .onFailure { e -> val why = e.said() ?: words("channels_failed_to_load").string(); _state.update { it.copy(guides = it.guides ?: emptyList(), error = why) } }
         }
     }
+
+    /** Looks at the channels as watched with [groupId], or alone (null). */
+    fun view(groupId: String?) {
+        if (_state.value.groupId == groupId) return
+        _state.update { it.copy(groupId = groupId, places = emptyList()) }
+        refresh()
+    }
+
+    /** Starts [place] from its beginning on its channel, alone or with the group chosen; nowhere else. */
+    fun startOver(place: ChannelPlace) {
+        val group = _state.value.groupId
+        viewModelScope.launch(dev.raven.core.diagnostics.QueryOrigin("Channels")) {
+            val said = runCatching { server.startChannelOver(place.channelId, place.itemId, group) }.fold(
+                onSuccess = { words("channel_started_over", place.shownTitle, channelName(place)).string() },
+                onFailure = { e -> e.said() ?: words("channel_start_over_failed").string() },
+            )
+            _state.update { it.copy(message = said) }
+            refresh()
+        }
+    }
+
+    /** The name of the channel [place] is on. */
+    fun channelName(place: ChannelPlace): dev.raven.core.words.Words =
+        _state.value.guides.orEmpty().firstOrNull { it.channel.id == place.channelId }?.channel?.shownName ?: dev.raven.core.words.Words.plain("")
 
     /** Which channels the user's groups are watching live, to join from the guide. */
     private fun lookForGroups() {
@@ -108,17 +145,16 @@ class ChannelsViewModel(private val server: MediaServer, private val now: () -> 
     }
 
     /**
-     * Tunes in, now or to the program at [fromMs]: the ids to play as a queue (each from its start), or null
+     * Tunes in, now or to the program at [fromMs]: what to play (from its start), or null
      * with a message when nothing on the channel can be watched then.
      */
-    suspend fun tune(channel: HouseChannel, fromMs: Long? = null): List<String>? = runCatching { server.tuneChannel(channel.id, fromMs = fromMs) }
+    suspend fun tune(channel: HouseChannel, fromMs: Long? = null): ChannelPlaying? = runCatching { server.tuneChannel(channel.id, fromMs = fromMs) }
         .fold(
-            onSuccess = { programs ->
-                programs.map { it.itemId }.ifEmpty {
-                    val said = words("channel_nothing_to_watch", channel.shownName).string()
-                    _state.update { it.copy(message = said) }
-                    null
-                }
+            onSuccess = { p ->
+                if (p != null) return@fold ChannelPlaying(channel.id, p.startMs, p.itemId)
+                val said = words("channel_nothing_to_watch", channel.shownName).string()
+                _state.update { it.copy(message = said) }
+                null
             },
             onFailure = { e ->
                 val said = words("channel_tune_failed", e.said() ?: words("server_no_response").string()).string()

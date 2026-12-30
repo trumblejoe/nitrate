@@ -4928,6 +4928,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="invites_send_failed">Could not send the invites.</string>
     <string name="action_did_not_work">That did not work.</string>
     <string name="channel_nothing_to_watch">Nothing on %1$s you can watch right now.</string>
+    <string name="channel_place_list">The channel's playlist</string>
+    <string name="channel_place_watched">%1$s · %2$d of %3$d watched</string>
+    <string name="channel_started_over">%1$s starts from the beginning on %2$s.</string>
+    <string name="channel_start_over_failed">Could not start it over.</string>
     <string name="channel_tune_failed">Could not tune in: %1$s</string>
     <string name="server_no_response">the server did not respond</string>
     <string name="details_mark_watched_failed">Could not mark it as watched: %1$s</string>
@@ -5367,6 +5371,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_partner_group_no_longer_exists">That group no longer exists.</string>
     <string name="srv_partner_group_watch_session_ended">That Live Group Session has ended.</string>
     <string name="srv_partner_channel_nothing_on">Nothing on this channel is available to you right now.</string>
+    <string name="srv_partner_channel_program_ahead">The program on now is further on than you have reached on this channel with the group. Join again when the next one starts: it will suit everyone.</string>
     <string name="srv_partner_channel_program_unavailable">The program on now is not available to you. Join again when the next one starts.</string>
     <string name="srv_partner_have_already_pushed_back_once">You have already pushed it back once tonight.</string>
     <string name="srv_partner_have_too_many_invites_waiting">You have too many invites waiting. Cancel some first.</string>

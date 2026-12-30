@@ -2404,8 +2404,10 @@ class JellyfinClient(
     }
 
     override suspend fun houseChannels() = channelsApi.list()
-    override suspend fun channelGuide(fromMs: Long, toMs: Long) = channelsApi.guide(fromMs, toMs)
-    override suspend fun tuneChannel(channelId: String, count: Int, fromMs: Long?) = channelsApi.tune(channelId, count, fromMs)
+    override suspend fun channelGuide(fromMs: Long, toMs: Long, groupId: String?) = channelsApi.guide(fromMs, toMs, groupId)
+    override suspend fun tuneChannel(channelId: String, fromMs: Long?, after: dev.raven.core.channels.ChannelPlaying?) = channelsApi.tune(channelId, fromMs, after)
+    override suspend fun channelPlaces(groupId: String?) = channelsApi.places(groupId)
+    override suspend fun startChannelOver(channelId: String, itemId: String, groupId: String?) = channelsApi.startOver(channelId, itemId, groupId)
     override suspend fun automaticChannels(): Boolean? = if (companionHas(dev.raven.core.channels.ChannelsPlugin.AUTOMATIC)) channelsApi.automatic() else null
     override suspend fun setAutomaticChannels(on: Boolean) = channelsApi.setAutomatic(on)
     override suspend fun saveChannel(channel: dev.raven.core.channels.HouseChannel, startOver: Boolean) = channelsApi.save(channel, startOver)
@@ -3371,11 +3373,11 @@ class JellyfinClient(
         return true
     }
 
-    override suspend fun keepChannelState(itemId: String, givenBefore: dev.raven.core.model.UserState) {
+    override suspend fun keepChannelState(itemId: String, channelId: String, givenBefore: dev.raven.core.model.UserState) {
         if (!companionHas(dev.raven.core.channels.ChannelsPlugin.AUTOMATIC)) return
         val before = ownBefore(itemId, givenBefore)
         runCatching {
-            val body = ChannelSittingDto(dashless(listOf(itemId)), OwnStateDto(before.played, before.positionMs, before.playCount, before.lastPlayedMs))
+            val body = ChannelSittingDto(dashless(listOf(itemId)), channelId, OwnStateDto(before.played, before.positionMs, before.playCount, before.lastPlayedMs))
             sayApart(itemId) { post<ChannelSittingDto>("Raven", "Channels", "Sitting", body = body) }
         }.onSuccess {
             serverKept.update { it + (itemId to before) }

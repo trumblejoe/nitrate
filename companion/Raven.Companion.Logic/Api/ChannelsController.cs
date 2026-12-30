@@ -21,8 +21,14 @@ public record AutomaticChannels(bool On);
 
 /// <summary>A playback on a channel, said as it starts.</summary>
 /// <param name="ItemId">What's playing.</param>
+/// <param name="ChannelId">The channel.</param>
 /// <param name="Before">The caller's own state for it from before.</param>
-public record ChannelSittingPost(Guid ItemId, OwnState? Before);
+public record ChannelSittingPost(Guid ItemId, Guid ChannelId, OwnState? Before);
+
+/// <summary>Something started over on a channel.</summary>
+/// <param name="ItemId">One of its titles.</param>
+/// <param name="GroupId">The watch group whose watching of the channel it is (null: alone).</param>
+public record ChannelStartOver(Guid ItemId, Guid? GroupId = null);
 
 /// <summary>A channel and its programs in the asked-for time.</summary>
 public record GuideChannel(ChannelOut Channel, IReadOnlyList<GuideProgram> Programs);
@@ -61,16 +67,36 @@ public class ChannelsController : ControllerBase
     public ActionResult<IReadOnlyList<ChannelOut>> List() =>
         Run<IReadOnlyList<ChannelOut>>((me, admin) => _channels.List(me, admin).Select(c => Out(c, admin)).ToList());
 
-    /// <summary>The guide from <paramref name="fromMs"/> to <paramref name="toMs"/> (Unix milliseconds).</summary>
+    /// <summary>The guide from <paramref name="fromMs"/> to <paramref name="toMs"/> (Unix milliseconds), as the caller would watch it alone or with <paramref name="groupId"/>.</summary>
     [HttpGet("Guide")]
-    public ActionResult<IReadOnlyList<GuideChannel>> Guide([FromQuery] long fromMs, [FromQuery] long toMs) =>
-        Run<IReadOnlyList<GuideChannel>>((me, admin) => _channels.Guide(me, admin, DateTimeOffset.FromUnixTimeMilliseconds(fromMs), DateTimeOffset.FromUnixTimeMilliseconds(toMs))
+    public ActionResult<IReadOnlyList<GuideChannel>> Guide([FromQuery] long fromMs, [FromQuery] long toMs, [FromQuery] Guid? groupId = null) =>
+        Run<IReadOnlyList<GuideChannel>>((me, admin) => _channels.Guide(me, admin, DateTimeOffset.FromUnixTimeMilliseconds(fromMs), DateTimeOffset.FromUnixTimeMilliseconds(toMs), groupId)
             .Select(g => new GuideChannel(Out(g.Channel, false), g.Programs)).ToList());
 
-    /// <summary>Tuning in: what's on now (from its start), or at <paramref name="fromMs"/> (Unix milliseconds), and what follows, in order, each as the caller is to see it.</summary>
+    /// <summary>
+    /// Tuning in: what's on now, or at <paramref name="fromMs"/> (Unix milliseconds), as the caller is to see it. Once it has ended, the next one:
+    /// after the program that began at <paramref name="afterMs"/>, having <paramref name="finished"/> the title it played. None when there's nothing for them.
+    /// </summary>
     [HttpGet("{id}/Tune")]
-    public ActionResult<IReadOnlyList<GuideProgram>> Tune([FromRoute] Guid id, [FromQuery] int count = 20, [FromQuery] long? fromMs = null) =>
-        Run((me, admin) => _channels.Tune(id, me, admin, count, fromMs is { } f ? DateTimeOffset.FromUnixTimeMilliseconds(f) : null));
+    public ActionResult<IReadOnlyList<GuideProgram>> Tune([FromRoute] Guid id, [FromQuery] long? fromMs = null, [FromQuery] long? afterMs = null, [FromQuery] Guid? finished = null) =>
+        Run<IReadOnlyList<GuideProgram>>((me, admin) => _channels.Tune(id, me, admin, At(fromMs), At(afterMs), finished) is { } program ? new[] { program } : Array.Empty<GuideProgram>());
+
+    /// <summary>What the caller has a place in on their channels, alone or with <paramref name="groupId"/>.</summary>
+    [HttpGet("Places")]
+    public ActionResult<IReadOnlyList<ChannelPlace>> Places([FromQuery] Guid? groupId = null) => Run((me, admin) => _channels.Places(me, admin, groupId));
+
+    /// <summary>A show, film series or list starts from its beginning again for the caller on this channel (nowhere else, and for nobody else).</summary>
+    [HttpPost("{id}/StartOver")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public ActionResult StartOver([FromRoute] Guid id, [FromBody] ChannelStartOver body)
+    {
+        var result = Run((me, admin) =>
+        {
+            _channels.StartOver(me, admin, new ChannelUse(id, body.GroupId), body.ItemId);
+            return true;
+        });
+        return result.Result ?? NoContent();
+    }
 
     /// <summary>Whether channels are made from the library.</summary>
     [HttpGet("Automatic")]
@@ -87,8 +113,8 @@ public class ChannelsController : ControllerBase
 
     /// <summary>
     /// A playback the caller is watching on a channel (said as it starts): when it stops, their own watched
-    /// state, resume point, play count and last-played date for it are put back as they were, and it goes
-    /// in their channel history if it was watched to the end.
+    /// state, resume point, play count and last-played date for it are put back as they were, and their
+    /// place on the channel moves on if it was watched to the end.
     /// </summary>
     [HttpPost("Sitting")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -103,7 +129,7 @@ public class ChannelsController : ControllerBase
         var result = Run((me, _) =>
         {
             // A Watched/Unwatched still waiting is saved first, and is what's put back afterwards.
-            _sittings.OnChannel(me, body.ItemId, _watched.SaveNow(me, body.ItemId) is { } pressed ? pressed.Over(given, _time.GetUtcNow().ToUnixTimeMilliseconds()) : given);
+            _sittings.OnChannel(me, body.ItemId, body.ChannelId, _watched.SaveNow(me, body.ItemId) is { } pressed ? pressed.Over(given, _time.GetUtcNow().ToUnixTimeMilliseconds()) : given);
             return true;
         });
         return result.Result ?? NoContent();
@@ -131,6 +157,8 @@ public class ChannelsController : ControllerBase
         });
         return result.Result ?? NoContent();
     }
+
+    private static DateTimeOffset? At(long? ms) => ms is { } at ? DateTimeOffset.FromUnixTimeMilliseconds(at) : null;
 
     private static ChannelOut Out(StoredChannel c, bool admin) =>
         new(c.Id, c.Name, c.Number, admin ? c.Sources : Array.Empty<ChannelSource>(), c.Mix, c.AlignMinutes, admin ? c.Blocks : Array.Empty<ChannelBlock>(), c.Everyone, admin ? c.Users : Array.Empty<Guid>(), c.UpdatedAt,

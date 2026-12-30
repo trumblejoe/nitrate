@@ -57,7 +57,9 @@ private fun time(ms: Long) = DateFormat.getTimeInstance(DateFormat.SHORT).format
 
 /**
  * The household's channels on TV: a guide of the next three hours. Selecting a channel (or
- * what's on) tunes in: what's on plays from its beginning, then the rest of the lineup in order.
+ * what's on) tunes in: what's on plays from its beginning, then each next program as the last one ends.
+ * Every channel keeps the user's own place in its shows, film series and lists, alone and with each group;
+ * "Start over" begins one again there.
  * A later program can be watched from there on. With a watch group chosen in the page's pill
  * (Individual / Will), tuning in joins the channel live with them: where it has got to, in a
  * Live Group Session that goes from program to program. Programs are shows, films and franchises to
@@ -68,7 +70,8 @@ private fun time(ms: Long) = DateFormat.getTimeInstance(DateFormat.SHORT).format
 fun ChannelsScreen(
     server: MediaServer,
     admin: Boolean,
-    onPlayQueue: (List<String>) -> Unit,
+    /** Plays what tuning in alone gave. */
+    onPlay: (dev.raven.core.channels.ChannelPlaying) -> Unit,
     onEdit: (channelId: String?) -> Unit,
     /** The user's watch groups, to tune in with. */
     groups: List<dev.raven.core.partners.WatchGroup> = emptyList(),
@@ -95,17 +98,22 @@ fun ChannelsScreen(
     var viewing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val company = dev.raven.core.channels.Channels.groupsToTuneInWith(groups).takeIf { state.withGroups }.orEmpty()
     val with = company.firstOrNull { it.id == viewing }
+    LaunchedEffect(with?.id) { vm.view(with?.id) }
+    var startingOver by remember { mutableStateOf(false) }
+    var overAgain by remember { mutableStateOf<dev.raven.core.channels.ChannelPlace?>(null) }
     fun tuneIn(g: ChannelGuide) {
         when {
             with != null -> scope.launch { vm.say(onTuneTogether(with.id, g.channel.id)) }
-            else -> scope.launch { vm.tune(g.channel)?.let(onPlayQueue) }
+            else -> scope.launch { vm.tune(g.channel)?.let(onPlay) }
         }
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 32.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
-            Column(Modifier.padding(horizontal = PagePadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.channels_screen_title), style = MaterialTheme.typography.headlineMedium)
+            // The hours shown stand beside the title: the buttons can fill their line.
+            Row(Modifier.padding(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Text(stringResource(R.string.channels_screen_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.alignByBaseline())
+                Text("${time(state.windowStartMs)} – ${time(state.windowStartMs + windowMs)}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.alignByBaseline())
             }
         }
         item {
@@ -113,10 +121,10 @@ fun ChannelsScreen(
                 if (company.isNotEmpty()) dev.raven.tv.ui.partners.ViewingChoice(company, with) { viewing = it }
                 OutlinedButton(onClick = { vm.shift(-slots / 2) }, enabled = state.windowStartMs > Guide.windowStart(state.nowMs)) { Text(stringResource(R.string.channels_screen_earlier)) }
                 OutlinedButton(onClick = { vm.shift(slots / 2) }) { Text(stringResource(R.string.channels_screen_later)) }
+                if (state.startable.isNotEmpty()) OutlinedButton(onClick = { startingOver = true }) { Text(stringResource(R.string.channels_screen_start_over)) }
                 if (admin) OutlinedButton(onClick = { onEdit(null) }) { Text(stringResource(R.string.channels_screen_new)) }
                 // The visible way to what holding OK on a channel does.
                 if (admin && guides.orEmpty().any { !it.channel.personal }) OutlinedButton(onClick = { pickingEdit = true }) { Text(stringResource(R.string.channels_screen_edit_a_channel)) }
-                Text("${time(state.windowStartMs)} – ${time(state.windowStartMs + windowMs)}", style = MaterialTheme.typography.titleMedium)
             }
         }
         // On a line of its own: the buttons can fill theirs.
@@ -193,18 +201,50 @@ fun ChannelsScreen(
             Text(p.shownTitle.text(), style = MaterialTheme.typography.headlineSmall)
             p.subtitle?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             Text("${g.channel.shownName.text()} · ${time(p.startMs)} – ${time(p.endMs)}" + (p.block?.let { " · $it" } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (!p.available) Text(stringResource(R.string.channels_screen_not_available), color = MaterialTheme.colorScheme.error)
+            if (p.later) Text(stringResource(R.string.channels_screen_later_in_playlist))
+            else if (!p.available) Text(stringResource(R.string.channels_screen_not_available), color = MaterialTheme.colorScheme.error)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (p.available && with == null) Button(onClick = {
                     chosen = null
                     // From this program on, in the channel's order.
-                    scope.launch { vm.tune(g.channel, p.startMs)?.let(onPlayQueue) }
+                    scope.launch { vm.tune(g.channel, p.startMs)?.let(onPlay) }
                 }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.channels_screen_watch_from_here)) }
                 OutlinedButton(onClick = { chosen = null; tuneIn(g) }, modifier = if (p.available && with == null) Modifier else Modifier.focusRequester(focus)) {
                     Text(now?.let { stringResource(R.string.channels_screen_tune_in_now, it.shownTitle.text()) } ?: stringResource(R.string.channels_screen_tune_in))
                 }
                 if (admin && !g.channel.personal) OutlinedButton(onClick = { chosen = null; onEdit(g.channel.id) }) { Text(stringResource(R.string.channels_screen_edit_this)) }
                 OutlinedButton(onClick = { chosen = null }) { Text(stringResource(R.string.channels_screen_close)) }
+            }
+            TakeFocus(focus)
+        }
+    }
+    if (startingOver) {
+        val focus = remember { FocusRequester() }
+        TvDialog({ startingOver = false }) {
+            Text(stringResource(R.string.channels_screen_start_over_which), style = MaterialTheme.typography.headlineSmall)
+            state.startable.forEachIndexed { i, p ->
+                androidx.tv.material3.ListItem(
+                    selected = false,
+                    onClick = { startingOver = false; overAgain = p },
+                    headlineContent = { Text(p.shownTitle.text()) },
+                    supportingContent = { Text(p.line(vm.channelName(p)).text()) },
+                    modifier = if (i == 0) Modifier.focusRequester(focus) else Modifier,
+                )
+            }
+            TakeFocus(focus)
+        }
+    }
+    overAgain?.let { p ->
+        val focus = remember { FocusRequester() }
+        TvDialog({ overAgain = null }, width = 680) {
+            Text(stringResource(R.string.channels_screen_start_over_title, p.shownTitle.text()), style = MaterialTheme.typography.headlineSmall)
+            Text(
+                if (with == null) stringResource(R.string.channels_screen_start_over_note, vm.channelName(p).text())
+                else stringResource(R.string.channels_screen_start_over_note_group, vm.channelName(p).text(), dev.raven.core.partners.Viewing.name(with).text()),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = { overAgain = null }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.channels_screen_keep_place)) }
+                Button(onClick = { overAgain = null; vm.startOver(p) }) { Text(stringResource(R.string.channels_screen_start_over_do)) }
             }
             TakeFocus(focus)
         }

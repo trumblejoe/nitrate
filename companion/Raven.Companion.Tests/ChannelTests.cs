@@ -55,7 +55,11 @@ public partial class ChannelTests
 
         public Dictionary<Guid, ChannelRun> Runs { get; } = new();
 
-        public HashSet<(Guid Item, Guid User)> Marked { get; } = new();
+        /// <summary>A list the channel plays from (by its source's id), in order.</summary>
+        public HashSet<Guid> Lists { get; } = new();
+
+        /// <summary>People's own lists.</summary>
+        public List<(Guid User, ChannelOrder List)> Own { get; } = new();
 
         /// <summary>From here on it's one show or franchise, in order: The Wire's episodes are The Wire.</summary>
         public void Run(Guid id, string name, string kind, IReadOnlyList<Guid> order)
@@ -68,7 +72,9 @@ public partial class ChannelTests
 
         public ChannelRun? RunOf(Guid itemId) => Runs.GetValueOrDefault(itemId);
 
-        public bool Watched(Guid itemId, Guid userId) => Marked.Contains((itemId, userId));
+        public ChannelOrder? OrderOf(ChannelSource source) => Lists.Contains(source.Id) ? new ChannelOrder(source.Id, Sources[source.Id].Select(p => p.Id).ToList()) : null;
+
+        public IReadOnlyList<ChannelOrder> ListsOf(Guid itemId, Guid userId) => Own.Where(o => o.User == userId && o.List.Order.Contains(itemId)).Select(o => o.List).ToList();
 
         public ProgramLabel? Describe(Guid itemId) => Runs.TryGetValue(itemId, out var run) ? run.Kind == ChannelRun.Series ? new ProgramLabel(run.Id, run.Name, null, run.Kind) : new ProgramLabel(itemId, Names[itemId], null, "Movie") : Names.TryGetValue(itemId, out var n) ? new ProgramLabel(itemId, n, null, "Episode") : null;
     }
@@ -77,6 +83,19 @@ public partial class ChannelTests
 
     private static ChannelEdit Edit(params Guid[] shows) => new(
         "Comfort TV", 3, shows.Select(s => new ChannelSource(SourceKind.Series, s, "Show")).ToList(), ChannelMix.Rotate, 30, null, true, null);
+
+    /// <summary>What someone sees tuning in and watching on to the end each time.</summary>
+    private static List<GuideProgram> Through(ChannelHub hub, StoredChannel c, Guid user, int count)
+    {
+        var seen = new List<GuideProgram>();
+        for (var p = hub.Tune(c.Id, user, false); p is not null && seen.Count < count; p = hub.Tune(c.Id, user, false, null, p.Start, p.ItemId))
+        {
+            seen.Add(p);
+            hub.Watched(user, new ChannelUse(c.Id), p.ItemId);
+        }
+
+        return seen;
+    }
 
     private List<string> Titles(IEnumerable<GuideProgram> programs) => programs.Select(p => p.Title).ToList();
 
@@ -131,7 +150,7 @@ public partial class ChannelTests
         var hub = Hub();
         var c = hub.Create(Edit(ShowA), Admin, true);
         _time.Advance(TimeSpan.FromMinutes(45)); // 07:55: "A 2" started at 07:30.
-        var tuned = hub.Tune(c.Id, Guest, false, 3);
+        var tuned = Through(hub, c, Guest, 3);
         Assert.Equal(new[] { "A 2", "A 3", "A 4" }, Titles(tuned));
         Assert.True(tuned[0].Start < _time.GetUtcNow());
     }
@@ -189,7 +208,7 @@ public partial class ChannelTests
         Assert.Empty(hub.Guide(Guest, false, now, now.AddHours(3)));
         Assert.Single(hub.Guide(Kid, false, now, now.AddHours(3)));
         Assert.Equal(ChannelError.NotFound, Assert.Throws<ChannelException>(() => hub.Get(family.Id, Guest, false)).Error);
-        Assert.Equal(ChannelError.NotFound, Assert.Throws<ChannelException>(() => hub.Tune(family.Id, Guest, false, 5)).Error);
+        Assert.Equal(ChannelError.NotFound, Assert.Throws<ChannelException>(() => hub.Tune(family.Id, Guest, false)).Error);
         Assert.Equal(ChannelError.NotAdmin, Assert.Throws<ChannelException>(() => hub.Update(family.Id, Edit(ShowA), false)).Error);
         Assert.Equal(ChannelError.NotAdmin, Assert.Throws<ChannelException>(() => hub.Create(Edit(ShowA), Kid, false)).Error);
     }
@@ -204,7 +223,7 @@ public partial class ChannelTests
         var from = _time.GetUtcNow();
         var guide = hub.Guide(Kid, false, from, from.AddHours(2)).Single().Programs;
         Assert.False(guide.Single(p => p.ItemId == ids[1]).Available);
-        Assert.Equal(new[] { "A 1", "A 3", "A 4" }, Titles(hub.Tune(c.Id, Kid, false, 3)));
+        Assert.Equal(new[] { "A 1", "A 3", "A 4" }, Titles(Through(hub, c, Kid, 3)));
     }
 
     [Fact]

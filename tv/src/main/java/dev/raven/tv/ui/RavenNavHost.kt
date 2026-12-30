@@ -731,7 +731,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 dev.raven.tv.ui.channels.ChannelsScreen(
                     container.server,
                     admin = account?.isAdmin == true,
-                    onPlayQueue = { ids -> container.playlists.startedOnChannel(ids); nav.playQueue(ids) },
+                    onPlay = { p -> container.playlists.startedOnChannel(p); nav.playChannel(p) },
                     onEdit = { id -> nav.navigate(ChannelEditorRoute(id.orEmpty())) },
                     groups = container.partners.collectAsState().value?.whole.orEmpty(),
                     onTuneTogether = container.groupSessions::tuneIn,
@@ -866,7 +866,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 subtitleIndex = route.subtitleIndex.takeIf { it != NO_TRACK },
                 describedAudio = container::prefersDescribedAudio,
                 // Up Next (episodes, a film's collection) only outside queues and "Watch from here".
-                onPlayNext = if (route.queue.isBlank() && route.clipEndMs < 0 && !route.test) { next -> rolling.play { gate.play(next, origin = container.upNextOrigin(next)) } } else null,
+                onPlayNext = if (route.queue.isBlank() && route.channel.isBlank() && route.clipEndMs < 0 && !route.test) { next -> rolling.play { gate.play(next, origin = container.upNextOrigin(next)) } } else null,
                 syncPlay = container.syncPlay.takeIf { !route.test },
                 stillWatching = container.stillWatching,
                 skipWatch = container.skipWatch,
@@ -888,6 +888,17 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                     // Watched live with a group: on to the channel's next program, or whichever of its titles they choose (ContinuePrompt).
                     if (container.groupSessions.rollsOn(route.itemId)) {
                         scope.launch { if (!container.groupSessions.next() && nav.currentBackStackEntry == entry) nav.popBackStack() }
+                        return@onEnded
+                    }
+                    // Tuned in to a channel alone: its next program, chosen now that this one is watched.
+                    if (route.channel.isNotBlank()) {
+                        scope.launch {
+                            val next = container.playlists.nextOnChannel(dev.raven.core.channels.ChannelPlaying(route.channel, route.channelStartMs, route.itemId))
+                            // Left meanwhile: nothing opens.
+                            if (nav.currentBackStackEntry != entry) return@launch
+                            nav.popBackStack()
+                            next?.let(nav::playChannel)
+                        }
                         return@onEnded
                     }
                     val next = route.queue.split(',').filter(String::isNotBlank)
@@ -1275,6 +1286,10 @@ fun NavController.playQueue(ids: List<String>) {
     val first = ids.firstOrNull() ?: return
     navigate(PlayerRoute(first, fromStart = true, queue = ids.drop(1).joinToString(",")))
 }
+
+/** Plays what a channel gave; the next program follows as it ends. */
+fun NavController.playChannel(playing: dev.raven.core.channels.ChannelPlaying) =
+    navigate(PlayerRoute(playing.itemId, fromStart = true, channel = playing.channelId, channelStartMs = playing.startMs))
 
 
 /** The activity behind [this] context, if any. */

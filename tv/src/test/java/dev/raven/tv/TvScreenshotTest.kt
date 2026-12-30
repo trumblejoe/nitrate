@@ -3237,14 +3237,39 @@ class TvScreenshotTest {
     /** Admins reach a channel's editor from a visible button too, not only by holding OK. */
     @Test fun channelsPickToEdit() {
         shoot("tv-channels-edit-which", act = { compose.onNodeWithText("Edit a channel").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }) { c ->
-            dev.raven.tv.ui.channels.ChannelsScreen(c.server, admin = true, onPlayQueue = {}, onEdit = {})
+            dev.raven.tv.ui.channels.ChannelsScreen(c.server, admin = true, onPlay = {}, onEdit = {})
         }
         compose.onNodeWithText("Edit which channel?").assertExists()
     }
 
     @Test fun channels() = shoot("tv-channels") { c ->
-        dev.raven.tv.ui.channels.ChannelsScreen(c.server, admin = true, onPlayQueue = {}, onEdit = {})
+        dev.raven.tv.ui.channels.ChannelsScreen(c.server, admin = true, onPlay = {}, onEdit = {})
     }
+
+    /** A show starts over on one channel, asked first; the place with a group is another. */
+    @Test fun channelsStartOver() {
+        val fake = FakeServer()
+        shoot("tv-channels-start-over", server = fake, act = {
+            choose("Start over…"); settle(600)
+            check(shows("Comfort TV · 3 of 24 watched")) { "where they've got to" }
+            choose("3 of 24 watched"); settle(600)
+            check(shows("Start The Long Night over?") && fake.startedOver.isEmpty()) { "asked first" }
+            compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Start over")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(600)
+            check(fake.startedOver == listOf(Triple("c1", "ep-0", null))) { "${fake.startedOver}" }
+            check(shows("The Long Night starts from the beginning on Comfort TV.")) { "said so" }
+            choose("Individual  ▾"); settle(600)
+            choose("Frank, Tommy"); settle(600)
+            choose("Start over…"); settle(600)
+            check(shows("Comfort TV · 1 of 24 watched")) { "the group's place" }
+            choose("1 of 24 watched"); settle(600)
+        }) { c -> dev.raven.tv.ui.channels.ChannelsScreen(c.server, admin = false, onPlay = {}, onEdit = {}, groups = (c.server as FakeServer).partnerInfo.groups) }
+    }
+
+    /** A title further on in the user's own playlist says why it can't be watched from the guide. */
+    @Test fun channelsLaterInAPlaylist() = shoot("tv-channels-later", act = {
+        compose.onAllNodesWithText("Northern Lights")[1].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(600)
+        check(shows("This comes later in one of your playlists") && !shows("Watch from here")) { "why" }
+    }) { c -> dev.raven.tv.ui.channels.ChannelsScreen(c.server, admin = false, onPlay = {}, onEdit = {}) }
 
     /** Admins turn the channels made by themselves off (asked first) and on at the page's foot. */
     @Test fun channelsAutomatic() {
@@ -3255,14 +3280,14 @@ class TvScreenshotTest {
             choose("Turn off"); settle(600)
             check(fake.automaticChannels == false && shows("Automatic channels: Off")) { "off" }
             choose("Automatic channels: Off"); settle(600)
-        }) { c -> dev.raven.tv.ui.channels.ChannelsScreen(c.server, admin = true, onPlayQueue = {}, onEdit = {}) }
+        }) { c -> dev.raven.tv.ui.channels.ChannelsScreen(c.server, admin = true, onPlay = {}, onEdit = {}) }
     }
 
     /** With a group chosen in the pill, a channel is tuned in to with them; without, on your own. A group already watching one is a press away. */
     @Test fun channelsWithAGroup() {
         val tuned = mutableListOf<String>()
         val joined = mutableListOf<String>()
-        val alone = mutableListOf<List<String>>()
+        val alone = mutableListOf<dev.raven.core.channels.ChannelPlaying>()
         shoot("tv-channels-group", server = FakeServer().apply { watchSessionState = sampleChannelSession("c2") }, act = {
             choose("Comfort TV"); settle(600)
             check(alone.size == 1 && tuned.isEmpty()) { "Individual: as before" }
@@ -3275,7 +3300,7 @@ class TvScreenshotTest {
             check(joined == listOf("c2")) { "$joined" }
         }) { c ->
             dev.raven.tv.ui.channels.ChannelsScreen(
-                c.server, admin = true, onPlayQueue = { alone += it }, onEdit = {}, groups = (c.server as FakeServer).partnerInfo.groups,
+                c.server, admin = true, onPlay = { alone += it }, onEdit = {}, groups = (c.server as FakeServer).partnerInfo.groups,
                 onTuneTogether = { g, ch -> tuned += "$g $ch"; "The group is watching something else." }, onJoin = { joined += it.channelId!! },
             )
         }

@@ -441,20 +441,28 @@ class PlaylistPlaying(
         onChannel.update { it - itemId }
     }
 
-    // Titles queued by tuning in to a channel and not played yet: each counts in the user's channel history, not their own marks.
-    private val onChannel = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
+    // What's about to play on a channel (title id → channel id): it moves the user's place there, not their own marks.
+    private val onChannel = kotlinx.coroutines.flow.MutableStateFlow<Map<String, String>>(emptyMap())
 
-    /** [itemIds] are about to play one after another on a channel just tuned in to (whatever an earlier one had left is dropped). */
-    fun startedOnChannel(itemIds: List<String>) {
-        itemIds.forEach(::playsOnItsOwn)
-        onChannel.value = itemIds.toSet()
+    /** [playing] is about to play on its channel, the user watching alone. */
+    fun startedOnChannel(playing: dev.raven.core.channels.ChannelPlaying) {
+        playsOnItsOwn(playing.itemId)
+        onChannel.value = mapOf(playing.itemId to playing.channelId)
     }
+
+    /**
+     * What the channel goes on with now that [playing] has played to its end, about to play; null when there's nothing more
+     * for the user. Asked only then, never queued ahead: what follows depends on what was watched to its end.
+     */
+    suspend fun nextOnChannel(playing: dev.raven.core.channels.ChannelPlaying): dev.raven.core.channels.ChannelPlaying? =
+        runCatching { server.tuneChannel(playing.channelId, after = playing) }.getOrNull()
+            ?.let { dev.raven.core.channels.ChannelPlaying(playing.channelId, it.startMs, it.itemId) }?.also(::startedOnChannel)
 
     /** Says [item] plays on a channel, once, if it does: the Companion puts the user's own state back when it stops. */
     private suspend fun saidOnChannel(item: MediaItem): Boolean {
-        if (item.id !in onChannel.value) return false
+        val channel = onChannel.value[item.id] ?: return false
         onChannel.update { it - item.id }
-        server.keepChannelState(item.id, ownState(item))
+        server.keepChannelState(item.id, channel, ownState(item))
         return true
     }
 

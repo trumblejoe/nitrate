@@ -1454,6 +1454,21 @@ class ScreenshotTest {
         }) { dev.raven.mobile.ui.ChannelsScreen(it) }
     }
 
+    /** A show starts over on one channel, asked first. */
+    @Test fun channelsStartOver() {
+        val fake = FakeServer()
+        shoot("phone-channels-start-over", server = fake, act = {
+            compose.onNodeWithText("Start over…").performClick(); settle(600)
+            compose.onNodeWithText("Comfort TV · 3 of 24 watched").performClick(); settle(600)
+            check(saysAny("Start The Long Night over?") && fake.startedOver.isEmpty()) { "asked first" }
+            compose.onNodeWithText("Start over").performClick(); settle(600)
+            check(fake.startedOver == listOf(Triple("c1", "ep-0", null))) { "${fake.startedOver}" }
+            check(saysAny("The Long Night starts from the beginning on Comfort TV.")) { "said so" }
+            compose.onNodeWithText("Start over…").performClick(); settle(600)
+            compose.onNodeWithText("Comfort TV · 3 of 24 watched").performClick(); settle(600)
+        }) { dev.raven.mobile.ui.ChannelsScreen(it) }
+    }
+
     /** Admins turn the channels made by themselves off (asked first) at the page's foot. */
     @Test fun channelsAutomatic() {
         val fake = FakeServer()

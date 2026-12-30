@@ -85,11 +85,13 @@ public record SessionAnnouncement(Guid SessionId, Guid GroupId, string Event, Gu
 /// <param name="Played">What it played before going on with another part.</param>
 /// <param name="Options">What it can go on with, while those in it choose.</param>
 /// <param name="ChooseBy">Until when they can.</param>
+/// <param name="Awaited">Who couldn't join a channel's program because it was further on than they were: the next one is chosen for them too.</param>
 public record WatchSessionState(
     Guid Id, Guid GroupId, Guid ItemId, Guid StartedBy, DateTimeOffset Created, DateTimeOffset? StartAt, long StartMs,
     DateTimeOffset AnchorAt, long AnchorMs, bool Paused, DateTimeOffset? Ended, IReadOnlyList<SessionMemberState> Members,
     TimeSpan? GatherFor = null, SessionChannel? Channel = null, int Program = 0, DateTimeOffset? GatherFrom = null, GroupRef? Run = null,
-    IReadOnlyList<SessionPart>? Played = null, IReadOnlyList<SessionOption>? Options = null, DateTimeOffset? ChooseBy = null);
+    IReadOnlyList<SessionPart>? Played = null, IReadOnlyList<SessionOption>? Options = null, DateTimeOffset? ChooseBy = null,
+    IReadOnlyList<Guid>? Awaited = null);
 
 /// <summary>One member as handed over.</summary>
 /// <param name="UserId">The member.</param>
@@ -109,12 +111,20 @@ public record SessionPart(Guid ItemId, GroupRef Run);
 /// <param name="Options">The group's titles, each with its next part.</param>
 public record SessionChoosing(DateTimeOffset Until, IReadOnlyList<SessionOption> Options);
 
-/// <summary>A channel's program as a session plays it.</summary>
+/// <summary>A channel's program: as the guide has it until its turn comes, then as the session plays it.</summary>
+/// <param name="ItemId">The episode or film.</param>
+/// <param name="Title">The show's or film's name (none until its turn).</param>
+/// <param name="Start">When it starts.</param>
+/// <param name="End">When it ends.</param>
+/// <param name="Source">Which of the channel's sources it's from.</param>
+public record SessionProgram(Guid ItemId, string Title, DateTimeOffset Start, DateTimeOffset End, string Source = "");
+
+/// <summary>What a program plays for the people in a session.</summary>
 /// <param name="ItemId">The episode or film.</param>
 /// <param name="Title">The show's or film's name.</param>
-/// <param name="Start">When the guide has it start.</param>
-/// <param name="End">When the guide has it end.</param>
-public record SessionProgram(Guid ItemId, string Title, DateTimeOffset Start, DateTimeOffset End);
+/// <param name="Fresh">Part of a story they haven't all watched here: it starts at its beginning, never where the guide has got to.</param>
+/// <param name="RuntimeMs">How long it runs (0: not known).</param>
+public record SessionPick(Guid ItemId, string Title, bool Fresh, long RuntimeMs);
 
 /// <summary>A channel tuned in to: what's on now and what follows, as its starter found it.</summary>
 /// <param name="Id">The channel.</param>
@@ -125,8 +135,14 @@ public record SessionChannel(Guid Id, string Name, IReadOnlyList<SessionProgram>
 /// <summary>What sessions ask of the household's channels.</summary>
 public interface ISessionChannels
 {
-    /// <summary>The channel as <paramref name="user"/> tunes in now for <paramref name="with"/> (their group, themselves included). Throws a <see cref="PartnerException"/> when they can't.</summary>
-    SessionChannel Tune(Guid channel, Guid user, IReadOnlyList<Guid> with);
+    /// <summary>The channel's schedule as <paramref name="user"/> tunes in now. Throws a <see cref="PartnerException"/> when they can't.</summary>
+    SessionChannel Tune(Guid channel, Guid user);
+
+    /// <summary>
+    /// What <paramref name="program"/> plays for <paramref name="people"/>, watching the channel with <paramref name="group"/>: never a part of a
+    /// story further on than any of them has got to there. Null: nothing it could play is for all of them.
+    /// </summary>
+    SessionPick? Choose(Guid channel, Guid group, SessionProgram program, IReadOnlyList<Guid> people);
 
     /// <summary>Whether the channel is there and granted to <paramref name="user"/>.</summary>
     bool CanWatch(Guid channel, Guid user);
@@ -134,8 +150,8 @@ public interface ISessionChannels
     /// <summary>Whether <paramref name="user"/> may play the title.</summary>
     bool CanSee(Guid itemId, Guid user);
 
-    /// <summary><paramref name="user"/> watched the title to its end on a channel: their own channel history, nobody's record.</summary>
-    void Watched(Guid itemId, Guid user);
+    /// <summary><paramref name="user"/> watched the title to its end on the channel with <paramref name="group"/>: their place in that, nobody's record.</summary>
+    void Watched(Guid channel, Guid group, Guid itemId, Guid user);
 }
 
 /// <summary>
@@ -152,8 +168,9 @@ public interface ISessionChannels
 /// who played it to the end (<see cref="TogetherRecorder"/>). Only the group's members see its
 /// sessions. Kept in memory (handed to the next logic), gone a few hours after they end.
 /// A session can also watch a channel live (<see cref="StartChannel"/>): it starts where the program
-/// on now has got to, and goes from one program to the next (<see cref="Next"/>), starting each
-/// together. Only members the channel is granted to see it, and it counts for no group's record.
+/// on now has got to (a new part of a story: from its beginning), and goes from one program to the next
+/// (<see cref="Next"/>), starting each together. What each plays is chosen as it comes, for whoever is there then,
+/// so nobody is shown a part they haven't got to. Only members the channel is granted to see it, and it counts for no group's record.
 /// A group with one session for several titles can go on as a part ends: whoever has finished it is
 /// offered the group's titles (<see cref="SessionView.Choosing"/>), the first choice takes everyone in the
 /// session on (<see cref="Continue"/>), and with none made in time it's over for them.
@@ -317,7 +334,16 @@ public class WatchSessions
         }
 
         // Outside the lock: they read the groups and the library.
-        var channel = _channels.Tune(channelId, user, _partners.SessionMembers(user, groupId));
+        _ = _partners.SessionMembers(user, groupId);
+        var channel = _channels.Tune(channelId, user);
+        var tuned = _time.GetUtcNow();
+        var programs = channel.Programs.Count > 1 && channel.Programs[0].End - tuned < NearlyOver ? channel.Programs.Skip(1).ToList() : channel.Programs.ToList();
+        SessionPick? plays = null;
+        while (programs.Count > 0 && (plays = _channels.Choose(channelId, groupId, programs[0], new[] { user })) is null)
+        {
+            programs.RemoveAt(0);
+        }
+
         Guid id;
         lock (_lock)
         {
@@ -328,17 +354,14 @@ public class WatchSessions
             else
             {
                 var now = _time.GetUtcNow();
-                if (channel.Programs.Count > 1 && channel.Programs[0].End - now < NearlyOver)
-                {
-                    channel = channel with { Programs = channel.Programs.Skip(1).ToList() };
-                }
-
-                if (channel.Programs.Count == 0)
+                if (plays is null)
                 {
                     throw new PartnerException(PartnerError.Invalid, Said.It("partner_channel_nothing_on", "Nothing on this channel is available to you right now."));
                 }
 
-                var first = channel.Programs[0];
+                var first = As(programs[0], plays, plays.Fresh ? now : programs[0].Start);
+                programs[0] = first;
+                channel = channel with { Programs = programs };
                 var at = (long)Math.Max(0, (now - first.Start).TotalMilliseconds);
                 var s = new Session
                 {
@@ -476,16 +499,18 @@ public class WatchSessions
             m.ReportedAt = now;
             if (program >= 0 && program <= s.Program)
             {
-                _channels?.Watched(s.Channel.Programs[program].ItemId, user);
+                _channels!.Watched(s.Channel.Id, s.GroupId, s.Channel.Programs[program].ItemId, user);
             }
 
             if (s.Ended is null && program >= s.Program)
             {
                 var here = Present(s, now);
-                var next = Enumerable.Range(s.Program + 1, Math.Max(0, s.Channel.Programs.Count - s.Program - 1))
-                    .Where(i => here.All(x => _channels!.CanSee(s.Channel.Programs[i].ItemId, x.UserId)))
-                    .Select(i => (int?)i).FirstOrDefault();
-                if (next is not { } n)
+                foreach (var x in here)
+                {
+                    NearlyThrough(s, x);
+                }
+
+                if (NextFor(s, here.Select(x => x.UserId).Union(s.Awaited).ToList()) is not { } next)
                 {
                     // The others may still be finishing this one: the last out ends it.
                     m.Left = true;
@@ -497,12 +522,66 @@ public class WatchSessions
                     return new SessionJoinView(View(s, user, now), 0, false);
                 }
 
-                GoOn(s, n, s.Channel.Programs[n].ItemId, user, now);
+                s.Awaited.Clear();
+                var programs = s.Channel.Programs.ToList();
+                programs[next.Program] = As(programs[next.Program], next.Plays, now);
+                s.Channel = s.Channel with { Programs = programs };
+                GoOn(s, next.Program, next.Plays.ItemId, user, now);
+            }
+            else if (s.Ended is null && m.Program < s.Program && Ahead(s, user))
+            {
+                // Not there when it was chosen, and it's further on than they are: out of it until the next one.
+                s.Awaited.Add(user);
+                Out(s, new[] { m }, now);
+                return new SessionJoinView(View(s, user, now), 0, false);
             }
 
             return Arrive(s, m, now);
         }
     }
+
+    /// <summary>
+    /// The channel's next program with something for all of <paramref name="people"/>. One of them still short of the end of what's on would be
+    /// given it again: something else comes first, if there is anything.
+    /// </summary>
+    private (int Program, SessionPick Plays)? NextFor(Session s, IReadOnlyList<Guid> people)
+    {
+        (int, SessionPick)? again = null;
+        for (var i = s.Program + 1; i < s.Channel!.Programs.Count; i++)
+        {
+            if (_channels!.Choose(s.Channel.Id, s.GroupId, s.Channel.Programs[i], people) is { } plays)
+            {
+                if (plays.ItemId != s.ItemId)
+                {
+                    return (i, plays);
+                }
+
+                again ??= (i, plays);
+            }
+        }
+
+        return again;
+    }
+
+    /// <summary>Whether a channel's program is a part of a story further on than <paramref name="user"/> has got to there.</summary>
+    private bool Ahead(Session s, Guid user) =>
+        _channels!.Choose(s.Channel!.Id, s.GroupId, s.Channel.Programs[s.Program] with { ItemId = s.ItemId }, new[] { user })?.ItemId != s.ItemId;
+
+    /// <summary>A member as good as at the end of a channel's program has watched it, as anywhere else.</summary>
+    private void NearlyThrough(Session s, Member m)
+    {
+        if (s.Channel is { } c && m.Program == s.Program && c.Programs[s.Program] is var on && on.End > on.Start
+            && m.PositionMs >= (on.End - on.Start).TotalMilliseconds * Raven.Companion.Playlists.PlaylistRules.WatchedShare)
+        {
+            _channels?.Watched(c.Id, s.GroupId, s.ItemId, m.UserId);
+        }
+    }
+
+    private static SessionProgram As(SessionProgram program, SessionPick plays, DateTimeOffset start) => program with
+    {
+        ItemId = plays.ItemId, Title = plays.Title, Start = start,
+        End = start + (plays.RuntimeMs > 0 ? TimeSpan.FromMilliseconds(plays.RuntimeMs) : program.End - program.Start),
+    };
 
     /// <summary>The session goes on to <paramref name="itemId"/>, gathering those still finishing the last.</summary>
     private void GoOn(Session s, int program, Guid itemId, Guid by, DateTimeOffset now)
@@ -574,6 +653,12 @@ public class WatchSessions
             if (s.Channel is not null && _channels?.CanSee(s.ItemId, user) != true)
             {
                 throw new PartnerException(PartnerError.Invalid, Said.It("partner_channel_program_unavailable", "The program on now is not available to you. Join again when the next one starts."));
+            }
+
+            if (s.Channel is not null && !In(s, user) && Ahead(s, user))
+            {
+                s.Awaited.Add(user);
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_channel_program_ahead", "The program on now is further on than you have reached on this channel with the group. Join again when the next one starts: it will suit everyone."));
             }
 
             var together = s.StartAt is null || now < s.StartAt;
@@ -666,6 +751,7 @@ public class WatchSessions
                 return;
             }
 
+            NearlyThrough(s, m);
             m.Left = true;
             Tell(new SessionAnnouncement(s.Id, s.GroupId, EventLeft, user, m.PositionMs, false));
             if (s.Members.Values.All(x => x.Left))
@@ -800,7 +886,7 @@ public class WatchSessions
             return _sessions.Values.Select(s => new WatchSessionState(
                 s.Id, s.GroupId, s.ItemId, s.StartedBy, s.Created, s.StartAt, s.StartMs, s.AnchorAt, s.AnchorMs, s.Paused, s.Ended,
                 s.Members.Values.Select(m => new SessionMemberState(m.UserId, m.JoinedAt, m.PositionMs, m.Paused, m.ReportedAt, m.Left, m.Together, m.Program, m.Finished)).ToList(),
-                s.GatherFor, s.Channel, s.Program, s.GatherFrom, s.Run, s.Played.ToList(), s.Options, s.ChooseBy)).ToList();
+                s.GatherFor, s.Channel, s.Program, s.GatherFrom, s.Run, s.Played.ToList(), s.Options, s.ChooseBy, s.Awaited.ToList())).ToList();
         }
     }
 
@@ -818,6 +904,7 @@ public class WatchSessions
                     GatherFor = x.GatherFor ?? Gather, Channel = x.Channel, Program = x.Program, GatherFrom = x.GatherFrom ?? x.Created,
                     Options = x.Options, ChooseBy = x.ChooseBy,
                 };
+                s.Awaited.UnionWith(x.Awaited ?? Array.Empty<Guid>());
                 s.Played.AddRange(x.Played ?? Array.Empty<SessionPart>());
                 foreach (var m in x.Members)
                 {
@@ -985,7 +1072,9 @@ public class WatchSessions
 
         public Guid ItemId { get; set; }
 
-        public SessionChannel? Channel { get; init; }
+        public SessionChannel? Channel { get; set; }
+
+        public HashSet<Guid> Awaited { get; } = new();
 
         public int Program { get; set; }
 

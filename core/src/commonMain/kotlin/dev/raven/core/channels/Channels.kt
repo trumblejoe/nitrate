@@ -93,7 +93,8 @@ data class HouseChannel(
 
 /**
  * A program on a channel. In the guide it's what's recommended: a show, a film or a franchise, never which
- * episode. Tuning in chooses that for whoever watches, and [itemId] is then what plays. [available]: this viewer may watch it (else it's skipped when tuning in).
+ * episode. Tuning in chooses that for whoever watches, and [itemId] is then what plays. [available]: this viewer may watch it (else it's skipped when tuning in);
+ * [later]: they may, but an earlier title of a playlist of theirs, which the channel hasn't, comes first.
  */
 data class ChannelProgram(
     val itemId: String,
@@ -104,12 +105,29 @@ data class ChannelProgram(
     val kind: String,
     val block: String?,
     val available: Boolean,
+    val later: Boolean = false,
 ) {
     fun isOn(nowMs: Long) = nowMs in startMs until endMs
 
     /** Its title for the screen (the Companion sends none for a title that's left the library). */
     val shownTitle: dev.raven.core.words.Words
         get() = if (title.isEmpty()) dev.raven.core.words.words("channels_gone_from_library") else dev.raven.core.words.Words.plain(title)
+}
+
+/** What someone is watching on a channel on their own: [itemId], in the program that began at [startMs] on its schedule. */
+data class ChannelPlaying(val channelId: String, val startMs: Long, val itemId: String)
+
+/**
+ * A show, film series or list the user has a place in on a channel, alone or with a group: [watched] of its [total]
+ * titles, [itemId] being one of those watched there. [title] is empty for a list of the channel's they can't open.
+ */
+data class ChannelPlace(val channelId: String, val itemId: String, val title: String, val watched: Int, val total: Int) {
+    /** Its name for the screen. */
+    val shownTitle: dev.raven.core.words.Words
+        get() = if (title.isEmpty()) words("channel_place_list") else dev.raven.core.words.Words.plain(title)
+
+    /** Where they've got to, on [channel] (its name). */
+    fun line(channel: dev.raven.core.words.Words): dev.raven.core.words.Words = words("channel_place_watched", channel, watched, total)
 }
 
 /** A channel and its programs in a stretch of time. */
@@ -125,15 +143,12 @@ object ChannelsPlugin : RavenPlugin {
     /** The Companion feature it needs. */
     const val FEATURE = "channels"
 
-    /** The Companion makes channels by itself, and keeps what each person watches on channels apart from their own marks. */
+    /** The Companion makes channels by itself, and keeps each person's places on channels apart from their own marks. */
     const val AUTOMATIC = "autochannels"
 }
 
 /** Guide and editor helpers for channels. */
 object Channels {
-    /** How many programs a tune-in queues. */
-    const val TUNE_COUNT = 20
-
     private val DAY_NAMES = listOf(words("channel_day_sun"), words("channel_day_mon"), words("channel_day_tue"), words("channel_day_wed"), words("channel_day_thu"), words("channel_day_fri"), words("channel_day_sat"))
 
     /** "7:30" / "19:30"-style time for minutes after midnight. */

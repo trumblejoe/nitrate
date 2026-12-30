@@ -136,6 +136,8 @@ sealed interface TvRequest {
     val audioIndex: Int = NO_TRACK, val subtitleIndex: Int = NO_TRACK,
     /** A test play from the playback overview; [queue] then holds the titles still to test. */
     val test: Boolean = false,
+    /** Tuned in to alone: the channel, and when the program began on its schedule; what follows is asked for as it ends. */
+    val channel: String = "", val channelStartMs: Long = 0,
 )
 
 const val NO_TRACK = -2
