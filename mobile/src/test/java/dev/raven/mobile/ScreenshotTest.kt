@@ -38,7 +38,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.raven.android.AppContainer
@@ -99,6 +101,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.imageDecoderEnabled
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import dev.raven.mobile.ui.LoginScreen
 import dev.raven.mobile.ui.MainScreen
 import dev.raven.mobile.ui.RavenTheme
@@ -150,11 +153,18 @@ class ScreenshotTest {
         content: @Composable (AppActions) -> Unit,
     ) {
         val container = AppContainer(platform(dev.raven.android.AndroidPlatform(compose.activity, "test", "0")), "test", "0", serverOverride = server, downloadStoreOverride = MemoryDownloadStore(downloads))
-        kotlinx.coroutines.runBlocking {
+        dev.raven.mobile.ui.CustomizeAsk.place.value = null
+        dev.raven.mobile.ui.CustomizeAsk.title.value = null
+        // The container reads these files on this thread as it starts, so it runs on while they're set: blocking it
+        // (runBlocking) on a file whose first read waits for it would never end.
+        val ready = kotlinx.coroutines.CoroutineScope(Dispatchers.Main).async {
             // Stored settings outlive a test in the same process: start each one clean.
             container.displaySettings.import("user-1", emptyMap())
+            container.profiles.setTitleLock(dev.raven.core.family.TitleLockSettings())
             setup(container)
         }
+        while (!ready.isCompleted) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(2) }
+        kotlinx.coroutines.runBlocking { ready.await() }
         // Load artwork without background threads so it's on screen when the picture is taken.
         SingletonImageLoader.setUnsafe(
             ImageLoader.Builder(compose.activity)
@@ -1954,7 +1964,7 @@ class ScreenshotTest {
         compose.onNodeWithText("Use on every row").performClick()
         fun own() = kotlinx.coroutines.runBlocking { shot!!.displaySettings.rowLooks("user-1").first() }
         settleUntil("every row has it") { prefsNow().rowLook?.size == dev.raven.core.rows.RowSize.LARGE && own().isEmpty() }
-        settle(500)
+        settleUntil("there's an Undo") { compose.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Undo").performClick()
         settleUntil("Undo brings the row's own look back") { prefsNow().rowLook == null && own().singleOrNull()?.display == film }
     }
@@ -2004,6 +2014,25 @@ class ScreenshotTest {
         settleUntil("everything back") { prefsNow().mobileHome == dev.raven.core.pages.MobileHome.LARGE_TITLE }
         // The TV's menu is left alone.
         check(prefsNow().tvMenu == dev.raven.core.pages.TvMenuStyle.TOP)
+    }
+
+    private fun homeOrder() = kotlinx.coroutines.runBlocking { shot!!.displaySettings.layout("user-1", PageKeys.HOME).first() }.entries
+
+    /** Rows on this page: the first row dragged below the next, a hidden one shown by its eye, both undone in turn. */
+    @Test fun customizePageRows() {
+        shoot("phone-customize-page-rows-edited", setup = ::customizeHome, act = { openCustomize(); tapInSheet("Home only"); tapInSheet("Rows on this page") }) { MainScreen(it) {} }
+        val before = homeOrder().map { it.id }
+        val handle = compose.onNodeWithContentDescription("Move Latest in Shows")
+        handle.performTouchInput { down(center); repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(0f, height * 0.14f)); advanceEventTime(16) } }
+        compose.waitForIdle(); settle(200)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/phone-customize-page-rows-drag.png")
+        handle.performTouchInput { up() }
+        settleUntil("the row wasn't moved") { homeOrder().map { it.id }.let { it.indexOf(before[0]) == 1 && it[0] == before[1] } }
+        compose.onNodeWithContentDescription("Show Latest in Movies").performClick()
+        settleUntil("the hidden row wasn't shown") { homeOrder().none { it.hidden } }
+        settle(400)
+        repeat(2) { compose.onNodeWithText("Undo").performClick(); settle(600) }
+        settleUntil("Undo didn't put them back") { homeOrder().let { o -> o.map { it.id } == before && o.any { it.hidden } } }
     }
 
     /** Home only: its rows, and one of them, outlined in the picture. */
@@ -2359,20 +2388,67 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi")
     fun tabletDetailsLook() = lookShot("tablet-details-look-poster", dev.raven.core.details.DetailsLook.POSTER.style)
 
-    /** Settings → Display → Details pages: the looks, then each part of the chosen one. */
-    @Test fun detailsLookSettings() {
-        shoot("phone-settings-details-look") { SettingsPageScreen(it, SettingsPage.DETAILS) }
-        listOf("Look", "Drenched poster", "Top of the page", "Play button").forEach { compose.onAllNodesWithText(it).onFirst().assertExists() }
+    private fun openTitleCustomize() {
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.waitForIdle(); settle(1_000)
+        compose.onAllNodesWithText("Customize this page").onFirst().performScrollTo().performClick()
+        compose.waitForIdle(); settle(1_000); compose.waitForIdle()
     }
 
-    /** Settings → Display → Details pages: the presets and a switch for each part. */
-    @Test fun detailsPagesSettings() {
-        shoot("phone-settings-details-pages", act = { scrollTo("details-presets") }) { SettingsPageScreen(it, SettingsPage.DETAILS) }
-        listOf("Minimal", "Standard", "Everything", "Show pages", "Airing").forEach { compose.onAllNodesWithText(it).onFirst().assertExists() }
-        // Time left off: the switch flips and the preset no longer matches.
-        scrollTo("part-TIME_LEFT")
-        compose.onNodeWithText("Time left").performClick()
-        compose.waitForIdle()
+    /** A film page's More → Customize this page: the page itself small, its look changed at a tap; Undo brings it back, though the look rearranged the page. */
+    @Test fun customizeTitlePage() {
+        shoot("phone-customize-title", act = { openTitleCustomize(); tapInSheet("Moments"); settle(1_500) }) { DetailsScreen(it, "m1", null) }
+        settleUntil("Moments wasn't saved") { prefsNow().detailsStyle == dev.raven.core.details.DetailsLook.MOMENTS.style }
+        compose.onNodeWithText("Every film, show, season and episode page").assertExists()
+        tapInSheet("Minimal")
+        settleUntil("Minimal wasn't saved") { prefsNow().detailsOff == dev.raven.core.details.DetailsPreset.MINIMAL.off }
+        repeat(2) { compose.onNodeWithText("Undo").performClick(); settle(600) }
+        settleUntil("Undo didn't bring both back") { prefsNow().let { it.detailsStyle == DisplayPrefs().detailsStyle && it.detailsOff == DisplayPrefs().detailsOff } }
+        compose.onNodeWithText("Done").performClick()
+        compose.waitForIdle(); settle(800)
+        compose.onNodeWithContentDescription("More").assertExists()
+    }
+
+    /** Its Fine-tune on a season's page: the look's parts, then the season's own parts before the others'. */
+    @Test fun customizeTitleFine() {
+        shoot("phone-customize-title-fine", act = { openTitleCustomize(); tapInSheet("Fine-tune") }) { DetailsScreen(it, "series-1", "season-2") }
+        listOf("Top of the page", "Play button").forEach { compose.onAllNodesWithText(it).onFirst().assertExists() }
+        tapInSheet("Air dates")
+        settleUntil("the part wasn't turned off") { dev.raven.core.details.DetailsPart.AIR_DATES in prefsNow().detailsOff }
+        tapInSheet("Facts, on every page")
+        compose.onAllNodesWithText("Critic rating").onFirst().assertExists()
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun DisplayAndTitles(actions: AppActions) = androidx.navigation.compose.NavHost(actions.nav as androidx.navigation.NavHostController, dev.raven.mobile.ui.MainRoute) {
+        composable<dev.raven.mobile.ui.MainRoute> { SettingsPageScreen(actions, SettingsPage.DISPLAY) }
+        composable<dev.raven.mobile.ui.DetailsRoute> { DetailsScreen(actions, it.toRoute<dev.raven.mobile.ui.DetailsRoute>().itemId, null) }
+    }
+
+    /** Settings → Display → Film, show and episode pages: the newest film's page opens with Customize over it. */
+    @Test fun customizeTitleFromSettings() {
+        shoot("phone-customize-title-settings", act = {
+            compose.onNodeWithText("Film, show and episode pages").performScrollTo().performClick()
+            settleUntil("Customize didn't open on a film") { compose.onAllNodesWithText("Every film, show, season and episode page").fetchSemanticsNodes().isNotEmpty() }
+            settle(1_000)
+        }) { DisplayAndTitles(it) }
+    }
+
+    /** With every film and show locked on this device, none is opened: Customize is asked for over Home. */
+    @Test fun customizeTitleAllLocked() {
+        shoot("phone-customize-title-locked", setup = { c -> c.profiles.setTitleLock(dev.raven.core.family.TitleLockSettings(aboveAge = 1)) }, act = {
+            compose.onNodeWithText("Film, show and episode pages").performScrollTo().performClick()
+            settleUntil("Home wasn't asked for Customize") { dev.raven.mobile.ui.CustomizeAsk.place.value == dev.raven.mobile.ui.CustomizePlace.TITLE }
+        }) { DisplayAndTitles(it) }
+        check(dev.raven.mobile.ui.CustomizeAsk.title.value == null) { "a locked title was opened" }
+    }
+
+    /** Easy mode's More has no Customize. */
+    @Test fun customizeTitleNotInEasyMode() {
+        shoot("phone-easy-more", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(easyMode = true)) }, act = {
+            compose.onNodeWithContentDescription("More").performClick(); compose.waitForIdle(); settle(1_000)
+        }) { DetailsScreen(it, "m1", null) }
+        compose.onAllNodesWithText("Customize this page").assertCountEquals(0)
     }
 
     /** A film's More, grouped under its headings (core `MoreMenu`): the poster and facts at its head, each group on its own panel. */

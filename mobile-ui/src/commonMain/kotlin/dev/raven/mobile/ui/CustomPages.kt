@@ -161,8 +161,7 @@ fun CustomPageScreen(actions: AppActions, pageId: String, editNow: Boolean) {
     val vm = viewModel(key = "custom-$pageId") { RowsViewModel(PageKeys.custom(pageId), { emptyList() }, c.displaySettings, c.server, c.serverChanges, cache = c.dataCache) }
     val state by vm.state.collectAsStateWithLifecycle()
     val overrides by vm.overrides.collectAsStateWithLifecycle()
-    var editing by remember { mutableStateOf(editNow) }
-    var customizing by remember { mutableStateOf(false) }
+    var customizing by remember { mutableStateOf(if (editNow) CustomizePlace.PAGE_ROWS else null) }
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -174,12 +173,12 @@ fun CustomPageScreen(actions: AppActions, pageId: String, editNow: Boolean) {
     }
 
     val title = page?.title ?: ""
-    if (editing) PageEditor(title, vm, actions, libraryId = null, onDone = { editing = false })
 
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     (state as? RowsState.Loaded)?.let { PrefetchRows(list, it.rows, overrides, actions.server) }
     (state as? RowsState.Loaded)?.let { FollowCustomizedRow(list, it.rows) }
-    if (customizing) CustomizeSheet(null, PagePanel(title, vm, null), onDismiss = { customizing = false })
+    // Once the page's name is known: it's what Customize calls it.
+    customizing?.takeIf { page != null }?.let { CustomizeSheet(null, PagePanel(title, vm, null), onDismiss = { customizing = null }, start = it) }
     PlainBackdrop(null) {
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = bottomInset(40.dp)), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             item {
@@ -188,7 +187,7 @@ fun CustomPageScreen(actions: AppActions, pageId: String, editNow: Boolean) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
                         BackButton(stringResource(Res.string.custom_pages_back), onBack = { actions.nav.popBackStack() })
                         Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { customizing = true }) { Icon(RavenIcons.Tune, stringResource(Res.string.library_screens_customize)) }
+                        IconButton(onClick = { customizing = CustomizePlace.MAIN }) { Icon(RavenIcons.Tune, stringResource(Res.string.library_screens_customize)) }
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.custom_pages_more)) }
                             DropdownMenu(menu, onDismissRequest = { menu = false }) {
@@ -211,7 +210,7 @@ fun CustomPageScreen(actions: AppActions, pageId: String, editNow: Boolean) {
                     if (s.rows.isEmpty()) item {
                         Column(Modifier.fillMaxWidth().padding(ScreenPadding), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Text(stringResource(Res.string.custom_pages_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            PillButton(stringResource(Res.string.custom_pages_add_rows), Icons.Default.Add, primary = true, onClick = { editing = true })
+                            PillButton(stringResource(Res.string.custom_pages_add_rows), Icons.Default.Add, primary = true, onClick = { customizing = CustomizePlace.PAGE_ROWS })
                         }
                     }
                     items(s.rows, key = { it.key }) { row -> Box(Modifier.animateItem()) { androidx.compose.runtime.CompositionLocalProvider(LocalPagePanel provides remember(vm) { PagePanel(title, vm, null) }) { CinematicRow(row, overrides[row.key] ?: row.defaultDisplay, actions, onDisplay = { vm.save(row, it) }) } } }

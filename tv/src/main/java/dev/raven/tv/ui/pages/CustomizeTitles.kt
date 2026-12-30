@@ -59,13 +59,6 @@ fun TitlePageFrame(content: @Composable () -> Unit) {
     }
 }
 
-/** A title to show Customize on when it's opened from elsewhere: the newest film, else show, this profile may see; null without one. */
-internal suspend fun titleToCustomize(container: dev.raven.android.AppContainer): dev.raven.core.model.MediaItem? =
-    listOf(dev.raven.core.model.ItemKind.MOVIE, dev.raven.core.model.ItemKind.SERIES).firstNotNullOfOrNull { kind ->
-        runCatching { container.server.queryItems(dev.raven.core.pages.ItemQuery(types = listOf(kind), limit = 12)) }.getOrDefault(emptyList())
-            .firstOrNull { !container.family.isLocked(it) }
-    }
-
 /** What a question is about on these pages, where that isn't what it's about elsewhere. */
 internal fun titleAbout(question: CustomizeQuestion): Int = when (question) {
     CustomizeQuestion.LAYOUT -> R.string.customize_titles_layout_about

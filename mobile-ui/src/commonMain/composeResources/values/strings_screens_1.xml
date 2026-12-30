@@ -47,8 +47,6 @@
     <string name="settings_pages_deinterlace">Server deinterlaces</string>
     <string name="settings_pages_deinterlace_detail">For screens that show 1080i combed</string>
     <string name="settings_pages_convert_size">Server converts at</string>
-    <string name="settings_pages_details_pages">Details pages</string>
-    <string name="settings_pages_details_pages_own">Your own</string>
     <string name="settings_pages_hide_spoilers">Hide spoilers</string>
     <string name="settings_pages_still_watching">Ask "Still watching?"</string>
     <string name="settings_pages_still_watching_detail">After 2 episodes untouched</string>
@@ -794,7 +792,6 @@
     <string name="settings_page_title_advanced">Picture &amp; Sound: Advanced</string>
     <string name="settings_page_title_subtitles">Subtitles</string>
     <string name="settings_page_title_display">Display</string>
-    <string name="settings_page_title_details">Details pages</string>
     <string name="settings_page_title_watching">While watching</string>
     <string name="settings_page_title_notifications">Notifications</string>
     <string name="settings_page_title_backup">Device backup</string>

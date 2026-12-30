@@ -342,7 +342,7 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
 
     /** Home's rows as each arrives, so the page needn't wait for its slowest row; rows keyed in [skip] (hidden) aren't loaded. */
     fun homeRowsProgress(skip: Set<String> = emptySet()): kotlinx.coroutines.flow.Flow<dev.raven.core.rows.RowsProgress> =
-        kotlinx.coroutines.flow.flow { emit(dev.raven.core.rows.RowsProgress(homeRows().filterNot { it.key in skip }, complete = true)) }
+        kotlinx.coroutines.flow.flow { val (skipped, rows) = homeRows().partition { it.key in skip }; emit(dev.raven.core.rows.RowsProgress(rows, complete = true, skipped.associate { it.key to it.title })) }
 
     /**
      * Only what's being watched, for things that read Home's rows in the background (the TV's
@@ -354,7 +354,7 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
 
     /** A library's overview rows as each arrives; rows keyed in [skip] (hidden) aren't loaded. */
     fun libraryRowsProgress(library: MediaItem, skip: Set<String> = emptySet()): kotlinx.coroutines.flow.Flow<dev.raven.core.rows.RowsProgress> =
-        kotlinx.coroutines.flow.flow { emit(dev.raven.core.rows.RowsProgress(libraryRows(library).filterNot { it.key in skip }, complete = true)) }
+        kotlinx.coroutines.flow.flow { val (skipped, rows) = libraryRows(library).partition { it.key in skip }; emit(dev.raven.core.rows.RowsProgress(rows, complete = true, skipped.associate { it.key to it.title })) }
 
     /** The next [limit] items of a row from [startIndex] (what [MediaRow.more] describes); empty at its end. */
     suspend fun moreOfRow(more: dev.raven.core.rows.RowMore, startIndex: Int, limit: Int): List<MediaItem> = emptyList()

@@ -43,6 +43,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,12 +60,26 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.raven.android.viewmodel.RowsState
+import dev.raven.android.words.string
 import dev.raven.android.words.text
+import dev.raven.core.details.DetailsLook
+import dev.raven.core.details.DetailsPageKind
+import dev.raven.core.details.DetailsPart
+import dev.raven.core.details.DetailsPreset
+import dev.raven.core.details.DetailsTitleStyle
+import dev.raven.core.details.DetailsTop
 import dev.raven.core.details.DetailsTouch
+import dev.raven.core.details.ResumeStyle
 import dev.raven.core.pages.AppStyle
 import dev.raven.core.pages.Atmosphere
 import dev.raven.core.pages.BrowseView
+import dev.raven.core.pages.DetailsLayout
 import dev.raven.core.pages.DisplayPrefs
+import dev.raven.core.pages.PageComposer
+import dev.raven.core.pages.PageLayout
+import dev.raven.core.pages.RowEntry
+import dev.raven.core.pages.SeasonLayout
+import dev.raven.core.pages.ShowLayout
 import dev.raven.core.pages.InformationLevel
 import dev.raven.core.pages.MobileHome
 import dev.raven.core.pages.OwnRowLook
@@ -79,6 +94,8 @@ import dev.raven.core.rows.RowDisplay
 import dev.raven.core.rows.RowPick
 import dev.raven.core.themes.TitleThemes
 import dev.raven.mobile.ui.res.*
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -98,7 +115,7 @@ private class Scope(
 
 /** The Customize sheet: a heading with Back and Done, then the page of it that's showing. */
 @Composable
-internal fun CustomizePages(state: CustomizeState, request: CustomizeRequest, actions: AppActions, lightPages: Boolean, top: Dp) {
+internal fun CustomizePages(state: CustomizeState, request: CustomizeRequest, actions: AppActions, lightPages: Boolean, covers: Boolean, top: Dp) {
     val store = actions.container.displaySettings
     val user = actions.server.userId
     val none = remember { kotlinx.coroutines.flow.flowOf(emptyMap<String, Set<BrowseView>>()) }
@@ -108,14 +125,25 @@ internal fun CustomizePages(state: CustomizeState, request: CustomizeRequest, ac
     val scope = Scope(state, request, actions, LocalDisplayPrefs.current, libraryViews, rowLooks, lightPages)
     val place = state.place
     Column(Modifier.fillMaxSize().padding(top = top)) {
-        Row(Modifier.fillMaxWidth().padding(start = if (place == CustomizePlace.MAIN) 20.dp else 4.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (place != CustomizePlace.MAIN) IconButton(onClick = { state.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.library_screens_back)) }
-            Text(placeTitle(scope), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
+        Row(Modifier.fillMaxWidth().padding(start = if (state.path.size == 1) 20.dp else 4.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (state.path.size > 1) IconButton(onClick = { state.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.library_screens_back)) }
+            Column(Modifier.weight(1f)) {
+                Text(placeTitle(scope), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+                val under = when (place) {
+                    CustomizePlace.PAGE_ROWS -> Res.string.customize_rows_hint
+                    CustomizePlace.TITLE -> Res.string.customize_titles_where
+                    else -> null
+                }
+                if (under != null) Text(stringResource(under), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // Beside the picture otherwise.
+            if (covers && state.steps.isNotEmpty()) TextButton(onClick = { state.undo() }) { Text(stringResource(Res.string.style_undo)) }
             TextButton(onClick = { state.close() }) { Text(stringResource(Res.string.customize_done)) }
         }
         key(place) {
             val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp
-            FadingLazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            if (place == CustomizePlace.PAGE_ROWS) PageRows(scope, Modifier.weight(1f), bottom)
+            else FadingLazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                 when (place) {
                     CustomizePlace.MAIN -> main(scope)
                     CustomizePlace.STYLE -> style(scope)
@@ -127,7 +155,9 @@ internal fun CustomizePages(state: CustomizeState, request: CustomizeRequest, ac
                     CustomizePlace.INFORMATION_FINE -> informationFine(scope)
                     CustomizePlace.ATMOSPHERE -> atmosphere(scope)
                     CustomizePlace.CHANGES -> changes(scope)
-                    CustomizePlace.PAGE_ROWS -> pageRows(scope)
+                    CustomizePlace.PAGE_ROWS -> Unit
+                    CustomizePlace.TITLE -> titlePages(scope)
+                    CustomizePlace.TITLE_FINE -> titlePagesFine(scope)
                     CustomizePlace.ROW -> item(key = "row") { OneRow(scope) }
                 }
                 item(key = "foot") { Box(Modifier.padding(bottom = bottom)) }
@@ -144,7 +174,8 @@ private fun placeTitle(scope: Scope): String = when (scope.state.place) {
     CustomizePlace.ROWS -> stringResource(Res.string.customize_rows)
     CustomizePlace.INFORMATION -> stringResource(Res.string.customize_information)
     CustomizePlace.ATMOSPHERE -> stringResource(Res.string.customize_atmosphere)
-    CustomizePlace.STYLE_FINE, CustomizePlace.ROWS_FINE, CustomizePlace.INFORMATION_FINE -> stringResource(Res.string.customize_fine_tune)
+    CustomizePlace.STYLE_FINE, CustomizePlace.ROWS_FINE, CustomizePlace.INFORMATION_FINE, CustomizePlace.TITLE_FINE -> stringResource(Res.string.customize_fine_tune)
+    CustomizePlace.TITLE -> stringResource(if (scope.request.titlePage != null) Res.string.library_screens_customize else Res.string.customize_titles)
     CustomizePlace.CHANGES -> scope.prefs.style?.let { pluralStringResource(Res.plurals.customize_changes, scope.changes.size, scope.changes.size, styleName(it)) }.orEmpty()
     CustomizePlace.PAGE_ROWS -> stringResource(Res.string.customize_rows_on, scope.request.title)
     CustomizePlace.ROW -> scope.state.row?.title?.text().orEmpty()
@@ -168,6 +199,10 @@ internal fun placeWords(state: CustomizeState, request: CustomizeRequest): Tripl
         CustomizePlace.ROWS_FINE -> Triple(stringResource(Res.string.customize_rows), stringResource(Res.string.customize_fine_tune), stringResource(Res.string.customize_fine_about))
         CustomizePlace.INFORMATION_FINE -> Triple(stringResource(Res.string.customize_information), stringResource(Res.string.customize_fine_tune), stringResource(Res.string.customize_fine_facts_about))
         CustomizePlace.PAGE_ROWS -> words(stringResource(Res.string.customize_page_rows), stringResource(Res.string.customize_page_rows_about))
+        CustomizePlace.TITLE, CustomizePlace.TITLE_FINE -> {
+            val look = DetailsLook.matching(LocalDisplayPrefs.current.detailsStyle)
+            Triple(request.titlePage?.label?.text() ?: here, look?.label?.text() ?: stringResource(Res.string.style_your_own), look?.detail?.text() ?: stringResource(Res.string.customize_titles_own))
+        }
         CustomizePlace.ROW -> words(state.row?.title?.text().orEmpty(), stringResource(Res.string.customize_row_about))
     }
 }
@@ -451,7 +486,6 @@ private fun LazyListScope.rowsFine(scope: Scope) {
 private fun LazyListScope.information(scope: Scope) {
     item(key = "levels") {
         val now = InformationLevel.matching(scope.prefs)
-        val openSettings = rememberOpenSettingsPage(scope.actions)
         Column {
             if (now == null) OneOf(stringResource(Res.string.style_your_own), stringResource(Res.string.customize_information_own_detail), chosen = true) {}
             InformationLevel.entries.forEach { l ->
@@ -460,12 +494,96 @@ private fun LazyListScope.information(scope: Scope) {
                 OneOf(name, detail, l == now) { scope.save(name, detail) { l.apply(it) } }
             }
             Way(stringResource(Res.string.customize_fine_tune), detail = stringResource(Res.string.customize_information_fine)) { scope.state.go(CustomizePlace.INFORMATION_FINE) }
-            Way(stringResource(Res.string.customize_titles), detail = stringResource(Res.string.customize_titles_detail)) { scope.state.close(); openSettings(SettingsPage.DETAILS) }
+            Way(stringResource(Res.string.customize_titles), detail = stringResource(Res.string.customize_titles_detail)) { scope.state.close(); CustomizeAsk.openTitle(scope.actions, CustomizePlace.TITLE) }
         }
     }
 }
 
 private fun LazyListScope.informationFine(scope: Scope) = shownSettings(scope.prefs) { name, change -> scope.switch(name, change) }
+
+// ---- Film, show, season and episode pages ----
+
+private fun LazyListScope.titlePages(scope: Scope) {
+    val prefs = scope.prefs
+    item(key = "look") {
+        var all by rememberSaveable { mutableStateOf(false) }
+        val now = DetailsLook.matching(prefs.detailsStyle)
+        Head(stringResource(Res.string.customize_look))
+        Chips {
+            if (now == null) FilterChip(selected = true, onClick = {}, label = { Text(stringResource(Res.string.style_your_own)) })
+            dev.raven.core.pages.shortList(DetailsLook.entries, DetailsLook.RECOMMENDED, now, all).forEach { l ->
+                val name = l.label.text()
+                val detail = l.detail.text()
+                FilterChip(selected = l == now, onClick = { if (l != now) scope.save(name, detail) { it.copy(detailsStyle = l.style) } }, label = { Text(name) })
+            }
+            if (!all) FilterChip(selected = false, onClick = { all = true }, label = { Text(stringResource(Res.string.customize_more_looks)) })
+        }
+    }
+    item(key = "shown") {
+        val now = DetailsPreset.matching(prefs.detailsOff)
+        Head(stringResource(Res.string.customize_how_much))
+        Chips {
+            if (now == null) FilterChip(selected = true, onClick = {}, label = { Text(stringResource(Res.string.style_your_own)) })
+            DetailsPreset.entries.forEach { p ->
+                val name = p.label.text()
+                val detail = stringResource(when (p) {
+                    DetailsPreset.MINIMAL -> Res.string.customize_titles_minimal
+                    DetailsPreset.STANDARD -> Res.string.customize_titles_standard
+                    DetailsPreset.EVERYTHING -> Res.string.customize_titles_everything
+                })
+                FilterChip(selected = p == now, onClick = { if (p != now) scope.save(name, detail) { it.copy(detailsOff = p.off) } }, label = { Text(name) })
+            }
+        }
+    }
+    item(key = "fine") { Way(stringResource(Res.string.customize_fine_tune), detail = stringResource(Res.string.customize_titles_fine)) { scope.state.go(CustomizePlace.TITLE_FINE) } }
+}
+
+/** One of several under a heading, as chips; what the one in use does under them. */
+private fun <T> LazyListScope.oneOf(scope: Scope, heading: org.jetbrains.compose.resources.StringResource, choices: List<T>, now: T, label: (T) -> dev.raven.core.words.Words, about: (T) -> dev.raven.core.words.Words, set: (DisplayPrefs, T) -> DisplayPrefs) = item(key = heading.key) {
+    Head(stringResource(heading))
+    Chips {
+        choices.forEach { c ->
+            val name = label(c).text()
+            val detail = about(c).text()
+            FilterChip(selected = c == now, onClick = { if (c != now) scope.save(name, detail) { set(it, c) } }, label = { Text(name) })
+        }
+    }
+    Text(about(now).text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+}
+
+/** The look's parts (Classic has arrangements of its own instead), then each part of these pages, those of the page showing first. */
+private fun LazyListScope.titlePagesFine(scope: Scope) {
+    val prefs = scope.prefs
+    val style = prefs.detailsStyle
+    if (style.classic) {
+        oneOf(scope, Res.string.customize_titles_page, DetailsLayout.entries, prefs.detailsLayout, { it.label }, { it.detail }) { p, v -> p.copy(detailsLayout = v) }
+        oneOf(scope, Res.string.settings_pages_show_layout, ShowLayout.entries, prefs.showLayout, { it.label }, { it.detail }) { p, v -> p.copy(showLayout = v) }
+    } else {
+        oneOf(scope, Res.string.settings_pages_look_top, DetailsTop.entries - DetailsTop.CLASSIC, style.top, { it.label }, { it.detail }) { p, v -> p.copy(detailsStyle = p.detailsStyle.copy(top = v)) }
+        oneOf(scope, Res.string.settings_pages_look_title, DetailsTitleStyle.entries, style.title, { it.label }, { it.detail }) { p, v -> p.copy(detailsStyle = p.detailsStyle.copy(title = v)) }
+        oneOf(scope, Res.string.settings_pages_look_play, ResumeStyle.entries, style.resume, { it.label }, { it.detail }) { p, v -> p.copy(detailsStyle = p.detailsStyle.copy(resume = v)) }
+    }
+    oneOf(scope, Res.string.settings_pages_season_layout, SeasonLayout.entries, prefs.seasonLayout, { it.label }, { it.detail }) { p, v -> p.copy(seasonLayout = v) }
+    item(key = "extras") {
+        Head(stringResource(Res.string.customize_titles_extras))
+        if (!style.classic) DetailsTouch.entries.forEach { t ->
+            val name = t.label.text()
+            Toggle(name, t.detail.text(), style.has(t)) { scope.switch(name) { it.copy(detailsStyle = it.detailsStyle.toggled(t)) } }
+        }
+        val themes = stringResource(Res.string.customize_title_themes)
+        Toggle(themes, stringResource(Res.string.customize_title_themes_detail), TitleThemes.on(prefs, PageKeys.DETAILS)) { on -> scope.switch(themes) { TitleThemes.set(it, PageKeys.DETAILS, on) } }
+    }
+    DetailsPageKind.entries.sortedByDescending { it == scope.request.titlePage }.forEach { kind ->
+        item(key = "parts-${kind.name}") {
+            Head(kind.label.text())
+            DetailsPart.entries.filter { it.page == kind }.forEach { part ->
+                val name = part.label.text()
+                Toggle(name, part.detail.text(), prefs.shows(part)) { on -> scope.switch(name) { p -> p.copy(detailsOff = if (on) p.detailsOff - part else p.detailsOff + part) } }
+            }
+        }
+    }
+    item(key = "facts") { Way(stringResource(Res.string.customize_titles_facts), detail = stringResource(Res.string.customize_information_fine)) { scope.state.go(CustomizePlace.INFORMATION_FINE) } }
+}
 
 // ---- Atmosphere ----
 
@@ -592,23 +710,47 @@ private fun shownRows(panel: PagePanel): List<MediaRow> {
     return (state as? RowsState.Loaded)?.rows.orEmpty().filter { it.items.isNotEmpty() }
 }
 
-private fun LazyListScope.pageRows(scope: Scope) {
+/** The page's rows: dragged into order, an eye to show or hide each, a tap for its look; then a row of the user's own, and the page as it came. */
+@Composable
+private fun PageRows(scope: Scope, modifier: Modifier, bottom: Dp) {
     val panel = scope.request.panel ?: return
-    item(key = "page-rows") {
-        val overrides by panel.vm.overrides.collectAsStateWithLifecycle()
-        val own = scope.rowLooks.map { it.key }.toSet()
-        var editing by remember { mutableStateOf(false) }
-        Column {
-            shownRows(panel).forEach { r ->
-                val look = (overrides[r.key] ?: r.defaultDisplay).normalized()
-                Way(r.title.text(), detail = if (r.key in own) stringResource(Res.string.customize_row_own, RowPick.matching(look)?.label?.text() ?: look.styleLabel.text()) else stringResource(Res.string.customize_row_as_every)) {
-                    scope.state.row = r
-                    scope.state.go(CustomizePlace.ROW)
-                }
+    val vm = panel.vm
+    val state = scope.state
+    val overrides by vm.overrides.collectAsStateWithLifecycle()
+    val shown = shownRows(panel).associateBy { it.key }
+    val own = scope.rowLooks.map { it.key }.toSet()
+    var adding by remember { mutableStateOf(false) }
+    var resetting by remember { mutableStateOf(false) }
+    val names = rememberCoroutineScope()
+    RowsList(
+        vm, modifier, bottom,
+        detailOf = { e ->
+            val row = shown[e.rowKey]
+            when {
+                e.hidden -> stringResource(Res.string.customize_row_hidden)
+                row == null -> stringResource(Res.string.customize_row_empty)
+                e.rowKey in own -> { val look = (overrides[row.key] ?: row.defaultDisplay).normalized(); stringResource(Res.string.customize_row_own, RowPick.matching(look)?.label?.text() ?: look.styleLabel.text()) }
+                else -> stringResource(Res.string.customize_row_as_every)
             }
-            Way(stringResource(Res.string.customize_sheet_edit_rows), detail = stringResource(Res.string.customize_edit_rows_detail)) { editing = true }
-        }
-        if (editing) PageEditor(panel.title, panel.vm, scope.actions, libraryId = panel.libraryId, onDone = { editing = false })
+        },
+        onOrder = { ids, e -> names.launch { state.choose(getString(Res.string.customize_moved, vm.titleOf(e).string()), picked = false) { vm.arrange(ids)?.join() } } },
+        onHidden = { e, hidden -> names.launch { state.choose(getString(if (hidden) Res.string.customize_hidden else Res.string.customize_shown_again, vm.titleOf(e).string()), picked = false) { vm.setHidden(e.id, hidden)?.join() } } },
+        onOpen = { e ->
+            state.row = shown[e.rowKey] ?: MediaRow(e.rowKey, vm.titleOf(e), emptyList(), e.display ?: PageComposer.defaultDisplay(e.source))
+            state.go(CustomizePlace.ROW)
+        },
+    ) {
+        item(key = "add") { Way(stringResource(Res.string.customize_add_row), detail = stringResource(Res.string.customize_add_row_detail)) { adding = true } }
+        item(key = "reset") { Way(stringResource(Res.string.customize_reset_rows), detail = stringResource(if (vm.pageKey.startsWith("custom/")) Res.string.page_editor_reset_text else Res.string.customize_reset_rows_detail)) { resetting = true } }
+    }
+    val added = stringResource(Res.string.customize_row_added)
+    if (adding) RowBuilderDialog(scope.actions, panel.libraryId, initial = null, initialTitle = null, onSave = { source, title ->
+        adding = false
+        state.choose(title ?: added, picked = false) { vm.add(RowEntry(newId(), source, title))?.join() }
+    }, onDismiss = { adding = false })
+    val reset = stringResource(Res.string.customize_rows_on, panel.title)
+    if (resetting) Ask(stringResource(Res.string.page_editor_reset_title, reset), stringResource(Res.string.page_editor_reset_text), stringResource(Res.string.page_editor_reset), onDismiss = { resetting = false }) {
+        state.choose(reset, picked = false) { user -> saveLayout(user, vm.pageKey, PageLayout()) }
     }
 }
 
@@ -626,6 +768,7 @@ private fun OneRow(scope: Scope) {
     val alone = stringResource(Res.string.customize_row_about)
     val everyRow = everyRow(scope)
     var renaming by remember { mutableStateOf(false) }
+    var changing by remember { mutableStateOf(false) }
     Column {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val same = stringResource(Res.string.customize_as_every_page)
@@ -643,11 +786,19 @@ private fun OneRow(scope: Scope) {
             Way(stringResource(Res.string.customize_sheet_move_up)) { scope.state.choose(moved, picked = false) { vm.move(entry.id, -1)?.join() } }
             Way(stringResource(Res.string.customize_sheet_move_down)) { scope.state.choose(moved, picked = false) { vm.move(entry.id, 1)?.join() } }
             Way(stringResource(Res.string.customize_sheet_rename)) { renaming = true }
-            val hidden = stringResource(Res.string.customize_hidden, row.title.text())
+            if (entry.isCustom) Way(stringResource(Res.string.page_editor_change_contents), detail = rowKind(entry, empty = false)) { changing = true }
+            val switched = stringResource(if (entry.hidden) Res.string.customize_shown_again else Res.string.customize_hidden, row.title.text())
             // Back to the list of rows, with Undo there.
-            Way(stringResource(Res.string.customize_sheet_hide_row)) { scope.state.back(); scope.state.choose(hidden, picked = false) { vm.setHidden(entry.id, true)?.join() } }
+            Way(stringResource(if (entry.hidden) Res.string.customize_show_row else Res.string.customize_sheet_hide_row)) { scope.state.back(); scope.state.choose(switched, picked = false) { vm.setHidden(entry.id, !entry.hidden)?.join() } }
+            val deleted = stringResource(Res.string.customize_row_deleted, row.title.text())
+            if (entry.isCustom) Way(stringResource(Res.string.page_editor_delete_row)) { scope.state.back(); scope.state.choose(deleted, picked = false) { vm.remove(entry.id)?.join() } }
         }
     }
+    val called = row.title.text()
+    if (changing && entry != null) RowBuilderDialog(scope.actions, panel.libraryId, initial = entry.source, initialTitle = entry.title, onSave = { source, title ->
+        changing = false
+        scope.state.choose(title ?: called, picked = false) { vm.replace(entry.copy(source = source, title = title ?: entry.title))?.join() }
+    }, onDismiss = { changing = false })
     if (renaming && entry != null) {
         val title = vm.titleOf(entry).text()
         var name by remember(title) { mutableStateOf(title) }

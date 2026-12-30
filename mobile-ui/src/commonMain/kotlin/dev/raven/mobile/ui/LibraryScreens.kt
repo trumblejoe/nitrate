@@ -501,7 +501,7 @@ private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = nu
             refresh++
         }
     }
-    // Display → Details pages → Look: the playlist drawn as titles are (core `LookPages`), Classic as before.
+    // Customize this page → Look: the playlist drawn as titles are (core `LookPages`), Classic as before.
     val lookStyle = LocalDisplayPrefs.current.detailsStyle.takeIf { playlist != null && dev.raven.core.details.LookPages.draws(it, dev.raven.core.details.LookPage.PLAYLIST) }
     val lookArt = playlist?.let { pl -> dev.raven.core.details.LookPages.listArt(franchise?.takeIf { server.backdropUrl(it) != null } ?: pl, items.orEmpty(), null) { server.backdropUrl(it) != null } }
     PlaylistFrame(actions, lookStyle, lookArt, playlist?.name ?: "") { padding ->

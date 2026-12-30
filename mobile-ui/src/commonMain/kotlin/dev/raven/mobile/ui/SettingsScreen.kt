@@ -141,7 +141,6 @@ import dev.raven.mobile.ui.res.settings_page_title_advanced
 import dev.raven.mobile.ui.res.settings_page_title_equipment
 import dev.raven.mobile.ui.res.settings_page_title_subtitles
 import dev.raven.mobile.ui.res.settings_page_title_display
-import dev.raven.mobile.ui.res.settings_page_title_details
 import dev.raven.mobile.ui.res.settings_page_title_watching
 import dev.raven.mobile.ui.res.settings_page_title_notifications
 import dev.raven.mobile.ui.res.settings_page_title_backup
@@ -157,7 +156,6 @@ enum class SettingsPage(val title: org.jetbrains.compose.resources.StringResourc
     ADVANCED(Res.string.settings_page_title_advanced),
     SUBTITLES(Res.string.settings_page_title_subtitles),
     DISPLAY(Res.string.settings_page_title_display),
-    DETAILS(Res.string.settings_page_title_details),
     WATCHING(Res.string.settings_page_title_watching),
     NOTIFICATIONS(Res.string.settings_page_title_notifications),
     BACKUP(Res.string.settings_page_title_backup),
@@ -323,7 +321,8 @@ internal fun openPlace(actions: AppActions, place: dev.raven.core.settings.Setti
         dev.raven.core.settings.SettingsPlace.CUSTOMIZE_ROWS_FINE -> CustomizeAsk.open(actions, CustomizePlace.ROWS_FINE)
         dev.raven.core.settings.SettingsPlace.CUSTOMIZE_INFORMATION_FINE -> CustomizeAsk.open(actions, CustomizePlace.INFORMATION_FINE)
         dev.raven.core.settings.SettingsPlace.CUSTOMIZE_ATMOSPHERE -> CustomizeAsk.open(actions, CustomizePlace.ATMOSPHERE)
-        dev.raven.core.settings.SettingsPlace.DISPLAY_DETAILS -> page(SettingsPage.DETAILS)
+        dev.raven.core.settings.SettingsPlace.CUSTOMIZE_TITLES -> CustomizeAsk.openTitle(actions, CustomizePlace.TITLE)
+        dev.raven.core.settings.SettingsPlace.CUSTOMIZE_TITLES_PARTS -> CustomizeAsk.openTitle(actions, CustomizePlace.TITLE_FINE)
         dev.raven.core.settings.SettingsPlace.WATCHING, dev.raven.core.settings.SettingsPlace.BEFORE_IT_PLAYS -> page(SettingsPage.WATCHING)
         dev.raven.core.settings.SettingsPlace.NOTIFICATIONS -> page(SettingsPage.NOTIFICATIONS)
         dev.raven.core.settings.SettingsPlace.BACKUP -> page(SettingsPage.BACKUP)

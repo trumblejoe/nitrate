@@ -50,6 +50,15 @@ class PagesTest {
     }
 
     @Test
+    fun `rows dragged into order keep any new since beside the one they followed`() {
+        val entries = listOf("a", "b", "c", "d").map(RowEntry::builtIn)
+        fun arranged(vararg keys: String) = PageComposer.arrange(entries, keys.map { "builtin:$it" }).map { it.rowKey }
+        assertEquals(listOf("d", "a", "b", "c"), arranged("d", "a", "b", "c"))
+        assertEquals(listOf("d", "b", "c", "a"), arranged("d", "b", "a")) // c follows b still
+        assertEquals(listOf("a", "c", "b", "d"), arranged("c", "b", "d", "gone")) // a new first row stays first
+    }
+
+    @Test
     fun `layouts survive a round trip through JSON`() {
         val layout = PageLayout(listOf(RowEntry("c1", RowSource.Collection("x", "Bond")), RowEntry.builtIn("home/up_next_together").copy(hidden = true)))
         val json = Json { ignoreUnknownKeys = true }

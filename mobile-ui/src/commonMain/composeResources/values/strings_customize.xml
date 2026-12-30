@@ -32,7 +32,6 @@
     <string name="customize_row_own">%1$s, its own look</string>
     <string name="customize_row_as_every">As on every page</string>
     <string name="customize_as_every_page">As on every page</string>
-    <string name="customize_edit_rows_detail">Move, hide, and add rows of your own</string>
     <string name="customize_every_row_from_one">Use this look on every row</string>
     <string name="customize_moved">%1$s, moved</string>
     <string name="customize_hidden">%1$s, hidden</string>
@@ -107,4 +106,28 @@
         <item quantity="other">%1$d changes</item>
     </plurals>
     <string name="customize_settings_note">How your pages look is set in Customize, on the page itself.</string>
+    <string name="customize_rows_hint">Drag to move, or tap a row for its look</string>
+    <string name="customize_row_hidden">Hidden</string>
+    <string name="customize_row_empty">Nothing in it at the moment</string>
+    <string name="customize_shown_again">%1$s, shown</string>
+    <string name="customize_show_row">Show this row</string>
+    <string name="customize_row_added">New row</string>
+    <string name="customize_row_deleted">%1$s, deleted</string>
+    <string name="customize_add_row">Add a row</string>
+    <string name="customize_add_row_detail">A filter, collection, or playlist of your own</string>
+    <string name="customize_reset_rows">Reset the rows…</string>
+    <string name="customize_reset_rows_detail">Raven's own rows, in the order they came</string>
+    <string name="customize_move_named">Move %1$s</string>
+    <string name="customize_hide_named">Hide %1$s</string>
+    <string name="customize_more_looks">More looks</string>
+    <string name="customize_how_much">How much is shown</string>
+    <string name="customize_titles_where">Every film, show, season and episode page</string>
+    <string name="customize_titles_own">The look you have now, with its parts as you chose them.</string>
+    <string name="customize_titles_minimal">The title, its facts and description, and what you can do with it.</string>
+    <string name="customize_titles_standard">Adds airing, progress, season facts, specials, air dates, chapters, previous and next episode, and the finish time.</string>
+    <string name="customize_titles_everything">Adds the network and creators, episode ratings and credits, technical details, time left and your watch history.</string>
+    <string name="customize_titles_fine">Each part, and how shows and seasons are laid out</string>
+    <string name="customize_titles_page">Page arrangement</string>
+    <string name="customize_titles_extras">Extras</string>
+    <string name="customize_titles_facts">Facts, on every page</string>
 </resources>

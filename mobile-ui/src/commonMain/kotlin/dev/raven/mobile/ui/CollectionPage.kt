@@ -93,7 +93,7 @@ internal fun CollectionPage(actions: AppActions, collection: MediaItem, contents
     val canContinue = page.view.canContinue
     val first = ordered.firstOrNull { !it.isMissing }
     var editing by remember { mutableStateOf(false) }
-    // Display → Details pages → Look: the collection drawn as its titles are (core `LookPages`), Classic as before.
+    // Customize this page → Look: the collection drawn as its titles are (core `LookPages`), Classic as before.
     prefs.detailsStyle.takeIf { dev.raven.core.details.LookPages.draws(it, dev.raven.core.details.LookPage.COLLECTION) }?.let { look ->
         CollectionLook(actions, look, collection, page, detail?.section, editing, { editing = it }, vm)
         return
