@@ -52,7 +52,6 @@ import dev.raven.core.comingup.ComingUpDay
 import dev.raven.core.comingup.ComingUpEntry
 import dev.raven.core.comingup.ComingUpMonth
 import dev.raven.core.comingup.ComingUpPage
-import dev.raven.core.comingup.EpisodesAiring
 import dev.raven.core.comingup.detail
 import dev.raven.core.comingup.title
 import dev.raven.core.pages.cardPicture
@@ -208,9 +207,8 @@ private fun MonthGrid(month: ComingUpMonth, today: Long, days: List<ComingUpDay>
 
 @Composable
 private fun EntryLine(actions: AppActions, page: ComingUpPage, entry: ComingUpEntry, onClick: () -> Unit) {
-    // An episode as the spoiler settings let it be shown: its name and its picture.
+    // An episode's picture as the spoiler settings let it be shown.
     val picture = page.pictureOf(entry)?.let { spoilerSafe(it) }
-    val name = picture?.takeIf { entry is EpisodesAiring }?.name
     Row(
         Modifier.fillMaxWidth().pressable(onClick).padding(horizontal = ScreenPadding, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -223,7 +221,7 @@ private fun EntryLine(actions: AppActions, page: ComingUpPage, entry: ComingUpEn
         }
         Column(Modifier.weight(1f)) {
             Text(entry.title.text(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(entry.detail(name).text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(entry.detail().text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

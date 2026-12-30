@@ -218,14 +218,13 @@ private fun DayNumber(month: ComingUpMonth, day: Long, today: Long) = Text(
 
 @Composable
 private fun EntryLine(container: AppContainer, page: ComingUpPage, entry: ComingUpEntry, modifier: Modifier, onClick: () -> Unit) {
-    // An episode as the spoiler settings let it be shown: its name and its picture.
+    // An episode's picture as the spoiler settings let it be shown.
     val picture = page.pictureOf(entry)?.let { spoilerSafe(it) }
-    val name = picture?.takeIf { entry is EpisodesAiring }?.name
     ListItem(
         selected = false,
         onClick = onClick,
         headlineContent = { Text(entry.title.text(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { Text(entry.detail(name).text(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = { Text(entry.detail().text(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingContent = {
             Box(Modifier.width(96.dp).height(54.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant)) {
                 picture?.let { p ->

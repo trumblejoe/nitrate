@@ -41,17 +41,21 @@ class ComingUpTest {
         )
         assertEquals(listOf(monday, monday + 4), days.map { it.day })
         assertEquals(listOf("Alpha", "Beta"), days[1].entries.map { it.title.english() })
-        assertEquals("S3:E1–E3", days[1].entries[0].detail("Never shown").english())
-        assertEquals("S1:E5 · Title 5", days[1].entries[1].detail("Title 5").english())
+        assertEquals("New season", days[1].entries[0].detail().english())
+        assertEquals("New episode", days[1].entries[1].detail().english())
     }
 
-    @Test fun numbersThatAreNotARunAreCounted() {
-        fun numbers(vararg e: MediaItem) = (ComingUp.days(up(*e), emptyList(), noon, monday).single().entries.single() as EpisodesAiring).numbers.english()
-        assertEquals("2 episodes", numbers(ep("A", 1, 1, monday), ep("A", 1, 3, monday)))
-        assertEquals("2 episodes", numbers(ep("A", 1, 10, monday), ep("A", 2, 1, monday)))
-        assertEquals("2 episodes", numbers(ep("A", 0, 1, monday), ep("A", 0, 2, monday)))
-        assertEquals("Special 4", numbers(ep("A", 0, 4, monday)))
-        assertEquals("Special", numbers(ep("A", null, null, monday)))
+    /** Someone still in season 1 isn't told how far the show has come. */
+    @Test fun aLineNeverSaysWhichSeasonOrEpisode() {
+        fun news(vararg e: MediaItem) = ComingUp.days(up(*e), emptyList(), noon, monday).single().entries.single().detail().english()
+        assertEquals("New episode", news(ep("A", 2, 10, monday)))
+        assertEquals("New season", news(ep("A", 3, 1, monday)))
+        assertEquals("New season", news(ep("A", 3, 1, monday), ep("A", 3, 2, monday)))
+        assertEquals("New season", news(ep("A", 1, 10, monday), ep("A", 2, 1, monday)))
+        assertEquals("2 new episodes", news(ep("A", 1, 4, monday), ep("A", 1, 5, monday)))
+        assertEquals("New episode", news(ep("A", 2, null, monday)))
+        assertEquals("New special", news(ep("A", 0, 1, monday)))
+        assertEquals("New special", news(ep("A", null, null, monday)))
     }
 
     @Test fun onlyFollowedShowsUnlessEveryShowIsAskedFor() {
@@ -64,7 +68,7 @@ class ComingUpTest {
         fun at(show: String, clock: Clock?) = UpcomingEpisode(ep(show, 1, 1, monday + 3), true, clock)
         val party = WatchParty("g", thursday8, thursday8, offsetMinutes = -300)
         val of = ComingUp.days(listOf(at("Any time", null), at("Late", Clock(21, 30)), at("Early", Clock(9, 0))), listOf(group(party, GroupSchedule())), noon, monday).single().entries
-        assertEquals(listOf("9:00 AM · S1:E1", "Watch live · 8:00 PM", "9:30 PM · S1:E1", "S1:E1"), of.map { it.detail().english() })
+        assertEquals(listOf("9:00 AM · New season", "Watch live · 8:00 PM", "9:30 PM · New season", "New season"), of.map { it.detail().english() })
     }
 
     @Test fun airTimesAreReadHoweverTheyAreWritten() {
@@ -82,7 +86,7 @@ class ComingUpTest {
 
     @Test fun whatIsAlreadyHereSaysSo() {
         val e = ComingUp.days(up(ep("A", 1, 1, monday, missing = false)), emptyList(), noon, monday).single().entries.single()
-        assertEquals("S1:E1 · In your library", e.detail().english())
+        assertEquals("New season · In your library", e.detail().english())
     }
 
     @Test fun titlesThisDeviceMayNotShowAreLeftOutOfTheGroups() {
@@ -154,7 +158,7 @@ class ComingUpTest {
         )
         val soon = ComingUp.days(emptyList(), emptyList(), noon, monday, schedules = schedules).single()
         assertEquals(listOf("Reel S1:E2", "Reel S1:E1, Gate S1:E1"), soon.entries.map { it.title.english() })
-        assertEquals(listOf("Reel in order", "Reel in order · Watch group with Will"), soon.entries.map { it.detail("Never shown").english() })
+        assertEquals(listOf("Reel in order", "Reel in order · Watch group with Will"), soon.entries.map { it.detail().english() })
         assertEquals(2, soon.entries.map { it.key }.distinct().size)
         val month = ComingUpMonth(2027, 12)
         assertEquals(listOf(christmas), ComingUp.days(emptyList(), emptyList(), noon, month.firstDay, days = month.length, schedules = schedules).map { it.day })
@@ -195,8 +199,8 @@ class ComingUpTest {
         assertEquals(listOf("g" to true, "other" to false), now.first().entries.map { it as SessionPlanned; it.groupId to it.live })
         assertEquals(days[1], now[1])
         assertEquals("Live now", ComingUpWeek(now).todayWords(11)?.english())
-        assertTrue(now.first().entries.first().detail("Reel").english().startsWith("Live now · "))
-        assertFalse("8:00" in now.first().entries.first().detail("Reel").english())
+        assertTrue(now.first().entries.first().detail().english().startsWith("Live now · "))
+        assertFalse("8:00" in now.first().entries.first().detail().english())
         // With nothing else on today it's a day of its own; one of a group that isn't shown is left out.
         assertEquals(listOf(10L, 11L, 12L), ComingUp.withLive(days, listOf(live), listOf(group), 10).map { it.day })
         assertEquals(days, ComingUp.withLive(days, listOf(live), emptyList(), 11))
