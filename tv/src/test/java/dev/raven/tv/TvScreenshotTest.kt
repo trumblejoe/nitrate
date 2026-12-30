@@ -5083,6 +5083,34 @@ class TvScreenshotTest {
         dev.raven.tv.ui.player.PlayerScreen(withIntro, c.playbackSettings, "s1e2", fromStart = true, onExit = {})
     }
 
+    /** Skip intro goes back to watching: the controls fade (never focus on play/pause), whether they were up or not. */
+    private fun skipIntroWatchesOn(name: String, controlsUp: Boolean) = shoot(name, act = {
+        fun controls() = shows("More")
+        press("menu")
+        settle(600)
+        check(focusedHasText("Skip intro")) { "Skip intro has focus; focused: ${focusedNodes()}" }
+        if (controlsUp) {
+            press("up")
+            check(controls()) { "a key brings the controls up" }
+            if (!focusedHasText("Skip intro")) compose.onNodeWithText("Skip intro").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+            settle(300)
+        }
+        press("ok")
+        settle(1_000)
+        check(!shows("Skip intro")) { "the intro is skipped" }
+        check(!controls()) { "the controls are gone; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(600)
+        check(controls()) { "the player has focus, so the next key brings the controls back; focused: ${focusedNodes()}" }
+    }) { c ->
+        val withIntro = object : dev.raven.core.MediaServer by c.server {
+            override suspend fun mediaSegments(itemId: String) = listOf(dev.raven.core.model.MediaSegment(dev.raven.core.model.SegmentKind.INTRO, 0, 90_000))
+        }
+        dev.raven.tv.ui.player.PlayerScreen(withIntro, c.playbackSettings, "s1e2", fromStart = true, onExit = {})
+    }
+    @Test fun playerSkipIntroWatchesOn() = skipIntroWatchesOn("tv-player-skip-watches-on", controlsUp = false)
+    @Test fun playerSkipIntroFadesControls() = skipIntroWatchesOn("tv-player-skip-fades-controls", controlsUp = true)
+
     /**
      * The action corner: with the controls up, Skip intro docks at the right end of their buttons'
      * row (level with play/pause, after the last button); with them hidden it sits 48 dp up in the corner.
