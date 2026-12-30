@@ -39,6 +39,7 @@ object SettingsBelonging {
             PlaybackSettings::upmixStereo.name, PlaybackSettings::askStillWatching.name, PlaybackSettings::levelling.name,
             PlaybackSettings::refreshHold.name, PlaybackSettings::shareWithAdmin.name, PlaybackSettings::convertProfile7.name,
             PlaybackSettings::writingSplit.name, PlaybackSettings::autoResync.name, PlaybackSettings::convertSize.name,
+            PlaybackSettings::systemKeyboard.name,
         )
         put(
             Belongs.HARDWARE,

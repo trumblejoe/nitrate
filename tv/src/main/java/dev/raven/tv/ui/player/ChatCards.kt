@@ -290,8 +290,8 @@ internal fun ChatCorner(
                 TvTextField(
                     draft, { draft = it.take(500) }, stringResource(R.string.chat_column_message),
                     modifier = Modifier.width(if (draft.isBlank()) 116.dp else 250.dp).background(scrim(0.8f), MaterialTheme.shapes.small).focusRequester(box),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (draft.isNotBlank()) send(draft, ChatKind.TEXT) }),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { if (draft.isNotBlank()) send(draft, ChatKind.TEXT) }),
                 )
                 if (draft.isNotBlank()) Button(onClick = { runCatching { box.requestFocus() }; send(draft, ChatKind.TEXT) }, colors = fill) { Text(stringResource(R.string.chat_strip_send)) }
                 else Button(onClick = onShowAll, colors = fill, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), modifier = Modifier.focusRequester(all)) {

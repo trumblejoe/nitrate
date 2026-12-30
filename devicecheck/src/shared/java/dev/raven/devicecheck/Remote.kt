@@ -111,7 +111,9 @@ class Remote(app: String, instrumentation: Instrumentation, folder: File) : Scre
     /** The field showing [hint], typed into: OK opens it, then the letters come as from a keyboard, and its Enter. */
     fun type(hint: String, text: String) {
         if (!waitFor(15_000) { shows(hint) }) error("No field \"$hint\" on screen")
-        fun field(): UiObject2? { fresh(); return device.findObject(By.pkg(app).focused(true).clazz("android.widget.EditText")) }
+        // The TV's own keyboard types into the field with focus; Raven's has a line of its own, focus being on its keys.
+        // (A field not opened is a button, never an EditText.)
+        fun field(): UiObject2? { fresh(); return device.findObject(By.pkg(app).clazz("android.widget.EditText")) }
         fun open() = field() != null
         // On a busy device the field can be open well before it's seen to be: the keyboard being up says so too.
         // (Else the next arrow and OK would go to the keyboard, and type one of its letters.)
@@ -134,6 +136,7 @@ class Remote(app: String, instrumentation: Instrumentation, folder: File) : Scre
         }
         device.pressEnter()
         Thread.sleep(800)
+        // (Enter from a keyboard finishes in Raven's, as the last key typed was from one too.)
         // Where Enter went to the on-screen keyboard instead, Back puts it away.
         if (open()) back()
     }

@@ -516,5 +516,32 @@
     <string name="group_stats_key_everyone">Everyone</string>
     <string name="group_stats_key_some">Some of you</string>
     <string name="group_stats_key_none">Not yet</string>
+    <string name="keyboard_space">Space</string>
+    <string name="keyboard_delete">Delete</string>
+    <string name="keyboard_left">Move left</string>
+    <string name="keyboard_right">Move right</string>
+    <string name="keyboard_capitals">Capitals</string>
+    <string name="keyboard_capitals_off">Off</string>
+    <string name="keyboard_capitals_once">For one letter</string>
+    <string name="keyboard_capitals_locked">On</string>
+    <string name="keyboard_letters">Letters</string>
+    <string name="keyboard_letters_key">abc</string>
+    <string name="keyboard_symbols">Symbols</string>
+    <string name="keyboard_symbols_key">#+=</string>
+    <string name="keyboard_accents">Accented letters</string>
+    <string name="keyboard_accents_key">áé</string>
+    <string name="keyboard_numbers">Numbers and accented letters</string>
+    <string name="keyboard_numbers_key">12é</string>
+    <string name="keyboard_show">Show</string>
+    <string name="keyboard_hide">Hide</string>
+    <string name="keyboard_done">Done</string>
+    <string name="keyboard_search">Search</string>
+    <string name="keyboard_send">Send</string>
+    <string name="keyboard_go">Go</string>
+    <string name="keyboard_next">Next</string>
+    <string name="pages_keyboard">Keyboard</string>
+    <string name="pages_keyboard_detail">Raven\'s keyboard is small and matches the theme. The TV\'s own may offer voice typing and more languages.</string>
+    <string name="pages_keyboard_raven">Raven</string>
+    <string name="pages_keyboard_system">This TV\'s own</string>
     <string name="group_stats_people">Episodes and films by person</string>
 </resources>

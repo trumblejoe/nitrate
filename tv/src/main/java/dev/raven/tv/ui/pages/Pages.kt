@@ -314,6 +314,16 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         trailingContent = { Text("${if (prefs.tvAmbientMinutes == 0) stringResource(R.string.pages_off) else stringResource(R.string.pages_minutes, prefs.tvAmbientMinutes)}  ›", color = dev.raven.tv.ui.theme.accentText()) },
                     )
                 }
+                item(key = "keyboard") {
+                    val system = dev.raven.tv.ui.keyboard.LocalSystemKeyboard.current
+                    ListItem(
+                        selected = false,
+                        onClick = { scope.launch { container.playbackSettings.update { it.copy(systemKeyboard = !system) } } },
+                        headlineContent = { Text(stringResource(R.string.pages_keyboard)) },
+                        supportingContent = { Text(stringResource(R.string.pages_keyboard_detail)) },
+                        trailingContent = { Text("${stringResource(if (system) R.string.pages_keyboard_system else R.string.pages_keyboard_raven)}  ›", color = dev.raven.tv.ui.theme.accentText()) },
+                    )
+                }
                 item(key = "profile") {
                     ListItem(
                         selected = false,

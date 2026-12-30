@@ -14,7 +14,7 @@ class SettingsBelongingTest {
     /** Something other than the default for every setting a restore can bring. */
     private val other = mapOf(
         "maxBitrate" to "4000000", "awayMaxBitrate" to "4000000", "mobileMaxBitrate" to "4000000", "autoLowerQuality" to "true",
-        "maxResolution" to "\"FHD\"", "allowDirectPlay" to "false", "allowDirectStream" to "false", "subtitleStyle" to """{"scale":1.5}""",
+        "maxResolution" to "\"FHD\"", "systemKeyboard" to "true", "allowDirectPlay" to "false", "allowDirectStream" to "false", "subtitleStyle" to """{"scale":1.5}""",
         "backgroundAudio" to "true", "swipeControls" to "false", "pictureInPicture" to "false", "frameRateMatch" to "\"ALWAYS\"",
         "nightMode" to "true", "dialogueBoost" to "true", "fullerDialogue" to "true", "upmixStereo" to "false",
         "askStillWatching" to "false", "levelling" to "\"OFF\"", "refreshHold" to null, "shareWithAdmin" to "false",

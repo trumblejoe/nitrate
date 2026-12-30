@@ -162,6 +162,8 @@ data class PlaybackSettings(
     val threeD: ThreeDMode = ThreeDMode.TWO_D,
     /** How the writing pane shares the screen with the video (phones and tablets). */
     val writingSplit: WritingSplit = WritingSplit.AUTO,
+    /** TVs: type with the system's own keyboard rather than Raven's (`core/keyboard/TvKeyboard`). */
+    val systemKeyboard: Boolean = false,
     /**
      * Sound and picture drifting apart while playing smoothly (core [SyncWatch]): line them up
      * again at once, the way stopping and playing again does.

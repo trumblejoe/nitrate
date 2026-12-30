@@ -266,8 +266,8 @@ fun ChatColumn(
             TvTextField(
                 draft, { draft = it.take(500) }, stringResource(R.string.chat_column_message),
                 modifier = Modifier.weight(1f).focusRequester(box),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (draft.isNotBlank()) send(draft, ChatKind.TEXT) }),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { if (draft.isNotBlank()) send(draft, ChatKind.TEXT) }),
             )
             // Only once there's something to send.
             if (draft.isNotBlank()) Button(onClick = { runCatching { box.requestFocus() }; send(draft, ChatKind.TEXT) }) { Text(stringResource(R.string.chat_strip_send)) }

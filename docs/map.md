@@ -42,7 +42,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 
 | Feature | TV | Phone and tablet |
 |---|---|---|
-| **Search** | Overlay header; the Top bar's end; profile corner magnifier (rail, Dial); the remote's search or mic key; phone remote | The magnifier on Home's and the Library tab's top bars; the tablet's rail; Ctrl+F; phone remote |
+| **Search** (on TV, typed on the line of letters under its box) | Overlay header; the Top bar's end; profile corner magnifier (rail, Dial); the remote's search or mic key; phone remote | The magnifier on Home's and the Library tab's top bars; the tablet's rail; Ctrl+F; phone remote |
 | **Library** | A menu stop per library (Collections and Playlists in More) | Library tab → library card |
 | **Collections** | The Collections library: Continue, ▼ all of them by kind; a film's collection row on its page | Library tab → Collections: Continue, a row per kind, See all; the sliders for sort and missing titles |
 | **A collection's order, film series and missing titles** | The line of choices under its buttons | The same, over its list; missing titles also in the Collections library's sliders |

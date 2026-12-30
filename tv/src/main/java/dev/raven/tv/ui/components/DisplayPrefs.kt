@@ -54,5 +54,7 @@ fun ProvideDisplayPrefs(container: AppContainer, userId: String?, content: @Comp
     val scaled = if (prefs.easyMode) androidx.compose.ui.unit.Density(density.density, density.fontScale * 1.2f) else density
     val standings by container.groupStandings.collectAsState()
     val partners by container.partners.collectAsState()
-    CompositionLocalProvider(LocalDisplayPrefs provides prefs, LocalGroupStandings provides standings, LocalPartnersInfo provides partners, androidx.compose.ui.platform.LocalDensity provides scaled) { content() }
+    // Which keyboard: this device's choice, signed in or not.
+    val playback by container.playbackSettings.settings.collectAsState(null)
+    CompositionLocalProvider(dev.raven.tv.ui.keyboard.LocalSystemKeyboard provides (playback?.systemKeyboard == true), LocalDisplayPrefs provides prefs, LocalGroupStandings provides standings, LocalPartnersInfo provides partners, androidx.compose.ui.platform.LocalDensity provides scaled) { content() }
 }

@@ -1632,6 +1632,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="backup_swipe">Swipe for brightness and volume</string>
     <string name="backup_background_audio">Keep playing in the background</string>
     <string name="backup_writing_split">Writing pane split</string>
+    <string name="backup_system_keyboard">Type with the TV's own keyboard</string>
     <string name="backup_format_choices">Format choices</string>
     <string name="backup_format_choice">%1$s %2$s</string>
     <string name="backup_height_limits">Height limits</string>
@@ -2372,6 +2373,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_true_black_find">oled dark background</string>
     <string name="ssearch_screensaver">Screensaver</string>
     <string name="ssearch_screensaver_find">ambient idle minutes</string>
+    <string name="ssearch_keyboard">Keyboard</string>
+    <string name="ssearch_keyboard_find">typing letters text entry on-screen fire tv voice dictation</string>
     <string name="ssearch_clock">Clock</string>
     <string name="ssearch_clock_find">time</string>
     <string name="ssearch_menu">Menu</string>

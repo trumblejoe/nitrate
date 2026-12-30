@@ -60,7 +60,8 @@ import kotlinx.coroutines.launch
 private val PagePadding = 58.dp
 
 /**
- * Search on TV: type with the on-screen keyboard or press Speak (the remote's mic button also
+ * Search on TV: type with the line of letters under the box (`ui/keyboard` `KeyboardStrip`; the TV's own
+ * keyboard where Settings → Display → Keyboard says so) or press Speak (the remote's mic button also
  * lands here). Results update as you type, in rows per kind; recent searches are offered.
  */
 @Composable
@@ -79,7 +80,8 @@ fun SearchScreen(
     /** A song or a channel: plays at once (through the guards). */
     onPlay: (MediaItem) -> Unit = onOpen,
 ) {
-    var query by remember { mutableStateOf(initialQuery) }
+    // Kept while a result is open: Back from it comes to the same search.
+    var query by retained("search-query") { initialQuery }
     var results by retained<SearchResults?>("search-results") { null }
     var resultsFor by retained("search-results-for") { "" }
     var searching by remember { mutableStateOf(false) }
@@ -87,6 +89,9 @@ fun SearchScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val field = remember { FocusRequester() }
+    val letters = remember { FocusRequester() }
+    val system = dev.raven.tv.ui.keyboard.LocalSystemKeyboard.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val voiceAvailable = remember { context.packageManager.queryIntentActivities(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0).isNotEmpty() }
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
@@ -123,9 +128,9 @@ fun SearchScreen(
         delay(350)
         lines = try { repository.searchLines(q) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
     }
-    LaunchedEffect(Unit) {
-        if (startWithVoice && voiceAvailable) listen() else runCatching { field.requestFocus() }
-    }
+    val speaking = startWithVoice && voiceAvailable
+    LaunchedEffect(Unit) { if (speaking) listen() }
+    if (!speaking) dev.raven.tv.ui.lists.TakeFocus(if (system) field else letters)
     fun open(item: MediaItem) {
         scope.launch { history.add(query) }
         onOpen(item)
@@ -152,9 +157,14 @@ fun SearchScreen(
                         modifier = Modifier.width(620.dp).focusRequester(field),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { scope.launch { history.add(query) } }),
+                        onOpen = if (system) null else ({ runCatching { letters.requestFocus() } }),
                     )
                     if (voiceAvailable) Button(onClick = ::listen) { Text(stringResource(R.string.search_screen_speak)) }
                 }
+                if (!system) dev.raven.tv.ui.keyboard.KeyboardStrip(
+                    query, { query = it }, first = letters,
+                    onDone = { scope.launch { history.add(query) }; focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) },
+                )
                 when {
                     query.trim().length < 2 && recent.isNotEmpty() -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.search_screen_recent), color = MaterialTheme.colorScheme.onSurfaceVariant)

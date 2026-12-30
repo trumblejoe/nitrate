@@ -111,8 +111,8 @@ internal fun ChatComposer(
         TvTextField(
             draft, onDraft, stringResource(R.string.chat_placeholder),
             modifier = Modifier.weight(1f).focusRequester(field).focusProperties { up = if (hasLines) lines else firstReaction },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { if (draft.isNotBlank()) send(draft, ChatKind.TEXT) }),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { if (draft.isNotBlank()) send(draft, ChatKind.TEXT) }),
         )
         Button(onClick = { send(draft, ChatKind.TEXT) }, enabled = draft.isNotBlank(), modifier = Modifier.focusProperties { up = if (hasLines) lines else firstReaction }) { Text(stringResource(R.string.chat_send)) }
     }

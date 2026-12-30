@@ -147,6 +147,7 @@ object DeviceBackups {
         playback(words("backup_swipe"), onOff(a.swipeControls), onOff(n.swipeControls))
         playback(words("backup_background_audio"), onOff(a.backgroundAudio), onOff(n.backgroundAudio))
         playback(words("backup_writing_split"), a.writingSplit.label, n.writingSplit.label)
+        playback(words("backup_system_keyboard"), onOff(a.systemKeyboard), onOff(n.systemKeyboard))
         subtitles(a.subtitleStyle, n.subtitleStyle).forEach { (s, f, t) -> add(Difference(words("backup_section_subtitles"), s, f, t)) }
 
         hardware(words("backup_format_choices"), choices(a.overrides), choices(n.overrides))

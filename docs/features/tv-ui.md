@@ -53,6 +53,14 @@ The look's small rules: the theme (`ui/theme/Theme.kt`) builds every colour role
 
 Details pages' descriptions (TV `DetailsHeader`): two lines under the facts, so the first row stays in view with Plot overviews on; cut short, the description can be focused and OK opens all of it in a dialog (`Description`). The header starts 24 dp below the page's top padding.
 
+## Typing
+
+- Raven types with its own keyboard, not the system's (Fire TV's covers the page, takes focus and can't be restyled). What the keys are is core `keyboard/TvKeyboard` (pages of keys, capitals, `Typed`: the text and its caret); `ui/keyboard/Keyboard.kt` draws them. Every page of keys has as many keys in each place, so focus stays where it is as they change.
+- `KeyboardPanel`, opened by OK on any `TvTextField`: a small pane of dark glass at the foot of the screen (its own window, the page not dimmed), four rows with the numbers beside the letters and the line being typed on top, so a box it covers is still read. It opens on "g". The keys follow the box: an address has `http://`, `https://`, `:`, `/`, `.` and `-`; a password shows as dots with a Show key; the last key is the box's `ImeAction` (Search, Send, Go, Next, Done). Back keeps what's typed and returns to the box.
+- `KeyboardStrip`, Search's: one line of letters on the page itself, the results under it. ◀ from A goes round to the end, ▲ is the box (its OK comes back to the letters), ▼ the results.
+- On both, the remote's ⏪ deletes, ⏩ is a space and ▶ finishes (each has a key on screen; on Search, ▼ does what ▶ does). A real keyboard types, its Enter finishing only after a key typed on it (some remotes send Enter for OK). Text from a phone's remote replaces what's there (`RemoteTyping`).
+- Settings → Display → This TV → Keyboard goes back to the TV's own (`PlaybackSettings.systemKeyboard`, per device; `LocalSystemKeyboard`), for voice typing and other languages. The screenplay editor always uses the TV's own.
+
 ## Player controls and focus
 
 (Moved from CLAUDE.md; follow it exactly.)

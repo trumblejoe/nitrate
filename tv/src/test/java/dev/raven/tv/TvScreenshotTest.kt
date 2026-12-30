@@ -1,7 +1,6 @@
 package dev.raven.tv
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -232,7 +231,7 @@ class TvScreenshotTest {
             press("ok")
             settleUntil("naming the first list") { shows("Create") }
             press("ok"); settle(400)
-            compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("With Kim")
+            typed("With Kim")
             settle(300)
             compose.onNode(androidx.compose.ui.test.hasText("Create") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             settleUntil("asked where it starts") { shows("From where I am") && shows("Choose an episode") }
@@ -2530,7 +2529,7 @@ class TvScreenshotTest {
         // OK opens the box for typing, as on the TV.
         fun type(text: String) {
             if (compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNodes().isEmpty()) { press("ok"); settle(300) }
-            compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextReplacement(text)
+            typed(text)
         }
         shoot("tv-customize-named-layouts", setup = { c ->
             container = c
@@ -3208,27 +3207,174 @@ class TvScreenshotTest {
         }
     }
 
-    /** The search field waits as a button; once typing, Down puts the keyboard away and moves on. */
+    /** [text] in the box open for typing on Raven's keyboard, which Back then closes, focus on the box again. */
+    private fun typed(text: String) {
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString(text)) }
+        settle(200)
+        androidx.test.espresso.Espresso.pressBack(); settle(600)
+    }
+    private fun keyboardKey(says: String) = compose.onNode(androidx.compose.ui.test.hasClickAction() and (androidx.compose.ui.test.hasText(says) or androidx.compose.ui.test.hasContentDescription(says)) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog()))
+    private fun pressKey(vararg says: String) = says.forEach { keyboardKey(it).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(100) }
+    private fun onKey(says: String) = compose.onAllNodes(androidx.compose.ui.test.isFocused() and (androidx.compose.ui.test.hasText(says) or androidx.compose.ui.test.hasContentDescription(says))).fetchSemanticsNodes().isNotEmpty()
+
+    @Composable
+    private fun OneField(system: Boolean = false, start: String = "", options: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default, password: Boolean = false, onSend: (String) -> Unit = {}, onText: (String) -> Unit = {}) {
+        var text by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(start) }
+        val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+        androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.keyboard.LocalSystemKeyboard provides system) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(40.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                dev.raven.tv.ui.components.TvTextField(
+                    text, { text = it.take(20); onText(text) }, "Write here", Modifier.width(500.dp).focusRequester(first), isPassword = password, keyboardOptions = options,
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { onSend(text) }),
+                )
+                androidx.tv.material3.Button(onClick = {}) { androidx.tv.material3.Text("Below") }
+            }
+        }
+        androidx.compose.runtime.LaunchedEffect(Unit) { first.requestFocus() }
+    }
+
+    /** Raven's keyboard: OK on the box opens it on the middle of the letters; the remote's own keys delete and space; Back keeps what's typed and is back on the box. */
+    @Test fun keyboardTypes() {
+        var text = ""
+        shoot("tv-keyboard", act = {
+            press("ok"); settle(600)
+            check(onKey("g")) { "it opens in the middle of the letters; focused: ${focusedNodes()}" }
+            press("ok", "right", "ok")
+            check(text == "gh") { "OK types: $text" }
+            press("rw", "ff", "up", "ok")
+            check(text.startsWith("g ") && text.length == 3) { "⏪ deletes, ⏩ is a space, ▲ is the row above: $text" }
+            androidx.test.espresso.Espresso.pressBack(); settle(600)
+            check(dialogs() == 0 && focusedHasText(text)) { "Back closes it, on the box; focused: ${focusedNodes()}" }
+            press("ok"); settle(600)
+            pressKey("Delete", "Capitals", "R", "a")
+            check(text == "g Ra") { "capitals: $text" }
+        }) { _ -> OneField { text = it } }
+    }
+
+    /** Capitals for one letter, the caret moved, symbols and accents on the same keys, and a box's own length kept. */
+    @Test fun keyboardEdits() {
+        var text = ""
+        shoot("tv-keyboard-symbols", act = {
+            press("ok"); settle(600)
+            pressKey("Capitals", "R", "v", "n", "Move left", "Move left", "a", "Move right", "e")
+            check(text == "Raven") { text }
+            pressKey("Accented letters", "é", "Letters", "Symbols", "&")
+            check(text == "Ravené&n" || text == "Raveé&n") { text }
+            repeat(20) { pressKey("Space") }
+            check(text.length == 20) { "cut to the box's length: ${text.length}" }
+            pressKey("Delete")
+            check(text.length == 19) { "and still edited: ${text.length}" }
+        }) { _ -> OneField { text = it } }
+    }
+
+    /** A real keyboard types into it, and its Enter finishes. */
+    @Test fun keyboardByHand() {
+        var text = ""
+        shoot("tv-keyboard-by-hand", act = {
+            press("ok"); settle(600)
+            val roots = compose.onAllNodes(androidx.compose.ui.test.isRoot())
+            roots[roots.fetchSemanticsNodes().size - 1].performKeyInput {
+                pressKey(androidx.compose.ui.input.key.Key.T); pressKey(androidx.compose.ui.input.key.Key.O); pressKey(androidx.compose.ui.input.key.Key.One)
+            }
+            settle(300)
+            check(text == "to1") { text }
+            roots[roots.fetchSemanticsNodes().size - 1].performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Enter) }
+            settle(600)
+            check(dialogs() == 0 && focusedHasText("to1")) { "Enter finishes; focused: ${focusedNodes()}" }
+        }) { _ -> OneField { text = it } }
+    }
+
+    /** A password shows as dots until Show. */
+    @Test fun keyboardPassword() = shoot("tv-keyboard-password", act = {
+        press("ok"); settle(600)
+        fun line() = compose.onNode(androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text
+        check(line() == "••••") { line() }
+        pressKey("Show")
+        check(line() == "salt") { line() }
+        pressKey("Hide")
+    }) { _ -> OneField(start = "salt", password = true) }
+
+    @Test fun keyboardAddress() = shoot("tv-keyboard-address", act = { press("ok"); settle(600); pressKey("http://", "1", "9", "2", ".") }) { _ ->
+        OneField(options = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri, imeAction = androidx.compose.ui.text.input.ImeAction.Go))
+    }
+
+    /** Send sends, on either keyboard (a watch group's message box once did nothing). */
+    @Test fun keyboardSends() {
+        val sent = mutableListOf<String>()
+        val send = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send)
+        shoot("tv-keyboard-send", act = {
+            press("ok"); settle(600); pressKey("h", "i", "Send"); settle(600)
+            check(sent == listOf("hi") && dialogs() == 0 && focusedHasText("hi")) { "$sent; focused: ${focusedNodes()}" }
+        }) { _ -> OneField(options = send, onSend = { sent += it }) }
+    }
+
+    @Test fun systemKeyboardSends() {
+        val sent = mutableListOf<String>()
+        val send = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send)
+        shoot("tv-keyboard-system-send", act = {
+            press("ok"); settle(600)
+            val box = compose.onNode(androidx.compose.ui.test.hasSetTextAction())
+            box.performTextReplacement("hi"); settle(200)
+            box.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnImeAction); settle(600)
+            check(sent == listOf("hi") && focusedHasText("hi")) { "$sent; focused: ${focusedNodes()}" }
+        }) { _ -> OneField(system = true, options = send, onSend = { sent += it }) }
+    }
+
+    /** Search opens on its line of letters: OK types and the results come below, ◀ goes round, ▼ is the results and ▲ the key left. */
+    @Test fun searchLetters() = shoot("tv-search-letters", act = {
+        check(onKey("A")) { "it opens on the letters; focused: ${focusedNodes()}" }
+        press("left"); check(onKey("Numbers and accented letters")) { "◀ goes round; focused: ${focusedNodes()}" }
+        press("right", "right", "right"); check(onKey("C")) { "and ▶ back; focused: ${focusedNodes()}" }
+        press("ok", "rw")
+        repeat(15) { press("right") }
+        check(onKey("R")) { "focused: ${focusedNodes()}" }
+        press("ok"); press("left", "left", "left", "left"); repeat(9) { press("left") }
+        check(onKey("E")) { "focused: ${focusedNodes()}" }
+        press("ok")
+        settleUntil("results") { shows("Movies") }
+        press("down")
+        check(!onKey("E")) { "▼ leaves the letters; focused: ${focusedNodes()}" }
+        press("up")
+        check(onKey("E")) { "▲ is back on the key left; focused: ${focusedNodes()}" }
+        press("up")
+        check(focusedHasText("re")) { "then the box; focused: ${focusedNodes()}" }
+        press("ok")
+        check(onKey("E") || onKey("A")) { "whose OK is the letters; focused: ${focusedNodes()}" }
+    }) { c -> dev.raven.tv.ui.search.SearchScreen(c.server, c.searchHistory, onOpen = {}, onPerson = {}) }
+
+    @Test fun searchLettersEasy() = prefsShot("tv-search-letters-easy", DisplayPrefs(easyMode = true)) { c ->
+        dev.raven.tv.ui.search.SearchScreen(c.server, c.searchHistory, initialQuery = "re", onOpen = {}, onPerson = {})
+    }
+
+    @Test fun keyboardEasy() = prefsShot("tv-keyboard-easy", DisplayPrefs(easyMode = true), check = { press("ok"); settle(600) }) { _ ->
+        OneField(options = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri))
+    }
+
+    /** Display, This TV: the keyboard goes to the TV's own and back, for this device. */
+    @Test fun keyboardSetting() {
+        lateinit var used: AppContainer
+        shoot("tv-keyboard-setting", setup = { c -> used = c }, act = {
+            repeat(20) { if (!focusedHasText("Keyboard")) press("down") }
+            press("ok")
+            settleUntil("the TV's own") { shows("This TV's own  ›") && runBlocking { used.playbackSettings.current().systemKeyboard } }
+            press("ok")
+            settleUntil("Raven's again") { shows("Raven  ›") && !runBlocking { used.playbackSettings.current().systemKeyboard } }
+        }) { c -> DisplaySettingsScreen(c) }
+    }
+
+    /** The TV's own keyboard, where chosen: the field waits as a button; once typing, Down puts the keyboard away and moves on. */
     @Test fun textFieldLetsGo() = shoot("tv-text-field", act = {
-        compose.onNodeWithText("Search titles").assertExists()
+        compose.onNodeWithText("Write here").assertExists()
         press("down")
         org.junit.Assert.assertTrue("Down from the field reaches the button", focusedHasText("Below"))
         press("up")
-        org.junit.Assert.assertTrue("Up returns to the field: " + compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().joinToString { it.config.toString() }, focusedHasText("Search titles"))
+        org.junit.Assert.assertTrue("Up returns to the field: " + compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().joinToString { it.config.toString() }, focusedHasText("Write here"))
         compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionCenter) }
         settle(400)
         org.junit.Assert.assertTrue("OK starts typing", compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNodes().isNotEmpty())
         press("down")
         org.junit.Assert.assertTrue("Down while typing moves on", focusedHasText("Below"))
-    }) { _ ->
-        var text by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
-        val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
-        androidx.compose.foundation.layout.Column(Modifier.padding(40.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
-            dev.raven.tv.ui.components.TvTextField(text, { text = it }, "Search titles", Modifier.width(500.dp).focusRequester(first))
-            androidx.tv.material3.Button(onClick = {}) { androidx.tv.material3.Text("Below") }
-        }
-        androidx.compose.runtime.LaunchedEffect(Unit) { first.requestFocus() }
-    }
+    }) { _ -> OneField(system = true) }
 
     @Test fun singleSignOn() = shoot("tv-sign-in-sso") { c ->
         dev.raven.tv.ui.login.SsoPanel(c.server, "http://192.168.1.20:8096", dev.raven.core.model.SsoProvider("Home ID"), {}, {})
@@ -8524,7 +8670,7 @@ class TvScreenshotTest {
     @Test fun titlePickerSearch() = shoot("tv-title-picker-search", setup = { c -> c.refreshCompanionForTests() }, act = {
         press("ok")
         settle(400)
-        compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextReplacement("Raven")
+        typed("Raven")
         settleUntil("found") { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Raven, 2023", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Found")).fetchSemanticsNodes().isNotEmpty()) { "found" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Recently watched")).fetchSemanticsNodes().isEmpty()) { "Browse gives way to what's found" }
@@ -9139,7 +9285,7 @@ class TvScreenshotTest {
     @Test fun steadyPageSearch() = steadyPage("search") { c -> dev.raven.tv.ui.search.SearchScreen(c.server, c.searchHistory, initialQuery = "re", onOpen = {}, onPerson = {}) }
     /** On a result: its words and artwork in their place at the top, the search still there. */
     @Test fun steadyPageSearchResult() = steadyPage("search-result", act = {
-        repeat(4) { press("down") }
+        repeat(3) { press("down") }
         press("right"); settle(1_000)
         check(shows("Search")) { "the search stays at the top" }
         onFirstScreen("Episodes, the row in use,", androidx.compose.ui.test.hasText("Episodes"))

@@ -34,6 +34,16 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardActionScope
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import dev.raven.core.keyboard.Capitals
+import dev.raven.core.keyboard.KeyboardKind
+import dev.raven.tv.R
+import dev.raven.tv.ui.keyboard.KeyboardPanel
+import dev.raven.tv.ui.keyboard.LocalSystemKeyboard
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 
@@ -55,8 +65,10 @@ object RemoteTyping {
 
 /**
  * D-pad friendly text field. Focusing it doesn't open the keyboard: it waits as a button until
- * OK is pressed. While typing, Up or Down (or the keyboard's own Done/Search) puts the keyboard
- * away and moves on, so the field never holds the D-pad hostage.
+ * OK is pressed. Then Raven's own keyboard opens over the foot of the page (`ui/keyboard` `KeyboardPanel`),
+ * or, where Settings → Display → Keyboard says so, the TV's own: with that one, Up or Down (or its own
+ * Done/Search) puts the keyboard away and moves on, so the field never holds the D-pad hostage.
+ * [onOpen] takes OK's place: Search's box goes to the letters on its page.
  */
 @Composable
 fun TvTextField(
@@ -67,6 +79,7 @@ fun TvTextField(
     isPassword: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    onOpen: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     // The theme's small corner (square in Editorial, Archive and Poster board).
@@ -81,7 +94,7 @@ fun TvTextField(
     val transformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None
     // While it's the field in use, what a phone remote types goes into it.
     val change = androidx.compose.runtime.rememberUpdatedState(onValueChange)
-    if (focused) {
+    if (focused || editing) {
         androidx.compose.runtime.DisposableEffect(Unit) {
             RemoteTyping.fields.value++
             onDispose { RemoteTyping.fields.value-- }
@@ -97,11 +110,51 @@ fun TvTextField(
     }
     // Back on the button after the keyboard's Done/Search (once it's composed again).
     var backToButton by remember { mutableStateOf(false) }
+    val system = LocalSystemKeyboard.current
     LaunchedEffect(editing) {
+        if (editing && !system) return@LaunchedEffect
         if (editing) runCatching { field.requestFocus(); keyboard?.show() }
         else if (backToButton) { backToButton = false; runCatching { button.requestFocus() } }
     }
 
+    if (editing && !system) {
+        val action = keyboardOptions.imeAction
+        KeyboardPanel(
+            value, onValueChange, placeholder,
+            kind = when {
+                isPassword -> KeyboardKind.PASSWORD
+                keyboardOptions.keyboardType == KeyboardType.Uri -> KeyboardKind.ADDRESS
+                else -> KeyboardKind.TEXT
+            },
+            capitals = when (keyboardOptions.capitalization) {
+                KeyboardCapitalization.Words -> Capitals.WORDS
+                KeyboardCapitalization.Sentences -> Capitals.SENTENCES
+                else -> Capitals.NONE
+            },
+            done = stringResource(
+                when (action) {
+                    ImeAction.Search -> R.string.keyboard_search
+                    ImeAction.Send -> R.string.keyboard_send
+                    ImeAction.Go -> R.string.keyboard_go
+                    ImeAction.Next -> R.string.keyboard_next
+                    else -> R.string.keyboard_done
+                },
+            ),
+            onDone = {
+                val scope = object : KeyboardActionScope { override fun defaultKeyboardAction(imeAction: ImeAction) = Unit }
+                when (action) {
+                    ImeAction.Search -> keyboardActions.onSearch
+                    ImeAction.Send -> keyboardActions.onSend
+                    ImeAction.Go -> keyboardActions.onGo
+                    ImeAction.Next -> keyboardActions.onNext
+                    else -> keyboardActions.onDone
+                }?.invoke(scope)
+                editing = false
+                if (action == ImeAction.Next) focusManager.moveFocus(FocusDirection.Down) else backToButton = true
+            },
+            onDismiss = { backToButton = true; editing = false },
+        )
+    }
     Box(
         modifier
             .fillMaxWidth()
@@ -111,7 +164,7 @@ fun TvTextField(
             .onFocusChanged { focused = it.hasFocus }
             .focusGroup(),
     ) {
-        if (editing) {
+        if (editing && system) {
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
@@ -125,6 +178,7 @@ fun TvTextField(
                     onDone = { keyboardActions.onDone?.invoke(this); backToButton = true; stop() },
                     onSearch = { keyboardActions.onSearch?.invoke(this); backToButton = true; stop() },
                     onGo = { keyboardActions.onGo?.invoke(this); backToButton = true; stop() },
+                    onSend = { keyboardActions.onSend?.invoke(this); backToButton = true; stop() },
                     onNext = { keyboardActions.onNext?.invoke(this); stop { focusManager.moveFocus(FocusDirection.Down) } },
                 ),
                 modifier = Modifier
@@ -156,7 +210,7 @@ fun TvTextField(
             // A plain focus stop until OK: shows what's typed (or the hint).
             val shown = transformation.filter(androidx.compose.ui.text.AnnotatedString(value)).text.text
             androidx.tv.material3.Surface(
-                onClick = { hadFocus = false; editing = true },
+                onClick = { hadFocus = false; if (onOpen != null) onOpen() else editing = true },
                 shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape),
                 colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
                     containerColor = androidx.compose.ui.graphics.Color.Transparent,

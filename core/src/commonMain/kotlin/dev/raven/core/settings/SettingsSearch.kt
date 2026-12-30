@@ -153,6 +153,7 @@ object SettingsSearch {
         SettingEntry(words("ssearch_easy_mode"), SettingsPlace.DISPLAY, words("ssearch_easy_mode_find")),
         SettingEntry(words("ssearch_true_black"), SettingsPlace.CUSTOMIZE_ATMOSPHERE, words("ssearch_true_black_find"), tvPlace = SettingsPlace.CUSTOMIZE_STYLE_FINE),
         SettingEntry(words("ssearch_screensaver"), SettingsPlace.DISPLAY, words("ssearch_screensaver_find"), T),
+        SettingEntry(words("ssearch_keyboard"), SettingsPlace.DISPLAY, words("ssearch_keyboard_find"), T),
         SettingEntry(words("ssearch_clock"), SettingsPlace.CUSTOMIZE_LAYOUT_FINE, words("ssearch_clock_find"), T),
         SettingEntry(words("ssearch_menu"), SettingsPlace.DISPLAY, words("ssearch_menu_find"), T),
         SettingEntry(words("ssearch_menu_stops"), SettingsPlace.MENU_STOPS, words("ssearch_menu_stops_find"), T),
