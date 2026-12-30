@@ -3473,7 +3473,11 @@ class ScreenshotTest {
         compose.onNodeWithText("Sci-Fi Shows").performClick(); settle(800)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/phone-together-break-chosen.png")
         compose.onAllNodesWithText("Break: 28 days left", substring = true).onFirst().assertExists()
-        compose.onAllNodesWithText("28 days left · Next: Far Signal: The Return", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("28 days left · Next: Far Signal: The Return · Ahead · Will 2 behind", substring = true).onFirst().assertExists().also { n ->
+            val laid = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            n.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(laid)
+            check(!laid.single().hasVisualOverflow) { "all of it shown, where everyone stands too" }
+        }
     }
 
     /** One title at a time over its picture: the names and people at the top of it. */
