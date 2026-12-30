@@ -4043,7 +4043,8 @@ class TvScreenshotTest {
         var opened: String? = null
         shoot("tv-coming-up", setup = { c -> comingUpGroup(c); c.refreshPartners() }, act = {
             check(focusedHasText("Shows you follow")) { "the first chip takes focus; focused: ${focusedNodes()}" }
-            check(shows("Today") && shows("S4:E1 · Episode title 1")) { "today's episode" }
+            check(shows("Today") && shows("9:00\u202fPM · New season")) { "today's episode" }
+            check(!shows("S4:E") && !shows("Episode title")) { "never which episode, nor its name" }
             check(!shows("Harbour Lights")) { "only followed shows at first" }
             press("right", "ok")
             check(shows("Harbour Lights") && shows("Tomorrow")) { "every show" }
@@ -4076,9 +4077,9 @@ class TvScreenshotTest {
     private fun comingUpMenu(name: String, style: dev.raven.core.pages.TvMenuStyle, act: () -> Unit) =
         shoot(name, setup = { c -> c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(tvMenu = style)) }, act = {
             act()
-            waitFor { shows("The Night Reel") && shows("S4:E1") }
-            check(shows("The Night Reel") && shows("9:00\u202fPM · S4:E1") && shows("9:00\u202fPM · S4:E2–E3")) { "the week's lines; focused: ${focusedNodes()}" }
-            check(!shows("Episode title 1")) { "never an episode's name" }
+            waitFor { shows("The Night Reel") && shows("New season") }
+            check(shows("The Night Reel") && shows("9:00\u202fPM · New season") && shows("9:00\u202fPM · 2 new episodes")) { "the week's lines; focused: ${focusedNodes()}" }
+            check(!shows("S4:E") && !shows("Episode title")) { "never which episode, nor its name" }
             check(!shows("Harbour Lights")) { "only the shows followed" }
         }) { c -> WithMenu(c) {
             HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {})

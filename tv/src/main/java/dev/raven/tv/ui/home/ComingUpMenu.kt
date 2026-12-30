@@ -69,7 +69,6 @@ internal fun ComingUpDays(container: AppContainer, lines: Int, dayWidth: Dp, mod
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     day.entries.forEach { e ->
                         Column {
-                            // Never an episode's name: only its show and number.
                             Text(e.title.text(), style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(e.detail().text(), style = MaterialTheme.typography.bodySmall, color = quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }

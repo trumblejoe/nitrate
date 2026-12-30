@@ -90,7 +90,6 @@ private fun ComingUpWeekList(week: ComingUpWeek?, today: Long, onOpen: (ComingUp
             )
             day.entries.forEach { e ->
                 Column(Modifier.fillMaxWidth().pressable({ onOpen(e) }).padding(horizontal = 16.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    // Never an episode's name: only its show and number.
                     Text(e.title.text(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(e.detail().text(), style = MaterialTheme.typography.bodySmall, color = quiet, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }

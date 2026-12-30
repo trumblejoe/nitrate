@@ -35,24 +35,15 @@ data class EpisodesAiring(
 ) : ComingUpEntry {
     override val key get() = "episodes/$day/${seriesId ?: episodes.first().id}"
 
-    /** The episode, when there's only one that day (the only case its name is worth showing). */
-    val single: MediaItem? get() = episodes.singleOrNull()
-
-    /** "S3:E5", "S3:E1–E8", "8 episodes" when they aren't one run of a season. */
-    val numbers: Words get() {
-        val first = episodes.first()
-        val last = episodes.last()
-        val season = first.seasonNumber
-        val from = first.indexNumber
-        val to = last.indexNumber
-        val run = season != null && from != null && to != null && episodes.all { it.seasonNumber == season } && to - from == episodes.size - 1
-        return when {
-            episodes.size == 1 && season == 0 && from != null -> words("df_special_number", from)
-            episodes.size == 1 && season != null && from != null -> words("coming_episode", season, from)
-            episodes.size == 1 -> words("df_special")
-            run && season != 0 -> words("coming_episode_run", season!!, from!!, to!!)
-            else -> plural("coming_episodes", episodes.size, episodes.size)
-        }
+    /**
+     * "New season" when a season's first episode is among them, "New episode", "New special" or "2 new episodes":
+     * never which season or episode, nor its name, as the user may be seasons behind.
+     */
+    val news: Words get() = when {
+        episodes.any { it.indexNumber == 1 && (it.seasonNumber ?: 0) > 0 } -> words("coming_new_season")
+        episodes.size > 1 -> plural("coming_new_episodes", episodes.size, episodes.size)
+        (episodes.single().seasonNumber ?: 0) == 0 -> words("coming_new_special")
+        else -> words("partners_new_episode")
     }
 
     /** Everything that airs that day is in the library already. */
@@ -287,9 +278,9 @@ private val ComingUpEntry.time: Clock? get() = when (this) {
     is TitlesComeRound -> null
 }
 
-/** What an entry says under its name: "9:00 PM · S1:E4", "S3:E1–E8 · In your library"; [name]: a single episode's, as safe to show. */
-fun ComingUpEntry.detail(name: String? = null): Words = when (this) {
-    is EpisodesAiring -> listOfNotNull(airs?.let { Words("", listOf(it)) }, numbers, name?.takeIf { it.isNotBlank() && single != null }?.let(Words::plain), words("coming_here").takeIf { here }).joined()
+/** What an entry says under its name: "9:00 PM · New episode", "New season · In your library". */
+fun ComingUpEntry.detail(): Words = when (this) {
+    is EpisodesAiring -> listOfNotNull(airs?.let { Words("", listOf(it)) }, news, words("coming_here").takeIf { here }).joined()
     is SessionPlanned -> listOfNotNull(if (live) words("partners_live_now") else WatchParty.WATCH_LIVE, clock.takeIf { !live }, part?.let(Words::plain), words("coming_not_going").takeIf { !going }).joined()
     is PartOpens -> listOf(if (episode) words("partners_new_episode") else words("partners_new_release"), clock, Words.plain(titleName)).joined()
     is TitlesComeRound -> listOfNotNull(Words.plain(titleName), group?.let { words("coming_group", it) }).joined()
