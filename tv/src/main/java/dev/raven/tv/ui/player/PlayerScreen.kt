@@ -142,6 +142,7 @@ private const val WITH_KEY = "with"
 private const val CHAT_KEY = "chat"
 
 /** Keys that, with the controls hidden, only bring them back. */
+private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 private val WAKE_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
 @OptIn(UnstableApi::class)
@@ -447,6 +448,15 @@ fun PlayerScreen(
         // Writing beside the picture: back to it.
         if (openPanel != null) { if (!runCatching { pictureFocus.main.requestFocus() }.getOrDefault(false)) runCatching { panelFocus.requestFocus() }; return }
         if (controlsVisible && panel == Panel.NONE) controlFocus.restore() else runCatching { rootFocus.requestFocus() }
+    }
+
+    /**
+     * A pop-up skipped ahead (Skip intro, a scene in the credits): back to watching, so the controls
+     * fade and the player itself has focus. Paused, or writing beside the picture, they stay as they were.
+     */
+    fun watchOn() {
+        if (openPanel == null && panel == Panel.NONE && player.playWhenReady) controlsVisible = false
+        refocus()
     }
 
     fun selectTrack(kind: StreamKind, index: Int) = session.selectTrack(kind, index)
@@ -765,6 +775,10 @@ fun PlayerScreen(
                     return@onPreviewKeyEvent true
                 }
                 val wasHidden = !controlsVisible
+                // OK on a pop-up that skips ahead, with only the picture up: it skips, and the controls stay away.
+                if (wasHidden && event.key in OK_KEYS && !rootFocused && openPanel == null && panel == Panel.NONE &&
+                    (skipFocused || creditAction != null) && player.playWhenReady
+                ) return@onPreviewKeyEvent false
                 touch()
                 // With the controls hidden, OK or an arrow only brings them back (focus on play/pause),
                 // never also presses or moves on the button that gets focus.
@@ -1077,7 +1091,7 @@ fun PlayerScreen(
                     session.skipTo(seg.endMs, dev.raven.core.playback.SkipBy.SKIP_BUTTON)
                     skipFaded = seg
                     skipFocused = false
-                    refocus()
+                    watchOn()
                 },
                 onFocus = { skipFocused = it },
             ) } }
@@ -1132,6 +1146,7 @@ fun PlayerScreen(
                         is dev.raven.core.playback.CreditSkipper.Action.Offer -> session.skipTo(act.toMs, dev.raven.core.playback.SkipBy.CREDIT_SCENES)
                         else -> Unit
                     }
+                    watchOn()
                 },
                 onDone = {
                     creditAction = null

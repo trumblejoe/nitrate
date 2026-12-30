@@ -227,6 +227,18 @@ class TimelineChatThreadsTest {
         assertTrue(chat.available)
         assertTrue(chat.send("alone", ChatKind.TEXT, 1_000).isSuccess)
         assertEquals(listOf("alone"), server.soloPinned)
+        // Listed at once, though the clock was last told 0 (paused), and what was written before too once reached.
+        assertEquals(listOf("alone"), chat.history.value.map { it.text })
+        assertTrue(chat.send("😂", ChatKind.REACTION, 13_000).isSuccess)
+        assertEquals(listOf("alone", "my own", "😂"), chat.history.value.map { it.text })
+        // Still there whichever way the chip says Individual, and when the title is opened again.
+        chat.focus(emptyList())
+        chat.focus(null)
+        assertEquals(3, chat.history.value.size)
+        chat.start("ep1", 0) { true }
+        advanceUntilIdle()
+        (0..13L).forEach { chat.at(it * 1_000) }
+        assertEquals(listOf("my own"), chat.history.value.map { it.text })
         // An app on a server without it: as before, nothing is sent.
         val older = TimelineChat(server, backgroundScope, { "me" }, null, threadsOn = { true }, soloOn = { false }) { 0 }
         older.start("ep1", 0) { true }
@@ -234,6 +246,6 @@ class TimelineChatThreadsTest {
         advanceUntilIdle()
         assertFalse(older.available)
         assertTrue(older.send("alone", ChatKind.TEXT, 1_000).isFailure)
-        assertEquals(1, server.soloPinned.size)
+        assertEquals(listOf("alone", "😂"), server.soloPinned)
     }
 }

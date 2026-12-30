@@ -35,7 +35,12 @@ object QuickReplies {
         words("quick_love_this"), words("quick_pause"), words("quick_ha"), words("quick_so_good"),
     )
 
-    /** What anyone says while watching, by kind, in the order offered (original wording). */
+    /**
+     * What anyone says while watching, by kind, in the order offered (original wording). Every line is
+     * about the story, its characters or the people watching, never how it was made (acting, casting,
+     * stunts, effects, filming, sequels) or a verdict on it as a show (pacing, best scene, underrated):
+     * that breaks the spell. The same goes for [SUITED].
+     */
     val GROUPS: List<ReplyGroup> = listOf(
         ReplyGroup(words("quick_group_reactions"), listOf(
             words("quick_no_way"), words("quick_wait_what"), words("quick_called_it"),
@@ -45,7 +50,8 @@ object QuickReplies {
             words("quick_cant_watch"),
             words("quick_whoa"), words("quick_no_no_no"), words("quick_unbelievable"),
             words("quick_goosebumps"), words("quick_speechless"), words("quick_about_time"),
-            words("quick_that_hurt"), words("quick_hilarious"),
+            words("quick_that_hurt"), words("quick_hilarious"), words("quick_incredible"),
+            words("quick_beautiful"),
         )),
         ReplyGroup(words("quick_group_answers"), listOf(
             words("quick_answer_yes"), words("quick_answer_no"), words("quick_maybe"),
@@ -64,20 +70,20 @@ object QuickReplies {
         )),
         ReplyGroup(words("quick_group_questions"), listOf(
             words("quick_whos_that"), words("quick_what_happened"), words("quick_what_said"),
-            words("quick_see_that"), words("quick_know_them_from"), words("quick_rooting_for"),
+            words("quick_see_that"), words("quick_rooting_for"),
             words("quick_miss_something"), words("quick_what_next"),
             words("quick_which_one"), words("quick_why_do_that"), words("quick_where_is_this"),
             words("quick_is_it_a_dream"), words("quick_who_did_it"), words("quick_how_long_left"),
             words("quick_seen_before"), words("quick_are_they_ok"),
         )),
         ReplyGroup(words("quick_group_opinions"), listOf(
-            words("quick_love_this"), words("quick_best_scene"), words("quick_great_casting"),
+            words("quick_love_this"),
             words("quick_love_song"), words("quick_end_well"), words("quick_deserve_better"),
-            words("quick_dont_trust_them"), words("quick_so_well_done"), words("quick_new_favorite"),
-            words("quick_gets_better"), words("quick_slow_start"), words("quick_great_acting"),
-            words("quick_love_the_look"), words("quick_worst_plan"), words("quick_smart_move"),
+            words("quick_dont_trust_them"), words("quick_new_favorite"),
+
+            words("quick_worst_plan"), words("quick_smart_move"),
             words("quick_best_character"), words("quick_suspicious"), words("quick_too_good"),
-            words("quick_underrated"), words("quick_not_buying_it"),
+            words("quick_not_buying_it"),
         )),
         ReplyGroup(words("quick_group_teasing"), listOf(
             words("quick_you_jumped"), words("quick_told_you"), words("quick_nice_try"),
@@ -102,7 +108,7 @@ object QuickReplies {
             words("quick_ten_out_of_ten"), words("quick_one_more"), words("quick_same_time"),
             words("quick_loved_it"), words("quick_not_for_me"), words("quick_better_than_expected"),
             words("quick_so_sad"), words("quick_happy_ending"), words("quick_theories"),
-            words("quick_sequel"), words("quick_watch_credits"), words("quick_too_late"),
+            words("quick_too_late"),
         )),
     )
 
@@ -113,15 +119,15 @@ object QuickReplies {
     internal val SUITED: List<Suited> = listOf(
         Suited(setOf("horror", "slasher", "haunted", "ghost", "zombie"), listOf(words("quick_go_in_there"), words("quick_behind_you"), words("quick_nope"), words("quick_not_looking"), words("quick_dont_split_up"), words("quick_lights_on"), words("quick_lights_off"), words("quick_no_sleep"))),
         Suited(setOf("mystery", "crime", "detective", "whodunit"), listOf(words("quick_know_who"), words("quick_thats_a_clue"), words("quick_all_along"), words("quick_lying"), words("quick_red_herring"), words("quick_motive"), words("quick_remember_that"), words("quick_too_obvious"))),
-        Suited(setOf("romance", "romantic comedy", "love story"), listOf(words("quick_just_kiss"), words("quick_perfect_together"), words("quick_my_heart"), words("quick_chemistry"), words("quick_dont_let_go"), words("quick_so_romantic"), words("quick_swoon"))),
+        Suited(setOf("romance", "romantic comedy", "love story"), listOf(words("quick_just_kiss"), words("quick_perfect_together"), words("quick_my_heart"), words("quick_dont_let_go"), words("quick_so_romantic"), words("quick_swoon"))),
         Suited(setOf("comedy", "sitcom", "parody", "stand-up"), listOf(words("quick_crying_laughing"), words("quick_that_got_me"), words("quick_classic"), words("quick_too_real"), words("quick_quoting_that"), words("quick_so_awkward"), words("quick_stealing_that"))),
         Suited(setOf("thriller", "suspense"), listOf(words("quick_so_tense"), words("quick_trust_nobody"), words("quick_hurry"), words("quick_heart_racing"), words("quick_holding_breath"), words("quick_double_cross"), words("quick_its_a_trap"))),
-        Suited(setOf("action", "action & adventure", "adventure", "superhero", "martial arts", "war", "western"), listOf(words("quick_what_a_fight"), words("quick_survive_that"), words("quick_that_stunt"), words("quick_what_an_entrance"), words("quick_epic"), words("quick_right_behind_them"), words("quick_bad_day"))),
-        Suited(setOf("science fiction", "sci-fi", "sci-fi & fantasy", "fantasy"), listOf(words("quick_brain_hurts"), words("quick_looks_incredible"), words("quick_explain"), words("quick_want_one"), words("quick_would_you_go"), words("quick_what_a_world"), words("quick_the_effects"))),
-        Suited(setOf("family", "animation", "anime", "kids", "children"), listOf(words("quick_so_cute"), words("quick_beautiful"), words("quick_grew_up"), words("quick_want_to_hug_it"), words("quick_favorite_song"), words("quick_so_wholesome"))),
+        Suited(setOf("action", "action & adventure", "adventure", "superhero", "martial arts", "war", "western"), listOf(words("quick_what_a_fight"), words("quick_survive_that"), words("quick_what_an_entrance"), words("quick_epic"), words("quick_right_behind_them"), words("quick_bad_day"))),
+        Suited(setOf("science fiction", "sci-fi", "sci-fi & fantasy", "fantasy"), listOf(words("quick_brain_hurts"), words("quick_explain"), words("quick_want_one"), words("quick_would_you_go"), words("quick_what_a_world"))),
+        Suited(setOf("family", "animation", "anime", "kids", "children"), listOf(words("quick_so_cute"), words("quick_grew_up"), words("quick_want_to_hug_it"), words("quick_favorite_song"), words("quick_so_wholesome"))),
         Suited(setOf("music", "musical", "concert"), listOf(words("quick_turn_it_up"), words("quick_sing_along"), words("quick_stuck_in_head"), words("quick_what_a_voice"), words("quick_dancing"), words("quick_see_live"))),
         Suited(setOf("sport", "sports"), listOf(words("quick_what_a_play"), words("quick_come_on"), words("quick_robbed"), words("quick_what_a_comeback"), words("quick_bad_call"), words("quick_underdogs"))),
-        Suited(setOf("documentary", "history", "biography"), listOf(words("quick_didnt_know"), words("quick_really_true"), words("quick_look_up"), words("quick_fascinating"), words("quick_how_did_they_film"), words("quick_should_be_taught"))),
+        Suited(setOf("documentary", "history", "biography"), listOf(words("quick_didnt_know"), words("quick_really_true"), words("quick_look_up"), words("quick_fascinating"), words("quick_should_be_taught"))),
         Suited(setOf("drama"), listOf(words("quick_not_crying"), words("quick_hug_them"), words("quick_heavy"), words("quick_so_real"), words("quick_talk_to_each_other"), words("quick_pass_the_tissues"))),
     )
 
