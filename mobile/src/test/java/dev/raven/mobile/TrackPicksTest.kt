@@ -40,6 +40,15 @@ class TrackPicksTest {
                 val ep1 = MediaItem("e1", "One", ItemKind.EPISODE, seriesId = "s1")
                 c.pickTrack(ep1, c.trackSetup(ep1), StreamKind.AUDIO, 2)
                 assertEquals(2, c.trackSetup(MediaItem("e2", "Two", ItemKind.EPISODE, seriesId = "s1")).audioIndex)
+                // Full subtitles turned off: the next episode's forced track still shows.
+                suspend fun subtitles(show: String, index: Int) = MediaItem("e1", "One", ItemKind.EPISODE, seriesId = show).let { c.pickTrack(it, c.trackSetup(it), StreamKind.SUBTITLE, index) }
+                suspend fun nextStarts(show: String) = c.trackSetup(MediaItem("e2", "Two", ItemKind.EPISODE, seriesId = show)).subtitleIndex
+                val full = first.source.streams.first { it.kind == StreamKind.SUBTITLE && !it.isForced }.index
+                c.pickTrack(ep1.copy(seriesId = "s2"), subtitles("s2", full), StreamKind.SUBTITLE, -1)
+                assertEquals(4, nextStarts("s2"))
+                // The forced track itself turned off: off for the show.
+                subtitles("s3", -1)
+                assertEquals(-1, nextStarts("s3"))
                 // Another film still starts with the server's picks.
                 assertEquals(1, c.trackSetup(MediaItem("m2", "Other", ItemKind.MOVIE)).audioIndex)
             }

@@ -9,7 +9,10 @@ import kotlinx.serialization.Serializable
 data class LanguageChoice(
     val audioLanguage: String? = null,
     val subtitleLanguage: String? = null,
+    /** Subtitles were turned off: none carrying the dialogue. A forced (short) track still shows, unless [forcedOff]. */
     val subtitlesOff: Boolean = false,
+    /** A forced (short) track was itself turned off, so Off means none at all, until one is picked again. */
+    val forcedOff: Boolean = false,
     /** They picked a forced (signs and songs) track rather than full subtitles. */
     val subtitleForced: Boolean = false,
     /** The picked tracks' titles ("Commentary", "Signs & Songs"), so the same kind is found again. */
@@ -48,15 +51,20 @@ object TrackMemory {
     /**
      * What to remember after the user picks stream [index] of [kind] (-1 turns subtitles off).
      * Only that kind changes: the other stays as the user last picked it, or the server's to decide.
+     * [shortBefore]: the subtitles showing until now were a forced (short) track, so turning them off
+     * turns those off too; [shortNow]: the picked track is one, so they are wanted again.
      */
-    fun remember(kind: StreamKind, streams: List<MediaStream>, index: Int, previous: LanguageChoice?): LanguageChoice {
+    fun remember(
+        kind: StreamKind, streams: List<MediaStream>, index: Int, previous: LanguageChoice?,
+        shortBefore: Boolean = false, shortNow: Boolean = false,
+    ): LanguageChoice {
         val base = previous?.takeIf { it.version >= VERSION } ?: LanguageChoice(version = VERSION)
         val stream = streams.firstOrNull { it.kind == kind && it.index == index }
         return when (kind) {
             StreamKind.AUDIO -> base.copy(audioLanguage = stream?.language ?: base.audioLanguage, audioTitle = stream?.title)
             StreamKind.SUBTITLE ->
-                if (index == -1) base.copy(subtitleLanguage = null, subtitlesOff = true, subtitleForced = false, subtitleTitle = null)
-                else base.copy(subtitleLanguage = stream?.language, subtitlesOff = false, subtitleForced = stream?.isForced == true, subtitleTitle = stream?.title)
+                if (index == -1) base.copy(subtitleLanguage = null, subtitlesOff = true, forcedOff = base.forcedOff || shortBefore, subtitleForced = false, subtitleTitle = null)
+                else base.copy(subtitleLanguage = stream?.language, subtitlesOff = false, forcedOff = base.forcedOff && !shortNow, subtitleForced = stream?.isForced == true, subtitleTitle = stream?.title)
             else -> base
         }
     }

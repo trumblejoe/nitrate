@@ -1730,7 +1730,7 @@ class AppContainer(
             (if (facts == null && originalLanguage == null) playAhead.tracks(item, source) else null) ?: decideTracks(item, source, facts, originalLanguage, usingFile = true)
 
         override suspend fun picked(item: MediaItem, setup: dev.raven.core.playback.TrackSetup, kind: dev.raven.core.model.StreamKind, index: Int, audioIndex: Int?, subtitleIndex: Int) =
-            rememberPick(item, setup.source.streams, kind, index, audioIndex, subtitleIndex, setup.labels, setup.originalLanguage, setup.ways.isNotEmpty())
+            rememberPick(item, setup, kind, index, audioIndex, subtitleIndex)
 
         override suspend fun subtitleLook(item: MediaItem) = subtitleLookFor(item)
 
@@ -1839,7 +1839,7 @@ class AppContainer(
     suspend fun pickTrack(item: MediaItem, setup: dev.raven.core.playback.TrackSetup, kind: dev.raven.core.model.StreamKind, index: Int): dev.raven.core.playback.TrackSetup {
         val audio = if (kind == dev.raven.core.model.StreamKind.AUDIO) index else setup.audioIndex
         val subtitle = if (kind == dev.raven.core.model.StreamKind.SUBTITLE) index else setup.subtitleIndex
-        rememberPick(item, setup.source.streams, kind, index, audio, subtitle, setup.labels, setup.originalLanguage, setup.ways.isNotEmpty())
+        rememberPick(item, setup, kind, index, audio, subtitle)
         val picked = if (kind == dev.raven.core.model.StreamKind.AUDIO) setup.copy(audioIndex = index) else setup.copy(subtitleIndex = index)
         val now = runCatching { trackMemory.get(dev.raven.core.playback.TrackSelection.memoryKey(item)) }.getOrNull()
         return picked.copy(way = now?.way ?: picked.way, wayIsOwn = now?.way != null)
@@ -1849,19 +1849,25 @@ class AppContainer(
      * Remembers a track picked in the player or on a details page: that kind of track for the
      * show (or title), and, where the show offers ways of watching, the way the picks now say
      * (a switch between two tracks of the same kind keeps the way). The person's pick always wins.
+     * [setup] holds the tracks as they were until the pick, [audioIndex] and [subtitleIndex] as they are after it.
      */
     suspend fun rememberPick(
-        item: MediaItem, streams: List<dev.raven.core.model.MediaStream>, kind: dev.raven.core.model.StreamKind, index: Int,
-        audioIndex: Int?, subtitleIndex: Int, labels: dev.raven.core.playback.TrackLabels?, original: String?, waysOffered: Boolean,
+        item: MediaItem, setup: dev.raven.core.playback.TrackSetup, kind: dev.raven.core.model.StreamKind, index: Int,
+        audioIndex: Int?, subtitleIndex: Int,
     ) {
+        val streams = setup.source.streams
+        val original = setup.originalLanguage
+        fun known(i: Int): dev.raven.core.playback.KnownSubtitle? = setup.labels?.kinds?.get(i)
+            ?: streams.firstOrNull { it.kind == dev.raven.core.model.StreamKind.SUBTITLE && it.index == i }
+                ?.let { dev.raven.core.playback.TrackKinds.subtitle(it, null, 0, original) }
         val key = dev.raven.core.playback.TrackSelection.memoryKey(item)
-        var choice = dev.raven.core.playback.TrackMemory.remember(kind, streams, index, trackMemory.get(key))
-        if (waysOffered) {
+        var choice = dev.raven.core.playback.TrackMemory.remember(
+            kind, streams, index, trackMemory.get(key),
+            shortBefore = known(setup.subtitleIndex)?.kind?.partial == true, shortNow = known(subtitleIndex)?.kind?.partial == true,
+        )
+        if (setup.ways.isNotEmpty()) {
             val audio = streams.firstOrNull { it.kind == dev.raven.core.model.StreamKind.AUDIO && it.index == audioIndex }
-            val subtitle = labels?.kinds?.get(subtitleIndex)
-                ?: streams.firstOrNull { it.kind == dev.raven.core.model.StreamKind.SUBTITLE && it.index == subtitleIndex }
-                    ?.let { dev.raven.core.playback.TrackKinds.subtitle(it, null, 0, original) }
-            val way = dev.raven.core.playback.WayOfWatching.fromPicks(audio, subtitle, original)
+            val way = dev.raven.core.playback.WayOfWatching.fromPicks(audio, known(subtitleIndex), original)
             choice = dev.raven.core.playback.TrackMemory.withWay(choice, way, original)
         }
         trackMemory.set(key, choice)
