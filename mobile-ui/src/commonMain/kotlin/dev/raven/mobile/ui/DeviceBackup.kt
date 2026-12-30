@@ -78,6 +78,8 @@ import dev.raven.mobile.ui.res.device_backup_restore
 import dev.raven.mobile.ui.res.device_backup_restore_from
 import dev.raven.mobile.ui.res.device_backup_restore_from_other
 import dev.raven.mobile.ui.res.device_backup_restored
+import dev.raven.mobile.ui.res.device_backup_same_room
+import dev.raven.mobile.ui.res.device_backup_same_room_detail
 import dev.raven.mobile.ui.res.device_backup_save
 import dev.raven.mobile.ui.res.device_backup_save_a_backup
 import dev.raven.mobile.ui.res.device_backup_save_detail

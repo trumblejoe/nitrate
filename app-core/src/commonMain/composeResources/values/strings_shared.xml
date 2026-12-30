@@ -1639,7 +1639,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="checkup_undo_fuller_dialogue">Fuller dialogue</string>
     <string name="checkup_undo_resync">Sync drifting audio</string>
     <string name="checkup_undo_receiver_models">Receiver or soundbar</string>
-    <string name="checkup_undo_tv_model">TV brand and model</string>
     <string name="checkup_undo_other">Other settings</string>
     <!-- Screen sheet: what the TV tells the box -->
     <string name="sheet_group_other_end">At the other end</string>
