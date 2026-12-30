@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -106,6 +107,20 @@ private fun StartedLabel(item: MediaItem, modifier: Modifier = Modifier) {
 private fun groupTag(item: MediaItem): dev.raven.core.partners.Standing? =
     if (item.watchGroupId == null) null else dev.raven.core.partners.TogetherRow.line(item, LocalPartnersInfo.current, LocalGroupStandings.current)?.takeIf { it.tag != null }
 
+/** On a wide card's picture: the title's [logo] at the foot, shaded there; its name where there is no logo to show. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.OnPicture(item: MediaItem, logo: String?) {
+    var failed by androidx.compose.runtime.remember(logo) { androidx.compose.runtime.mutableStateOf(false) }
+    Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.4f to Color.Transparent, 1f to scrim(0.8f))))
+    // Clear of the progress line at the foot.
+    val place = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 10.dp, bottom = 10.dp)
+    if (logo != null && !failed) AsyncImage(
+        logo, contentDescription = null, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+        onSuccess = { if (unreadableLogo(it)) failed = true }, onError = { failed = true },
+        modifier = place.fillMaxWidth(0.62f).fillMaxHeight(0.42f),
+    ) else Text(item.displayTitle, place, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
 /**
  * On a group's card, what its schedule asks: bright with the people mark for a set time ("Watch live", "Live now"),
  * plain for a part to watch when you like ("New episode"). When it is is in the line under the card.
@@ -145,6 +160,8 @@ fun MediaCard(
      * on touch, where a tap opens the card), and a "Play" action for screen readers. [AppActions.cardPlay].
      */
     onPlay: (() -> Unit)? = null,
+    /** "Artwork with logos": the title's logo, drawn on the picture; its name there instead where it has none ("") or it can't be read. Null: nothing on the picture. */
+    logoUrl: String? = null,
 ) {
     val prefs = LocalDisplayPrefs.current
     // Titles follow the row unless the user always or never wants them.
@@ -197,6 +214,7 @@ fun MediaCard(
             } else {
                 Text(item.name, Modifier.align(Alignment.Center).padding(8.dp), style = MaterialTheme.typography.labelLarge, maxLines = 3)
             }
+            if (logoUrl != null && imageUrl != null) OnPicture(item, logoUrl.takeIf { prefs.logos && it.isNotEmpty() })
             val progress = item.user.playedPercentage?.toFloat()?.div(100f)?.takeIf { prefs.progress != dev.raven.core.pages.ProgressStyle.NONE }
             if (progress != null && progress > 0f) {
                 if (prefs.progress == dev.raven.core.pages.ProgressStyle.CIRCLE) {

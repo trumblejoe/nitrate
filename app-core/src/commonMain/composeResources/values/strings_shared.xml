@@ -2163,7 +2163,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_sound_advanced">Picture &amp; Sound › Advanced</string>
     <string name="splace_subtitles">Subtitles</string>
     <string name="splace_display">Display</string>
-    <string name="splace_display_shown">Display › What's shown</string>
     <string name="splace_display_details">Display › Details pages</string>
     <string name="splace_display_effects">Customize › Atmosphere › Effects</string>
     <string name="splace_customize">Display › Customize</string>

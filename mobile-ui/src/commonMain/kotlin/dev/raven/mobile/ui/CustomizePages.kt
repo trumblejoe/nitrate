@@ -1,0 +1,671 @@
+package dev.raven.mobile.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.raven.android.viewmodel.RowsState
+import dev.raven.android.words.text
+import dev.raven.core.details.DetailsTouch
+import dev.raven.core.pages.AppStyle
+import dev.raven.core.pages.Atmosphere
+import dev.raven.core.pages.BrowseView
+import dev.raven.core.pages.DisplayPrefs
+import dev.raven.core.pages.InformationLevel
+import dev.raven.core.pages.MobileHome
+import dev.raven.core.pages.OwnRowLook
+import dev.raven.core.pages.PageChanges
+import dev.raven.core.pages.PageKeys
+import dev.raven.core.pages.PageLooks
+import dev.raven.core.pages.RowLooks
+import dev.raven.core.pages.StyleChange
+import dev.raven.core.pages.Styles
+import dev.raven.core.rows.MediaRow
+import dev.raven.core.rows.RowDisplay
+import dev.raven.core.rows.RowPick
+import dev.raven.core.themes.TitleThemes
+import dev.raven.mobile.ui.res.*
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** What each page's lines need: Customize itself, the page it's open on, the settings as they are and the looks of its own rows and libraries. */
+private class Scope(
+    val state: CustomizeState, val request: CustomizeRequest, val actions: AppActions, val prefs: DisplayPrefs,
+    val libraryViews: Map<String, Set<BrowseView>>, val rowLooks: List<OwnRowLook>, val lightPages: Boolean,
+) {
+    /** What's changed since the style, as this app has it. */
+    val changes = Styles.state(prefs, tv = false, libraryViews, rowLooks.map { it.key }).changes
+
+    fun save(name: String, detail: String? = null, change: (DisplayPrefs) -> DisplayPrefs) = state.choose(name, detail) { user -> updatePrefs(user, change) }
+
+    /** The same for something switched on or off. */
+    fun switch(name: String, change: (DisplayPrefs) -> DisplayPrefs) = state.choose(name, picked = false) { user -> updatePrefs(user, change) }
+}
+
+/** The Customize sheet: a heading with Back and Done, then the page of it that's showing. */
+@Composable
+internal fun CustomizePages(state: CustomizeState, request: CustomizeRequest, actions: AppActions, lightPages: Boolean, top: Dp) {
+    val store = actions.container.displaySettings
+    val user = actions.server.userId
+    val none = remember { kotlinx.coroutines.flow.flowOf(emptyMap<String, Set<BrowseView>>()) }
+    val noLooks = remember { kotlinx.coroutines.flow.flowOf(emptyList<OwnRowLook>()) }
+    val libraryViews by remember(user) { user?.let(store::libraryViews) ?: none }.collectAsState(emptyMap())
+    val rowLooks by remember(user) { user?.let(store::rowLooks) ?: noLooks }.collectAsState(emptyList())
+    val scope = Scope(state, request, actions, LocalDisplayPrefs.current, libraryViews, rowLooks, lightPages)
+    val place = state.place
+    Column(Modifier.fillMaxSize().padding(top = top)) {
+        Row(Modifier.fillMaxWidth().padding(start = if (place == CustomizePlace.MAIN) 20.dp else 4.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (place != CustomizePlace.MAIN) IconButton(onClick = { state.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.library_screens_back)) }
+            Text(placeTitle(scope), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
+            TextButton(onClick = { state.close() }) { Text(stringResource(Res.string.customize_done)) }
+        }
+        key(place) {
+            val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp
+            FadingLazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                when (place) {
+                    CustomizePlace.MAIN -> main(scope)
+                    CustomizePlace.STYLE -> style(scope)
+                    CustomizePlace.STYLE_FINE -> styleFine(scope)
+                    CustomizePlace.LAYOUT -> layout(scope)
+                    CustomizePlace.ROWS -> rows(scope)
+                    CustomizePlace.ROWS_FINE -> rowsFine(scope)
+                    CustomizePlace.INFORMATION -> information(scope)
+                    CustomizePlace.INFORMATION_FINE -> informationFine(scope)
+                    CustomizePlace.ATMOSPHERE -> atmosphere(scope)
+                    CustomizePlace.CHANGES -> changes(scope)
+                    CustomizePlace.PAGE_ROWS -> pageRows(scope)
+                    CustomizePlace.ROW -> item(key = "row") { OneRow(scope) }
+                }
+                item(key = "foot") { Box(Modifier.padding(bottom = bottom)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun placeTitle(scope: Scope): String = when (scope.state.place) {
+    CustomizePlace.MAIN -> stringResource(Res.string.customize_title)
+    CustomizePlace.STYLE -> stringResource(Res.string.style_title)
+    CustomizePlace.LAYOUT -> stringResource(Res.string.customize_layout)
+    CustomizePlace.ROWS -> stringResource(Res.string.customize_rows)
+    CustomizePlace.INFORMATION -> stringResource(Res.string.customize_information)
+    CustomizePlace.ATMOSPHERE -> stringResource(Res.string.customize_atmosphere)
+    CustomizePlace.STYLE_FINE, CustomizePlace.ROWS_FINE, CustomizePlace.INFORMATION_FINE -> stringResource(Res.string.customize_fine_tune)
+    CustomizePlace.CHANGES -> scope.prefs.style?.let { pluralStringResource(Res.plurals.customize_changes, scope.changes.size, scope.changes.size, styleName(it)) }.orEmpty()
+    CustomizePlace.PAGE_ROWS -> stringResource(Res.string.customize_rows_on, scope.request.title)
+    CustomizePlace.ROW -> scope.state.row?.title?.text().orEmpty()
+}
+
+/** Beside the picture until something is chosen: where this is, its name, and what it's about. */
+@Composable
+internal fun placeWords(state: CustomizeState, request: CustomizeRequest): Triple<String, String, String?> {
+    val here = request.title
+    fun words(title: String, about: String) = Triple(here, title, about)
+    return when (state.place) {
+        CustomizePlace.MAIN, CustomizePlace.CHANGES ->
+            if (state.everyPage) words(stringResource(Res.string.customize_whole), stringResource(Res.string.customize_whole_about))
+            else Triple(stringResource(Res.string.customize_page_only, here), stringResource(Res.string.customize_just_this), stringResource(Res.string.customize_just_this_about))
+        CustomizePlace.STYLE -> words(stringResource(Res.string.style_title), stringResource(Res.string.customize_style_about))
+        CustomizePlace.LAYOUT -> words(stringResource(Res.string.customize_layout), stringResource(Res.string.customize_layout_about))
+        CustomizePlace.ROWS -> words(stringResource(Res.string.customize_rows), stringResource(Res.string.customize_rows_about))
+        CustomizePlace.INFORMATION -> words(stringResource(Res.string.customize_information), stringResource(Res.string.customize_information_about))
+        CustomizePlace.ATMOSPHERE -> words(stringResource(Res.string.customize_atmosphere), stringResource(Res.string.customize_atmosphere_about))
+        CustomizePlace.STYLE_FINE -> Triple(stringResource(Res.string.style_title), stringResource(Res.string.customize_fine_tune), stringResource(Res.string.customize_fine_about))
+        CustomizePlace.ROWS_FINE -> Triple(stringResource(Res.string.customize_rows), stringResource(Res.string.customize_fine_tune), stringResource(Res.string.customize_fine_about))
+        CustomizePlace.INFORMATION_FINE -> Triple(stringResource(Res.string.customize_information), stringResource(Res.string.customize_fine_tune), stringResource(Res.string.customize_fine_facts_about))
+        CustomizePlace.PAGE_ROWS -> words(stringResource(Res.string.customize_page_rows), stringResource(Res.string.customize_page_rows_about))
+        CustomizePlace.ROW -> words(state.row?.title?.text().orEmpty(), stringResource(Res.string.customize_row_about))
+    }
+}
+
+// ---- What the pages are made of ----
+
+/** A line that leads somewhere, with what it's set to. */
+@Composable
+private fun Way(label: String, value: String? = null, detail: String? = null, onClick: () -> Unit) {
+    ListItem(
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+        headlineContent = { Text(label) },
+        supportingContent = detail?.let { { Text(it) } },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (value != null) Text(value, style = MaterialTheme.typography.bodyLarge, color = accentTextColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Chevron()
+            }
+        },
+    )
+    Hairline()
+}
+
+/** One of several, ticked when it's in use. */
+@Composable
+private fun OneOf(label: String, detail: String?, chosen: Boolean, onClick: () -> Unit) {
+    ListItem(
+        modifier = Modifier.selectable(selected = chosen, role = Role.RadioButton, onClick = onClick),
+        headlineContent = { Text(label, fontWeight = if (chosen) FontWeight.SemiBold else null) },
+        supportingContent = detail?.let { { Text(it) } },
+        trailingContent = if (chosen) ({ Icon(Icons.Default.Check, null, tint = accentTextColor()) }) else null,
+    )
+    Hairline()
+}
+
+@Composable
+private fun Hairline() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = Color.White.copy(alpha = 0.08f))
+
+@Composable
+private fun Head(words: String) = Text(
+    words, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp).semantics { heading() },
+)
+
+@Composable
+private fun Note(words: String) = Text(words, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Chips(content: @Composable () -> Unit) = FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+
+/** Every page, or this one alone. */
+@Composable
+private fun Reach(scope: Scope) {
+    val edge = RoundedCornerShape(14.dp)
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(edge).background(Color.White.copy(alpha = 0.10f)).padding(3.dp).selectableGroup()) {
+        listOf(true to stringResource(Res.string.customize_every_page), false to stringResource(Res.string.customize_page_only, scope.request.title)).forEach { (every, words) ->
+            val on = scope.state.everyPage == every
+            Box(
+                Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(11.dp)).background(if (on) GlassTitle else Color.Transparent)
+                    .selectable(selected = on, role = Role.Tab, onClick = { scope.state.everyPage = every }).padding(horizontal = 10.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(words, style = MaterialTheme.typography.titleSmall, color = if (on) Color(0xFF14121A) else GlassTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+    }
+}
+
+// ---- The first page ----
+
+private fun LazyListScope.main(scope: Scope) {
+    val state = scope.state
+    val prefs = scope.prefs
+    item(key = "reach") { Reach(scope) }
+    if (state.everyPage) {
+        item(key = "style") { Way(stringResource(Res.string.style_title), styleCalled(prefs.style)) { state.go(CustomizePlace.STYLE) } }
+        item(key = "layout") { Way(stringResource(Res.string.customize_layout), prefs.mobileHome.label.text()) { state.go(CustomizePlace.LAYOUT) } }
+        item(key = "rows") { Way(stringResource(Res.string.customize_rows), rowsCalled(prefs)) { state.go(CustomizePlace.ROWS) } }
+        item(key = "information") { Way(stringResource(Res.string.customize_information), InformationLevel.matching(prefs)?.label?.text() ?: stringResource(Res.string.style_your_own)) { state.go(CustomizePlace.INFORMATION) } }
+        item(key = "atmosphere") { Way(stringResource(Res.string.customize_atmosphere), groundCalled(scope)) { state.go(CustomizePlace.ATMOSPHERE) } }
+        val style = prefs.style
+        if (style != null && scope.changes.isNotEmpty()) item(key = "changes") {
+            Way(pluralStringResource(Res.plurals.customize_changes, scope.changes.size, scope.changes.size, styleName(style)), detail = stringResource(Res.string.customize_changes_detail)) { state.go(CustomizePlace.CHANGES) }
+        }
+        return
+    }
+    val list = scope.request.list
+    if (list != null) return item(key = "list") {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ListSections(list) { name, detail, change -> state.choose(name, detail) { list.vm.update(change)?.join() } }
+        }
+    }
+    val panel = scope.request.panel ?: return
+    val home = panel.vm.pageKey == PageKeys.HOME
+    if (home) item(key = "home-opens") { Way(stringResource(Res.string.customize_home_opens), prefs.mobileHome.label.text()) { state.go(CustomizePlace.LAYOUT) } }
+    item(key = "page-rows") {
+        val count = shownRows(panel).size
+        Way(stringResource(Res.string.customize_page_rows), pluralStringResource(Res.plurals.customize_row_count, count, count), stringResource(Res.string.customize_page_rows_detail)) { state.go(CustomizePlace.PAGE_ROWS) }
+    }
+    item(key = "title-themes") {
+        val owner = PageLooks.ownerOf(panel.vm.pageKey)
+        val name = stringResource(Res.string.customize_title_themes)
+        Toggle(name, stringResource(Res.string.customize_title_themes_detail), TitleThemes.on(prefs, owner)) { on -> scope.switch(name) { TitleThemes.set(it, owner, on) } }
+    }
+    item(key = "same") { Note(stringResource(Res.string.customize_page_note)) }
+}
+
+@Composable
+internal fun styleCalled(style: AppStyle?): String = style?.let { styleName(it) } ?: stringResource(Res.string.style_your_own)
+
+/** What every row looks like, in a word or two. */
+@Composable
+private fun rowsCalled(prefs: DisplayPrefs): String =
+    prefs.rowLook?.let { RowPick.matching(it)?.label?.text() ?: it.normalized().styleLabel.text() } ?: stringResource(Res.string.customize_rows_as_they_come)
+
+/** What's behind the pages: Raven's near-black, true black, or a light theme's paper. */
+@Composable
+private fun groundCalled(scope: Scope): String = stringResource(
+    if (scope.lightPages) Res.string.customize_ground_light else if (scope.prefs.trueBlack) Res.string.customize_ground_black else Res.string.customize_ground_near_black,
+)
+
+// ---- Style ----
+
+private fun LazyListScope.style(scope: Scope) {
+    item(key = "styles") {
+        val current = scope.prefs.style
+        var all by rememberSaveable { mutableStateOf(false) }
+        // Rows and libraries set up on their own keep their look: offered, never done unasked.
+        val own = scope.changes.filter { it is StyleChange.Row || it is StyleChange.Library }
+        var asking by remember { mutableStateOf(false) }
+        Column {
+            if (current != null && own.isNotEmpty()) {
+                val everywhere = stringResource(Res.string.customize_style_everywhere, styleName(current))
+                Way(everywhere, detail = stringResource(Res.string.customize_style_everywhere_detail)) { asking = true }
+                if (asking) Ask(stringResource(Res.string.customize_style_everywhere_question, styleName(current)), stringResource(Res.string.customize_style_everywhere_body), everywhere, onDismiss = { asking = false }) {
+                    scope.state.choose(everywhere) { user -> putBack(user, own, current) }
+                }
+            }
+            if (current == null) OneOf(stringResource(Res.string.style_your_own), stringResource(Res.string.customize_style_own_detail), chosen = true) {}
+            dev.raven.core.pages.shortList(AppStyle.entries, AppStyle.RECOMMENDED, current, all).forEach { s ->
+                val name = styleName(s)
+                val detail = s.detail.text()
+                OneOf(name, detail, s == current) { if (s != current) scope.save(name, detail) { Styles.pick(it, s) } }
+            }
+            if (!all) Way(stringResource(Res.string.customize_more_styles)) { all = true }
+            Way(stringResource(Res.string.customize_fine_tune), detail = stringResource(Res.string.customize_style_fine)) { scope.state.go(CustomizePlace.STYLE_FINE) }
+        }
+    }
+}
+
+/** [changes] as [style] has them: settings, libraries' views and rows' looks. */
+private suspend fun dev.raven.android.storage.DisplaySettingsStore.putBack(user: String, changes: List<StyleChange>, style: AppStyle) {
+    val settings = changes.filterIsInstance<StyleChange.Setting>()
+    if (settings.isNotEmpty()) updatePrefs(user) { p -> settings.fold(p) { q, c -> Styles.undo(q, c) } }
+    val libraries = changes.filterIsInstance<StyleChange.Library>().map { it.libraryId }.toSet()
+    if (libraries.isNotEmpty()) useLibraryView(user, libraries, style.settings.libraryView)
+    val rows = changes.filterIsInstance<StyleChange.Row>().map { it.key }.toSet()
+    if (rows.isNotEmpty()) clearRowLooks(user, rows)
+}
+
+private fun LazyListScope.styleFine(scope: Scope) {
+    item(key = "theme") {
+        Head(stringResource(Res.string.settings_pages_theme))
+        ThemeChips(scope.prefs) { t, name -> scope.save(name) { it.copy(appTheme = t) } }
+    }
+    item(key = "accent") {
+        Head(stringResource(Res.string.settings_pages_accent_colour))
+        AccentChips(scope.prefs) { a, name -> scope.save(name) { it.copy(accent = a) } }
+    }
+}
+
+// ---- Layout ----
+
+private fun LazyListScope.layout(scope: Scope) {
+    item(key = "home") {
+        Head(stringResource(Res.string.customize_home_opens))
+        MobileHome.entries.forEach { h ->
+            val name = h.label.text()
+            val detail = h.detail.text()
+            OneOf(name, detail, scope.prefs.mobileHome == h) { scope.save(name, detail) { it.copy(mobileHome = h) } }
+        }
+    }
+    item(key = "libraries") {
+        var all by rememberSaveable { mutableStateOf(false) }
+        val now = scope.prefs.libraryView.let { if (it.tvOnly) BrowseView.GRID else it }
+        val about = stringResource(Res.string.customize_libraries_about)
+        Head(stringResource(Res.string.customize_libraries_open))
+        Chips {
+            BrowseView.choices(tv = false, now, all).forEach { v ->
+                val name = v.label.text()
+                FilterChip(selected = v == now, onClick = { scope.save(name, about) { it.copy(libraryView = v) } }, label = { Text(name) })
+            }
+            if (!all) FilterChip(selected = false, onClick = { all = true }, label = { Text(stringResource(Res.string.customize_more_views)) })
+        }
+        Note(about)
+    }
+}
+
+// ---- Rows ----
+
+/**
+ * Gives every row a look; where rows have a look of their own, which they'd lose, it asks first. Returns what to call
+ * with the look, its name and what it's like.
+ */
+@Composable
+private fun everyRow(scope: Scope): (RowDisplay, String, String?) -> Unit {
+    var asking by remember { mutableStateOf<Triple<RowDisplay, String, String?>?>(null) }
+    fun use(d: RowDisplay, name: String, detail: String?) = scope.state.choose(name, detail) { user ->
+        updatePrefs(user) { it.copy(rowLook = d) }
+        clearRowLooks(user)
+    }
+    asking?.let { (d, name, detail) ->
+        val own = scope.rowLooks.size
+        Ask(
+            stringResource(Res.string.customize_every_row_question), pluralStringResource(Res.plurals.customize_every_row_body, own, own),
+            stringResource(Res.string.customize_every_row_use), onDismiss = { asking = null },
+        ) { use(d, name, detail) }
+    }
+    return { d, name, detail -> if (scope.rowLooks.isEmpty()) use(d, name, detail) else asking = Triple(d, name, detail) }
+}
+
+@Composable
+private fun pickDetail(pick: RowPick): String = if (pick == RowPick.ONE_TITLE) stringResource(Res.string.customize_one_title_detail) else pick.detail.text()
+
+private fun LazyListScope.rows(scope: Scope) {
+    item(key = "rows") {
+        val look = scope.prefs.rowLook?.normalized()
+        val pick = look?.let { RowPick.matching(it) }
+        val use = everyRow(scope)
+        Column {
+            if (look != null && pick == null) OneOf(look.styleLabel.text(), stringResource(Res.string.customize_rows_own_detail), chosen = true) {}
+            val own = stringResource(Res.string.customize_rows_as_they_come)
+            val ownDetail = stringResource(Res.string.customize_rows_as_they_come_detail)
+            OneOf(own, ownDetail, look == null) { if (look != null) scope.save(own, ownDetail) { it.copy(rowLook = null) } }
+            RowPick.entries.forEach { p ->
+                val name = p.label.text()
+                val detail = pickDetail(p)
+                OneOf(name, detail, p == pick) { if (p != pick) use(p.apply(look ?: RowDisplay()), name, detail) }
+            }
+            Way(stringResource(Res.string.customize_fine_tune), detail = stringResource(Res.string.customize_rows_fine)) { scope.state.go(CustomizePlace.ROWS_FINE) }
+        }
+    }
+}
+
+private fun LazyListScope.rowsFine(scope: Scope) {
+    val prefs = scope.prefs
+    item(key = "look") {
+        val use = everyRow(scope)
+        Head(stringResource(Res.string.customize_every_row))
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            RowLookControls(prefs.rowLook?.normalized(), base = prefs.rowLook?.normalized() ?: RowDisplay()) { d, name -> use(d, name, null) }
+        }
+    }
+    item(key = "titles") {
+        val name = stringResource(Res.string.settings_pages_card_titles)
+        Head(name)
+        Chips {
+            dev.raven.core.pages.CardTitles.entries.forEach { t ->
+                val label = t.label.text()
+                FilterChip(selected = prefs.cardTitles == t, onClick = { scope.save(label, name) { it.copy(cardTitles = t) } }, label = { Text(label) })
+            }
+        }
+    }
+    item(key = "row-titles") {
+        // How many titles each row loads at first (`rows/RowTitles`).
+        val now = dev.raven.core.rows.RowTitles.of(prefs.rowTitles)
+        val name = stringResource(Res.string.settings_pages_row_titles)
+        Head(name)
+        Chips {
+            dev.raven.core.rows.RowTitles.CHOICES.forEach { n -> FilterChip(selected = now == n, onClick = { scope.save("$n", name) { it.copy(rowTitles = n) } }, label = { Text("$n") }) }
+        }
+        Note(stringResource(Res.string.settings_pages_row_titles_detail))
+    }
+    item(key = "in-progress") {
+        val name = stringResource(Res.string.settings_pages_in_progress_labels)
+        Toggle(name, stringResource(Res.string.settings_pages_in_progress_labels_detail), prefs.inProgressLabels) { v -> scope.switch(name) { it.copy(inProgressLabels = v) } }
+    }
+}
+
+// ---- Information ----
+
+private fun LazyListScope.information(scope: Scope) {
+    item(key = "levels") {
+        val now = InformationLevel.matching(scope.prefs)
+        val openSettings = rememberOpenSettingsPage(scope.actions)
+        Column {
+            if (now == null) OneOf(stringResource(Res.string.style_your_own), stringResource(Res.string.customize_information_own_detail), chosen = true) {}
+            InformationLevel.entries.forEach { l ->
+                val name = l.label.text()
+                val detail = l.detail.text()
+                OneOf(name, detail, l == now) { scope.save(name, detail) { l.apply(it) } }
+            }
+            Way(stringResource(Res.string.customize_fine_tune), detail = stringResource(Res.string.customize_information_fine)) { scope.state.go(CustomizePlace.INFORMATION_FINE) }
+            Way(stringResource(Res.string.customize_titles), detail = stringResource(Res.string.customize_titles_detail)) { scope.state.close(); openSettings(SettingsPage.DETAILS) }
+        }
+    }
+}
+
+private fun LazyListScope.informationFine(scope: Scope) = shownSettings(scope.prefs) { name, change -> scope.switch(name, change) }
+
+// ---- Atmosphere ----
+
+private fun LazyListScope.atmosphere(scope: Scope) {
+    val prefs = scope.prefs
+    item(key = "ground") {
+        val name = stringResource(Res.string.settings_pages_true_black)
+        Toggle(name, stringResource(Res.string.customize_true_black_detail), prefs.trueBlack) { v -> scope.switch(name) { it.copy(trueBlack = v) } }
+    }
+    item(key = "title-themes") {
+        val name = stringResource(Res.string.customize_title_themes)
+        Toggle(name, stringResource(Res.string.customize_title_themes_detail), TitleThemes.on(prefs, PageKeys.HOME)) { on ->
+            scope.switch(name) { Atmosphere.withTitleThemes(it, PageKeys.HOME, on, everyPage = true) }
+        }
+    }
+    // The classic pages have neither.
+    if (!prefs.detailsStyle.classic) item(key = "title-pages") {
+        Head(stringResource(Res.string.customize_titles))
+        listOf(DetailsTouch.DRENCH, DetailsTouch.MOTION).forEach { t ->
+            val name = t.label.text()
+            Toggle(name, t.detail.text(), prefs.detailsStyle.has(t)) { scope.switch(name) { it.copy(detailsStyle = it.detailsStyle.toggled(t)) } }
+        }
+    }
+    item(key = "note") { Note(stringResource(Res.string.customize_atmosphere_note)) }
+}
+
+// ---- What's changed since the style ----
+
+private fun LazyListScope.changes(scope: Scope) {
+    val style = scope.prefs.style
+    if (style == null || scope.changes.isEmpty()) return item(key = "none") { LaunchedEffect(Unit) { scope.state.back() } }
+    val groups = RowLooks.byPage(scope.changes, scope.rowLooks)
+    item(key = "back-to") {
+        var asking by remember { mutableStateOf(false) }
+        val name = styleName(style)
+        OutlinedButton(onClick = { asking = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) { Text(stringResource(Res.string.customize_back_to_more, name)) }
+        if (asking) Ask(
+            stringResource(Res.string.customize_back_question, name), pluralStringResource(Res.plurals.customize_back_body, scope.changes.size, scope.changes.size),
+            stringResource(Res.string.style_back_to, name), onDismiss = { asking = false },
+        ) { scope.state.choose(name) { user -> putBack(user, scope.changes, style) } }
+    }
+    groups.forEach { group -> item(key = "page-${group.page}") { ChangesOn(scope, group, style, only = groups.size == 1) } }
+    item(key = "asks") { Note(stringResource(Res.string.customize_changes_note)) }
+}
+
+/** One page's changes, folded into a line until it's tapped: each with Undo, and one for them all where there are several. */
+@Composable
+private fun ChangesOn(scope: Scope, group: PageChanges, style: AppStyle, only: Boolean) {
+    var open by rememberSaveable(group.page) { mutableStateOf(only) }
+    var asking by remember { mutableStateOf(false) }
+    val page = pageCalled(scope.actions, group.page)
+    val says = stringResource(if (open) Res.string.customize_open else Res.string.customize_folded)
+    ListItem(
+        modifier = Modifier.clickable(role = Role.Button) { open = !open }.semantics { stateDescription = says },
+        headlineContent = { Text(page, fontWeight = FontWeight.SemiBold) },
+        supportingContent = { Text(changeCount(group.changes)) },
+        trailingContent = { Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null) },
+    )
+    if (open) {
+        group.changes.forEach { change ->
+            val (name, now) = changeCalled(change, scope)
+            ListItem(
+                modifier = Modifier.padding(start = 16.dp),
+                headlineContent = { Text(name) },
+                supportingContent = now?.let { { Text(it) } },
+                trailingContent = { UndoButton(name) { scope.state.choose(name, picked = false) { user -> putBack(user, listOf(change), style) } } },
+            )
+        }
+        if (group.changes.size > 1) TextButton(onClick = { asking = true }, Modifier.padding(start = 20.dp)) { Text(stringResource(Res.string.customize_undo_all, group.changes.size)) }
+    }
+    Hairline()
+    if (asking) Ask(
+        stringResource(Res.string.customize_undo_all_question, page), stringResource(Res.string.customize_undo_all_body, styleName(style)),
+        stringResource(Res.string.customize_undo_all_use), onDismiss = { asking = false },
+    ) { scope.state.choose(page, picked = false) { user -> putBack(user, group.changes, style) } }
+}
+
+/** Undo, read out with what it undoes. */
+@Composable
+private fun UndoButton(of: String, onClick: () -> Unit) = TextButton(onClick = onClick, Modifier.labelled(stringResource(Res.string.customize_undo_of, of))) { Text(stringResource(Res.string.style_undo)) }
+
+/** A page by name: Home, a library, one of the user's own, or "Every page" for the settings they share. */
+@Composable
+private fun pageCalled(actions: AppActions, page: String?): String {
+    val own = rememberCustomPages(actions)
+    val library = page?.takeIf { it.startsWith("library/") }?.removePrefix("library/")
+    val name by produceState<String?>(null, library) { if (library != null) value = runCatching { actions.server.getItem(library).name }.getOrNull() }
+    return when {
+        page == null -> stringResource(Res.string.customize_every_page)
+        page == PageKeys.HOME -> stringResource(Res.string.home_screen_home)
+        library != null -> name ?: stringResource(Res.string.customize_a_library)
+        else -> own.firstOrNull { PageKeys.custom(it.id) == page }?.title ?: stringResource(Res.string.customize_another_page)
+    }
+}
+
+/** What's changed on one page, briefly: "Its own view · 8 rows". */
+@Composable
+private fun changeCount(changes: List<StyleChange>): String {
+    val rows = changes.count { it is StyleChange.Row }
+    val settings = changes.count { it is StyleChange.Setting }
+    return listOfNotNull(
+        if (settings > 0) pluralStringResource(Res.plurals.customize_setting_count, settings, settings) else null,
+        if (changes.any { it is StyleChange.Library }) stringResource(Res.string.customize_own_view) else null,
+        if (rows > 0) pluralStringResource(Res.plurals.customize_row_count, rows, rows) else null,
+    ).joinToString(" · ")
+}
+
+/** A change by name, and what it is now. */
+@Composable
+private fun changeCalled(change: StyleChange, scope: Scope): Pair<String, String?> = when (change) {
+    is StyleChange.Setting -> change.setting.label.text() to (change.setting.value(scope.prefs)?.text() ?: stringResource(themeName(scope.prefs.appTheme)))
+    is StyleChange.Library -> stringResource(Res.string.customize_own_view) to scope.libraryViews[change.libraryId]?.map { it.label.text() }?.joinToString(", ")
+    is StyleChange.Row -> scope.rowLooks.firstOrNull { it.key == change.key }.let { row ->
+        (row?.title?.text() ?: change.key.substringAfterLast('/').replace('_', ' ').replaceFirstChar(Char::uppercase)) to row?.display?.let { RowPick.matching(it)?.label?.text() ?: it.styleLabel.text() }
+    }
+    is StyleChange.Page -> stringResource(Res.string.customize_layout) to null
+}
+
+// ---- This page's rows ----
+
+@Composable
+private fun shownRows(panel: PagePanel): List<MediaRow> {
+    val state by panel.vm.state.collectAsStateWithLifecycle()
+    return (state as? RowsState.Loaded)?.rows.orEmpty().filter { it.items.isNotEmpty() }
+}
+
+private fun LazyListScope.pageRows(scope: Scope) {
+    val panel = scope.request.panel ?: return
+    item(key = "page-rows") {
+        val overrides by panel.vm.overrides.collectAsStateWithLifecycle()
+        val own = scope.rowLooks.map { it.key }.toSet()
+        var editing by remember { mutableStateOf(false) }
+        Column {
+            shownRows(panel).forEach { r ->
+                val look = (overrides[r.key] ?: r.defaultDisplay).normalized()
+                Way(r.title.text(), detail = if (r.key in own) stringResource(Res.string.customize_row_own, RowPick.matching(look)?.label?.text() ?: look.styleLabel.text()) else stringResource(Res.string.customize_row_as_every)) {
+                    scope.state.row = r
+                    scope.state.go(CustomizePlace.ROW)
+                }
+            }
+            Way(stringResource(Res.string.customize_sheet_edit_rows), detail = stringResource(Res.string.customize_edit_rows_detail)) { editing = true }
+        }
+        if (editing) PageEditor(panel.title, panel.vm, scope.actions, libraryId = panel.libraryId, onDone = { editing = false })
+    }
+}
+
+/** One row: its look, the way to give every row the same, where it sits, its name, and hiding it. */
+@Composable
+private fun OneRow(scope: Scope) {
+    val panel = scope.request.panel ?: return
+    val row = scope.state.row ?: return
+    val vm = panel.vm
+    val overrides by vm.overrides.collectAsStateWithLifecycle()
+    val entries by vm.entries.collectAsStateWithLifecycle()
+    val display = (overrides[row.key] ?: row.defaultDisplay).normalized()
+    val entry = entries.firstOrNull { it.rowKey == row.key }
+    val own = scope.rowLooks.any { it.key == row.key }
+    val alone = stringResource(Res.string.customize_row_about)
+    val everyRow = everyRow(scope)
+    var renaming by remember { mutableStateOf(false) }
+    Column {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val same = stringResource(Res.string.customize_as_every_page)
+            RowLookControls(
+                display.takeIf { own }, base = display,
+                first = { FilterChip(selected = !own, onClick = { if (own) scope.state.choose(same) { user -> clearRowLooks(user, setOf(row.key)) } }, label = { Text(same) }) },
+            ) { d, name -> scope.state.choose(name, alone) { vm.save(row, d)?.join() } }
+        }
+        if (!display.cardsHidden || own) {
+            val look = RowPick.matching(display)?.label?.text() ?: display.styleLabel.text()
+            if (scope.prefs.rowLook?.normalized() != display || scope.rowLooks.isNotEmpty()) Way(stringResource(Res.string.customize_every_row_from_one)) { everyRow(display, look, null) }
+        }
+        if (entry != null) {
+            val moved = stringResource(Res.string.customize_moved, row.title.text())
+            Way(stringResource(Res.string.customize_sheet_move_up)) { scope.state.choose(moved, picked = false) { vm.move(entry.id, -1)?.join() } }
+            Way(stringResource(Res.string.customize_sheet_move_down)) { scope.state.choose(moved, picked = false) { vm.move(entry.id, 1)?.join() } }
+            Way(stringResource(Res.string.customize_sheet_rename)) { renaming = true }
+            val hidden = stringResource(Res.string.customize_hidden, row.title.text())
+            // Back to the list of rows, with Undo there.
+            Way(stringResource(Res.string.customize_sheet_hide_row)) { scope.state.back(); scope.state.choose(hidden, picked = false) { vm.setHidden(entry.id, true)?.join() } }
+        }
+    }
+    if (renaming && entry != null) {
+        val title = vm.titleOf(entry).text()
+        var name by remember(title) { mutableStateOf(title) }
+        RavenDialog(
+            onDismissRequest = { renaming = false },
+            title = { Text(stringResource(Res.string.customize_sheet_rename_row)) },
+            text = { OutlinedTextField(name, { name = it }, singleLine = true) },
+            confirmButton = { TextButton(onClick = { renaming = false; scope.state.choose(name, picked = false) { vm.rename(entry.id, name)?.join() } }) { Text(stringResource(Res.string.customize_sheet_save)) } },
+            dismissButton = { TextButton(onClick = { renaming = false }) { Text(stringResource(Res.string.cancel)) } },
+        )
+    }
+}
+
+/** Asks before a change that replaces what the user set up. */
+@Composable
+private fun Ask(title: String, body: String, use: String, onDismiss: () -> Unit, onConfirm: () -> Unit) = RavenDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(title) }, text = { Text(body) },
+    confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(use) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+)

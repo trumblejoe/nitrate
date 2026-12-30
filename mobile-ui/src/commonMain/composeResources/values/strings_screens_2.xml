@@ -496,9 +496,6 @@
     <string name="customize_sheet_ink_colour">Ink colour: %1$s</string>
 
     <!-- CustomizeSheet.kt: Customize, labels -->
-    <string name="customize_sheet_title">Customize</string>
-    <string name="customize_sheet_this_section">This section</string>
-    <string name="customize_sheet_this_page">This page</string>
     <string name="collection_page_behind">%1$s to %2$s</string>
     <string name="collection_page_behind_seen">%1$d watched</string>
     <string name="collection_page_behind_missing">%1$d not in your library</string>
@@ -527,20 +524,13 @@
     <string name="collection_page_next_badge">NEXT</string>
     <string name="collection_page_watched">Watched</string>
     <string name="collection_page_remove_title">Remove %1$s from this collection</string>
-    <string name="customize_sheet_title_theme">Title theme</string>
-    <string name="customize_sheet_title_theme_detail">In a row shown full screen, the title's own cutout artwork stands in its picture.</string>
-    <string name="customize_sheet_every_page">Every page  ›</string>
-    <string name="customize_sheet_more_views">More views  ›</string>
     <string name="customize_sheet_view">View</string>
     <string name="customize_sheet_pattern">Pattern</string>
     <string name="customize_sheet_lines_join">Lines join</string>
     <string name="customize_sheet_full_list">Full list</string>
     <string name="customize_sheet_rename_row">Rename row</string>
     <string name="customize_sheet_save">Save</string>
-    <string name="customize_sheet_this_row">This row</string>
-    <string name="customize_sheet_style">Style</string>
     <string name="customize_sheet_size">Size</string>
-    <string name="customize_sheet_show_cards">Show cards</string>
     <string name="customize_sheet_titles_under">Titles under pictures</string>
     <string name="customize_sheet_show_logo">Show logo</string>
     <string name="customize_sheet_show_details">Show details</string>
@@ -551,10 +541,7 @@
     <string name="customize_sheet_move_down">Move down</string>
     <string name="customize_sheet_rename">Rename</string>
     <string name="customize_sheet_hide_row">Hide this row</string>
-    <string name="customize_sheet_reset_row">Reset this row's look</string>
     <string name="customize_sheet_edit_rows">Edit rows</string>
-    <string name="customize_sheet_rows">Rows</string>
-    <string name="customize_sheet_home_opens">Home opens on</string>
 
     <!-- QueryAnalyzerScreen.kt: the query analyzer -->
     <string name="query_analyzer_server_times_added_companion">Server times added (Raven Companion)</string>

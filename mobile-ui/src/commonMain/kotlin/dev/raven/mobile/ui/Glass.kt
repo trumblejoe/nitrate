@@ -41,7 +41,7 @@ import dev.raven.core.look.DarkGlass
 val LocalDialogTint = compositionLocalOf<Color?> { null }
 
 /** Words on dark glass: the title's, and the softer body's. */
-private val GlassTitle = Color(0xFFF4F1F8)
+internal val GlassTitle = Color(0xFFF4F1F8)
 private val GlassBody = Color(0xFFCDC8D6)
 
 /**
@@ -50,7 +50,7 @@ private val GlassBody = Color(0xFFCDC8D6)
  * light mode too, so its words and controls always take the dark scheme's colours.
  */
 @Composable
-private fun OnGlass(content: @Composable () -> Unit) = AlwaysDark {
+internal fun OnGlass(content: @Composable () -> Unit) = AlwaysDark {
     val scheme = MaterialTheme.colorScheme
     MaterialTheme(colorScheme = scheme.copy(surface = Color.Transparent), typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) { content() }
 }

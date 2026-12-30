@@ -201,13 +201,14 @@ fun SectionRows(
     val vm = viewModel(key = vmKey) { RowsViewModel(pageKey, loadBuiltIn, c.displaySettings, c.server, c.serverChanges, cache = c.dataCache, loadProgressSkipping = loadProgress) }
     val state by vm.state.collectAsStateWithLifecycle()
     val overrides by vm.overrides.collectAsStateWithLifecycle()
-    if (customizing) CustomizeSheet(null, PagePanel(pageName, vm, libraryId), actions, onDismiss = onCustomized)
+    if (customizing) CustomizeSheet(null, PagePanel(pageName, vm, libraryId), onDismiss = onCustomized)
     when (val s = state) {
         RowsState.Loading -> Column { top?.invoke(); RowsPlaceholder() }
         is RowsState.Error -> Column { top?.invoke(); ErrorMessage(s.message, vm::refresh) }
         is RowsState.Loaded -> {
             PrefetchRows(list, s.rows, overrides, actions.server)
             val shown = s.rows.filter { it.items.isNotEmpty() }
+            FollowCustomizedRow(list, shown)
             LazyColumn(state = list, contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(26.dp)) {
                 if (top != null) item(key = "top") { top() }
                 if (shown.isEmpty()) item(key = "empty") {

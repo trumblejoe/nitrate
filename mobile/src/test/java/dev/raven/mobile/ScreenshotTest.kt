@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollTo
 import dev.raven.mobile.ui.LowerQualityPrompt
 import dev.raven.mobile.ui.RepackagePrompt
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performSemanticsAction
@@ -173,7 +174,9 @@ class ScreenshotTest {
                     RavenTheme {
                         Surface(color = MaterialTheme.colorScheme.background) {
                             val nav = rememberNavController()
-                            content(AppActions(container, nav, play = { _, _ -> }))
+                            val actions = androidx.compose.runtime.remember { AppActions(container, nav, play = { _, _ -> }) }
+                            // Customize over any page, as the app has it.
+                            dev.raven.mobile.ui.CustomizeStage(actions) { content(actions) }
                         }
                     }
                 }
@@ -1862,19 +1865,140 @@ class ScreenshotTest {
         compose.onAllNodesWithText("Resume ·", substring = true).assertCountEquals(0)
     }
 
-    /** Customize on Home: how it opens, each row's look, Edit rows; choosing Artwork rows is saved with the profile. */
-    @Test fun homeCustomize() {
-        shoot("phone-home-customize", act = {
-            compose.onNodeWithContentDescription("Customize this page").performClick()
-            compose.waitForIdle(); settle(1_000)
-        }, wholeScreen = true) { MainScreen(it) {} }
-        compose.onNodeWithText("Edit rows").assertExists()
-        compose.onNodeWithText("Artwork rows").performClick()
-        // Saved on a real thread, however long the disk takes.
-        settleUntil("Artwork rows wasn't saved") {
-            kotlinx.coroutines.runBlocking { shot!!.displaySettings.prefs("user-1").first() }.mobileHome == dev.raven.core.pages.MobileHome.ARTWORK_ROWS
-        }
+    private fun prefsNow() = kotlinx.coroutines.runBlocking { shot!!.displaySettings.prefs("user-1").first() }
+
+    private fun openCustomize() {
+        compose.onNodeWithContentDescription("Customize this page").performClick()
+        compose.waitForIdle(); settle(1_000); compose.waitForIdle()
     }
+
+    /** Taps what says [text] in the Customize sheet, scrolling the sheet to it first. */
+    private fun tapInSheet(text: String) {
+        val it = androidx.compose.ui.test.hasText(text) and androidx.compose.ui.test.hasClickAction()
+        if (compose.onAllNodes(it).fetchSemanticsNodes().isEmpty()) compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(it)
+        runCatching { compose.onAllNodes(it).onFirst().performScrollTo() }
+        compose.waitForIdle(); settle(300)
+        compose.onAllNodes(it).onFirst().performClick()
+        compose.waitForIdle(); settle(700); compose.waitForIdle()
+    }
+
+    /** Customize on Home: the page itself drawn small, the five lines and what each is set to. */
+    @Test fun homeCustomize() {
+        shoot("phone-home-customize", act = ::openCustomize) { MainScreen(it) {} }
+        listOf("Every page", "Home only", "Style", "Layout", "Rows", "Information", "Atmosphere", "Done").forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onNodeWithContentDescription("Your page, drawn small", substring = true).assertExists()
+        // Nothing on the small page can be found or pressed.
+        compose.onAllNodesWithContentDescription("Customize this page").assertCountEquals(0)
+        compose.onNodeWithText("Done").performClick()
+        compose.waitForIdle(); settle(800)
+        compose.onNodeWithContentDescription("Customize this page").assertExists()
+    }
+
+    /** Layout: Artwork rows is saved at the tap and shown in the picture; Undo puts Large title back. */
+    @Test fun customizeLayout() {
+        shoot("phone-customize-layout", act = { openCustomize(); tapInSheet("Layout"); tapInSheet("Artwork rows"); settle(1_500) }) { MainScreen(it) {} }
+        settleUntil("Artwork rows wasn't saved") { prefsNow().mobileHome == dev.raven.core.pages.MobileHome.ARTWORK_ROWS }
+        compose.onNodeWithText("You chose").assertExists()
+        compose.onNodeWithText("Undo").performClick()
+        settleUntil("Undo didn't bring Large title back") { prefsNow().mobileHome == dev.raven.core.pages.MobileHome.LARGE_TITLE }
+        settle(500)
+        compose.onNodeWithText("Undo").assertDoesNotExist()
+    }
+
+    /** Rows: artwork with logos on every row, each title's logo (or its name) on its picture. */
+    @Test fun customizeRows() {
+        shoot("phone-customize-rows", act = { openCustomize(); tapInSheet("Rows"); tapInSheet("Artwork with logos"); settle(1_500) }) { MainScreen(it) {} }
+        settleUntil("the look wasn't saved") { prefsNow().rowLook?.logoCards == true }
+        // Film pages, libraries and Home alike: one setting, so no row has its own.
+        check(kotlinx.coroutines.runBlocking { shot!!.displaySettings.rowLooks("user-1").first() }.isEmpty())
+    }
+
+    /** Home with artwork and logos on every row, full size. */
+    @Test fun homeLogoRows() = shoot("phone-home-logo-rows", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(mobileHome = dev.raven.core.pages.MobileHome.ARTWORK_ROWS, rowLook = dev.raven.core.rows.RowPick.ARTWORK_LOGOS.apply(dev.raven.core.rows.RowDisplay())))
+    }) { MainScreen(it) {} }
+
+    /** Rows with a look of their own: giving every row one asks first, and Undo brings each back. */
+    @Test fun customizeRowsAsk() {
+        val row = dev.raven.core.rows.MediaRow("home/latest/lib-movies", dev.raven.core.words.Words.plain("Latest movies"), emptyList(), dev.raven.core.rows.RowDisplay())
+        val film = dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.FILM_STRIP)
+        shoot("phone-customize-rows-ask", setup = { c -> c.displaySettings.save("user-1", row, film) }, wholeScreen = true, act = { openCustomize(); tapInSheet("Rows"); tapInSheet("Large posters") }) { MainScreen(it) {} }
+        compose.onNodeWithText("Use on every row").performClick()
+        fun own() = kotlinx.coroutines.runBlocking { shot!!.displaySettings.rowLooks("user-1").first() }
+        settleUntil("every row has it") { prefsNow().rowLook?.size == dev.raven.core.rows.RowSize.LARGE && own().isEmpty() }
+        settle(500)
+        compose.onNodeWithText("Undo").performClick()
+        settleUntil("Undo brings the row's own look back") { prefsNow().rowLook == null && own().singleOrNull()?.display == film }
+    }
+
+    /** Style: the ready-made ones first, the rest under More styles; a tap changes the page in the picture. */
+    @Test fun customizeStyle() {
+        shoot("phone-customize-style", act = { openCustomize(); tapInSheet("Style"); tapInSheet("Marquee"); settle(1_500) }) { MainScreen(it) {} }
+        settleUntil("Marquee wasn't saved") { prefsNow().style == dev.raven.core.pages.AppStyle.MARQUEE }
+    }
+
+    /** Style's Fine-tune: the theme and the accent. */
+    @Test fun customizeStyleFine() = shoot("phone-customize-style-fine", act = { openCustomize(); tapInSheet("Style"); tapInSheet("Fine-tune"); tapInSheet("Paper"); settle(1_500) }) { MainScreen(it) {} }
+
+    @Test fun customizeRowsFine() = shoot("phone-customize-rows-fine", act = { openCustomize(); tapInSheet("Rows"); tapInSheet("Fine-tune") }) { MainScreen(it) {} }
+
+    @Test fun customizeInformation() {
+        shoot("phone-customize-information", act = { openCustomize(); tapInSheet("Information"); tapInSheet("Everything"); settle(1_000) }) { MainScreen(it) {} }
+        settleUntil("Everything wasn't saved") { prefsNow().let { it.criticRating && it.endTime } }
+        tapInSheet("Fine-tune")
+        tapInSheet("Critic rating")
+        settleUntil("the switch wasn't saved") { !prefsNow().criticRating }
+        compose.onNodeWithText("You changed").assertExists()
+    }
+
+    @Test fun customizeAtmosphere() = shoot("phone-customize-atmosphere", act = { openCustomize(); tapInSheet("Atmosphere"); tapInSheet("True black") }) { MainScreen(it) {} }
+
+    /** What's changed since the style, by page: Home's rows fold out of one line, each with Undo; Back to Glass asks first. */
+    @Test fun customizeChanges() {
+        val row = dev.raven.core.rows.MediaRow("home/latest/lib-movies", dev.raven.core.words.Words.plain("Latest movies"), emptyList(), dev.raven.core.rows.RowDisplay())
+        val other = row.copy(key = "home/latest/lib-shows", title = dev.raven.core.words.Words.plain("Latest shows"))
+        shoot("phone-customize-changes", setup = { c ->
+            c.displaySettings.savePrefs("user-1", dev.raven.core.pages.Styles.pick(DisplayPrefs(), dev.raven.core.pages.AppStyle.GLASS).copy(mobileHome = dev.raven.core.pages.MobileHome.ARTWORK_ROWS, tvMenu = dev.raven.core.pages.TvMenuStyle.TOP))
+            c.displaySettings.save("user-1", row, dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.FILM_STRIP))
+            c.displaySettings.save("user-1", other, dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.LIGHTNING))
+        }, act = {
+            openCustomize()
+            // The TV's own menu isn't counted here.
+            tapInSheet("3 changes from Glass")
+            tapInSheet("Home")
+        }) { MainScreen(it) {} }
+        compose.onNodeWithText("Undo all 2…").assertExists()
+        compose.onNodeWithContentDescription("Undo Latest movies").performClick()
+        settleUntil("one row back") { kotlinx.coroutines.runBlocking { shot!!.displaySettings.rowLooks("user-1").first() }.size == 1 }
+        settle(500)
+        tapInSheet("Back to Glass…")
+        compose.onNodeWithText("Back to Glass").performClick()
+        settleUntil("everything back") { prefsNow().mobileHome == dev.raven.core.pages.MobileHome.LARGE_TITLE }
+        // The TV's menu is left alone.
+        check(prefsNow().tvMenu == dev.raven.core.pages.TvMenuStyle.TOP)
+    }
+
+    /** Home only: its rows, and one of them, outlined in the picture. */
+    @Test fun customizeOneRow() {
+        shoot("phone-customize-page-only", act = { openCustomize(); tapInSheet("Home only") }) { MainScreen(it) {} }
+        tapInSheet("Rows on this page")
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/phone-customize-page-rows.png")
+        tapInSheet("Latest in Shows")
+        tapInSheet("Film strip")
+        settle(1_000)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/phone-customize-row.png")
+        settleUntil("the row's own look") { kotlinx.coroutines.runBlocking { shot!!.displaySettings.rowLooks("user-1").first() }.singleOrNull()?.display?.style == dev.raven.core.rows.RowStyle.FILM_STRIP }
+        check(prefsNow().rowLook == null)
+        tapInSheet("As on every page")
+        settleUntil("back to every page's") { kotlinx.coroutines.runBlocking { shot!!.displaySettings.rowLooks("user-1").first() }.isEmpty() }
+    }
+
+    /** A tablet: the sheet down the right side, the page whole beside it with what was chosen under it. */
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi")
+    fun tabletCustomize() = shoot("tablet-customize", act = { openCustomize(); tapInSheet("Layout"); tapInSheet("Artwork rows"); settle(1_500) }) { MainScreen(it) {} }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")
+    fun customizeSideways() = shoot("phone-customize-sideways", act = ::openCustomize) { MainScreen(it) {} }
 
     /** A tablet held upright: the large title above, the rows a little larger. */
     @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi")
@@ -3315,18 +3439,14 @@ class ScreenshotTest {
     @Test fun libraryAllCustomize() {
         shoot("phone-library-all-customize", act = ::openListCustomize, wholeScreen = true) { dev.raven.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
         compose.onNodeWithText("View").assertExists()
+        compose.onAllNodesWithText("Movies only").onFirst().assertExists()
         compose.onNodeWithText("Full list").performScrollTo().assertExists()
     }
 
-    /** Customize ends with Every page, the way to Settings → Display: what every page shares has one home there. */
+    /** From a library, Every page has the same five lines as on Home. */
     @Test fun libraryAllCustomizeEveryPage() {
-        shoot("phone-library-all-customize-every-page", act = {
-            openListCustomize()
-            compose.onNodeWithText("Every page", substring = true).performScrollTo()
-            settle(400)
-        }, wholeScreen = true) { dev.raven.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
-        compose.onNodeWithText("Every page", substring = true).assertExists()
-        check(compose.onAllNodesWithText("Everywhere").fetchSemanticsNodes().isEmpty()) { "no second copy of Settings in Customize" }
+        shoot("phone-library-all-customize-every-page", act = { openListCustomize(); tapInSheet("Every page") }) { dev.raven.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
+        listOf("Movies only", "Style", "Atmosphere").forEach { compose.onNodeWithText(it).assertExists() }
     }
 
     /** View offers a few first; More views adds the rest, none lost. */
@@ -4139,21 +4259,20 @@ class ScreenshotTest {
         c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.raven.core.look.AppTheme.PAPER))
     }) { SettingsPageScreen(it, SettingsPage.DISPLAY) }
 
-    /** Display's Style line on Marquee with one change since (the season page), Undo beside it, then Back to Marquee. */
-    @Test fun styleChanges() {
-        shoot("phone-style-changes", setup = { c ->
+    /** Display's card on Marquee with one change since (the season page); the TV's own menu isn't counted. */
+    @Test fun displayLookCard() {
+        shoot("phone-display-look", setup = { c ->
             val marquee = dev.raven.core.pages.Styles.pick(DisplayPrefs(), dev.raven.core.pages.AppStyle.MARQUEE)
-            // The TV's own menu changed too: not counted on the phone.
             c.displaySettings.savePrefs("user-1", marquee.copy(seasonLayout = dev.raven.core.pages.SeasonLayout.GRID, tvMenu = dev.raven.core.pages.TvMenuStyle.TOP))
         }) { SettingsPageScreen(it, SettingsPage.DISPLAY) }
-        compose.onNodeWithText("Marquee, with 1 change").assertExists()
-        compose.onNodeWithText("Season page layout: Poster and grid").assertExists()
-        compose.onNodeWithText("Back to Marquee").assertExists()
+        listOf("Marquee", "1 change", "Customize", "Easy mode").forEach { compose.onNodeWithText(it).assertExists() }
+        // One home for each setting: the theme and the rest are in Customize.
+        compose.onNodeWithText("Accent colour").assertDoesNotExist()
     }
 
-    /** Choosing a style: each of the ten with its preview, name and what it's like. */
+    /** Setup's More styles: each of them with its preview, name and what it's like. */
     @Test fun styleSheet() {
-        shoot("phone-style-sheet", wholeScreen = true, act = { compose.onNodeWithText("Style").performClick(); compose.waitForIdle() }) { SettingsPageScreen(it, SettingsPage.DISPLAY) }
+        shoot("phone-style-sheet", wholeScreen = true) { dev.raven.mobile.ui.StyleSheet(dev.raven.core.pages.AppStyle.GLASS, dev.raven.core.look.AppTheme.GLASS, onPick = {}, onDismiss = {}) }
         compose.onNodeWithText("Choose a style").assertExists()
     }
 

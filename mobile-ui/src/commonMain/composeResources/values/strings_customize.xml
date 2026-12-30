@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Customize: the sheet under (or beside) the page drawn small -->
+    <string name="customize_title">Customize</string>
+    <string name="customize_done">Done</string>
+    <string name="customize_page_picture">Your page, drawn small. It changes as you choose.</string>
+    <string name="customize_you_chose">You chose</string>
+    <string name="customize_you_changed">You changed</string>
+    <string name="customize_every_page">Every page</string>
+    <string name="customize_page_only">%1$s only</string>
+    <string name="customize_whole">Your page, whole</string>
+    <string name="customize_whole_about">It changes here as you choose. Everything is saved at once, and Undo takes it back.</string>
+    <string name="customize_just_this">Just this page</string>
+    <string name="customize_just_this_about">Everything else keeps the look you chose for every page.</string>
+    <string name="customize_layout">Layout</string>
+    <string name="customize_rows">Rows</string>
+    <string name="customize_information">Information</string>
+    <string name="customize_atmosphere">Atmosphere</string>
+    <string name="customize_fine_tune">Fine-tune</string>
+    <string name="customize_style_about">The whole look in one choice: colors, lettering, layout and rows. The other four adjust it.</string>
+    <string name="customize_layout_about">How Home opens, and how your libraries list what is in them.</string>
+    <string name="customize_rows_about">How the cards in each row look, on every page.</string>
+    <string name="customize_information_about">How much is written about each title.</string>
+    <string name="customize_atmosphere_about">What is behind the pages, and what the title's artwork does to them.</string>
+    <string name="customize_fine_about">For one detail you would like different. It is listed under your changes.</string>
+    <string name="customize_fine_facts_about">Each fact on its own, on every page.</string>
+    <string name="customize_page_rows">Rows on this page</string>
+    <string name="customize_page_rows_about">Tap a row to change its look. The others stay as they are.</string>
+    <string name="customize_page_rows_detail">Order, names, and a look for each</string>
+    <string name="customize_row_about">This row only. The others stay as they are.</string>
+    <string name="customize_rows_on">Rows on %1$s</string>
+    <string name="customize_row_own">%1$s, its own look</string>
+    <string name="customize_row_as_every">As on every page</string>
+    <string name="customize_as_every_page">As on every page</string>
+    <string name="customize_edit_rows_detail">Move, hide, and add rows of your own</string>
+    <string name="customize_every_row_from_one">Use this look on every row</string>
+    <string name="customize_moved">%1$s, moved</string>
+    <string name="customize_hidden">%1$s, hidden</string>
+    <string name="customize_look">Look</string>
+    <string name="customize_page_note">Style and Information are the same on every page.</string>
+    <string name="customize_home_opens">Home opens on</string>
+    <string name="customize_libraries_open">Libraries open as</string>
+    <string name="customize_libraries_about">Libraries with a view of their own keep it.</string>
+    <string name="customize_more_views">More views</string>
+    <string name="customize_more_styles">More styles</string>
+    <string name="customize_style_fine">Theme and accent color</string>
+    <string name="customize_style_own_detail">The look you have now, which began from none of the styles. Choosing a style replaces it.</string>
+    <string name="customize_style_everywhere">Use %1$s everywhere</string>
+    <string name="customize_style_everywhere_detail">Rows and libraries you set up yourself keep their own look</string>
+    <string name="customize_style_everywhere_question">Use %1$s everywhere?</string>
+    <string name="customize_style_everywhere_body">Rows and libraries you set up yourself take this style's look as well.</string>
+    <string name="customize_every_row">Every row</string>
+    <string name="customize_rows_as_they_come">Each its own</string>
+    <string name="customize_rows_as_they_come_detail">Every row has the look that suits what is in it, such as posters for films and wide pictures for episodes.</string>
+    <string name="customize_rows_own_detail">The look you have now, with its parts as you chose them.</string>
+    <string name="customize_one_title_detail">No cards: one title fills the page, and a swipe goes to the next.</string>
+    <string name="customize_rows_fine">Size, titles, and how many load</string>
+    <string name="customize_every_row_question">Use this look on every row?</string>
+    <plurals name="customize_every_row_body">
+        <item quantity="one">%1$d row with a look of its own takes this one instead.</item>
+        <item quantity="other">%1$d rows with a look of their own take this one instead.</item>
+    </plurals>
+    <string name="customize_every_row_use">Use on every row</string>
+    <string name="customize_information_own_detail">The facts you chose, one by one.</string>
+    <string name="customize_information_fine">Each fact on or off</string>
+    <string name="customize_titles">Film, show and episode pages</string>
+    <string name="customize_titles_detail">Their look, and what they say</string>
+    <string name="customize_true_black_detail">Pure black behind every page, for OLED screens</string>
+    <string name="customize_ground_near_black">Near-black</string>
+    <string name="customize_ground_black">True black</string>
+    <string name="customize_ground_light">Light</string>
+    <string name="customize_title_themes">Title themes</string>
+    <string name="customize_title_themes_detail">The title's character art stands in its picture</string>
+    <string name="customize_atmosphere_note">Moving scenes and backgrounds are chosen on the TV.</string>
+    <plurals name="customize_changes">
+        <item quantity="one">%1$d change from %2$s</item>
+        <item quantity="other">%1$d changes from %2$s</item>
+    </plurals>
+    <string name="customize_changes_detail">See them by page, or undo any</string>
+    <string name="customize_changes_note">Undo all and going back to the style ask first.</string>
+    <string name="customize_back_to_more">Back to %1$s…</string>
+    <string name="customize_back_question">Go back to %1$s?</string>
+    <plurals name="customize_back_body">
+        <item quantity="one">%1$d change is undone.</item>
+        <item quantity="other">%1$d changes are undone.</item>
+    </plurals>
+    <string name="customize_undo_all">Undo all %1$d…</string>
+    <string name="customize_undo_all_question">Undo all changes for “%1$s”?</string>
+    <string name="customize_undo_all_body">These go back to how %1$s has them.</string>
+    <string name="customize_undo_all_use">Undo all</string>
+    <string name="customize_undo_of">Undo %1$s</string>
+    <string name="customize_open">Open</string>
+    <string name="customize_folded">Closed</string>
+    <string name="customize_own_view">Its own view</string>
+    <string name="customize_a_library">A library</string>
+    <string name="customize_another_page">Another page</string>
+    <plurals name="customize_row_count">
+        <item quantity="one">%1$d row</item>
+        <item quantity="other">%1$d rows</item>
+    </plurals>
+    <plurals name="customize_setting_count">
+        <item quantity="one">%1$d setting</item>
+        <item quantity="other">%1$d settings</item>
+    </plurals>
+    <plurals name="customize_change_count">
+        <item quantity="one">%1$d change</item>
+        <item quantity="other">%1$d changes</item>
+    </plurals>
+    <string name="customize_settings_note">How your pages look is set in Customize, on the page itself.</string>
+</resources>

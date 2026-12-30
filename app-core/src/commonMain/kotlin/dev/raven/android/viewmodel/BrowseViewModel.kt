@@ -83,15 +83,15 @@ class BrowseViewModel(
     }
 
     /** Changes the options (saved, so they're there next time and on other devices). */
-    fun update(change: (BrowseOptions) -> BrowseOptions) {
+    fun update(change: (BrowseOptions) -> BrowseOptions): Job? {
         val next = change(_state.value.options)
         val now = _state.value.options
-        if (next == now) return
+        if (next == now) return null
         // Only the look changed (view, columns): the same titles, kept, no reload.
         if (next.query(library.id, library.collection) == now.query(library.id, library.collection)) _state.update { it.copy(options = next) }
         else restart(next)
-        val user = userId ?: return
-        viewModelScope.launch(dev.raven.core.diagnostics.QueryOrigin("Library all")) { store.saveView(user, key, next) }
+        val user = userId ?: return null
+        return viewModelScope.launch(dev.raven.core.diagnostics.QueryOrigin("Library all")) { store.saveView(user, key, next) }
     }
 
     private fun restart(options: BrowseOptions) {

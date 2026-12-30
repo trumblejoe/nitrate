@@ -141,7 +141,6 @@ import dev.raven.mobile.ui.res.settings_page_title_advanced
 import dev.raven.mobile.ui.res.settings_page_title_equipment
 import dev.raven.mobile.ui.res.settings_page_title_subtitles
 import dev.raven.mobile.ui.res.settings_page_title_display
-import dev.raven.mobile.ui.res.settings_page_title_shown
 import dev.raven.mobile.ui.res.settings_page_title_details
 import dev.raven.mobile.ui.res.settings_page_title_watching
 import dev.raven.mobile.ui.res.settings_page_title_notifications
@@ -158,7 +157,6 @@ enum class SettingsPage(val title: org.jetbrains.compose.resources.StringResourc
     ADVANCED(Res.string.settings_page_title_advanced),
     SUBTITLES(Res.string.settings_page_title_subtitles),
     DISPLAY(Res.string.settings_page_title_display),
-    SHOWN(Res.string.settings_page_title_shown),
     DETAILS(Res.string.settings_page_title_details),
     WATCHING(Res.string.settings_page_title_watching),
     NOTIFICATIONS(Res.string.settings_page_title_notifications),
@@ -320,7 +318,11 @@ internal fun openPlace(actions: AppActions, place: dev.raven.core.settings.Setti
         dev.raven.core.settings.SettingsPlace.SOUND_EQUIPMENT -> page(SettingsPage.EQUIPMENT)
         dev.raven.core.settings.SettingsPlace.SOUND_ADVANCED -> page(SettingsPage.ADVANCED)
         dev.raven.core.settings.SettingsPlace.SUBTITLES -> page(SettingsPage.SUBTITLES)
-        dev.raven.core.settings.SettingsPlace.DISPLAY_SHOWN -> page(SettingsPage.SHOWN)
+        dev.raven.core.settings.SettingsPlace.CUSTOMIZE -> CustomizeAsk.open(actions, CustomizePlace.MAIN)
+        dev.raven.core.settings.SettingsPlace.CUSTOMIZE_STYLE -> CustomizeAsk.open(actions, CustomizePlace.STYLE)
+        dev.raven.core.settings.SettingsPlace.CUSTOMIZE_ROWS_FINE -> CustomizeAsk.open(actions, CustomizePlace.ROWS_FINE)
+        dev.raven.core.settings.SettingsPlace.CUSTOMIZE_INFORMATION_FINE -> CustomizeAsk.open(actions, CustomizePlace.INFORMATION_FINE)
+        dev.raven.core.settings.SettingsPlace.CUSTOMIZE_ATMOSPHERE -> CustomizeAsk.open(actions, CustomizePlace.ATMOSPHERE)
         dev.raven.core.settings.SettingsPlace.DISPLAY_DETAILS -> page(SettingsPage.DETAILS)
         dev.raven.core.settings.SettingsPlace.WATCHING, dev.raven.core.settings.SettingsPlace.BEFORE_IT_PLAYS -> page(SettingsPage.WATCHING)
         dev.raven.core.settings.SettingsPlace.NOTIFICATIONS -> page(SettingsPage.NOTIFICATIONS)

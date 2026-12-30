@@ -64,9 +64,11 @@ import dev.raven.core.writing.WritingPlugin
 import dev.raven.core.writing.WritingSettings
 import dev.raven.mobile.ui.res.*
 import dev.raven.mobile.ui.res.Res
+import dev.raven.mobile.ui.res.customize_change_count
+import dev.raven.mobile.ui.res.customize_settings_note
+import dev.raven.mobile.ui.res.customize_title
 import dev.raven.mobile.ui.res.companion_required
 import dev.raven.mobile.ui.res.settings_page_title_equipment
-import dev.raven.mobile.ui.res.settings_pages_accent_colour
 import dev.raven.mobile.ui.res.settings_pages_advanced
 import dev.raven.mobile.ui.res.settings_pages_advanced_detail
 import dev.raven.mobile.ui.res.settings_pages_allow_direct_play
@@ -83,7 +85,6 @@ import dev.raven.mobile.ui.res.settings_pages_beta_note
 import dev.raven.mobile.ui.res.settings_pages_beta_note_on_beta
 import dev.raven.mobile.ui.res.settings_pages_beta_updates
 import dev.raven.mobile.ui.res.settings_pages_burn_in_note
-import dev.raven.mobile.ui.res.settings_pages_card_titles
 import dev.raven.mobile.ui.res.settings_pages_change_it
 import dev.raven.mobile.ui.res.settings_pages_check_automatically
 import dev.raven.mobile.ui.res.settings_pages_check_now
@@ -130,9 +131,6 @@ import dev.raven.mobile.ui.res.settings_pages_heading_suggestions
 import dev.raven.mobile.ui.res.settings_pages_heading_this_device
 import dev.raven.mobile.ui.res.settings_pages_heading_troubleshooting
 import dev.raven.mobile.ui.res.settings_pages_hide_spoilers
-import dev.raven.mobile.ui.res.settings_pages_home_opens
-import dev.raven.mobile.ui.res.settings_pages_in_progress_labels
-import dev.raven.mobile.ui.res.settings_pages_in_progress_labels_detail
 import dev.raven.mobile.ui.res.settings_pages_include_specials
 import dev.raven.mobile.ui.res.settings_pages_install_automatically
 import dev.raven.mobile.ui.res.settings_pages_install_note_asks_once
@@ -197,8 +195,6 @@ import dev.raven.mobile.ui.res.settings_pages_restart_playing
 import dev.raven.mobile.ui.res.settings_pages_restart_server
 import dev.raven.mobile.ui.res.settings_pages_restart_starts_version
 import dev.raven.mobile.ui.res.settings_pages_restarting
-import dev.raven.mobile.ui.res.settings_pages_row_titles
-import dev.raven.mobile.ui.res.settings_pages_row_titles_detail
 import dev.raven.mobile.ui.res.settings_pages_screenplay_pdf_continueds
 import dev.raven.mobile.ui.res.settings_pages_screenplay_pdf_continueds_note
 import dev.raven.mobile.ui.res.settings_pages_screenplay_pdf_paper
@@ -248,8 +244,6 @@ import dev.raven.mobile.ui.res.settings_pages_still_watching_detail
 import dev.raven.mobile.ui.res.settings_pages_swipe_controls
 import dev.raven.mobile.ui.res.settings_pages_swipe_controls_detail
 import dev.raven.mobile.ui.res.settings_pages_sync_scripts_with
-import dev.raven.mobile.ui.res.settings_pages_theme
-import dev.raven.mobile.ui.res.settings_pages_theme_detail
 import dev.raven.mobile.ui.res.settings_pages_theme_music
 import dev.raven.mobile.ui.res.settings_pages_theme_videos
 import dev.raven.mobile.ui.res.settings_pages_theme_videos_detail
@@ -263,7 +257,6 @@ import dev.raven.mobile.ui.res.settings_pages_title_themes_home_detail
 import dev.raven.mobile.ui.res.settings_pages_title_themes_playlists
 import dev.raven.mobile.ui.res.settings_pages_title_themes_playlists_detail
 import dev.raven.mobile.ui.res.settings_pages_tone_mapping
-import dev.raven.mobile.ui.res.settings_pages_true_black
 import dev.raven.mobile.ui.res.settings_pages_unwatched_check
 import dev.raven.mobile.ui.res.settings_pages_unwatched_check_previous
 import dev.raven.mobile.ui.res.settings_pages_unwatched_check_season
@@ -277,7 +270,6 @@ import dev.raven.mobile.ui.res.settings_pages_update_installing
 import dev.raven.mobile.ui.res.settings_pages_update_local_build
 import dev.raven.mobile.ui.res.settings_pages_warning
 import dev.raven.mobile.ui.res.settings_pages_watch_groups
-import dev.raven.mobile.ui.res.settings_pages_whats_shown
 import dev.raven.mobile.ui.res.settings_theme_archive
 import dev.raven.mobile.ui.res.settings_theme_drench
 import dev.raven.mobile.ui.res.settings_theme_editorial
@@ -539,16 +531,12 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
             }
             SettingsPage.DISPLAY -> {
                 item { ScopeTag(dev.raven.core.settings.SettingScope.PROFILE, profile) }
+                item(key = "customize") { LookCard(actions, prefs) }
+                easyMode(prefs, updatePrefs)
                 item { DisplayProfileRow(actions) }
-                displayLook(prefs, updatePrefs)
-                item { Link(stringResource(Res.string.settings_pages_whats_shown), null) { pane?.invoke(SettingsPage.SHOWN) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.SHOWN.name)) } }
                 item { Link(stringResource(Res.string.settings_pages_details_pages), dev.raven.core.details.DetailsPreset.matching(prefs.detailsOff)?.label?.text() ?: stringResource(Res.string.settings_pages_details_pages_own)) { pane?.invoke(SettingsPage.DETAILS) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.DETAILS.name)) } }
                 heading(headingServerAccount, dev.raven.core.settings.SettingScope.EVERYWHERE)
                 item { MissingEpisodesToggle(actions) }
-            }
-            SettingsPage.SHOWN -> {
-                item { ScopeTag(dev.raven.core.settings.SettingScope.PROFILE, profile) }
-                shownSettings(prefs, updatePrefs)
             }
             SettingsPage.DETAILS -> {
                 item { ScopeTag(dev.raven.core.settings.SettingScope.PROFILE, profile) }
@@ -690,80 +678,70 @@ internal fun PluginLink(title: String, detail: String?, onClick: () -> Unit) {
 @Composable
 internal fun PluginNote(text: String) = ListItem(headlineContent = { Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) })
 
-/** How things look: easy mode, accent, black level, card titles. */
-internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
-    // The style first: one choice for the whole look, what's changed since listed under it.
-    styleSettings(prefs, update)
-    item(key = "easy") {
-        // Turning Easy mode on suggests its style, once.
-        var suggest by remember { mutableStateOf(false) }
-        Toggle(
-            stringResource(Res.string.settings_pages_easy_mode), stringResource(Res.string.settings_pages_easy_mode_detail),
-            prefs.easyMode,
-        ) { v -> if (easyStyleDue(prefs, v)) suggest = true; update { it.withEasyMode(v) } }
-        if (suggest) EasyStyleSuggestion { take -> suggest = false; update { dev.raven.core.pages.StyleSuggestion.answer(it, take) } }
-    }
-    item(key = "theme") {
-        ListItem(
-            headlineContent = { Text(stringResource(Res.string.settings_pages_theme)) },
-            supportingContent = {
-                Column {
-                    Text(stringResource(Res.string.settings_pages_theme_detail))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                        dev.raven.core.look.AppTheme.entries.forEach { t ->
-                            FilterChip(
-                                selected = prefs.appTheme == t,
-                                onClick = { update { it.copy(appTheme = t) } },
-                                label = { Text(stringResource(themeName(t))) },
-                                // Its accent on its own ground, edged with its line, so black-and-white Editorial shows too.
-                                leadingIcon = {
-                                    Box(
-                                        Modifier.size(16.dp).clip(CircleShape).background(Color(t.tokens.ground))
-                                            .border(1.dp, Color(t.tokens.line), CircleShape),
-                                        contentAlignment = androidx.compose.ui.Alignment.Center,
-                                    ) { Box(Modifier.size(8.dp).clip(CircleShape).background(Color(t.tokens.accent))) }
-                                },
-                            )
-                        }
-                    }
-                }
-            },
-        )
-    }
-    item(key = "accent") {
-        ListItem(
-            headlineContent = { Text(stringResource(Res.string.settings_pages_accent_colour)) },
-            supportingContent = {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                    AccentMode.entries.forEach { m ->
-                        FilterChip(
-                            selected = prefs.accent == m,
-                            onClick = { update { it.copy(accent = m) } },
-                            label = { Text(m.label.text()) },
-                            leadingIcon = m.argb?.let { c -> { Box(Modifier.size(12.dp).clip(CircleShape).background(Color(c))) } },
-                        )
-                    }
-                }
-            },
-        )
-    }
-    item(key = "black") { Toggle(stringResource(Res.string.settings_pages_true_black), null, prefs.trueBlack) { v -> update { it.copy(trueBlack = v) } } }
-    // How Home opens: on a large title, or on its rows in large artwork (also in Home's Customize).
-    item(key = "mobile-home") {
-        val homes = dev.raven.core.pages.MobileHome.entries
-        Choice(stringResource(Res.string.settings_pages_home_opens), prefs.mobileHome.label.text(), detail = prefs.mobileHome.detail.text()) {
-            update { it.copy(mobileHome = homes[(it.mobileHome.ordinal + 1) % homes.size]) }
+/** Display's first card: the look in use as a small picture, its name and how much has changed since, and the way to Customize. */
+@Composable
+private fun LookCard(actions: AppActions, prefs: DisplayPrefs) {
+    val user = actions.server.userId
+    val store = actions.container.displaySettings
+    val rows by remember(user) { user?.let(store::rowLooks) ?: kotlinx.coroutines.flow.flowOf(emptyList()) }.collectAsState(emptyList())
+    val views by remember(user) { user?.let(store::libraryViews) ?: kotlinx.coroutines.flow.flowOf(emptyMap()) }.collectAsState(emptyMap())
+    val changes = dev.raven.core.pages.Styles.state(prefs, tv = false, views, rows.map { it.key }).changes.size
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        dev.raven.showviews.look.StylePreview(prefs, prefs.appTheme, Modifier.fillMaxWidth(), gap = 8.dp)
+        Column {
+            Text(styleCalled(prefs.style), style = MaterialTheme.typography.titleLarge)
+            if (prefs.style != null && changes > 0) Text(org.jetbrains.compose.resources.pluralStringResource(Res.plurals.customize_change_count, changes, changes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        PillButton(stringResource(Res.string.customize_title), RavenIcons.Tune, primary = true, onClick = { CustomizeAsk.open(actions, CustomizePlace.MAIN) }, modifier = Modifier.fillMaxWidth())
+        Text(stringResource(Res.string.customize_settings_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    item(key = "titles") {
-        Choice(stringResource(Res.string.settings_pages_card_titles), prefs.cardTitles.label.text()) { update { it.copy(cardTitles = CardTitles.entries[(it.cardTitles.ordinal + 1) % CardTitles.entries.size]) } }
+}
+
+private fun LazyListScope.easyMode(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) = item(key = "easy") {
+    // Turning Easy mode on suggests its style, once.
+    var suggest by remember { mutableStateOf(false) }
+    Toggle(
+        stringResource(Res.string.settings_pages_easy_mode), stringResource(Res.string.settings_pages_easy_mode_detail),
+        prefs.easyMode,
+    ) { v -> if (easyStyleDue(prefs, v)) suggest = true; update { it.withEasyMode(v) } }
+    if (suggest) EasyStyleSuggestion { take -> suggest = false; update { dev.raven.core.pages.StyleSuggestion.answer(it, take) } }
+}
+
+/** The ten themes. */
+@Composable
+internal fun ThemeChips(prefs: DisplayPrefs, onPick: (dev.raven.core.look.AppTheme, String) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
+    dev.raven.core.look.AppTheme.entries.forEach { t ->
+        val name = stringResource(themeName(t))
+        FilterChip(
+            selected = prefs.appTheme == t,
+            onClick = { onPick(t, name) },
+            label = { Text(name) },
+            // Its accent on its own ground, edged with its line, so black-and-white Editorial shows too.
+            leadingIcon = {
+                Box(
+                    Modifier.size(16.dp).clip(CircleShape).background(Color(t.tokens.ground))
+                        .border(1.dp, Color(t.tokens.line), CircleShape),
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                ) { Box(Modifier.size(8.dp).clip(CircleShape).background(Color(t.tokens.accent))) }
+            },
+        )
     }
-    // A Home layout choice (it was in What's shown).
-    item(key = "in-progress-labels") { Toggle(stringResource(Res.string.settings_pages_in_progress_labels), stringResource(Res.string.settings_pages_in_progress_labels_detail), prefs.inProgressLabels) { v -> update { it.copy(inProgressLabels = v) } } }
-    item(key = "row-titles") {
-        // Every page's rows: how many titles each loads at first (`rows/RowTitles`).
-        val titles = dev.raven.core.rows.RowTitles.of(prefs.rowTitles)
-        Choice(stringResource(Res.string.settings_pages_row_titles), titles.toString(), stringResource(Res.string.settings_pages_row_titles_detail)) { update { it.copy(rowTitles = dev.raven.core.rows.RowTitles.next(titles)) } }
+}
+
+/** The accent colors, the theme's own first. */
+@Composable
+internal fun AccentChips(prefs: DisplayPrefs, onPick: (AccentMode, String) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
+    AccentMode.entries.forEach { m ->
+        val name = m.label.text()
+        FilterChip(
+            selected = prefs.accent == m,
+            onClick = { onPick(m, name) },
+            label = { Text(name) },
+            leadingIcon = m.argb?.let { c -> { Box(Modifier.size(12.dp).clip(CircleShape).background(Color(c))) } },
+        )
     }
 }
 
@@ -927,8 +905,8 @@ internal fun LazyListScope.detailsSettings(prefs: DisplayPrefs, update: ((Displa
     }
 }
 
-/** What's shown about titles on cards and pages. */
-internal fun LazyListScope.shownSettings(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
+/** What's shown about titles on cards and pages (Customize → Information → Fine-tune). */
+internal fun LazyListScope.shownSettings(prefs: DisplayPrefs, update: (name: String, change: (DisplayPrefs) -> DisplayPrefs) -> Unit) {
     val toggles: List<Triple<StringResource, StringResource?, Pair<(DisplayPrefs) -> Boolean, (DisplayPrefs, Boolean) -> DisplayPrefs>>> = listOf(
         Triple(Res.string.settings_pages_shown_community_rating, Res.string.settings_pages_shown_community_rating_example, Pair({ p -> p.communityRating }, { p, v -> p.copy(communityRating = v) })),
         Triple(Res.string.settings_pages_shown_critic_rating, Res.string.settings_pages_shown_critic_rating_example, Pair({ p -> p.criticRating }, { p, v -> p.copy(criticRating = v) })),
@@ -947,18 +925,23 @@ internal fun LazyListScope.shownSettings(prefs: DisplayPrefs, update: ((DisplayP
         Triple(Res.string.settings_pages_shown_similar, Res.string.settings_pages_on_details_pages, Pair({ p -> p.similar }, { p, v -> p.copy(similar = v) })),
     )
     toggles.forEach { (label, detail, get) ->
-        item(key = "pref-${label.key}") { Toggle(stringResource(label), detail?.let { stringResource(it) }, get.first(prefs)) { v -> update { get.second(it, v) } } }
+        item(key = "pref-${label.key}") {
+            val name = stringResource(label)
+            Toggle(name, detail?.let { stringResource(it) }, get.first(prefs)) { v -> update(name) { get.second(it, v) } }
+        }
     }
     item(key = "pref-progress") {
         // A bar along the card, a small circle in its corner, or nothing: three choices, so a choice, not a switch.
-        Choice(stringResource(Res.string.settings_pages_progress_on_cards), prefs.progress.label.text()) {
-            update { it.withProgress(dev.raven.core.pages.ProgressStyle.entries[(it.progress.ordinal + 1) % dev.raven.core.pages.ProgressStyle.entries.size]) }
+        val name = stringResource(Res.string.settings_pages_progress_on_cards)
+        Choice(name, prefs.progress.label.text()) {
+            update(name) { it.withProgress(dev.raven.core.pages.ProgressStyle.entries[(it.progress.ordinal + 1) % dev.raven.core.pages.ProgressStyle.entries.size]) }
         }
     }
     item(key = "pref-episode-pictures") {
         // An episode's card: its show's poster (its own picture where the show has none), or its own picture.
-        Choice(stringResource(Res.string.settings_pages_episode_pictures), prefs.episodePictures.label.text(), detail = stringResource(Res.string.settings_pages_episode_pictures_detail)) {
-            update { it.copy(episodePictures = dev.raven.core.pages.EpisodePictures.entries[(it.episodePictures.ordinal + 1) % dev.raven.core.pages.EpisodePictures.entries.size]) }
+        val name = stringResource(Res.string.settings_pages_episode_pictures)
+        Choice(name, prefs.episodePictures.label.text(), detail = stringResource(Res.string.settings_pages_episode_pictures_detail)) {
+            update(name) { it.copy(episodePictures = dev.raven.core.pages.EpisodePictures.entries[(it.episodePictures.ordinal + 1) % dev.raven.core.pages.EpisodePictures.entries.size]) }
         }
     }
 }

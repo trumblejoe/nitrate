@@ -582,6 +582,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
         // The Watching together row's taps (an invite's answer, the start card, a shared title's choices)
         // on every page it can be on (Home, custom pages, library pages), not just Home.
         TogetherHost(actions, togetherRowOn(actions)) {
+        CustomizeStage(actions) {
         NavHost(
             navController = nav,
             startDestination = startRoute,
@@ -795,6 +796,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 }
                 }
             }
+        }
         }
         }
 
