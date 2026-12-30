@@ -58,44 +58,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
-/** How long a chat pop-up stays over the video. */
-private const val TOAST_MS = 8_000L
-
-/**
- * The group's notes popping up over the video as playback reaches them (or live from the
- * watch-together group): a small notification each, name then what they said, for a few seconds
- * (the newest three at most). Never takes focus.
- */
-@Composable
-fun NoteToasts(popups: Flow<TimelineNote>, modifier: Modifier = Modifier) {
-    val shown = remember { mutableStateListOf<TimelineNote>() }
-    LaunchedEffect(popups) {
-        popups.collect { n ->
-            shown.add(n)
-            while (shown.size > 3) shown.removeAt(0)
-            launch {
-                delay(TOAST_MS)
-                shown.remove(n)
-            }
-        }
-    }
-    Column(modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (n in shown) {
-            androidx.compose.runtime.key(n.id) {
-                Row(
-                    Modifier.background(dev.raven.tv.ui.theme.scrim(0.85f), dev.raven.tv.ui.theme.pillShape()).padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(n.userName, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    if (n.kind == ChatKind.REACTION) Text(n.text, fontSize = 26.sp)
-                    else Text(Notes.text(n).text(), style = MaterialTheme.typography.bodyMedium, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-    }
-}
-
 /**
  * Quick reactions (rows of five, one press each: the title's own emojis first, [QuickPicks.emojis]),
  * a row of quick lines under them (its characters' names and short phrases, sent as messages with

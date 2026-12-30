@@ -64,7 +64,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Watch group pages: an older thread's conversation on the page.
 - Watch group pages: on the Fire Stick, reacting and replying from the whole conversation; on a phone, a reply and a reaction seen from the other account.
 - Windows keyboard on a real PC: Backspace and Alt+Left going back (Esc in the window, as the mouse's back button), the first arrow with nothing focused (the window's own onKeyEvent), and the arrows through every page (library grids, details, Settings); and that letters typed into Search land there (a test's key presses don't type).
-- In-player chat beside the picture: on the Fire Stick, the smaller picture snapping in and out as the column opens and closes (a SurfaceView), focus through the column and its messages with the D-pad, and the column opening again on the next episode; on a phone, turning it upright and sideways with the chat open (the video view is rebuilt as the split changes), the keyboard over the pane, and on an iPhone and in Windows the same pane.
+- In-player chat: on the Fire Stick, the chat over the picture: the cards passing by and fading while a 4K film plays, turning the replies' pages with ◀ ▶, the chat going by itself after sending, and subtitles keeping clear of the whole chat (text, picture and ASS); on a phone, turning it upright and sideways with the chat open (the video view is rebuilt as the split changes), the keyboard over the pane, and on an iPhone and in Windows the same pane.
 
 - Requests through Jellyseerr / Overseerr (search shows "Request", a "Your requests" row; the Companion holds the address).
 - Apple TV (tvOS) app from the shared code.

@@ -94,8 +94,9 @@ import dev.raven.tv.ui.theme.OutlinedButton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The chat column's width, beside the smaller picture. */
+/** The whole chat's width, and how far in from the screen's edges it sits. */
 internal val CHAT_COLUMN_WIDTH: Dp = 300.dp
+internal val CHAT_COLUMN_EDGE: Dp = 16.dp
 
 /** Three dots: the column's options (Turn off, Show what I missed). */
 internal val MoreDotsIcon: androidx.compose.ui.graphics.vector.ImageVector =
@@ -106,48 +107,9 @@ internal val MoreDotsIcon: androidx.compose.ui.graphics.vector.ImageVector =
         fill = androidx.compose.ui.graphics.SolidColor(Color.White),
     ).build()
 
-/** The chat column wired to the app (see [ChatColumn]). */
-@Composable
-internal fun PlayerChatColumn(
-    container: AppContainer?,
-    chip: WithChip?,
-    item: MediaItem?,
-    chat: TimelineChat,
-    chatTitle: String?,
-    onTurn: (Boolean) -> Unit,
-    /** Where this player is now: what's sent is pinned here. */
-    positionMs: () -> Long,
-    modifier: Modifier = Modifier,
-) {
-    // The title's quick replies (the usual ones until its own are worked out: an episode's show is asked for once).
-    val picks by produceState(QuickReplies.forTitle(item), item?.id) {
-        if (item != null && container != null) container.quickPicksFlow(item).collect { value = it }
-    }
-    // The title's artwork behind it and its colour through the glass; people's own pictures.
-    val art = remember(item?.id) { container?.let { dev.raven.showviews.chatArtUrl(it.server, item) } }
-    val tint = dev.raven.tv.ui.effects.rememberArtColor(art)
-    val today = remember { "${System.currentTimeMillis() / 86_400_000}" }
-    androidx.compose.runtime.CompositionLocalProvider(
-        dev.raven.tv.ui.lists.LocalDialogTint provides (tint ?: dev.raven.tv.ui.lists.LocalDialogTint.current),
-        dev.raven.showviews.LocalFaceUrl provides { id -> container?.server?.userImageUrl(id, today) },
-    ) { ChatColumn(
-        chat = chat,
-        art = art,
-        people = chip?.group?.others.orEmpty().map { dev.raven.core.partners.SessionPerson(it.id, it.name) },
-        who = WithChip.chatWho(chip, chatTitle).text(),
-        positionMs = positionMs,
-        picks = picks,
-        onTurn = onTurn,
-        onSaid = { container?.replySent(it, picks) },
-        reactions = container?.companionOffers("notereactions") == true,
-        replies = container?.companionOffers("notereplies") == true,
-        modifier = modifier,
-    ) }
-}
-
 /**
- * The player's chat, a column at the right beside the smaller picture (the Chat button opens it,
- * and it stays until Back): which conversation this is ("Chat · Will", "Replaying 2026/10/02 ·
+ * The player's whole chat, see-through glass at the right over the picture (the corner's Show all
+ * opens it, [ChatCorner], and it stays until Back): which conversation this is ("Chat · Will", "Replaying 2026/10/02 ·
  * Will") with the options button (Turn off for this playback, Show what I missed); what was said
  * up to here, newest at the bottom, each message taking focus (OK: the quick reactions and Reply,
  * [MessageChoices]); then one row: the emoji button (focus starts there; OK shows the full emoji
@@ -171,8 +133,8 @@ fun ChatColumn(
     /** The server takes replies to messages (Companion `notereplies`). */
     replies: Boolean = false,
     modifier: Modifier = Modifier,
-    /** The title's artwork, behind the top of it. */
-    art: String? = null,
+    /** False while it fades out: focus may leave. */
+    open: Boolean = true,
     /** Who it's with, for the faces beside its name (none given: whoever has written). */
     people: List<dev.raven.core.partners.SessionPerson> = emptyList(),
     /** The device's offset from UTC (minutes) at a moment, for a replay's date. */
@@ -201,6 +163,7 @@ fun ChatColumn(
     val emojiLabel = stringResource(R.string.chat_strip_emoji)
     val repliesLabel = stringResource(R.string.chat_column_replies)
     val optionsLabel = stringResource(R.string.chat_column_options)
+    val isOpen by androidx.compose.runtime.rememberUpdatedState(open)
     val answerable = chat.answerable
     val canChoose = answerable && (reactions || replies)
     val list = rememberLazyListState()
@@ -222,8 +185,7 @@ fun ChatColumn(
     val faces = people.ifEmpty { history.filter { !chat.line(it).mine }.map { dev.raven.core.partners.SessionPerson(it.userId, it.userName) }.distinctBy { it.id } }
     val colours = remember(faces, history) { dev.raven.showviews.coloursFor(faces.map { it.name } + history.map { it.userName }) }
     // The side panels' dark glass, in the theme's colours, corners and edge.
-    androidx.compose.runtime.CompositionLocalProvider(dev.raven.showviews.LocalPeopleColours provides colours) { Box(modifier.width(CHAT_COLUMN_WIDTH).fillMaxHeight().glassPanel()) {
-    dev.raven.showviews.ChatArt(art, Modifier.fillMaxWidth().height(190.dp))
+    androidx.compose.runtime.CompositionLocalProvider(dev.raven.showviews.LocalPeopleColours provides colours) { Box(modifier.width(CHAT_COLUMN_WIDTH).fillMaxHeight().glassPanel(0.84f)) {
     Column(
         Modifier.fillMaxSize()
             .onKeyEvent { e ->
@@ -232,7 +194,7 @@ fun ChatColumn(
                 true
             }
             // Focus stays in the column.
-            .focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()
+            .focusProperties { exit = { if (isOpen) FocusRequester.Cancel else FocusRequester.Default } }.focusGroup()
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -350,13 +312,13 @@ private fun Modifier.fadeTop(): Modifier = graphicsLayer { compositingStrategy =
 }
 
 /** Which list is open over the messages. */
-private enum class Picking { EMOJIS, REPLIES }
+internal enum class Picking { EMOJIS, REPLIES }
 
 /** Opens one of the chat's lists ([open]: lit while its list is up). */
 @Composable
-private fun ListButton(mark: String, label: String, open: Boolean, modifier: Modifier, onClick: () -> Unit) = Button(
+internal fun ListButton(mark: String, label: String, open: Boolean, modifier: Modifier, fill: androidx.tv.material3.ButtonColors = quietFill(), onClick: () -> Unit) = Button(
     onClick = onClick,
-    colors = if (open) androidx.tv.material3.ButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), contentColor = Color.White) else quietFill(),
+    colors = if (open) androidx.tv.material3.ButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), contentColor = Color.White) else fill,
     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
     modifier = modifier.semantics(mergeDescendants = true) { contentDescription = label },
 ) { Text(mark, fontSize = 20.sp) }
@@ -368,7 +330,7 @@ private fun ListButton(mark: String, label: String, open: Boolean, modifier: Mod
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun ReplyList(groups: List<dev.raven.core.companion.ReplyGroup>, first: FocusRequester, onPick: (String) -> Unit) {
+internal fun ReplyList(groups: List<dev.raven.core.companion.ReplyGroup>, first: FocusRequester, fill: androidx.tv.material3.ButtonColors = quietFill(), onPick: (String) -> Unit) {
     var page by remember { mutableStateOf(0) }
     // A page turned from inside it: focus goes to the new one's first line.
     var turned by remember { mutableStateOf(0) }
@@ -386,11 +348,11 @@ private fun ReplyList(groups: List<dev.raven.core.companion.ReplyGroup>, first: 
                 Button(
                     onClick = { page = g; turned++ },
                     colors = if (g == shown) androidx.tv.material3.ButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), contentColor = Color.White)
-                    else androidx.tv.material3.ButtonDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White.copy(alpha = 0.75f)),
+                    else fill,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                     modifier = (if (g == shown) Modifier.focusRequester(tab) else Modifier)
-                        // The last tab keeps ▶, which would otherwise reach the options button above.
-                        .focusProperties { if (g == groups.lastIndex) right = FocusRequester.Cancel }
+                        // The last tab keeps ▶, which would otherwise reach the options button above; ▼ is the page's first line.
+                        .focusProperties { down = first; if (g == groups.lastIndex) right = FocusRequester.Cancel }
                         .onFocusChanged { if (it.isFocused) page = g }.semantics { selected = g == shown },
                 ) { Text(groups[g].name.text(), maxLines = 1, style = MaterialTheme.typography.labelMedium) }
             }
@@ -408,7 +370,7 @@ private fun ReplyList(groups: List<dev.raven.core.companion.ReplyGroup>, first: 
                     groups.getOrNull(shown)?.lines.orEmpty().forEachIndexed { i, words ->
                         val line = words.text()
                         Button(
-                            onClick = { onPick(line) }, colors = quietFill(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            onClick = { onPick(line) }, colors = fill, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                             modifier = (if (i == 0) Modifier.focusRequester(first) else Modifier)
                                 .onPlaced { tops[i] = it.positionInParent().y }
                                 .onPreviewKeyEvent { e ->
@@ -432,7 +394,7 @@ private fun ReplyList(groups: List<dev.raven.core.companion.ReplyGroup>, first: 
 
 /** The full emoji list in place of the messages, by heading ("For this" first); OK sends one. */
 @Composable
-private fun EmojiList(groups: List<EmojiGroup>, first: FocusRequester, onPick: (String) -> Unit) {
+internal fun EmojiList(groups: List<EmojiGroup>, first: FocusRequester, onPick: (String) -> Unit) {
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
         androidx.compose.foundation.lazy.grid.GridCells.Fixed(5),
         Modifier.fillMaxWidth().fillMaxHeight(),
@@ -453,29 +415,6 @@ private fun EmojiList(groups: List<EmojiGroup>, first: FocusRequester, onPick: (
                     ) { Text(emoji, fontSize = 20.sp) }
                 }
             }
-        }
-    }
-}
-
-/**
- * Under the smaller picture while the chat is open: the title, its episode and where it's got to.
- * The clock is read only here.
- */
-@Composable
-internal fun ChatPictureLine(item: MediaItem?, position: () -> Long, duration: () -> Long, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(item?.seriesName ?: item?.displayTitle.orEmpty(), style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            item?.takeIf { it.seriesName != null }?.let { Text(it.episodeLabel.orEmpty(), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), maxLines = 1) }
-        }
-        val at = position()
-        val total = duration().coerceAtLeast(1L)
-        Box(Modifier.fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.2f), dev.raven.tv.ui.theme.pillShape())) {
-            Box(Modifier.fillMaxWidth((at.toFloat() / total).coerceIn(0f, 1f)).height(3.dp).background(MaterialTheme.colorScheme.primary, dev.raven.tv.ui.theme.pillShape()))
-        }
-        Row {
-            Text(formatTime(at), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
-            Text("-" + formatTime((total - at).coerceAtLeast(0L)), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f)) // English on purpose: a minus sign before a time
         }
     }
 }

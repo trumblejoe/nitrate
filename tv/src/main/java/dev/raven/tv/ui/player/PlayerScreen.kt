@@ -113,12 +113,8 @@ import dev.raven.core.model.SubtitleDelivery
 
 private enum class Panel { NONE, AUDIO, SUBTITLES, INFO, MORE, FIX, GROUP, CHAT }
 
-/** Where the smaller picture sits while the chat is open. */
-private val CHAT_PICTURE_START = 24.dp
-private val CHAT_PICTURE_TOP = 40.dp
-
 /**
- * The chat column left open as the player moved on to the next episode: it opens with it too
+ * The whole chat left open as the player moved on to the next episode: it opens with it too
  * (once, within a few minutes). In memory only.
  */
 private object ChatKeptOpen {
@@ -389,9 +385,14 @@ fun PlayerScreen(
     var panel by remember { mutableStateOf(Panel.NONE) }
     val panelNow = androidx.compose.runtime.rememberUpdatedState(panel)
     // Left open as the player moved on: open again for the next one (this run only).
-    beforeRollOn[0] = { ChatKeptOpen.left(panelNow.value == Panel.CHAT) }
+    // The whole conversation is up, rather than the corner to answer from.
+    var chatWhole by remember { mutableStateOf(false) }
+    val chatWholeNow = androidx.compose.runtime.rememberUpdatedState(chatWhole)
+    // The chat went by itself after something was sent: back to just the picture, not the controls (a plain holder).
+    val chatFaded = remember { booleanArrayOf(false) }
+    beforeRollOn[0] = { ChatKeptOpen.left(panelNow.value == Panel.CHAT && chatWholeNow.value) }
     LaunchedEffect(item?.id, chatLabel != null) {
-        if (chatLabel != null && ChatKeptOpen.take()) panel = Panel.CHAT
+        if (chatLabel != null && ChatKeptOpen.take()) { chatWhole = true; panel = Panel.CHAT }
     }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
@@ -483,6 +484,12 @@ fun PlayerScreen(
     // goes back to the button that opened it, so one Back closes it and the next hides the controls.
     var panelWasOpen by remember { mutableStateOf(false) }
     LaunchedEffect(panel) {
+        if (chatFaded[0]) {
+            chatFaded[0] = false
+            panelWasOpen = false
+            runCatching { rootFocus.requestFocus() }
+            return@LaunchedEffect
+        }
         touch()
         if (panel != Panel.NONE) { panelWasOpen = true; return@LaunchedEffect }
         if (!panelWasOpen) return@LaunchedEffect
@@ -692,6 +699,7 @@ fun PlayerScreen(
     fun goBack() {
         when {
             // What's open goes first (a banner appearing meanwhile doesn't take Back from it).
+            panel == Panel.CHAT && chatWhole -> chatWhole = false
             panel != Panel.NONE -> panel = Panel.NONE
             openPanel != null -> { openPanel = null; touch() }
             showUpNext -> { upNextHidden = true; refocus() }
@@ -796,9 +804,8 @@ fun PlayerScreen(
                 Modifier.fillMaxSize().onFocusChanged { panelFocused = it.hasFocus }.focusRequester(panelFocus).focusGroup(),
             )
         }
-        // With the chat open, the picture is smaller at the left, the column beside it.
-        val chatBeside = panel == Panel.CHAT && groupChat != null && chatLabel != null && !inPip
-        val chatPictureWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - CHAT_PICTURE_START - CHAT_COLUMN_WIDTH - 32.dp
+        // The whole chat is over the picture's right side: subtitles keep to what's left of it.
+        val chatAside = if (panel == Panel.CHAT && chatWhole && chatLabel != null && !inPip) CHAT_COLUMN_WIDTH + CHAT_COLUMN_EDGE * 2 else 0.dp
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -811,11 +818,11 @@ fun PlayerScreen(
                 // Restyled only when something about it changed (each restyle lays the subtitles out again).
                 // The lift is read here, so it moving with the controls reruns only this, not the screen.
                 val lift = subtitleLift()
-                val look = listOf(settingsNow.subtitleStyle, lookNow, plan?.styledSubtitle == true, lift, it.height)
+                val look = listOf(settingsNow.subtitleStyle, lookNow, plan?.styledSubtitle == true, lift, it.height, chatAside)
                 if (look != subtitleLook[0]) {
                     subtitleLook[0] = look
                     // Above the action pop-up or the controls, never under them (and never lower than the user's own margin).
-                    it.applySubtitleStyle(settingsNow.subtitleStyle.forLook(lookNow), plan?.styledSubtitle == true, with(density) { lift.roundToPx() })
+                    it.applySubtitleStyle(settingsNow.subtitleStyle.forLook(lookNow), plan?.styledSubtitle == true, with(density) { lift.roundToPx() }, with(density) { chatAside.roundToPx() })
                 }
                 // Styled subtitles drawn by libass in their own layer over the picture.
                 it.assSubtitles().apply {
@@ -831,8 +838,7 @@ fun PlayerScreen(
                 }
                 it.showCover(item?.takeIf { i -> i.mediaKind == dev.raven.core.model.MediaKind.AUDIO }?.let { i -> repository.imageUrl(i, dev.raven.core.model.ImageKind.PRIMARY, 720) })
             },
-            modifier = if (shownPanel != null && !inPip) Modifier.align(Alignment.TopEnd).padding(top = PanelPicture.TOP, end = PanelPicture.END).size(PanelPicture.WIDTH, PanelPicture.HEIGHT)
-            else if (chatBeside) Modifier.padding(start = CHAT_PICTURE_START, top = CHAT_PICTURE_TOP).width(chatPictureWidth).aspectRatio(16f / 9f) else Modifier.fillMaxSize(),
+            modifier = if (shownPanel != null && !inPip) Modifier.align(Alignment.TopEnd).padding(top = PanelPicture.TOP, end = PanelPicture.END).size(PanelPicture.WIDTH, PanelPicture.HEIGHT) else Modifier.fillMaxSize(),
         )
         // In the small window: just the picture, no controls or pop-ups.
         if (inPip) return@Box
@@ -897,8 +903,8 @@ fun PlayerScreen(
                     // The group button (who it counts for, Live Group Sessions); in easy mode only who it counts for, said beside the buttons.
                     // The viewing pill: the people mark and the group, or the check and Individual (one look on the page and here).
                     groupLabel?.let { PlayerAction(it.text(), key = WITH_KEY, icon = if (withChip?.isGroup == true) dev.raven.tv.ui.partners.GroupIcon else androidx.compose.material.icons.Icons.Filled.Check) { toggle(Panel.GROUP) } },
-                    // The chat: a strip across the bottom, the video above.
-                    chatLabel?.let { PlayerAction(it, key = CHAT_KEY, mark = chatNew, markWords = stringResource(R.string.player_screen_new_messages)) { panel = Panel.CHAT } },
+                    // The chat: the last few messages and a row to answer from, over the picture.
+                    chatLabel?.let { PlayerAction(it, key = CHAT_KEY, mark = chatNew, markWords = stringResource(R.string.player_screen_new_messages)) { chatWhole = false; panel = Panel.CHAT } },
                     PlayerAction(stringResource(R.string.player_screen_more), ready) { panel = Panel.MORE }.takeIf { !easy },
                     PlayerAction(if (showLyrics) stringResource(R.string.player_screen_hide_lyrics) else stringResource(R.string.player_screen_lyrics)) { showLyrics = !showLyrics }.takeIf { lyrics != null },
                     // Also while a format with no decoder of its own here plays as it is: Convert this time / Always convert.
@@ -925,10 +931,15 @@ fun PlayerScreen(
             )
         } }
 
-        if (groupChat != null && chatAvailable && panel != Panel.CHAT) {
-            // Pop-ups from the others, out of the way of the controls (with the chat open, its column says the same).
-            dev.raven.tv.ui.together.NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 32.dp, bottom = if (sessionScene != null) 88.dp else 0.dp))
-        }
+        if (groupChat != null && chatAvailable) PlayerChat(
+            // Over the picture: messages pass by at the top left; Chat brings them back to answer; Show all has the whole conversation.
+            watchGroups, withChip, item, groupChat,
+            chatTitle = groupSession?.title ?: syncGroup?.name ?: noteGroups.firstOrNull()?.title,
+            open = panel == Panel.CHAT && chatLabel != null, whole = chatWhole,
+            onShowAll = { chatWhole = true },
+            onDone = { if (panel == Panel.CHAT) { chatFaded[0] = true; controlsVisible = false; panel = Panel.NONE } },
+            onTurn = ::turnGroupChat, positionMs = { player.currentPosition }, below = notice != null,
+        )
         if (panel == Panel.GROUP && groupLabel != null && withChip != null) {
             // Back goes back a page, then closes it; focus returns to the group button.
             PlayerGroupPanel(
@@ -948,20 +959,6 @@ fun PlayerScreen(
                 picks = chatPicks, positionMs = { player.currentPosition }, onTurn = ::turnGroupChat,
             )
         }
-        if (chatBeside && groupChat != null) {
-            // Beside the smaller picture until Back (the emoji list closes first); focus returns to the Chat button.
-            PlayerChatColumn(
-                watchGroups, withChip, item, groupChat,
-                chatTitle = groupSession?.title ?: syncGroup?.name ?: noteGroups.firstOrNull()?.title,
-                onTurn = ::turnGroupChat, positionMs = { player.currentPosition },
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp, bottom = 16.dp),
-            )
-            ChatPictureLine(
-                item, position = { position }, duration = { duration },
-                modifier = Modifier.padding(start = CHAT_PICTURE_START, top = CHAT_PICTURE_TOP + chatPictureWidth * 9f / 16f + 12.dp).width(chatPictureWidth),
-            )
-        }
-
         if (showUpNext && nextUp != null) {
             // Read once (the card counts down by itself), not from the clock state, so the screen isn't rebuilt by it.
             val remaining = remember(nextUp.id) { ((player.duration - player.currentPosition) / 1000).toInt() }
@@ -993,7 +990,7 @@ fun PlayerScreen(
 
 
         // Who is in the Live Group Session, above the title and the timeline: with the controls, as it starts and ends, and as they react.
-        if (sessionScene != null && shownPanel == null && panel != Panel.CHAT && panel != Panel.MORE && panel != Panel.INFO) {
+        if (sessionScene != null && shownPanel == null && !(panel == Panel.CHAT && chatWhole) && panel != Panel.MORE && panel != Panel.INFO) {
             SessionScenePeople(sessionScene, groupSession?.id.orEmpty(), repository) { controlsShown() }
         }
 

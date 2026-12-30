@@ -67,6 +67,7 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
 
     private var style = SubtitleStyle()
     private var liftPx = 0
+    private var asidePx = 0
     private var placed = ""
     private var geometry: Geometry? = null
 
@@ -107,10 +108,11 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
         attach(playerView.player)
     }
 
-    /** The style's size, margin and bars, and how far up controls or pop-ups reach ([liftPx] from the bottom). */
-    fun update(style: SubtitleStyle, liftPx: Int) {
+    /** The style's size, margin and bars, and how far up controls or pop-ups reach ([liftPx] from the bottom), and how far in from the right something covers ([asidePx]: the TV's whole chat). */
+    fun update(style: SubtitleStyle, liftPx: Int, asidePx: Int = 0) {
         this.style = style
         this.liftPx = liftPx
+        this.asidePx = asidePx
         attach(playerView.player)
         refresh()
     }
@@ -153,6 +155,30 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
 
     private fun showCues() {
         text?.setCues(adjust(rawCues))
+        keepClear()
+    }
+
+    /**
+     * Subtitles clear of what covers the right ([asidePx]): text is set in the narrower space at its own
+     * size; pictures and libass's scripts, whose places are the file's, are drawn smaller towards the left.
+     */
+    private fun keepClear() {
+        val g = geometry ?: return
+        val covered = (asidePx - (playerView.width - g.left - g.width)).coerceIn(0, g.width / 2)
+        val part = (g.width - covered).toFloat() / g.width
+        fun shrink(layer: View, by: Float) {
+            layer.pivotX = 0f
+            layer.pivotY = layer.layoutParams.height.toFloat()
+            layer.scaleX = by
+            layer.scaleY = by
+        }
+        text?.let { view ->
+            val pictures = rawCues.any { it.bitmap != null }
+            view.setPadding(0, 0, if (pictures) 0 else covered, 0)
+            shrink(view, if (pictures) part else 1f)
+        }
+        pictureView?.let { shrink(it, part) }
+        shrink(ass, part)
     }
 
     private fun place() {
@@ -183,7 +209,7 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
         val assHeight = frameH + assAbove + assBelow
         val fromBottom = h - (top + height)
         val lift = liftPx - fromBottom
-        val key = listOf(frameLeft, frameTop, frameW, frameH, inTop, inBottom, bars, style, liftPx, pictureView != null).toString()
+        val key = listOf(frameLeft, frameTop, frameW, frameH, inTop, inBottom, bars, style, liftPx, asidePx, w, pictureView != null).toString()
         if (key == placed) return
         placed = key
         fun lay(layer: View, layerTop: Int, layerHeight: Int) {
@@ -198,7 +224,7 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
             }
         }
         geometry = Geometry(
-            layerTop = top, layerHeight = height, width = frameW, frameTop = frameTop, frameHeight = frameH,
+            left = frameLeft, layerTop = top, layerHeight = height, width = frameW, frameTop = frameTop, frameHeight = frameH,
             pictureTop = picTop, pictureHeight = picH, above = above, below = below, margin = bars.margin,
             lineHeight = picH * style.lineShare, lifted = lift > bars.oneLine,
         )
@@ -240,7 +266,7 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
 
     /** Where everything is, in the player view's pixels, for placing cues. */
     private data class Geometry(
-        val layerTop: Int, val layerHeight: Int, val width: Int,
+        val left: Int, val layerTop: Int, val layerHeight: Int, val width: Int,
         /** The video's own frame, where files place their subtitles. */
         val frameTop: Int, val frameHeight: Int,
         /** The picture, less any bars inside the frame. */
