@@ -65,7 +65,7 @@ public static class PlaylistRules
 }
 
 /// <summary>Each person's playlist records, one row per playlist in the plugin's database (and one for its broadcast schedule); each person's alone.</summary>
-public class PlaylistRecordBook
+public class PlaylistRecordBook : Raven.Companion.Titles.IFollowsTitles
 {
     /// <summary>The most entries a record keeps (a record from an app holding more is refused).</summary>
     public const int MaxEntries = 20_000;
@@ -149,6 +149,37 @@ public class PlaylistRecordBook
 
             _db.DeleteRecord(Kind, user.ToString("N"), Key(title, false, list is null, list));
             return true;
+        }
+    }
+
+    /// <inheritdoc />
+    public void MoveTitle(Guid from, Guid to)
+    {
+        lock (_lock)
+        {
+            foreach (var row in _db.Rows("SELECT owner || '|' || key, json FROM records WHERE kind = $k AND json LIKE $p", ("$k", Kind), ("$p", "%" + from.ToString("D") + "%")))
+            {
+                // A title on a watchlist stays under the id its list (the apps' own settings) has it by.
+                if (Read(row.Value) is not { } was || (was.List is not null && was.PlaylistId == from) || Read(row.Value.Replace(from.ToString("D"), to.ToString("D"), StringComparison.Ordinal)) is not { } now)
+                {
+                    continue;
+                }
+
+                var user = Guid.ParseExact(row.Key[..32], "N");
+                if (was.PlaylistId == from)
+                {
+                    if (Get(user, to, was.Broadcast, was.Rewatch, was.List) is { } there)
+                    {
+                        // Begun again under the new id already: both, the later sitting's place.
+                        var (later, earlier) = there.LastAtMs >= now.LastAtMs ? (there, now) : (now, there);
+                        now = later with { Watched = later.Watched.Concat(earlier.Watched).ToList(), Resume = later.Resume.Concat(earlier.Resume).DistinctBy(r => r.Key).ToDictionary(r => r.Key, r => r.Value) };
+                    }
+
+                    _db.DeleteRecord(Kind, user.ToString("N"), row.Key[33..]);
+                }
+
+                Write(user, now with { Watched = now.Watched.Distinct().ToList() });
+            }
         }
     }
 

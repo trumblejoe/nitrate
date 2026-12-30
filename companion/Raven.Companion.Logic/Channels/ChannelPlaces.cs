@@ -16,7 +16,7 @@ public readonly record struct ChannelUse(Guid Channel, Guid? Group = null)
 /// apart from their own Watched marks: a show watched on one channel hasn't moved on another, nor for
 /// the person themselves. What a channel plays for them follows from this alone (<see cref="ChannelPicks"/>).
 /// </summary>
-public class ChannelPlaces
+public class ChannelPlaces : Raven.Companion.Titles.IFollowsTitles
 {
     private const string Kind = "chplace";
     private readonly CompanionDb? _db;
@@ -78,6 +78,25 @@ public class ChannelPlaces
             }
 
             _db?.Execute("DELETE FROM records WHERE kind = $kind AND key LIKE $key", ("$kind", Kind), ("$key", channel.ToString("N") + "|%"));
+        }
+    }
+
+    /// <inheritdoc />
+    public void MoveTitle(Guid from, Guid to)
+    {
+        lock (_lock)
+        {
+            _db?.Execute(
+                "UPDATE OR REPLACE records SET key = replace(key, $f, $t) WHERE kind = $k AND key LIKE $p",
+                ("$f", from.ToString("N")), ("$t", to.ToString("N")), ("$k", Kind), ("$p", "%|" + from.ToString("N")));
+            foreach (var places in _known.Values)
+            {
+                foreach (var p in places.Where(p => p.Item == from).ToList())
+                {
+                    places.Remove(p);
+                    places.Add((p.Use, to));
+                }
+            }
         }
     }
 

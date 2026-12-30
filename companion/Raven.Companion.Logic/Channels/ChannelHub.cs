@@ -128,7 +128,7 @@ public class FileChannelStorage : IChannelStorage
 /// tunes in, and kept, so everyone sees the same guide; watching is always on demand from the
 /// start of a program (see <see cref="ChannelScheduler"/>).
 /// </summary>
-public class ChannelHub
+public class ChannelHub : Raven.Companion.Titles.IFollowsTitles
 {
     /// <summary>How far ahead the guide goes.</summary>
     public static readonly TimeSpan Ahead = TimeSpan.FromDays(3);
@@ -152,6 +152,34 @@ public class ChannelHub
         _time = time;
         _tz = tz ?? TimeZoneInfo.Local;
         _channels = storage.LoadAll().ToDictionary(c => c.Id);
+    }
+
+    /// <summary>The titles channels are made of.</summary>
+    public IReadOnlyList<Guid> Titles()
+    {
+        lock (_lock)
+        {
+            return _channels.Values.SelectMany(c => c.Sources.Concat(c.Blocks.SelectMany(b => b.Sources))).Select(s => s.Id).Distinct().ToList();
+        }
+    }
+
+    /// <inheritdoc />
+    public void MoveTitle(Guid from, Guid to)
+    {
+        lock (_lock)
+        {
+            foreach (var c in _channels.Values.ToList())
+            {
+                // In its lineup, its schedule and its places alike (those go by the short form).
+                var json = JsonSerializer.Serialize(c);
+                var moved = json.Replace(from.ToString("D"), to.ToString("D"), StringComparison.Ordinal).Replace(from.ToString("N"), to.ToString("N"), StringComparison.Ordinal);
+                if (moved != json)
+                {
+                    _channels[c.Id] = JsonSerializer.Deserialize<StoredChannel>(moved)!;
+                    _storage.Save(_channels[c.Id]);
+                }
+            }
+        }
     }
 
     /// <summary>The channels <paramref name="userId"/> can watch (admins: all but other people's personal ones), by number.</summary>

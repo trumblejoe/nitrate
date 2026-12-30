@@ -96,7 +96,7 @@ public record NotesPage(IReadOnlyList<NoteGroupView> Groups, IReadOnlyList<NoteV
 /// its groups when it was written and still share it with the writer. Nobody is ever told who else
 /// is in a note's audience; the apps also only show notes up to where the viewer has got (spoilers).
 /// </summary>
-public class TimelineNoteBook
+public class TimelineNoteBook : Raven.Companion.Titles.IFollowsTitles
 {
     /// <summary>The database kind.</summary>
     public const string Kind = "note";
@@ -238,6 +238,19 @@ public class TimelineNoteBook
         }
 
         mine.Add(now);
+    }
+
+    /// <inheritdoc />
+    public void MoveTitle(Guid from, Guid to)
+    {
+        foreach (var row in _db.Records(Kind, from.ToString("N")))
+        {
+            if (DbDiaryStorage.Read<TimelineNote>(row.Value) is { } note)
+            {
+                _db.PutRecord(Kind, to.ToString("N"), row.Key, JsonSerializer.Serialize(note with { ItemId = to }), note.At);
+                _db.DeleteRecord(Kind, from.ToString("N"), row.Key);
+            }
+        }
     }
 
     /// <summary>
