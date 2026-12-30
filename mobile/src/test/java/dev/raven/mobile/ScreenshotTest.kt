@@ -2407,7 +2407,7 @@ class ScreenshotTest {
             settleUntil("Customize didn't open on a film") { compose.onAllNodesWithText("Every film, show, season and episode page").fetchSemanticsNodes().isNotEmpty() }
             settle(1_000)
         }) { actions ->
-            androidx.navigation.compose.NavHost(actions.nav, dev.raven.mobile.ui.MainRoute) {
+            androidx.navigation.compose.NavHost(actions.nav as androidx.navigation.NavHostController, dev.raven.mobile.ui.MainRoute) {
                 composable<dev.raven.mobile.ui.MainRoute> { SettingsPageScreen(actions, SettingsPage.DISPLAY) }
                 composable<dev.raven.mobile.ui.DetailsRoute> { DetailsScreen(actions, it.toRoute<dev.raven.mobile.ui.DetailsRoute>().itemId, null) }
             }
