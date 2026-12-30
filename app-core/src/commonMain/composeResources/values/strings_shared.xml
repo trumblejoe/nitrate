@@ -3878,7 +3878,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="quick_rooting_for">Who are you rooting for?</string>
     <string name="quick_miss_something">Did I miss something?</string>
     <string name="quick_what_next">What do you think happens next?</string>
-    <string name="quick_best_scene">Best scene so far</string>
     <string name="quick_love_song">I love this song</string>
     <string name="quick_end_well">This won't end well</string>
     <string name="quick_deserve_better">They deserve better</string>
@@ -3949,6 +3948,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="quick_about_time">About time</string>
     <string name="quick_that_hurt">That hurt to watch</string>
     <string name="quick_hilarious">Hilarious</string>
+    <string name="quick_incredible">Incredible!</string>
+    <string name="quick_beautiful">Beautiful!</string>
     <string name="quick_which_one">Which one is that?</string>
     <string name="quick_why_do_that">Why would they do that?</string>
     <string name="quick_where_is_this">Where is this?</string>
@@ -3957,14 +3958,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="quick_how_long_left">How much is left?</string>
     <string name="quick_seen_before">Have you seen this before?</string>
     <string name="quick_are_they_ok">Are they okay?</string>
-    <string name="quick_gets_better">It gets better</string>
-    <string name="quick_slow_start">Slow start</string>
     <string name="quick_worst_plan">Worst plan ever</string>
     <string name="quick_smart_move">Smart move</string>
     <string name="quick_best_character">Best character</string>
     <string name="quick_suspicious">Very suspicious</string>
     <string name="quick_too_good">Too good to be true</string>
-    <string name="quick_underrated">So underrated</string>
     <string name="quick_not_buying_it">I'm not buying it</string>
     <string name="quick_ready">Ready?</string>
     <string name="quick_ready_when_you_are">Ready when you are</string>

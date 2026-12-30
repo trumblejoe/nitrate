@@ -38,7 +38,8 @@ object QuickReplies {
     /**
      * What anyone says while watching, by kind, in the order offered (original wording). Every line is
      * about the story, its characters or the people watching, never how it was made (acting, casting,
-     * stunts, effects, filming, sequels): that breaks the spell. The same goes for [SUITED].
+     * stunts, effects, filming, sequels) or a verdict on it as a show (pacing, best scene, underrated):
+     * that breaks the spell. The same goes for [SUITED].
      */
     val GROUPS: List<ReplyGroup> = listOf(
         ReplyGroup(words("quick_group_reactions"), listOf(
@@ -49,7 +50,8 @@ object QuickReplies {
             words("quick_cant_watch"),
             words("quick_whoa"), words("quick_no_no_no"), words("quick_unbelievable"),
             words("quick_goosebumps"), words("quick_speechless"), words("quick_about_time"),
-            words("quick_that_hurt"), words("quick_hilarious"),
+            words("quick_that_hurt"), words("quick_hilarious"), words("quick_incredible"),
+            words("quick_beautiful"),
         )),
         ReplyGroup(words("quick_group_answers"), listOf(
             words("quick_answer_yes"), words("quick_answer_no"), words("quick_maybe"),
@@ -75,13 +77,13 @@ object QuickReplies {
             words("quick_seen_before"), words("quick_are_they_ok"),
         )),
         ReplyGroup(words("quick_group_opinions"), listOf(
-            words("quick_love_this"), words("quick_best_scene"),
+            words("quick_love_this"),
             words("quick_love_song"), words("quick_end_well"), words("quick_deserve_better"),
             words("quick_dont_trust_them"), words("quick_new_favorite"),
-            words("quick_gets_better"), words("quick_slow_start"),
+
             words("quick_worst_plan"), words("quick_smart_move"),
             words("quick_best_character"), words("quick_suspicious"), words("quick_too_good"),
-            words("quick_underrated"), words("quick_not_buying_it"),
+            words("quick_not_buying_it"),
         )),
         ReplyGroup(words("quick_group_teasing"), listOf(
             words("quick_you_jumped"), words("quick_told_you"), words("quick_nice_try"),
