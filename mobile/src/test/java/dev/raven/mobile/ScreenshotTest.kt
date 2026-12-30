@@ -152,17 +152,18 @@ class ScreenshotTest {
         content: @Composable (AppActions) -> Unit,
     ) {
         val container = AppContainer(platform(dev.raven.android.AndroidPlatform(compose.activity, "test", "0")), "test", "0", serverOverride = server, downloadStoreOverride = MemoryDownloadStore(downloads))
-        // The family lock and what Customize was last asked for outlive a test in the same process too. The container reads the lock's file on this
-        // thread as it starts: waiting for the write without letting it run would never end.
-        val unlocked = kotlinx.coroutines.CoroutineScope(Dispatchers.Default).async { container.profiles.setTitleLock(dev.raven.core.family.TitleLockSettings()) }
-        while (!unlocked.isCompleted) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(2) }
         dev.raven.mobile.ui.CustomizeAsk.place.value = null
         dev.raven.mobile.ui.CustomizeAsk.title.value = null
-        kotlinx.coroutines.runBlocking {
+        // The container reads these files on this thread as it starts, so it runs on while they're set: blocking it
+        // (runBlocking) on a file whose first read waits for it would never end.
+        val ready = kotlinx.coroutines.CoroutineScope(Dispatchers.Main).async {
             // Stored settings outlive a test in the same process: start each one clean.
             container.displaySettings.import("user-1", emptyMap())
+            container.profiles.setTitleLock(dev.raven.core.family.TitleLockSettings())
             setup(container)
         }
+        while (!ready.isCompleted) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(2) }
+        kotlinx.coroutines.runBlocking { ready.await() }
         // Load artwork without background threads so it's on screen when the picture is taken.
         SingletonImageLoader.setUnsafe(
             ImageLoader.Builder(compose.activity)
