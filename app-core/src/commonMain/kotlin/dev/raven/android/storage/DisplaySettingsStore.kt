@@ -412,6 +412,12 @@ class DisplaySettingsStore(
             userId()?.let { stored<Map<String, LanguageChoice>>(it, TRACKS, emptyMap()).first() }.orEmpty()
     }
 
+    /** How often the user has sent each quick reply. */
+    fun repliesUsed(userId: String): Flow<Map<String, dev.raven.core.companion.ReplyUse>> = stored(userId, DisplayProfiles.REPLIES, emptyMap())
+
+    suspend fun replyUsed(userId: String, line: dev.raven.core.words.Words, nowMs: Long) =
+        updateStored(userId, DisplayProfiles.REPLIES, emptyMap<String, dev.raven.core.companion.ReplyUse>()) { dev.raven.core.companion.QuickReplies.used(it, line, nowMs) }
+
     /** Audiobook bookmarks for [userId], the same on every device. */
     fun bookmarks(userId: () -> String?): dev.raven.core.music.BookmarkStore = object : dev.raven.core.music.BookmarkStore {
         override fun bookmarks(itemId: String): Flow<List<dev.raven.core.music.Bookmark>> =

@@ -53,11 +53,13 @@ object DisplayProfiles {
      * spelling words; "writing:days:<device id>", what each device counted, added together).
      */
     const val WRITING = "writing:"
+    /** How often each quick reply was sent (core `companion/QuickReplies`), for the most used ones on every device. */
+    const val REPLIES = "replies"
     /** The old records' entries, removed wherever they're found. */
     const val OLD_PLAYLIST_RECORD = "plrec:"
 
-    /** Entries holding many choices of their own: display settings, each row's look, shared settings, each show's languages. */
-    private val MADE_OF_CHOICES = setOf(PREFS, ROWS, SHARED, TRACKS)
+    /** Entries holding many choices of their own: display settings, each row's look, shared settings, each show's languages, each reply's count. */
+    private val MADE_OF_CHOICES = setOf(PREFS, ROWS, SHARED, TRACKS, REPLIES)
 
     fun isBuiltIn(id: String) = BUILT_IN.any { it.id == id }
 
@@ -65,7 +67,7 @@ object DisplayProfiles {
      * Stays the same on every device: custom pages (and their rows), per-series languages,
      * audiobook bookmarks, saved layouts, the profile list and shared settings. Everything else belongs to a profile.
      */
-    fun isShared(name: String) = name == PAGES || name == TRACKS || name == PROFILES || name == SHARED || name.startsWith(BOOKMARKS) || name.startsWith(TRIP) || name.startsWith(PACKER) || name.startsWith(PLAYLIST_RECORD) || name.startsWith(WRITING) ||
+    fun isShared(name: String) = name == PAGES || name == TRACKS || name == PROFILES || name == SHARED || name == REPLIES || name.startsWith(BOOKMARKS) || name.startsWith(TRIP) || name.startsWith(PACKER) || name.startsWith(PLAYLIST_RECORD) || name.startsWith(WRITING) ||
         name.startsWith(SavedLayouts.PREFIX) ||
         name.startsWith(LAYOUT + PageKeys.custom(""))
 

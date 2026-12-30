@@ -224,7 +224,7 @@ internal object ChatKeptOpen {
 private fun rememberPicks(actions: AppActions, item: MediaItem?): QuickPicks {
     val container = actions.container
     val picks by produceState(QuickReplies.forTitle(item), item?.id) {
-        if (item != null) value = container.quickPicks(item)
+        if (item != null) container.quickPicksFlow(item).collect { value = it }
     }
     return picks
 }
@@ -245,6 +245,7 @@ fun PlayerChatPane(
     onClose: () -> Unit,
 ) {
     val container = actions.container
+    val picks = rememberPicks(actions, item)
     // The title's artwork behind it and its colour through it; people's own pictures.
     val art = remember(item?.id) { dev.raven.showviews.chatArtUrl(container.server, item) }
     val today = remember { "${dev.raven.android.nowMs() / 86_400_000}" }
@@ -254,7 +255,8 @@ fun PlayerChatPane(
         people = chip?.group?.others.orEmpty().map { dev.raven.core.partners.SessionPerson(it.id, it.name) },
         who = WithChip.chatWho(chip, chatTitle).text(),
         positionMs = positionMs,
-        picks = rememberPicks(actions, item),
+        picks = picks,
+        onSaid = { container.replySent(it, picks) },
         onTurn = { on -> turnGroupChat(actions, chat, on, positionMs()) },
         reactions = container.companionOffers("notereactions"),
         replies = container.companionOffers("notereplies"),
@@ -281,6 +283,8 @@ fun ChatPane(
     art: String? = null,
     /** Who it's with, for the faces beside its name (none given: whoever has written). */
     people: List<dev.raven.core.partners.SessionPerson> = emptyList(),
+    /** A message went out (the most used replies are counted). */
+    onSaid: suspend (String) -> Unit = {},
 ) = AlwaysDark {
     val tint by dev.raven.mobile.platform.rememberArtworkColor(art)
     val said by chat.history.collectAsState()
@@ -292,7 +296,7 @@ fun ChatPane(
         Modifier.fillMaxSize().padding(horizontal = 14.dp).padding(top = 6.dp, bottom = 10.dp).imePadding(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Conversation(chat, who, positionMs, picks, offsetAt, onTurn, showList, reactions, replies, onClose, people)
+        Conversation(chat, who, positionMs, picks, offsetAt, onTurn, showList, reactions, replies, onClose, people, onSaid)
     } }
     }
 }
@@ -316,6 +320,7 @@ private fun ColumnScope.Conversation(
     replies: Boolean,
     onClose: () -> Unit,
     people: List<dev.raven.core.partners.SessionPerson>,
+    onSaid: suspend (String) -> Unit,
 ) {
     val on by chat.on.collectAsState()
     val unread by chat.unread.collectAsState()
@@ -342,7 +347,7 @@ private fun ColumnScope.Conversation(
         val answering = replying.takeIf { kind == ChatKind.TEXT }
         scope.launch {
             chat.send(text, kind, positionMs(), answering)
-                .onSuccess { if (kind == ChatKind.TEXT) { draft = ""; replying = null }; sendProblem = null }
+                .onSuccess { if (kind == ChatKind.TEXT) { draft = ""; replying = null; onSaid(text) }; sendProblem = null }
                 .onFailure { sendProblem = it.said() ?: getString(Res.string.group_sheet_send_failed) }
         }
     }

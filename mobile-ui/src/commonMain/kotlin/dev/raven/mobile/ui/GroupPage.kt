@@ -48,6 +48,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.clip
@@ -669,18 +672,30 @@ internal fun ChatListButtons(open: ChatList?, onOpen: (ChatList?) -> Unit) = Row
     }
 }
 
-/** The replies by heading ("For this" first), as many to a line as fit; a tap sends one. */
+/** The replies, a page for each kind under a row of tabs (the user's most used first, once there are any): a tab or a swipe turns the page, a tap sends one. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun ReplyList(groups: List<Pair<String, List<String>>>, modifier: Modifier = Modifier.heightIn(max = 320.dp), onPick: (String) -> Unit) {
-    LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(groups) { (name, lines) ->
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    lines.forEach { ReplyPill(it) { onPick(it) } }
-                }
+internal fun ReplyList(groups: List<Pair<String, List<String>>>, modifier: Modifier = Modifier.height(300.dp), onPick: (String) -> Unit) {
+    val pages = androidx.compose.foundation.pager.rememberPagerState { groups.size }
+    val tabs = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(pages.currentPage) { tabs.animateScrollToItem((pages.currentPage - 1).coerceAtLeast(0)) }
+    Column(modifier.fillMaxWidth()) {
+        LazyRow(state = tabs, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(groups.size) { i ->
+                val chosen = i == pages.currentPage
+                Box(
+                    Modifier.heightIn(min = 40.dp).clip(pillShape()).background(if (chosen) accentColor().copy(alpha = 0.45f) else Color.Transparent)
+                        .selectable(selected = chosen, role = androidx.compose.ui.semantics.Role.Tab) { scope.launch { pages.animateScrollToPage(i) } }.padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(groups[i].first, style = MaterialTheme.typography.labelLarge, color = if (chosen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant) }
             }
+        }
+        androidx.compose.foundation.pager.HorizontalPager(pages, Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.Top, pageSpacing = 12.dp) { page ->
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) { groups[page].second.forEach { ReplyPill(it) { onPick(it) } } }
         }
     }
 }
