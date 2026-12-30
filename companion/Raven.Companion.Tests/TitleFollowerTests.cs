@@ -16,6 +16,7 @@ namespace Raven.Companion.Tests;
 public class TitleFollowerTests
 {
     private static readonly Guid Films = Guid.NewGuid();
+    private static readonly string[] Private = ["sitting", "watchlog", "watchq", "watchundo", "chplace", "childlimits", "childminutes", "childday"];
     private readonly FakeTimeProvider _time = new(DateTimeOffset.Parse("2026-12-30T20:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
     private readonly CompanionDb _db = new(":memory:");
     private readonly Library _library = new();
@@ -108,8 +109,13 @@ public class TitleFollowerTests
         var record = records.Get(_sam, list)!;
         Assert.Equal(new[] { _new, begun }, record.Watched);
         Assert.Equal((_new, 70_000L), (record.LastId!.Value, record.Resume[_new]));
-        // The apps' watchlist still names the old one.
-        Assert.NotNull(records.Get(_sam, _old, list: "l1"));
+        Assert.Null(records.Get(_sam, _old, list: "l1"));
+        Assert.NotNull(records.Get(_sam, _new, list: "l1"));
+
+        // A device away meanwhile sends the old id: that follows too, after a restart as well.
+        records.Put(_kim, new(list, [_old], new Dictionary<Guid, long>(), _old, 6));
+        new TitleFollower(_db, _library, [records], () => [], NullLogger.Instance).Look();
+        Assert.Equal(new[] { _new }, records.Get(_kim, list)!.Watched);
         Assert.Contains(_new.ToString("D"), _db.Records("diary", _sam.ToString("N")).Single().Value, StringComparison.Ordinal);
         Assert.Equal(new[] { _new }, places.Watched(_sam, use));
         Assert.Equal(new[] { _new }, new ChannelPlaces(_db, _time).Watched(_sam, use));
@@ -174,8 +180,19 @@ public class TitleFollowerTests
         _db.PutRecord("diary", _kim.ToString("N"), "torn", "{torn", 1);
         _db.PutRecord("catalog-place", _kim.ToString("N"), "c|b", "4", 1);
         _db.PutRecord("note", _old.ToString("N"), "n1", $"{{\"UserId\":\"{_kim:D}\"}}", 1);
+        var devices = new Raven.Companion.Devices.DeviceHub(new DbDeviceReportStorage(_db), _time);
+        using var summary = System.Text.Json.JsonDocument.Parse("{}");
+        foreach (var who in new[] { _sam, _kim })
+        {
+            devices.Report(who, "x", "tv", "TV", summary.RootElement.Clone());
+            foreach (var kind in Private)
+            {
+                _db.PutRecord(kind, who.ToString("N"), "k", "{}", 1);
+            }
+        }
+
         List<Guid> accounts = [_sam, _kim];
-        var keeper = new AccountKeeper(_db, () => accounts, diary, partners, _time);
+        var keeper = new AccountKeeper(_db, () => accounts, diary, partners, devices, _time);
         Assert.Empty(keeper.Look());
 
         // No account readable at all: nothing is decided, however long.
@@ -197,17 +214,120 @@ public class TitleFollowerTests
         _time.Advance(AccountKeeper.Wait);
         Assert.Equal(new[] { _kim }, keeper.Look());
         Assert.Empty(keeper.Look());
-        foreach (var kind in new[] { "diary", "plrecord", "catalog-place" })
+        foreach (var kind in new[] { "diary", "plrecord", "catalog-place" }.Concat(Private))
         {
             Assert.Empty(_db.Records(kind, _kim.ToString("N")));
         }
 
         Assert.Single(_db.Records("diary", _sam.ToString("N")));
         Assert.Single(_db.Records("plrecord", _sam.ToString("N")));
+        Assert.All(Private, k => Assert.Single(_db.Records(k, _sam.ToString("N"))));
+        Assert.Equal(new[] { _sam }, devices.People());
         Assert.Single(_db.Records("note", null));
         var state = new DbPartnerStorage(_db, null, _time).Load();
         Assert.Equal(_sam, state.Groups.Single().Resume.Single().Member);
         Assert.Single(state.Groups[0].Watched);
+    }
+
+    [Fact]
+    public void ASongIsKnownByItsAlbumAndNumber()
+    {
+        TitleIdentity Song(string name, string at, string? id = null) =>
+            new("Audio", new(name, null, id is null ? new Dictionary<string, string>() : new() { ["MusicBrainzTrack"] = id }), [Films], Album: "Artist|Album|" + at);
+        Assert.True(Song("One", "1.1").Is(Song("one", "1.1")));
+        Assert.True(Song("One", "1.1", "a").Is(Song("One (Live)", "1.2", "a")));
+        Assert.False(Song("One", "1.1", "a").Is(Song("One", "1.1", "b")));
+        Assert.False(Song("One", "1.1").Is(Song("One", "1.2")));
+    }
+
+    [Fact]
+    public void AReplacedTitleGoesBackToItsPlaceInAList()
+    {
+        var (a, c, list) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var shelf = new Shelf { Lists = { [list] = [a, _old, c] } };
+        foreach (var (id, name) in new[] { (list, "List"), (a, "A"), (_old, "Heat"), (c, "C") })
+        {
+            _library.Items[id] = Film(Named(name));
+        }
+
+        var lists = new TitleLists(_db, shelf, _library, _time);
+        var follower = new TitleFollower(_db, _library, [lists], lists.Look, NullLogger.Instance);
+        follower.Look();
+
+        // Its file is gone, and Jellyfin has taken it out; someone takes A out and puts a new one in meanwhile.
+        var added = Guid.NewGuid();
+        _library.Items[added] = Film(Named("Added"));
+        _library.Items.Remove(_old);
+        shelf.Lists[list] = [a, c, added];
+        follower.Look();
+        shelf.Lists[list] = [c, added];
+        follower.Look();
+        Assert.Equal(0, shelf.Fills);
+        _library.Items[_new] = Film(Named("Heat"));
+        Assert.Equal(1, follower.Look());
+        Assert.Equal(new[] { _new, c, added }, shelf.Lists[list]);
+
+        // Nothing more to do; and one taken out by someone stays out.
+        follower.Look();
+        Assert.Equal(1, shelf.Fills);
+        shelf.Lists[list] = [c, added];
+        follower.Look();
+        follower.Look();
+        Assert.Equal(new[] { c, added }, shelf.Lists[list]);
+
+        // Gone for a while and back under its own name: back in its place; gone for too long: not.
+        _library.Items.Remove(added, out var film);
+        shelf.Lists[list] = [c];
+        follower.Look();
+        _library.Items[added] = film!;
+        follower.Look();
+        Assert.Equal(new[] { c, added }, shelf.Lists[list]);
+        _library.Items.Remove(added);
+        shelf.Lists[list] = [c];
+        follower.Look();
+        _time.Advance(TitleLists.Wait + TimeSpan.FromDays(1));
+        _library.Items[added] = film!;
+        follower.Look();
+        Assert.Equal(new[] { c }, shelf.Lists[list]);
+    }
+
+    [Fact]
+    public void SyncedSettingsFollowOnTheServer()
+    {
+        var (o, n, other) = (_old.ToString("D"), _new.ToString("D"), Guid.NewGuid().ToString("D"));
+        var moved = TitleSettings.Move(
+            new Dictionary<string, string>
+            {
+                ["watchlist:1"] = $$"""{"id":"1","name":"Été","titles":[{"id":"{{other}}","addedAtMs":5},{"id":"{{o}}","addedAtMs":1798497684459}]}""",
+                ["watchlist:2"] = $$"""{"titles":[{"id":"{{n}}"},{"id":"{{o}}"}]}""",
+                ["tracks"] = $$$"""{"{{{o}}}":{"audio":"jpn"},"{{{other}}}":{"audio":"eng"}}""",
+                ["shared"] = $$"""{"ownSpoilerShows":["{{o}}","{{n}}"],"hideSpoilers":true}""",
+                [$"p:a:ttheme:{o}"] = """{"a":1}""",
+                [$"p:b:ttheme:{o}"] = """{"a":1}""",
+                [$"p:b:ttheme:{n}"] = """{"a":2}""",
+                ["prefs"] = "{ \"x\" : 1 }",
+            }, o, n)!;
+        Assert.Equal($$"""{"id":"1","name":"Été","titles":[{"id":"{{other}}","addedAtMs":5},{"id":"{{n}}","addedAtMs":1798497684459}]}""", moved["watchlist:1"]);
+        Assert.Equal($$"""{"titles":[{"id":"{{n}}"}]}""", moved["watchlist:2"]);
+        Assert.Equal($$$"""{"{{{n}}}":{"audio":"jpn"},"{{{other}}}":{"audio":"eng"}}""", moved["tracks"]);
+        Assert.Equal($$"""{"ownSpoilerShows":["{{n}}"],"hideSpoilers":true}""", moved["shared"]);
+        Assert.Equal(("""{"a":1}""", """{"a":2}""", "{ \"x\" : 1 }", 7), (moved[$"p:a:ttheme:{n}"], moved[$"p:b:ttheme:{n}"], moved["prefs"], moved.Count));
+        Assert.Null(TitleSettings.Move(moved, o, n));
+    }
+
+    private sealed class Shelf : IListShelf
+    {
+        public Dictionary<Guid, List<Guid>> Lists { get; } = new();
+
+        public int Fills { get; private set; }
+
+        public IReadOnlyList<(Guid Id, IReadOnlyList<Guid> Entries)> All() => Lists.Select(l => (l.Key, (IReadOnlyList<Guid>)l.Value)).ToList();
+
+        public void Fill(Guid list, IReadOnlyList<Guid> entries)
+        {
+            Fills++;
+            Lists[list] = entries.ToList();
+        }
     }
 
     private sealed class Channels(List<StoredChannel> all) : IChannelStorage

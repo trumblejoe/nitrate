@@ -74,7 +74,7 @@ public interface ICollectionShelf
 }
 
 /// <summary>What the Companion keeps about franchise collections, and the admin's settings for them, in its database.</summary>
-public class FranchiseStore
+public class FranchiseStore : Raven.Companion.Titles.IFollowsTitles
 {
     private const string Kind = "franchises";
     private readonly CompanionDb? _db;
@@ -108,6 +108,17 @@ public class FranchiseStore
                 _settings = value with { Least = Math.Clamp(value.Least, 2, 50) };
                 _db?.PutPair("settings", Kind, JsonSerializer.Serialize(_settings));
             }
+        }
+    }
+
+    /// <inheritdoc />
+    public void MoveTitle(Guid from, Guid to)
+    {
+        IReadOnlyList<Guid> Moved(IReadOnlyList<Guid> ids) => ids.Select(i => i == from ? to : i).Distinct().ToList();
+        // What the keeper put in, and what people took out, which stays out.
+        foreach (var (key, f) in All().Where(f => f.Value.Put.Contains(from) || f.Value.KeptOut.Contains(from)).ToList())
+        {
+            Put(key, f with { Put = Moved(f.Put), KeptOut = Moved(f.KeptOut) });
         }
     }
 

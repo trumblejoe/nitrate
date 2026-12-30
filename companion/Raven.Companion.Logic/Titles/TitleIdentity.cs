@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Jellyfin.Data.Enums;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Audio;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
@@ -26,13 +27,14 @@ public record Work(string Name, int? Year, IReadOnlyDictionary<string, string> I
 /// What a title in the library is, apart from the id Jellyfin gives it (made from its file's path, so a
 /// renamed file, or a better copy under another name, is another id).
 /// </summary>
-/// <param name="Kind">"Movie", "Series" or "Episode".</param>
-/// <param name="Work">The film, or the show (an episode's too).</param>
+/// <param name="Kind">"Movie", "Series", "Episode" or "Audio" (a song).</param>
+/// <param name="Work">The film or song, or the show (an episode's too).</param>
 /// <param name="Libraries">The libraries it's in: the same title in another one (a 4K library not everyone sees) is another copy, never its replacement.</param>
 /// <param name="SeriesId">An episode's show, by Jellyfin's id.</param>
 /// <param name="Season">An episode's season.</param>
 /// <param name="Episode">An episode's number.</param>
 /// <param name="Last">The last episode in its file, where that holds several.</param>
+/// <param name="Album">A song's album and its artist, its disc and its number: with its name, what it is without a MusicBrainz id.</param>
 public record TitleIdentity(
     string Kind,
     Work Work,
@@ -40,13 +42,14 @@ public record TitleIdentity(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? SeriesId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Season = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Episode = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Last = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Last = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Album = null)
 {
     /// <summary>Whether they're the same title, in the same library.</summary>
     public bool Is(TitleIdentity other) =>
         Kind == other.Kind && Libraries.Intersect(other.Libraries).Any()
         && (Kind != "Episode"
-            ? Work.Is(other.Work)
+            ? Work.Is(other.Work) || (Album is not null && Album == other.Album && string.Equals(Work.Name, other.Work.Name, StringComparison.OrdinalIgnoreCase) && !Work.Ids.Keys.Any(other.Work.Ids.ContainsKey))
             : Season is not null && Episode is not null && (Season, Episode, Last ?? Episode) == (other.Season, other.Episode, other.Last ?? other.Episode)
                 && (SeriesId == other.SeriesId || Work.Is(other.Work)));
 }
@@ -54,7 +57,7 @@ public record TitleIdentity(
 /// <summary>The library, as following titles needs it.</summary>
 public interface ITitleLibrary
 {
-    /// <summary>What <paramref name="id"/> is; null when it isn't there, or isn't a film, show or episode with a file.</summary>
+    /// <summary>What <paramref name="id"/> is; null when it isn't there, or isn't a film, show, episode or song with a file.</summary>
     TitleIdentity? Of(Guid id);
 
     /// <summary>Whether anything in the library has the id.</summary>
@@ -67,7 +70,7 @@ public interface ITitleLibrary
 /// <summary>Jellyfin's library.</summary>
 public class JellyfinTitleLibrary(ILibraryManager library) : ITitleLibrary
 {
-    private static readonly string[] Providers = ["Tmdb", "Tvdb", "Imdb"];
+    private static readonly string[] Providers = ["Tmdb", "Tvdb", "Imdb", "MusicBrainzRecording", "MusicBrainzTrack"];
 
     /// <inheritdoc />
     public TitleIdentity? Of(Guid id) => library.GetItemById(id) is { IsVirtualItem: false } item ? Of(item) : null;
@@ -80,7 +83,7 @@ public class JellyfinTitleLibrary(ILibraryManager library) : ITitleLibrary
     {
         if (title.Kind != "Episode")
         {
-            return Works(title.Kind == "Movie" ? BaseItemKind.Movie : BaseItemKind.Series, title.Work).Select(Known).OfType<(Guid, TitleIdentity)>();
+            return Works(title.Kind == "Movie" ? BaseItemKind.Movie : title.Kind == "Audio" ? BaseItemKind.Audio : BaseItemKind.Series, title.Work).Select(Known).OfType<(Guid, TitleIdentity)>();
         }
 
         var shows = title.SeriesId is { } id && library.GetItemById(id) is Series same ? [same] : Works(BaseItemKind.Series, title.Work);
@@ -111,6 +114,7 @@ public class JellyfinTitleLibrary(ILibraryManager library) : ITitleLibrary
         return item switch
         {
             Movie or Series => new TitleIdentity(item is Movie ? "Movie" : "Series", WorkOf(item), libraries),
+            Audio { Album.Length: > 0 } a => new TitleIdentity("Audio", WorkOf(a), libraries, Album: string.Join('|', a.AlbumArtists.Append(a.Album).Append($"{a.ParentIndexNumber}.{a.IndexNumber}"))),
             Episode e when e.Series is { } show => new TitleIdentity("Episode", WorkOf(show), libraries, show.Id, e.ParentIndexNumber, e.IndexNumber, e.IndexNumberEnd),
             _ => null,
         };

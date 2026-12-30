@@ -25,6 +25,9 @@ public partial class TitleFollower
     /// <summary>The database kind of what each title is.</summary>
     public const string Kind = "title-identity";
 
+    /// <summary>The database kind of where titles went: old id, new id. A device away meanwhile may still send the old one.</summary>
+    private const string MovedKind = "title-moved";
+
     /// <summary>Where titles are mentioned.</summary>
     private static readonly string[] Mentioned = ["group", "group-watched", "group-resume", "group-nights", "group-invite", "plrecord", "diary", "chplace", "thread", "note"];
 
@@ -55,6 +58,7 @@ public partial class TitleFollower
     public int Look(bool onlyNew = false, CancellationToken cancellationToken = default)
     {
         var known = _db.Pairs(Kind);
+        var went = _db.Pairs(MovedKind);
         var moved = 0;
         foreach (var id in Ids())
         {
@@ -72,6 +76,17 @@ public partial class TitleFollower
                 {
                     _db.PutPair(Kind, key, json);
                 }
+
+                // Back under its first name.
+                if (went.ContainsKey(key))
+                {
+                    _db.DeletePair(MovedKind, key);
+                }
+            }
+            else if (went.TryGetValue(key, out var where) && Guid.ParseExact(where, "N") is var gone && _library.Has(gone) && !_library.Has(id))
+            {
+                Move(id, gone);
+                _seen.Remove(id);
             }
             else if (!known.TryGetValue(key, out var json))
             {
@@ -79,9 +94,11 @@ public partial class TitleFollower
             }
             else if (!_library.Has(id) && Read(json) is { } was && Replacement(id, was) is { } to)
             {
-                foreach (var f in _followers)
+                Move(id, to);
+                _seen.Remove(id);
+                foreach (var earlier in went.Where(w => w.Value == key).Select(w => w.Key).Append(key))
                 {
-                    f.MoveTitle(id, to);
+                    _db.PutPair(MovedKind, earlier, to.ToString("N"));
                 }
 
                 // Last, so a stop part-way is carried on with at the next look.
@@ -93,6 +110,17 @@ public partial class TitleFollower
         }
 
         return moved;
+    }
+
+    /// <summary>The ids in a text.</summary>
+    internal static IEnumerable<Guid> Ids(string text) => AnId().Matches(text).Select(m => Guid.Parse(m.ValueSpan));
+
+    private void Move(Guid from, Guid to)
+    {
+        foreach (var f in _followers)
+        {
+            f.MoveTitle(from, to);
+        }
     }
 
     private static TitleIdentity? Read(string json)
@@ -117,10 +145,7 @@ public partial class TitleFollower
         {
             foreach (var (key, json) in _db.Records(kind, null))
             {
-                foreach (Match m in AnId().Matches(key + " " + json))
-                {
-                    ids.Add(Guid.Parse(m.ValueSpan));
-                }
+                ids.UnionWith(Ids(key + " " + json));
             }
         }
 

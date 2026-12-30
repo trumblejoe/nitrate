@@ -249,22 +249,34 @@ public static class LogicServices
             sp.GetRequiredService<ILogger<Raven.Companion.Storage.CompanionDb>>()));
         serviceCollection.AddHostedService<Raven.Companion.Storage.DatabaseCopier>();
         // What's kept by a title follows it when its file is replaced under another name.
-        serviceCollection.AddSingleton(sp => new Raven.Companion.Titles.TitleFollower(
-            sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
-            new Raven.Companion.Titles.JellyfinTitleLibrary(sp.GetRequiredService<ILibraryManager>()),
-            [
-                sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<Raven.Companion.Playlists.PlaylistRecordBook>(), sp.GetRequiredService<Raven.Companion.Diary.DiaryHub>(),
-                sp.GetRequiredService<ChannelHub>(), sp.GetRequiredService<ChannelPlaces>(),
-                sp.GetRequiredService<Raven.Companion.Insights.ThreadBook>(), sp.GetRequiredService<Raven.Companion.Insights.TimelineNoteBook>(),
-            ],
-            sp.GetRequiredService<ChannelHub>().Titles,
-            sp.GetRequiredService<ILogger<Raven.Companion.Titles.TitleFollower>>()));
+        serviceCollection.AddSingleton<Raven.Companion.Titles.ITitleLibrary, Raven.Companion.Titles.JellyfinTitleLibrary>();
+        serviceCollection.AddSingleton<Raven.Companion.Titles.IListShelf, Raven.Companion.Titles.JellyfinListShelf>();
+        serviceCollection.AddSingleton<Raven.Companion.Titles.TitleLists>();
+        serviceCollection.AddSingleton<Raven.Companion.Titles.IAppSettings, Raven.Companion.Titles.JellyfinAppSettings>();
+        serviceCollection.AddSingleton<Raven.Companion.Titles.TitleSettings>();
+        serviceCollection.AddSingleton(sp =>
+        {
+            var channels = sp.GetRequiredService<ChannelHub>();
+            var lists = sp.GetRequiredService<Raven.Companion.Titles.TitleLists>();
+            var settings = sp.GetRequiredService<Raven.Companion.Titles.TitleSettings>();
+            return new Raven.Companion.Titles.TitleFollower(
+                sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
+                sp.GetRequiredService<Raven.Companion.Titles.ITitleLibrary>(),
+                [
+                    sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<Raven.Companion.Playlists.PlaylistRecordBook>(), sp.GetRequiredService<Raven.Companion.Diary.DiaryHub>(),
+                    channels, sp.GetRequiredService<ChannelPlaces>(),
+                    sp.GetRequiredService<Raven.Companion.Insights.ThreadBook>(), sp.GetRequiredService<Raven.Companion.Insights.TimelineNoteBook>(),
+                    sp.GetRequiredService<Raven.Companion.Franchises.FranchiseStore>(), lists, settings,
+                ],
+                () => lists.Look().Concat(channels.Titles()).Concat(settings.Titles()),
+                sp.GetRequiredService<ILogger<Raven.Companion.Titles.TitleFollower>>());
+        });
         serviceCollection.AddHostedService<Raven.Companion.Titles.TitleFollowing>();
         // What was a deleted account's alone goes with it.
         serviceCollection.AddSingleton(sp => new Raven.Companion.Accounts.AccountKeeper(
             sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
             () => sp.GetRequiredService<IUserManager>().GetUsers().Select(u => u.Id).ToList(),
-            sp.GetRequiredService<Raven.Companion.Diary.DiaryHub>(), sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<Raven.Companion.Diary.DiaryHub>(), sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<Raven.Companion.Devices.DeviceHub>(), sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddHostedService<Raven.Companion.Accounts.AccountKeeping>();
         // Subtitle readings for track kinds, and the household's ways of watching.
         serviceCollection.AddSingleton(sp => new Raven.Companion.Tracks.TrackFactsStore(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()));

@@ -159,8 +159,7 @@ public class PlaylistRecordBook : Raven.Companion.Titles.IFollowsTitles
         {
             foreach (var row in _db.Rows("SELECT owner || '|' || key, json FROM records WHERE kind = $k AND json LIKE $p", ("$k", Kind), ("$p", "%" + from.ToString("D") + "%")))
             {
-                // A title on a watchlist stays under the id its list (the apps' own settings) has it by.
-                if (Read(row.Value) is not { } was || (was.List is not null && was.PlaylistId == from) || Read(row.Value.Replace(from.ToString("D"), to.ToString("D"), StringComparison.Ordinal)) is not { } now)
+                if (Read(row.Value) is not { } was || Read(row.Value.Replace(from.ToString("D"), to.ToString("D"), StringComparison.Ordinal)) is not { } now)
                 {
                     continue;
                 }

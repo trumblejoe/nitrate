@@ -227,6 +227,28 @@ public class DeviceHub
         }
     }
 
+    /// <summary>Everyone with a report.</summary>
+    public IReadOnlyCollection<Guid> People()
+    {
+        lock (_lock)
+        {
+            return _storage.Load().Select(r => r.UserId).ToHashSet();
+        }
+    }
+
+    /// <summary>Forgets every report of a person's devices (their account is deleted).</summary>
+    public void Forget(Guid userId)
+    {
+        lock (_lock)
+        {
+            var all = _storage.Load();
+            if (all.RemoveAll(r => r.UserId == userId) > 0)
+            {
+                _storage.Save(all);
+            }
+        }
+    }
+
     /// <summary>Forgets one report.</summary>
     public bool Forget(Guid userId, string deviceId)
     {
