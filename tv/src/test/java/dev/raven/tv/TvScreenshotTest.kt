@@ -5086,6 +5086,9 @@ class TvScreenshotTest {
     /** Skip intro goes back to watching: the controls fade (never focus on play/pause), whether they were up or not. */
     private fun skipIntroWatchesOn(name: String, controlsUp: Boolean) = shoot(name, act = {
         fun controls() = shows("More")
+        // Nothing starts by itself here (no plan), and paused, the controls stay.
+        compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.MediaPlay) }
+        settle(300)
         press("menu")
         settle(600)
         check(focusedHasText("Skip intro")) { "Skip intro has focus; focused: ${focusedNodes()}" }
