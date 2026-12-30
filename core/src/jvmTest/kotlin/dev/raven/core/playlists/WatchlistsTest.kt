@@ -104,4 +104,56 @@ class WatchlistsTest {
         assertEquals(ways[2], Viewing.current(ways, null, list = evenings.run(show)))
         assertTrue(Viewing.choices(emptyList()).isEmpty())
     }
+
+    private fun moved(list: Watchlist, at: Long = 1_000) = Watchlists.away(list, "show", at)
+
+    @Test fun aMovedTitleIsOutOfTheUsersOwnRowUntilTheyWatchItOnTheirOwn() {
+        val lists = listOf(moved(mornings), evenings)
+        val own = MediaRow(ContinueAndNext.KEY, Words.plain("Continue"), listOf(episodes[2], MediaItem("other", "Film", ItemKind.MOVIE), card("e1", mornings.run(show)), card("p1", "order")), RowDisplay())
+        assertEquals(listOf("other", "e1", "p1"), WatchlistTabs.own(own, lists).items.map { it.id }, "the list's own card and the playlist's stay")
+        assertEquals(listOf("other", "p1"), WatchlistTabs.only(own, WatchlistTabs.of(own, lists), null, lists).items.map { it.id })
+        assertEquals(listOf("e3", "other", "e1"), WatchlistTabs.own(own, listOf(Watchlists.away(mornings, "order", 5))).items.map { it.id }, "a playlist moved")
+        assertEquals(own, WatchlistTabs.own(own, listOf(mornings, evenings)), "only added: nothing leaves")
+        assertFalse(Watchlists.returned(1_000, null) || Watchlists.returned(1_000, 1_000))
+        assertTrue(Watchlists.returned(0, 90_000))
+    }
+
+    @Test fun offItsLastListItIsBackInIndividual() {
+        val both = listOf(moved(mornings), evenings)
+        val still = Watchlists.takenOff(both, mornings.id, "show")
+        assertEquals(mapOf("show" to 1_000L), Watchlists.away(still), "still on another: it stays out")
+        val evening = still.single { it.id == evenings.id }
+        assertTrue(Watchlists.away(Watchlists.takenOff(listOf(evening), evenings.id, "show")).isEmpty())
+        assertTrue(Watchlists.away(Watchlists.takenOff(listOf(mornings, evenings), mornings.id, "show")).isEmpty(), "only added: nothing to hand on")
+    }
+
+    private fun own(watched: Int, resume: Long = 0) = Watchlists.ownPlace("x", episodes.mapIndexed { i, e -> e.copy(user = e.user.copy(played = i < watched, positionMs = if (i == watched) resume else 0)) }, 7)
+
+    @Test fun saysWhatTakingOneProgressOverAnotherChanges() {
+        assertEquals("e2" to setOf("e1"), own(1).lastId to own(1).watched)
+        assertEquals(PlaceChanges(2, 0, false), Watchlists.changes(episodes, own(1), own(3)))
+        assertEquals(PlaceChanges(0, 2, false), Watchlists.changes(episodes, own(3), own(1)))
+        assertEquals(PlaceChanges(0, 0, true), Watchlists.changes(episodes, own(1), own(1, 90_000)))
+        assertTrue(Watchlists.changes(episodes, own(2, 60_000), own(2, 60_900)).none)
+        assertEquals("watchlist_marks_episodes" to 2, WatchlistWords.changes(PlaceChanges(2, 0, true), ItemKind.SERIES).let { it.key to it.count })
+        assertEquals("watchlist_unmarks_titles", WatchlistWords.changes(PlaceChanges(0, 1, false), ItemKind.MOVIE).key)
+        assertEquals("watchlist_marks_both", WatchlistWords.changes(PlaceChanges(1, 1, false), ItemKind.SERIES).key)
+        assertEquals("watchlist_place_into", Watchlists.placeIn(own(1, 600_000), episodes).key)
+        assertEquals("watchlist_place_episode", Watchlists.placeIn(own(1), episodes).key)
+    }
+
+    @Test fun offersWhatATitleCanDoWhereItIsShown() {
+        fun actions(s: ShownTitle?) = s?.actions
+        val all = listOf(WatchlistAction.ADD, WatchlistAction.MOVE, WatchlistAction.REMOVE)
+        assertEquals(all.take(2), actions(Watchlists.shownOn(episodes[0], null, false)))
+        assertEquals(all, actions(Watchlists.shownOn(episodes[0], mornings.run(show), false)))
+        assertEquals(all.take(1), actions(Watchlists.shownOn(episodes[0], null, true)), "a group's page")
+        assertEquals(all.take(1), actions(Watchlists.shownOn(episodes[0], PlaylistRuns.rewatch("show"), false)))
+        assertEquals(all.take(1), actions(Watchlists.shownOn(MediaItem("set", "Films", ItemKind.BOX_SET), null, false)))
+        // Cards: a list's stands for its title there, a playlist's for the playlist.
+        assertEquals(order to mornings.id, Watchlists.shownOn(card("e1", mornings.run(order)), listOf(mornings))!!.let { it.title to it.listId })
+        assertEquals(ItemKind.PLAYLIST to null, Watchlists.shownOn(card("e1", "order"), emptyList())!!.let { it.title.kind to it.listId })
+        assertNull(Watchlists.shownOn(card("e1", PlaylistRuns.rewatch("show")), emptyList()))
+        assertNull(Watchlists.shownOn(episodes[0].copy(watchGroupId = "g"), emptyList()))
+    }
 }

@@ -678,9 +678,69 @@ class PlaylistPlaying(
     // ---- Watchlists: each title's own place on each of them (core Watchlists) ----
 
     /** What's in [title], in order, with the user's own marks (a playlist's: its own record's): what tells where they are in it. */
-    suspend fun ownEntries(title: dev.raven.core.playlists.WatchlistTitle): List<MediaItem> {
-        if (title.kind == dev.raven.core.model.ItemKind.PLAYLIST) return entries(title.id)
-        return rawEntries(PlaylistRuns.listed(title.id, title.kind, ""))
+    suspend fun ownEntries(title: dev.raven.core.playlists.WatchlistTitle, fresh: Boolean = false): List<MediaItem> {
+        if (fresh) server.stopsSettled()
+        val within = if (fresh) 0L else KEEP_MS
+        if (title.kind == dev.raven.core.model.ItemKind.PLAYLIST) return entries(title.id, fresherThanMs = within)
+        return rawEntries(PlaylistRuns.listed(title.id, title.kind, ""), fresherThanMs = within)
+    }
+
+    /** The user's place in [run] on its watchlist, as kept now; null when it has none. Throws when it can't be asked. */
+    suspend fun placeNow(run: String): dev.raven.core.playlists.PlaylistRecord? {
+        server.stopsSettled()
+        return records.get(run)
+    }
+
+    /** [record] becomes the place in its title on its watchlist (moved there). Throws when it can't be saved, changing nothing. */
+    suspend fun putOnList(record: dev.raven.core.playlists.PlaylistRecord) {
+        val now = records.put(record)
+        known.update { it + (knownKey(record.playlistId) to now) }
+        onMarked()
+    }
+
+    /** When [title] was last watched on the user's own ([entries]: with their own marks), as far as anything tells; 0: never. */
+    suspend fun ownLastMs(title: dev.raven.core.playlists.WatchlistTitle, entries: List<MediaItem>): Long = when (title.kind) {
+        dev.raven.core.model.ItemKind.PLAYLIST -> records.get(title.id)?.lastAtMs ?: 0L
+        dev.raven.core.model.ItemKind.SERIES -> maxOf(
+            showsPlayed()[title.id] ?: 0L, entries.maxOfOrNull { it.user.lastPlayedMs ?: 0L } ?: 0L,
+            entries.filter { !it.user.played && it.user.positionMs > 0 }.maxOfOrNull { e -> server.userData(e.id).lastPlayedMs ?: 0L } ?: 0L,
+        )
+        else -> entries.maxOfOrNull { e -> server.userData(e.id).lastPlayedMs ?: 0L } ?: 0L
+    }
+
+    /**
+     * The user's own progress in [title] becomes [place] (its record on a watchlist): only what differs from their own marks in
+     * [entries] is marked, unmarked or resumed elsewhere; a playlist's own record takes it whole. Throws when something
+     * can't be saved: asked again, it does what's left.
+     */
+    suspend fun takeOver(title: dev.raven.core.playlists.WatchlistTitle, entries: List<MediaItem>, place: dev.raven.core.playlists.PlaylistRecord) {
+        if (title.kind == dev.raven.core.model.ItemKind.PLAYLIST) {
+            val own = records.get(title.id) ?: dev.raven.core.playlists.PlaylistRecord(title.id)
+            save(own.copy(watched = place.watched, resume = place.resume, lastId = place.lastId, lastAtMs = nowMs()))
+        } else {
+            val own = dev.raven.core.playlists.Watchlists.ownPlace(place.playlistId, entries, 0)
+            val differ = entries.withIndex().filter { dev.raven.core.playlists.Watchlists.changed(it.value, own, place) }
+            val few = kotlinx.coroutines.sync.Semaphore(AT_ONCE)
+            coroutineScope {
+                differ.map { (i, e) ->
+                    async {
+                        few.acquire()
+                        try {
+                            // Dated as watched on the list, in order, so what follows is after the last of them.
+                            val at = place.lastAtMs.takeIf { it > 0 } ?: nowMs()
+                            val resume = place.resume[e.id] ?: 0L
+                            if (e.id in place.watched) server.saveUserData(e.id, 0, true, at - (entries.size - i) * 1_000L)
+                            else {
+                                if (e.user.played || resume == 0L) server.setPlayed(e.id, false)
+                                if (resume > 0) server.saveUserData(e.id, resume, false, at)
+                            }
+                        } finally { few.release() }
+                    }
+                }.awaitAll()
+            }
+        }
+        forget(title.id)
+        onMarked()
     }
 
     /**

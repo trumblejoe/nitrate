@@ -26,7 +26,9 @@ class RowNames(
 }
 
 /** The user's watchlists for Home's names ([WatchlistTabs]): the one shown on this device ([chosen], as last used), [choose] another, [open] a list's page. */
-class WatchlistNames(val lists: List<Watchlist>, val chosen: String?, val choose: (String) -> Unit, val open: (String) -> Unit)
+class WatchlistNames(val lists: List<Watchlist>, val chosen: String?, val choose: (String) -> Unit,
+    /** What a card of the row can do, held: move, add, remove; [customize]: the row's own Customize, offered with them (the TV's). */
+    val hold: (item: dev.raven.core.model.MediaItem, customize: (() -> Unit)?) -> Unit = { _, _ -> }, val open: (String) -> Unit)
 
 /** Null: a page without them. */
 val LocalWatchlistNames = staticCompositionLocalOf<WatchlistNames?> { null }
@@ -48,5 +50,5 @@ fun rememberWatchlistNames(rows: List<MediaRow>): Pair<String, RowNames>? {
 @Composable
 fun shownWatchlist(rows: List<MediaRow>): List<MediaRow> {
     val names = LocalWatchlistNames.current
-    return remember(rows, names) { rows.map { WatchlistTabs.only(it, if (names == null) emptyList() else WatchlistTabs.of(it, names.lists), names?.chosen) } }
+    return remember(rows, names) { rows.map { WatchlistTabs.only(it, if (names == null) emptyList() else WatchlistTabs.of(it, names.lists), names?.chosen, names?.lists.orEmpty()) } }
 }

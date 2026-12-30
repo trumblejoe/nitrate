@@ -122,18 +122,69 @@ class WatchlistBook(
 
     /** [titleId] off list [id], with its place there; the user's own marks were never part of it. Throws when it can't be saved, changing nothing. */
     suspend fun remove(id: String, titleId: String) = lock.withLock {
-        val list = list(id) ?: return@withLock
+        off(id, titleId)
+    }
+
+    private suspend fun off(id: String, titleId: String) {
+        val all = stored().first()
+        val list = all.firstOrNull { it.id == id } ?: return
         list.titles.firstOrNull { it.id == titleId }?.let { playlists.takenOff(list.run(it)) }
-        save(Watchlists.removed(list, titleId))
+        Watchlists.takenOff(all, id, titleId).forEach { save(it) }
+    }
+
+    // ---- Moving a title (MovingTitle asks what's to be asked) ----
+
+    /**
+     * [title] onto list [toId], with [place] there (null: there already, keeping its own), and off [fromId] (null: out of
+     * Individual, last watched on the user's own at [ownLastMs]). It's on the new list before it leaves the old one. Throws when
+     * something can't be saved.
+     */
+    suspend fun move(title: WatchlistTitle, fromId: String?, toId: String, place: dev.raven.core.playlists.PlaylistRecord?, ownLastMs: Long) = lock.withLock {
+        val all = stored().first()
+        val to = all.firstOrNull { it.id == toId } ?: return@withLock
+        if (place != null) playlists.putOnList(place.copy(playlistId = to.run(title)))
+        val away = if (fromId == null) ownLastMs else all.firstOrNull { it.id == fromId }?.titles?.firstOrNull { it.id == title.id }?.awayMs
+        val with = Watchlists.added(to, title.copy(addedAtMs = nowMs(), awayMs = null))
+        save(if (away == null) with else Watchlists.away(with, title.id, away))
+        if (fromId != null) off(fromId, title.id)
+    }
+
+    /** [titleId] back to Individual: off list [fromId] and in the user's own Continue Watching and Next Up again. */
+    suspend fun moveBack(titleId: String, fromId: String) = lock.withLock {
+        back(setOf(titleId))
+        off(fromId, titleId)
+    }
+
+    private suspend fun back(titleIds: Set<String>) = stored().first().forEach { l ->
+        val now = titleIds.fold(l) { x, id -> Watchlists.away(x, id, null) }
+        if (now != l) save(now)
+    }
+
+    /**
+     * Titles moved out of Individual but watched on the user's own since (here, or in any Jellyfin app) are theirs again.
+     * [own]: their Continue Watching and Next Up as the server has it, [playlistsAt]: when each playlist of theirs was last played from.
+     */
+    suspend fun lookForReturns(own: List<MediaItem>, playlistsAt: Map<String, Long>) {
+        val away = Watchlists.away(stored().first())
+        if (away.isEmpty()) return
+        val cards = own.filter { it.playlistId == null && it.watchGroupId == null }
+        val shows by lazy(LazyThreadSafetyMode.NONE) { cards.filter { it.seriesId in away } }
+        val played = if (shows.any { !dev.raven.core.rows.ContinueAndNext.started(it) }) playlists.showsPlayed() else emptyMap()
+        val last = (cards.filter { it.id in away }.map { it.id to it.user.lastPlayedMs } + shows.map { c -> c.seriesId!! to listOfNotNull(c.user.lastPlayedMs, played[c.seriesId!!]).maxOrNull() } +
+            playlistsAt.filterKeys { it in away }.toList())
+        val returned = last.filter { (id, at) -> Watchlists.returned(away.getValue(id), at) }.map { it.first }.toSet()
+        if (returned.isNotEmpty()) lock.withLock { back(returned) }
+    }
+
+    /** [items] of the user's own rows, read in the background, without the titles they moved to a list. */
+    suspend fun ownOnly(items: List<dev.raven.core.rows.MediaRow>): List<dev.raven.core.rows.MediaRow> {
+        val away = Watchlists.away(stored().first()).keys
+        return if (away.isEmpty()) items else items.map { r -> if (r.key == "home/continue_watching" || r.key == "home/next_up") r.copy(items = Watchlists.withoutAway(r.items, away)) else r }
     }
 
     /** Deletes list [id] with each title's place on it. Throws when it can't be saved (what's left stays on it). */
     suspend fun delete(id: String) = lock.withLock {
-        var list = list(id) ?: return@withLock
-        for (t in list.titles) {
-            playlists.takenOff(list.run(t))
-            list = Watchlists.removed(list, t.id).also { save(it) }
-        }
+        list(id)?.titles?.forEach { off(id, it.id) } ?: return@withLock
         settings.saveEntry(server.userId ?: return@withLock, DisplayProfiles.WATCHLIST + id, null)
     }
 }

@@ -47,7 +47,7 @@ class HomeChannels(private val context: Context, private val container: AppConta
             clear()
             return
         }
-        val content = HomeChannelContent.from(dev.raven.core.diagnostics.withQueryOrigin("TV home screen channels") { server.watchingRows(latest = true) })
+        val content = HomeChannelContent.from(dev.raven.core.diagnostics.withQueryOrigin("TV home screen channels") { container.watchlists.ownOnly(server.watchingRows(latest = true)) })
             .shownAs(container::shownOutside)
         syncWatchNext(content.watchNext)
         syncChannel(content.channel)

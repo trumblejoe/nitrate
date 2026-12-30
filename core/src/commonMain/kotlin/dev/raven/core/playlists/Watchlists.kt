@@ -22,7 +22,22 @@ data class Watchlist(val id: String, val name: String, val titles: List<Watchlis
 
 /** A show, film, playlist or collection on a [Watchlist]. */
 @Serializable
-data class WatchlistTitle(val id: String, val kind: ItemKind, val name: String, val addedAtMs: Long = 0)
+data class WatchlistTitle(
+    val id: String,
+    val kind: ItemKind,
+    val name: String,
+    val addedAtMs: Long = 0,
+    /**
+     * Moved here from Individual: out of the user's own Continue Watching and Next Up while it's on a list, and when
+     * they had last watched it on their own (0: never). Watched on their own after that, it's back ([Watchlists.returned]). Null: only added.
+     */
+    val awayMs: Long? = null,
+)
+
+/** What taking one place in a title over another changes: how many of its episodes or titles become [watched] and [unwatched], and whether where one resumes does. */
+data class PlaceChanges(val watched: Int, val unwatched: Int, val resume: Boolean) {
+    val none: Boolean get() = watched == 0 && unwatched == 0 && !resume
+}
 
 /** Where a title begins on a watchlist, when the user has already started it on their own. */
 enum class WatchlistStart {
@@ -36,6 +51,25 @@ enum class WatchlistStart {
         BEGINNING -> words("watchlist_start_beginning")
         MY_PLACE -> words("watchlist_start_my_place")
         CHOOSE -> if (kind == ItemKind.SERIES) words("watchlist_start_choose") else words("watchlist_start_choose_title")
+    }
+}
+
+/** What a title's page or card can do with the watchlists, in this order. */
+enum class WatchlistAction { ADD, MOVE, REMOVE }
+
+/** A title as a page or a card shows it: on list [listId], else ([own]) as the user's own; neither: in a group or a rewatch. */
+data class ShownTitle(val title: WatchlistTitle, val listId: String?, val own: Boolean = listId == null) {
+    /** What's offered for it: a collection has no place of the user's own, so it only moves between lists. */
+    val actions: List<WatchlistAction> get() = listOfNotNull(
+        WatchlistAction.ADD,
+        WatchlistAction.MOVE.takeIf { listId != null || own && title.kind != ItemKind.BOX_SET },
+        WatchlistAction.REMOVE.takeIf { listId != null },
+    )
+
+    fun label(action: WatchlistAction): Words = when (action) {
+        WatchlistAction.ADD -> WatchlistWords.add
+        WatchlistAction.MOVE -> WatchlistWords.move(listId != null)
+        WatchlistAction.REMOVE -> WatchlistWords.remove
     }
 }
 
@@ -68,7 +102,27 @@ object WatchlistWords {
     fun on(list: String): Words = words("watchlist_on", list)
     fun askDelete(list: String): Words = words("watchlist_ask_delete", list)
     val deleteAbout = words("watchlist_delete_about")
+    fun askRemove(title: String, list: String): Words = words("watchlist_ask_remove", title, list)
     val removeAbout = words("watchlist_remove_about")
+    /** More's and a held card's entry for moving a title: off Individual, or off the list it's shown in. */
+    fun move(fromList: Boolean): Words = if (fromList) words("watchlist_move_on") else words("watchlist_move")
+    val customize = words("watchlist_customize")
+    val individual = dev.raven.core.partners.Viewing.INDIVIDUAL
+    val individualAbout = words("watchlist_individual_about")
+    fun movedTo(title: String, to: Any): Words = words("watchlist_moved", title, to)
+    fun which(to: Any): Words = words("watchlist_which", to)
+    fun previous(place: Words): Words = words("watchlist_previous", place)
+    fun newPlace(place: Words): Words = words("watchlist_new_place", place)
+    val marksStay = words("watchlist_marks_stay")
+
+    /** What taking the list's place over does to the user's own marks. */
+    fun changes(c: PlaceChanges, kind: ItemKind): Words {
+        val episodes = kind == ItemKind.SERIES
+        val on = if (c.watched == 0) null else if (episodes) dev.raven.core.words.plural("watchlist_marks_episodes", c.watched, c.watched) else dev.raven.core.words.plural("watchlist_marks_titles", c.watched, c.watched)
+        val off = if (c.unwatched == 0) null else if (episodes) dev.raven.core.words.plural("watchlist_unmarks_episodes", c.unwatched, c.unwatched) else dev.raven.core.words.plural("watchlist_unmarks_titles", c.unwatched, c.unwatched)
+        return if (on != null && off != null) words("watchlist_marks_both", on, off) else on ?: off ?: words("watchlist_changes_resume")
+    }
+
     fun count(titles: Int): Words = if (titles == 0) words("watchlist_no_titles") else dev.raven.core.words.plural("watchlist_titles", titles, titles)
 }
 
@@ -93,10 +147,79 @@ object Watchlists {
         else -> null
     }
 
+    /** [item]'s title as its page shows it: viewed as [apart] (a list's run, or a rewatch's), in a group ([inGroup]), or as the user's own. */
+    fun shownOn(item: MediaItem, apart: String?, inGroup: Boolean): ShownTitle? =
+        titleOf(item)?.let { ShownTitle(it, PlaylistRuns.listOf(apart), own = apart == null && !inGroup) }
+
+    /** What the [card] of a Continue Watching and Next Up row stands for; null: a group's, a rewatch's or a schedule's, which don't move. */
+    fun shownOn(card: MediaItem, lists: List<Watchlist>): ShownTitle? {
+        val run = card.playlistId.takeIf { card.playlistCard }
+        if (card.watchGroupId != null) return null
+        if (run == null) return titleOf(card)?.let { ShownTitle(it, null) }
+        val id = PlaylistRuns.listOf(run)
+        if (id != null) return lists.firstOrNull { it.id == id }?.titles?.firstOrNull { it.id == PlaylistRuns.playlist(run) }?.let { ShownTitle(it, id) }
+        return if (PlaylistRuns.playlist(run) != run) null else ShownTitle(WatchlistTitle(run, ItemKind.PLAYLIST, card.playlistName.orEmpty()), null)
+    }
+
     /** [title] on [list], at its end; as it is when it's there already. */
     fun added(list: Watchlist, title: WatchlistTitle): Watchlist = if (list.holds(title.id)) list else list.copy(titles = list.titles + title)
 
     fun removed(list: Watchlist, titleId: String): Watchlist = list.copy(titles = list.titles.filterNot { it.id == titleId })
+
+    // ---- Moving a title: from Individual to a list, between lists, and back ----
+
+    /** The titles out of the user's own Continue Watching and Next Up, by id: when each was last watched on their own as it was moved. */
+    fun away(lists: List<Watchlist>): Map<String, Long> =
+        lists.flatMap { it.titles }.filter { it.awayMs != null }.groupBy({ it.id }, { it.awayMs!! }).mapValues { it.value.max() }
+
+    /** [items] of the user's own row without the titles that are [away]; what stands for a list, a rewatch, a schedule or a group stays. */
+    fun withoutAway(items: List<MediaItem>, away: Set<String>): List<MediaItem> = if (away.isEmpty()) items else items.filterNot { i ->
+        when {
+            i.watchGroupId != null -> false
+            i.playlistCard -> i.playlistId in away
+            else -> i.id in away || i.seriesId in away
+        }
+    }
+
+    /** Whether a title moved with [awayMs] is the user's own again: they've watched it on their own since ([lastMs]). */
+    fun returned(awayMs: Long, lastMs: Long?): Boolean = lastMs != null && lastMs > awayMs + 1_000
+
+    /** [titleId] taken off [from] among [lists]: what's to be saved. Still on another, it stays out of Individual; off the last, it's back there. */
+    fun takenOff(lists: List<Watchlist>, from: String, titleId: String): List<Watchlist> {
+        val list = lists.firstOrNull { it.id == from && it.holds(titleId) } ?: return emptyList()
+        val away = list.titles.first { it.id == titleId }.awayMs
+        val heir = if (away == null) null else lists.firstOrNull { it.id != from && it.holds(titleId) }?.takeIf { titleId !in away(lists.filterNot { l -> l.id == from }) }
+        return listOfNotNull(heir?.let { away(it, titleId, away) }, removed(list, titleId))
+    }
+
+    /** [list] with [titleId] out of Individual since [awayMs]; null: no longer. */
+    fun away(list: Watchlist, titleId: String, awayMs: Long?): Watchlist = list.copy(titles = list.titles.map { if (it.id == titleId) it.copy(awayMs = awayMs) else it })
+
+    /** The user's own progress in a title ([entries], in order, with their own marks) as a place in [run], just as it is. */
+    fun ownPlace(run: String, entries: List<MediaItem>, atMs: Long): PlaylistRecord = PlaylistRecord(
+        run, watched = entries.filter { it.user.played }.map { it.id }.toSet(),
+        resume = entries.filter { !it.user.played && it.user.positionMs > 0 }.associate { it.id to it.user.positionMs },
+        lastId = PlaylistPlaces.nextUp(entries)?.id ?: entries.lastOrNull { it.user.played }?.id, lastAtMs = atMs,
+    )
+
+    /** What [to] in place of [from] changes in [entries]. */
+    fun changes(entries: List<MediaItem>, from: PlaylistRecord, to: PlaylistRecord): PlaceChanges = PlaceChanges(
+        watched = entries.count { it.id in to.watched && it.id !in from.watched },
+        unwatched = entries.count { it.id in from.watched && it.id !in to.watched },
+        resume = entries.any { changed(it, from, to) && (it.id in from.watched) == (it.id in to.watched) },
+    )
+
+    private fun PlaylistRecord.resumeAt(id: String) = if (id in watched) 0L else resume[id] ?: 0L
+
+    /** Whether [entry] is marked or resumed differently in [to] than in [from] (a second or so apart is the same). */
+    fun changed(entry: MediaItem, from: PlaylistRecord, to: PlaylistRecord): Boolean =
+        (entry.id in from.watched) != (entry.id in to.watched) || kotlin.math.abs(from.resumeAt(entry.id) - to.resumeAt(entry.id)) > 2_000
+
+    /** [place], with how far into it where that says more. */
+    fun placeIn(record: PlaylistRecord, entries: List<MediaItem>): Words {
+        val into = next(record, entries)?.let { record.resumeAt(it.id) } ?: 0L
+        return place(record, entries).let { if (into >= 60_000) words("watchlist_place_into", it, dev.raven.core.model.formatRuntime(into)) else it }
+    }
 
     /** The [lists] that hold [item]'s title, each with what its place there is kept under. */
     fun holding(lists: List<Watchlist>, item: MediaItem): List<Pair<Watchlist, String>> {

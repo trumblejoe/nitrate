@@ -248,6 +248,47 @@ class TvScreenshotTest {
         check(focusedHasText("Raven")) { "opens on its first title: ${focusedNodes()}" }
     }) { c -> dev.raven.tv.ui.watchlists.WatchlistScreen(c, c.watchlists.lists.collectAsState().value.lastOrNull()?.id.orEmpty(), {}, {}, {}) }
 
+    /** Keeps the user's own marks as they're set, and which were. */
+    private class MarksServer(private val inner: dev.raven.testing.FakeServer = dev.raven.testing.FakeServer()) : dev.raven.core.MediaServer by inner {
+        val marks = java.util.concurrent.ConcurrentHashMap<String, dev.raven.core.model.UserState>()
+        override suspend fun allEpisodes(seriesId: String) = inner.allEpisodes(seriesId).map { e -> e.copy(user = marks[e.id] ?: e.user) }
+        override suspend fun userData(itemId: String) = dev.raven.core.model.RemoteUserData(false, 0, null)
+        override suspend fun setPlayed(itemId: String, played: Boolean) { marks[itemId] = dev.raven.core.model.UserState(played = played) }
+        override suspend fun saveUserData(itemId: String, positionMs: Long, played: Boolean, playedAtMs: Long) { marks[itemId] = dev.raven.core.model.UserState(played = played, positionMs = positionMs, lastPlayedMs = playedAtMs) }
+    }
+
+    private fun ok(name: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(name) and androidx.compose.ui.test.hasClickAction()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+
+    /** From a list back to Individual: both progresses with what each does; the new one marks only what differs. */
+    @Test fun moveWatchlistBack() {
+        val server = MarksServer()
+        val show = dev.raven.core.playlists.WatchlistTitle("series-1", dev.raven.core.model.ItemKind.SERIES, "The Night Reel")
+        shoot("tv-watchlist-move-back", server = server, setup = { c -> c.watchlists.create("With Kim")!!.let { c.watchlists.add(it.id, show, "s2e6") } }, act = {
+            settleUntil("where it can go") { shows("Individual") && shows("New watchlist") }
+            check(focusedHasText("Individual")) { focusedNodes().toString() }
+            press("ok")
+            settleUntil("both progresses") { shows("Previous progress: Season 2, episode 4") && shows("New progress: Season 2, episode 6") && shows("Marks 2 episodes as watched.") }
+        }) { c ->
+            val lists by c.watchlists.lists.collectAsState()
+            val from = lists.firstOrNull()?.id
+            androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.pages.LocalTvContainer provides c) {
+                val shown = androidx.compose.runtime.remember(from != null) { from?.let { dev.raven.core.playlists.ShownTitle(show, it) } }
+                shown?.let { dev.raven.tv.ui.watchlists.WatchlistActionDialog(it, dev.raven.core.playlists.WatchlistAction.MOVE) {} }
+            }
+        }
+        check(server.marks.isEmpty()) { "nothing changes before a choice" }
+        ok("New progress: Season 2, episode 6")
+        settleUntil("back") { compose.onAllNodesWithText("was moved to Individual", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        check(server.marks.keys == setOf("s2e4", "s2e5")) { "only what differed: ${server.marks}" }
+    }
+
+    /** OK held on a card of Continue Watching and Next Up: the watchlists' choices and the row's Customize. */
+    @Test fun watchlistCardHeld() = shoot("tv-watchlist-card-held", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome); twoWatchlists(c) }, act = {
+        settleUntil("Home") { shows("Saturday mornings") }
+        compose.onRoot().performKeyInput { keyDown(androidx.compose.ui.input.key.Key.DirectionCenter); advanceEventTime(1_200); keyUp(androidx.compose.ui.input.key.Key.DirectionCenter) }
+        settleUntil("on a list: all three, and Customize") { shows("Add to watchlist") && shows("Move to another list") && shows("Remove from watchlist") && shows("Customize this row") }
+    }) { c -> HomeWithLists(c) }
+
     @Test fun watchlistsPage() = shoot("tv-watchlists", setup = { c -> twoWatchlists(c) }) { c -> dev.raven.tv.ui.watchlists.WatchlistsScreen(c) {} }
 
     /** A show's page from a list: the list's own place, and the pill to go to the others. */

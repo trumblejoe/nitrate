@@ -121,11 +121,13 @@ fun rememberMenuSections(
         }
     }
     val res = androidx.compose.ui.platform.LocalContext.current.resources
-    return remember(base, cached, libraries, playlistPreviews, listPreviews, fetched, res) {
+    // Titles moved to a watchlist are out of these as they are on the pages.
+    val moved by container.watchlists.lists.collectAsState()
+    return remember(base, cached, moved, libraries, playlistPreviews, listPreviews, fetched, res) {
         base.mapValues { (stop, v) ->
             val (libraryId, sections) = v
             val lib = libraries.firstOrNull { it.id == libraryId }
-            fun page(s: PageSection) = sectionPageKey(libraryId.orEmpty(), s)?.let { cached[it] }
+            fun page(s: PageSection) = sectionPageKey(libraryId.orEmpty(), s)?.let { cached[it] }?.map { dev.raven.core.partners.WatchlistTabs.own(it, moved) }
             // Each section's titles as its rows show them: what's in progress, next up and recently
             // added leads, the rest picked from (core MenuPreview).
             val details = sections.mapNotNull { s ->

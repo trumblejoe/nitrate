@@ -124,7 +124,7 @@ private suspend fun loadCards(context: Context, kind: WidgetKind): Shown = withC
         // Started by the system with the app closed: load the saved sign-in first.
         if (container.server.userId == null) container.server.restoreSession()
         if (container.server.userId == null) return@withContext Shown(emptyList(), dev.raven.core.words.words("widget_sign_in").string())
-        val items = WidgetCards.items(kind, dev.raven.core.diagnostics.withQueryOrigin("Widgets") { container.server.watchingRows() })
+        val items = WidgetCards.items(kind, dev.raven.core.diagnostics.withQueryOrigin("Widgets") { container.watchlists.ownOnly(container.server.watchingRows()) })
         items.map { item ->
             val card = WidgetCards.card(item)
             val picture = container.server.backdropUrl(item, 480)?.let { url -> picture(context, url, File(dir, "${item.id}.png")) }
