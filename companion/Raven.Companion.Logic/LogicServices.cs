@@ -249,6 +249,24 @@ public static class LogicServices
             Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "companion.db"),
             sp.GetRequiredService<ILogger<Raven.Companion.Storage.CompanionDb>>()));
         serviceCollection.AddHostedService<Raven.Companion.Storage.DatabaseCopier>();
+        // What's kept by a title follows it when its file is replaced under another name.
+        serviceCollection.AddSingleton(sp => new Raven.Companion.Titles.TitleFollower(
+            sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
+            new Raven.Companion.Titles.JellyfinTitleLibrary(sp.GetRequiredService<ILibraryManager>()),
+            [
+                sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<Raven.Companion.Playlists.PlaylistRecordBook>(), sp.GetRequiredService<Raven.Companion.Diary.DiaryHub>(),
+                sp.GetRequiredService<ChannelHub>(), sp.GetRequiredService<ChannelPlaces>(),
+                sp.GetRequiredService<Raven.Companion.Insights.ThreadBook>(), sp.GetRequiredService<Raven.Companion.Insights.TimelineNoteBook>(),
+            ],
+            sp.GetRequiredService<ChannelHub>().Titles,
+            sp.GetRequiredService<ILogger<Raven.Companion.Titles.TitleFollower>>()));
+        serviceCollection.AddHostedService<Raven.Companion.Titles.TitleFollowing>();
+        // What was a deleted account's alone goes with it.
+        serviceCollection.AddSingleton(sp => new Raven.Companion.Accounts.AccountKeeper(
+            sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
+            () => sp.GetRequiredService<IUserManager>().GetUsers().Select(u => u.Id).ToList(),
+            sp.GetRequiredService<Raven.Companion.Diary.DiaryHub>(), sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<TimeProvider>()));
+        serviceCollection.AddHostedService<Raven.Companion.Accounts.AccountKeeping>();
         // Subtitle readings for track kinds, and the household's ways of watching.
         serviceCollection.AddSingleton(sp => new Raven.Companion.Tracks.TrackFactsStore(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()));
         // Theme songs kept beside the database, so details pages' music never wakes a media disk.

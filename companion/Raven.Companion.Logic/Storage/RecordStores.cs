@@ -83,6 +83,10 @@ public sealed class DbDiaryStorage : IDiaryStorage
         }
     }
 
+    /// <inheritdoc />
+    public IReadOnlyCollection<Guid> People() =>
+        _db.Rows("SELECT DISTINCT owner, '' FROM records WHERE kind = $k", ("$k", Kind)).Select(r => Guid.ParseExact(r.Key, "N")).ToList();
+
     /// <summary>Only what can be read counts as written here: an entry that can't be is missing from the diary, not deleted from it, so it stays as it is.</summary>
     private static Dictionary<string, string> Readable(IEnumerable<KeyValuePair<string, string>> rows) =>
         rows.Where(r => Read<DiaryEntry>(r.Value) is not null).ToDictionary(r => r.Key, r => r.Value);

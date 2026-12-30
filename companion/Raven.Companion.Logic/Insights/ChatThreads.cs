@@ -131,7 +131,7 @@ public record ThreadFavourite(Guid UserId, Guid ThreadId, long At);
 /// a message stays its audience's alone (<see cref="TimelineNoteBook.View"/>): a thread never makes
 /// anything readable to anyone who wasn't there for it.
 /// </summary>
-public class ThreadBook
+public class ThreadBook : Raven.Companion.Titles.IFollowsTitles
 {
     /// <summary>The database kind of threads.</summary>
     public const string Kind = "thread";
@@ -203,6 +203,22 @@ public class ThreadBook
             {
                 Put(t with { TitleId = to });
                 _db.DeleteRecord(Kind, Owner(groupId, titleId), t.Id.ToString("N"));
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public void MoveTitle(Guid from, Guid to)
+    {
+        lock (_lock)
+        {
+            foreach (var row in _db.Rows("SELECT owner, json FROM records WHERE kind = $k AND json LIKE $p", ("$k", Kind), ("$p", "%" + from.ToString("D") + "%")))
+            {
+                if (DbDiaryStorage.Read<ChatThread>(row.Value) is { } t && t.TitleId == from)
+                {
+                    Put(t with { TitleId = to });
+                    _db.DeleteRecord(Kind, row.Key, t.Id.ToString("N"));
+                }
             }
         }
     }

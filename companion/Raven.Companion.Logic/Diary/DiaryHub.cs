@@ -43,6 +43,9 @@ public interface IDiaryStorage
 
     /// <summary>Saves a person's entries.</summary>
     void Save(Guid userId, List<DiaryEntry> entries);
+
+    /// <summary>Everyone with a diary.</summary>
+    IReadOnlyCollection<Guid> People() => Array.Empty<Guid>();
 }
 
 /// <summary>One JSON file per person in the server's data folder.</summary>
@@ -88,7 +91,7 @@ public class FileDiaryStorage : IDiaryStorage
 /// The watch diary: every film and episode a person finishes, with the date (Jellyfin itself
 /// keeps only the last), plus their own rating and note. Each diary is its owner's alone.
 /// </summary>
-public class DiaryHub
+public class DiaryHub : Raven.Companion.Titles.IFollowsTitles
 {
     /// <summary>Finishing the same title again within this long is the same watch (several stop reports).</summary>
     public static readonly TimeSpan SameWatch = TimeSpan.FromMinutes(30);
@@ -196,6 +199,38 @@ public class DiaryHub
             }
 
             return result;
+        }
+    }
+
+    /// <inheritdoc />
+    public void MoveTitle(Guid from, Guid to)
+    {
+        foreach (var person in _storage.People())
+        {
+            Change(person, list =>
+            {
+                var changed = false;
+                for (var i = 0; i < list.Count; i++)
+                {
+                    if (list[i].ItemId == from || list[i].SeriesId == from)
+                    {
+                        list[i] = list[i] with { ItemId = list[i].ItemId == from ? to : list[i].ItemId, SeriesId = list[i].SeriesId == from ? to : list[i].SeriesId };
+                        changed = true;
+                    }
+                }
+
+                return changed ? list : null;
+            });
+        }
+    }
+
+    /// <summary>Lets go of a person's whole diary (their account is deleted).</summary>
+    public void Forget(Guid userId)
+    {
+        lock (_lock)
+        {
+            _storage.Save(userId, new());
+            _cache.Remove(userId);
         }
     }
 
