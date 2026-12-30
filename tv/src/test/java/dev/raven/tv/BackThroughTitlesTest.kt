@@ -40,6 +40,9 @@ class BackThroughTitlesTest {
     private lateinit var container: AppContainer
     private val requests = kotlinx.coroutines.flow.MutableStateFlow<TvRequest?>(null)
 
+    /** Its last change, still to be sent, would be written over the next test's settings: they share the file. */
+    @org.junit.After fun stopSyncing() { if (::container.isInitialized) container.settingsSync.stop() }
+
     private fun settle(ms: Long) {
         repeat((ms / 100).toInt()) { compose.mainClock.advanceTimeBy(100); Thread.sleep(5); compose.waitForIdle() }
     }

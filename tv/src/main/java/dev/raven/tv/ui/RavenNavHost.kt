@@ -66,6 +66,19 @@ import dev.raven.tv.ui.player.PlayerScreen
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 
+/**
+ * A page with the menu over it when called ([CalledMenu][dev.raven.tv.ui.home.CalledMenu]): every page but those with the
+ * menu always around them, and those left only their own way: the player and what leads into it, the comic reader, the
+ * running checks and tests, signing in, and a watch order's settings (which ask about changes not saved).
+ */
+private inline fun <reified T : Any> androidx.navigation.NavGraphBuilder.menuPage(
+    nav: NavController, stop: String = "", noinline content: @Composable (androidx.navigation.NavBackStackEntry) -> Unit,
+) = composable<T> { entry ->
+    // Its stops start from Home: none before it is there (Settings and plugins opened from the offline page).
+    val signedIn = remember { nav.currentBackStack.value.any { it.destination.hasRoute(HomeRoute::class) } }
+    if (signedIn) dev.raven.tv.ui.home.CalledMenu(stop) { content(entry) } else content(entry)
+}
+
 private val catalogJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
 @Composable
@@ -391,7 +404,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
             }
             }
         }
-        composable<DetailsRoute> { entry ->
+        menuPage<DetailsRoute>(nav) { entry ->
             // A locked title's page asks for the parent PIN first (it can be opened from a link or notification).
             dev.raven.tv.ui.family.UnlockedOnly(container.family, entry.toRoute<DetailsRoute>().itemId, load = { container.server.getItem(it) }, onRefused = { nav.popBackStack() }, quick = true) {
             // Theme music while on details pages (on by default on TV).
@@ -479,14 +492,14 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 if (videos.isEmpty()) nav.navigate(PlayerRoute(route.itemId, route.fromStart)) else nav.playQueue(videos.map { it.id } + route.itemId)
             }
         }
-        composable<PrerollSettingsRoute> { dev.raven.tv.ui.preroll.PrerollSettingsScreen(container) }
-        composable<WatchPartnersRoute> { dev.raven.tv.ui.partners.WatchPartnersScreen(container) }
+        menuPage<PrerollSettingsRoute>(nav) { dev.raven.tv.ui.preroll.PrerollSettingsScreen(container) }
+        menuPage<WatchPartnersRoute>(nav) { dev.raven.tv.ui.partners.WatchPartnersScreen(container) }
         composable<WatchGroupsRoute> {
             dev.raven.tv.ui.home.MainMenu(dev.raven.core.pages.MenuStops.WATCH_GROUPS, overlay = false) {
                 dev.raven.tv.ui.partners.WatchGroupsScreen(container, onOpenGroup = { id -> nav.navigate(GroupRoute(id)) }, onManage = { nav.navigate(WatchPartnersRoute) })
             }
         }
-        composable<GroupRoute> { entry ->
+        menuPage<GroupRoute>(nav) { entry ->
             val route = entry.toRoute<GroupRoute>()
             // Plays from the group's page count for the group, as from its card.
             dev.raven.tv.ui.partners.GroupScreen(container, route.groupId, route.titleId, onPlay = { item -> gate.play(item) }, onManage = { nav.navigate(WatchPartnersRoute) }, onLeft = { nav.popBackStack() }, onOpenTitle = { id, group ->
@@ -496,18 +509,18 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 }
             })
         }
-        composable<SettingsHubRoute> { TvSettingsHub(container, nav, scope) }
-        composable<SettingsRoute> {
+        menuPage<SettingsHubRoute>(nav, dev.raven.core.pages.MenuStops.SETTINGS) { TvSettingsHub(container, nav, scope) }
+        menuPage<SettingsRoute>(nav) {
             PlaybackSettingsScreen(container.playbackSettings, container.capabilities, onAdvanced = { nav.navigate(AdvancedPlaybackRoute) }, onEquipment = { nav.navigate(EquipmentRoute) },
                 receiverOffers = container::receiverOffers, detectWiring = { container.detectWiring() })
         }
-        composable<EquipmentRoute> {
+        menuPage<EquipmentRoute>(nav) {
             PlaybackSettingsScreen(container.playbackSettings, container.capabilities, dev.raven.tv.ui.settings.PlaybackPage.EQUIPMENT, receivers = container.receivers, detectWiring = { container.detectWiring() },
                 hdmiReport = { container.platform.hdmiReport() }, sendLog = { container.server.sendClientLog(it) })
         }
-        composable<AdvancedPlaybackRoute> { PlaybackSettingsScreen(container.playbackSettings, container.capabilities, dev.raven.tv.ui.settings.PlaybackPage.ADVANCED) }
-        composable<SubtitleSettingsRoute> { PlaybackSettingsScreen(container.playbackSettings, container.capabilities, dev.raven.tv.ui.settings.PlaybackPage.SUBTITLES) }
-        composable<UpdatesRoute> { dev.raven.tv.ui.settings.UpdatesScreen(container.updater, container) }
+        menuPage<AdvancedPlaybackRoute>(nav) { PlaybackSettingsScreen(container.playbackSettings, container.capabilities, dev.raven.tv.ui.settings.PlaybackPage.ADVANCED) }
+        menuPage<SubtitleSettingsRoute>(nav) { PlaybackSettingsScreen(container.playbackSettings, container.capabilities, dev.raven.tv.ui.settings.PlaybackPage.SUBTITLES) }
+        menuPage<UpdatesRoute>(nav) { dev.raven.tv.ui.settings.UpdatesScreen(container.updater, container) }
         composable<OfflineRoute> {
             OfflineScreen(
                 repository = container.server,
@@ -555,18 +568,18 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
         }
             }
         }
-        composable<DisplaySettingsRoute> { DisplaySettingsScreen(container, onMenuStops = { nav.navigate(MenuStopsRoute) }, onCustomize = { openPlace(dev.raven.core.settings.SettingsPlace.CUSTOMIZE) }, onProfile = { nav.navigate(DisplayProfilesRoute) }) }
-        composable<EffectsSettingsRoute> { dev.raven.tv.ui.effects.EffectsSettingsScreen(container) }
-        composable<WhileWatchingRoute> { DisplaySettingsScreen(container, dev.raven.tv.ui.pages.DisplayPage.WATCHING, onPrerolls = { nav.navigate(PrerollSettingsRoute) }) }
-        composable<LicensesRoute> { dev.raven.tv.ui.settings.LicensesScreen() }
-        composable<PrivacyRoute> { dev.raven.tv.ui.settings.PrivacyScreen() }
-        composable<SpeedCheckRoute> { dev.raven.tv.ui.settings.SpeedCheckScreen(container) }
-        composable<QueryAnalyzerRoute> { dev.raven.tv.ui.settings.QueryAnalyzerScreen(container) }
-        composable<StatsRoute> {
+        menuPage<DisplaySettingsRoute>(nav) { DisplaySettingsScreen(container, onMenuStops = { nav.navigate(MenuStopsRoute) }, onCustomize = { openPlace(dev.raven.core.settings.SettingsPlace.CUSTOMIZE) }, onProfile = { nav.navigate(DisplayProfilesRoute) }) }
+        menuPage<EffectsSettingsRoute>(nav) { dev.raven.tv.ui.effects.EffectsSettingsScreen(container) }
+        menuPage<WhileWatchingRoute>(nav) { DisplaySettingsScreen(container, dev.raven.tv.ui.pages.DisplayPage.WATCHING, onPrerolls = { nav.navigate(PrerollSettingsRoute) }) }
+        menuPage<LicensesRoute>(nav) { dev.raven.tv.ui.settings.LicensesScreen() }
+        menuPage<PrivacyRoute>(nav) { dev.raven.tv.ui.settings.PrivacyScreen() }
+        menuPage<SpeedCheckRoute>(nav) { dev.raven.tv.ui.settings.SpeedCheckScreen(container) }
+        menuPage<QueryAnalyzerRoute>(nav) { dev.raven.tv.ui.settings.QueryAnalyzerScreen(container) }
+        menuPage<StatsRoute>(nav) {
             val groups by container.partners.collectAsState()
             dev.raven.tv.ui.settings.StatsScreen(container.server, groups)
         }
-        composable<YouRoute> {
+        menuPage<YouRoute>(nav) {
             dev.raven.tv.ui.home.YouScreen(container, dev.raven.tv.ui.home.YouActions(
                     onYear = { nav.navigate(StatsRoute) },
                     onComingUp = { nav.navigate(ComingUpRoute) },
@@ -580,13 +593,13 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                     }) else null,
             ))
         }
-        composable<WatchlistsRoute> { dev.raven.tv.ui.watchlists.WatchlistsScreen(container) { id -> nav.navigate(WatchlistRoute(id)) } }
-        composable<WatchlistRoute> { entry ->
+        menuPage<WatchlistsRoute>(nav) { dev.raven.tv.ui.watchlists.WatchlistsScreen(container) { id -> nav.navigate(WatchlistRoute(id)) } }
+        menuPage<WatchlistRoute>(nav) { entry ->
             dev.raven.tv.ui.watchlists.WatchlistScreen(container, entry.toRoute<WatchlistRoute>().listId, onPlay = { gate.play(it) }, onOpen = { nav.openItem(it) }, onGone = { nav.popBackStack() })
         }
-        composable<TripsRoute> { dev.raven.tv.ui.settings.TripsScreen(container) { id -> nav.navigate(TripRoute(id)) } }
-        composable<TripRoute> { entry -> dev.raven.tv.ui.settings.TripScreen(container, entry.toRoute<TripRoute>().tripId) { nav.popBackStack() } }
-        composable<DiaryRoute> {
+        menuPage<TripsRoute>(nav) { dev.raven.tv.ui.settings.TripsScreen(container) { id -> nav.navigate(TripRoute(id)) } }
+        menuPage<TripRoute>(nav) { entry -> dev.raven.tv.ui.settings.TripScreen(container, entry.toRoute<TripRoute>().tripId) { nav.popBackStack() } }
+        menuPage<DiaryRoute>(nav) {
             val groups by container.partners.collectAsState()
             dev.raven.tv.ui.settings.DiaryScreen(container.server, groups)
         }
@@ -595,13 +608,13 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 dev.raven.tv.ui.home.ComingUpScreen(container, onOpenShow = { nav.openDetails(DetailsRoute(it)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }, onOpenPlaylist = { id, at -> nav.navigate(PlaylistRoute(id, at = at)) })
             }
         }
-        composable<ServerSettingsRoute> { dev.raven.tv.ui.settings.ServerSettingsScreen(container) }
-        composable<DisplayProfilesRoute> {
+        menuPage<ServerSettingsRoute>(nav) { dev.raven.tv.ui.settings.ServerSettingsScreen(container) }
+        menuPage<DisplayProfilesRoute>(nav) {
             dev.raven.tv.ui.family.ParentOnlyOnChild(container, onRefused = { nav.popBackStack() }) { dev.raven.tv.ui.settings.DisplayProfilesScreen(container) }
         }
-        composable<FamilyRoute> { dev.raven.tv.ui.family.FamilyScreen(container, onBack = { nav.popBackStack() }) }
-        composable<DeviceBackupRoute> { dev.raven.tv.ui.settings.DeviceBackupScreen(container.backups) }
-        composable<ServerAddressesRoute> {
+        menuPage<FamilyRoute>(nav) { dev.raven.tv.ui.family.FamilyScreen(container, onBack = { nav.popBackStack() }) }
+        menuPage<DeviceBackupRoute>(nav) { dev.raven.tv.ui.settings.DeviceBackupScreen(container.backups) }
+        menuPage<ServerAddressesRoute>(nav) {
             dev.raven.tv.ui.settings.ServersScreen(
                 container,
                 onSwitch = { server ->
@@ -618,8 +631,8 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 onAdd = { nav.navigate(ConnectRoute) },
             )
         }
-        composable<MenuStopsRoute> { dev.raven.tv.ui.settings.MenuStopsScreen(container) }
-        composable<ManageItemRoute> { entry ->
+        menuPage<MenuStopsRoute>(nav) { dev.raven.tv.ui.settings.MenuStopsScreen(container) }
+        menuPage<ManageItemRoute>(nav) { entry ->
             val route = entry.toRoute<ManageItemRoute>()
             ManageItemScreen(
                 container.server, route.itemId, images = route.images, fixRun = if (route.run) container.imageFixRun else emptyList(),
@@ -628,18 +641,18 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 creditsCheck = account?.isAdmin == true && companion?.features?.contains(dev.raven.core.playback.CreditsReport.FEATURE) == true,
             )
         }
-        composable<ServerAdminRoute> {
+        menuPage<ServerAdminRoute>(nav) {
             ServerAdminScreen(container.server, metadataEditors = account?.isAdmin == true && companion?.features?.contains(dev.raven.core.admin.MetadataEditors.FEATURE) == true, onOpenTask = { nav.navigate(ScheduledTaskRoute(it)) })
         }
-        composable<WatchOrdersRoute> { dev.raven.tv.ui.playlist.WatchOrdersScreen(container, onOpen = nav::openItem) }
+        menuPage<WatchOrdersRoute>(nav) { dev.raven.tv.ui.playlist.WatchOrdersScreen(container, onOpen = nav::openItem) }
         composable<WatchOrderSettingsRoute> { dev.raven.tv.ui.settings.WatchOrderSettingsScreen(container) }
-        composable<HouseholdDevicesRoute> { dev.raven.tv.ui.settings.HouseholdDevicesScreen(container, onOpen = { nav.openDetails(DetailsRoute(it)) }) }
-        composable<GuideRoute> { dev.raven.tv.ui.settings.GuideScreen(admin = account?.isAdmin == true, onOpen = { openPlace(it) }) }
+        menuPage<HouseholdDevicesRoute>(nav) { dev.raven.tv.ui.settings.HouseholdDevicesScreen(container, onOpen = { nav.openDetails(DetailsRoute(it)) }) }
+        menuPage<GuideRoute>(nav) { dev.raven.tv.ui.settings.GuideScreen(admin = account?.isAdmin == true, onOpen = { openPlace(it) }) }
         composable<TvCheckRoute> { e ->
             val r = e.toRoute<TvCheckRoute>()
             dev.raven.tv.ui.settings.TvCheckScreen(container, start = r.run != null, onlyNew = r.onlyNew, phone = r.run?.let { dev.raven.tv.ui.settings.WatchingPhone(r.phone, it, r.phoneName) })
         }
-        composable<CheckupRoute> {
+        menuPage<CheckupRoute>(nav) {
             dev.raven.tv.ui.settings.CheckupScreen(
                 container,
                 onYourSetup = { nav.navigate(YourSetupRoute) },
@@ -658,24 +671,24 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 onPlace = { openPlace(it) },
             )
         }
-        composable<YourSetupRoute> { dev.raven.tv.ui.settings.YourSetupScreen(container, onTvCheck = { nav.navigate(TvCheckRoute()) }, onDevicePlays = { nav.navigate(DevicePlaysRoute) }) }
-        composable<DevicePlaysRoute> { dev.raven.tv.ui.settings.DevicePlaysScreen(container, onFormats = { nav.navigate(AdvancedPlaybackRoute) }, onSubtitles = { nav.navigate(SubtitleSettingsRoute) }) }
+        menuPage<YourSetupRoute>(nav) { dev.raven.tv.ui.settings.YourSetupScreen(container, onTvCheck = { nav.navigate(TvCheckRoute()) }, onDevicePlays = { nav.navigate(DevicePlaysRoute) }) }
+        menuPage<DevicePlaysRoute>(nav) { dev.raven.tv.ui.settings.DevicePlaysScreen(container, onFormats = { nav.navigate(AdvancedPlaybackRoute) }, onSubtitles = { nav.navigate(SubtitleSettingsRoute) }) }
         composable<CheckupRunRoute> { dev.raven.tv.ui.settings.CheckupRunScreen(container, onDone = { nav.popBackStack() }) }
         composable<SyncClipRoute> { e ->
             val r = e.toRoute<SyncClipRoute>()
             dev.raven.tv.ui.settings.SyncClipScreen(container, r.clipId, r.run, r.phone, r.fps, r.itemId?.let { dev.raven.tv.ui.settings.LibrarySound(it, r.startMs, r.durationMs) }) { nav.popBackStack() }
         }
         composable<SoundTimingRoute> { e -> dev.raven.tv.ui.settings.SoundTimingScreen(container, start = e.toRoute<SoundTimingRoute>().start) }
-        composable<ImagesOverviewRoute> {
+        menuPage<ImagesOverviewRoute>(nav) {
             dev.raven.tv.ui.settings.ImagesOverviewScreen(container, onManage = { nav.navigate(ManageItemRoute(it, images = true)) }, onFixRun = { nav.navigate(ManageItemRoute(it, images = true, run = true)) })
         }
-        composable<ServerStatsRoute> { dev.raven.tv.ui.settings.ServerStatsScreen(container, onOpen = { nav.openDetails(DetailsRoute(it)) }, onFreeSpace = { nav.navigate(FreeSpaceRoute) }) }
-        composable<FreeSpaceRoute> { dev.raven.tv.ui.settings.FreeSpaceScreen(container, onOpen = { nav.openDetails(DetailsRoute(it)) }) }
-        composable<ScheduledTasksRoute> { dev.raven.tv.ui.settings.ScheduledTasksScreen(container, onOpen = { nav.navigate(ScheduledTaskRoute(it)) }) }
-        composable<ScheduledTaskRoute> { e -> dev.raven.tv.ui.settings.ScheduledTaskScreen(container, e.toRoute<ScheduledTaskRoute>().id, onOpenTitle = { nav.openDetails(DetailsRoute(it)) }) }
-        composable<SkipMarksRoute> { dev.raven.tv.ui.settings.SkipMarksScreen(container, onOpen = { nav.navigate(SkipDetailRoute(it)) }) }
-        composable<SkipDetailRoute> { e -> dev.raven.tv.ui.settings.SkipDetailScreen(container, e.toRoute<SkipDetailRoute>().itemId) }
-        composable<PlaybackOverviewRoute> {
+        menuPage<ServerStatsRoute>(nav) { dev.raven.tv.ui.settings.ServerStatsScreen(container, onOpen = { nav.openDetails(DetailsRoute(it)) }, onFreeSpace = { nav.navigate(FreeSpaceRoute) }) }
+        menuPage<FreeSpaceRoute>(nav) { dev.raven.tv.ui.settings.FreeSpaceScreen(container, onOpen = { nav.openDetails(DetailsRoute(it)) }) }
+        menuPage<ScheduledTasksRoute>(nav) { dev.raven.tv.ui.settings.ScheduledTasksScreen(container, onOpen = { nav.navigate(ScheduledTaskRoute(it)) }) }
+        menuPage<ScheduledTaskRoute>(nav) { e -> dev.raven.tv.ui.settings.ScheduledTaskScreen(container, e.toRoute<ScheduledTaskRoute>().id, onOpenTitle = { nav.openDetails(DetailsRoute(it)) }) }
+        menuPage<SkipMarksRoute>(nav) { dev.raven.tv.ui.settings.SkipMarksScreen(container, onOpen = { nav.navigate(SkipDetailRoute(it)) }) }
+        menuPage<SkipDetailRoute>(nav) { e -> dev.raven.tv.ui.settings.SkipDetailScreen(container, e.toRoute<SkipDetailRoute>().itemId) }
+        menuPage<PlaybackOverviewRoute>(nav) {
             dev.raven.tv.ui.settings.PlaybackOverviewScreen(
                 container,
                 onOpen = { nav.openDetails(DetailsRoute(it)) },
@@ -683,10 +696,10 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 onTest = { ids -> ids.firstOrNull()?.let { nav.navigate(PlayerRoute(it, queue = ids.drop(1).joinToString(","), test = true)) } },
             )
         }
-        composable<LibraryHealthRoute> {
+        menuPage<LibraryHealthRoute>(nav) {
             dev.raven.tv.ui.settings.LibraryHealthScreen(container, onOpen = { nav.openDetails(DetailsRoute(it)) }, onManage = { nav.navigate(ManageItemRoute(it)) })
         }
-        composable<SearchRoute> { entry ->
+        menuPage<SearchRoute>(nav, dev.raven.core.pages.MenuStops.SEARCH) { entry ->
             val route = entry.toRoute<SearchRoute>()
             dev.raven.tv.ui.search.SearchScreen(
                 repository = container.server,
@@ -705,7 +718,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 },
             )
         }
-        composable<PersonRoute> { entry ->
+        menuPage<PersonRoute>(nav) { entry ->
             val route = entry.toRoute<PersonRoute>()
             dev.raven.tv.ui.search.PersonScreen(container.server, dev.raven.core.model.Person(route.personId, route.name), onOpen = nav::openItem, studio = route.studio, year = route.year, displaySettings = container.displaySettings)
         }
@@ -714,7 +727,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 dev.raven.tv.ui.comics.CatalogsScreen(container, onOpen = { id -> nav.navigate(CatalogFeedRoute(id)) })
             }
         }
-        composable<CatalogFeedRoute> { entry ->
+        menuPage<CatalogFeedRoute>(nav) { entry ->
             val route = entry.toRoute<CatalogFeedRoute>()
             dev.raven.tv.ui.comics.CatalogFeedScreen(
                 container, route.catalogId, route.target,
@@ -722,7 +735,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 onRead = { book -> nav.navigate(CatalogBookRoute(route.catalogId, catalogJson.encodeToString(dev.raven.core.catalogs.CatalogBook.serializer(), book))) },
             )
         }
-        composable<CatalogBookRoute> { entry ->
+        menuPage<CatalogBookRoute>(nav) { entry ->
             val route = entry.toRoute<CatalogBookRoute>()
             dev.raven.tv.ui.comics.CatalogReaderScreen(container, route.catalogId, catalogJson.decodeFromString(dev.raven.core.catalogs.CatalogBook.serializer(), route.book), onExit = { nav.popBackStack() })
         }
@@ -745,12 +758,12 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 dev.raven.tv.ui.nights.MovieNightScreen(container, displayPrefs.easyMode, onPlay = { item -> gate.play(item) }, onDetails = { item -> nav.openItem(item) })
             }
         }
-        composable<ChannelEditorRoute> { entry ->
+        menuPage<ChannelEditorRoute>(nav) { entry ->
             val id = entry.toRoute<ChannelEditorRoute>().channelId.ifEmpty { null }
             dev.raven.tv.ui.channels.ChannelEditorScreen(container.server, id) { nav.popBackStack() }
         }
-        composable<PluginsRoute> { PluginsScreen(container.plugins, TV_PLUGIN_UI, pluginContext) }
-        composable<PluginScreenRoute> { entry ->
+        menuPage<PluginsRoute>(nav) { PluginsScreen(container.plugins, TV_PLUGIN_UI, pluginContext) }
+        menuPage<PluginScreenRoute>(nav) { entry ->
             val id = entry.toRoute<PluginScreenRoute>().pluginId
             TV_PLUGIN_UI.filterIsInstance<ScreenPlugin>().firstOrNull { it.pluginId == id }?.Screen(pluginContext)
         }
@@ -820,7 +833,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 }
             }
         }
-        composable<NowPlayingRoute> {
+        menuPage<NowPlayingRoute>(nav) {
             val listening = container.listening
             if (listening == null) LaunchedEffect(Unit) { nav.popBackStack() }
             else dev.raven.tv.ui.music.NowPlayingScreen(listening, container.server, onBack = { nav.popBackStack() }, bookmarkStore = container.bookmarks)

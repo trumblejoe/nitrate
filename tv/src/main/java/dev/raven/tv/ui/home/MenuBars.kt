@@ -356,10 +356,13 @@ internal fun MenuBar(
     /** Where the Coming up stop is once it takes focus; null as it loses it. */
     onComingUp: (androidx.compose.ui.geometry.Rect?) -> Unit = {},
     reach: BarReach? = null,
+    /** On a page it's only called on, which moves down for it: on the theme's ground. */
+    solid: Boolean = false,
 ) {
     val shade = dev.raven.tv.ui.theme.scrim(0.6f)
     val background = when {
         dev.raven.tv.ui.components.LocalDisplayPrefs.current.tvMenuBlack -> Modifier.background(Color.Black)
+        solid -> Modifier.background(MaterialTheme.colorScheme.background)
         !overlay -> Modifier
         else -> Modifier.background(Brush.verticalGradient(listOf(shade, Color.Transparent)))
     }

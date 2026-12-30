@@ -292,11 +292,16 @@ fun TvMenu(
     toPageTop: () -> Boolean = { false },
     /** Whether the Top bar is on screen (one that fades in, or over full-screen art, comes and goes). */
     onBarShown: (Boolean) -> Unit = {},
+    /**
+     * Nothing of it on screen until called (the Menu key, or off the page's edge), the bar and the profile corner too:
+     * for pages laid out for the whole screen (a title's, Settings).
+     */
+    onlyCalled: Boolean = false,
     content: @Composable (MenuInsets) -> Unit,
 ) {
     // A hidden menu takes no room of its own: it fades in over the page on every page, not only
     // over Home's full-screen art (a column of its own left a blank strip while hidden).
-    @Suppress("NAME_SHADOWING") val overlay = overlay || autoHide
+    @Suppress("NAME_SHADOWING") val overlay = overlay || autoHide || onlyCalled
     // The overlay and the rail: nothing on screen until called, then a column over the page.
     val panel = style == TvMenuStyle.OVERLAY || style.rail
     // The overlay is a pop-up in the middle, which holds Search and the account itself: no corner.
@@ -458,7 +463,7 @@ fun TvMenu(
             LocalMenuEdge provides reach, LocalMenuSide provides side, LocalMenuRows provides rows,
             dev.raven.tv.ui.rows.LocalFocusReturn provides focusReturn,
             // A bar that fades in over the page needs its end kept clear too (the clock sits beside it).
-            LocalCornerRoom provides if (showCorner || (bar && autoHide && corner != null)) CornerRoom else 0.dp,
+            LocalCornerRoom provides if (onlyCalled) 0.dp else if (showCorner || (bar && autoHide && corner != null)) CornerRoom else 0.dp,
         ) { content(insets) }
     }
     val shown by animateFloatAsState(if (!autoHide || inMenu || sectionsOf != null) 1f else 0f, label = "menu-fade")
@@ -515,11 +520,20 @@ fun TvMenu(
                 if (overlay) {
                     // Over full-screen artwork: on the first row, or brought in by Menu; kept while it (or
                     // the account panel it opened) is in use.
-                    val barShown = onFirst || forcedTop || inMenu || accountOpen || sectionsOf != null
+                    val barShown = (onFirst && !onlyCalled) || forcedTop || inMenu || accountOpen || sectionsOf != null
                     androidx.compose.runtime.SideEffect { onBarShown(barShown && (!autoHide || inMenu || sectionsOf != null)) }
                     Box(Modifier.fillMaxSize()) {
-                        page(if (autoHide || !barShown) MenuInsets() else MenuInsets(top = BarHeight))
-                        if (barShown) MenuBar(stops, overlay = true, menuFocus, toContent, Modifier.align(Alignment.TopStart).then(trackMenu), barCorner, cornerFocus, openSections, onComingUp = { comingUpAt = it }, reach = barReach)
+                        // Called over a page with words at its top: the page moves down for it, whole, and back up after.
+                        val makesRoom by animateFloatAsState(if (onlyCalled && barShown) 1f else 0f, label = "bar-room")
+                        Box(Modifier.fillMaxSize().graphicsLayer { translationY = makesRoom * BarHeight.toPx() }) {
+                            page(if (autoHide || onlyCalled || !barShown) MenuInsets() else MenuInsets(top = BarHeight))
+                        }
+                        // Off the page's top with no bar there to go to.
+                        if (onlyCalled) EdgeCatcher(
+                            stringResource(R.string.tv_menu_menu), Modifier.align(Alignment.TopCenter).fillMaxWidth().height(1.dp), enabled = !barShown,
+                            arrows, Key.DirectionUp, onFocus = toMenu, elsewhere = toContent,
+                        )
+                        if (barShown) MenuBar(stops, overlay = true, menuFocus, toContent, Modifier.align(Alignment.TopStart).then(trackMenu), barCorner, cornerFocus, openSections, onComingUp = { comingUpAt = it }, reach = barReach, solid = onlyCalled)
                     }
                 } else {
                     // The classic rows scroll on their own, so the bar stays at the top.
@@ -546,6 +560,8 @@ fun TvMenu(
         }
         // The profile corner, top right on every page; under the open menu (its dimming covers it).
         if (showCorner && account != null) {
+            // Called with the menu, where the page has the whole screen.
+            val cornerShown by animateFloatAsState(if (!onlyCalled || inCorner || accountOpen || panelOpen || dialOpen) 1f else 0f, label = "corner-fade")
             ProfileCorner(
                 account,
                 onSearch = corner.onSearch,
@@ -559,7 +575,7 @@ fun TvMenu(
                         panel && side(key) -> toMenu()
                     }
                 },
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 26.dp)
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 26.dp).alpha(cornerShown)
                     .onFocusChanged { inCorner = it.hasFocus },
             )
         }
@@ -605,10 +621,10 @@ fun TvMenu(
 /**
  * The main menu around a top-level page ([current] is its [MenuStops] id), in the user's style and
  * arrangement, with the profile corner top right. [overlay] for pages that fill the screen with art.
- * Without a catalog (tests, previews) the page shows alone.
+ * Without a catalog (tests, previews) the page shows alone. [onlyCalled]: see [CalledMenu].
  */
 @Composable
-fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets) -> Unit) {
+fun MainMenu(current: String, overlay: Boolean, onlyCalled: Boolean = false, content: @Composable (MenuInsets) -> Unit) {
     val catalog = LocalMenuCatalog.current ?: return content(MenuInsets())
     val prefs = dev.raven.tv.ui.components.LocalDisplayPrefs.current
     val marked = remember(catalog, current) { catalog.current(current) }
@@ -670,14 +686,24 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
     dev.raven.tv.ui.pages.BesideCustomize(customize.request != null) { TvMenu(
         style, stops, marked.dial(prefs).map { it?.live() }, overlay, autoHide = barFades, corner = corner,
         onBarShown = { sectionHost.barShown = it },
-        more = more, railStays = prefs.tvRailStays, openTitle = marked.openTitle, playTitle = marked.playTitle, wantPreview = marked.wantPreview,
-        toPageTop = sectionHost::toSwitcher,
+        more = more, railStays = prefs.tvRailStays && !onlyCalled, openTitle = marked.openTitle, playTitle = marked.playTitle, wantPreview = marked.wantPreview,
+        toPageTop = sectionHost::toSwitcher, onlyCalled = onlyCalled,
     ) { insets ->
+        // Such a page draws its own background, clock and effects, if any.
+        if (onlyCalled) content(insets) else
         CompositionLocalProvider(LocalSectionHost provides sectionHost) {
             ThemedPage(pageKey, insets, customize) { content(insets) }
         }
     } }
 }
+
+/**
+ * The menu around a page laid out for the whole screen (a title's, a person's, Settings and its pages): the page is
+ * as it is without one, and the menu comes over it when called, with the Menu key or off the page's edge, in every
+ * style. [current]: its stop, for a page the menu leads to; empty for the rest.
+ */
+@Composable
+fun CalledMenu(current: String = "", content: @Composable () -> Unit) = MainMenu(current, overlay = true, onlyCalled = true) { content() }
 
 /** Whether the menu keeps focus from the page: from when it's opened until it's closed or something in it is chosen. */
 internal class MenuHold { var on = false }

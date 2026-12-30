@@ -30,6 +30,7 @@ import dev.raven.tv.ui.RavenNavHost
 import dev.raven.tv.ui.home.UnfocusedMenuKey
 import dev.raven.tv.ui.pages.LocalTvContainer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -52,8 +53,32 @@ class MenuAfterReturnTest {
     private lateinit var style: TvMenuStyle
     private val requests = kotlinx.coroutines.flow.MutableStateFlow<dev.raven.tv.ui.TvRequest?>(null)
 
+    /** Its last change, still to be sent, would be written over the next test's settings: they share the file. */
+    @org.junit.After fun stopSyncing() { if (::container.isInitialized) container.settingsSync.stop() }
+
     private fun settle(ms: Long) {
         repeat((ms / 100).toInt()) { compose.mainClock.advanceTimeBy(100); Thread.sleep(5); compose.waitForIdle() }
+    }
+
+    /**
+     * Until [there]: what's read from disk or the server comes in real time, which a quick run of the test clock gets
+     * ahead of (the menu then still in its default style, or the page before still up).
+     */
+    private fun await(what: String, there: () -> Boolean) {
+        val until = System.nanoTime() + 15_000_000_000
+        while (!there()) {
+            check(System.nanoTime() < until) { "$what should have come by now; focused: ${focused()}" }
+            compose.mainClock.advanceTimeBy(100); Thread.sleep(20); compose.waitForIdle()
+        }
+    }
+
+    /** [settle], with time for what's loading to come. */
+    private fun load(ms: Long) = repeat((ms / 100).toInt()) { settle(100); Thread.sleep(15) }
+
+    private fun open(id: String) {
+        requests.value = dev.raven.tv.ui.TvRequest.Open(id)
+        await("the page of $id") { requests.value == null }
+        load(2_500)
     }
 
     /** To the activity, and what nothing focused took to the menu, as MainActivity does. */
@@ -99,7 +124,10 @@ class MenuAfterReturnTest {
         @OptIn(org.jetbrains.compose.resources.ExperimentalResourceApi::class)
         org.jetbrains.compose.resources.setResourceReaderAndroidContext(compose.activity)
         compose.setContent { CompositionLocalProvider(LocalTvContainer provides container) { RavenNavHost(container, requests) } }
-        settle(4_000)
+        await("the account") { container.account.value != null }
+        await("Home") { focused().isNotEmpty() }
+        check(runBlocking { container.displaySettings.prefs("user-1").first() }.tvMenu == style) { "the menu's style should be stored" }
+        load(4_000)
     }
 
     private fun opensMenu(whenever: String, stop: String, key: Int) {
@@ -202,7 +230,7 @@ class MenuAfterReturnTest {
         start(
             DisplayPrefs(tvMenu = menu, detailsStyle = look, menuPlaylists = if (inMenu) mapOf("halloween" to name) else emptyMap()),
         ) { PlaylistsServer(it) }
-        requests.value = dev.raven.tv.ui.TvRequest.Open("halloween"); settle(2_000)
+        open("halloween")
         val here = when { inMenu -> name; menu == TvMenuStyle.OVERLAY -> "Search"; else -> "Home" }
         for (key in listOf(KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_DPAD_UP)) opensMenu("on the playlist", here, key)
         repeat(3) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
@@ -219,4 +247,42 @@ class MenuAfterReturnTest {
     @Test fun playlistBarClassic() = playlistPage(TvMenuStyle.TOP, inMenu = true, look = dev.raven.core.details.DetailsStyle(top = dev.raven.core.details.DetailsTop.CLASSIC))
     @Test fun playlistRail() = playlistPage(TvMenuStyle.LEFT, inMenu = true)
     @Test fun playlistDial() = playlistPage(TvMenuStyle.RADIAL, inMenu = true)
+
+    /**
+     * Pages laid out for the whole screen have the menu only when called: nothing of it before, then with the Menu key
+     * and past the page's top, focus back on the page as it closes, and Home's menu after them.
+     */
+    private fun calledOn(menu: TvMenuStyle, vararg titles: String) {
+        start(DisplayPrefs(tvMenu = menu)) { CollectionsServer(it) }
+        val first = if (menu == TvMenuStyle.OVERLAY) "Search" else "Home"
+        fun called(page: String, stop: String = first) {
+            check(focused().isNotEmpty()) { "$page should have something focused" }
+            if (menu == TvMenuStyle.TOP) check(!there(hasText("Movie night") and hasClickAction())) { "no bar on $page until it's called" }
+            opensMenu("on $page", stop, KeyEvent.KEYCODE_MENU)
+            check(focused().isNotEmpty()) { "focus should be back on $page" }
+            opensMenu("past the top of $page", stop, KeyEvent.KEYCODE_DPAD_UP)
+            check(focused().isNotEmpty()) { "focus should be back on $page" }
+        }
+        for (id in titles) {
+            open(id)
+            called(id)
+            send(KeyEvent.KEYCODE_BACK); settle(800)
+            opensMenu("back from $id", "Home", KeyEvent.KEYCODE_MENU)
+        }
+        toSettings()
+        called("settings", if (menu == TvMenuStyle.TOP) "Settings" else first)
+        // A page of Settings, and back.
+        click(hasText("Picture & Sound", substring = true)); settle(1_500)
+        called("picture")
+        send(KeyEvent.KEYCODE_BACK); settle(600); send(KeyEvent.KEYCODE_BACK); settle(800)
+        requests.value = dev.raven.tv.ui.TvRequest.Search("re", voice = false); load(2_500)
+        called("search", if (menu == TvMenuStyle.TOP) "Search" else first)
+        send(KeyEvent.KEYCODE_BACK); settle(800)
+        opensMenu("back from Search", "Home", KeyEvent.KEYCODE_MENU)
+    }
+
+    @Test fun calledOverlay() = calledOn(TvMenuStyle.OVERLAY, "m1", "c-booth")
+    @Test fun calledBar() = calledOn(TvMenuStyle.TOP, "m1", "series-1", "c-booth")
+    @Test fun calledRail() = calledOn(TvMenuStyle.LEFT, "m1", "c-booth")
+    @Test fun calledDial() = calledOn(TvMenuStyle.RADIAL, "m1", "c-booth")
 }
