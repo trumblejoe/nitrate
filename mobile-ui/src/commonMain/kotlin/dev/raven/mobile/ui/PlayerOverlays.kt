@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
@@ -327,7 +329,11 @@ fun BoxScope.TrickplayPreview(server: MediaServer, itemId: String, info: Trickpl
     val tile = info?.tileFor(positionMs)
     val sheet = tile?.let { rememberTrickplaySheet(server, server.trickplaySheetUrl(itemId, info, it.sheet)) }
     val heightPx = if (info != null) widthPx * info.height / info.width else 0f
-    val left = (x - widthPx / 2).coerceIn(with(density) { 8.dp.toPx() }, Float.MAX_VALUE)
+    // Kept whole at both ends of the bar, once how much room there is has been measured.
+    var room by remember { mutableStateOf(0) }
+    Spacer(Modifier.matchParentSize().onSizeChanged { room = it.width })
+    val edge = with(density) { 8.dp.toPx() }
+    val left = (x - widthPx / 2).coerceAtMost(if (room > 0) room - widthPx - edge else Float.MAX_VALUE).coerceAtLeast(edge)
     val top = barTop - heightPx - with(density) { 36.dp.toPx() }
     Column(Modifier.offset { IntOffset(left.roundToInt(), top.roundToInt()) }, horizontalAlignment = Alignment.CenterHorizontally) {
         if (info != null && tile != null) {

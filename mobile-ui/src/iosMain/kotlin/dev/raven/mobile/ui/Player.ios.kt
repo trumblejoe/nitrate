@@ -36,6 +36,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.UIKitViewController
 import dev.raven.core.model.ItemKind
@@ -51,6 +57,8 @@ import platform.AVKit.AVPlayerViewController
 import dev.raven.mobile.ui.res.Res
 import dev.raven.mobile.ui.res.player_overlays_watch_credits
 import dev.raven.mobile.ui.res.player_overlays_skip_to_it
+import dev.raven.mobile.ui.res.player_desktop_timeline
+import dev.raven.mobile.ui.res.player_desktop_timeline_state
 import dev.raven.mobile.ui.res.player_ios_apple_player
 import dev.raven.mobile.ui.res.player_ios_audio
 import dev.raven.mobile.ui.res.player_ios_audio_sync
@@ -275,7 +283,7 @@ actual fun PlayerScreen(
         val mpv = session.mpv
         if (engine == IosEngine.MPV && mpv != null) {
             androidx.compose.ui.viewinterop.UIKitView(factory = { mpv.view() }, modifier = Modifier.fillMaxSize())
-            if (!small) MpvControls(session, positionMs, durationMs)
+            if (!small) MpvControls(actions.server, session, item?.id, positionMs, durationMs)
         } else {
             UIKitViewController(
                 factory = { AVPlayerViewController().apply { player = session.player; showsPlaybackControls = true } },
@@ -449,10 +457,16 @@ actual fun PlayerScreen(
 
 /**
  * mpv has no controls of its own: a tap shows these (play/pause, 10 seconds back and on, the
- * timeline with times) and they fade after a few seconds.
+ * timeline with times, and the server's picture of the spot while it's dragged) and they fade after a few seconds.
  */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.MpvControls(session: ApplePlayerSession, positionMs: Long, durationMs: Long) {
+private fun androidx.compose.foundation.layout.BoxScope.MpvControls(
+    server: dev.raven.core.MediaServer, session: ApplePlayerSession, itemId: String?, positionMs: Long, durationMs: Long,
+) {
+    val trickplay by session.trickplay.collectAsState()
+    // Where the picture and the timeline are, for the preview over it (the picture may share the screen with a pane).
+    var area by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    var bar by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     var shown by remember { mutableStateOf(true) }
     var touchedAt by remember { mutableStateOf(0L) }
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -463,12 +477,12 @@ private fun androidx.compose.foundation.layout.BoxScope.MpvControls(session: App
     }
     fun touch() { shown = true; touchedAt = dev.raven.android.nowMs() }
     Box(
-        Modifier.fillMaxSize().clickable(
+        Modifier.fillMaxSize().onGloballyPositioned { area = it.positionInRoot() }.clickable(
             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
             indication = null,
         ) { if (shown) shown = false else touch() },
     )
-    androidx.compose.animation.AnimatedVisibility(shown, modifier = Modifier.align(Alignment.Center)) {
+    androidx.compose.animation.AnimatedVisibility(shown && dragging == null, modifier = Modifier.align(Alignment.Center)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp)) {
             PlayerPill("−10", { session.seekTo(positionMs - 10_000); touch() })
             PlayerPill(if (session.isPaused) stringResource(Res.string.player_ios_play) else stringResource(Res.string.player_ios_pause), { session.togglePlay(); touch() })
@@ -478,10 +492,14 @@ private fun androidx.compose.foundation.layout.BoxScope.MpvControls(session: App
     androidx.compose.animation.AnimatedVisibility(shown, modifier = Modifier.align(Alignment.BottomCenter)) {
         Column(Modifier.fillMaxWidth().background(playerFade(top = false)).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp, vertical = 8.dp)) {
             val duration = durationMs.coerceAtLeast(1)
+            val timelineLabel = stringResource(Res.string.player_desktop_timeline)
+            val timelineState = stringResource(Res.string.player_desktop_timeline_state, clockOf(positionMs), clockOf(durationMs))
             androidx.compose.material3.Slider(
                 value = dragging ?: (positionMs.toFloat() / duration),
                 onValueChange = { dragging = it; touch() },
                 onValueChangeFinished = { dragging?.let { session.seekTo((it * duration).toLong()) }; dragging = null },
+                modifier = Modifier.onGloballyPositioned { bar = it.boundsInRoot() }
+                    .semantics { contentDescription = timelineLabel; stateDescription = timelineState },
                 colors = playerSliderColors(),
             )
             Row {
@@ -489,6 +507,9 @@ private fun androidx.compose.foundation.layout.BoxScope.MpvControls(session: App
                 Text(clockOf(durationMs), color = Color.White, style = MaterialTheme.typography.labelMedium)
             }
         }
+    }
+    dragging?.let { at ->
+        itemId?.let { TrickplayPreview(server, it, trickplay, (at * durationMs).toLong(), bar.left - area.x + at * bar.width, bar.top - area.y) }
     }
 }
 

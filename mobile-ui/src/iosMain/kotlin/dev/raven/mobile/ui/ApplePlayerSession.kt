@@ -87,6 +87,11 @@ class ApplePlayerSession(private val container: AppContainer, private val report
     val positionMs: StateFlow<Long> = _positionMs
     private val _durationMs = MutableStateFlow(0L)
     val durationMs: StateFlow<Long> = _durationMs
+    private val _trickplay = MutableStateFlow<dev.raven.core.model.TrickplayInfo?>(null)
+
+    /** The server's preview pictures along the title, for the timeline (null: it has none). */
+    val trickplay: StateFlow<dev.raven.core.model.TrickplayInfo?> = _trickplay
+
     private val _segments = MutableStateFlow<List<MediaSegment>>(emptyList())
     val segments: StateFlow<List<MediaSegment>> = _segments
     private val _creditScenes = MutableStateFlow<CreditScenesInfo?>(null)
@@ -339,6 +344,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                 quality.join()
                 // From where it was left, a few seconds early will do; a place that was asked for is kept to.
                 play(itemId, start, tracks?.audioIndex, tracks?.subtitleIndex, resuming = startMs == null && !fromStart)
+                launch { _trickplay.value = runCatching { server.trickplay(itemId, _plan.value?.mediaSourceId) }.getOrNull() }
                 launch {
                     _segments.value = runCatching { server.mediaSegments(itemId) }.getOrDefault(emptyList())
                     updateCredits()
