@@ -752,8 +752,8 @@ class TvScreenshotTest {
         press("ok")
         settle(600)
         check(shows("How is it connected?")) { "goes on" }
-        val p = kotlinx.coroutines.runBlocking { c0.displaySettings.prefs("user-1").first() }
-        check(p.hideSpoilers && p.spoilersAsked)
+        // The page goes on while the answer is still being saved.
+        settleUntil("the answer is kept") { kotlinx.coroutines.runBlocking { c0.displaySettings.prefs("user-1").first() }.let { it.hideSpoilers && it.spoilersAsked } }
         check(dev.raven.core.setup.SetupStep.SPOILERS !in kotlinx.coroutines.runBlocking { c0.setupQuestions(tv = true) })
     }
     @Test fun setupLookMore() = setupShot("tv-setup-look-more", dev.raven.core.setup.SetupStep.LOOK, setup = { it.displaySettings.savePrefs("user-1", DisplayPrefs()) }) {
@@ -9188,8 +9188,8 @@ class TvScreenshotTest {
         check(shows("Continue") && shows("3 to catch up on") && !shows("Play from the start")) { "what's waiting" }
         chooseIcon("3 to catch up on"); settle(800)
         check(shows("Coming weeks") && shows("Start from what is on now") && shows("Night Reel S1:E4")) { "the coming weeks" }
-        choose("Start from what is on now"); settle(1_000)
-        check(shows("2 of 10 watched") && shows("Due tonight")) { "from what's on now" }
+        choose("Start from what is on now")
+        settleUntil("from what's on now") { shows("2 of 10 watched") && shows("Due tonight") }
     }
     /** Nothing due: when the next one is stands in Continue's place; it can still be watched ahead, and the schedule changed: at one's own pace again, from the same place. */
     @Test fun scheduleWaiting() = schedulePage("waiting", watched = "reel1") { c ->
