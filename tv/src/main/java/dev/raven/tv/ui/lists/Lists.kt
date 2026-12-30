@@ -257,17 +257,17 @@ fun ChoicesPanel(anchor: androidx.compose.ui.geometry.Rect?, onDismiss: () -> Un
 /**
  * The side panel's dark glass for a panel that sits on the page rather than in a dialog (the
  * player's chat column): the same glass in the theme's colours, tinted like [SidePanel], with the
- * theme's large corner all round and its edge.
+ * theme's large corner all round and its edge. Below 1, [opacity] lets what's behind (the film) show through.
  */
 @Composable
-fun Modifier.glassPanel(): Modifier {
+fun Modifier.glassPanel(opacity: Float = 1f): Modifier {
     val tint = LocalDialogTint.current ?: dev.raven.tv.ui.effects.rememberArtColor(dev.raven.tv.ui.effects.LocalThemeBehind.current?.artwork)
     val tokens = dev.raven.tv.ui.theme.LocalThemeTokens.current
     val base = dev.raven.core.look.DarkGlass.plainFor(tokens)
-    val pane = dev.raven.core.look.DarkGlass.tinted(tint?.let { dev.raven.tv.ui.effects.argbOf(it) }, base).map { androidx.compose.ui.graphics.Color(it) }
+    val pane = dev.raven.core.look.DarkGlass.tinted(tint?.let { dev.raven.tv.ui.effects.argbOf(it) }, base).map { c -> androidx.compose.ui.graphics.Color(c).let { it.copy(alpha = it.alpha * opacity) } }
     val shape = RoundedCornerShape(tokens.cornerLarge.dp)
     return this.clip(shape)
-        .background(androidx.compose.ui.graphics.Color(base[2] or 0xFF000000), shape)
+        .then(if (opacity < 1f) Modifier else Modifier.background(androidx.compose.ui.graphics.Color(base[2] or 0xFF000000), shape))
         .background(androidx.compose.ui.graphics.Brush.verticalGradient(pane), shape)
         .surfaceEdge(tokens, shape, dev.raven.core.look.DarkGlass.EDGE.map { androidx.compose.ui.graphics.Color(it) }, dev.raven.showviews.look.OpenSide.START)
 }

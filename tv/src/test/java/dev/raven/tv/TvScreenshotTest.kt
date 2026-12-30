@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import dev.raven.tv.ui.player.PlayerChat
 import kotlinx.coroutines.launch
 import dev.raven.core.model.ItemKind
 import dev.raven.core.model.MediaItem
@@ -5048,28 +5049,40 @@ class TvScreenshotTest {
     }
 
     /**
-     * The Chat button opens the chat column at the right, the picture smaller beside it (the
-     * controls out of the way), on its emoji button; ▶ reaches the replies button and then the text field;
-     * focus stays in the column, and Back closes it with focus back on the button.
+     * The Chat button brings the last messages back over the picture with a row to answer from (the
+     * controls out of the way), on its emoji button; ▶ goes along the row to Show all, which opens the
+     * whole chat at the right. Focus stays inside each; Back goes back a step, then closes it with focus
+     * back on the button.
      */
     @Test fun playerChatColumn() = groupChatPlayer("tv-player-chat-column") {
         reachChatButton()
         press("ok")
         settle(600)
-        check(focusedHasDescription("Emoji")) { "the column opens on the emoji button; focused: ${focusedNodes()}" }
+        check(focusedHasDescription("Emoji")) { "it opens on the emoji button; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Audio")).fetchSemanticsNodes().isEmpty()) { "the controls make way for it" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("The Night Reel")).fetchSemanticsNodes().isNotEmpty()) { "the title under the smaller picture" }
         press("right")
         check(focusedHasDescription("Quick replies")) { "▶ from the emoji button reaches the replies; focused: ${focusedNodes()}" }
         press("right")
         check(focusedExact("Message")) { "▶ again reaches the text field; focused: ${focusedNodes()}" }
+        press("right")
+        check(focusedHasText("Show all")) { "then Show all; focused: ${focusedNodes()}" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-player-chat-corner.png")
+        press("right", "down")
+        check(focusedHasText("Show all")) { "focus stays in the corner; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(800)
+        check(focusedHasDescription("Emoji") && compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Chat options")).fetchSemanticsNodes().isNotEmpty()) { "the whole chat, on its emoji button; focused: ${focusedNodes()}" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-player-chat-whole.png")
         // Further down and sideways: still inside the column.
         press("down", "down", "right", "left")
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "focus must stay in the column" }
         check(!focusedHasText("Audio") && !focusedHasText("Subtitles")) { "focus must not fall out to the controls; focused: ${focusedNodes()}" }
         press("back")
-        settle(600)
-        check(compose.onAllNodes(androidx.compose.ui.test.hasTextExactly("Message")).fetchSemanticsNodes().isEmpty()) { "Back closes the column" }
+        settle(800)
+        check(focusedHasText("Show all")) { "Back returns to the corner; focused: ${focusedNodes()}" }
+        press("back")
+        settle(800)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasTextExactly("Message")).fetchSemanticsNodes().isEmpty()) { "Back again closes it" }
         check(focusedHasText("Chat")) { "focus returns to the Chat button; focused: ${focusedNodes()}" }
     }
 
@@ -5084,9 +5097,8 @@ class TvScreenshotTest {
             c.timelineChat(scope, live = false).also { it.start("s1e2", 10_000, null) { true } }
         }
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-            val item by androidx.compose.runtime.produceState<dev.raven.core.model.MediaItem?>(null) { value = c.server.getItem("s1e2") }
             dev.raven.tv.ui.player.ChatColumn(
-                chat, who = "Will", reactions = true, replies = true, art = dev.raven.showviews.chatArtUrl(c.server, item),
+                chat, who = "Will", reactions = true, replies = true,
                 people = dozen,
                 modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(16.dp),
             )
@@ -5199,6 +5211,10 @@ class TvScreenshotTest {
         reachChatButton()
         press("ok")
         settle(600)
+        press("right", "right", "right")
+        check(focusedHasText("Show all")) { "Show all at the end of the row; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(800)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Chat · Will")).fetchSemanticsNodes().isNotEmpty()) { "the line says whose conversation" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("New chat", substring = true)).fetchSemanticsNodes().isEmpty()) { "no Chats list any more" }
         repeat(8) { if (!focusedHasDescription("Chat options")) press("up", "right") }
@@ -5281,7 +5297,26 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("👻")).fetchSemanticsNodes().isNotEmpty()) { "and the reaction" }
     }
 
-    /** The full emoji list, open in place of the messages. */
+    /** Sent, and nothing pressed since: the chat goes by itself, leaving just the picture (no controls); a press brings the controls. */
+    @Test fun playerChatGoesOnceSent() = withPlayer("tv-player-chat-gone", chats = true) {
+        reachChatButton()
+        press("ok")
+        settle(600)
+        press("ok")
+        settle(600)
+        press("ok")
+        settle(600)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-player-chat-sent.png")
+        check(focusedHasDescription("Emoji")) { "still there just after; focused: ${focusedNodes()}" }
+        settle(4_500)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Show all")).fetchSemanticsNodes().isEmpty()) { "gone by itself" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Audio")).fetchSemanticsNodes().isEmpty()) { "and the controls stay away" }
+        press("ok")
+        settle(400)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Audio")).fetchSemanticsNodes().isNotEmpty()) { "a press brings them" }
+    }
+
+    /** The full emoji list, open under the row. */
     @Test fun playerChatEmojiList() = withPlayer("tv-player-chat-emoji-list", chats = true) {
         reachChatButton()
         press("ok")
@@ -5333,7 +5368,27 @@ class TvScreenshotTest {
             for (s in 0..8L) chat.at(s * 1_000)
         }
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.DarkGray)) {
-            dev.raven.tv.ui.together.NoteToasts(chat.popups, Modifier.align(androidx.compose.ui.Alignment.CenterStart).padding(start = 32.dp))
+            dev.raven.tv.ui.player.PassingCards(chat, Modifier.align(androidx.compose.ui.Alignment.TopStart).padding(24.dp))
+        }
+    }
+
+    /** The chat over a bright scene, ten seconds in: the corner with its cards, then the whole chat, the picture showing through. */
+    @Test fun playerChatOverPicture() = shoot("tv-player-chat-over-picture", setup = { c ->
+        (c.server as dev.raven.testing.FakeServer).companionFeatures += listOf("notes", "notereactions", "notereplies")
+        c.refreshCompanionForTests()
+    }, act = {
+        settle(800)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("The opening shot!")).fetchSemanticsNodes().isNotEmpty()) { "what was said comes back" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-player-chat-over-picture-corner.png")
+        press("right", "right", "right", "ok")
+        settle(800)
+        check(focusedHasDescription("Emoji")) { "the whole chat; focused: ${focusedNodes()}" }
+    }) { c ->
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val chat = androidx.compose.runtime.remember { c.timelineChat(scope, live = false).also { it.start("s1e2", 10_000, null) { true } } }
+        var whole by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFFDF3D8), androidx.compose.ui.graphics.Color(0xFF7FB3D9), androidx.compose.ui.graphics.Color(0xFFF2B880))))) {
+            PlayerChat(c, null, null, chat, "Will", open = true, whole = whole, onShowAll = { whole = true }, onDone = {}, onTurn = {}, positionMs = { 10_000L })
         }
     }
 

@@ -522,7 +522,7 @@ internal fun FocusableMessage(onClick: () -> Unit, modifier: Modifier = Modifier
 
 /** The message a reply answers: quoted when the user has reached it, else only who wrote it. */
 @Composable
-private fun ReplyQuote(reply: Reply) {
+internal fun ReplyQuote(reply: Reply) {
     Row(Modifier.padding(vertical = 4.dp).height(IntrinsicSize.Min)) {
         Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
         Column(Modifier.padding(start = 8.dp)) {
