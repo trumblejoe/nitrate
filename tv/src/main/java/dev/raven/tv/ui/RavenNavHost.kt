@@ -265,7 +265,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
     }
     // A playlist's page: on its own (PlaylistRoute) or as a section of Home (pinned), with pinning in its More.
     fun savePrefs(change: (dev.raven.core.pages.DisplayPrefs) -> dev.raven.core.pages.DisplayPrefs) = container.changePrefs(change)
-    val playlistPage: @Composable (playlistId: String, header: (@Composable () -> Unit)?, at: String?, from: String?, onDeleted: () -> Unit) -> Unit = { playlistId, header, at, from, onDeleted ->
+    val playlistPage: @Composable (playlistId: String, header: (@Composable () -> Unit)?, at: String?, from: String?, onTop: (Boolean) -> Unit, onDeleted: () -> Unit) -> Unit = { playlistId, header, at, from, onTop, onDeleted ->
             // Entered from a watch group (PlaylistRoute.group): its parts open in the group.
             val openGroup = LocalOpenGroup.current
             val pinning = dev.raven.tv.ui.playlist.PlaylistPinning(
@@ -290,6 +290,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 pinning = pinning,
                 focusOn = at,
                 from = from,
+                onTop = onTop,
                 onContinue = { pl, next, rest ->
                     scope.launch {
                         // Played through as a queue: each one a sitting of the playlist.
@@ -375,7 +376,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 changes = container.serverChanges,
                 dataCache = container.dataCache,
                 customPages = customPages,
-                playlistPage = { id, header -> playlistPage(id, header, null, null) { savePrefs { p -> p.copy(homePlaylists = p.homePlaylists - id, menuPlaylists = p.menuPlaylists - id) } } },
+                playlistPage = { id, header -> playlistPage(id, header, null, null, {}) { savePrefs { p -> p.copy(homePlaylists = p.homePlaylists - id, menuPlaylists = p.menuPlaylists - id) } } },
                 onSignOut = {
                     // On a child's profile, the parent PIN first.
                     container.childTime.leave {
@@ -808,10 +809,13 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
             }
             dev.raven.tv.ui.partners.ProvideGroupMarks(container, inGroup, onSwitch = switch, onOpenGroup = { g, t -> nav.navigate(GroupRoute(g, t)) }, rewatch = onList) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalOpenGroup provides inGroup) {
-                    playlistPage(id, null, route.at, route.collection) {
-                        val own = dev.raven.core.playlists.PlaylistRuns.playlist(id)
-                        savePrefs { p -> p.copy(homePlaylists = p.homePlaylists - own, menuPlaylists = p.menuPlaylists - own) }
-                        nav.popBackStack()
+                    // In the menu like the pages that lead to it.
+                    dev.raven.tv.ui.playlist.PlaylistInMenu(id) { header, onTop ->
+                        playlistPage(id, header, route.at, route.collection, onTop) {
+                            val own = dev.raven.core.playlists.PlaylistRuns.playlist(id)
+                            savePrefs { p -> p.copy(homePlaylists = p.homePlaylists - own, menuPlaylists = p.menuPlaylists - own) }
+                            nav.popBackStack()
+                        }
                     }
                 }
             }

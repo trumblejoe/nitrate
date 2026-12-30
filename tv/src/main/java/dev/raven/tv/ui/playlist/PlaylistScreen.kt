@@ -77,6 +77,22 @@ import dev.raven.tv.R
 
 private val PagePadding = 58.dp
 
+/**
+ * The menu around a playlist's own page, its stop marked when the playlist is in the menu. The page's artwork fills
+ * the screen, so the Top bar lies over it and [page] is given the room it takes (a `header`), kept as the bar gives
+ * way to the entries (`onTop`), so nothing moves under the user.
+ */
+@Composable
+fun PlaylistInMenu(playlistId: String, page: @Composable (header: @Composable () -> Unit, onTop: (Boolean) -> Unit) -> Unit) {
+    dev.raven.tv.ui.home.MainMenu(dev.raven.core.pages.MenuStops.playlist(PlaylistRuns.playlist(playlistId)), overlay = true) { insets ->
+        val prefs = dev.raven.tv.ui.components.LocalDisplayPrefs.current
+        // As the page opens, with the bar showing. Classic's own header leaves that much free above its words.
+        val bar = remember(prefs.tvMenu) { insets.top }
+        val room = if (dev.raven.core.details.LookPages.draws(prefs.detailsStyle, dev.raven.core.details.LookPage.PLAYLIST)) bar else 0.dp
+        page({ androidx.compose.foundation.layout.Spacer(Modifier.height(room)) }, dev.raven.tv.ui.home.LocalMenuRows.current)
+    }
+}
+
 /** Where a playlist is pinned: [onHome] as a section of Home, [inMenu] as a menu stop; the setters save it. */
 class PlaylistPinning(
     val onHome: Boolean,
@@ -122,6 +138,8 @@ fun PlaylistScreen(
     focusOn: String? = null,
     /** The collection it was opened from (a franchise's Watch orders): its artwork stays behind the page. */
     from: String? = null,
+    /** Whether the page is at its top (its header in use, not the entries): the Top bar gives way to them. */
+    onTop: (Boolean) -> Unit = {},
 ) {
     val id = PlaylistRuns.playlist(playlistId)
     // At the user's own pace, or on its broadcast schedule, each with a record of its own: a card says which,
@@ -238,6 +256,7 @@ fun PlaylistScreen(
     // The entry in focus (its place in the playlist), until the header takes focus. Marked watched while watched
     // ones are left out, it goes: focus moves to the one now in its place, else the page's first button.
     var entryInFocus by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(entryInFocus == null) { onTop(entryInFocus == null) }
     val keepFocus = remember { FocusRequester() }
     val keepAt = entryInFocus?.let { at -> if (shownEntries.any { it.index == at }) null else (shownEntries.firstOrNull { it.index > at } ?: shownEntries.lastOrNull())?.index }
     LaunchedEffect(shownEntries.map { it.index }) {

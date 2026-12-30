@@ -25,6 +25,7 @@ import dev.raven.core.pages.PageArrangement
 import dev.raven.core.pages.TvMenuStyle
 import dev.raven.testing.CollectionsServer
 import dev.raven.testing.FakeServer
+import dev.raven.testing.PlaylistsServer
 import dev.raven.tv.ui.RavenNavHost
 import dev.raven.tv.ui.home.UnfocusedMenuKey
 import dev.raven.tv.ui.pages.LocalTvContainer
@@ -49,6 +50,7 @@ class MenuAfterReturnTest {
 
     private lateinit var container: AppContainer
     private lateinit var style: TvMenuStyle
+    private val requests = kotlinx.coroutines.flow.MutableStateFlow<dev.raven.tv.ui.TvRequest?>(null)
 
     private fun settle(ms: Long) {
         repeat((ms / 100).toInt()) { compose.mainClock.advanceTimeBy(100); Thread.sleep(5); compose.waitForIdle() }
@@ -96,7 +98,7 @@ class MenuAfterReturnTest {
         )
         @OptIn(org.jetbrains.compose.resources.ExperimentalResourceApi::class)
         org.jetbrains.compose.resources.setResourceReaderAndroidContext(compose.activity)
-        compose.setContent { CompositionLocalProvider(LocalTvContainer provides container) { RavenNavHost(container) } }
+        compose.setContent { CompositionLocalProvider(LocalTvContainer provides container) { RavenNavHost(container, requests) } }
         settle(4_000)
     }
 
@@ -193,4 +195,28 @@ class MenuAfterReturnTest {
     @Test fun farAlongTheBarRows() = farAlongTheBar(PageArrangement.ROWS, fades = false)
     @Test fun farAlongTheBarFullArt() = farAlongTheBar(PageArrangement.FULL_ART, fades = false)
     @Test fun farAlongTheFadingBar() = farAlongTheBar(PageArrangement.ROWS, fades = true)
+
+    /** A playlist's own page has the menu: at its top, down among its entries, with Up from its top, and at Home once back. */
+    private fun playlistPage(menu: TvMenuStyle, inMenu: Boolean, look: dev.raven.core.details.DetailsStyle = DisplayPrefs().detailsStyle) {
+        val name = "Halloween"
+        start(
+            DisplayPrefs(tvMenu = menu, detailsStyle = look, menuPlaylists = if (inMenu) mapOf("halloween" to name) else emptyMap()),
+        ) { PlaylistsServer(it) }
+        requests.value = dev.raven.tv.ui.TvRequest.Open("halloween"); settle(2_000)
+        val here = when { inMenu -> name; menu == TvMenuStyle.OVERLAY -> "Search"; else -> "Home" }
+        for (key in listOf(KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_DPAD_UP)) opensMenu("on the playlist", here, key)
+        repeat(3) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        val entry = focused()
+        opensMenu("among its entries", here, KeyEvent.KEYCODE_MENU)
+        check(focused().isNotEmpty()) { "focus should be back on the page, from $entry" }
+        send(KeyEvent.KEYCODE_BACK); settle(600)
+        opensMenu("back from the playlist", "Home", KeyEvent.KEYCODE_MENU)
+    }
+
+    @Test fun playlistOverlay() = playlistPage(TvMenuStyle.OVERLAY, inMenu = false)
+    @Test fun playlistBar() = playlistPage(TvMenuStyle.TOP, inMenu = true)
+    @Test fun playlistBarNotInMenu() = playlistPage(TvMenuStyle.TOP, inMenu = false)
+    @Test fun playlistBarClassic() = playlistPage(TvMenuStyle.TOP, inMenu = true, look = dev.raven.core.details.DetailsStyle(top = dev.raven.core.details.DetailsTop.CLASSIC))
+    @Test fun playlistRail() = playlistPage(TvMenuStyle.LEFT, inMenu = true)
+    @Test fun playlistDial() = playlistPage(TvMenuStyle.RADIAL, inMenu = true)
 }

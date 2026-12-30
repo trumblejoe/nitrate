@@ -9112,6 +9112,27 @@ class TvScreenshotTest {
     @Test fun steadyPagePlaylist() = steadyPage("playlist") { c ->
         dev.raven.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "p1", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists)
     }
+    /** A playlist's own page under the Top bar: its artwork behind the bar, its header clear of it; among the entries the bar gives way. */
+    private fun playlistInMenu(name: String, look: dev.raven.core.details.DetailsStyle, menu: dev.raven.core.pages.TvMenuStyle = dev.raven.core.pages.TvMenuStyle.TOP, act: () -> Unit = {}) = shoot(
+        "tv-playlist-in-menu-$name", server = dev.raven.testing.PlaylistsServer(), act = act,
+        setup = { c -> c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(tvMenu = menu, detailsStyle = look)) },
+    ) { c ->
+        WithMenu(c) {
+            dev.raven.tv.ui.playlist.PlaylistInMenu("reel-all") { header, onTop ->
+                dev.raven.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "reel-all", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists, header = header, onTop = onTop)
+            }
+        }
+    }
+    @Test fun playlistInMenuClassic() = playlistInMenu("classic", dev.raven.core.details.DetailsStyle(top = dev.raven.core.details.DetailsTop.CLASSIC))
+    @Test fun playlistInMenuSteady() = playlistInMenu("steady", dev.raven.core.details.DetailsStyle(top = dev.raven.core.details.DetailsTop.STEADY))
+    @Test fun playlistInMenuDefault() = playlistInMenu("default", dev.raven.core.pages.DisplayPrefs().detailsStyle)
+    @Test fun playlistInMenuRail() = playlistInMenu("rail", dev.raven.core.pages.DisplayPrefs().detailsStyle, dev.raven.core.pages.TvMenuStyle.LEFT)
+    @Test fun playlistInMenuEntries() = playlistInMenu("entries", dev.raven.core.pages.DisplayPrefs().detailsStyle, act = {
+        check(shows("Home")) { "the bar shows at the page's top" }
+        repeat(5) { press("down") }
+        settle(600)
+        check(!shows("Home")) { "the bar gives way to the entries" }
+    })
     @Test fun steadyPagePerson() = steadyPage("person", act = { check(somethingFocused()) { "a person's page opens on its first title" }; press("right"); settle(800) }) { c ->
         dev.raven.tv.ui.search.PersonScreen(c.server, dev.raven.core.model.Person("", "Lena Frame"), onOpen = {}, year = 2023, displaySettings = c.displaySettings)
     }
