@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace Raven.Companion.Partners;
 
 /// <summary>One of a watch group's titles: a show, film, playlist or collection.</summary>
@@ -96,6 +94,15 @@ public class WatchGroup
 
     /// <summary>Gets or sets the title its last session played, where its sessions take the titles in turn (<see cref="PartyTime.InTurn"/>).</summary>
     public GroupTitle? LastTurn { get; set; }
+
+    /// <summary>The group without its members' marks and resume points, which are kept apart from it.</summary>
+    internal WatchGroup WithoutMarks()
+    {
+        var g = (WatchGroup)MemberwiseClone();
+        g.Watched = new();
+        g.Resume = new();
+        return g;
+    }
 
     /// <summary>Whether <paramref name="titleId"/> is one of its titles.</summary>
     public bool HasTitle(Guid titleId) => Titles.Any(t => t.Id == titleId);
@@ -217,6 +224,13 @@ public class PartnerState
     /// ("playlistId:userId"): only these are taken back when the playlist leaves the group or the member leaves.
     /// </summary>
     public List<string> PlaylistShares { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets a value indicating whether something kept couldn't be read, so a group may be missing here
+    /// that is still kept: nothing is tidied away then for being in no group.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Incomplete { get; set; }
 }
 
 /// <summary>Where the partner state is kept.</summary>
@@ -227,52 +241,6 @@ public interface IPartnerStorage
 
     /// <summary>Saves it.</summary>
     void Save(PartnerState state);
-}
-
-/// <summary>
-/// The partners' state (groups, invites, schedules and their votes, private accounts) as one row in
-/// the plugin's database: small, written when someone changes something. The older partners.json
-/// is moved in once.
-/// </summary>
-public class DbPartnerStorage : IPartnerStorage
-{
-    private const string Kind = "state";
-    private const string Key = "partners";
-    private readonly Raven.Companion.Storage.CompanionDb _db;
-
-    /// <summary>Initializes a new instance of the <see cref="DbPartnerStorage"/> class ([legacyJson]: the older file, moved in once).</summary>
-    public DbPartnerStorage(Raven.Companion.Storage.CompanionDb db, string? legacyJson = null)
-    {
-        _db = db;
-        if (legacyJson != null && File.Exists(legacyJson))
-        {
-            if (db.Pair(Kind, Key) == null)
-            {
-                db.PutPair(Kind, Key, File.ReadAllText(legacyJson));
-            }
-
-            File.Delete(legacyJson);
-        }
-    }
-
-    /// <inheritdoc />
-    public PartnerState Load()
-    {
-        var json = _db.Pair(Kind, Key);
-        try
-        {
-            return json is null ? new PartnerState() : JsonSerializer.Deserialize<PartnerState>(json) ?? new PartnerState();
-        }
-        catch (JsonException)
-        {
-            // Keep the damaged copy for a look; start empty.
-            _db.PutPair(Kind, Key + ".damaged", json!);
-            return new PartnerState();
-        }
-    }
-
-    /// <inheritdoc />
-    public void Save(PartnerState state) => _db.PutPair(Kind, Key, JsonSerializer.Serialize(state));
 }
 
 /// <summary>The server's accounts, as partners need them.</summary>

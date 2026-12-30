@@ -107,7 +107,8 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new PartnerHub(
             new DbPartnerStorage(
                 sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
-                Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "partners.json")),
+                Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "partners.json"),
+                sp.GetRequiredService<TimeProvider>()),
             new JellyfinPartnerDirectory(sp.GetRequiredService<IUserManager>()),
             sp.GetRequiredService<IWatchState>(),
             sp.GetRequiredService<TimeProvider>(),

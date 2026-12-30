@@ -383,6 +383,42 @@ public sealed class CompanionDb : IDisposable
     public void PutRecord(string kind, string owner, string key, string json, long at) =>
         Execute("INSERT OR REPLACE INTO records(kind, owner, key, json, at) VALUES ($k, $o, $key, $j, $at)", ("$k", kind), ("$o", owner), ("$key", key), ("$j", json), ("$at", at));
 
+    /// <summary>Keeps and forgets several records at once: all of it, or (when it fails) none.</summary>
+    public void WriteRecords(IReadOnlyCollection<(string Kind, string Owner, string Key, string Json, long At)> puts, IReadOnlyCollection<(string Kind, string Owner, string Key)> deletes)
+    {
+        if (puts.Count + deletes.Count == 0)
+        {
+            return;
+        }
+
+        lock (_lock)
+        {
+            using var tx = _db.BeginTransaction();
+            using var cmd = _db.CreateCommand();
+            cmd.Transaction = tx;
+            var kind = cmd.Parameters.Add("$k", SqliteType.Text);
+            var owner = cmd.Parameters.Add("$o", SqliteType.Text);
+            var key = cmd.Parameters.Add("$key", SqliteType.Text);
+            cmd.CommandText = "DELETE FROM records WHERE kind = $k AND owner = $o AND key = $key";
+            foreach (var d in deletes)
+            {
+                (kind.Value, owner.Value, key.Value) = (d.Kind, d.Owner, d.Key);
+                cmd.ExecuteNonQuery();
+            }
+
+            var json = cmd.Parameters.Add("$j", SqliteType.Text);
+            var at = cmd.Parameters.Add("$at", SqliteType.Integer);
+            cmd.CommandText = "INSERT OR REPLACE INTO records(kind, owner, key, json, at) VALUES ($k, $o, $key, $j, $at)";
+            foreach (var p in puts)
+            {
+                (kind.Value, owner.Value, key.Value, json.Value, at.Value) = (p.Kind, p.Owner, p.Key, p.Json, p.At);
+                cmd.ExecuteNonQuery();
+            }
+
+            tx.Commit();
+        }
+    }
+
     /// <summary>Keeps a record that can't be read (kind "damaged") before another takes its place.</summary>
     public void SetAside(string kind, string owner, string key, string json, long at) => PutRecord("damaged", kind + "|" + owner, key, json, at);
 

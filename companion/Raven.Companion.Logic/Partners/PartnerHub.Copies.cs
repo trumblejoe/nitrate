@@ -91,6 +91,12 @@ public partial class PartnerHub
         HashSet<Guid> used;
         lock (_lock)
         {
+            if (_state.Incomplete)
+            {
+                // A copy no group here has may be that of a group that couldn't be read.
+                return;
+            }
+
             used = _state.Groups.SelectMany(g => g.Titles).Select(t => t.Id).ToHashSet();
         }
 

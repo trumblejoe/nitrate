@@ -228,7 +228,8 @@ public partial class PartnerHub
         lock (_lock)
         {
             want = _state.Groups.SelectMany(g => g.Titles.SelectMany(t => g.Members.Select(m => Share(t.Id, m)))).ToHashSet();
-            had = _state.PlaylistShares.ToList();
+            // With a group that couldn't be read, none is taken back: it may be that group's.
+            had = _state.Incomplete ? new() : _state.PlaylistShares.ToList();
         }
 
         var added = new List<string>();
