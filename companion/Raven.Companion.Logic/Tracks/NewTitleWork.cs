@@ -8,7 +8,7 @@ namespace Raven.Companion.Tracks;
 
 /// <summary>
 /// What the nightly tasks would find in newly added titles, found as they arrive, while their disk is
-/// still awake: theme file, track list (<see cref="Raven.Companion.Unwanted.TrackLists"/>), subtitles (spoken lines and track kinds), intros and recaps, final credits
+/// still awake: theme file, track list (<see cref="Raven.Companion.Unwanted.TrackLists"/>), unwanted tracks removed where an admin has asked for that, subtitles (spoken lines and track kinds), intros and recaps, final credits
 /// and their scenes, black bars, file timing, the dialogue's place in the mix, then the pictures for smart subtitle styling (the heaviest).
 /// Each file is first read once for all that goes through the whole of it (<see cref="Raven.Companion.Scanning.TogetherReader"/>).
 /// The titles handed over together go through one part at a time, so what people meet first is ready
@@ -45,6 +45,7 @@ public sealed class NewTitleWork : IHostedService, IDisposable
         Raven.Companion.TrackFixes.PictureLines pictures,
         Raven.Companion.Scanning.TogetherReader together,
         Raven.Companion.Unwanted.TrackLists lists,
+        Raven.Companion.Unwanted.TrackRemover remover,
         ILogger<NewTitleWork> log)
         : this(
             new Part[]
@@ -60,6 +61,8 @@ public sealed class NewTitleWork : IHostedService, IDisposable
                 }),
                 // Only the start of each file.
                 new("track lists", lists.ReadNewAsync),
+                // Before anything reads the files whole: once changed, they would be read all over again.
+                new("unwanted tracks", remover.RemoveNewAsync),
                 // Each file once for all that goes through the whole of it; the parts below then do the rest.
                 new("whole files", together.ReadNewAsync),
                 // Before the credits and the mix, which both go by the lines spoken.

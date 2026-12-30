@@ -3835,6 +3835,22 @@ class TvScreenshotTest {
         }) { c -> dev.raven.tv.ui.settings.ScheduledTaskScreen(c, "t5", onOpenTitle = {}) }
     }
 
+    /** Offered only once files may be changed, and asked about first, with Cancel focused. */
+    @Test fun unwantedTracksNewTitles() {
+        lateinit var fake: dev.raven.testing.FakeServer
+        shoot("tv-unwanted-new-titles", setup = { c ->
+            fake = c.server as dev.raven.testing.FakeServer
+            fake.unwantedTasks = fake.unwantedTasks.copy(allowed = true, libraries = listOf("lib"))
+        }, act = {
+            press("down"); settle(300)
+            check(focusedHasText("Remove unwanted tracks from new titles")) { "focused: ${focusedNodes()}" }
+            press("ok"); settle(500)
+            check(shows("Remove unwanted tracks from new titles?") && focusedHasText("Cancel")) { "asks first; focused: ${focusedNodes()}" }
+            press("right", "ok"); settle(500)
+            check(fake.unwantedTasks.newTitles && focusedHasText("Remove unwanted tracks from new titles")) { "on; focused: ${focusedNodes()}" }
+        }) { c -> dev.raven.tv.ui.settings.ScheduledTaskScreen(c, "t5", onOpenTitle = {}) }
+    }
+
     @Test fun unwantedTracksAsk() = shoot("tv-unwanted-ask", act = { press("ok"); settle(500) }) { c -> dev.raven.tv.ui.settings.ScheduledTaskScreen(c, "t5", onOpenTitle = {}) }
 
     /** Allowed: running it now asks, with Cancel focused; then what changed, with Undo, and focus is never lost. */
@@ -3854,7 +3870,7 @@ class TvScreenshotTest {
             press("ok"); settle(500)
             press("right", "ok"); settle(3_000)
             check(fake.tasksStarted == listOf("t5") && focusedHasText("Run now")) { "started: ${fake.tasksStarted}; focused: ${focusedNodes()}" }
-            press("down", "down", "down")
+            press("down", "down", "down", "down")
             check(focusedHasText("Files changed: 1")) { "focused: ${focusedNodes()}" }
             press("ok"); settle(500)
             check(shows("Self-test passed") && shows("Files left as they were") && shows("It is being played.")) { "why one was left" }

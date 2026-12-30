@@ -254,7 +254,7 @@ public static class LogicServices
         serviceCollection.AddSingleton<Raven.Companion.Tracks.NewTitleWork>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Raven.Companion.Tracks.NewTitleWork>());
         serviceCollection.AddHostedService(sp => new Raven.Companion.Tracks.NewTitleReader(
-            sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IMediaSourceManager>(), sp.GetRequiredService<ISessionManager>(), sp.GetRequiredService<Raven.Companion.Tracks.NewTitleWork>(), sp.GetRequiredService<Raven.Companion.TrackFixes.PictureLines>()));
+            sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IMediaSourceManager>(), sp.GetRequiredService<ISessionManager>(), sp.GetRequiredService<Raven.Companion.Tracks.NewTitleWork>(), sp.GetRequiredService<Raven.Companion.TrackFixes.PictureLines>(), sp.GetRequiredService<Raven.Companion.Unwanted.UnwantedTracks>()));
         serviceCollection.AddSingleton(sp => new Raven.Companion.Tracks.HouseholdLooks(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(), sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddSingleton(sp => new Raven.Companion.Timing.TimingStore(
             sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
