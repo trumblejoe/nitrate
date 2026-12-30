@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging;
 
 namespace Raven.Companion.Storage;
 
@@ -9,32 +10,84 @@ namespace Raven.Companion.Storage;
 /// task's sound fingerprints and the files they couldn't read. One row per title, written when
 /// that title is done, instead of a whole JSON file rewritten each time, and one file instead of
 /// thousands of small ones. Results from before it are moved in once ([ImportResults], [ImportPrints]).
+/// Copied daily (<see cref="DatabaseCopies"/>); one that can't be read at all is replaced by its newest copy as it's opened.
 /// </summary>
 public sealed class CompanionDb : IDisposable
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
-    private readonly SqliteConnection _db;
+
+    /// <summary>
+    /// What brings the database from each version of its layout to the next (SQLite's user_version; 0: before
+    /// it was counted). Add a step at the end for a change of layout; never change one that was released.
+    /// The logic before must still be able to run on what a step leaves: a swap that fails goes back to it.
+    /// </summary>
+    private static readonly string[] Layout =
+    [
+        """
+        CREATE TABLE IF NOT EXISTS results(kind TEXT NOT NULL, item TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY(kind, item));
+        CREATE TABLE IF NOT EXISTS prints(item TEXT NOT NULL, whole INTEGER NOT NULL, version TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY(item, whole));
+        CREATE TABLE IF NOT EXISTS failures(task TEXT NOT NULL, key TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY(task, key));
+        CREATE TABLE IF NOT EXISTS pairs(kind TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(kind, key));
+        CREATE TABLE IF NOT EXISTS records(kind TEXT NOT NULL, owner TEXT NOT NULL, key TEXT NOT NULL, json TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(kind, owner, key));
+        CREATE INDEX IF NOT EXISTS records_at ON records(kind, owner, at);
+        """,
+    ];
+
     private readonly object _lock = new();
+    private SqliteConnection _db;
 
     /// <summary>Initializes a new instance of the <see cref="CompanionDb"/> class at [path] (":memory:" for tests).</summary>
-    public CompanionDb(string path)
+    public CompanionDb(string path, ILogger<CompanionDb>? log = null)
+        : this(path, log, Layout)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="CompanionDb"/> class whose layout is made by [layout]'s steps.</summary>
+    public CompanionDb(string path, ILogger<CompanionDb>? log, IReadOnlyList<string> layout)
     {
         if (path != ":memory:")
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            Copies = new DatabaseCopies(path);
         }
 
         _db = new SqliteConnection("Data Source=" + path);
-        _db.Open();
-        Exec("PRAGMA journal_mode=WAL");
-        Exec("""
-            CREATE TABLE IF NOT EXISTS results(kind TEXT NOT NULL, item TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY(kind, item));
-            CREATE TABLE IF NOT EXISTS prints(item TEXT NOT NULL, whole INTEGER NOT NULL, version TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY(item, whole));
-            CREATE TABLE IF NOT EXISTS failures(task TEXT NOT NULL, key TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY(task, key));
-            CREATE TABLE IF NOT EXISTS pairs(kind TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(kind, key));
-            CREATE TABLE IF NOT EXISTS records(kind TEXT NOT NULL, owner TEXT NOT NULL, key TEXT NOT NULL, json TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(kind, owner, key));
-            CREATE INDEX IF NOT EXISTS records_at ON records(kind, owner, at);
-            """);
+        try
+        {
+            Prepare(layout, log);
+        }
+        catch (SqliteException e) when (Copies is not null && DatabaseCopies.IsDamage(e))
+        {
+            // Let go of the file altogether (a pooled connection would keep it open).
+            SqliteConnection.ClearPool(_db);
+            _db.Dispose();
+            var copy = Copies.Restore(DateTimeOffset.UtcNow);
+            log?.LogError(e, "Raven Companion: its database was damaged and is kept beside it; carrying on from {Copy}", copy ?? "an empty one, as there was no copy");
+            _db = new SqliteConnection("Data Source=" + path);
+            Prepare(layout, log);
+        }
+        catch
+        {
+            _db.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Gets its copies; null for one in memory.</summary>
+    public DatabaseCopies? Copies { get; }
+
+    /// <summary>Gets the version of its layout.</summary>
+    public long Version
+    {
+        get
+        {
+            lock (_lock)
+            {
+                using var cmd = _db.CreateCommand();
+                cmd.CommandText = "PRAGMA user_version";
+                return (long)cmd.ExecuteScalar()!;
+            }
+        }
     }
 
     /// <summary>Every result of one kind ("intros", "credits", "timing").</summary>
@@ -330,6 +383,9 @@ public sealed class CompanionDb : IDisposable
     public void PutRecord(string kind, string owner, string key, string json, long at) =>
         Execute("INSERT OR REPLACE INTO records(kind, owner, key, json, at) VALUES ($k, $o, $key, $j, $at)", ("$k", kind), ("$o", owner), ("$key", key), ("$j", json), ("$at", at));
 
+    /// <summary>Keeps a record that can't be read (kind "damaged") before another takes its place.</summary>
+    public void SetAside(string kind, string owner, string key, string json, long at) => PutRecord("damaged", kind + "|" + owner, key, json, at);
+
     /// <summary>Forgets one record.</summary>
     public void DeleteRecord(string kind, string owner, string key) =>
         Execute("DELETE FROM records WHERE kind = $k AND owner = $o AND key = $key", ("$k", kind), ("$o", owner), ("$key", key));
@@ -456,6 +512,37 @@ public sealed class CompanionDb : IDisposable
         var print = new uint[bytes.Length / 4];
         Buffer.BlockCopy(bytes, 0, print, 0, print.Length * 4);
         return print;
+    }
+
+    /// <summary>Opens it and brings its layout up to date, a step at a time, each whole or not at all.</summary>
+    private void Prepare(IReadOnlyList<string> layout, ILogger? log)
+    {
+        _db.Open();
+        Exec("PRAGMA journal_mode=WAL");
+        var version = Version;
+        if (version > 0 && version < layout.Count)
+        {
+            try
+            {
+                Copies?.Make(DateTimeOffset.UtcNow);
+            }
+            catch (SqliteException e) when (DatabaseCopies.IsDamage(e))
+            {
+                // Damaged in part: what's still there is worth more than going back to an older copy.
+                log?.LogError(e, "Raven Companion: part of its database is damaged, so it wasn't copied before its layout changed");
+            }
+        }
+
+        // One made by a newer logic (gone back from since) is used as it is.
+        for (var next = version; next < layout.Count; next++)
+        {
+            using var tx = _db.BeginTransaction();
+            using var cmd = _db.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = layout[(int)next] + "\n;PRAGMA user_version = " + (next + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + ";";
+            cmd.ExecuteNonQuery();
+            tx.Commit();
+        }
     }
 
     private void Exec(string sql)

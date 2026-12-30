@@ -48,7 +48,7 @@ public sealed class DbDiaryStorage : IDiaryStorage
         var rows = _db.Records(Kind, userId.ToString("N"));
         lock (_lock)
         {
-            _written[userId] = rows.ToDictionary(r => r.Key, r => r.Value);
+            _written[userId] = Readable(rows);
         }
 
         return rows.Select(r => Read<DiaryEntry>(r.Value)).OfType<DiaryEntry>().ToList();
@@ -63,7 +63,7 @@ public sealed class DbDiaryStorage : IDiaryStorage
         {
             if (!_written.TryGetValue(userId, out var before))
             {
-                before = _db.Records(Kind, owner).ToDictionary(r => r.Key, r => r.Value);
+                before = Readable(_db.Records(Kind, owner));
             }
 
             foreach (var (key, (json, at)) in now)
@@ -82,6 +82,10 @@ public sealed class DbDiaryStorage : IDiaryStorage
             _written[userId] = now.ToDictionary(kv => kv.Key, kv => kv.Value.Json);
         }
     }
+
+    /// <summary>Only what can be read counts as written here: an entry that can't be is missing from the diary, not deleted from it, so it stays as it is.</summary>
+    private static Dictionary<string, string> Readable(IEnumerable<KeyValuePair<string, string>> rows) =>
+        rows.Where(r => Read<DiaryEntry>(r.Value) is not null).ToDictionary(r => r.Key, r => r.Value);
 
     internal static T? Read<T>(string json)
     {

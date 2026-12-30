@@ -244,7 +244,9 @@ public static class LogicServices
         // The nightly tasks' results, fingerprints and unreadable files: one database, one row per
         // title (results from the older JSON files and fingerprint folder are moved in once).
         serviceCollection.AddSingleton(sp => new Raven.Companion.Storage.CompanionDb(
-            Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "companion.db")));
+            Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "companion.db"),
+            sp.GetRequiredService<ILogger<Raven.Companion.Storage.CompanionDb>>()));
+        serviceCollection.AddHostedService<Raven.Companion.Storage.DatabaseCopier>();
         // Subtitle readings for track kinds, and the household's ways of watching.
         serviceCollection.AddSingleton(sp => new Raven.Companion.Tracks.TrackFactsStore(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()));
         // Theme songs kept beside the database, so details pages' music never wakes a media disk.

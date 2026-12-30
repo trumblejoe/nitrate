@@ -158,8 +158,17 @@ public class PlaylistRecordBook
     private static string Key(Guid playlistId, bool broadcast, bool rewatch, string? list = null) =>
         playlistId.ToString("N") + (list is not null ? "~list." + list : rewatch ? "~rewatch" : broadcast ? "~broadcast" : string.Empty);
 
-    private void Write(Guid user, PlaylistRecord record) =>
-        _db.PutRecord(Kind, user.ToString("N"), Key(record.PlaylistId, record.Broadcast, record.Rewatch, record.List), JsonSerializer.Serialize(record), record.LastAtMs);
+    private void Write(Guid user, PlaylistRecord record)
+    {
+        var owner = user.ToString("N");
+        var key = Key(record.PlaylistId, record.Broadcast, record.Rewatch, record.List);
+        if (_db.Record(Kind, owner, key) is { } kept && Read(kept) is null)
+        {
+            _db.SetAside(Kind, owner, key, kept, record.LastAtMs);
+        }
+
+        _db.PutRecord(Kind, owner, key, JsonSerializer.Serialize(record), record.LastAtMs);
+    }
 
     private static PlaylistRecord? Read(string json)
     {
