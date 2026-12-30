@@ -16,31 +16,8 @@ public sealed class DbDiaryStorage : IDiaryStorage
     private readonly object _lock = new();
     private readonly Dictionary<Guid, Dictionary<string, string>> _written = new();
 
-    /// <summary>Initializes a new instance of the <see cref="DbDiaryStorage"/> class ([legacyDir]: the older folder, moved in once).</summary>
-    public DbDiaryStorage(CompanionDb db, string? legacyDir = null)
-    {
-        _db = db;
-        if (legacyDir == null || !Directory.Exists(legacyDir))
-        {
-            return;
-        }
-
-        var old = new FileDiaryStorage(legacyDir);
-        foreach (var file in Directory.EnumerateFiles(legacyDir, "*.json").ToList())
-        {
-            if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(file), "N", out var user) && _db.Records(Kind, user.ToString("N")).Count == 0)
-            {
-                Save(user, old.Load(user));
-            }
-
-            File.Delete(file);
-        }
-
-        if (!Directory.EnumerateFileSystemEntries(legacyDir).Any())
-        {
-            Directory.Delete(legacyDir);
-        }
-    }
+    /// <summary>Initializes a new instance of the <see cref="DbDiaryStorage"/> class.</summary>
+    public DbDiaryStorage(CompanionDb db) => _db = db;
 
     /// <inheritdoc />
     public List<DiaryEntry> Load(Guid userId)
@@ -106,7 +83,7 @@ public sealed class DbDiaryStorage : IDiaryStorage
 
 /// <summary>
 /// The household's device reports in the plugin's database, one row per person and device: a
-/// device sending its summary replaces its own row only. The older devices.json is moved in once.
+/// device sending its summary replaces its own row only.
 /// </summary>
 public sealed class DbDeviceReportStorage : IDeviceReportStorage
 {
@@ -116,27 +93,8 @@ public sealed class DbDeviceReportStorage : IDeviceReportStorage
     private readonly object _lock = new();
     private Dictionary<string, string>? _written;
 
-    /// <summary>Initializes a new instance of the <see cref="DbDeviceReportStorage"/> class ([legacyJson]: the older file, moved in once).</summary>
-    public DbDeviceReportStorage(CompanionDb db, string? legacyJson = null)
-    {
-        _db = db;
-        if (legacyJson != null && File.Exists(legacyJson))
-        {
-            if (_db.Records(Kind, Owner).Count == 0)
-            {
-                try
-                {
-                    Save(new FileDeviceReportStorage(legacyJson).Load());
-                }
-                catch (JsonException)
-                {
-                    // Unreadable: devices send their summaries again.
-                }
-            }
-
-            File.Delete(legacyJson);
-        }
-    }
+    /// <summary>Initializes a new instance of the <see cref="DbDeviceReportStorage"/> class.</summary>
+    public DbDeviceReportStorage(CompanionDb db) => _db = db;
 
     /// <inheritdoc />
     public List<DeviceReport> Load()

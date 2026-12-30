@@ -60,12 +60,12 @@ public static class LogicServices
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Raven.Companion.Formats.FormatIndex>());
         // The server's own time for each request Raven tags (the apps' query analyzer); the shell's middleware times them.
         serviceCollection.AddSingleton<Raven.Companion.QueryTimes.QueryTimeStore>();
-        // Shared scripts live in the server's data folder (not the plugin's own, which each version replaces).
+        // Shared scripts live in the plugin's database, in the server's data folder (not the plugin's own, which each version replaces).
         serviceCollection.AddSingleton<IScriptStorage>(sp =>
-            new DbScriptStorage(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(), Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "scripts")));
+            new DbScriptStorage(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton<ScriptHub>();
         serviceCollection.AddSingleton(sp => new Raven.Companion.Diary.DiaryHub(
-            new Raven.Companion.Storage.DbDiaryStorage(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(), Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "diary")),
+            new Raven.Companion.Storage.DbDiaryStorage(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()),
             sp.GetRequiredService<TimeProvider>()));
         // Before the group plays and playlist sittings below, which forget whom a playback was for as it stops.
         serviceCollection.AddHostedService<Raven.Companion.Diary.DiaryRecorder>();
@@ -109,7 +109,6 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new PartnerHub(
             new DbPartnerStorage(
                 sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
-                Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "partners.json"),
                 sp.GetRequiredService<TimeProvider>()),
             new JellyfinPartnerDirectory(sp.GetRequiredService<IUserManager>()),
             sp.GetRequiredService<IWatchState>(),
@@ -181,7 +180,7 @@ public static class LogicServices
                 sp.GetRequiredService<Raven.Companion.Insights.SoloThreads>());
         });
         serviceCollection.AddSingleton(sp => new Raven.Companion.Devices.DeviceHub(
-            new Raven.Companion.Storage.DbDeviceReportStorage(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(), Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "devices.json")),
+            new Raven.Companion.Storage.DbDeviceReportStorage(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()),
             sp.GetRequiredService<TimeProvider>()));
         // Devices that can prove who they are after losing their sign-in.
         serviceCollection.AddSingleton(sp => new Raven.Companion.Trusted.TrustedDevices(
@@ -197,8 +196,7 @@ public static class LogicServices
             (from, to, address, user) => Raven.Companion.Reports.ServerLogWindow.Read(sp.GetRequiredService<IApplicationPaths>().LogDirectoryPath, from, to, address, user)));
         serviceCollection.AddSingleton(sp => new Raven.Companion.Together.InviteHub(sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddSingleton(sp => new Raven.Companion.SmartCollections.SmartCollectionStore(
-            sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
-            Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "smart-collections.json")));
+            sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()));
         // A collection for each franchise, from the Raven Metadata DB's records (the smart collections' task keeps them too).
         serviceCollection.AddSingleton(sp => new Raven.Companion.Franchises.FranchiseStore(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton<Raven.Companion.Franchises.IFranchiseSource, Raven.Companion.Franchises.PluginFranchiseSource>();
@@ -245,7 +243,7 @@ public static class LogicServices
         });
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Raven.Companion.WatchTiming.WatchChangeTiming>());
         // The nightly tasks' results, fingerprints and unreadable files: one database, one row per
-        // title (results from the older JSON files and fingerprint folder are moved in once).
+        // title.
         serviceCollection.AddSingleton(sp => new Raven.Companion.Storage.CompanionDb(
             Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "companion.db"),
             sp.GetRequiredService<ILogger<Raven.Companion.Storage.CompanionDb>>()));
@@ -300,8 +298,7 @@ public static class LogicServices
             sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IMediaSourceManager>(), sp.GetRequiredService<ISessionManager>(), sp.GetRequiredService<Raven.Companion.Tracks.NewTitleWork>(), sp.GetRequiredService<Raven.Companion.TrackFixes.PictureLines>(), sp.GetRequiredService<Raven.Companion.Unwanted.UnwantedTracks>()));
         serviceCollection.AddSingleton(sp => new Raven.Companion.Tracks.HouseholdLooks(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(), sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddSingleton(sp => new Raven.Companion.Timing.TimingStore(
-            sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
-            Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "timing.json")));
+            sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton(sp => new Raven.Companion.Bars.BarStore(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()));
         // What the retired title clips (openings, moments, cutouts) left on the server, cleared at start.
         serviceCollection.AddHostedService(sp => new Raven.Companion.Storage.RetiredClipsCleaner(
@@ -310,19 +307,15 @@ public static class LogicServices
             sp.GetRequiredService<ILogger<Raven.Companion.Storage.RetiredClipsCleaner>>()));
         serviceCollection.AddSingleton(sp => new Raven.Companion.Mix.MixStore(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton(sp => new Raven.Companion.Credits.CreditStore(
-            sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
-            Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "credits.json")));
-        serviceCollection.AddSingleton(sp => new Raven.Companion.Intros.IntroStore(
-            sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
-            CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>())));
+            sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()));
+        serviceCollection.AddSingleton(sp => new Raven.Companion.Intros.IntroStore(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton(sp => new Raven.Companion.Comics.ComicStore(
             Path.Combine(CompanionFolders.Cache(sp.GetRequiredService<IApplicationPaths>()), "comics")));
         serviceCollection.AddSingleton(sp => new Raven.Companion.Catalogs.CatalogFetcher(
             Raven.Companion.Catalogs.CatalogFetcher.NewClient(),
             Path.Combine(CompanionFolders.Cache(sp.GetRequiredService<IApplicationPaths>()), "catalog-books")));
         serviceCollection.AddSingleton(sp => new Raven.Companion.Catalogs.CatalogPositions(
-            sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
-            Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "catalog-positions")));
+            sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton(sp => new SsoService(
             () => SsoSettings.From(Plugin.Instance?.Configuration),
             new JellyfinSsoAccounts(sp.GetRequiredService<IUserManager>(), sp.GetRequiredService<IDeviceManager>(), sp.GetRequiredService<ISessionManager>()),

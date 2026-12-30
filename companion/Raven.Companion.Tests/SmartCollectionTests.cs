@@ -60,31 +60,4 @@ public class SmartCollectionTests
         Assert.Null(new SmartCollectionStore(db).Get("r1"));
         Assert.Null(new SmartCollectionStore(db).Rating("r1"));
     }
-
-    [Fact]
-    public void TheOlderFileIsMovedInOnce()
-    {
-        var folder = Directory.CreateTempSubdirectory().FullName;
-        var file = Path.Combine(folder, "smart-collections.json");
-        var collection = Guid.NewGuid();
-        File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, Guid> { ["r1"] = collection }));
-        using var db = new Raven.Companion.Storage.CompanionDb(Path.Combine(folder, "companion.db"));
-        Assert.Equal(collection, new SmartCollectionStore(db, file).Get("r1"));
-        Assert.False(File.Exists(file));
-        Assert.Equal(collection, new SmartCollectionStore(db, file).Get("r1"));
-    }
-
-    [Fact]
-    public void PartnersAreKeptInTheDatabase()
-    {
-        var folder = Directory.CreateTempSubdirectory().FullName;
-        var file = Path.Combine(folder, "partners.json");
-        File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(new Raven.Companion.Partners.PartnerState()));
-        using var db = new Raven.Companion.Storage.CompanionDb(Path.Combine(folder, "companion.db"));
-        var storage = new Raven.Companion.Partners.DbPartnerStorage(db, file);
-        Assert.False(File.Exists(file));
-        var state = storage.Load();
-        storage.Save(state);
-        Assert.NotNull(new Raven.Companion.Partners.DbPartnerStorage(db).Load());
-    }
 }

@@ -113,7 +113,8 @@ object DisplayProfiles {
      * Three-way merge of a user's settings, entry by entry: what changed here since the last sync
      * ([base]) wins, everything else comes from the server. So two devices changing different
      * settings never undo each other. An entry both changed merges choice by choice where it's made of
-     * choices ([MADE_OF_CHOICES]). A null value is "removed".
+     * choices ([MADE_OF_CHOICES]), and title by title where it's a list or a playlist's record
+     * ([ListEntries]). A null value is "removed".
      */
     fun merge(base: Map<String, String>, local: Map<String, String>, remote: Map<String, String>): Map<String, String> {
         val out = remote.toMutableMap()
@@ -125,6 +126,7 @@ object DisplayProfiles {
                 mine == null -> { out.remove(key); continue }
                 theirs != null && theirs != base[key] && key.substringAfterLast(':') in MADE_OF_CHOICES ->
                     dev.raven.core.settings.SettingsJson.merge(base[key], mine, theirs) ?: mine
+                theirs != null && theirs != base[key] -> ListEntries.merge(key, base[key], mine, theirs) ?: mine
                 else -> mine
             }
         }

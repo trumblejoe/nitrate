@@ -8,7 +8,7 @@ namespace Raven.Companion.Scripts;
 /// history), and the script as a whole (text, story data, recent changes) is written at most every
 /// <see cref="SnapshotEvery"/> while people type, at once for anything else (members, a new
 /// script). Started again, a script is its last whole copy with the changes after it replayed, so
-/// a stop mid-typing loses nothing. The older scripts/ folder is moved in once.
+/// a stop mid-typing loses nothing.
 /// </summary>
 public sealed class DbScriptStorage : IScriptStorage, IDisposable
 {
@@ -23,8 +23,8 @@ public sealed class DbScriptStorage : IScriptStorage, IDisposable
     private readonly Dictionary<Guid, (long Version, string Json)> _pending = new();
     private readonly Timer _flush;
 
-    /// <summary>Initializes a new instance of the <see cref="DbScriptStorage"/> class ([legacyDir]: the older folder, moved in once).</summary>
-    public DbScriptStorage(Raven.Companion.Storage.CompanionDb db, string? legacyDir = null, TimeSpan? every = null)
+    /// <summary>Initializes a new instance of the <see cref="DbScriptStorage"/> class.</summary>
+    public DbScriptStorage(Raven.Companion.Storage.CompanionDb db, TimeSpan? every = null)
     {
         _db = db;
         _every = every ?? SnapshotEvery;
@@ -33,7 +33,6 @@ public sealed class DbScriptStorage : IScriptStorage, IDisposable
             CREATE TABLE IF NOT EXISTS script_edits(id TEXT NOT NULL, version INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY(id, version));
             CREATE TABLE IF NOT EXISTS script_checkpoints(id TEXT NOT NULL, version INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY(id, version));
             """);
-        Import(legacyDir);
         _flush = new Timer(_ => Flush(), null, _every, _every);
     }
 
@@ -213,56 +212,6 @@ public sealed class DbScriptStorage : IScriptStorage, IDisposable
 
     private void Write(Guid id, long version, string json) =>
         _db.Execute("INSERT OR REPLACE INTO scripts(id, version, json) VALUES ($id, $v, $j)", ("$id", Key(id)), ("$v", version), ("$j", json));
-
-    private void Import(string? dir)
-    {
-        if (dir is null || !Directory.Exists(dir))
-        {
-            return;
-        }
-
-        foreach (var file in Directory.EnumerateFiles(dir, "*.json").ToList())
-        {
-            try
-            {
-                var script = JsonSerializer.Deserialize<StoredScript>(File.ReadAllText(file), Json);
-                if (script != null)
-                {
-                    Write(script.Id, script.Version, JsonSerializer.Serialize(script, Json));
-                }
-            }
-            catch (JsonException)
-            {
-                // A damaged file is kept for a look rather than lost.
-                continue;
-            }
-
-            File.Delete(file);
-        }
-
-        foreach (var file in Directory.EnumerateFiles(dir, "*.log").ToList())
-        {
-            if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(file), "N", out var id))
-            {
-                continue;
-            }
-
-            foreach (var line in File.ReadLines(file))
-            {
-                if (line.Length > 0 && Read(line) is { } edit)
-                {
-                    AppendLog(id, edit);
-                }
-            }
-
-            File.Delete(file);
-        }
-
-        if (!Directory.EnumerateFileSystemEntries(dir).Any())
-        {
-            Directory.Delete(dir);
-        }
-    }
 
     private static StoredEdit? Read(string json)
     {

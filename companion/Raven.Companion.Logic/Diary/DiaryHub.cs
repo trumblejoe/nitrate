@@ -48,45 +48,6 @@ public interface IDiaryStorage
     IReadOnlyCollection<Guid> People() => Array.Empty<Guid>();
 }
 
-/// <summary>One JSON file per person in the server's data folder.</summary>
-public class FileDiaryStorage : IDiaryStorage
-{
-    private readonly string _folder;
-
-    /// <summary>Initializes a new instance of the <see cref="FileDiaryStorage"/> class.</summary>
-    public FileDiaryStorage(string folder)
-    {
-        _folder = folder;
-        Directory.CreateDirectory(folder);
-    }
-
-    /// <inheritdoc />
-    public List<DiaryEntry> Load(Guid userId)
-    {
-        var path = PathOf(userId);
-        try
-        {
-            return File.Exists(path) ? JsonSerializer.Deserialize<List<DiaryEntry>>(File.ReadAllText(path)) ?? new() : new();
-        }
-        catch (JsonException)
-        {
-            File.Copy(path, path + ".damaged", true);
-            return new();
-        }
-    }
-
-    /// <inheritdoc />
-    public void Save(Guid userId, List<DiaryEntry> entries)
-    {
-        var path = PathOf(userId);
-        var temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(entries));
-        File.Move(temp, path, true);
-    }
-
-    private string PathOf(Guid userId) => Path.Combine(_folder, userId.ToString("N") + ".json");
-}
-
 /// <summary>
 /// The watch diary: every film and episode a person finishes, with the date (Jellyfin itself
 /// keeps only the last), plus their own rating and note. Each diary is its owner's alone.

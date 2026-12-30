@@ -72,17 +72,11 @@ public class PlaylistRecordBook : Raven.Companion.Titles.IFollowsTitles
 
     private const string Kind = "plrecord";
 
-    // The old records ("plrec") started from each person's own watching, so they're dropped.
-    private const string OldKind = "plrec";
     private readonly CompanionDb _db;
     private readonly object _lock = new();
 
     /// <summary>Initializes a new instance of the <see cref="PlaylistRecordBook"/> class.</summary>
-    public PlaylistRecordBook(CompanionDb db)
-    {
-        _db = db;
-        _db.DeleteOlder(OldKind, long.MaxValue);
-    }
+    public PlaylistRecordBook(CompanionDb db) => _db = db;
 
     /// <summary>Every record of [user]'s, most recently sat in last.</summary>
     public IReadOnlyList<PlaylistRecord> All(Guid user) =>

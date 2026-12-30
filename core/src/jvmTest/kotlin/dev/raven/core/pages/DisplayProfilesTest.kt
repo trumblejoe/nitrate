@@ -1,5 +1,7 @@
 package dev.raven.core.pages
 
+import dev.raven.core.playlists.PlaylistRecord
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -49,6 +51,42 @@ class DisplayProfilesTest {
         val local = mapOf("p:tv1:rows" to "2", "p:ph:rows" to "1", "tracks" to "t") // the TV changed its rows
         val remote = mapOf("p:tv1:rows" to "1", "p:ph:rows" to "9", "tracks" to "t2") // the phone changed its own
         assertEquals(mapOf("p:tv1:rows" to "2", "p:ph:rows" to "9", "tracks" to "t2"), DisplayProfiles.merge(base, local, remote))
+    }
+
+    private fun merged(name: String, base: String?, local: String, remote: String): String =
+        DisplayProfiles.merge(listOfNotNull(base?.let { name to it }).toMap(), mapOf(name to local), mapOf(name to remote)).getValue(name)
+
+    @Test
+    fun aPlaylistWatchedOnTwoDevicesKeepsBoth() {
+        fun raw(r: PlaylistRecord) = Json.encodeToString(PlaylistRecord.serializer(), r)
+        val base = PlaylistRecord("p", watched = setOf("a", "b"), resume = mapOf("c" to 100_000, "d" to 100_000, "x" to 90_000), lastId = "b", lastAtMs = 10)
+        // Here c is finished and b unmarked; there d is finished, e begun and x carried on with, later.
+        val here = base.copy(watched = setOf("a", "c"), resume = mapOf("d" to 100_000, "x" to 95_000), lastId = "c", lastAtMs = 20, startYear = 2024)
+        val there = base.copy(watched = setOf("a", "b", "d"), resume = mapOf("c" to 100_000, "e" to 70_000, "x" to 99_000), lastId = "e", lastAtMs = 30)
+        val both = PlaylistRecord("p", watched = setOf("a", "c", "d"), resume = mapOf("e" to 70_000, "x" to 99_000), lastId = "e", lastAtMs = 30, startYear = 2024)
+        for ((mine, theirs) in listOf(here to there, there to here)) {
+            assertEquals(both, Json.decodeFromString(PlaylistRecord.serializer(), merged("plrecord:p", raw(base), raw(mine), raw(theirs))))
+        }
+        // New on both.
+        val (one, two) = PlaylistRecord("p", watched = setOf("a"), lastId = "a", lastAtMs = 5) to PlaylistRecord("p", watched = setOf("b"), lastId = "b", lastAtMs = 4)
+        assertEquals(one.copy(watched = setOf("a", "b")), Json.decodeFromString(PlaylistRecord.serializer(), merged("plrecord:p", null, raw(one), raw(two))))
+    }
+
+    @Test
+    fun aWatchlistChangedOnTwoDevicesKeepsBoth() {
+        fun list(name: String, vararg ids: String) = """{"id":"1","name":"$name","titles":[${ids.joinToString(",") { """{"id":"$it"}""" }}]}"""
+        // Renamed, b taken out and c added here; a taken out and d added there.
+        assertEquals(list("Mine", "d", "c"), merged("watchlist:1", list("L", "a", "b"), list("Mine", "a", "c"), list("L", "b", "d")))
+        assertEquals(list("Mine", "b", "c"), merged("watchlist:1", "{torn", list("Mine", "b", "c"), list("L", "d"))) // unreadable: this device's
+    }
+
+    @Test
+    fun bookmarksOfOneBookFromTwoDevicesKeepBoth() {
+        fun mark(id: String, at: Int, note: String = "") = """{"id":"$id","positionMs":$at,"note":"$note"}"""
+        assertEquals(
+            "[${mark("c", 5)},${mark("a", 10, "good")},${mark("d", 30)}]",
+            merged("bookmarks:x", "[${mark("a", 10)},${mark("b", 20)}]", "[${mark("a", 10, "good")},${mark("d", 30)}]", "[${mark("c", 5)},${mark("a", 10)},${mark("b", 20)}]"),
+        )
     }
 
     @Test

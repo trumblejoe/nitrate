@@ -190,11 +190,10 @@ public class CreditStore
     private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, CreditFrameSet> _memoryFrames = new();
     private readonly Dictionary<Guid, CreditResult> _results;
 
-    /// <summary>Initializes a new instance of the <see cref="CreditStore"/> class ([db] null: in memory only; [legacyJson]: results from before the database, moved in once).</summary>
-    public CreditStore(Raven.Companion.Storage.CompanionDb? db, string? legacyJson = null)
+    /// <summary>Initializes a new instance of the <see cref="CreditStore"/> class ([db] null: in memory only).</summary>
+    public CreditStore(Raven.Companion.Storage.CompanionDb? db)
     {
         _db = db;
-        db?.ImportResults<CreditResult>("credits", legacyJson);
         _results = db?.Results<CreditResult>("credits") ?? new();
     }
 

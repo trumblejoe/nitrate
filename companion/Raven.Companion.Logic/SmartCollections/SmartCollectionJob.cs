@@ -12,8 +12,7 @@ namespace Raven.Companion.SmartCollections;
 
 /// <summary>
 /// Which Jellyfin collection each rule keeps, in the plugin's database (the collections
-/// themselves are Jellyfin's, the rules are the plugin's settings). The older
-/// smart-collections.json is moved in once.
+/// themselves are Jellyfin's, the rules are the plugin's settings).
 /// </summary>
 public class SmartCollectionStore
 {
@@ -24,30 +23,10 @@ public class SmartCollectionStore
     private readonly Dictionary<string, Guid> _collections;
     private readonly Dictionary<string, string> _ratings;
 
-    /// <summary>Initializes a new instance of the <see cref="SmartCollectionStore"/> class ([db] null: in memory; [legacyJson]: the older file, moved in once).</summary>
-    public SmartCollectionStore(Raven.Companion.Storage.CompanionDb? db, string? legacyJson = null)
+    /// <summary>Initializes a new instance of the <see cref="SmartCollectionStore"/> class ([db] null: in memory).</summary>
+    public SmartCollectionStore(Raven.Companion.Storage.CompanionDb? db)
     {
         _db = db;
-        if (db != null && legacyJson != null && File.Exists(legacyJson))
-        {
-            try
-            {
-                foreach (var (rule, id) in JsonSerializer.Deserialize<Dictionary<string, Guid>>(File.ReadAllText(legacyJson)) ?? new())
-                {
-                    if (db.Pair(Kind, rule) == null)
-                    {
-                        db.PutPair(Kind, rule, id.ToString("N"));
-                    }
-                }
-            }
-            catch (JsonException)
-            {
-                // Unreadable: the collections are found again by name.
-            }
-
-            File.Delete(legacyJson);
-        }
-
         _collections = (db?.Pairs(Kind) ?? new())
             .Where(kv => Guid.TryParse(kv.Value, out _))
             .ToDictionary(kv => kv.Key, kv => Guid.Parse(kv.Value));

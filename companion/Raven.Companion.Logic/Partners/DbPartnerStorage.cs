@@ -40,20 +40,11 @@ public class DbPartnerStorage : IPartnerStorage
     /// <summary>What <see cref="_written"/> is for the watched marks, by far the most rows: compared as they are, never written out to find nothing changed.</summary>
     private Dictionary<Mark, DateTimeOffset?> _marks = new();
 
-    /// <summary>Initializes a new instance of the <see cref="DbPartnerStorage"/> class ([legacyJson]: the file from before the database, moved in once).</summary>
-    public DbPartnerStorage(CompanionDb db, string? legacyJson = null, TimeProvider? time = null)
+    /// <summary>Initializes a new instance of the <see cref="DbPartnerStorage"/> class.</summary>
+    public DbPartnerStorage(CompanionDb db, TimeProvider? time = null)
     {
         _db = db;
         _time = time ?? TimeProvider.System;
-        if (legacyJson != null && File.Exists(legacyJson))
-        {
-            if (db.Pair(FormerKind, FormerKey) == null)
-            {
-                db.PutPair(FormerKind, FormerKey, File.ReadAllText(legacyJson));
-            }
-
-            File.Delete(legacyJson);
-        }
     }
 
     /// <inheritdoc />

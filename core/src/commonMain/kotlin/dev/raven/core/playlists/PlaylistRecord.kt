@@ -69,6 +69,29 @@ object PlaylistRecords {
     }
 
     /**
+     * One record two devices each changed since [base] (null: it was new to both): what either watched or
+     * unmarked, and each entry's resume point as the device that changed it has it; where both did, and for
+     * where the playlist carries on from, the later sitting's.
+     */
+    fun merge(base: PlaylistRecord?, mine: PlaylistRecord, theirs: PlaylistRecord): PlaylistRecord {
+        val was = base ?: PlaylistRecord(mine.playlistId)
+        val later = if (mine.lastAtMs >= theirs.lastAtMs) mine else theirs
+        val resume = (was.resume.keys + mine.resume.keys + theirs.resume.keys).mapNotNull { id ->
+            val from = when (was.resume[id]) {
+                theirs.resume[id] -> mine
+                mine.resume[id] -> theirs
+                else -> later
+            }
+            from.resume[id]?.let { id to it }
+        }.toMap()
+        return later.copy(
+            watched = theirs.watched + (mine.watched - was.watched) - (was.watched - mine.watched),
+            resume = resume,
+            startYear = if (mine.startYear != was.startYear) mine.startYear else theirs.startYear,
+        )
+    }
+
+    /**
      * Everything in [entries] up to and including [itemId] watched in the playlist (or, [watched]
      * false, from it on not); [itemId] may be a whole show or season put in the playlist.
      */

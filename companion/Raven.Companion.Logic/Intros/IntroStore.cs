@@ -28,19 +28,10 @@ public class IntroStore
     private readonly Dictionary<Guid, IntroResult> _results;
     private readonly Dictionary<(Guid, bool), (string Version, uint[] Print)> _memory = new();
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="IntroStore"/> class ([db] null: in memory only;
-    /// [legacyFolder]: where intros.json and intro-prints/ were kept before the database, moved in once).
-    /// </summary>
-    public IntroStore(Raven.Companion.Storage.CompanionDb? db, string? legacyFolder = null)
+    /// <summary>Initializes a new instance of the <see cref="IntroStore"/> class ([db] null: in memory only).</summary>
+    public IntroStore(Raven.Companion.Storage.CompanionDb? db)
     {
         _db = db;
-        if (db != null && legacyFolder != null)
-        {
-            db.ImportResults<IntroResult>(Kind, Path.Combine(legacyFolder, "intros.json"));
-            db.ImportPrints(Path.Combine(legacyFolder, "intro-prints"));
-        }
-
         _results = db?.Results<IntroResult>(Kind) ?? new();
     }
 

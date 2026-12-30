@@ -24,40 +24,6 @@ public interface IDeviceReportStorage
     void Save(List<DeviceReport> reports);
 }
 
-/// <summary>One JSON file in the server's data folder.</summary>
-public class FileDeviceReportStorage : IDeviceReportStorage
-{
-    private readonly string _path;
-
-    /// <summary>Initializes a new instance of the <see cref="FileDeviceReportStorage"/> class.</summary>
-    public FileDeviceReportStorage(string path)
-    {
-        _path = path;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-    }
-
-    /// <inheritdoc />
-    public List<DeviceReport> Load()
-    {
-        try
-        {
-            return File.Exists(_path) ? JsonSerializer.Deserialize<List<DeviceReport>>(File.ReadAllText(_path)) ?? new() : new();
-        }
-        catch (JsonException)
-        {
-            return new();
-        }
-    }
-
-    /// <inheritdoc />
-    public void Save(List<DeviceReport> reports)
-    {
-        var temp = _path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(reports));
-        File.Move(temp, _path, overwrite: true);
-    }
-}
-
 /// <summary>A report was refused.</summary>
 public class DeviceReportException(Said said) : SaidException(said);
 

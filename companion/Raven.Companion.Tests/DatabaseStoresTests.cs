@@ -55,21 +55,6 @@ public class DatabaseStoresTests
     }
 
     [Fact]
-    public void OlderScriptFilesAreMovedIn()
-    {
-        var folder = Folder();
-        var old = new FileScriptStorage(Path.Combine(folder, "scripts"));
-        var hub = new ScriptHub(old, _time);
-        var s = hub.Create(Owner, "Old");
-        hub.Edit(s.Id, Owner, "e1", 0, Ops("""[3, "!"]"""), null, null);
-        using var db = new CompanionDb(Path.Combine(folder, "companion.db"));
-        var storage = new DbScriptStorage(db, Path.Combine(folder, "scripts"));
-        Assert.Equal("Old!", new ScriptHub(storage, _time).Get(s.Id, Owner).Text);
-        Assert.Single(storage.ReadLog(s.Id, 1, 10));
-        Assert.False(Directory.Exists(Path.Combine(folder, "scripts")));
-    }
-
-    [Fact]
     public void TheDiaryWritesOnlyWhatChanged()
     {
         using var db = new CompanionDb(":memory:");
@@ -95,19 +80,5 @@ public class DatabaseStoresTests
         var again = new DbDeviceReportStorage(db).Load();
         Assert.Equal(2, again.Count);
         Assert.Equal(3, again.Single(r => r.UserId == sam).At);
-    }
-
-    [Fact]
-    public void CatalogPlacesFromBeforeAreMovedIn()
-    {
-        var folder = Folder();
-        var dir = Path.Combine(folder, "catalog-positions");
-        Directory.CreateDirectory(dir);
-        var sam = Guid.NewGuid();
-        File.WriteAllText(Path.Combine(dir, sam.ToString("N") + ".json"), """[["c1|book","42"]]""");
-        using var db = new CompanionDb(Path.Combine(folder, "companion.db"));
-        var places = new Raven.Companion.Catalogs.CatalogPositions(db, dir);
-        Assert.Equal(42, places.Get(sam, "c1", "book"));
-        Assert.False(Directory.Exists(dir));
     }
 }

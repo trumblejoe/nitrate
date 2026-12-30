@@ -50,7 +50,7 @@ public class PartnerStorageTests
         };
     }
 
-    private DbPartnerStorage Storage() => new(_db, null, _time);
+    private DbPartnerStorage Storage() => new(_db, _time);
 
     [Fact]
     public void ExistingGroupsAreMovedInWhole()

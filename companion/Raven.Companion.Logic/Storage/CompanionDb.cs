@@ -9,7 +9,7 @@ namespace Raven.Companion.Storage;
 /// SQLite): what the nightly tasks found per title (intros, credit scenes, files' timing), the intro
 /// task's sound fingerprints and the files they couldn't read. One row per title, written when
 /// that title is done, instead of a whole JSON file rewritten each time, and one file instead of
-/// thousands of small ones. Results from before it are moved in once ([ImportResults], [ImportPrints]).
+/// thousands of small ones.
 /// Copied daily (<see cref="DatabaseCopies"/>); one that can't be read at all is replaced by its newest copy as it's opened.
 /// </summary>
 public sealed class CompanionDb : IDisposable
@@ -143,42 +143,6 @@ public sealed class CompanionDb : IDisposable
     /// <summary>Forgets results of one kind for [items].</summary>
     public void DeleteResults(string kind, IEnumerable<Guid> items) => DeleteKeys("results", "kind", kind, "item", items.Select(i => i.ToString("N")));
 
-    /// <summary>Moves a JSON file of results (item → result) in, once, and deletes the file.</summary>
-    public void ImportResults<T>(string kind, string? jsonPath)
-    {
-        if (jsonPath is null || !File.Exists(jsonPath))
-        {
-            return;
-        }
-
-        try
-        {
-            var old = JsonSerializer.Deserialize<Dictionary<Guid, T>>(File.ReadAllText(jsonPath), Json) ?? new();
-            lock (_lock)
-            {
-                using var tx = _db.BeginTransaction();
-                foreach (var (item, value) in old)
-                {
-                    using var cmd = _db.CreateCommand();
-                    cmd.Transaction = tx;
-                    cmd.CommandText = "INSERT OR IGNORE INTO results(kind, item, json) VALUES ($k, $i, $j)";
-                    cmd.Parameters.AddWithValue("$k", kind);
-                    cmd.Parameters.AddWithValue("$i", item.ToString("N"));
-                    cmd.Parameters.AddWithValue("$j", JsonSerializer.Serialize(value, Json));
-                    cmd.ExecuteNonQuery();
-                }
-
-                tx.Commit();
-            }
-        }
-        catch (JsonException)
-        {
-            // Unreadable: its titles are simply read again.
-        }
-
-        File.Delete(jsonPath);
-    }
-
     /// <summary>A sound fingerprint taken of [version] of [item]'s file ([whole]: all its sound), if kept.</summary>
     public uint[]? Print(Guid item, bool whole, string version)
     {
@@ -232,55 +196,6 @@ public sealed class CompanionDb : IDisposable
 
     /// <summary>Forgets fingerprints of the given sort for [items].</summary>
     public void DeletePrints(bool whole, IEnumerable<Guid> items) => DeleteKeys("prints", "whole", whole ? 1 : 0, "item", items.Select(i => i.ToString("N")));
-
-    /// <summary>
-    /// Moves a folder of fingerprint files in (each "&lt;id&gt;.bin" or "&lt;id&gt;.whole.bin": the
-    /// version string, a count, then the numbers), once, and deletes them.
-    /// </summary>
-    public void ImportPrints(string? folder)
-    {
-        if (folder is null || !Directory.Exists(folder))
-        {
-            return;
-        }
-
-        foreach (var file in Directory.EnumerateFiles(folder, "*.bin").ToList())
-        {
-            var name = Path.GetFileName(file);
-            if (name.Length >= 32 && Guid.TryParseExact(name[..32], "N", out var id))
-            {
-                try
-                {
-                    using (var reader = new BinaryReader(File.OpenRead(file)))
-                    {
-                        var version = reader.ReadString();
-                        var print = new uint[reader.ReadInt32()];
-                        for (var i = 0; i < print.Length; i++)
-                        {
-                            print[i] = reader.ReadUInt32();
-                        }
-
-                        PutPrint(id, name.EndsWith(".whole.bin", StringComparison.Ordinal), version, print);
-                    }
-                }
-                catch (Exception e) when (e is IOException or EndOfStreamException)
-                {
-                    // A damaged one is simply taken again.
-                }
-            }
-
-            File.Delete(file);
-        }
-
-        try
-        {
-            Directory.Delete(folder, false);
-        }
-        catch (IOException)
-        {
-            // Something else left in it: leave the folder.
-        }
-    }
 
     /// <summary>One task's unreadable files (key → failure as JSON).</summary>
     public Dictionary<string, T> Failures<T>(string task)

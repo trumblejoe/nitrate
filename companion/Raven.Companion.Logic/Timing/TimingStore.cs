@@ -14,7 +14,7 @@ public record TimingResult(string Version, IReadOnlyList<TimingIssue> Issues, Da
     public const int CurrentFormat = 2;
 }
 
-/// <summary>Results kept in the server's data folder (timing.json), one per title.</summary>
+/// <summary>Results kept in the plugin's database, one per title.</summary>
 public class TimingStore
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
@@ -22,11 +22,10 @@ public class TimingStore
     private readonly object _lock = new();
     private readonly Dictionary<Guid, TimingResult> _results;
 
-    /// <summary>Initializes a new instance of the <see cref="TimingStore"/> class ([db] null: in memory only; [legacyJson]: results from before the database, moved in once).</summary>
-    public TimingStore(Raven.Companion.Storage.CompanionDb? db, string? legacyJson = null)
+    /// <summary>Initializes a new instance of the <see cref="TimingStore"/> class ([db] null: in memory only).</summary>
+    public TimingStore(Raven.Companion.Storage.CompanionDb? db)
     {
         _db = db;
-        db?.ImportResults<TimingResult>("timing", legacyJson);
         _results = db?.Results<TimingResult>("timing") ?? new();
     }
 

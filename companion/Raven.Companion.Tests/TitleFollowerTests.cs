@@ -76,10 +76,10 @@ public class TitleFollowerTests
             Watched = [new() { Member = _sam, ItemId = _old, TitleId = _show, At = _time.GetUtcNow() }],
             Resume = [new() { Member = _kim, ItemId = _old, TitleId = _show, PositionMs = 90_000, At = _time.GetUtcNow() }],
         };
-        new DbPartnerStorage(_db, null, _time).Load();
-        var storage = new DbPartnerStorage(_db, null, _time);
+        new DbPartnerStorage(_db, _time).Load();
+        var storage = new DbPartnerStorage(_db, _time);
         storage.Save(new PartnerState { Groups = [group] });
-        var partners = new PartnerHub(new DbPartnerStorage(_db, null, _time), new Nobody(), new Unwatched(), _time);
+        var partners = new PartnerHub(new DbPartnerStorage(_db, _time), new Nobody(), new Unwatched(), _time);
         var (list, begun) = (Guid.NewGuid(), Guid.NewGuid());
         var records = new PlaylistRecordBook(_db);
         records.Put(_sam, new(list, [_old, begun], new Dictionary<Guid, long> { [_old] = 70_000 }, _old, 5));
@@ -104,7 +104,7 @@ public class TitleFollowerTests
         Assert.Equal(1, follower.Look());
         Assert.Equal(0, follower.Look());
 
-        var state = new DbPartnerStorage(_db, null, _time).Load();
+        var state = new DbPartnerStorage(_db, _time).Load();
         Assert.Equal((_new, _new, _show), (state.Groups[0].Watched.Single().ItemId, state.Groups[0].Resume.Single().ItemId, state.Groups[0].Titles.Single().Id));
         var record = records.Get(_sam, list)!;
         Assert.Equal(new[] { _new, begun }, record.Watched);
@@ -168,8 +168,8 @@ public class TitleFollowerTests
             Watched = [new() { Member = _kim, ItemId = _old, TitleId = _show }],
             Resume = [new() { Member = _kim, ItemId = _old, TitleId = _show, PositionMs = 1, At = _time.GetUtcNow() }, new() { Member = _sam, ItemId = _old, TitleId = _show, PositionMs = 1, At = _time.GetUtcNow() }],
         };
-        new DbPartnerStorage(_db, null, _time).Save(new PartnerState { Groups = [group] });
-        var partners = new PartnerHub(new DbPartnerStorage(_db, null, _time), new Nobody(), new Unwatched(), _time);
+        new DbPartnerStorage(_db, _time).Save(new PartnerState { Groups = [group] });
+        var partners = new PartnerHub(new DbPartnerStorage(_db, _time), new Nobody(), new Unwatched(), _time);
         var diary = new DiaryHub(new DbDiaryStorage(_db), _time);
         foreach (var who in new[] { _sam, _kim })
         {
@@ -238,7 +238,7 @@ public class TitleFollowerTests
         Assert.Equal(1, kept.Deleted);
         Assert.Contains(channels.List(_sam, false), c => c.Id == household);
         Assert.Single(_db.Records("note", null));
-        var state = new DbPartnerStorage(_db, null, _time).Load();
+        var state = new DbPartnerStorage(_db, _time).Load();
         Assert.Equal(_sam, state.Groups.Single().Resume.Single().Member);
         Assert.Single(state.Groups[0].Watched);
     }
