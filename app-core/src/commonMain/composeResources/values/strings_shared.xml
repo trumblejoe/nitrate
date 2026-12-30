@@ -3875,17 +3875,14 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="quick_what_happened">What just happened?</string>
     <string name="quick_what_said">What did they say?</string>
     <string name="quick_see_that">Did you see that?</string>
-    <string name="quick_know_them_from">Where do I know them from?</string>
     <string name="quick_rooting_for">Who are you rooting for?</string>
     <string name="quick_miss_something">Did I miss something?</string>
     <string name="quick_what_next">What do you think happens next?</string>
     <string name="quick_best_scene">Best scene so far</string>
-    <string name="quick_great_casting">Great casting</string>
     <string name="quick_love_song">I love this song</string>
     <string name="quick_end_well">This won't end well</string>
     <string name="quick_deserve_better">They deserve better</string>
     <string name="quick_dont_trust_them">I don't trust them</string>
-    <string name="quick_so_well_done">This is so well done</string>
     <string name="quick_new_favorite">New favorite character</string>
     <string name="quick_back_in_a_minute">Back in a minute</string>
     <string name="quick_im_back">I'm back</string>
@@ -3919,15 +3916,12 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="quick_hurry">Hurry up!</string>
     <string name="quick_what_a_fight">What a fight!</string>
     <string name="quick_survive_that">How did they survive that?</string>
-    <string name="quick_that_stunt">That stunt!</string>
     <string name="quick_brain_hurts">My brain hurts</string>
-    <string name="quick_looks_incredible">That looks incredible</string>
     <string name="quick_explain">Explain that one to me</string>
     <string name="quick_not_crying">I'm not crying</string>
     <string name="quick_hug_them">Someone give them a hug</string>
     <string name="quick_heavy">This is heavy</string>
     <string name="quick_so_cute">So cute!</string>
-    <string name="quick_beautiful">This looks beautiful</string>
     <string name="quick_grew_up">This takes me back</string>
     <string name="quick_turn_it_up">Turn it up!</string>
     <string name="quick_sing_along">Singing along</string>
@@ -3965,8 +3959,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="quick_are_they_ok">Are they okay?</string>
     <string name="quick_gets_better">It gets better</string>
     <string name="quick_slow_start">Slow start</string>
-    <string name="quick_great_acting">Great acting</string>
-    <string name="quick_love_the_look">I love how this looks</string>
     <string name="quick_worst_plan">Worst plan ever</string>
     <string name="quick_smart_move">Smart move</string>
     <string name="quick_best_character">Best character</string>
@@ -3994,8 +3986,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="quick_so_sad">That was so sad</string>
     <string name="quick_happy_ending">I love a happy ending</string>
     <string name="quick_theories">I have theories</string>
-    <string name="quick_sequel">There has to be a sequel</string>
-    <string name="quick_watch_credits">Stay for the credits</string>
     <string name="quick_too_late">It's too late for another</string>
     <string name="quick_answer_yes">Yes</string>
     <string name="quick_answer_no">No</string>
@@ -4049,7 +4039,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="quick_motive">What's the motive?</string>
     <string name="quick_remember_that">Remember that for later</string>
     <string name="quick_too_obvious">Too obvious</string>
-    <string name="quick_chemistry">The chemistry!</string>
     <string name="quick_dont_let_go">Don't let them go!</string>
     <string name="quick_so_romantic">So romantic</string>
     <string name="quick_swoon">I'm swooning</string>
@@ -4068,7 +4057,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="quick_want_one">I want one of those</string>
     <string name="quick_would_you_go">Would you go there?</string>
     <string name="quick_what_a_world">What a world</string>
-    <string name="quick_the_effects">Those effects!</string>
     <string name="quick_want_to_hug_it">I want to hug it</string>
     <string name="quick_favorite_song">This is the best song</string>
     <string name="quick_so_wholesome">So wholesome</string>
@@ -4079,7 +4067,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="quick_bad_call">Bad call</string>
     <string name="quick_underdogs">I love an underdog</string>
     <string name="quick_fascinating">Fascinating</string>
-    <string name="quick_how_did_they_film">How did they film that?</string>
     <string name="quick_should_be_taught">Everyone should see this</string>
     <string name="quick_so_real">This feels so real</string>
     <string name="quick_talk_to_each_other">Just talk to each other!</string>

@@ -132,8 +132,12 @@ class NoteClock(private val selfId: () -> String?) {
         notes = (loaded + live).sortedWith(compareBy({ it.positionMs }, { it.atMs }))
     }
 
-    /** One of the viewer's own, just sent: kept (for the history), never popped. */
+    /**
+     * One of the viewer's own, just sent: kept (for the history), never popped. Playback has got to where
+     * it was written, though the clock may not have been told yet (paused, it isn't): it lists at once.
+     */
     fun own(note: TimelineNote) {
+        reachedMs = maxOf(reachedMs, note.positionMs)
         if (notes.any { Notes.same(it, note) && !it.live }) return
         notes = (notes.filterNot { it.live && Notes.same(it, note) } + note).sortedWith(compareBy({ it.positionMs }, { it.atMs }))
         shown += note.id
@@ -354,12 +358,20 @@ class TimelineChat(
     }
 
     private fun inFocus(n: TimelineNote): Boolean {
-        val f = focus ?: return n.chatId == null || n.chatId !in soloIds()
         // Individual: only the viewer's own Individual thread; a group's viewing never shows it.
-        if (f.isEmpty() && sessionId == null && _soloAvailable.value) return n.chatId != null && n.chatId in soloIds()
+        if (writesSolo) return n.chatId != null && n.chatId in soloIds()
+        val f = focus ?: return n.chatId == null || n.chatId !in soloIds()
         if (n.chatId != null && n.chatId in soloIds()) return false
         return n.groupIds.isEmpty() || n.userId == selfId() || n.groupIds.any { it in f }
     }
+
+    /**
+     * The conversation here is the viewer's own Individual thread: watching Individual, or a title no
+     * watch group of theirs is on ([focus] is null there too). What's written and what's shown both go by
+     * this, so a message sent is always in the list.
+     */
+    private val writesSolo: Boolean
+        get() = sessionId == null && _soloAvailable.value && (focus?.isEmpty() == true || _groups.value.isEmpty())
 
     private fun soloIds(): Set<String> = _solo.value.mapTo(HashSet()) { it.id }
 
@@ -620,7 +632,7 @@ class TimelineChat(
 
     /** Whether what's written here can answer a message or take reactions: not the viewer's own Individual thread. */
     val answerable: Boolean
-        get() = !(chatsMode && sessionId == null && _soloAvailable.value && (focus?.isEmpty() == true || _groups.value.isEmpty()))
+        get() = !(chatsMode && writesSolo)
 
     /** Leaves or takes back the viewer's reaction to [note] (Companion `notereactions`). */
     suspend fun react(note: TimelineNote, emoji: String, on: Boolean): Result<TimelineNote> =
@@ -687,7 +699,7 @@ class TimelineChat(
     /** Written into the group's current thread (the server picks it): for the groups this counts for, or in the live session; Individual, into the viewer's own thread. */
     private suspend fun sendToChat(id: String, text: String, kind: ChatKind, positionMs: Long, session: String?, replyTo: TimelineNote?): Result<TimelineNote> {
         val to = focus
-        if (session == null && _soloAvailable.value && (to?.isEmpty() == true || _groups.value.isEmpty())) {
+        if (writesSolo) {
             return runCatching { server.pinSoloNote(id, positionMs, kind, text) }.onSuccess { note ->
                 // The first message makes the thread when there was none: its id is the note's.
                 val chat = note.chatId

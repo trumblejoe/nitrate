@@ -45,7 +45,7 @@ class QuickRepliesTest {
         val groups = QuickReplies.forTitle(arena).replies.map { g -> g.name.english() to g.lines.map { it.english() } }
         assertEquals(listOf("For this", "Reactions", "Answers", "At the screen", "Questions", "Characters", "Opinions", "Teasing", "Together", "Ending"), groups.map { it.first })
         // Its leads, then what suits an action film and science fiction; nothing from kinds it isn't.
-        assertEquals(listOf("Kestrel!", "Pell!", "Teddy!", "What a fight!", "How did they survive that?", "That stunt!"), groups[0].second.take(6))
+        assertEquals(listOf("Kestrel!", "Pell!", "Teddy!", "What a fight!", "How did they survive that?", "What an entrance!"), groups[0].second.take(6))
         assertTrue("My brain hurts" in groups[0].second)
         assertTrue("Don't go in there!" !in groups[0].second)
         assertEquals(listOf("I love Kestrel", "I don't trust Kestrel"), groups[5].second.take(2))
