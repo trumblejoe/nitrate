@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
+import dev.raven.android.startProfile
 import dev.raven.android.words.string
 import dev.raven.android.words.text
 import dev.raven.core.words.Words
@@ -492,10 +493,7 @@ class TvScreenshotTest {
             suggestions = listOf(dev.raven.core.pages.GroupSuggestion("Anime", listOf("library:anime-movies", "library:anime-shows"))),
             timing = listOf("dts", "truehd", "eac3"),
         )
-        androidx.compose.foundation.layout.Column(
-            androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF0B0D12)).padding(horizontal = 72.dp, vertical = 48.dp),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
-        ) {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.tv.material3.MaterialTheme.colorScheme.background)) {
             // How it's wired, as found from the HDMI device's name (the wiring step shows it).
             if (step == dev.raven.core.setup.SetupStep.WIRING) androidx.compose.runtime.remember {
                 kotlinx.coroutines.runBlocking {
@@ -512,20 +510,97 @@ class TvScreenshotTest {
     @Test fun setupCopy() = setupShot("tv-setup-copy", dev.raven.core.setup.SetupStep.COPY_SETTINGS) {
         compose.onAllNodesWithText("Start fresh").onFirst().assertExists(); compose.onAllNodesWithText("Step 2 of 9").onFirst().assertExists()
     }
-    /** The look: today's style marked and focused, ▼ previewing the next, OK using it and going on; More styles has them all. */
+    /** The look: the style in use focused, OK using another at once, then the rest of it question by question, and leaving with only the style. */
     @Test fun setupLook() {
         lateinit var c0: AppContainer
+        fun saved() = kotlinx.coroutines.runBlocking { c0.displaySettings.prefs("user-1").first() }
+        fun step(name: String) { settle(900); compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png") }
         setupShot("tv-setup-look", dev.raven.core.setup.SetupStep.LOOK, setup = { c0 = it; it.displaySettings.savePrefs("user-1", DisplayPrefs()) }) {
-            check(focusedHasText("Glass")) { "the style in use takes focus; focused: ${focusedNodes()}" }
-            check(shows("Keep this look") && shows("Easy mode")) { "a way on without choosing, and Easy mode" }
-            press("down")
+            check(focusedSays("Glass.")) { "the style in use takes focus; focused: ${focusedNodes()}" }
+            check(shows("Keep this look") && shows("Easy mode: Off") && shows("Skip the rest")) { "ways on without choosing, and Easy mode" }
+            press("right")
             settle(300)
-            check(focusedHasText("Steady")) { "focused: ${focusedNodes()}" }
+            check(focusedSays("Steady.")) { "focused: ${focusedNodes()}" }
+        }
+        press("ok")
+        step("tv-setup-look-chosen")
+        check(focusedHasText("Looks good") && shows("Step 3 of 9")) { "one OK goes on; focused: ${focusedNodes()}" }
+        check(saved().style == dev.raven.core.pages.AppStyle.STEADY) { "in use at once" }
+        press("down"); press("ok")
+        step("tv-setup-look-rest")
+        check(shows("How should pages be laid out?") && shows("Question 1 of 4")) { "the style isn't asked again" }
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        settle(600)
+        check(focusedHasText("Looks good")) { "Back from the first question: the style; focused: ${focusedNodes()}" }
+        press("down"); press("ok")
+        settle(600)
+        // The first layout that isn't Steady's own.
+        press("ok")
+        settle(600)
+        press("down")
+        repeat(3) { if (!focusedHasText("Finish now")) press("right") }
+        press("ok")
+        step("tv-setup-look-result")
+        check(shows("Just Steady") && focusedHasText("Use this look")) { "focused: ${focusedNodes()}" }
+        val before = saved()
+        press("right"); press("ok")
+        settle(600)
+        check(shows("Step 4 of 9")) { "Just Steady goes on" }
+        check(saved() == before) { "and leaves the answers out" }
+    }
+    /** Looks good goes on to the next step; Choose another style goes back to the pictures. */
+    @Test fun setupLookGood() {
+        setupShot("tv-setup-look-good", dev.raven.core.setup.SetupStep.LOOK, setup = { it.displaySettings.savePrefs("user-1", DisplayPrefs()) }) {
+            press("ok")
+            settle(900)
+            check(focusedHasText("Looks good")) { "focused: ${focusedNodes()}" }
+            press("down", "down", "ok")
+            settle(600)
+            check(focusedSays("Glass.")) { "back at the styles, on the one in use; focused: ${focusedNodes()}" }
+            press("right", "right", "ok")
+            settle(900)
         }
         press("ok")
         settle(600)
-        check(shows("Step 4 of 9")) { "OK uses the style and goes on" }
-        check(kotlinx.coroutines.runBlocking { c0.displaySettings.prefs("user-1").first() }.style == dev.raven.core.pages.AppStyle.STEADY)
+        check(shows("Step 4 of 9")) { "goes on" }
+    }
+    /** A new display profile: Same as takes focus and changes nothing; a style and every question lead on, and Back returns. */
+    @Test fun newProfileLook() {
+        lateinit var c0: AppContainer
+        shoot("tv-new-profile", setup = { c ->
+            c0 = c
+            c.displaySettings.useProfile("user-1", "tv")
+            c.displaySettings.createProfile("user-1", "Bedroom TV", from = "tv")
+            c.displaySettings.savePrefs("user-1", DisplayPrefs(tagline = false))
+            c.startProfile("Weekend", c.displaySettings.activeProfile("user-1").first())
+        }) { c -> dev.raven.tv.ui.setup.NewProfileHost(c) }
+        fun step(name: String) { settle(900); compose.onAllNodes(androidx.compose.ui.test.isRoot()).onLast().captureRoboImage("build/outputs/roborazzi/$name.png") }
+        check(focusedHasText("Same as Bedroom TV") && shows("Copies everything from the profile you used until now")) { "focused: ${focusedNodes()}" }
+        press("down", "ok")
+        step("tv-new-profile-style")
+        check(shows("Choose your look") && shows("New profile: Weekend") && !shows("Skip the rest"))
+        compose.runOnUiThread { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        settle(600)
+        check(focusedHasText("Same as Bedroom TV")) { "focused: ${focusedNodes()}" }
+        press("down", "down", "ok")
+        settle(900)
+        check(shows("Which look do you like?") && focusedSays("Glass.") && !shows("Keep your own choices")) { "every question, the style first, and nothing changed yet is Glass; focused: ${focusedNodes()}" }
+        press("right", "right", "ok")
+        settle(700)
+        press("down")
+        repeat(3) { if (!focusedHasText("Finish now")) press("right") }
+        press("ok")
+        step("tv-new-profile-result")
+        check(focusedHasText("Use this look") && shows("Leave things as they were")) { "focused: ${focusedNodes()}" }
+        press("ok")
+        settle(600)
+        check(c0.newProfile.value == null) { "answered" }
+        val now = kotlinx.coroutines.runBlocking { c0.displaySettings.prefs("user-1").first() }
+        check(now.style == dev.raven.core.pages.AppStyle.MARQUEE) { "the new profile has the look: ${now.style}" }
+        kotlinx.coroutines.runBlocking {
+            c0.displaySettings.useProfile("user-1", c0.displaySettings.profiles("user-1").first().first { it.name == "Bedroom TV" }.id)
+            check(c0.displaySettings.prefs("user-1").first().let { it.style == null && !it.tagline }) { "the one it was copied from is as it was" }
+        }
     }
     /** Subtitles: Next takes focus; ▲ to the choices, a change showing on the sample and kept. */
     @Test fun setupSubtitles() {
@@ -556,14 +631,11 @@ class TvScreenshotTest {
         check(dev.raven.core.setup.SetupStep.SPOILERS !in kotlinx.coroutines.runBlocking { c0.setupQuestions(tv = true) })
     }
     @Test fun setupLookMore() = setupShot("tv-setup-look-more", dev.raven.core.setup.SetupStep.LOOK, setup = { it.displaySettings.savePrefs("user-1", DisplayPrefs()) }) {
-        press("down", "down", "down", "down")
+        press("down")
         check(focusedHasText("More styles")) { "focused: ${focusedNodes()}" }
         press("ok")
-        settle(500)
-        check(shows("Poster board")) { "every style is under More" }
-        press("back")
-        settle(500)
-        check(focusedHasText("More styles")) { "Back returns to the step; focused: ${focusedNodes()}" }
+        settle(700)
+        check(!shows("More styles") && focusedSays("Editorial.")) { "the next one takes focus; focused: ${focusedNodes()}" }
     }
     /** A look built by hand, the setup run again: Keep this look takes focus, so one OK changes nothing. */
     @Test fun setupLookOwn() = setupShot("tv-setup-look-own", dev.raven.core.setup.SetupStep.LOOK, setup = { it.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.raven.core.look.AppTheme.PAPER)) }) {
@@ -5954,14 +6026,6 @@ class TvScreenshotTest {
         val movies by androidx.compose.runtime.produceState<dev.raven.core.model.MediaItem?>(null) { value = c.server.views().first { it.id == "lib-movies" } }
         movies?.let { dev.raven.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, it, header = {}, onOpen = {}, onPlay = {}) }
     }
-
-    /** Choosing a style (the setup's More styles): all down the left, the focused one previewed on the right with what it's like. */
-    @Test fun stylePicker() = shoot("tv-style-picker", act = {
-        check(shows("Choose a style")) { "the picker" }
-        press("down", "down")
-        check(focusedHasText("Editorial")) { "▼ steps through the styles; focused: ${focusedNodes()}" }
-        check(shows("A film magazine.")) { "the focused style is described beside its preview" }
-    }) { _ -> dev.raven.tv.ui.pages.StylePicker(null, dev.raven.core.look.AppTheme.GLASS, onPick = {}, onClose = {}) }
 
     /** Steady from Customize → Style: Home and a library set up on their own are asked about; saying yes gives them it, keeping the theme, the menu and the library's sort. */
     @Test fun stylePickSteadyEverywhere() {

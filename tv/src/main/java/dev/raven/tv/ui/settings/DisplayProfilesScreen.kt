@@ -31,6 +31,7 @@ import androidx.tv.material3.MaterialTheme
 import dev.raven.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import dev.raven.android.AppContainer
+import dev.raven.android.startProfile
 import dev.raven.core.backup.Difference
 import dev.raven.core.pages.DisplayProfile
 import dev.raven.core.pages.DisplayProfiles
@@ -123,7 +124,7 @@ fun DisplayProfilesScreen(container: AppContainer) {
 
     naming?.let { (from, suggested) ->
         NameDialog(stringResource(R.string.display_profiles_name_new), suggested, onDismiss = { naming = null }) { name ->
-            container.childTime.leave { scope.launch { store.createProfile(user, name, from); naming = null; status = context.getString(R.string.display_profiles_now_uses, name) } }
+            container.childTime.leave { scope.launch { container.startProfile(name, from); naming = null; status = context.getString(R.string.display_profiles_now_uses, name) } }
         }
     }
     renaming?.let { p ->

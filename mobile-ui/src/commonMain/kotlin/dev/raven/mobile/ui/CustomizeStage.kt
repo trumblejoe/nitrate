@@ -305,7 +305,7 @@ fun CustomizeStage(actions: AppActions, content: @Composable () -> Unit) {
                         .then(if (places.side) Modifier else Modifier.fillMaxSize())
                         .darkGlass(shape, solid = true),
                 ) { OnGlass { CompositionLocalProvider(LocalContentColor provides GlassTitle) { CustomizePages(state, showing, actions, lightPages, covers = !places.side && state.place in COVERING, if (places.side) statusBar else 0.dp) } } }
-                if (asking) state.guide?.let { guide -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = open }.background(BEHIND)) { AlwaysDark { GuideQuestion(state, guide, showing, actions, saved) } } }
+                if (asking) state.guide?.let { guide -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = open }.background(BEHIND)) { AlwaysDark { GuideQuestion(guide, rememberHomeSample(actions, showing.panel?.vm), actions, saved) { state.back() } } } }
             }
         }
     }

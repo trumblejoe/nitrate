@@ -1050,7 +1050,9 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             // A TV's Checkup asking for a phone: Check with your phone, that TV chosen (not over the page itself or a player).
             PhoneCheckPrompt(actions, hidden = currentEntry?.destination?.let { it.isPlayer() || it.hasRoute(PhoneCheckRoute::class) } == true)
         }
-        FirstRunSetupHost(container)
+        FirstRunSetupHost(actions)
+        // Outside the pages, so a style that lays them out anew leaves it open.
+        NewProfileHost(actions)
         LaunchedEffect(Unit) { container.updater.checkIfDue() }
         // Back in the app: look again if it's been a while. Gone to the background with nothing
         // playing: an update downloaded quietly installs then (Android; the PC installs as it closes).

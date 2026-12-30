@@ -218,9 +218,10 @@ internal fun placeWords(state: CustomizeState, request: CustomizeRequest): Tripl
 
 /** A line that leads somewhere, with what it's set to. */
 @Composable
-private fun Way(label: String, value: String? = null, detail: String? = null, onClick: () -> Unit) {
+internal fun Way(label: String, value: String? = null, detail: String? = null, onClick: () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
         headlineContent = { Text(label) },
         supportingContent = detail?.let { { Text(it) } },
         trailingContent = {
@@ -350,14 +351,7 @@ private fun LazyListScope.guideResult(scope: Scope) {
     val light = guide.lightMode
     PhoneQuestion.asked(draft, light).forEach { q ->
         item(key = q.name) {
-            val value = when (q) {
-                PhoneQuestion.STYLE -> styleCalled(draft.style)
-                PhoneQuestion.HOME -> draft.mobileHome.label.text()
-                PhoneQuestion.ROWS -> rowsCalled(draft)
-                PhoneQuestion.INFORMATION -> InformationLevel.matching(draft)?.label?.text() ?: stringResource(Res.string.style_your_own)
-                PhoneQuestion.BACKGROUND -> stringResource(if (draft.trueBlack) Res.string.customize_ground_black else Res.string.customize_ground_near_black)
-            }
-            Way(stringResource(q.label), value) { state.untry(); guide.again(q) }
+            Way(stringResource(q.label), answerCalled(q, draft)) { state.untry(); guide.again(q) }
         }
     }
     item(key = "end") {
@@ -367,11 +361,7 @@ private fun LazyListScope.guideResult(scope: Scope) {
         fun use(everywhere: List<StyleChange>) {
             val answers = guide.answers
             state.leaveGuide(saved = true)
-            state.choose(name, detail) { user ->
-                updatePrefs(user) { answers.on(it) }
-                everywhere.filterIsInstance<StyleChange.Library>().map { it.libraryId }.toSet().takeIf { it.isNotEmpty() }?.let { useLibraryView(user, it, draft.libraryView) }
-                everywhere.filterIsInstance<StyleChange.Row>().map { it.key }.toSet().takeIf { it.isNotEmpty() }?.let { clearRowLooks(user, it) }
-            }
+            state.choose(name, detail) { user -> useAnswers(user, answers, everywhere, draft.libraryView) }
         }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = { state.leaveGuide() }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(Res.string.guide_leave), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
@@ -383,12 +373,10 @@ private fun LazyListScope.guideResult(scope: Scope) {
             ) { Text(stringResource(Res.string.guide_use), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
         }
         asking?.let { kept ->
-            RavenDialog(
-                onDismissRequest = { asking = null },
-                title = { Text(stringResource(Res.string.guide_own_title)) }, text = { Text(pluralStringResource(Res.plurals.guide_own_detail, kept.size, kept.size)) },
-                confirmButton = { TextButton(onClick = { asking = null; use(kept) }) { Text(stringResource(Res.string.guide_own_use)) } },
-                dismissButton = { TextButton(onClick = { asking = null; use(emptyList()) }) { Text(stringResource(Res.string.guide_own_keep)) } },
-            )
+            LookEverywhere(kept) { everywhere ->
+                asking = null
+                if (everywhere != null) use(if (everywhere) kept else emptyList())
+            }
         }
     }
 }

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.assertIsFocused
 import dev.raven.core.words.Words
 
+import dev.raven.android.startProfile
 import dev.raven.android.words.text
 import dev.raven.core.playback.TrackPill as P
 import dev.raven.core.playback.TrackMark as M
@@ -4496,12 +4497,6 @@ class ScreenshotTest {
         compose.onNodeWithText("Accent colour").assertDoesNotExist()
     }
 
-    /** Setup's More styles: each of them with its preview, name and what it's like. */
-    @Test fun styleSheet() {
-        shoot("phone-style-sheet", wholeScreen = true) { dev.raven.mobile.ui.StyleSheet(dev.raven.core.pages.AppStyle.GLASS, dev.raven.core.look.AppTheme.GLASS, onPick = {}, onDismiss = {}) }
-        compose.onNodeWithText("Choose a style").assertExists()
-    }
-
     @Test fun displaySettings() = shoot("phone-display-settings", setup = { c ->
         c.displaySettings.savePrefs("user-1", DisplayPrefs(accent = AccentMode.TEAL, hideSpoilers = true, criticRating = false))
     }) { SettingsPageScreen(it, SettingsPage.DISPLAY) }
@@ -5201,7 +5196,7 @@ class ScreenshotTest {
     fun lightDetails() = shoot("phone-movie-light") { DetailsScreen(it, "m1", null) }
 
     /** The first-run setup, one step at a time (big text, "Step n of N"), its way on in view at the foot however tall the step. */
-    private fun setupShot(name: String, step: dev.raven.core.setup.SetupStep) = shoot(name, act = {
+    private fun setupShot(name: String, step: dev.raven.core.setup.SetupStep, server: dev.raven.core.MediaServer = FakeServer()) = shoot(name, server = server, act = {
         val done = step == dev.raven.core.setup.SetupStep.DONE
         compose.onNode(androidx.compose.ui.test.hasText(if (done) "Start watching" else "Skip the rest")).assertIsDisplayed()
         if (step == dev.raven.core.setup.SetupStep.SUBTITLES) compose.onNode(androidx.compose.ui.test.hasText("Next")).assertIsDisplayed()
@@ -5216,12 +5211,106 @@ class ScreenshotTest {
             backups = dev.raven.testing.SampleBackups.list,
             output = dev.raven.core.playback.SoundOutput(dev.raven.core.playback.OutputKind.USB, "Desk speakers", 6),
         )
-        dev.raven.mobile.ui.PhoneSetupFrame { dev.raven.mobile.ui.PhoneSetupSteps(c, data, startAt = step) }
+        dev.raven.mobile.ui.PhoneSetupFrame { dev.raven.mobile.ui.PhoneSetupSteps(a, data, startAt = step) }
     }
 
     @Test fun setupProfile() = setupShot("phone-setup-profile", dev.raven.core.setup.SetupStep.PROFILE)
     @Test fun setupCopy() = setupShot("phone-setup-copy", dev.raven.core.setup.SetupStep.COPY_SETTINGS)
-    @Test fun setupLook() = setupShot("phone-setup-look", dev.raven.core.setup.SetupStep.LOOK)
+    /** The look: Home in each style, the one tapped in use at once, then the rest of it question by question, and leaving with only the style. */
+    @Test fun setupLook() {
+        setupShot("phone-setup-look", dev.raven.core.setup.SetupStep.LOOK)
+        listOf("Step 3 of 6", "Easy mode", "Keep this look", "Skip the rest").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        pick("Marquee")
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/phone-setup-look-chosen.png")
+        check(prefsNow().style == dev.raven.core.pages.AppStyle.MARQUEE) { "in use at once" }
+        listOf("Step 3 of 6", "Marquee", "Looks good", "Choose another style").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.onNodeWithText("Help me choose the rest").performClick(); settle(1_200)
+        compose.onNodeWithText("How should Home open?").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Question 1 of 4").assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/phone-setup-look-rest.png")
+        compose.onNodeWithText("Back").performClick(); settle(800)
+        compose.onNodeWithText("Help me choose the rest").performClick(); settle(1_200)
+        pick("Artwork rows")
+        compose.onNodeWithText("Finish now").performClick(); settle(1_200)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/phone-setup-look-result.png")
+        compose.onNodeWithText("Use this look").assertIsDisplayed()
+        // The style again, from its line: only its own question, then back here.
+        compose.onNodeWithText("Style").performClick(); settle(1_200)
+        compose.onNodeWithText("Which look do you like?").assertIsDisplayed()
+        compose.onNodeWithText("Back").performClick(); settle(800)
+        val before = prefsNow()
+        compose.onNodeWithText("Just Marquee").performClick(); settle(1_000)
+        compose.onNodeWithText("Step 4 of 6").assertIsDisplayed()
+        check(prefsNow() == before) { "the answers are left out" }
+    }
+    /** The answers used, and on with the setup. */
+    @Test fun setupLookUsed() {
+        setupShot("phone-setup-look", dev.raven.core.setup.SetupStep.LOOK)
+        pick("Marquee")
+        compose.onNodeWithText("Help me choose the rest").performClick(); settle(1_200)
+        pick("Artwork rows")
+        compose.onNodeWithText("Finish now").performClick(); settle(1_200)
+        compose.onNodeWithText("Use this look").performClick(); settle(1_000)
+        compose.onNodeWithText("Step 4 of 6").assertIsDisplayed()
+        check(prefsNow().let { it.style == dev.raven.core.pages.AppStyle.MARQUEE && it.mobileHome == dev.raven.core.pages.MobileHome.ARTWORK_ROWS }) { "${prefsNow().mobileHome}" }
+    }
+    /** An empty server: plain drawings in the same places, and no questions, which would have nothing to show. */
+    @Test fun setupLookPlain() {
+        setupShot("phone-setup-look-plain", dev.raven.core.setup.SetupStep.LOOK, server = object : dev.raven.core.MediaServer by FakeServer() {
+            override suspend fun queryItems(query: dev.raven.core.pages.ItemQuery) = emptyList<dev.raven.core.model.MediaItem>()
+        })
+        pick("Steady")
+        compose.onNodeWithText("Looks good").assertIsDisplayed()
+        compose.onNodeWithText("Help me choose the rest").assertDoesNotExist()
+    }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")
+    fun setupLookSideways() {
+        setupShot("phone-setup-look-sideways", dev.raven.core.setup.SetupStep.LOOK)
+        pick("Steady")
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/phone-setup-look-chosen-sideways.png")
+        compose.onNodeWithText("Looks good").assertIsDisplayed()
+    }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi")
+    fun tabletSetupLook() {
+        setupShot("tablet-setup-look", dev.raven.core.setup.SetupStep.LOOK)
+        pick("Marquee")
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tablet-setup-look-chosen.png")
+        compose.onNodeWithText("Help me choose the rest").performClick(); settle(1_200)
+        compose.onNodeWithText("Finish now").performClick(); settle(1_200)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tablet-setup-look-result.png")
+        compose.onNodeWithText("Use this look").assertIsDisplayed()
+    }
+
+    private suspend fun weekend(c: AppContainer) {
+        c.displaySettings.useProfile("user-1", "phone")
+        c.displaySettings.createProfile("user-1", "Train", from = "phone")
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(tagline = false))
+        c.startProfile("Weekend", c.displaySettings.activeProfile("user-1").first())
+    }
+    /** A new display profile: as it started, a style from pictures, or every question; Back returns to the three. */
+    @Test fun newProfileLook() {
+        shoot("phone-new-profile", setup = { weekend(it) }) { dev.raven.mobile.ui.NewProfileHost(it) }
+        listOf("How should Weekend look?", "Same as Train", "Copies everything from the profile you used until now", "Choose a style", "Help me choose").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.onNodeWithText("Choose a style").performClick(); settle(1_200)
+        compose.onNodeWithText("Choose your look").assertIsDisplayed()
+        compose.onNodeWithText("Skip the rest").assertDoesNotExist()
+        compose.onNodeWithText("Back").performClick(); settle(800)
+        compose.onNodeWithText("Help me choose").performClick(); settle(1_200)
+        compose.onNodeWithContentDescription("Question 1 of 5").assertExists()
+        pick("Marquee")
+        compose.onNodeWithText("Finish now").performClick(); settle(1_200)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/phone-new-profile-result.png")
+        compose.onNodeWithText("Use this look").performClick(); settle(1_000)
+        compose.onNodeWithText("How should Weekend look?").assertDoesNotExist()
+        check(shot!!.newProfile.value == null && prefsNow().style == dev.raven.core.pages.AppStyle.MARQUEE) { "answered, and the new profile has it" }
+        kotlinx.coroutines.runBlocking {
+            val c = shot!!
+            c.displaySettings.useProfile("user-1", c.displaySettings.profiles("user-1").first().first { it.name == "Train" }.id)
+        }
+        check(prefsNow().let { it.style == null && !it.tagline }) { "the one it was copied from is as it was" }
+    }
+    @Test @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
+    fun newProfileLookSmallPhone() = shoot("phone-new-profile-small", setup = { weekend(it) }) { dev.raven.mobile.ui.NewProfileHost(it) }
     @Test @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun setupLookSmallPhone() = setupShot("phone-setup-look-small", dev.raven.core.setup.SetupStep.LOOK)
     @Test fun setupSubtitles() = setupShot("phone-setup-subtitles", dev.raven.core.setup.SetupStep.SUBTITLES)

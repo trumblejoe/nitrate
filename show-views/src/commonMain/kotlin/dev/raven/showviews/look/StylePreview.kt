@@ -50,6 +50,13 @@ fun StylePreview(p: DisplayPrefs, theme: AppTheme, modifier: Modifier = Modifier
     }
 }
 
+/** The same small Home alone, for where one picture stands for the style until the user's own Home can be drawn. */
+@Composable
+fun StyleHome(style: AppStyle, modifier: Modifier = Modifier, own: AppTheme = AppTheme.GLASS) {
+    val t = (style.theme ?: own).darkTokens
+    Canvas(modifier.aspectRatio(16f / 9f)) { screen(t) { home(style.settings, t) } }
+}
+
 /** The sample title's artwork: a warm sky over a dark ground, the same in every style so only the style differs. */
 private val ArtTop = Color(0xFFD9814A)
 private val ArtMiddle = Color(0xFF7A3B4E)

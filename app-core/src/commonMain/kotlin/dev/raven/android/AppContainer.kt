@@ -76,6 +76,9 @@ class AppContainer(
         saveScope.launch { displaySettings.updatePrefs(user, change) }
     }
 
+    /** A display profile just made here, while it's asked how it should look ([startProfile]); null: none. */
+    val newProfile = kotlinx.coroutines.flow.MutableStateFlow<NewProfile?>(null)
+
     /** Audiobook bookmarks, synced with the user's display settings (the same on every device). */
     val bookmarks: dev.raven.core.music.BookmarkStore by lazy { displaySettings.bookmarks { server.userId } }
 

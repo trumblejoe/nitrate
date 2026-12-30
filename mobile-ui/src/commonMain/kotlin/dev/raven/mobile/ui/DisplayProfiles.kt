@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import dev.raven.android.startProfile
 import dev.raven.core.pages.DisplayProfile
 import dev.raven.core.pages.DisplayProfiles
 import kotlinx.coroutines.launch
@@ -95,7 +96,7 @@ private fun DisplayProfilesDialog(actions: AppActions, user: String, mine: List<
     }
     naming?.let { (from, suggested) ->
         NameDialog(stringResource(Res.string.display_profiles_name_new), suggested, onDismiss = { naming = null }) { n ->
-            actions.container.childTime.leave { scope.launch { store.createProfile(user, n, from); naming = null; onDismiss() } }
+            actions.container.childTime.leave { scope.launch { actions.container.startProfile(n, from); naming = null; onDismiss() } }
         }
         return
     }

@@ -7,10 +7,7 @@ with it, so the pages look the way the theme was designed. Today a theme sets on
 corners (core `look/AppTheme`); about a dozen separate layout settings decide the rest, and they win over the
 theme. A style sets them together.
 
-- TV: Customize → Style tries the style in focus on the page itself. The phone's does the same: a tap uses the style, shown on the page drawn small, with Undo. In first-run setup picking one shows it first: a small Home and a small film
-  page drawn in it (show-views `look/StylePreview`, pictures only), with its name and what it's like. In the TV's first-run setup the
-  picker (`StylePicker`) takes the screen (the styles down the left, the focused one previewed on the right; OK uses it, Back
-  leaves unchanged); on the phone, tablet, iPhone and Windows they are a sheet, a tap uses one.
+- TV: Customize → Style tries the style in focus on the page itself. The phone's does the same: a tap uses the style, shown on the page drawn small, with Undo. In first-run setup and for a new display profile they are pictures of the user's own Home (`settings.md` "Choosing a look").
 - Any setting a style sets can still be changed afterwards. Settings → Display then says how many; the changes are listed ("Changed since you picked Glass": each setting with what it is now, each with its own
   Undo), and "Back to Glass" undoes them all. On TV they are one line at the foot of Customize, "19 changes from Glass", however much is set up; it opens `StyleChangesPanel`: "Back to
   Glass…", then a line for each page (core `RowLooks.byPage`: "Every page" for the shared settings, Home, the
@@ -29,7 +26,7 @@ theme. A style sets them together.
 - Turning Easy mode on suggests Soft once, with its preview (Use Soft / Not now); it never switches by itself,
   and isn't asked again either way (`DisplayPrefs.easyStyleAsked`).
 - Settings a style doesn't set (below) are never touched by picking one.
-- Someone new is offered a style by the first-run setup ("Choose your look", core `setup/SetupLook`; `settings.md` "First-run setup"), four first and the rest under More styles.
+- Someone new is offered a style by the first-run setup ("Choose your look", core `setup/SetupLook`; `settings.md` "Choosing a look"), as pictures of their own Home.
 - Everyone's settings stay as they are on the update: they read "Your own" until a style is picked.
 - Styles are per display profile and sync, like the settings they set. Found by settings search ("Style",
   "look", a style's name).
@@ -38,7 +35,7 @@ Code: core `pages/Styles` (`AppStyle`: each style's settings on the defaults; `S
 sets, read, written back and worded; `Styles.pick`/`state`/`undo`/`reset`; `StyleSuggestion`), held to this
 page by `StylesTest` (Glass is exactly the defaults, every style differs, pages kept, undo, suggestion). TV
 `ui/pages/StyleSettings.kt`, phone mobile-ui `StyleSettings.kt`; screenshot tests TV `styleChanges`,
-`stylePicker`, `stylePickSteadyEverywhere`, `styleChangesRows`, `easyModeSuggestsSoft`, `styleLibraryView`, phone `styleChanges`, `styleSheet`; in the setup, `setupLook` on both and TV `setupLookMore`, `setupLookOwn`.
+`stylePickSteadyEverywhere`, `styleChangesRows`, `easyModeSuggestsSoft`, `styleLibraryView`, phone `styleChanges`; in the setup, `setupLook` on both and TV `setupLookMore`, `setupLookOwn`.
 
 ## What a style sets
 

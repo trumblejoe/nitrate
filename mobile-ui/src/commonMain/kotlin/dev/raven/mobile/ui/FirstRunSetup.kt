@@ -50,9 +50,6 @@ import dev.raven.core.pages.StyleSuggestion
 import dev.raven.core.pages.Styles
 import dev.raven.mobile.ui.res.first_run_setup_done_look
 import dev.raven.mobile.ui.res.first_run_setup_done_look_where
-import dev.raven.mobile.ui.res.first_run_setup_look_keep
-import dev.raven.mobile.ui.res.first_run_setup_look_later
-import dev.raven.mobile.ui.res.first_run_setup_look_more
 import dev.raven.mobile.ui.res.first_run_setup_spoilers_hide
 import dev.raven.mobile.ui.res.first_run_setup_spoilers_hide_detail
 import dev.raven.mobile.ui.res.first_run_setup_spoilers_later
@@ -113,7 +110,8 @@ data class PhoneSetupData(
  * question and update offers wait while it shows.
  */
 @Composable
-fun FirstRunSetupHost(container: AppContainer) {
+fun FirstRunSetupHost(actions: AppActions) {
+    val container = actions.container
     val active by container.setup.active.collectAsState()
     if (!active) return
     val output by dev.raven.mobile.platform.rememberSoundOutput()
@@ -144,23 +142,22 @@ fun FirstRunSetupHost(container: AppContainer) {
     PhoneSetupFrame {
         val d = data
         if (d == null) Text(stringResource(Res.string.first_run_setup_getting_ready), Modifier.padding(24.dp), style = MaterialTheme.typography.headlineSmall)
-        else PhoneSetupSteps(container, d)
+        else PhoneSetupSteps(actions, d)
     }
 }
 
-/** Full screen over everything, the step in a readable column. */
+/** Full screen over everything. */
 @Composable
 fun PhoneSetupFrame(content: @Composable () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.widthIn(max = 640.dp).fillMaxSize()) { content() }
-        }
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) { content() }
     }
 }
 
 /** The step, scrolling where it's taller than the screen, above its buttons, which stay in view at the foot. */
 @Composable
-fun PhoneSetupSteps(container: AppContainer, data: PhoneSetupData, startAt: SetupStep? = null) {
+fun PhoneSetupSteps(actions: AppActions, data: PhoneSetupData, startAt: SetupStep? = null) {
+    val container = actions.container
     val scope = rememberCoroutineScope()
     var index by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(startAt?.let { data.steps.indexOf(it).coerceAtLeast(0) } ?: 0) }
     val step = data.steps[index.coerceIn(data.steps.indices)]
@@ -168,7 +165,12 @@ fun PhoneSetupSteps(container: AppContainer, data: PhoneSetupData, startAt: Setu
     fun finish() = scope.launch { container.setup.finish() }
     dev.raven.mobile.platform.PlatformBackHandler(enabled = index > 0) { index-- }
 
-    Column(Modifier.fillMaxSize()) {
+    // The look has the whole screen: it's chosen from pictures of Home.
+    if (step == SetupStep.LOOK) return ChooseLook(
+        actions, FirstRunSetup.progress(data.steps, step)?.text(), remember { ChoosingLook() }, onDone = ::next, onBack = if (index > 0) ({ index-- }) else null, onSkipRest = { finish() },
+    )
+    // The rest in a readable column.
+    Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
         // Each step opens at its top.
         androidx.compose.runtime.key(step) {
             Column(Modifier.weight(1f).fillMaxWidth().fadingScroll().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -178,7 +180,7 @@ fun PhoneSetupSteps(container: AppContainer, data: PhoneSetupData, startAt: Setu
                 when (step) {
                     SetupStep.PROFILE -> PhoneProfileStep(container, data) { next() }
                     SetupStep.COPY_SETTINGS -> PhoneCopyStep(container, data) { next() }
-                    SetupStep.LOOK -> PhoneLookStep(container) { next() }
+                    SetupStep.LOOK -> {}
                     SetupStep.SUBTITLES -> PhoneSubtitlesStep(container)
                     SetupStep.SPOILERS -> PhoneSpoilersStep(container) { next() }
                     SetupStep.SOUND -> PhoneSoundStep(container, data.output) { next() }
@@ -199,7 +201,7 @@ fun PhoneSetupSteps(container: AppContainer, data: PhoneSetupData, startAt: Setu
                     if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }
                     if (step == SetupStep.SOUND) data.output?.let { o -> scope.launch { container.playbackSettings.update { it.copy(speakerAskLater = Speakers.askLater(it.speakerAskLater, o, dev.raven.android.nowMs())) } } }
                     next()
-                }) { Text(stringResource(if (step == SetupStep.LOOK) Res.string.first_run_setup_look_keep else Res.string.first_run_setup_skip)) }
+                }) { Text(stringResource(Res.string.first_run_setup_skip)) }
                 TextButton(onClick = { if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }; finish() }) { Text(stringResource(Res.string.first_run_setup_skip_rest)) }
             }
         }
@@ -208,26 +210,6 @@ fun PhoneSetupSteps(container: AppContainer, data: PhoneSetupData, startAt: Setu
 
 @Composable
 private fun SetupIntro(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-/** How Raven looks: Easy mode, then a few styles as pictures (a tap uses one and goes on), the rest under More styles. */
-@Composable
-private fun PhoneLookStep(container: AppContainer, onNext: () -> Unit) {
-    val user = container.server.userId
-    val prefs by remember(user) { user?.let { container.displaySettings.prefs(it) } ?: kotlinx.coroutines.flow.flowOf(DisplayPrefs()) }.collectAsState(LocalDisplayPrefs.current)
-    val current = SetupLook.current(prefs, tv = false)
-    var more by remember { mutableStateOf(false) }
-    var suggestEasy by remember { mutableStateOf(false) }
-    fun pick(style: AppStyle) { container.changePrefs { Styles.pick(it, style) }; onNext() }
-    SetupIntro(stringResource(Res.string.first_run_setup_look_later))
-    Toggle(stringResource(Res.string.settings_pages_easy_mode), stringResource(Res.string.settings_pages_easy_mode_detail), prefs.easyMode) { on ->
-        if (easyStyleDue(prefs, on)) suggestEasy = true
-        container.changePrefs { it.withEasyMode(on) }
-    }
-    SetupLook.styles(prefs, tv = false).forEach { StyleCard(it, inUse = it == current, theme = prefs.appTheme) { pick(it) } }
-    PillButton(stringResource(Res.string.first_run_setup_look_more), null, primary = false, onClick = { more = true }, modifier = Modifier.fillMaxWidth())
-    if (more) StyleSheet(current, prefs.appTheme, onPick = { more = false; pick(it) }, onDismiss = { more = false })
-    if (suggestEasy) EasyStyleSuggestion { take -> suggestEasy = false; container.changePrefs { StyleSuggestion.answer(it, take) } }
-}
 
 /** Subtitles' look, size and colour, each change shown on the sample at once; everything else is in Settings → Subtitles. */
 @Composable

@@ -285,20 +285,27 @@ fun CustomizeLayer(host: CustomizeHost, pageKey: String) {
     })
 }
 
+/** What a look's pictures and questions are drawn for: the page they're about ([owner]) and the settings as they're saved. */
+internal interface LookPlace {
+    val container: AppContainer
+    val owner: String
+    val prefs: DisplayPrefs
+}
+
 /** Everything the panel's pages work with. */
 internal class CustomizeScope(
-    val container: AppContainer,
+    override val container: AppContainer,
     /** The page (its settings go by it) and its name. */
-    val owner: String, val name: String,
+    override val owner: String, val name: String,
     /** The stored settings. */
-    val prefs: DisplayPrefs,
+    override val prefs: DisplayPrefs,
     val request: CustomizeRequest, val view: TabViewChoice?,
     val preview: PrefsPreview?,
     val nav: CustomizeNav,
     /** On a film's, show's, season's or episode's page: which. */
     val titlePage: dev.raven.core.details.DetailsPageKind?,
     val onClose: () -> Unit,
-) {
+) : LookPlace {
     /** A film's, show's, season's or episode's page: its questions are its own, and always for every title. */
     val onTitle get() = owner == PageKeys.DETAILS
 

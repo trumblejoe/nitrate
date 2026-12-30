@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +49,12 @@ import dev.raven.android.words.text
 import dev.raven.core.effects.PageBackdrop
 import dev.raven.core.model.ImageKind
 import dev.raven.core.model.ItemKind
+import dev.raven.android.AppContainer
+import dev.raven.android.homeRows
+import dev.raven.android.isSample
+import dev.raven.android.sampleRows
 import dev.raven.core.model.MediaItem
+import dev.raven.core.rows.MediaRow
 import dev.raven.core.pages.Atmosphere
 import dev.raven.core.pages.CaptionCorner
 import dev.raven.core.pages.CaptionSize
@@ -85,18 +91,30 @@ internal class Sample(val rows: List<SampleRow>) {
 /** The page's first rows, or on a page of none, a few films. */
 @Composable
 internal fun rememberSample(scope: CustomizeScope, rows: RowsNow): Sample {
-    val own = rows.all.filter { it.items.isNotEmpty() }.take(3)
-    val films = produceState(emptyList<MediaItem>(), own.isEmpty()) {
+    val own = rows.all.filter { it.items.isNotEmpty() }
+    val films = produceState(emptyList<MediaRow>(), own.isEmpty()) {
         // The page's rows can still be on their way: asked for only when there are none a moment later.
         if (own.isNotEmpty()) return@produceState
         kotlinx.coroutines.delay(600)
-        value = runCatching { scope.container.server.queryItems(dev.raven.core.pages.ItemQuery(types = listOf(ItemKind.MOVIE), limit = 8)) }.getOrDefault(emptyList())
+        value = scope.container.sampleRows()
     }.value
+    return sampleOf(own.ifEmpty { films })
+}
+
+/** Home as it was last loaded, else a few films, where the page itself isn't there to ask; null while it's read. */
+@Composable
+internal fun rememberHomeSample(container: AppContainer): Sample? {
+    val rows by produceState<List<MediaRow>?>(null, container.server.userId) { value = container.homeRows() }
+    return rows?.let { sampleOf(it) }
+}
+
+@Composable
+private fun sampleOf(rows: List<MediaRow>): Sample {
+    val own = rows.take(3)
     val counts = own.map { it.items.take(8).size }
-    val safe = spoilerSafe(if (own.isEmpty()) films else own.flatMap { it.items.take(8) })
-    if (own.isEmpty()) return Sample(if (safe.isEmpty()) emptyList() else List(3) { SampleRow("", safe.drop(it * 2) + safe.take(it * 2), null) })
+    val safe = spoilerSafe(own.flatMap { it.items.take(8) })
     var at = 0
-    return Sample(own.mapIndexed { i, r -> SampleRow(r.title.text(), safe.subList(at, at + counts[i]).also { at += counts[i] }, r.defaultDisplay) })
+    return Sample(own.mapIndexed { i, r -> SampleRow(r.title.text(), safe.subList(at, at + counts[i]).also { at += counts[i] }, r.defaultDisplay.takeUnless { r.isSample }) })
 }
 
 /**
@@ -105,7 +123,7 @@ internal fun rememberSample(scope: CustomizeScope, rows: RowsNow): Sample {
  * it says nothing to a screen reader, whose words are the choice's own.
  */
 @Composable
-internal fun HomePicture(scope: CustomizeScope, prefs: DisplayPrefs, stored: DisplayPrefs, sample: Sample) = BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clipToBounds().clearAndSetSemantics { }) {
+internal fun HomePicture(scope: LookPlace, prefs: DisplayPrefs, stored: DisplayPrefs, sample: Sample) = BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clipToBounds().clearAndSetSemantics { }) {
     val scale = maxWidth / 960.dp
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density * scale, 1f), LocalDisplayPrefs provides prefs) {
@@ -114,7 +132,7 @@ internal fun HomePicture(scope: CustomizeScope, prefs: DisplayPrefs, stored: Dis
 }
 
 @Composable
-private fun BoxScope.Home(scope: CustomizeScope, prefs: DisplayPrefs, stored: DisplayPrefs, sample: Sample) {
+private fun BoxScope.Home(scope: LookPlace, prefs: DisplayPrefs, stored: DisplayPrefs, sample: Sample) {
     val ground = MaterialTheme.colorScheme.background
     val server = scope.container.server
     val front = sample.front
@@ -189,7 +207,7 @@ private fun Caption(prefs: DisplayPrefs, item: MediaItem, kicker: String?, modif
 
 /** A row: its name and its cards, as many as run off the edge; [front]: its first card is the one in focus. */
 @Composable
-private fun Cards(scope: CustomizeScope, prefs: DisplayPrefs, row: SampleRow, look: RowDisplay, front: Boolean, named: Boolean = true) {
+private fun Cards(scope: LookPlace, prefs: DisplayPrefs, row: SampleRow, look: RowDisplay, front: Boolean, named: Boolean = true) {
     val server = scope.container.server
     val tokens = LocalThemeTokens.current
     val poster = look.style == RowStyle.POSTER

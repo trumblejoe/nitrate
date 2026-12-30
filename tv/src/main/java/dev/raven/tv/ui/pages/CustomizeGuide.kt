@@ -58,6 +58,7 @@ import dev.raven.core.pages.PageLooks
 import dev.raven.core.pages.RowsAnswer
 import dev.raven.core.pages.StyleChange
 import dev.raven.core.pages.Styles
+import dev.raven.core.setup.SetupLook
 import dev.raven.tv.R
 import dev.raven.tv.ui.rows.ignoreHeldSelect
 import dev.raven.tv.ui.theme.Button
@@ -67,9 +68,12 @@ import dev.raven.tv.ui.theme.OutlinedButton
  * Help me choose (`docs/features/tv-ui.md` "Help me choose"): Customize's five questions asked one at a time, each
  * with pictures of Home to choose from, then the page itself with all the answers. Nothing is saved before that is accepted.
  */
-internal class LookGuide {
+internal class LookGuide(
+    /** Whether the style is one of the questions; not where it was just chosen, though its line in the result asks it again. */
+    private val asksStyle: Boolean = true,
+) {
     /** The question showing; null: the result. */
-    var at by mutableStateOf<CustomizeQuestion?>(CustomizeQuestion.STYLE)
+    var at by mutableStateOf<CustomizeQuestion?>(if (asksStyle) CustomizeQuestion.STYLE else CustomizeQuestion.LAYOUT)
     var answers by mutableStateOf(GuidedLook())
 
     /** A question opened again from the result, which it goes back to. */
@@ -79,7 +83,10 @@ internal class LookGuide {
     var asking by mutableStateOf<Pair<DisplayPrefs, List<StyleChange>>?>(null)
 
     /** The questions there are, with [prefs] as the answers have them so far. */
-    fun questions(prefs: DisplayPrefs): List<CustomizeQuestion> = CustomizeQuestion.entries.filter { it != CustomizeQuestion.ROWS || GuidedLook.asksRows(prefs) }
+    fun questions(prefs: DisplayPrefs): List<CustomizeQuestion> = lines(prefs).filter { asksStyle || it != CustomizeQuestion.STYLE }
+
+    /** What the result lists: the style too, asked here or not. */
+    fun lines(prefs: DisplayPrefs): List<CustomizeQuestion> = CustomizeQuestion.entries.filter { it != CustomizeQuestion.ROWS || GuidedLook.asksRows(prefs) }
 
     fun next(prefs: DisplayPrefs) {
         at = if (again) null else questions(prefs).let { q -> q.getOrNull(q.indexOf(at) + 1) }
@@ -114,18 +121,20 @@ private fun CustomizeScope.leaveGuide() { if (preview?.kept != true) untry(); na
 private fun CustomizeScope.untry() { vm?.tryEveryRow(null); vm?.tryRowsAsTheyCome(false); tryOut(null) }
 
 /** One picture to choose: what it's called, a line about it, and the answers with it chosen. */
-private class Pick(val name: String, val detail: String, val inUse: Boolean, val with: (GuidedLook) -> GuidedLook)
+internal class Pick(val name: String, val detail: String, val inUse: Boolean, val with: (GuidedLook) -> GuidedLook)
 
 @Composable
 internal fun BoxScope.GuidedLookScreen(scope: CustomizeScope, guide: LookGuide, rows: RowsNow) {
     val question = guide.at
-    if (question == null) GuideResult(scope, guide, rows) else Question(scope, guide, question, rememberSample(scope, rows))
+    if (question == null) return GuideResult(scope, guide, rows)
+    LaunchedEffect(question) { scope.untry() }
+    GuidedQuestion(scope, guide, question, rememberSample(scope, rows))
 }
 
 @Composable
-private fun picks(scope: CustomizeScope, question: CustomizeQuestion, draft: DisplayPrefs): List<Pick> = when (question) {
+private fun picks(scope: LookPlace, question: CustomizeQuestion, draft: DisplayPrefs): List<Pick> = when (question) {
     CustomizeQuestion.STYLE -> (GuidedLook.STYLES + (AppStyle.RECOMMENDED + AppStyle.entries - GuidedLook.STYLES.toSet()).distinct())
-        .map { s -> Pick(styleName(s), s.detail.text(), draft.style == s) { it.copy(style = s) } }
+        .map { s -> Pick(styleName(s), s.detail.text(), SetupLook.current(draft, tv = true) == s) { it.copy(style = s) } }
     CustomizeQuestion.LAYOUT -> (GuidedLook.LAYOUTS + (LayoutPreset.entries - GuidedLook.LAYOUTS.toSet()))
         .map { l -> Pick(l.label.text(), l.detail.text(), PageLooks.defaults(draft, PageKeys.HOME) == l.look) { it.copy(layout = l.look) } }
     CustomizeQuestion.ROWS -> GuidedLook.ROWS.map { r ->
@@ -150,9 +159,9 @@ private fun GuidedLook.without(question: CustomizeQuestion): GuidedLook = when (
 
 /** "Keep Glass's own": what there is without an answer. */
 @Composable
-private fun keepWords(scope: CustomizeScope, question: CustomizeQuestion, base: DisplayPrefs): String {
+private fun keepWords(scope: LookPlace, question: CustomizeQuestion, base: DisplayPrefs): String {
     val own = when (question) {
-        CustomizeQuestion.STYLE -> base.style == null
+        CustomizeQuestion.STYLE -> SetupLook.current(base, tv = true) == null
         CustomizeQuestion.INFORMATION -> InformationLevel.matching(base) == null
         CustomizeQuestion.LAYOUT -> layoutUnnamed(scope, base)
         else -> false
@@ -166,15 +175,15 @@ private fun keepWords(scope: CustomizeScope, question: CustomizeQuestion, base: 
 
 /** A layout that is neither a style's, one of the built-in ones nor one saved by name. */
 @Composable
-private fun layoutUnnamed(scope: CustomizeScope, prefs: DisplayPrefs): Boolean {
+private fun layoutUnnamed(scope: LookPlace, prefs: DisplayPrefs): Boolean {
     val look = PageLooks.defaults(prefs, PageKeys.HOME)
     return prefs.style?.let { styleLook(it) } != look && LayoutPreset.matching(look) == null && rememberSavedLayouts(scope.container).none { it.look == look }
 }
 
 /** What [question] is set to in [prefs], for every page. */
 @Composable
-private fun valueOf(scope: CustomizeScope, question: CustomizeQuestion, prefs: DisplayPrefs): String = when (question) {
-    CustomizeQuestion.STYLE -> styleCalled(prefs.style)
+internal fun valueOf(scope: LookPlace, question: CustomizeQuestion, prefs: DisplayPrefs): String = when (question) {
+    CustomizeQuestion.STYLE -> styleCalled(SetupLook.current(prefs, tv = true))
     CustomizeQuestion.LAYOUT -> pageLayoutName(rememberSavedLayouts(scope.container), prefs.style, PageLooks.defaults(prefs, PageKeys.HOME))
     CustomizeQuestion.ROWS -> rowsLook(prefs, !GuidedLook.asksRows(prefs))
     CustomizeQuestion.INFORMATION -> informationCalled(prefs)
@@ -189,12 +198,12 @@ private fun words(question: CustomizeQuestion): Triple<Int, Int, Int> = when (qu
     CustomizeQuestion.ATMOSPHERE -> Triple(R.string.guide_atmosphere, R.string.guide_atmosphere_detail, R.string.guide_more_atmosphere)
 }
 
-private val Edge = 54.dp
+internal val Edge = 54.dp
 private val CardWidth = 272.dp
 
 /** One question over the whole screen: three pictures, the rest under More, and ways past it. */
 @Composable
-private fun Question(scope: CustomizeScope, guide: LookGuide, question: CustomizeQuestion, sample: Sample) {
+internal fun GuidedQuestion(scope: LookPlace, guide: LookGuide, question: CustomizeQuestion, sample: Sample) {
     val stored = scope.prefs
     val draft = guide.answers.on(stored, scope.owner)
     val all = picks(scope, question, draft)
@@ -214,12 +223,12 @@ private fun Question(scope: CustomizeScope, guide: LookGuide, question: Customiz
     val focus = remember(question) { FocusRequester() }
     val past = remember(question) { FocusRequester() }
     val (title, about, more) = words(question)
-    LaunchedEffect(Unit) { scope.untry() }
     fun answer(with: GuidedLook) { guide.answers = with; guide.next(with.on(stored, scope.owner)) }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).ignoreHeldSelect()) {
         Column(Modifier.fillMaxSize().padding(top = 40.dp, bottom = 34.dp)) {
-            Row(Modifier.padding(horizontal = Edge), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The style asked again from the result, where it isn't one of the steps, has no place among them.
+            if (step >= 0) Row(Modifier.padding(horizontal = Edge), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 asked.forEachIndexed { i, _ ->
                     Box(Modifier.size(width = if (i == step) 34.dp else 11.dp, height = 6.dp).background(if (i <= step) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f), CircleShape))
                 }
@@ -230,7 +239,7 @@ private fun Question(scope: CustomizeScope, guide: LookGuide, question: Customiz
                 itemsIndexed(shown) { i, p ->
                     // Drawn with this answer among the others; a choice is seen where it can be: words where they're longest, cards where there are some.
                     val prefs = remember(stored, guide.answers, question, i) { p.with(guide.answers).on(stored, scope.owner) }
-                    Card(p, if (i == aim) Modifier.focusRequester(focus) else Modifier, onClick = { answer(p.with(guide.answers)) }) { HomePicture(scope, prefs, stored, sample) }
+                    PictureCard(p, if (i == aim) Modifier.focusRequester(focus) else Modifier, onClick = { answer(p.with(guide.answers)) }) { HomePicture(scope, prefs, stored, sample) }
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -240,7 +249,7 @@ private fun Question(scope: CustomizeScope, guide: LookGuide, question: Customiz
                 if (!everything) OutlinedButton(onClick = { aim = GuidedLook.FEW; landed = false; everything = true }, modifier = if (keep) Modifier else Modifier.focusRequester(past)) { Text(stringResource(more)) }
                 OutlinedButton(onClick = { guide.again = false; guide.at = null }, modifier = if (keep || !everything) Modifier else Modifier.focusRequester(past)) { Text(stringResource(R.string.guide_finish)) }
                 Spacer(Modifier.weight(1f))
-                Text(stringResource(R.string.guide_step, step + 1, asked.size), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (step >= 0) Text(stringResource(R.string.guide_step, step + 1, asked.size), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -255,7 +264,7 @@ private fun Question(scope: CustomizeScope, guide: LookGuide, question: Customiz
 }
 
 @Composable
-private fun Card(pick: Pick, modifier: Modifier, onClick: () -> Unit, picture: @Composable () -> Unit) {
+internal fun PictureCard(pick: Pick, modifier: Modifier, onClick: () -> Unit, picture: @Composable () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     val ink = MaterialTheme.colorScheme.onBackground
     val inUse = stringResource(R.string.guide_in_use)
@@ -314,7 +323,7 @@ private fun BoxScope.GuideResult(scope: CustomizeScope, guide: LookGuide, rows: 
         Text(stringResource(R.string.guide_result), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.guide_result_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            guide.questions(draft).forEach { q -> Way(stringResource(q.label), value = valueOf(scope, q, draft)) { guide.again = true; guide.at = q } }
+            guide.lines(draft).forEach { q -> Way(stringResource(q.label), value = valueOf(scope, q, draft)) { guide.again = true; guide.at = q } }
             Spacer(Modifier.height(16.dp))
             Button(onClick = {
                 val kept = GuidedLook.keptApart(stored, draft, views, rows.looks.map { it.key })
