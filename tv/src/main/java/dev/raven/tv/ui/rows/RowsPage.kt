@@ -301,7 +301,10 @@ fun RowsPage(
     val together = dev.raven.tv.ui.partners.LocalTogetherCards.current
     val currentRows by androidx.compose.runtime.rememberUpdatedState(rows)
     fun inTogetherRow() = lastCard?.first?.let { currentRows.getOrNull(it)?.key } in dev.raven.core.partners.TogetherRow.ROW_KEYS
-    val actions = remember(onOpen, onPlay, customize, pageRows, together) {
+    // A held card of the user's own watching: add it to a watchlist, move it, take it off, or Customize (its page's More has the first three too).
+    val ownNames = dev.raven.showviews.LocalWatchlistNames.current
+    val easy = LocalDisplayPrefs.current.easyMode
+    val actions = remember(onOpen, onPlay, customize, pageRows, together, ownNames, easy) {
         fun customizeRow(row: MediaRow) { customize?.takeIf { pageRows != null }?.openRow(row, pageRows!!) ?: run { editing = row } }
         RowActions(
             onFocus = { focused = it },
@@ -313,6 +316,7 @@ fun RowsPage(
             onEditRow = { row ->
                 val card = focused
                 if (together != null && row.key in dev.raven.core.partners.TogetherRow.ROW_KEYS && card != null && inTogetherRow() && together.shares(card)) together.hold(card) { customizeRow(row) }
+                else if (ownNames != null && !easy && card != null && (row.key == dev.raven.core.rows.ContinueAndNext.KEY || row.mixesNext)) ownNames.hold(card) { customizeRow(row) }
                 else customizeRow(row)
             },
         )

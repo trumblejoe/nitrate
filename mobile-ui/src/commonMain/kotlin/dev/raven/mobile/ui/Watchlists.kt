@@ -42,13 +42,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.raven.android.playlists.AddingToWatchlist
+import dev.raven.android.playlists.MoveStep
+import dev.raven.android.playlists.MovingTitle
 import dev.raven.android.playlists.WatchlistLine
 import dev.raven.android.playlists.WatchlistStep
 import dev.raven.android.words.said
 import dev.raven.android.words.text
 import dev.raven.core.model.ImageKind
-import dev.raven.core.model.MediaItem
+import dev.raven.core.playlists.ShownTitle
 import dev.raven.core.playlists.Watchlist
+import dev.raven.core.playlists.WatchlistAction
 import dev.raven.core.playlists.WatchlistTitle
 import dev.raven.core.playlists.WatchlistWords
 import dev.raven.core.playlists.Watchlists
@@ -59,10 +62,88 @@ import kotlinx.serialization.Serializable
 @Serializable object WatchlistsRoute
 @Serializable data class WatchlistRoute(val listId: String)
 
-/** "Add to watchlist" for [item]'s title, a question at a time ([AddingToWatchlist]). */
+/** [action] on [shown] (`ShownTitle.actions`), a question at a time. */
 @Composable
-fun AddToWatchlistSheet(actions: AppActions, item: MediaItem, onDismiss: () -> Unit) {
-    WatchlistSheet(actions, remember(item.id) { Watchlists.titleOf(item) } ?: return, null, onDismiss)
+fun WatchlistActionSheet(actions: AppActions, shown: ShownTitle, action: WatchlistAction, onDismiss: () -> Unit) {
+    val lists by actions.container.watchlists.lists.collectAsState()
+    when (action) {
+        WatchlistAction.ADD -> WatchlistSheet(actions, shown.title, null, onDismiss)
+        WatchlistAction.MOVE -> MoveSheet(actions, shown.title, remember { lists.firstOrNull { it.id == shown.listId } }, onDismiss)
+        WatchlistAction.REMOVE -> remember { lists.firstOrNull { it.id == shown.listId } }?.let { RemoveSheet(actions, shown.title, it, onDismiss) }
+    }
+}
+
+/** What [shown] can do: a held card of Continue Watching and Next Up. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WatchlistActionsSheet(actions: AppActions, shown: ShownTitle, onDismiss: () -> Unit) {
+    var chosen by remember { mutableStateOf<WatchlistAction?>(null) }
+    val action = chosen
+    if (action != null) return WatchlistActionSheet(actions, shown, action, onDismiss)
+    RavenSheet(onDismiss) {
+        Column(Modifier.padding(bottom = 24.dp)) {
+            Heading(shown.title.name, null)
+            shown.actions.forEach { a -> ListChoice(shown.label(a).text(), null) { chosen = a } }
+        }
+    }
+}
+
+@Composable
+private fun RemoveSheet(actions: AppActions, title: WatchlistTitle, list: Watchlist, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var problem by remember { mutableStateOf<String?>(null) }
+    RavenDialog(
+        onDismissRequest = onDismiss, title = { Text(WatchlistWords.askRemove(title.name, list.name).text()) }, text = { Text(problem ?: WatchlistWords.removeAbout.text()) },
+        confirmButton = {
+            TextButton(onClick = { scope.launch { runCatching { actions.container.watchlists.remove(list.id, title.id) }.onSuccess { onDismiss() }.onFailure { problem = it.said() } } }) { Text(WatchlistWords.remove.text()) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(WatchlistWords.cancel.text()) } },
+    )
+}
+
+/** Moving [title] off [from] (null: Individual), a question at a time ([MovingTitle]). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MoveSheet(actions: AppActions, title: WatchlistTitle, from: Watchlist?, onDismiss: () -> Unit) {
+    val container = actions.container
+    val scope = rememberCoroutineScope()
+    val moving = remember(title.id) { MovingTitle(title, from, container.watchlists, container.playlists, scope) }
+    val step by moving.step.collectAsState()
+    val busy by moving.busy.collectAsState()
+    val failed by moving.failed.collectAsState()
+    RavenSheet(onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            when (val s = step) {
+                MoveStep.Places -> {
+                    val lists by container.watchlists.lists.collectAsState()
+                    Heading(WatchlistWords.move(from != null).text(), title.name)
+                    LazyColumn(Modifier.weight(1f, fill = false)) {
+                        if (moving.offersIndividual) item(key = "own") { ListChoice(WatchlistWords.individual.text(), WatchlistWords.individualAbout.text()) { moving.toIndividual() } }
+                        items(lists.filter { it.id != from?.id }, key = { it.id }) { l -> ListChoice(l.name, WatchlistWords.count(l.titles.size).text(), on = l.holds(title.id)) { moving.to(l) } }
+                        item(key = "new") { ListChoice(WatchlistWords.new.text(), null, icon = Icons.Default.Add) { moving.naming() } }
+                    }
+                }
+                MoveStep.Naming -> {
+                    var name by remember { mutableStateOf("") }
+                    Heading(WatchlistWords.new.text(), WatchlistWords.about.text())
+                    NameField(name, Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)) { name = it }
+                    Row(Modifier.padding(horizontal = 8.dp)) {
+                        TextButton(onClick = { moving.create(name) }, enabled = name.isNotBlank() && !busy) { Text(WatchlistWords.create.text()) }
+                        TextButton(onClick = { moving.back() }) { Text(WatchlistWords.back.text()) }
+                    }
+                }
+                is MoveStep.Which -> {
+                    Heading(WatchlistWords.which(s.name).text(), title.name)
+                    listOf(s.previous, s.new).forEach { p -> ListChoice(p.label.text(), p.about.text()) { moving.choose(p) } }
+                }
+                is MoveStep.Done -> {
+                    Heading(s.said.text(), null)
+                    TextButton(onClick = onDismiss, modifier = Modifier.padding(horizontal = 8.dp)) { Text(WatchlistWords.close.text()) }
+                }
+            }
+            failed?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = ScreenPadding)) }
+        }
+    }
 }
 
 /** The same; [again]: starting it again on that list. */
@@ -83,8 +164,8 @@ private fun WatchlistSheet(actions: AppActions, title: WatchlistTitle, again: Wa
                     val lists by container.watchlists.lists.collectAsState()
                     Heading(WatchlistWords.add.text(), title.name)
                     LazyColumn(Modifier.weight(1f, fill = false)) {
-                        items(lists, key = { it.id }) { l -> Choice(l.name, WatchlistWords.count(l.titles.size).text(), on = l.holds(title.id)) { adding.pick(l) } }
-                        item(key = "new") { Choice(WatchlistWords.new.text(), null, icon = Icons.Default.Add) { adding.show(WatchlistStep.Naming) } }
+                        items(lists, key = { it.id }) { l -> ListChoice(l.name, WatchlistWords.count(l.titles.size).text(), on = l.holds(title.id)) { adding.pick(l) } }
+                        item(key = "new") { ListChoice(WatchlistWords.new.text(), null, icon = Icons.Default.Add) { adding.show(WatchlistStep.Naming) } }
                     }
                 }
                 WatchlistStep.Naming -> {
@@ -98,20 +179,20 @@ private fun WatchlistSheet(actions: AppActions, title: WatchlistTitle, again: Wa
                 }
                 is WatchlistStep.There -> {
                     Heading(title.name, WatchlistWords.on(s.list.name).text())
-                    Choice(WatchlistWords.again.text(), null) { adding.again(s.list) }
-                    Choice(WatchlistWords.remove.text(), WatchlistWords.removeAbout.text()) { adding.remove(s.list) }
+                    ListChoice(WatchlistWords.again.text(), null) { adding.again(s.list) }
+                    ListChoice(WatchlistWords.remove.text(), WatchlistWords.removeAbout.text()) { adding.remove(s.list) }
                 }
                 is WatchlistStep.Where -> {
                     Heading(WatchlistWords.whereOn(title.name).text(), WatchlistWords.on(s.list.name).text())
-                    s.ways.forEach { way -> Choice(way.label(title.kind).text(), null) { adding.start(s.list, way) } }
+                    s.ways.forEach { way -> ListChoice(way.label(title.kind).text(), null) { adding.start(s.list, way) } }
                 }
                 is WatchlistStep.Choose -> {
                     var part by remember(s) { mutableStateOf(s.parts.singleOrNull()) }
                     Heading(WatchlistWords.whereOn(title.name).text(), part?.first?.text() ?: WatchlistWords.on(s.list.name).text())
                     val shown = part
                     LazyColumn(Modifier.weight(1f, fill = false)) {
-                        if (shown == null) items(s.parts.size) { i -> Choice(s.parts[i].first?.text().orEmpty(), null) { part = s.parts[i] } }
-                        else itemsIndexed(shown.second, key = { i, e -> "$i:${e.id}" }) { _, e -> Choice(spoilerSafe(e).displayTitle, null) { adding.startAt(s.list, e) } }
+                        if (shown == null) items(s.parts.size) { i -> ListChoice(s.parts[i].first?.text().orEmpty(), null) { part = s.parts[i] } }
+                        else itemsIndexed(shown.second, key = { i, e -> "$i:${e.id}" }) { _, e -> ListChoice(spoilerSafe(e).displayTitle, null) { adding.startAt(s.list, e) } }
                     }
                 }
                 is WatchlistStep.Done -> {
@@ -131,7 +212,7 @@ private fun Heading(title: String, under: String?) = Column(Modifier.padding(hor
 }
 
 @Composable
-private fun Choice(label: String, about: String?, on: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) = ListItem(
+private fun ListChoice(label: String, about: String?, on: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) = ListItem(
     modifier = Modifier.pressable(onClick).semantics { if (on) selected = true }, colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     headlineContent = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) }, supportingContent = about?.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
     leadingContent = icon?.let { { Icon(it, null) } }, trailingContent = if (on) ({ Icon(Icons.Default.Check, null) }) else null,
@@ -170,7 +251,7 @@ fun WatchlistsScreen(actions: AppActions) {
                 }
             }
             items(lists, key = { it.id }) { l ->
-                Choice(l.name, listOf(WatchlistWords.count(l.titles.size).text(), l.titles.take(3).joinToString { it.name }).filter { it.isNotEmpty() }.joinToString("  ·  ")) { actions.nav.navigate(WatchlistRoute(l.id)) }
+                ListChoice(l.name, listOf(WatchlistWords.count(l.titles.size).text(), l.titles.take(3).joinToString { it.name }).filter { it.isNotEmpty() }.joinToString("  ·  ")) { actions.nav.navigate(WatchlistRoute(l.id)) }
             }
         }
     }
@@ -194,6 +275,7 @@ fun WatchlistScreen(actions: AppActions, listId: String) {
     val scope = rememberCoroutineScope()
     var chosen by remember { mutableStateOf<WatchlistLine?>(null) }
     var restarting by remember { mutableStateOf<WatchlistLine?>(null) }
+    var moving by remember { mutableStateOf<WatchlistLine?>(null) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -227,10 +309,11 @@ fun WatchlistScreen(actions: AppActions, listId: String) {
         RavenSheet({ chosen = null }) {
             Column(Modifier.padding(bottom = 24.dp)) {
                 Heading(line.title.name, line.place?.text())
-                line.next?.let { n -> Choice(WatchlistWords.play.text(), spoilerSafe(n).displayTitle) { chosen = null; actions.play(n, false) } }
-                line.item?.let { i -> Choice(WatchlistWords.open.text(), null) { chosen = null; actions.fromPlaylist(line.run).open(i) } }
-                Choice(WatchlistWords.again.text(), null) { chosen = null; restarting = line }
-                Choice(WatchlistWords.remove.text(), WatchlistWords.removeAbout.text()) {
+                line.next?.let { n -> ListChoice(WatchlistWords.play.text(), spoilerSafe(n).displayTitle) { chosen = null; actions.play(n, false) } }
+                line.item?.let { i -> ListChoice(WatchlistWords.open.text(), null) { chosen = null; actions.fromPlaylist(line.run).open(i) } }
+                ListChoice(WatchlistWords.again.text(), null) { chosen = null; restarting = line }
+                ListChoice(WatchlistWords.move(true).text(), null) { chosen = null; moving = line }
+                ListChoice(WatchlistWords.remove.text(), WatchlistWords.removeAbout.text()) {
                     chosen = null
                     scope.launch { problem = runCatching { book.remove(listId, line.title.id) }.exceptionOrNull()?.said() }
                 }
@@ -238,6 +321,7 @@ fun WatchlistScreen(actions: AppActions, listId: String) {
         }
     }
     restarting?.let { line -> WatchlistSheet(actions, line.title, list) { restarting = null } }
+    moving?.let { line -> MoveSheet(actions, line.title, list) { moving = null } }
     if (renaming) NameDialog(WatchlistWords.rename.text(), list.name, WatchlistWords.save.text(), { renaming = false }) { renaming = false; scope.launch { book.rename(listId, it) } }
     if (deleting) RavenDialog(
         onDismissRequest = { deleting = false }, title = { Text(WatchlistWords.askDelete(list.name).text()) }, text = { Text(WatchlistWords.deleteAbout.text()) },
@@ -257,6 +341,8 @@ fun ProvideWatchlistNames(actions: AppActions, content: @Composable () -> Unit) 
     val book = actions.container.watchlists
     val lists by book.lists.collectAsState()
     val chosen by book.chosen.collectAsState()
-    val names = remember(lists, chosen, actions) { dev.raven.showviews.WatchlistNames(lists, chosen, book::choose) { actions.nav.navigate(WatchlistRoute(it)) } }
+    var held by remember { mutableStateOf<ShownTitle?>(null) }
+    val names = remember(lists, chosen, actions) { dev.raven.showviews.WatchlistNames(lists, chosen, book::choose, hold = { item, _ -> held = Watchlists.shownOn(item, lists) }) { actions.nav.navigate(WatchlistRoute(it)) } }
     androidx.compose.runtime.CompositionLocalProvider(dev.raven.showviews.LocalWatchlistNames provides names) { content() }
+    held?.let { WatchlistActionsSheet(actions, it) { held = null } }
 }

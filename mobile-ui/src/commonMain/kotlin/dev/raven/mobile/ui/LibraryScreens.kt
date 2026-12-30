@@ -491,8 +491,10 @@ private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = nu
     val paceLine = pace?.line?.text()
     var breakShown by remember { mutableStateOf<dev.raven.core.playlists.PlaylistBreak?>(null) }
     var menuFor by remember { mutableStateOf<MediaItem?>(null) }
-    var listing by remember { mutableStateOf(false) }
-    if (listing) playlist?.let { AddToWatchlistSheet(actions, it) { listing = false } }
+    var listing by remember { mutableStateOf<dev.raven.core.playlists.WatchlistAction?>(null) }
+    val viewed = LocalViewing.current
+    val listShown = playlist?.let { dev.raven.core.playlists.Watchlists.shownOn(it, viewed?.rewatch?.playlistId, viewed?.groupId != null) }
+    listing?.let { a -> listShown?.let { WatchlistActionSheet(actions, it, a) { listing = null } } }
     var editing by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -602,7 +604,8 @@ private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = nu
                 onShuffle = if (tucked && pace == null && list.isNotEmpty()) ({ shuffled() }) else null,
                 carryOn = inOrder,
                 onCarryOn = if (video) null else { on -> playlist?.let { pl -> scope.launch { actions.container.setRecapPlaylist(pl.id, on) } } },
-                onWatchlist = if (video) ({ listing = true }) else null,
+                listShown = listShown.takeIf { video },
+                onWatchlist = { listing = it },
                 onEdit = if (mayEdit) ({ editing = true }) else null,
                 // Only once something in it was watched, by the record the page shows.
                 onReset = if (video && run != null && dev.raven.core.playlists.PlaylistPlaces.started(run)) ({ resetting = true }) else null,
@@ -899,7 +902,8 @@ private fun PlaylistMoreSheet(
     carryOn: Boolean,
     onCarryOn: ((Boolean) -> Unit)?,
     /** On one of the user's watchlists; null: music. */
-    onWatchlist: (() -> Unit)?,
+    listShown: dev.raven.core.playlists.ShownTitle?,
+    onWatchlist: (dev.raven.core.playlists.WatchlistAction) -> Unit,
     /** Its titles, its name and deleting it; null: not the user's to change. */
     onEdit: (() -> Unit)?,
     /** From the beginning again; null: nothing watched in it. */
@@ -927,7 +931,7 @@ private fun PlaylistMoreSheet(
         if (onFromStart != null) choice(stringResource(Res.string.library_screens_play_from_start), null, closing(onFromStart))
         if (onShuffle != null) choice(stringResource(Res.string.library_screens_shuffle), null, closing(onShuffle))
         if (onCarryOn != null) choice(if (carryOn) stringResource(Res.string.library_screens_carry_on_on) else stringResource(Res.string.library_screens_carry_on_off), null, closing { onCarryOn(!carryOn) })
-        if (onWatchlist != null) choice(dev.raven.core.playlists.WatchlistWords.add.text(), null, closing(onWatchlist))
+        listShown?.let { s -> s.actions.forEach { a -> choice(s.label(a).text(), null, closing { onWatchlist(a) }) } }
         if (onEdit != null) choice(stringResource(Res.string.library_screens_edit_playlist), null) { changing = true }
         if (onReset != null) choice(stringResource(Res.string.library_screens_reset), null, closing(onReset))
         if (onOrders != null) choice(stringResource(Res.string.orders_title), null, closing(onOrders))

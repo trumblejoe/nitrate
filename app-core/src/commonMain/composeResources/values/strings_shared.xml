@@ -4512,6 +4512,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="watchlist_season">Season %1$s</string>
     <string name="watchlist_other_episodes">Other episodes</string>
     <string name="watchlist_ask_delete">Delete %1$s?</string>
+    <string name="watchlist_ask_remove">Remove %1$s from %2$s?</string>
     <string name="watchlist_delete_about">Your place in each title on this list is deleted with it. Your own watched marks stay as they are.</string>
     <string name="watchlist_remove_about">Your place in it on this list is deleted. Your own watched marks stay as they are.</string>
     <string name="watchlist_no_titles">No titles</string>
@@ -4523,6 +4524,34 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="watchlist_place_episode">Season %1$s, episode %2$s</string>
     <string name="watchlist_place_part_way">Part watched</string>
     <string name="watchlist_place_start">Not started</string>
+    <string name="watchlist_place_into">%1$s, %2$s in</string>
+    <string name="watchlist_move">Move to watchlist</string>
+    <string name="watchlist_move_on">Move to another list</string>
+    <string name="watchlist_customize">Customize this row</string>
+    <string name="watchlist_individual_about">Your own Continue Watching and Next Up</string>
+    <string name="watchlist_moved">%1$s was moved to %2$s.</string>
+    <string name="watchlist_which">Which progress should %1$s use?</string>
+    <string name="watchlist_previous">Previous progress: %1$s</string>
+    <string name="watchlist_new_place">New progress: %1$s</string>
+    <string name="watchlist_marks_stay">Your watched marks stay as they are.</string>
+    <string name="watchlist_changes_resume">Changes only where you resume.</string>
+    <string name="watchlist_marks_both">%1$s %2$s</string>
+    <plurals name="watchlist_marks_episodes">
+        <item quantity="one">Marks %1$s episode as watched.</item>
+        <item quantity="other">Marks %1$s episodes as watched.</item>
+    </plurals>
+    <plurals name="watchlist_unmarks_episodes">
+        <item quantity="one">Marks %1$s episode as unwatched.</item>
+        <item quantity="other">Marks %1$s episodes as unwatched.</item>
+    </plurals>
+    <plurals name="watchlist_marks_titles">
+        <item quantity="one">Marks %1$s title as watched.</item>
+        <item quantity="other">Marks %1$s titles as watched.</item>
+    </plurals>
+    <plurals name="watchlist_unmarks_titles">
+        <item quantity="one">Marks %1$s title as unwatched.</item>
+        <item quantity="other">Marks %1$s titles as unwatched.</item>
+    </plurals>
     <string name="watchlist_finished">Finished</string>
     <string name="broadcast_follow">Follow the broadcast schedule</string>
     <string name="broadcast_about">Each title comes round on its original weekday and time of year, starting in the year you choose. The schedule has progress of its own, beside watching at your own pace, which carries on as it is.</string>

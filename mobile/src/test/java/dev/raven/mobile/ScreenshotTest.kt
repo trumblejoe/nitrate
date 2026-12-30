@@ -112,6 +112,7 @@ import dev.raven.mobile.ui.MainScreen
 import dev.raven.mobile.ui.RavenTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.padding
@@ -146,6 +147,11 @@ class ScreenshotTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private val made = mutableListOf<AppContainer>()
+
+    /** Its settings sync would otherwise still write this test's into the file the next one uses (one process, one file, another server). */
+    @org.junit.After fun stopSyncing() = made.forEach { it.settingsSync.stop() }
+
     private fun shoot(
         name: String,
         downloads: DownloadsData = DownloadsData(),
@@ -159,6 +165,7 @@ class ScreenshotTest {
         content: @Composable (AppActions) -> Unit,
     ) {
         val container = AppContainer(platform(dev.raven.android.AndroidPlatform(compose.activity, "test", "0")), "test", "0", serverOverride = server, downloadStoreOverride = MemoryDownloadStore(downloads))
+        made += container
         dev.raven.mobile.ui.CustomizeAsk.place.value = null
         dev.raven.mobile.ui.CustomizeAsk.title.value = null
         // The container reads these files on this thread as it starts, so it runs on while they're set: blocking it
@@ -3523,7 +3530,7 @@ class ScreenshotTest {
             settleUntil("asked where it starts") { shows("From where I am") && shows("Choose an episode") }
         }) { a ->
             val show by androidx.compose.runtime.produceState<dev.raven.core.model.MediaItem?>(null) { value = a.server.getItem("series-1") }
-            show?.let { dev.raven.mobile.ui.AddToWatchlistSheet(a, it) {} }
+            show?.let { dev.raven.mobile.ui.WatchlistActionSheet(a, dev.raven.core.playlists.Watchlists.shownOn(it, null, false)!!, dev.raven.core.playlists.WatchlistAction.ADD) {} }
         }
         tapInSheet("From the beginning")
         settleUntil("done, and said") { shows("Done") }
@@ -3565,6 +3572,92 @@ class ScreenshotTest {
             n.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(laid)
             check(!laid.single().hasVisualOverflow) { "all of it shown, where everyone stands too" }
         }
+    }
+
+    /** Keeps the user's own marks as they're set, and which were. */
+    private class MarksServer(private val inner: dev.raven.testing.FakeServer = dev.raven.testing.FakeServer()) : dev.raven.core.MediaServer by inner {
+        val marks = java.util.concurrent.ConcurrentHashMap<String, dev.raven.core.model.UserState>()
+        override suspend fun allEpisodes(seriesId: String) = inner.allEpisodes(seriesId).map { e -> e.copy(user = marks[e.id] ?: e.user) }
+        override suspend fun userData(itemId: String) = dev.raven.core.model.RemoteUserData(false, 0, null)
+        override suspend fun setPlayed(itemId: String, played: Boolean) { marks[itemId] = dev.raven.core.model.UserState(played = played) }
+        override suspend fun saveUserData(itemId: String, positionMs: Long, played: Boolean, playedAtMs: Long) { marks[itemId] = dev.raven.core.model.UserState(played = played, positionMs = positionMs, lastPlayedMs = playedAtMs) }
+    }
+
+    /**
+     * Moved from Individual to a list with the user's own place, watched on there, and back: both progresses are said with what each
+     * does, the previous one touches nothing, the new one marks what the list has watched.
+     */
+    @Test fun moveWatchlist() {
+        val server = MarksServer()
+        lateinit var used: AppContainer
+        var shown by androidx.compose.runtime.mutableStateOf<dev.raven.core.playlists.ShownTitle?>(null)
+        val show = dev.raven.core.playlists.WatchlistTitle("series-1", dev.raven.core.model.ItemKind.SERIES, "The Night Reel")
+        fun list() = used.watchlists.lists.value.single()
+        fun place() = used.playlists.recordsNow.value.values.singleOrNull { it.playlistId == list().run(show) }
+        fun move(from: String?) { shown = null; settle(300); shown = dev.raven.core.playlists.ShownTitle(show, from) }
+        shoot("phone-watchlist-move-back", wholeScreen = true, server = server, setup = { c -> used = c; c.watchlists.create("With Kim") }, act = {
+            move(null)
+            settleUntil("the lists, and not Individual from Individual") { shows("With Kim") && !shows("Individual") }
+            tapInSheet("With Kim")
+            settleUntil("moved, asking nothing") { shows("was moved to With Kim", part = true) }
+            check(place()!!.let { it.lastId == "s2e4" && "s1e1" in it.watched && "s2e4" !in it.watched }) { "the user's own place: ${place()}" }
+            check("series-1" in dev.raven.core.playlists.Watchlists.away(used.watchlists.lists.value)) { "out of Individual" }
+            check(server.marks.isEmpty()) { "nothing of the user's own changed: ${server.marks}" }
+            // Two more watched on the list, then back.
+            kotlinx.coroutines.runBlocking { listOf(4, 5).forEach { n -> used.playlists.markIn(list().run(show), server.allEpisodes("series-1").first { it.id == "s2e$n" }, true) } }
+            move(list().id)
+            settleUntil("Individual is offered from a list") { shows("Individual") }
+            tapInSheet("Individual")
+            settleUntil("both progresses, and what each does") {
+                shows("Previous progress: Season 2, episode 4") && shows("Your watched marks stay as they are.") && shows("New progress: Season 2, episode 6") && shows("Marks 2 episodes as watched.")
+            }
+        }) { a -> shown?.let { dev.raven.mobile.ui.WatchlistActionSheet(a, it, dev.raven.core.playlists.WatchlistAction.MOVE) { shown = null } } }
+        check(server.marks.isEmpty()) { "nothing changes before a choice" }
+        tapInSheet("Previous progress: Season 2, episode 4")
+        settleUntil("back") { shows("was moved to Individual", part = true) }
+        check(server.marks.isEmpty() && !list().holds("series-1") && place() == null) { "its own marks as they were: ${server.marks}" }
+
+        // Again, taking the list's progress.
+        kotlinx.coroutines.runBlocking { used.watchlists.add(list().id, show, "s2e6") }
+        settleUntil("on the list again") { list().holds("series-1") }
+        move(list().id)
+        settleUntil("Individual again") { shows("Individual") }
+        tapInSheet("Individual")
+        settleUntil("asked again") { shows("New progress: Season 2, episode 6") }
+        tapInSheet("New progress: Season 2, episode 6")
+        settleUntil("back again") { shows("was moved to Individual", part = true) }
+        check(server.marks.keys == setOf("s2e4", "s2e5") && server.marks.values.all { it.played }) { "only what differed: ${server.marks}" }
+    }
+
+    /** A card held in Continue Watching and Next Up: moved to a list it leaves Individual; watched on its own again, it's back. */
+    @Test fun movedTitleLeavesIndividual() {
+        lateinit var used: AppContainer
+        val show = dev.raven.core.playlists.WatchlistTitle("series-1", dev.raven.core.model.ItemKind.SERIES, "The Night Reel")
+        var playing: dev.raven.core.model.MediaItem? = null
+        val fake = dev.raven.testing.FakeServer()
+        val server = object : dev.raven.core.MediaServer by fake {
+            override suspend fun controllableSessions() = fake.controllableSessions().map { it.copy(nowPlaying = playing) }
+        }
+        shoot("phone-watchlist-card-held", wholeScreen = true, server = server, setup = { c ->
+            used = c; c.displaySettings.savePrefs("user-1", DisplayPrefs(mobileHome = dev.raven.core.pages.MobileHome.ARTWORK_ROWS)); c.watchlists.create("Evenings")
+        }, act = {
+            settleUntil("Home") { shows("The Night Reel") }
+            compose.onAllNodesWithText("The Night Reel").onFirst().performTouchInput { longClick() }
+            settleUntil("what it can do") { shows("Add to watchlist") && shows("Move to watchlist") && !shows("Remove from watchlist") }
+        }) { MainScreen(it) {} }
+        val evenings = used.watchlists.lists.value.single()
+        fun own(at: Long) = dev.raven.core.model.MediaItem("s2e4", "Four", dev.raven.core.model.ItemKind.EPISODE, seriesId = "series-1", user = dev.raven.core.model.UserState(positionMs = 5_000, lastPlayedMs = at))
+        fun away() = dev.raven.core.playlists.Watchlists.away(used.watchlists.lists.value).keys
+        kotlinx.coroutines.runBlocking { used.watchlists.move(show, null, evenings.id, dev.raven.core.playlists.PlaylistRecord(""), 50_000) }
+        settleUntil("moved") { away() == setOf("series-1") }
+        kotlinx.coroutines.runBlocking { used.watchlists.lookForReturns(listOf(own(50_000)), emptyMap()) }
+        settle(300); check(away() == setOf("series-1")) { "not watched on its own since" }
+        playing = own(90_000)
+        kotlinx.coroutines.runBlocking { used.watchlists.lookForReturns(listOf(own(90_000)), emptyMap()) }
+        settle(300); check(away() == setOf("series-1")) { "playing now, from its list perhaps: not yet" }
+        playing = null
+        kotlinx.coroutines.runBlocking { used.watchlists.lookForReturns(listOf(own(90_000)), emptyMap()) }
+        settleUntil("watched on its own since: back, and still on its list") { away().isEmpty() && used.watchlists.lists.value.single().holds("series-1") }
     }
 
     /** One title at a time over its picture: the names and people at the top of it. */

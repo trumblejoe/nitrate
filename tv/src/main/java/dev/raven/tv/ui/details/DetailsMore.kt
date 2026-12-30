@@ -129,6 +129,8 @@ internal fun MorePanel(
     // In one of the user's watch groups: the same choices as holding OK on its Watching together card.
     val container = dev.raven.tv.ui.pages.LocalTvContainer.current
     val standings = container?.groupStandings?.collectAsState()?.value.orEmpty()
+    val viewed = dev.raven.tv.ui.partners.LocalViewing.current
+    val listShown = remember(item.id) { dev.raven.core.playlists.Watchlists.shownOn(item, viewed?.rewatch?.playlistId, viewed?.groupId != null) }
     val together = container != null && dev.raven.core.partners.TogetherRow.titleOf(item, standings) in standings
     val video = item.isPlayable && item.mediaKind != MediaKind.AUDIO
     val studio = item.studios.firstOrNull()
@@ -170,7 +172,7 @@ internal fun MorePanel(
                 if (video && ("notes" in features || "moments" in features)) add(MoreChoice(dev.raven.core.details.MoreEntry.GROUP_NOTES, Icons.Filled.Create, stringResource(R.string.details_more_group_notes), null, { open = "moments" }))
                 if (together) add(MoreChoice(dev.raven.core.details.MoreEntry.WATCH_GROUP, dev.raven.tv.ui.partners.GroupIcon, stringResource(R.string.details_more_watch_group), null, { open = "together" }))
                 if (item.isPlayable || item.kind == ItemKind.SERIES) add(MoreChoice(dev.raven.core.details.MoreEntry.ADD_TO_LIST, Icons.Filled.Add, stringResource(R.string.details_more_add_to_list), null, { open = "add" }))
-                if (container != null && dev.raven.android.playlists.AddingToWatchlist.offered(item)) add(MoreChoice(dev.raven.core.details.MoreEntry.WATCHLIST, Icons.AutoMirrored.Filled.List, dev.raven.core.playlists.WatchlistWords.add.text(), null, { open = "watchlist" }))
+                if (container != null) listShown?.let { s -> s.actions.forEach { a -> add(MoreChoice(dev.raven.core.details.MoreEntry.WATCHLIST, Icons.AutoMirrored.Filled.List, s.label(a).text(), null, { open = a.name })) } }
                 if (themeChoiceLabel != null) add(MoreChoice(dev.raven.core.details.MoreEntry.TITLE_THEME, Icons.Filled.Star, stringResource(R.string.details_more_title_theme), themeChoiceLabel, { open = "ttheme" }))
                 // Customize, as the menu has it on the pages it's on, said with the look in use (not in Easy mode).
                 if (customize != null && !easyMode && item.kind in dev.raven.core.details.DetailsStyle.KINDS) {
@@ -223,7 +225,7 @@ internal fun MorePanel(
         "plays" -> if (checkPlayback != null) CheckPlaybackDialog(item, checkPlayback, applyPlaybackFix, onDismiss) else PlaybackDecisionDialog(repository, item, onDismiss)
         "moments" -> GroupNotesDialog(repository, item, { at -> onPlayFrom(item, at) }, onDismiss)
         "add" -> dev.raven.tv.ui.lists.AddToListDialog(repository, item, canCollect, onDismiss)
-        "watchlist" -> dev.raven.tv.ui.watchlists.AddToWatchlistDialog(item, onDismiss)
+        in dev.raven.core.playlists.WatchlistAction.entries.map { it.name } -> listShown?.let { dev.raven.tv.ui.watchlists.WatchlistActionDialog(it, dev.raven.core.playlists.WatchlistAction.valueOf(open!!), onDismiss) }
         "ttheme" -> if (themeChoices != null && themeChoice != null) TitleThemeDialog(themeChoice, { themeChoices.save(themeOwner, it) }, onDismiss)
         "comic" -> dev.raven.tv.ui.comics.ComicInfoDialog(repository, item, onDismiss)
         "together" -> if (container != null) {

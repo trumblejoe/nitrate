@@ -158,7 +158,7 @@ fun PlaylistScreen(
     var resetting by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     var placing by remember { mutableStateOf(false) }
-    var listing by remember { mutableStateOf(false) }
+    var listing by remember { mutableStateOf<dev.raven.core.playlists.WatchlistAction?>(null) }
     var changing by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -527,7 +527,9 @@ fun PlaylistScreen(
         }
     }
 
-    if (listing) dev.raven.tv.ui.watchlists.AddToWatchlistDialog(pl) { listing = false }
+    val viewed = dev.raven.tv.ui.partners.LocalViewing.current
+    val listShown = dev.raven.core.playlists.Watchlists.shownOn(pl, viewed?.rewatch?.playlistId, viewed?.groupId != null)
+    listing?.let { a -> listShown?.let { dev.raven.tv.ui.watchlists.WatchlistActionDialog(it, a) { listing = null } } }
     if (more) {
         val first = remember { FocusRequester() }
         // Few and each its own job: watching first, then the playlist itself (what's in it and where it appears one step in).
@@ -539,7 +541,7 @@ fun PlaylistScreen(
                 if (canContinue) add(stringResource(R.string.playlist_screen_play_from_start) to fromStart)
                 add(stringResource(R.string.playlist_screen_shuffle) to shuffle)
             }
-            if (video) add(dev.raven.core.playlists.WatchlistWords.add.text() to { listing = true })
+            if (video) listShown?.let { s -> s.actions.forEach { a -> add(s.label(a).text() to { listing = a }) } }
             if (ofOrder && openOrders != null) add(stringResource(R.string.orders_title) to openOrders)
             if (pinning != null) add(stringResource(R.string.playlist_screen_appears) to { placing = true })
             if (mayEdit) add(stringResource(R.string.playlist_screen_edit_playlist) to { changing = true })

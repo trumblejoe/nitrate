@@ -1147,6 +1147,8 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
     val year = item.productionYear
     val standings by container.groupStandings.collectAsState()
     val together = dev.raven.core.partners.TogetherRow.titleOf(item, standings) in standings
+    val viewed = LocalViewing.current
+    val listShown = remember(item.id) { dev.raven.core.playlists.Watchlists.shownOn(item, viewed?.rewatch?.playlistId, viewed?.groupId != null) }
     // The show's own title theme (its ClearArt drawn one way, or a different way each visit), where the page has one.
     val prefs = LocalDisplayPrefs.current
     val themeOwner = dev.raven.core.themes.themeOwnerId(item)
@@ -1176,7 +1178,7 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
             // In one of the user's watch groups: the same choices as a long press on its Watching together card.
             if (together) add(dev.raven.core.details.MoreEntry.WATCH_GROUP to SheetChoice(RavenIcons.Group, stringResource(Res.string.details_screen_watch_group)) { open = "together" })
             if (item.isPlayable || item.kind == ItemKind.SERIES || item.kind == ItemKind.MUSIC_ALBUM) add(dev.raven.core.details.MoreEntry.ADD_TO_LIST to SheetChoice(Icons.Default.Add, stringResource(Res.string.details_screen_add_to_list)) { open = "add" })
-            if (dev.raven.android.playlists.AddingToWatchlist.offered(item)) add(dev.raven.core.details.MoreEntry.WATCHLIST to SheetChoice(Icons.AutoMirrored.Filled.List, dev.raven.core.playlists.WatchlistWords.add.text()) { open = "watchlist" })
+            listShown?.let { s -> s.actions.forEach { a -> add(dev.raven.core.details.MoreEntry.WATCHLIST to SheetChoice(Icons.AutoMirrored.Filled.List, s.label(a).text()) { open = a.name }) } }
             if (themeOn) add(dev.raven.core.details.MoreEntry.TITLE_THEME to SheetChoice(Icons.Default.Star, stringResource(Res.string.details_screen_title_theme), themeChoiceLabel) { open = "ttheme" })
             onCustomize?.let { customize -> add(dev.raven.core.details.MoreEntry.PAGE_LOOK to SheetChoice(RavenIcons.Tune, stringResource(Res.string.library_screens_customize), dev.raven.core.details.DetailsLook.matching(prefs.detailsStyle)?.label?.text() ?: stringResource(Res.string.style_your_own)) { onDismiss(); customize() }) }
             onTrailer?.let { play -> add(dev.raven.core.details.MoreEntry.TRAILER to SheetChoice(Icons.Default.PlayArrow, stringResource(Res.string.details_screen_trailer)) { onDismiss(); play() }) }
@@ -1206,7 +1208,7 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
     when (open) {
         "plays" -> CheckPlaybackDialog(actions, item, onDismiss)
         "moments" -> GroupNotesDialog(actions, item, { at -> dev.raven.android.playback.ChatChoices.arm(item.id); actions.playFrom(item, at) }, onDismiss)
-        "watchlist" -> AddToWatchlistSheet(actions, item, onDismiss)
+        in dev.raven.core.playlists.WatchlistAction.entries.map { it.name } -> listShown?.let { WatchlistActionSheet(actions, it, dev.raven.core.playlists.WatchlistAction.valueOf(open!!), onDismiss) }
         "add" -> AddToListDialog(actions, item, onDismiss)
         "together" -> TogetherChoicesSheet(actions, item, onStart = {}, groupPages = true, onDismiss = onDismiss)
         "maketrack" -> MakeTrackDialog(actions, item, onDismiss)

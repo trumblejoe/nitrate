@@ -524,6 +524,8 @@ fun homeRowsLoader(
     store: DisplaySettingsStore,
     playlists: dev.raven.android.playlists.PlaylistPlaying? = null,
     listCards: (suspend () -> List<dev.raven.core.model.MediaItem>)? = null,
+    /** Told what's in the user's own row, with when each of their playlists was last played from (`WatchlistBook.lookForReturns`). */
+    ownSeen: (suspend (List<dev.raven.core.model.MediaItem>, Map<String, Long>) -> Unit)? = null,
 ): (Set<String>) -> kotlinx.coroutines.flow.Flow<dev.raven.core.rows.RowsProgress> = { hidden ->
     kotlinx.coroutines.flow.channelFlow {
         val rows = dev.raven.core.rows.ContinueAndNext
@@ -559,5 +561,11 @@ fun homeRowsLoader(
         server.homeRowsProgress(hidden).collect { p -> lock.withLock { latest = p; emitMerged() } }
         job?.join()
         lists?.join()
+        if (ownSeen != null && rows.KEY !in hidden) {
+            val places = under?.places.orEmpty().filter { !it.due }.mapNotNull { p -> p.card.playlistId?.let { it to p.atMs } }.toMap()
+            dev.raven.core.diagnostics.withQueryOrigin("Home › Watchlists") {
+                try { ownSeen(latest?.rows?.firstOrNull { it.key == rows.KEY }?.items.orEmpty(), places) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {}
+            }
+        }
     }
 }

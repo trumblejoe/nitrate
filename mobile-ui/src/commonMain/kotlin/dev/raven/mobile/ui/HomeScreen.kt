@@ -156,7 +156,7 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
         RowsViewModel(
             PageKeys.HOME, container.server::homeRows, container.displaySettings, container.server, container.serverChanges,
             defaults = (user?.let { container.displaySettings.prefs(it) } ?: kotlinx.coroutines.flow.flowOf(dev.raven.core.pages.DisplayPrefs())).map { it.mobileHome }.distinctUntilChanged().map { home -> home::display },
-            cache = container.dataCache, loadProgressSkipping = dev.raven.android.viewmodel.homeRowsLoader(container.server, container.displaySettings, container.playlists, container.watchlists::cards),
+            cache = container.dataCache, loadProgressSkipping = dev.raven.android.viewmodel.homeRowsLoader(container.server, container.displaySettings, container.playlists, container.watchlists::cards, container.watchlists::lookForReturns),
         )
     }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -438,6 +438,9 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     fun line(item: dev.raven.core.model.MediaItem) = if ((cards == null || !cards.shares(item)) && item.watchGroupId == null && !dev.raven.core.partners.TogetherRow.ofPlaylist(item)) null else dev.raven.core.partners.TogetherRow.line(item, partnersInfo, standings)?.short
     // Retired styles show as what replaced them (Showcase as Artwork, Full Showcase with the cards hidden).
     val display = shownAs.normalized()
+    // A held card of the user's own watching: add it to a watchlist, move it, take it off (its page's More has them too).
+    val ownNames = dev.raven.showviews.LocalWatchlistNames.current
+    val holdOwn: ((MediaItem) -> Unit)? = if (ownNames == null || LocalDisplayPrefs.current.easyMode || row.key != dev.raven.core.rows.ContinueAndNext.KEY && !row.mixesNext) null else { item -> ownNames.hold(item, null) }
     // Poster and Artwork rows: the next cards' pictures load before they scroll in (the other styles do their own).
     // Another group's cards start from their first.
     val cardState = androidx.compose.runtime.key(shownName) { rememberLazyListState() }
@@ -494,7 +497,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                             subtitleLines = if (line(item) != null) cardLineRoom(item, 2) else 1,
                             sharedKey = key,
                             onClick = { actions.open(item, key) },
-                            onLongClick = cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } },
+                            onLongClick = cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } } ?: holdOwn?.let { h -> { h(item) } },
                             onPlay = actions.cardPlay(item),
                         )
                     }
@@ -512,7 +515,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                             subtitleLines = if (line(item) != null) cardLineRoom(item, 2) else 1,
                             sharedKey = key,
                             onClick = { actions.open(item, key) },
-                            onLongClick = cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } },
+                            onLongClick = cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } } ?: holdOwn?.let { h -> { h(item) } },
                             onPlay = actions.cardPlay(item),
                         )
                     }

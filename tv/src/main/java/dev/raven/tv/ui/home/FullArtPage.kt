@@ -137,6 +137,8 @@ fun FullArtPage(
     val captionSize = (overrides[row.key] ?: row.defaultDisplay).captionSize ?: dev.raven.tv.ui.components.LocalDisplayPrefs.current.tvCaptionSize
     // The row's effects at the screen's scale: sparks over the whole picture, the click on the caption.
     val prefs = dev.raven.tv.ui.components.LocalDisplayPrefs.current
+    // Held, a card of the user's own watching adds to a watchlist, moves or comes off one (its page's More has them too).
+    val ownNames = dev.raven.showviews.LocalWatchlistNames.current.takeUnless { prefs.easyMode }
     val fx = dev.raven.tv.ui.effects.rememberCardFx(overrides[row.key] ?: row.defaultDisplay, prefs.effects, prefs.easyMode)
     val plainActions = remember(onOpen, onPlay) { dev.raven.tv.ui.rows.RowActions(onFocus = {}, onOpen = onOpen, onPlay = onPlay, onEditRow = {}) }
     val open = (fx?.wrap(plainActions) ?: plainActions).onOpen
@@ -215,7 +217,9 @@ fun FullArtPage(
                             longPressHandled = true
                             // The Customize panel when the page's rows are known, else the row's dialog.
                             val customizeRow = { customize?.takeIf { pageRows != null }?.openRow(row, pageRows!!) ?: run { editing = row } }
-                            if (together != null && together.shares(item)) together.hold(item) { customizeRow() } else customizeRow()
+                            if (together != null && together.shares(item)) together.hold(item) { customizeRow() }
+                            else if (ownNames != null && (row.key == dev.raven.core.rows.ContinueAndNext.KEY || row.mixesNext)) ownNames.hold(item) { customizeRow() }
+                            else customizeRow()
                         } else if (!down) {
                             if (!longPressHandled && together?.select(item) != true) open(item)
                             longPressHandled = false
