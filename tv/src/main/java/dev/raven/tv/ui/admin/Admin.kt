@@ -530,6 +530,13 @@ private fun IdentifyTab(repository: MediaServer, item: MediaItem, notify: (Strin
  * found ones are added. Sizes show on each, with small ones (blocky on a TV) marked.
  */
 @OptIn(ExperimentalLayoutApi::class)
+/** A found picture's card, 280 high: as wide as its shape asks, up to two to a page for wide ones (most logos, banners). */
+private fun foundWidth(type: ImageType, img: RemoteImage): Float {
+    val shape = img.width?.let { w -> img.height?.takeIf { it > 0 }?.let { h -> w.toFloat() / h } }
+        ?: dev.raven.core.admin.RemoteImages.spec(type).ratio?.toFloat() ?: 2f
+    return (280f * shape).coerceIn(140f, 440f)
+}
+
 @Composable
 private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageType? = null, onPlaced: () -> Unit = {}, notify: (String) -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
@@ -650,14 +657,18 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
                     FilterChip(selected = hideSmall, onClick = { hideSmall = !hideSmall }) { Text(stringResource(R.string.admin_hide_small)) }
                 }
                 Text(stringResource(R.string.admin_best_size, dev.raven.core.admin.RemoteImages.spec(type, episode).line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Which providers gave nothing: one that failed looks the same to the server as one with nothing.
+                if (provider == null) found?.getOrNull()?.let { all ->
+                    dev.raven.core.admin.RemoteImages.silent(providers.filter { type in it.types }.map { it.name }, all, allLanguages)
+                }?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 val list = found?.getOrNull()?.filter {
                     (!textlessOnly || dev.raven.core.admin.RemoteImages.isTextless(it)) && !(hideSmall && dev.raven.core.admin.RemoteImages.isSmall(type, it.width, it.height, episode))
                 }
                 when {
                     found == null -> Text(stringResource(R.string.admin_searching))
                     list.isNullOrEmpty() -> Text(
-                        if (allLanguages) stringResource(R.string.admin_images_none_found)
-                        else if (textlessOnly || hideSmall) stringResource(R.string.admin_images_none_filtered)
+                        if (textlessOnly || hideSmall) stringResource(R.string.admin_images_none_filtered)
+                        else if (allLanguages) stringResource(R.string.admin_images_none_found)
                         else stringResource(R.string.admin_images_none_language),
                     )
                     // Room around the row for a picture growing as it's focused.
@@ -668,9 +679,10 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
                                 Card(onClick = {
                                     // Logos and clear art are seen first over the title's own picture.
                                     if (type in dev.raven.core.admin.RemoteImages.PREVIEWED && img.url !in added) previewing = img else pick(img)
-                                }, modifier = Modifier.height(280.dp).aspectRatio(img.width?.let { w -> img.height?.let { h -> w.toFloat() / h } } ?: 0.67f)) {
+                                }, modifier = Modifier.height(280.dp).width(foundWidth(type, img).dp)) {
                                     Box {
-                                        AsyncImage(img.thumbnailUrl ?: img.url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                        // Whole: a wide logo or banner is as wide as its card, never cut off by it.
+                                        AsyncImage(img.thumbnailUrl ?: img.url, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                                         if (img.url in added) Text(stringResource(R.string.admin_picked), Modifier.align(Alignment.Center).background(dev.raven.tv.ui.theme.scrim(0.8f), androidx.tv.material3.MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 4.dp), color = Color.White)
                                         // Its source, language (or Textless) and size on a band inside the picture: it grows with it, never covered.
                                         Text(

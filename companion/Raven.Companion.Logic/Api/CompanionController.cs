@@ -226,6 +226,8 @@ public class CompanionController : ControllerBase
         features.Add("closematches");
         // Library images overview for admins (POST /Raven/Images/Overview): sizes, files, missing and small images.
         features.Add("imagesurvey");
+        // The image providers for admins (/Raven/Images/Providers, /Raven/Images/ShrunkLogos): sizes TMDb's plugin shrinks to, who answers, logos saved shrunken.
+        features.Add("imageproviders");
         // Free up space for admins (GET /Raven/Space, DELETE /Raven/Space/{itemId}): what nobody has watched for a long time.
         features.Add("space");
         // Unwanted tracks for admins (/Raven/UnwantedTracks: Rules, Preview/{itemId}, DryRun): what the rules would remove; no file is changed.

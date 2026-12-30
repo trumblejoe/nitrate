@@ -970,6 +970,12 @@ class ScreenshotTest {
         c.refreshCompanionForTests()
     }) { dev.raven.mobile.ui.ImagesOverviewScreen(it) }
 
+    /** The image providers: TMDb set to shrink logos, one provider not answering, and the logos saved that way. */
+    @Test fun imagesOverviewSources() = shoot("phone-images-overview-sources", setup = { c ->
+        (c.server as dev.raven.testing.FakeServer).companionFeatures += listOf(dev.raven.core.admin.ImageGuide.FEATURE, dev.raven.core.admin.ImageProvidersCheck.FEATURE)
+        c.refreshCompanionForTests()
+    }) { dev.raven.mobile.ui.ImagesOverviewScreen(it) }
+
     /** What to look at, narrowed from its line. */
     @Test fun imagesOverviewProblem() = shoot("phone-images-overview-problem", wholeScreen = true, setup = { c ->
         (c.server as dev.raven.testing.FakeServer).companionFeatures += dev.raven.core.admin.ImageGuide.FEATURE

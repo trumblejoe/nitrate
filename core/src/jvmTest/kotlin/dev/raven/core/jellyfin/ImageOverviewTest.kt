@@ -45,6 +45,10 @@ class ImageOverviewTest {
                     HttpStatusCode.OK, json,
                 )
             }
+            "/Raven/Images/Providers" -> respond("""{"Shrunk":[{"Type":"Logo","Size":"w45"},{"Type":"Profile","Size":"h632"}],"Providers":[{"Name":"TheMovieDb","Answer":"ok"},{"Name":"TheTVDB","Answer":"failed"}],"Tried":8}""", HttpStatusCode.OK, json)
+            "/Raven/Images/ShrunkLogos" -> respond("""[{"Id":"bd0d5c16232ff3047d3518421559fa04","Name":"Mockingjay","Width":45,"Height":10}]""", HttpStatusCode.OK, json)
+            "/Raven/Images/ShrunkLogos/m1" -> respond("""{"Replaced":true}""", HttpStatusCode.OK, json)
+            "/Raven/Images/ShrunkLogos/m2" -> respond("""{"Code":"images_logos_shrunk","Args":[],"Message":"Set TMDb's logos to full size first."}""", HttpStatusCode.Conflict, json)
             else -> respond("", HttpStatusCode.NoContent)
         }
     }
@@ -59,6 +63,19 @@ class ImageOverviewTest {
         engine, ClientIdentity("Raven", "1.0", "dev1", "Test"),
         MemorySessionStorage(listOf(StoredSession("http://jf.example:8096", "token", "user1", "sam"))), { caps() }, settings,
     ).also { runBlocking { it.restoreSession() } }
+
+    @Test fun theProvidersCheckAndShrunkenLogosAreRead() = runBlocking {
+        val c = client()
+        val check = c.imageProvidersCheck()
+        assertEquals(listOf("Logos from TMDb are limited to 45 pixels wide", "Photos of people from TMDb are limited to 632 pixels high"), check.shrunk.map { it.line.english() })
+        assertEquals("TheMovieDb is answering", check.answering?.english())
+        assertEquals("TheTVDB is not answering. The Jellyfin log says why.", check.providers.last().line?.english())
+        assertTrue(check.logosShrunk && check.fanartMissing)
+        assertEquals("bd0d5c16-232f-f304-7d35-18421559fa04", c.shrunkLogos(null).single().itemId)
+        assertTrue(c.restoreLogo("m1"))
+        val refused = runCatching { c.restoreLogo("m2") }.exceptionOrNull() as dev.raven.core.words.WordsException
+        assertEquals("Set TMDb's logos to full size first.", refused.words.english())
+    }
 
     @Test fun theGuideGoesWithTheAskAndTheAnswerIsRead() = runBlocking {
         val o = client().imageOverview(ImageOverviewAsk("lib1", ImageFlawKind.SMALL, ImageType.PRIMARY, limit = 50))

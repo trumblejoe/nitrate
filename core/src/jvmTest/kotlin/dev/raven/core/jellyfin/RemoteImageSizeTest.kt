@@ -102,6 +102,22 @@ class RemoteImageSizeTest {
         assertFalse(RemoteImages.needsReading(ImageType.PRIMARY, b))
     }
 
+    @Test fun tmdbsShrunkenAddressesBecomeTheOriginal() {
+        assertEquals("https://image.tmdb.org/t/p/original/kQz.png", RemoteImages.original("https://image.tmdb.org/t/p/w45/kQz.png"))
+        assertEquals("https://image.tmdb.org/t/p/original/kQz.png", RemoteImages.original("https://image.tmdb.org/t/p/original/kQz.png"))
+        assertEquals("https://assets.fanart.tv/fanart/w45/a.png", RemoteImages.original("https://assets.fanart.tv/fanart/w45/a.png"))
+    }
+
+    @Test fun providersThatGaveNothingAreNamed() {
+        val tmdb = RemoteImage("a", null, "TheMovieDb", 1600, 620, "en", null)
+        val all = listOf("TheMovieDb", "Fanart", "TheTVDB")
+        assertEquals("Nothing from Fanart and TheTVDB", RemoteImages.silent(all, listOf(tmdb), allLanguages = true)?.english())
+        assertEquals("Nothing in the server's metadata language from Fanart", RemoteImages.silent(all.take(2), listOf(tmdb), allLanguages = false)?.english())
+        assertNull(RemoteImages.silent(listOf("TheMovieDb"), listOf(tmdb), true))
+        // Cut short: the rest may only have been left out.
+        assertNull(RemoteImages.silent(all, List(RemoteImages.LIMIT) { tmdb }, true))
+    }
+
     @Test fun linksMustBeWebAddressesOnTheInternet() {
         assertNull(RemoteImages.linkProblem("https://mediux.pro/assets/abc.jpg"))
         assertNull(RemoteImages.linkProblem("  http://theposterdb.com/api/assets/1  "))

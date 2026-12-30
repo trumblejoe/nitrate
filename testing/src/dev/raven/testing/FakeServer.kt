@@ -506,7 +506,9 @@ class FakeServer : MediaServer {
         dev.raven.core.admin.ImageProvider("TheMovieDb", setOf(dev.raven.core.admin.ImageType.PRIMARY, dev.raven.core.admin.ImageType.BACKDROP, dev.raven.core.admin.ImageType.LOGO)),
         dev.raven.core.admin.ImageProvider("Fanart", setOf(dev.raven.core.admin.ImageType.BACKDROP, dev.raven.core.admin.ImageType.LOGO, dev.raven.core.admin.ImageType.ART)),
     )
-    override suspend fun remoteImages(itemId: String, type: dev.raven.core.admin.ImageType, provider: String?, allLanguages: Boolean) =
+    /** Found logos: wide ones, as most are, drawn from a backdrop. */
+    var foundLogos: List<dev.raven.core.admin.RemoteImage>? = null
+    override suspend fun remoteImages(itemId: String, type: dev.raven.core.admin.ImageType, provider: String?, allLanguages: Boolean) = foundLogos?.takeIf { type == dev.raven.core.admin.ImageType.LOGO } ?:
         listOf("m1", "m2", "m3", "m4", "series-1").mapNotNull { k -> art("$k-poster")?.let { dev.raven.core.admin.RemoteImage(it, it, "TheMovieDb", 1000, 1500, "en", 7.2) } }
     var serverTasks = listOf(
         dev.raven.core.admin.ServerTask("t1", "Scan media library", "Library", "Scans your libraries for new files", dev.raven.core.admin.TaskState.RUNNING, 42.0, "Completed", null, "2026-11-11T08:00:00Z"),
@@ -1117,6 +1119,23 @@ class FakeServer : MediaServer {
         spaceRefusal?.let { throw dev.raven.core.admin.SpaceRefused(it) }
         deletedForSpace += itemId
     }
+
+    var shrunkKinds = listOf(dev.raven.core.admin.ShrunkKind("Logo", "w45"))
+    var reducedLogos = listOf(
+        dev.raven.core.admin.ShrunkLogo("m1", "Raven", 45, 10), dev.raven.core.admin.ShrunkLogo("m2", "Silver Screen", 45, 17), dev.raven.core.admin.ShrunkLogo("series-1", "The Night Reel", 45, 12),
+    )
+    override suspend fun imageProvidersCheck() = dev.raven.core.admin.ImageProvidersCheck(
+        shrunkKinds,
+        listOf(
+            dev.raven.core.admin.ProviderCheck("TheMovieDb", dev.raven.core.admin.ProviderAnswer.ANSWERS), dev.raven.core.admin.ProviderCheck("TheTVDB", dev.raven.core.admin.ProviderAnswer.ANSWERS),
+            dev.raven.core.admin.ProviderCheck("Fanart", dev.raven.core.admin.ProviderAnswer.FAILS),
+        ),
+        tried = 8,
+    )
+    override suspend fun fetchFullSize(kind: String) { shrunkKinds = shrunkKinds.filter { it.wire != kind } }
+    override suspend fun shrunkLogos(libraryId: String?) = reducedLogos
+    /** TMDb has no original for The Night Reel's. */
+    override suspend fun restoreLogo(itemId: String): Boolean = (itemId != "series-1").also { if (it) reducedLogos = reducedLogos.filter { l -> l.itemId != itemId } }
 
     override suspend fun imageOverview(ask: dev.raven.core.admin.ImageOverviewAsk): dev.raven.core.admin.ImageOverview {
         val p = dev.raven.core.admin.ImageType.PRIMARY

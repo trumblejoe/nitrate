@@ -68,6 +68,15 @@ import dev.raven.mobile.ui.res.images_overview_summary
 import dev.raven.mobile.ui.res.images_overview_summary_opaque
 import dev.raven.mobile.ui.res.images_overview_title
 import dev.raven.mobile.ui.res.images_overview_to_review
+import dev.raven.mobile.ui.res.images_sources_checking
+import dev.raven.mobile.ui.res.images_sources_logos
+import dev.raven.mobile.ui.res.images_sources_logos_first
+import dev.raven.mobile.ui.res.images_sources_logos_note
+import dev.raven.mobile.ui.res.images_sources_no_fanart
+import dev.raven.mobile.ui.res.images_sources_replace
+import dev.raven.mobile.ui.res.images_sources_show_all
+import dev.raven.mobile.ui.res.images_sources_title
+import dev.raven.mobile.ui.res.images_sources_use_full
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -126,6 +135,13 @@ fun ImagesOverviewScreen(actions: AppActions) {
         if (available && container.lastImageOverview?.first != ImageOverviewAsk(libraryId, only, onlyType)) load()
     }
 
+    // The server's image providers, and logos saved shrunken: looked at beside the overview, never waited for.
+    val sources = remember { dev.raven.android.admin.ImageSourcesModel(actions.server) }
+    val hasSources = companion?.features?.contains(dev.raven.core.admin.ImageProvidersCheck.FEATURE) == true
+    var allLogos by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(hasSources) { if (hasSources) sources.look() }
+    LaunchedEffect(hasSources, libraryId) { if (hasSources) sources.readLogos(libraryId) }
+
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -143,6 +159,31 @@ fun ImagesOverviewScreen(actions: AppActions) {
                     Text(stringResource(Res.string.images_overview_reading), style = MaterialTheme.typography.bodySmall)
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        }
+        if (hasSources) {
+            item(key = "sources") { Sources(sources) { kind -> scope.launch { sources.useFullSize(kind) } } }
+            if (sources.logos.isNotEmpty() || sources.status != null) {
+                item(key = "logos") {
+                    Heading(stringResource(Res.string.images_sources_logos))
+                    Column(Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (sources.logos.isNotEmpty()) {
+                            Text(stringResource(Res.string.images_sources_logos_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (sources.check?.logosShrunk == true) Text(stringResource(Res.string.images_sources_logos_first), style = MaterialTheme.typography.bodySmall, color = Amber)
+                            OutlinedButton(onClick = { scope.launch { sources.replaceLogos() } }, enabled = sources.canReplace) { Text(stringResource(Res.string.images_sources_replace, sources.logos.size)) }
+                        }
+                        sources.status?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = accentColor()) }
+                    }
+                }
+                items(if (allLogos) sources.logos else sources.logos.take(LOGOS_SHOWN), key = { "l-${it.itemId}" }) { logo ->
+                    Column(Modifier.pressable({ actions.nav.navigate(ManageItemRoute(logo.itemId, images = true)) }).padding(horizontal = ScreenPadding, vertical = 6.dp)) {
+                        Text(logo.name, style = MaterialTheme.typography.titleSmall)
+                        Text(logo.size.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (!allLogos && sources.logos.size > LOGOS_SHOWN) item(key = "logos-all") {
+                    TextButton(onClick = { allLogos = true }, modifier = Modifier.padding(horizontal = ScreenPadding)) { Text(stringResource(Res.string.images_sources_show_all, sources.logos.size)) }
+                }
             }
         }
         val o = overview?.takeIf { available } ?: return@LazyColumn
@@ -211,6 +252,33 @@ fun ImagesOverviewScreen(actions: AppActions) {
                     Text(b.title.text(), style = MaterialTheme.typography.titleSmall)
                     Text(b.detail.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+        }
+    }
+}
+
+private val Amber = Color(0xFFFFC266)
+
+/** How many reduced logos are listed before "Show all". */
+private const val LOGOS_SHOWN = 5
+
+/** Who answers, what's wrong, and each kind TMDb's plugin shrinks with the way to put it right. */
+@Composable
+private fun Sources(sources: dev.raven.android.admin.ImageSourcesModel, onFullSize: (dev.raven.core.admin.ShrunkKind) -> Unit) {
+    Heading(stringResource(Res.string.images_sources_title))
+    Column(Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val c = sources.check
+        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+        if (c == null && sources.busy) Text(stringResource(Res.string.images_sources_checking), style = MaterialTheme.typography.bodySmall, color = quiet)
+        sources.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        c?.answering?.let { Text(it.text(), style = MaterialTheme.typography.bodyMedium) }
+        c?.providers?.forEach { p -> p.line?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = if (p.warns) Amber else quiet) } }
+        if (c?.fanartMissing == true) Text(stringResource(Res.string.images_sources_no_fanart), style = MaterialTheme.typography.bodySmall, color = quiet)
+        sources.restored.forEach { Text(it.restoredLine.text(), style = MaterialTheme.typography.bodyMedium) }
+        c?.shrunk?.forEach { kind ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(kind.line.text(), style = MaterialTheme.typography.bodyMedium, color = Amber, modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = { onFullSize(kind) }, enabled = !sources.busy) { Text(stringResource(Res.string.images_sources_use_full)) }
             }
         }
     }

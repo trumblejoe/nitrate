@@ -131,6 +131,33 @@ data class ImageSpec(val shape: String, val goodWidth: Int, val goodHeight: Int,
 }
 
 object RemoteImages {
+    /** The most found images asked for at once. */
+    const val LIMIT = 80
+
+    private val tmdbSized = Regex("^(https?://(?:image\\.tmdb\\.org|media\\.themoviedb\\.org)/t/p/)[^/]+/", RegexOption.IGNORE_CASE)
+
+    /**
+     * [url] at the size it was uploaded. The server's TMDb plugin has a size to fetch for each kind,
+     * and hands out shrunken files when one is set (a logo at "w45" is 45 pixels wide); someone
+     * choosing a picture by hand is always offered the original. Other addresses stay as they are.
+     */
+    fun original(url: String): String = tmdbSized.replace(url) { it.groupValues[1] + "original/" }
+
+    /**
+     * The line naming the providers that gave nothing of what was asked of all of them ([offering]:
+     * those that have this kind): the server answers the same for one that failed as for one with
+     * nothing. Null when each gave something, or when the list was cut short at [LIMIT] (the rest
+     * may only have been left out).
+     */
+    fun silent(offering: List<String>, images: List<RemoteImage>, allLanguages: Boolean): Words? {
+        if (images.size >= LIMIT) return null
+        val gave = images.mapNotNull { it.providerName?.lowercase() }.toSet()
+        val none = offering.distinct().filter { it.lowercase() !in gave }
+        if (none.isEmpty()) return null
+        val names = dev.raven.core.words.listed(none)
+        return if (allLanguages) words("img_nothing_from", names) else words("img_nothing_from_language", names)
+    }
+
     fun best(images: List<RemoteImage>): List<RemoteImage> =
         images.sortedWith(compareByDescending<RemoteImage> { (it.width ?: 0).toLong() * (it.height ?: 0) }.thenByDescending { it.rating ?: 0.0 })
 

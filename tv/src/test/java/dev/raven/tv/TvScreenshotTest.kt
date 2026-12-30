@@ -3984,6 +3984,33 @@ class TvScreenshotTest {
         c.refreshCompanionForTests()
     }) { c -> dev.raven.tv.ui.settings.ImagesOverviewScreen(c, onManage = {}) }
 
+    /** TMDb set to shrink logos: put right with OK (its line stays, focus with it), then the logos saved that way replaced; one has no original. */
+    @Test fun imagesOverviewSources() = shoot("tv-images-overview-sources", setup = { c ->
+        (c.server as dev.raven.testing.FakeServer).companionFeatures += listOf(dev.raven.core.admin.ImageGuide.FEATURE, dev.raven.core.admin.ImageProvidersCheck.FEATURE)
+        c.refreshCompanionForTests()
+    }, act = {
+        press("down"); settle(500)
+        check(focusedHasText("45 pixels wide")) { "focused: ${focusedNodes()}" }
+        press("ok"); settle(1_000)
+        check(focusedHasText("now fetched at full size")) { "after; focused: ${focusedNodes()}" }
+        press("down"); settle(500); press("ok"); settle(1_500)
+        check(focusedHasText("Replace with the originals · 1")) { "replaced; focused: ${focusedNodes()}" }
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Replaced 2 logos of 3", substring = true)).onFirst().assertExists()
+    }) { c -> dev.raven.tv.ui.settings.ImagesOverviewScreen(c, onManage = {}) }
+
+    /** Found logos: a very wide one whole in its card, two to a page, and the provider that gave nothing named. */
+    @Test fun foundLogos() = shoot("tv-found-logos", setup = { c ->
+        val fake = c.server as dev.raven.testing.FakeServer
+        val art = fake.imageUrl(kotlinx.coroutines.runBlocking { fake.getItem("m1") }, dev.raven.core.model.ImageKind.BACKDROP)!!
+        fake.foundLogos = listOf(4301 to 941, 995 to 561, 1277 to 238).mapIndexed { n, (w, h) -> dev.raven.core.admin.RemoteImage("$art#$n", art, "TheMovieDb", w, h, "en", null, transparent = true) }
+    }, act = {
+        settle(1_000)
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Nothing in the server's metadata language from Fanart")).onFirst().assertExists()
+    }) { c ->
+        val run = listOf(dev.raven.core.admin.FixStep("m1", dev.raven.core.admin.ImageType.LOGO, dev.raven.core.words.Words.plain("Raven")))
+        dev.raven.tv.ui.admin.ManageItemScreen(c.server, "m1", images = true, fixRun = run)
+    }
+
     /** The library chosen from its line with the remote: the line says it, and focus is back on it. */
     @Test fun imagesOverviewLibrary() = shoot("tv-images-overview-library", setup = { c ->
         (c.server as dev.raven.testing.FakeServer).companionFeatures += dev.raven.core.admin.ImageGuide.FEATURE
