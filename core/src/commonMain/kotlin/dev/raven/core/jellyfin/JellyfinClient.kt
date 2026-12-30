@@ -2491,6 +2491,10 @@ class JellyfinClient(
     override suspend fun problemReport(number: String) = companionApi.problemReport(number)
     override suspend fun forgetProblemReport(number: String) = companionApi.forgetProblemReport(number)
     override suspend fun receiverChoices(receiver: String) = companionApi.receiverChoices(receiver, identity.deviceId)
+    override suspend fun imageProvidersCheck() = companionApi.imageProvidersCheck()
+    override suspend fun fetchFullSize(kind: String) = companionApi.fetchFullSize(kind)
+    override suspend fun shrunkLogos(libraryId: String?) = companionApi.shrunkLogos(libraryId)
+    override suspend fun restoreLogo(itemId: String) = companionApi.restoreLogo(itemId)
     override suspend fun imageOverview(ask: dev.raven.core.admin.ImageOverviewAsk) = companionApi.imageOverview(ask)
 
     override suspend fun serverStats(days: Int) = companionApi.serverStats(days, utcOffsetMs())

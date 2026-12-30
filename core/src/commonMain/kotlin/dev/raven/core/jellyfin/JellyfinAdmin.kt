@@ -394,10 +394,12 @@ internal class JellyfinAdmin(private val c: JellyfinClient) {
     }
 
     suspend fun remoteImages(itemId: String, type: ImageType, provider: String?, allLanguages: Boolean): List<RemoteImage> =
-        (json("Items", itemId, "RemoteImages", query = mapOf("type" to type.wire, "providerName" to provider, "includeAllLanguages" to allLanguages, "limit" to 80)).jsonObject["Images"] as? JsonArray).orEmpty()
+        (json("Items", itemId, "RemoteImages", query = mapOf("type" to type.wire, "providerName" to provider, "includeAllLanguages" to allLanguages, "limit" to dev.raven.core.admin.RemoteImages.LIMIT)).jsonObject["Images"] as? JsonArray).orEmpty()
             .mapNotNull { e ->
                 val o = e as? JsonObject ?: return@mapNotNull null
-                RemoteImage(o.str("Url") ?: return@mapNotNull null, o.str("ThumbnailUrl"), o.str("ProviderName"), o.int("Width"), o.int("Height"), o.str("Language"), o.double("CommunityRating"))
+                // Always the original, whatever size the server's TMDb plugin is set to fetch.
+                val url = dev.raven.core.admin.RemoteImages.original(o.str("Url") ?: return@mapNotNull null)
+                RemoteImage(url, o.str("ThumbnailUrl"), o.str("ProviderName"), o.int("Width"), o.int("Height"), o.str("Language"), o.double("CommunityRating"))
             }
 
     suspend fun imageProviders(itemId: String): List<dev.raven.core.admin.ImageProvider> =

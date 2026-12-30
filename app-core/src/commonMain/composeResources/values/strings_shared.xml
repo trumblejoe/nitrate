@@ -4267,6 +4267,29 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     </plurals>
     <!-- Admin: image overview -->
     <string name="img_missing_list">Missing: %1$s</string>
+    <string name="img_nothing_from">Nothing from %1$s</string>
+    <string name="img_nothing_from_language">Nothing in the server's metadata language from %1$s</string>
+    <string name="img_many_posters">Posters</string>
+    <string name="img_many_backdrops">Backdrops</string>
+    <string name="img_many_logos">Logos</string>
+    <string name="img_many_stills">Episode stills</string>
+    <string name="img_many_people">Photos of people</string>
+    <string name="img_shrunk_wide">%1$s from TMDb are limited to %2$d pixels wide</string>
+    <string name="img_shrunk_high">%1$s from TMDb are limited to %2$d pixels high</string>
+    <string name="img_shrunk_other">%1$s from TMDb are limited to the size "%2$s"</string>
+    <string name="img_shrunk_restored">%1$s from TMDb are now fetched at full size</string>
+    <string name="img_replacing_logos">Replacing logos: %1$d of %2$d…</string>
+    <plurals name="img_logos_replaced">
+        <item quantity="one">Replaced %1$d logo of %2$d. Any still listed could not be matched or downloaded.</item>
+        <item quantity="other">Replaced %1$d logos of %2$d. Any still listed could not be matched or downloaded.</item>
+    </plurals>
+    <string name="img_provider_nothing">%1$s returned no images for the titles tried</string>
+    <string name="img_provider_fails">%1$s is not answering. The Jellyfin log says why.</string>
+    <string name="img_provider_off">%1$s is turned off in the library's image settings</string>
+    <plurals name="img_providers_answering">
+        <item quantity="one">%1$s is answering</item>
+        <item quantity="other">%1$s are answering</item>
+    </plurals>
     <!-- Admin: images and metadata -->
     <string name="img_type_backdrop_one">Backdrop</string>
     <string name="img_type_primary_lower">poster</string>
@@ -5559,6 +5582,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_unwanted_not_a_plain_file">Disc copies and links to other places are left alone.</string>
     <string name="srv_unwanted_file_missing">The file could not be found on the server.</string>
     <string name="srv_unwanted_file_unreadable">The file could not be read: %1$s</string>
+    <string name="srv_images_no_tmdb_size">The TMDb plugin has no such image size setting.</string>
+    <string name="srv_images_logos_shrunk">Set TMDb's logos to full size first.</string>
+    <string name="srv_images_logo_not_saved">The original logo could not be downloaded or saved. The Jellyfin log says why.</string>
     <string name="srv_space_gone">This title is no longer in the library.</string>
     <string name="srv_space_not_allowed">Your account is not allowed to delete from this library. The setting is in Jellyfin's Dashboard, under Users.</string>
     <string name="srv_space_in_use">This title was not deleted: someone has watched it or is keeping it since the list was made.</string>

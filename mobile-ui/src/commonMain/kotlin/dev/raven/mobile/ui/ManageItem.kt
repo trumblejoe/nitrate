@@ -1011,6 +1011,10 @@ private fun RemoteImagesDialog(actions: AppActions, item: MediaItem, type: Image
             }
             Text(stringResource(Res.string.manage_item_best_size, dev.raven.core.admin.RemoteImages.spec(type, episode).line),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp))
+            // Which providers gave nothing: one that failed looks the same to the server as one with nothing.
+            if (provider == null) found?.getOrNull()?.let { all -> dev.raven.core.admin.RemoteImages.silent(providers, all, allLanguages) }?.let {
+                Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp))
+            }
             val list = found?.getOrNull()?.filter {
                 (!textlessOnly || dev.raven.core.admin.RemoteImages.isTextless(it)) && !(hideSmall && dev.raven.core.admin.RemoteImages.isSmall(type, it.width, it.height, episode))
             }

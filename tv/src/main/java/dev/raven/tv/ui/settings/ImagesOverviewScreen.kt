@@ -49,6 +49,9 @@ import kotlinx.coroutines.launch
 private val IMAGE_LIBRARIES = setOf(CollectionKind.MOVIES, CollectionKind.TV_SHOWS, CollectionKind.MIXED, CollectionKind.HOME_VIDEOS, CollectionKind.MUSIC_VIDEOS, CollectionKind.BOX_SETS)
 private val Amber = Color(0xFFFFC266)
 
+/** How many reduced logos are listed before "Show all". */
+private const val LOGOS_SHOWN = 5
+
 /**
  * Settings → Tools → Library images overview (admins, Companion feature `imagesurvey`): every
  * title's images, the space they take, and which are missing, small, the wrong shape or gone.
@@ -102,6 +105,13 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
         if (available && container.lastImageOverview?.first != ImageOverviewAsk(libraryId, only, onlyType)) load()
     }
 
+    // The server's image providers, and logos saved shrunken: looked at beside the overview, never waited for.
+    val sources = remember { dev.raven.android.admin.ImageSourcesModel(container.server) }
+    val hasSources = companion?.features?.contains(dev.raven.core.admin.ImageProvidersCheck.FEATURE) == true
+    var allLogos by remember { mutableStateOf(false) }
+    LaunchedEffect(hasSources) { if (hasSources) sources.look() }
+    LaunchedEffect(hasSources, libraryId) { if (hasSources) sources.readLogos(libraryId) }
+
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -120,6 +130,58 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
                 ) { libraryId = it }
                 if (reading) Text(stringResource(R.string.images_overview_reading), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        }
+        if (hasSources) {
+            item(key = "sources") {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Heading(stringResource(R.string.images_sources_title))
+                    val c = sources.check
+                    if (c == null && sources.busy) Text(stringResource(R.string.images_sources_checking), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    sources.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    c?.answering?.let { Text(it.text()) }
+                    c?.providers?.forEach { p -> p.line?.let { Text(it.text(), color = if (p.warns) Amber else MaterialTheme.colorScheme.onSurfaceVariant) } }
+                    if (c?.fanartMissing == true) Text(stringResource(R.string.images_sources_no_fanart), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            // A line stays once it's put right, so focus stays with it.
+            items(sources.restored + sources.check?.shrunk.orEmpty(), key = { "s-${it.wire}" }) { kind ->
+                val done = kind in sources.restored
+                ListItem(
+                    selected = false,
+                    onClick = { if (!done) scope.launch { sources.useFullSize(kind) } },
+                    headlineContent = { Text((if (done) kind.restoredLine else kind.line).text(), color = if (done) Color.Unspecified else Amber) },
+                    trailingContent = { if (!done) Text(stringResource(R.string.images_sources_use_full), color = dev.raven.tv.ui.theme.accentText()) },
+                )
+            }
+            if (sources.logos.isNotEmpty() || sources.status != null) {
+                item(key = "logos") {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Heading(stringResource(R.string.images_sources_logos))
+                        if (sources.logos.isNotEmpty()) Text(stringResource(R.string.images_sources_logos_note), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (sources.logos.isNotEmpty() && sources.check?.logosShrunk == true) Text(stringResource(R.string.images_sources_logos_first), color = Amber)
+                        sources.status?.let { Text(it.text(), color = MaterialTheme.colorScheme.primary) }
+                    }
+                }
+                item(key = "logos-replace") {
+                    ListItem(
+                        selected = false,
+                        onClick = { if (sources.canReplace) scope.launch { sources.replaceLogos() } },
+                        headlineContent = { Text(stringResource(R.string.images_sources_replace, sources.logos.size), color = if (sources.canReplace) dev.raven.tv.ui.theme.accentText() else MaterialTheme.colorScheme.onSurfaceVariant) },
+                    )
+                }
+                items(if (allLogos) sources.logos else sources.logos.take(LOGOS_SHOWN), key = { "l-${it.itemId}" }) { logo ->
+                    ListItem(
+                        selected = false,
+                        onClick = { onManage(logo.itemId) },
+                        headlineContent = { Text(logo.name) },
+                        supportingContent = { Text(logo.size.text()) },
+                        trailingContent = { Text(stringResource(R.string.images_overview_images_link), color = dev.raven.tv.ui.theme.accentText()) },
+                    )
+                }
+                if (!allLogos && sources.logos.size > LOGOS_SHOWN) item(key = "logos-all") {
+                    OutlinedButton(onClick = { allLogos = true }) { Text(stringResource(R.string.images_sources_show_all, sources.logos.size)) }
+                }
             }
         }
         val o = overview?.takeIf { available } ?: return@LazyColumn

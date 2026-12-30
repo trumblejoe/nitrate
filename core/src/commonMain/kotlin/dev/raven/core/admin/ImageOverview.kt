@@ -203,6 +203,63 @@ object ImageGuide {
         RemoteImages.spec(ImageType.PRIMARY, episode = true).let { Rule(ImageType.PRIMARY, ItemKind.EPISODE, it.goodWidth, it.ratio) }
 }
 
+/** A kind of picture the server's TMDb plugin shrinks: [wire] ("Logo", "Still", "Profile"), fetched at [size] ("w45"). */
+data class ShrunkKind(val wire: String, val size: String) {
+    private val label: Words get() = when (wire) {
+        "Primary" -> words("img_many_posters")
+        "Backdrop" -> words("img_many_backdrops")
+        "Logo" -> words("img_many_logos")
+        "Still" -> words("img_many_stills")
+        "Profile" -> words("img_many_people")
+        else -> Words.plain(wire)
+    }
+
+    /** "Logos from TMDb are now fetched at full size". */
+    val restoredLine: Words get() = words("img_shrunk_restored", label)
+
+    /** "Logos from TMDb are limited to 45 pixels wide". */
+    val line: Words get() {
+        val pixels = size.drop(1).toIntOrNull() ?: return words("img_shrunk_other", label, size)
+        return if (size.startsWith("h")) words("img_shrunk_high", label, pixels) else words("img_shrunk_wide", label, pixels)
+    }
+}
+
+/** How an image provider answered for a few of the library's own titles. */
+enum class ProviderAnswer(val wire: String) { ANSWERS("ok"), NOTHING("nothing"), FAILS("failed"), OFF("off") }
+
+data class ProviderCheck(val name: String, val answer: ProviderAnswer) {
+    /** What to say of it when it isn't simply answering. */
+    val line: Words? get() = when (answer) {
+        ProviderAnswer.ANSWERS -> null
+        ProviderAnswer.NOTHING -> words("img_provider_nothing", name)
+        ProviderAnswer.FAILS -> words("img_provider_fails", name)
+        ProviderAnswer.OFF -> words("img_provider_off", name)
+    }
+    val warns: Boolean get() = answer == ProviderAnswer.FAILS
+}
+
+/** The Companion's check of the server's image providers (feature [FEATURE]); it changes nothing by itself. */
+data class ImageProvidersCheck(val shrunk: List<ShrunkKind>, val providers: List<ProviderCheck>, val tried: Int) {
+    val logosShrunk: Boolean get() = shrunk.any { it.wire == ImageType.LOGO.wire }
+
+    /** "TheMovieDb and Fanart are answering." */
+    val answering: Words? get() = providers.filter { it.answer == ProviderAnswer.ANSWERS }.map { it.name }.takeIf { it.isNotEmpty() }
+        ?.let { plural("img_providers_answering", it.size, dev.raven.core.words.listed(it)) }
+
+    /** Fanart.tv, the other large source of logos, has a plugin of its own that Jellyfin doesn't come with. */
+    val fanartMissing: Boolean get() = tried > 0 && providers.none { it.name.equals("Fanart", ignoreCase = true) }
+
+    companion object {
+        /** The Companion lists this when it can check the providers and replace shrunken logos. */
+        const val FEATURE = "imageproviders"
+    }
+}
+
+/** A saved logo as small as one of TMDb's shrunken sizes. */
+data class ShrunkLogo(val itemId: String, val name: String, val width: Int, val height: Int) {
+    val size: Words get() = Words.plain("$width×$height")
+}
+
 /** One title in a fix run: which picture to find for it. */
 data class FixStep(val itemId: String, val type: ImageType, val title: dev.raven.core.words.Words)
 

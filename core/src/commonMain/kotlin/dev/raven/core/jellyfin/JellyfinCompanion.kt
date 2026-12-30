@@ -394,6 +394,35 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         return JellyfinJson.decodeFromString<ImageOverviewDto>(text).toModel()
     }
 
+    /** The image providers looked at (feature `imageproviders`, admins); it asks each for a few titles, so it can take a while. */
+    suspend fun imageProvidersCheck(): dev.raven.core.admin.ImageProvidersCheck {
+        val text = imagesCall { client.http.get(client.url("Raven", "Images", "Providers")) { with(client) { auth() }; timeout { requestTimeoutMillis = SPACE_WAIT_MS } } }.bodyAsText()
+        return JellyfinJson.decodeFromString<ImageProvidersDto>(text).toModel()
+    }
+
+    suspend fun fetchFullSize(kind: String) {
+        imagesCall { client.http.post(client.url("Raven", "Images", "Providers", "FullSize", query = mapOf("kind" to kind))) { with(client) { auth() } } }
+    }
+
+    suspend fun shrunkLogos(libraryId: String?): List<dev.raven.core.admin.ShrunkLogo> {
+        val text = imagesCall { client.http.get(client.url("Raven", "Images", "ShrunkLogos", query = mapOf("libraryId" to libraryId))) { with(client) { auth() }; timeout { requestTimeoutMillis = SPACE_WAIT_MS } } }.bodyAsText()
+        return JellyfinJson.decodeFromString<List<ShrunkLogoDto>>(text).map { dev.raven.core.admin.ShrunkLogo(normalizeId(it.id), it.name, it.width, it.height) }
+    }
+
+    suspend fun restoreLogo(itemId: String): Boolean {
+        val text = imagesCall { client.http.post(client.url("Raven", "Images", "ShrunkLogos", itemId)) { with(client) { auth() }; timeout { requestTimeoutMillis = SPACE_WAIT_MS } } }.bodyAsText()
+        return JellyfinJson.decodeFromString<RestoredLogoDto>(text).replaced
+    }
+
+    /** An image call: a 409 is the Companion's reason, thrown as a [dev.raven.core.words.WordsException]. */
+    private suspend fun imagesCall(block: suspend () -> io.ktor.client.statement.HttpResponse): io.ktor.client.statement.HttpResponse = try {
+        block()
+    } catch (e: ClientRequestException) {
+        if (e.response.status != HttpStatusCode.Conflict) throw e
+        val why = runCatching { dev.raven.core.companion.CompanionSaid.said(e.response.bodyAsText()) }.getOrNull()
+        throw dev.raven.core.words.WordsException(why ?: dev.raven.core.words.words("server_refused_request", e.response.status.value))
+    }
+
     /** What the whole server watched (feature `serverstats`, admins), by this device's days. */
     suspend fun serverStats(days: Int, offsetMs: Long): dev.raven.core.stats.ServerStats {
         val text = client.http.get(client.url("Raven", "ServerStats", query = mapOf("days" to days, "offsetMinutes" to offsetMs / 60_000))) {
@@ -1010,6 +1039,27 @@ internal data class UpdateStatusDto(
 
 @Serializable
 internal data class SizeRuleDto(val type: String, val itemKind: String?, val minWidth: Int, val ratio: Double?, val transparent: Boolean = false)
+
+@Serializable
+internal data class ImageProvidersDto(val shrunk: List<ShrunkKindDto> = emptyList(), val providers: List<ProviderCheckDto> = emptyList(), val tried: Int = 0) {
+    fun toModel() = dev.raven.core.admin.ImageProvidersCheck(
+        shrunk.map { dev.raven.core.admin.ShrunkKind(it.type, it.size) },
+        providers.mapNotNull { p -> dev.raven.core.admin.ProviderAnswer.entries.firstOrNull { it.wire == p.answer }?.let { dev.raven.core.admin.ProviderCheck(p.name, it) } },
+        tried,
+    )
+}
+
+@Serializable
+internal data class ShrunkKindDto(val type: String, val size: String)
+
+@Serializable
+internal data class ProviderCheckDto(val name: String, val answer: String)
+
+@Serializable
+internal data class ShrunkLogoDto(val id: String, val name: String = "", val width: Int = 0, val height: Int = 0)
+
+@Serializable
+internal data class RestoredLogoDto(val replaced: Boolean = false)
 
 @Serializable
 internal data class ImageOverviewPostDto(

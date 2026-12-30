@@ -760,6 +760,18 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
     /** The Library images overview (Companion feature `imagesurvey`, admins): one library (or all) by core `admin/ImageGuide`. */
     suspend fun imageOverview(ask: dev.raven.core.admin.ImageOverviewAsk): dev.raven.core.admin.ImageOverview = unsupported()
 
+    /** The server's image providers looked at (Companion feature `imageproviders`, admins): sizes they shrink to, and whether each answers. */
+    suspend fun imageProvidersCheck(): dev.raven.core.admin.ImageProvidersCheck = unsupported()
+
+    /** Has the server's TMDb plugin fetch [kind] (`ShrunkKind.wire`) at full size from now on. */
+    suspend fun fetchFullSize(kind: String): Unit = unsupported()
+
+    /** Saved logos no bigger than TMDb's shrunken sizes, in one library or all. */
+    suspend fun shrunkLogos(libraryId: String?): List<dev.raven.core.admin.ShrunkLogo> = unsupported()
+
+    /** Replaces the title's shrunken logo with the original of the same picture; false when TMDb has none that matches. */
+    suspend fun restoreLogo(itemId: String): Boolean = unsupported()
+
     /** What the whole server watched in the last [days] days (0: all of the record), as totals (Companion feature `serverstats`, admins). */
     suspend fun serverStats(days: Int): dev.raven.core.stats.ServerStats = unsupported()
 

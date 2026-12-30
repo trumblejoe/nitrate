@@ -301,6 +301,15 @@
     <string name="images_overview_sending">Sending requests to the server: %1$d of %2$d…</string>
     <string name="images_overview_requested">Requested %1$d</string>
     <string name="images_overview_read_failed">Could not read the images: %1$s</string>
+    <string name="images_sources_title">Image providers</string>
+    <string name="images_sources_checking">Asking the image providers…</string>
+    <string name="images_sources_use_full">Use full size</string>
+    <string name="images_sources_no_fanart">The Fanart plugin is not installed. It offers more logos and is in Jellyfin\'s plugin catalog.</string>
+    <string name="images_sources_logos">Reduced logos</string>
+    <string name="images_sources_logos_note">These saved logos are the size of TMDb\'s reduced copies, too small to look sharp.</string>
+    <string name="images_sources_logos_first">Set TMDb\'s logos to full size above, then replace these.</string>
+    <string name="images_sources_replace">Replace with the originals · %1$d</string>
+    <string name="images_sources_show_all">Show all %1$d</string>
     <string name="images_overview_title">Library images overview</string>
     <string name="images_overview_all_libraries">All libraries</string>
     <string name="images_overview_library">Library</string>

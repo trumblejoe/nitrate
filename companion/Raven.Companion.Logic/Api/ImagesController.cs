@@ -31,13 +31,15 @@ public class ImagesController : ControllerBase
     private readonly ILibraryManager _library;
     private readonly IUserManager _users;
     private readonly ImageFiles _files;
+    private readonly ImageSources _sources;
 
     /// <summary>Initializes a new instance of the <see cref="ImagesController"/> class.</summary>
-    public ImagesController(ILibraryManager library, IUserManager users, ImageFiles files)
+    public ImagesController(ILibraryManager library, IUserManager users, ImageFiles files, ImageSources sources)
     {
         _library = library;
         _users = users;
         _files = files;
+        _sources = sources;
     }
 
     /// <summary>The overview of one library's images (or every library's), by the guide in the body.</summary>
@@ -46,15 +48,9 @@ public class ImagesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<ImageOverview>> Overview([FromBody] ImageOverviewPost post, CancellationToken cancellationToken)
     {
-        var claim = User.Claims.FirstOrDefault(c => c.Type == UserIdClaim)?.Value;
-        if (!Guid.TryParse(claim, out var id) || _users.GetUserById(id) is not { } user)
+        if (NotAdmin(out var user) is { } refused)
         {
-            return Unauthorized();
-        }
-
-        if (!user.HasPermission(PermissionKind.IsAdministrator))
-        {
-            return StatusCode(StatusCodes.Status403Forbidden);
+            return refused;
         }
 
         var kinds = DefaultKinds.ToHashSet();
@@ -81,6 +77,79 @@ public class ImagesController : ControllerBase
                 return Ok(ImageSurvey.Run(survey, post, _files.Of));
             },
             cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The image providers: sizes TMDb's plugin shrinks to, and whether each answers for a few titles. Changes nothing.</summary>
+    [HttpGet("Providers")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ImageProvidersCheck>> Providers(CancellationToken cancellationToken) =>
+        NotAdmin(out _) is { } refused ? refused : await _sources.CheckAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <summary>Has TMDb's plugin fetch this kind of picture at its original size from now on.</summary>
+    [HttpPost("Providers/FullSize")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public ActionResult FullSize([FromQuery] string kind)
+    {
+        if (NotAdmin(out _) is { } refused)
+        {
+            return refused;
+        }
+
+        try
+        {
+            _sources.FetchOriginal(kind);
+            return NoContent();
+        }
+        catch (SaidException e)
+        {
+            return Conflict(e.Said.Body);
+        }
+    }
+
+    /// <summary>Saved logos as small as TMDb's shrunken ones, in one library or all.</summary>
+    [HttpGet("ShrunkLogos")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public ActionResult<IReadOnlyList<ShrunkLogo>> ShrunkLogos([FromQuery] Guid? libraryId) =>
+        NotAdmin(out _) is { } refused ? refused : Ok(_sources.ShrunkLogos(libraryId));
+
+    /// <summary>Replaces one title's shrunken logo with the original of the same picture.</summary>
+    [HttpPost("ShrunkLogos/{itemId}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<RestoredLogo>> Restore([FromRoute] Guid itemId, CancellationToken cancellationToken)
+    {
+        if (NotAdmin(out var user) is { } refused)
+        {
+            return refused;
+        }
+
+        if (_library.GetItemById<BaseItem>(itemId, user!.Id) is not { } item)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            return new RestoredLogo(await _sources.RestoreAsync(item, cancellationToken).ConfigureAwait(false));
+        }
+        catch (SaidException e)
+        {
+            return Conflict(e.Said.Body);
+        }
+    }
+
+    /// <summary>The refusal for anyone but an administrator, or null and who's asking.</summary>
+    private ActionResult? NotAdmin(out Jellyfin.Database.Implementations.Entities.User? user)
+    {
+        var claim = User.Claims.FirstOrDefault(c => c.Type == UserIdClaim)?.Value;
+        user = Guid.TryParse(claim, out var id) ? _users.GetUserById(id) : null;
+        return user is null ? Unauthorized() : user.HasPermission(PermissionKind.IsAdministrator) ? null : StatusCode(StatusCodes.Status403Forbidden);
     }
 
     private static SurveyItem Of(BaseItem item)
