@@ -408,6 +408,9 @@ fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVec
 /** The line saying where the user stands on a shared title, for whichever card style a row draws (null: none). */
 val LocalCardLine = androidx.compose.runtime.staticCompositionLocalOf<(MediaItem) -> dev.raven.core.words.Words?> { { null } }
 
+/** How many lines [item]'s card line may take: [usual], or enough for a break's time left, what follows and where everyone stands. */
+internal fun cardLineRoom(item: MediaItem, usual: Int): Int = if (item.onBreak != null) 4 else usual
+
 @Composable
 fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onDisplay: ((RowDisplay) -> Unit)? = null) {
     // Every row style shows titles spoiler-safe (named "Episode 5", blurred, no description).
@@ -429,8 +432,8 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     if (row.key in dev.raven.core.partners.TogetherRow.ROW_KEYS && cards == null) return
     // A card used keeps its group the one shown.
     val actions = if (cards != null) rowActions.withCards(if (groupShown == null) cards else cards.selecting { cards.choice.choose(groupShown.id); cards.select(it) }) else rowActions
-    val partnersInfo by rowActions.container.partners.collectAsState()
-    val standings by rowActions.container.groupStandings.collectAsState()
+    val partnersInfo = LocalPartnersInfo.current
+    val standings = LocalGroupStandings.current
     // A group's card in another row (half-watched with the group, Watching together hidden) says so too.
     fun line(item: dev.raven.core.model.MediaItem) = if ((cards == null || !cards.shares(item)) && item.watchGroupId == null && !dev.raven.core.partners.TogetherRow.ofPlaylist(item)) null else dev.raven.core.partners.TogetherRow.line(item, partnersInfo, standings)?.short
     // Retired styles show as what replaced them (Showcase as Artwork, Full Showcase with the cards hidden).
@@ -488,7 +491,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                             title = item.displayTitle.takeIf { display.showTitles && !display.logoCards },
                             logoUrl = if (display.logoCards) actions.server.logoUrl(item).orEmpty() else null,
                             subtitle = line(item)?.text() ?: listOfNotNull(dev.raven.core.model.AirDates.status(item, dev.raven.android.nowMs())?.text() ?: item.episodeLabel ?: LocalDisplayPrefs.current.yearOf(item), timeLeft(item)).joinToString(" · ").takeIf { display.showTitles && !display.logoCards },
-                            subtitleLines = if (line(item) != null) 2 else 1,
+                            subtitleLines = if (line(item) != null) cardLineRoom(item, 2) else 1,
                             sharedKey = key,
                             onClick = { actions.open(item, key) },
                             onLongClick = cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } },
@@ -506,7 +509,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                             width = cardWidth(CardShape.POSTER, display),
                             title = item.name.takeIf { display.showTitles },
                             subtitle = line(item)?.text() ?: LocalDisplayPrefs.current.yearOf(item).takeIf { display.showTitles },
-                            subtitleLines = if (line(item) != null) 2 else 1,
+                            subtitleLines = if (line(item) != null) cardLineRoom(item, 2) else 1,
                             sharedKey = key,
                             onClick = { actions.open(item, key) },
                             onLongClick = cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } },

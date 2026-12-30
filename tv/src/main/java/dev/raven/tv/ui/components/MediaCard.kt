@@ -201,7 +201,7 @@ fun MediaCard(
                             )
                         }
                         // With a label of its own ("Watch live"), when it is comes first here.
-                        (if (captioned) null else if (st.tag == null) st.partners else st.short)?.text()?.takeIf { it.isNotEmpty() }?.let { partners -> Text(partners, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                        (if (captioned) null else if (st.tag == null) st.partners else st.short)?.text()?.takeIf { it.isNotEmpty() }?.let { partners -> Text(partners, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = if (st.stands == dev.raven.core.words.Words.NONE) 2 else 3, overflow = TextOverflow.Ellipsis) }
                     }
                 }
                 // The marks, side by side at the top right so none sits on another: the user's own

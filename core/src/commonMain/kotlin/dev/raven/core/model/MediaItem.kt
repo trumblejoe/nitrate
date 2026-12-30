@@ -123,6 +123,8 @@ data class MediaItem(
     val playlistName: String? = null,
     /** Not from the server: on the card of a playlist or collection on a watchlist, which of its titles this is, and of how many. */
     val playlistPlace: PlaylistPlaceNote? = null,
+    /** Not from the server: on a watch group's card of a playlist it is on a break in ([watchGroupId]), that break. Null everywhere else. */
+    val onBreak: BreakNote? = null,
 ) {
     /** Played (or its card opened) as part of a rewatch ([playlistId]: core `Rewatches`), not from a playlist. */
     val isRewatch: Boolean get() = dev.raven.core.playlists.PlaylistRuns.isRewatch(playlistId)
@@ -354,3 +356,13 @@ data class AudioFacts(
 /** A broadcast schedule's word on a playlist's card: [line] ("Due tonight", "Next: Tue 12 Oct"); [waiting]: nothing is due until then. */
 @kotlinx.serialization.Serializable
 data class ScheduleNote(val line: dev.raven.core.words.Words, val waiting: Boolean = false)
+
+/**
+ * A playlist's break, on its card: when it ends ([endsAtMs]; null: it starts once [waitingFor] finish what's before it)
+ * and what comes after it ([next]). What it says is worked out as it's shown (core `PlaylistBreaks.line`), so a kept card counts down too.
+ */
+@kotlinx.serialization.Serializable
+data class BreakNote(val endsAtMs: Long?, val waitingFor: List<String> = emptyList(), val next: dev.raven.core.words.Words) {
+    /** Whether it's still on at [nowMs]. */
+    fun lasts(nowMs: Long): Boolean = endsAtMs == null || nowMs < endsAtMs
+}

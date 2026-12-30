@@ -48,6 +48,12 @@ class SampleGroups(invited: Boolean = false) {
 
     val standings = mapOf(stand(scifi, 3, 1), stand(both, 1, 1, 1), stand(movies, 2, 3, 1), stand(feature, 0, 0, 0))
 
+    /** [row] with Will's group on a break in a playlist, 28 days of it left. */
+    fun resting(style: RowStyle = RowStyle.WIDE) = row(style).let { r ->
+        val note = dev.raven.core.model.BreakNote(now + 28 * 86_400_000L - 60_000L, next = dev.raven.core.words.Words.plain("Far Signal: The Return"))
+        r.copy(items = listOf(MediaItem("series-3", "Far Signal in Release Order", ItemKind.PLAYLIST, watchGroupId = "scifi", onBreak = note)) + r.items.drop(1))
+    }
+
     fun row(style: RowStyle = RowStyle.WIDE) = MediaRow(
         TogetherRow.KEY, TogetherRow.TITLE,
         listOf(part("series-3", "Far Signal", 4, "scifi"), part("series-2", "Harbour Lights", 2, "both", 16 * 60_000L), part("series-1", "The Night Reel", 3, movies.id), part("series-4", "Second Feature", 1, feature.id)) +

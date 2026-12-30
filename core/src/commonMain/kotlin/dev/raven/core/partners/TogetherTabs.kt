@@ -2,6 +2,7 @@ package dev.raven.core.partners
 
 import dev.raven.core.model.MediaItem
 import dev.raven.core.model.formatRuntime
+import dev.raven.core.playlists.PlaylistBreaks
 import dev.raven.core.rows.ContinueAndNext
 import dev.raven.core.rows.MediaRow
 import dev.raven.core.words.Words
@@ -98,11 +99,12 @@ object TogetherTabs {
             return Says(Need.PART_WAY, left?.let { words("partners_tab_left", formatRuntime(it)) } ?: ContinueAndNext.IN_PROGRESS)
         }
         if (at != null) return Says(Need.LATER, at, bright = true, atMs = session.startsAtMs)
+        item.onBreak?.takeIf { it.lasts(nowMs) }?.let { return Says(if (it.endsAtMs == null) Need.WAITING else Need.LATER, PlaylistBreaks.line(it, nowMs), atMs = it.endsAtMs ?: 0) }
         val out = TogetherRow.release(item, info, standings)
         if (out?.waiting == true) return Says(Need.LATER, out.at, atMs = out.atMs ?: Long.MAX_VALUE)
         val title = TogetherRow.titleOf(item, standings)
         val k = standings[title] ?: return Says(Need.NEXT, out?.name ?: words("partners_tab_next"))
-        // The title itself in place of a part: nothing of it is left for the user, or it's on a break.
+        // The title itself in place of a part: nothing of it is left for the user.
         if (item.id == title && !k.single) return Says(Need.WAITING, words("partners_tab_waiting"))
         return when (TogetherRow.turnIn(k, setOf(id))) {
             Turn.WAITING -> if (out != null) Says(Need.NEXT, out.name) else Says(Need.WAITING, words("partners_tab_waiting"))

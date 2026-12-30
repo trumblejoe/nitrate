@@ -1,11 +1,13 @@
 package dev.raven.core.playlists
 
+import dev.raven.core.model.ItemImages
 import dev.raven.core.model.ItemKind
 import dev.raven.core.model.MediaItem
 import dev.raven.core.partners.GroupFinish
 import dev.raven.core.partners.GroupMarks
 import dev.raven.core.partners.KeepUp
 import dev.raven.core.partners.PartnerProgress
+import dev.raven.core.partners.PartnersInfo
 import dev.raven.core.partners.SharedShow
 import dev.raven.core.partners.TogetherRow
 import dev.raven.core.partners.WatchGroup
@@ -115,7 +117,25 @@ class PlaylistBreaksTest {
     @Test fun onABreakTheGroupsCardIsThePlaylist() {
         val list = MediaItem("p", "Films", ItemKind.PLAYLIST)
         val k = KeepUp.of("p", films, listOf(PartnerProgress("g", "sam", "Sam", setOf("f1", "f2"), "Film 2", "f3")), listOf(group("f1", "f2")))
-        assertEquals("p", TogetherRow.card(SharedShow(list, films, k, listOf("g"), setOf("g")))?.id)
+        val after = films[2].copy(images = ItemImages(backdrops = listOf("tag")))
+        val card = TogetherRow.card(SharedShow(list, films, k, listOf("g"), mapOf("g" to BreakNow(week, 17 * day, after))))!!
+        assertEquals("p", card.id)
+        // Behind it, the artwork of what follows; its own where it has some.
+        assertEquals("f3" to listOf("tag"), card.images.parentBackdropItemId to card.images.parentBackdrops)
+        val pictured = list.copy(images = ItemImages(backdrops = listOf("own")))
+        assertEquals(pictured, BreakNow(week, 17 * day, after).pictured(pictured))
+        // It says the break, how long is left and what follows, then where everyone stands; once it's over, only that.
+        val info = PartnersInfo(listOf(group("f1", "f2")), emptyList(), emptyList())
+        val said = TogetherRow.line(card, info, mapOf("p" to k), 11 * day)!!
+        assertEquals(listOf("Break", "Break: 6 days left", "Next: Film 3", "Level · Sam level", "6 days left · Next: Film 3 · Level · Sam level"), listOf(said.tag!!, said.word, said.partners, said.stands, said.short).map { it.english() })
+        assertEquals("Break: 6 days left · Next: Film 3", TogetherRow.panelLines(card, info, mapOf("p" to k), 11 * day).first().english())
+        assertNull(TogetherRow.line(card, info, mapOf("p" to k), 17 * day)!!.tag)
+        // Not started: who it waits for. An episode that follows goes by its number and show, with its show's artwork.
+        val episode = MediaItem("e", "The Reveal", ItemKind.EPISODE, seriesName = "The Bear", seasonNumber = 1, indexNumber = 4, images = ItemImages(backdrops = listOf("still"), parentBackdropItemId = "bear", parentBackdrops = listOf("show")))
+        val early = BreakNow(week, null, episode, listOf("Sam"))
+        val waits = TogetherRow.line(card.copy(onBreak = early.note), info, mapOf("p" to k), 11 * day)!!
+        assertEquals("Break: waiting for Sam" to "Next: S1:E4 of The Bear", waits.word.english() to waits.partners.english())
+        assertEquals("bear", early.pictured(list).images.parentBackdropItemId)
         assertEquals("f3", TogetherRow.card(SharedShow(list, films, k, listOf("g")))?.id)
     }
 }

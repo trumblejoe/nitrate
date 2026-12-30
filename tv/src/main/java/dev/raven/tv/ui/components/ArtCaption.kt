@@ -104,7 +104,9 @@ fun ArtCaption(
             // the word (or the day) on a line and everyone under it, else, too many for that, running on.
             val word = st.word.text()
             val partners = st.partners.text()
-            var broken by androidx.compose.runtime.remember(word, partners) { androidx.compose.runtime.mutableStateOf<Boolean?>(null) }
+            // On a break, what follows goes under it and where everyone stands under that.
+            val stands = st.stands.text()
+            var broken by androidx.compose.runtime.remember(word, partners) { androidx.compose.runtime.mutableStateOf<Boolean?>(if (stands.isNotEmpty()) true else null) }
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
                     append(androidx.compose.ui.text.AnnotatedString(word, androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)))
@@ -118,6 +120,7 @@ fun ArtCaption(
                 },
                 color = if (st.bright) androidx.tv.material3.MaterialTheme.colorScheme.primary else Color(0xDDFFFFFF),
             )
+            if (stands.isNotEmpty()) Text(stands, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = textAlign, color = Color(0xDDFFFFFF))
         }
         if (!compact && !minimal && showOverview) dev.raven.tv.ui.partners.plotOf(item)?.let {
             Text(it, style = if (steady) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium, maxLines = if (steady && standingLines > 1) 1 else 2, overflow = TextOverflow.Ellipsis,

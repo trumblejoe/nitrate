@@ -3511,6 +3511,28 @@ class ScreenshotTest {
         lists.firstOrNull { it.name == "Saturday mornings" }?.let { l -> dev.raven.mobile.ui.DetailsScreen(a, "series-1", null, playlist = l.run(l.titles.first())) }
     }
 
+    /** A group on a break in a playlist: its card says so, how long is left and what follows. */
+    @Test fun togetherBreak() {
+        val groups = dev.raven.testing.SampleGroups()
+        shoot("phone-together-break") { a ->
+            androidx.compose.runtime.CompositionLocalProvider(dev.raven.mobile.ui.LocalPartnersInfo provides groups.info, dev.raven.mobile.ui.LocalGroupStandings provides groups.standings) {
+                dev.raven.mobile.ui.TogetherHost(a, true) {
+                    androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp)) {
+                        dev.raven.mobile.ui.CinematicRow(groups.resting(), dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.WIDE, showTitles = true), a)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Sci-Fi Shows").performClick(); settle(800)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/phone-together-break-chosen.png")
+        compose.onAllNodesWithText("Break: 28 days left", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("28 days left · Next: Far Signal: The Return · Ahead · Will 2 behind", substring = true).onFirst().assertExists().also { n ->
+            val laid = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            n.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(laid)
+            check(!laid.single().hasVisualOverflow) { "all of it shown, where everyone stands too" }
+        }
+    }
+
     /** One title at a time over its picture: the names and people at the top of it. */
     @Test fun togetherGroupsShowcase() = shoot("phone-together-groups-showcase") { a ->
         val groups = dev.raven.testing.SampleGroups()
