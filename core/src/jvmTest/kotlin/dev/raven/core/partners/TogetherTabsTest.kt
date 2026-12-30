@@ -113,6 +113,15 @@ class TogetherTabsTest {
         assertEquals(listOf("Alpha-2", "Bravo-2", "Charlie-3"), ordered.cards.map { it.item.id })
     }
 
+    /** A group on a break says so beside its name, after what can be watched now. */
+    @Test fun aBreakIsSaidBesideTheGroupsName() {
+        val (resting, yours) = group("a", "Alpha", "Will") to group("b", "Bravo", "Kim")
+        val list = MediaItem("Alpha", "Alpha", ItemKind.PLAYLIST, watchGroupId = "a", onBreak = dev.raven.core.model.BreakNote(now + 28 * 24 * hour, next = Words.plain("Part 3")))
+        val tabs = TogetherTabs.of(row(list, next(yours, 1)), PartnersInfo(listOf(resting, yours), emptyList(), emptyList()), mapOf(stand(resting, 2, 2), stand(yours, 1, 1)), now)
+        assertEquals(listOf("b", "a"), tabs.map { it.id })
+        assertEquals("plbreak_now(plbreak_left_days(28))", tabs.last().status.said())
+    }
+
     @Test fun oneGroupAloneLeavesTheRowAsItIs() {
         val g = group("a", "Alpha", "Will")
         val row = row(next(g, 1))

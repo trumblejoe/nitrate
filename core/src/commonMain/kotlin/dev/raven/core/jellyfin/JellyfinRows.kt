@@ -574,9 +574,9 @@ private typealias RowTitles = Pair<List<MediaItem>, List<dev.raven.core.partners
 
 private fun unnamed(id: String, name: String) = MediaItem(id, name, ItemKind.SERIES)
 
-/** Where the groups holding title [id] are on one of its breaks now ([items]: its parts). */
-private fun resting(guide: dev.raven.core.playlists.PlaylistGuide?, id: String, items: List<MediaItem>, holding: List<dev.raven.core.partners.WatchGroup>): Set<String> =
-    if (guide == null) emptySet() else holding.filter { !it.followsBroadcast(id) && onBreak(guide, items, it) }.map { it.id }.toSet()
+/** The breaks the groups holding title [id] are on now, by group ([items]: its parts). */
+private fun resting(guide: dev.raven.core.playlists.PlaylistGuide?, id: String, items: List<MediaItem>, holding: List<dev.raven.core.partners.WatchGroup>): Map<String, dev.raven.core.playlists.BreakNow> =
+    if (guide == null) emptyMap() else holding.filter { !it.followsBroadcast(id) }.mapNotNull { g -> breakOf(guide, items, g)?.let { g.id to it } }.toMap()
 
 /** The row's titles from the Companion's one answer ([all]). */
 private suspend fun JellyfinClient.cardsAtOnce(
@@ -589,7 +589,7 @@ private suspend fun JellyfinClient.cardsAtOnce(
     val shown = titles.mapNotNull { known[it.id] }
     // Only a playlist with breaks needs its entries themselves: a break goes by the show or season it follows.
     val breaks = shown.filter { it.id in guides }.map { t ->
-        async { t.id to runCatching { resting(guides[t.id], t.id, titleItems(t.id), info.on(t.id)) }.getOrDefault(emptySet()) }
+        async { t.id to runCatching { resting(guides[t.id], t.id, titleItems(t.id), info.on(t.id)) }.getOrDefault(emptyMap()) }
     }.associate { it.await() }
     val keepUps = shown.associate { it.id to it.keepUp(info.groups) }
     // What a card shows that didn't come along (the groups changed in between, or a break's playlist): asked for together.
@@ -635,6 +635,6 @@ private suspend fun JellyfinClient.cardsByTitle(
 /** The Companion says when everyone in a group finished a part, and which breaks it passed. */
 private const val GROUP_BREAKS = "groupbreaks"
 
-/** Whether [group] is on one of [guide]'s breaks now. */
-private fun onBreak(guide: dev.raven.core.playlists.PlaylistGuide, items: List<MediaItem>, group: dev.raven.core.partners.WatchGroup): Boolean =
-    dev.raven.core.playlists.PlaylistBreaks.now(guide, dev.raven.core.partners.GroupMarks.playlistAsGroupSees(group, items), emptySet(), Clock.System.now().toEpochMilliseconds(), group) != null
+/** The one of [guide]'s breaks [group] is on now, if any. */
+private fun breakOf(guide: dev.raven.core.playlists.PlaylistGuide, items: List<MediaItem>, group: dev.raven.core.partners.WatchGroup): dev.raven.core.playlists.BreakNow? =
+    dev.raven.core.playlists.PlaylistBreaks.now(guide, dev.raven.core.partners.GroupMarks.playlistAsGroupSees(group, items), emptySet(), Clock.System.now().toEpochMilliseconds(), group)

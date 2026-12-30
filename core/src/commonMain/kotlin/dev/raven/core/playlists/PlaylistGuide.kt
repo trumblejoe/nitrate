@@ -1,7 +1,11 @@
 package dev.raven.core.playlists
 
+import dev.raven.core.model.BreakNote
+import dev.raven.core.model.ItemKind
 import dev.raven.core.model.MediaItem
 import dev.raven.core.partners.GroupMarks
+import dev.raven.core.partners.SessionWords
+import dev.raven.core.partners.TogetherRow
 import dev.raven.core.partners.WatchGroup
 import dev.raven.core.partners.WatchPartners
 import dev.raven.core.words.Words
@@ -61,8 +65,27 @@ sealed interface BreakPlace {
     data object Past : BreakPlace
 }
 
-/** A break being waited out ([endsAtMs]; null: it hasn't started, others in the group aren't there yet), and what follows it. */
-data class BreakNow(val pause: PlaylistBreak, val endsAtMs: Long?, val next: MediaItem)
+/** A break being waited out ([endsAtMs]; null: it hasn't started, others in the group ([waitingFor]) aren't there yet), and what follows it. */
+data class BreakNow(val pause: PlaylistBreak, val endsAtMs: Long?, val next: MediaItem, val waitingFor: List<String> = emptyList()) {
+    /** What the playlist's card says of it. An episode after it goes by its number, never its name. */
+    val note: BreakNote get() = BreakNote(
+        endsAtMs, waitingFor,
+        if (next.kind == ItemKind.EPISODE) SessionWords.what(TogetherRow.shortLabel(next), next.seriesName.orEmpty()) else Words.plain(next.name),
+    )
+
+    /** [playlist] with the artwork of what follows behind it, where it has none of its own: an episode's show's, as its own picture could give it away. */
+    fun pictured(playlist: MediaItem): MediaItem {
+        val own = playlist.images
+        if (own.backdrops.isNotEmpty() || own.parentBackdrops.isNotEmpty()) return playlist
+        val after = next.images
+        val images = when {
+            next.kind != ItemKind.EPISODE && after.backdrops.isNotEmpty() -> own.copy(parentBackdropItemId = next.id, parentBackdrops = after.backdrops)
+            after.parentBackdropItemId != null -> own.copy(parentBackdropItemId = after.parentBackdropItemId, parentBackdrops = after.parentBackdrops)
+            else -> return playlist
+        }
+        return playlist.copy(images = images)
+    }
+}
 
 /**
  * The rules for a playlist's breaks, by its own record ([PlaylistRecords.apply]d entries and the record's
@@ -109,7 +132,7 @@ object PlaylistBreaks {
         return guide?.breaks.orEmpty().firstNotNullOfOrNull { b ->
             when (val p = place(b, entries, watched, nowMs, group)) {
                 is BreakPlace.Waiting -> p.endsAtMs?.let { BreakNow(b, it, next) }
-                is BreakPlace.WaitingFor -> BreakNow(b, null, next)
+                is BreakPlace.WaitingFor -> BreakNow(b, null, next, p.names)
                 else -> null
             }
         }
@@ -139,6 +162,10 @@ object PlaylistBreaks {
             else -> plural("plbreak_left_minutes", of(MINUTE), of(MINUTE))
         }
     }
+
+    /** "Break: 6 days left", or "Break: waiting for Sam" before it has started. */
+    fun line(note: BreakNote, nowMs: Long): Words =
+        note.endsAtMs?.let { words("plbreak_now", left(it, nowMs)) } ?: words("plbreak_now_waiting_for", WatchPartners.names(note.waitingFor))
 
     private const val MINUTE = 60_000L
     private const val HOUR = 60 * MINUTE
@@ -179,10 +206,7 @@ class PlaylistPauses(
     }
 
     /** "Break: 6 days left" (or "Break: waiting for Sam"), in Continue's place while one counts down. */
-    val nowLine: Words? get() = now?.let { n ->
-        val names = (place(n.pause) as? BreakPlace.WaitingFor)?.names
-        if (names != null) words("plbreak_now_waiting_for", WatchPartners.names(names)) else n.endsAtMs?.let { words("plbreak_now", PlaylistBreaks.left(it, atMs)) }
-    }
+    val nowLine: Words? get() = now?.let { PlaylistBreaks.line(it.note, atMs) }
 
     companion object {
         val NONE = PlaylistPauses(null, emptyList(), emptySet(), 0)

@@ -6,6 +6,9 @@ import dev.raven.core.words.joined
 import dev.raven.core.words.plural
 import dev.raven.core.words.words
 import dev.raven.core.model.ItemKind
+import dev.raven.core.playlists.BreakNow
+import dev.raven.core.playlists.PlaylistBreaks
+import dev.raven.core.playlists.PlaylistGuideWords
 import dev.raven.core.model.MediaItem
 
 /** Whose move it is in a shared show: the user's, the user's to catch up, or the others'. */
@@ -38,8 +41,8 @@ class SharedShow(
     val episodes: List<MediaItem>,
     val keepUp: KeepUp,
     val groupIds: List<String> = TogetherRow.groupsOf(keepUp),
-    /** The groups on a break in it (a playlist's, core `PlaylistBreaks`): their card is the title itself until it's over. */
-    val onBreak: Set<String> = emptySet(),
+    /** The groups on a break in it (a playlist's, core `PlaylistBreaks`): their card is the title itself until it's over, saying so ([MediaItem.onBreak]). */
+    val onBreak: Map<String, BreakNow> = emptyMap(),
 )
 
 /**
@@ -216,7 +219,7 @@ object TogetherRow {
     fun cardsOf(show: SharedShow): List<TogetherCard> =
         show.groupIds.mapNotNull { g ->
             val turn = turnIn(show.keepUp, setOf(g))
-            val next = show.series?.takeIf { g in show.onBreak } ?: nextOf(show, g) ?: show.series?.takeIf { turn == Turn.WAITING }
+            val next = show.onBreak[g]?.let { b -> show.series?.let { b.pictured(it).copy(onBreak = b.note) } } ?: nextOf(show, g) ?: show.series?.takeIf { turn == Turn.WAITING }
             next?.let { TogetherCard(it.copy(watchGroupId = g), g, show.keepUp.seriesId, turn) }
         }.sortedBy { it.turn.ordinal }
 
@@ -416,7 +419,7 @@ object TogetherRow {
      * Blasters · Kim is level with you"), a session going on, and when a part not out yet opens. The
      * schedule itself is on the group's page.
      */
-    fun panelLines(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): List<Words> {
+    fun panelLines(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>, nowMs: Long = kotlin.time.Clock.System.now().toEpochMilliseconds()): List<Words> {
         val title = titleOf(item, standings)
         val groups = info?.on(title ?: "").orEmpty().filter { item.watchGroupId == null || it.id == item.watchGroupId }
         if (title == null || groups.isEmpty() || inviteFor(item, info) != null) return listOfNotNull(line(item, info, standings)?.long)
@@ -429,7 +432,8 @@ object TogetherRow {
         val opens = PartLock.of(item, info, standings)?.takeIf { !it.together }?.let { l ->
             l.opens?.let { words("partners_panel_opens", shortLabel(item), it) } ?: words("partners_panel_opens_later", shortLabel(item))
         }
-        return stands + listOfNotNull(live, opens)
+        val rest = item.onBreak?.takeIf { it.lasts(nowMs) }?.let { listOf(PlaylistBreaks.line(it, nowMs), PlaylistGuideWords.next(it.next)).joined() }
+        return listOfNotNull(rest) + stands + listOfNotNull(live, opens)
     }
 
     /**
@@ -452,13 +456,15 @@ object TogetherRow {
         nowMs: Long = kotlin.time.Clock.System.now().toEpochMilliseconds(),
         people: Boolean = true,
     ): Standing? {
+        val rest = item.onBreak?.takeIf { it.lasts(nowMs) }
         val stands = standingOf(item, info, standings).let { if (people || item.watchGroupId == null || ofPlaylist(item)) it else it?.copy(partners = Words.NONE) }
         info?.liveOn(item.watchGroupId)?.let { return liveLine(it, item, stands) }
-        val st = stands ?: return null
+        // On a break nobody is ahead or behind: that it is one, how long is left and what follows, in place of where everyone stands.
+        val st = stands ?: if (rest != null) Standing(Words.NONE, Words.NONE) else return null
         val party = sessionOn(item, info)
         val which = which(item, info, standings)
         val release = release(item, info, standings)
-        val partners = st.partners.takeIf { it != Words.NONE }
+        val partners = if (rest != null) PlaylistBreaks.line(rest, nowMs) else st.partners.takeIf { it != Words.NONE }
         fun scheduled(tag: Words, at: Words, bright: Boolean, vararg rest: Words?): Standing = listOfNotNull(*rest).let { under ->
             Standing(
                 (listOf(at) + under).joined(), st.long, word = listOf(tag, at).joined(), partners = if (under.isEmpty()) Words.NONE else under.joined(),
@@ -472,6 +478,12 @@ object TogetherRow {
         }
         // The one to be there for comes first; a part that comes out before it is said under it.
         party?.liveAt(nowMs)?.let { return scheduled(WatchParty.WATCH_LIVE, it, true, release?.out, partners, which) }
+        if (rest != null) {
+            val now = PlaylistBreaks.line(rest, nowMs)
+            val under = listOfNotNull(PlaylistGuideWords.next(rest.next), which).joined()
+            val left = rest.endsAtMs?.let { PlaylistBreaks.left(it, nowMs) } ?: words("plbreak_waiting_for", WatchPartners.names(rest.waitingFor))
+            return Standing(listOf(left, under).joined(), listOf(now, under).joined(), word = now, partners = under, tag = words("plbreak_name"), brief = now)
+        }
         release?.let { return scheduled(it.name, it.at, false, partners, which).let { s -> if (it.waiting) s.copy(brief = it.at) else s } }
         if (which == null) return st
         return st.copy(short = listOf(st.short, which).joined(), partners = listOfNotNull(partners, which).joined())
