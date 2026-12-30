@@ -132,7 +132,7 @@ class PlaybackSession(
         if (upmixLayout() == upmix.active) return
         val layout = upmixLayout()
         logSaid { "Upmix ${layout?.label?.string() ?: "off"} ($why): setting the sound up again" }
-        _plan.value?.let { play(it, exo.currentPosition, _item.value?.name.orEmpty(), keepPaused = !exo.playWhenReady) }
+        _plan.value?.let { play(it, here(), _item.value?.name.orEmpty(), keepPaused = !exo.playWhenReady) }
     }
 
     /** Audio sync, read on the playback thread by the audio sink. */
@@ -279,7 +279,7 @@ class PlaybackSession(
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false).build()
         if (from != null && exo.isCurrentMediaItemSeekable) exo.seekTo(from)
         stutterWatch.reset()
-        log("Refresh rate: playing from ${from ?: exo.currentPosition} ms with sound")
+        log("Refresh rate: playing from ${from ?: here()} ms with sound")
     }
 
     /** The surface the picture is drawn on (PlayerView's), for [applyFrameRateHint]. */
@@ -732,6 +732,11 @@ class PlaybackSession(
         events.addLast("${clock.format(java.util.Date())}  $message")
     }
 
+    private fun logSkip(l: dev.raven.core.playback.SkipLog.Line) = synchronized(events) {
+        if (l.replaces != null && events.lastOrNull()?.endsWith("  ${l.replaces}") == true) events.removeLast()
+        log(l.text)
+    }
+
     /**
      * Extended media information for what's playing: the file and its streams, the server's
      * picks, what the player has and what's on, how subtitles are drawn ([styled] is the user's
@@ -805,7 +810,73 @@ class PlaybackSession(
     suspend fun deviceCheck(): dev.raven.core.playback.DeviceCheck? = runCatching { settings.current().deviceCheck }.getOrNull()
 
     /** What the player did recently, oldest first. */
-    fun eventLog(): List<String> = synchronized(events) { events.toList() }
+    fun eventLog(): List<String> = synchronized(events) { events.toList() } +
+        pieces.lines().let { if (it.isEmpty()) it else listOf("The stream's latest pieces, as asked for:") + it } // English on purpose: the playback log
+
+    /** Notices the playback landing somewhere nobody skipped to ([lookForLeap]). */
+    private val leapWatch = dev.raven.core.playback.LeapWatch()
+    private val skipLog = dev.raven.core.playback.SkipLog()
+
+    /** Whose skip is being carried out ([skipping]); null: Raven's own. */
+    private var skipBy: dev.raven.core.playback.SkipBy? = null
+
+    /** The pieces of a converted stream, for the log. */
+    private lateinit var pieces: WatchedPieces
+
+    /** Seeks made in [block] are logged as [by]'s (the first said counts: the controls carry out others' skips too). */
+    private inline fun <T> skipping(by: dev.raven.core.playback.SkipBy, block: () -> T): T {
+        val outer = skipBy
+        skipBy = outer ?: by
+        try { return block() } finally { skipBy = outer }
+    }
+
+    /** To [positionMs], for [by] (the log says who). */
+    fun skipTo(positionMs: Long, by: dev.raven.core.playback.SkipBy) = skipping(by) { seekTo(positionMs) }
+
+    /** Whether positions in what's playing can be judged: a channel's move with its window, and a file without an index starts over by itself. */
+    private fun leapsCount() = _plan.value != null && exo.isCurrentMediaItemSeekable && !exo.isCurrentMediaItemLive
+
+    /**
+     * Where the playback is, for everything that shows, saves or goes on from it: the player's
+     * position, or the last good one for the moment after a leap nobody asked for.
+     */
+    private fun here(): Long {
+        val at = exo.currentPosition
+        return if (leapsCount()) leapWatch.good(at, android.os.SystemClock.elapsedRealtime(), exo.playbackParameters.speed) else at
+    }
+
+    /**
+     * Playback that landed somewhere else in the title by itself goes back to where it was: the
+     * stream loaded again from there, then (converted by the server) a new one, then left alone
+     * ([dev.raven.core.playback.LeapWatch]). True when it's going back. Nothing is shown.
+     */
+    private fun lookForLeap(): Boolean {
+        val p = _plan.value ?: return false
+        // Already on the way to another stream: judged again once that plays (until then [here] keeps the good position).
+        if (!leapsCount() || startJob?.isActive == true) return false
+        val converted = p.method != PlayMethod.DIRECT_PLAY && localProgress == null
+        val leap = leapWatch.look(exo.currentPosition, android.os.SystemClock.elapsedRealtime(), exo.playbackParameters.speed, converted) ?: return false
+        val time = dev.raven.core.playback.SkipLog.Companion::filmTime
+        log("Playback leaped ${time(leap.fromMs)} -> ${time(leap.toMs)} with nobody skipping: " + when (leap.then) { // English on purpose: the playback log
+            dev.raven.core.playback.LeapWatch.Then.RELOAD -> "loading it again from where it was" // English on purpose: the playback log
+            dev.raven.core.playback.LeapWatch.Then.NEW_STREAM -> "the same place again, so asking the server for a new stream" // English on purpose: the playback log
+            dev.raven.core.playback.LeapWatch.Then.PLAY_ON -> "loading it again didn't help, so playing on" // English on purpose: the playback log
+        })
+        pieces.lines().takeLast(LEAP_PIECES).forEach(::log)
+        if (leap.then == dev.raven.core.playback.LeapWatch.Then.PLAY_ON) return false
+        // Raven's own reload: its buffering isn't a stall, and the sound's jump isn't a fault to offer a fix for.
+        seekedAt = System.currentTimeMillis()
+        stutterWatch.reset()
+        syncWatch.settling(System.currentTimeMillis())
+        when {
+            // Watching together: the group keeps its own time, and says when to play.
+            inGroup -> exo.seekTo(leap.fromMs)
+            leap.then == dev.raven.core.playback.LeapWatch.Then.NEW_STREAM ->
+                restart(leap.fromMs, forceTranscode = forcedTranscode, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex)
+            else -> play(p, leap.fromMs, _item.value?.name.orEmpty(), keepPaused = !exo.playWhenReady)
+        }
+        return true
+    }
 
     /** Set for a downloaded file: where progress goes instead of the server. */
     private var localProgress: (suspend (positionMs: Long, durationMs: Long, ended: Boolean) -> Unit)? = null
@@ -834,6 +905,7 @@ class PlaybackSession(
         val http = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(mapOf("Authorization" to server.authorizationHeader()))
+        pieces = WatchedPieces(http, ::log)
         // Night mode sits in the audio path; it's off (passes audio through) until switched on.
         val renderers = object : DefaultRenderersFactory(context) {
             // Raven's software video decoder, after the device's own: only for video it can't decode.
@@ -956,7 +1028,7 @@ class PlaybackSession(
                 log("Dolby Vision profile 7: ${layers.label}, enhancement layer ${bytes / 1024} KB a frame, removed before the decoder")
                 _item.value?.id?.let { onDvLayers(it, layers) }
             },
-        )).setDataSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, http))
+        )).setDataSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, pieces))
         ExoPlayer.Builder(context)
             .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setTargetBufferBytes(readAhead).setPrioritizeTimeOverSizeThresholds(false).build())
             .setRenderersFactory(renderers)
@@ -984,11 +1056,15 @@ class PlaybackSession(
             val g = group ?: return super.setPlayWhenReady(playWhenReady)
             if (playWhenReady) g.requestPlay() else g.requestPause()
         }
-        override fun seekTo(positionMs: Long) = group?.requestSeek(positionMs) ?: if (cantSkip()) offerRepackage() else super.seekTo(positionMs)
-        override fun seekTo(mediaItemIndex: Int, positionMs: Long) = group?.requestSeek(positionMs)
-            ?: if (mediaItemIndex == exo.currentMediaItemIndex && cantSkip()) offerRepackage() else super.seekTo(mediaItemIndex, positionMs)
-        override fun seekBack() = group?.requestSeek(exo.currentPosition - exo.seekBackIncrement) ?: if (cantSkip()) offerRepackage() else super.seekBack()
-        override fun seekForward() = group?.requestSeek(exo.currentPosition + exo.seekForwardIncrement) ?: if (cantSkip()) offerRepackage() else super.seekForward()
+        // Never a place it only leaped to: see [here].
+        override fun getCurrentPosition() = here()
+        override fun seekTo(positionMs: Long) = skipping(dev.raven.core.playback.SkipBy.CONTROLS) { group?.requestSeek(positionMs) ?: if (cantSkip()) offerRepackage() else super.seekTo(positionMs) }
+        override fun seekTo(mediaItemIndex: Int, positionMs: Long) = skipping(dev.raven.core.playback.SkipBy.CONTROLS) {
+            group?.requestSeek(positionMs)
+                ?: if (mediaItemIndex == exo.currentMediaItemIndex && cantSkip()) offerRepackage() else super.seekTo(mediaItemIndex, positionMs)
+        }
+        override fun seekBack() = skipping(dev.raven.core.playback.SkipBy.CONTROLS) { group?.requestSeek(here() - exo.seekBackIncrement) ?: if (cantSkip()) offerRepackage() else super.seekBack() }
+        override fun seekForward() = skipping(dev.raven.core.playback.SkipBy.CONTROLS) { group?.requestSeek(here() + exo.seekForwardIncrement) ?: if (cantSkip()) offerRepackage() else super.seekForward() }
     }
 
     /**
@@ -1016,7 +1092,7 @@ class PlaybackSession(
         _skipOffer.value = false
         repackaged = true
         log("Repackaged on the server so it can be skipped through")
-        restart(exo.currentPosition, forceTranscode = forcedTranscode, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex)
+        restart(here(), forceTranscode = forcedTranscode, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex)
     }
 
     /** "Repackage" put aside: offered again at the next skip. */
@@ -1027,9 +1103,9 @@ class PlaybackSession(
     val controls = object : PlaybackControls {
         override val isPlaying get() = exo.isPlaying
         override fun togglePlay() = if (exo.isPlaying) player.pause() else player.play()
-        override fun seekBy(deltaMs: Long) = player.seekTo((exo.currentPosition + deltaMs).coerceAtLeast(0))
+        override fun seekBy(deltaMs: Long) = player.seekTo((here() + deltaMs).coerceAtLeast(0))
         override val item get() = _item.value
-        override val positionMs get() = exo.currentPosition
+        override val positionMs get() = here()
         override fun seekTo(ms: Long) = player.seekTo(ms.coerceAtLeast(0))
     }
 
@@ -1037,7 +1113,7 @@ class PlaybackSession(
     private val syncPlayer = object : SyncPlayer {
         var loading: String? = null
         override val itemId get() = loading ?: _item.value?.id
-        override val positionMs get() = exo.currentPosition
+        override val positionMs get() = here()
         override val isPlaying get() = exo.isPlaying
         override val isReady get() = loading == null && _plan.value != null && exo.playbackState == Player.STATE_READY
         override fun load(itemId: String, startMs: Long) {
@@ -1048,7 +1124,7 @@ class PlaybackSession(
                         startJob?.cancel()
                         forgetItemState()
                         _item.value = it
-                        _plan.value?.let { old -> server.reportStopped(old, exo.currentPosition, goesOn = old.itemId == itemId) }
+                        _plan.value?.let { old -> server.reportStopped(old, here(), goesOn = old.itemId == itemId) }
                         _plan.value = null
                         loading = null
                         restart(startMs, forceTranscode = false, useMemory = true)
@@ -1062,7 +1138,7 @@ class PlaybackSession(
         }
         override fun play() = exo.play()
         override fun pause() = exo.pause()
-        override fun seek(positionMs: Long) = exo.seekTo(positionMs.coerceAtLeast(0))
+        override fun seek(positionMs: Long) = skipping(dev.raven.core.playback.SkipBy.GROUP) { exo.seekTo(positionMs.coerceAtLeast(0)) }
         override fun setRate(rate: Float) = exo.setPlaybackSpeed(rate)
         override fun stop() = onEnded()
     }
@@ -1081,7 +1157,7 @@ class PlaybackSession(
                     _speed.value = 1f
                     exo.setPlaybackSpeed(1f)
                     val id = syncPlayer.itemId ?: pendingItem?.first
-                    if (id != null) syncPlay.attach(syncPlayer, id, if (_plan.value != null) exo.currentPosition else pendingItem?.second ?: 0)
+                    if (id != null) syncPlay.attach(syncPlayer, id, if (_plan.value != null) here() else pendingItem?.second ?: 0)
                 } else if (!joined && group != null) {
                     syncPlay.detach(syncPlayer)
                     group = null
@@ -1119,7 +1195,7 @@ class PlaybackSession(
                 _error.value = dev.raven.core.words.words("player_failed_code", e.errorCodeName)
                 return
             }
-            val at = exo.currentPosition
+            val at = here()
             // A file the server can't find (404): converting can't help, as the server can't read it either.
             val missing = (e.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.takeIf { it.responseCode == 404 || it.responseCode == 410 }
             if (missing != null) {
@@ -1197,6 +1273,8 @@ class PlaybackSession(
             log("State ${when (state) { Player.STATE_BUFFERING -> "buffering"; Player.STATE_READY -> "ready"; Player.STATE_ENDED -> "ended"; else -> "idle" }} at ${exo.currentPosition}ms")
             group?.onPlayerState()
             if (state != Player.STATE_ENDED) return
+            // Ended only because it leaped to the end: back to where it was.
+            if (lookForLeap()) return
             group?.let { g ->
                 // The group moves on to its next item, or everyone's done.
                 val q = g.queue.value
@@ -1323,7 +1401,8 @@ class PlaybackSession(
         }
         scope.launch {
             while (isActive) {
-                _progress.value = Progress(exo.currentPosition, exo.duration.coerceAtLeast(0))
+                lookForLeap()
+                _progress.value = Progress(here(), exo.duration.coerceAtLeast(0))
                 delay(500)
             }
         }
@@ -1336,7 +1415,7 @@ class PlaybackSession(
                 if (steady) smoothMs += dev.raven.core.playback.SyncWatch.CLOCK_EVERY_MS
                 if (steady && System.currentTimeMillis() - seekedAt > SETTLE_AFTER_SEEK_MS) stutterWatch.played(dev.raven.core.playback.SyncWatch.CLOCK_EVERY_MS)
                 lookAtPace(steady && System.currentTimeMillis() - seekedAt > SETTLE_AFTER_SEEK_MS, dev.raven.core.playback.SyncWatch.CLOCK_EVERY_MS)
-                val fixed = syncWatch.clock(exo.currentPosition, System.currentTimeMillis(), steady)
+                val fixed = syncWatch.clock(here(), System.currentTimeMillis(), steady)
                 if (syncWatch.stalls > stallsBefore) log(
                     if (syncWatch.lastJumpWasReturn) "Sound clock jumped back (${syncWatch.lastStallMs} ms): its timing wobbled, the sound didn't stop; not drift"
                     else "Sound clock jumped (${syncWatch.lastStallMs} ms): the sound held up, or its timing wobbled; not drift, so not lined up again",
@@ -1345,7 +1424,7 @@ class PlaybackSession(
                 if (autoResync) {
                     log("Sound and picture drifted ${drift} ms apart; lined up again")
                     // A seek to where it is sets the sound output up afresh, as stopping and playing again does.
-                    exo.seekTo(exo.currentPosition)
+                    exo.seekTo(here())
                 } else {
                     log("Sound and picture drifted ${drift} ms apart")
                 }
@@ -1463,11 +1542,18 @@ class PlaybackSession(
             }
 
             override fun onPositionDiscontinuity(e: AnalyticsListener.EventTime, oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (reason != Player.DISCONTINUITY_REASON_INTERNAL) {
+                    leapWatch.moved(newPosition.positionMs, android.os.SystemClock.elapsedRealtime())
+                    pieces.skipped()
+                }
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) skipLog.skipped(
+                    oldPosition.positionMs, newPosition.positionMs, skipBy ?: dev.raven.core.playback.SkipBy.RAVEN, android.os.SystemClock.elapsedRealtime(),
+                )?.let(::logSkip)
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) { seekedAt = System.currentTimeMillis(); stutterWatch.reset() }
                 when (reason) {
                     // A jump nobody asked for, within one item: the file's own timing.
                     Player.DISCONTINUITY_REASON_INTERNAL ->
-                        if (oldPosition.mediaItemIndex == newPosition.mediaItemIndex) { syncWatch.timingJump(System.currentTimeMillis()); syncChanged() }
+                        if (oldPosition.mediaItemIndex == newPosition.mediaItemIndex && !lookForLeap()) { syncWatch.timingJump(System.currentTimeMillis()); syncChanged() }
                     else -> syncWatch.settling(System.currentTimeMillis())
                 }
             }
@@ -1494,6 +1580,10 @@ class PlaybackSession(
 
             override fun onAudioSinkError(e: AnalyticsListener.EventTime, audioSinkError: Exception) {
                 log("Audio output error: ${audioSinkError::class.simpleName}: ${audioSinkError.message}")
+                // The sound's time leaped far away: [lookForLeap] sees to it, with nothing to offer.
+                val far = (audioSinkError as? androidx.media3.exoplayer.audio.AudioSink.UnexpectedDiscontinuityException)
+                    ?.let { kotlin.math.abs(it.actualPresentationTimeUs - it.expectedPresentationTimeUs) / 1000 > dev.raven.core.playback.LeapWatch.LEAP_MS } == true
+                if (far && leapsCount()) return
                 syncWatch.soundRestarted(System.currentTimeMillis())
                 syncChanged()
             }
@@ -1563,7 +1653,7 @@ class PlaybackSession(
         scope.launch {
             while (isActive) {
                 delay(250)
-                if (exo.currentPosition >= endMs && _plan.value != null) {
+                if (here() >= endMs && _plan.value != null) {
                     exo.pause()
                     onEnded()
                     break
@@ -1657,7 +1747,7 @@ class PlaybackSession(
             while (isActive) {
                 delay(PROGRESS_INTERVAL_MS)
                 noteWatchedAt()
-                localProgress?.invoke(exo.currentPosition, exo.duration.coerceAtLeast(0), false)
+                localProgress?.invoke(here(), exo.duration.coerceAtLeast(0), false)
             }
         }
     }
@@ -1805,6 +1895,8 @@ class PlaybackSession(
         applyThreeD()
         // Jellyfin's HLS playlists span the whole file, so every method seeks client-side.
         fileAt = System.currentTimeMillis()
+        leapWatch.moved(startMs, android.os.SystemClock.elapsedRealtime())
+        pieces.skipped()
         if (resuming && startMs > 0 && p.method == PlayMethod.DIRECT_PLAY && !inGroup) exo.setMediaSource(
             FullFrameStart(mediaSources.createMediaSource(media)) { from, asked -> log("Resumes from the full frame at ${from}ms, ${asked - from} ms before where it was left") }, startMs,
         ) else exo.setMediaItem(media, startMs)
@@ -1874,7 +1966,7 @@ class PlaybackSession(
         val mime = (e as? ExoPlaybackException)?.takeIf { it.type == ExoPlaybackException.TYPE_RENDERER }?.rendererFormat?.sampleMimeType
         if (!MimeTypes.isVideo(mime)) return false
         val out = dev.raven.core.playback.DeviceCapabilities.VIDEO_CODECS.entries.firstOrNull { it.value == mime }?.key
-        val at = exo.currentPosition
+        val at = here()
         val ravenFailed = out == null || out in ravenTried || out in (measuredIn?.ravenDecoder ?: emptySet())
         if (!ravenFailed && ravenTakes(out!!, failed, picture = true)) {
             ravenTried = ravenTried + out
@@ -1919,7 +2011,7 @@ class PlaybackSession(
             log("Sound: the device's decoder gave $channels of the file's ${format.channelCount} channels; Raven's decoder can't take ${part ?: format.sampleMimeType}, so it stays folded down")
             return
         }
-        val at = exo.currentPosition
+        val at = here()
         ravenTried = ravenTried + part
         foldedTo = Folded(format.sampleMimeType, channels, raven = true)
         updateRavenMimes()
@@ -2050,7 +2142,7 @@ class PlaybackSession(
                     if (readings.size > dev.raven.core.playback.ServerBehind.NEEDED) readings.removeFirst()
                     // Converting slower than the film plays (and not far ahead): offer a smaller conversion, once per play; never by itself.
                     val film = p.source.streams.firstOrNull { it.kind == StreamKind.VIDEO }?.frameRate
-                    val behind = dev.raven.core.playback.ServerBehind.behind(readings.toList(), film, exo.duration.takeIf { it > 0 }, exo.currentPosition)
+                    val behind = dev.raven.core.playback.ServerBehind.behind(readings.toList(), film, exo.duration.takeIf { it > 0 }, here())
                     if (behind != null && !offeredBehind && _lowerQualityOffer.value == null && _plan.value?.playSessionId == p.playSessionId) {
                         nextLowerQuality(p)?.let { to ->
                             offeredBehind = true
@@ -2142,7 +2234,7 @@ class PlaybackSession(
     /** Applies a fix from [diagnosis] and asks the server again from the same spot. */
     fun applyFix(fix: dev.raven.core.playback.PlaybackFix) {
         val p = _plan.value ?: return
-        val at = exo.currentPosition
+        val at = here()
         log(fix.label) { "Fix: $it" }
         when (fix) {
             is dev.raven.core.playback.PlaybackFix.UseAudio -> { forcedTranscode = false; selectTrack(StreamKind.AUDIO, fix.index) }
@@ -2258,7 +2350,7 @@ class PlaybackSession(
         val why = _lowerQualityWhy.value?.headline
         logSaid { "Lowered the quality to $to bps: " + (why?.string() ?: "it kept buffering") }
         _lowerQualityWhy.value = null
-        restart(exo.currentPosition, forceTranscode = forcedTranscode, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex)
+        restart(here(), forceTranscode = forcedTranscode, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex)
     }
 
     private fun pictureRate(): Float? =
@@ -2356,6 +2448,8 @@ class PlaybackSession(
         stutterOffered = false
         _stutterOffer.value = null
         toneMappedHere = null
+        leapWatch.reset()
+        pieces.reset()
         syncWatch.reset(System.currentTimeMillis())
         _syncWarning.value = null
         firstFrameAt = null
@@ -2478,7 +2572,7 @@ class PlaybackSession(
             // server doesn't end the old stream while it's still playing.
             _plan.value?.takeIf { !quiet && (it.playSessionId != p.playSessionId || it.itemId != p.itemId) }?.let { old ->
                 // Another item (not a track change): past the credits it was watched.
-                server.reportStopped(old, if (old.itemId != p.itemId) stopAt(old.itemId, exo.currentPosition) else exo.currentPosition, goesOn = old.itemId == p.itemId)
+                server.reportStopped(old, if (old.itemId != p.itemId) stopAt(old.itemId, here()) else here(), goesOn = old.itemId == p.itemId)
             }
             logSaid { "Server: ${dev.raven.core.playback.Decoders.serverWords(p).string()} (${p.method})" + (if (p.transcodeReasons.isNotEmpty()) " because ${p.transcodeReasons.joinToString(", ")}" else "") + "; ${dev.raven.core.playback.PlaybackReport.streamSummary(p) { it.string() }}" }
             // The TV's refresh-rate switch, before the player sets anything up: the HDMI link drops
@@ -2524,7 +2618,7 @@ class PlaybackSession(
                 val now = _plan.value ?: break
                 if (now.playSessionId != p.playSessionId || now.itemId != p.itemId) break
                 noteWatchedAt()
-                server.reportProgress(now, exo.currentPosition, isPaused = !exo.isPlaying)
+                server.reportProgress(now, here(), isPaused = !exo.isPlaying)
             }
         }
     }
@@ -2551,10 +2645,10 @@ class PlaybackSession(
             updateAss(updated)
             // Tell the server straight away (same session): the dashboard shows it, and with
             // Remember selections on, the server keeps it for this title.
-            if (!quiet && localProgress == null) scope.launch { server.reportProgress(updated, exo.currentPosition, isPaused = !exo.isPlaying) }
+            if (!quiet && localProgress == null) scope.launch { server.reportProgress(updated, here(), isPaused = !exo.isPlaying) }
         } else {
             // The current stream plays on until the new one is ready (start() then stops it on the server).
-            val at = exo.currentPosition
+            val at = here()
             // Converting stays on only when Raven forced it; otherwise the server decides afresh
             // (a new track, like text subtitles instead of burned-in ones, may play as it is).
             restart(at, forceTranscode = forcedTranscode, audioIndex = updated.audioIndex, subtitleIndex = updated.subtitleIndex)
@@ -2601,7 +2695,7 @@ class PlaybackSession(
         val clamped = dev.raven.core.playback.AudioSync.clamp(ms)
         _audioDelayMs.value = clamped
         audioDelayUs = clamped * 1000L
-        if (resync && exo.playbackState != Player.STATE_IDLE) exo.seekTo(exo.currentPosition)
+        if (resync && exo.playbackState != Player.STATE_IDLE) exo.seekTo(here())
     }
 
     private fun encodingName(encoding: Int): String = when (encoding) {
@@ -2716,7 +2810,7 @@ class PlaybackSession(
                     // streams keep their order (it stays non-external for that mapping).
                     source = p.source.copy(streams = p.source.streams.map { if (it.index == index) it.copy(delivery = SubtitleDelivery.EXTERNAL) else it }),
                 )
-                play(updated, exo.currentPosition, _item.value?.name.orEmpty(), keepPaused = !exo.playWhenReady)
+                play(updated, here(), _item.value?.name.orEmpty(), keepPaused = !exo.playWhenReady)
             }.onFailure {
                 if (it is kotlinx.coroutines.CancellationException) throw it
                 subtitleOffsets[index] = previous
@@ -3041,7 +3135,7 @@ class PlaybackSession(
     fun reloadWithNewSubtitle(language: String?) {
         val p = _plan.value ?: return
         val before = p.source.streams.filter { it.kind == StreamKind.SUBTITLE }.map { it.index }.toSet()
-        val at = exo.currentPosition
+        val at = here()
         startJob?.cancel()
         startJob = scope.launch {
             val source = runCatching { server.mediaSource(p.itemId) }.getOrNull()
@@ -3055,14 +3149,14 @@ class PlaybackSession(
     /** Carries out a playback command sent from another app (pause, seek, next...). */
     override fun nowPlaying(): dev.raven.android.remote.NowPlaying? {
         val item = _item.value ?: return null
-        return dev.raven.android.remote.NowPlaying(item, exo.isPlaying, exo.currentPosition, exo.duration.takeIf { it > 0 } ?: 0)
+        return dev.raven.android.remote.NowPlaying(item, exo.isPlaying, here(), exo.duration.takeIf { it > 0 } ?: 0)
     }
 
     override fun quieter(fraction: Float) {
         exo.volume = fraction.coerceIn(0f, 1f)
     }
 
-    override fun handleRemote(command: String, seekMs: Long?) {
+    override fun handleRemote(command: String, seekMs: Long?): Unit = skipping(dev.raven.core.playback.SkipBy.ANOTHER_DEVICE) {
         when (command) {
             "Pause" -> player.pause()
             "Unpause" -> player.play()
@@ -3140,7 +3234,7 @@ class PlaybackSession(
         runCatching { report() }.getOrNull()?.takeIf { it.item != null }?.let(keepLog)
         val local = localProgress
         if (local != null) {
-            val position = exo.currentPosition
+            val position = here()
             val duration = exo.duration.coerceAtLeast(0)
             noteWatchedAt()
             // Past the credits counts as watched, as when it plays to the end.
@@ -3151,7 +3245,7 @@ class PlaybackSession(
             noteWatchedAt()
             val now = _plan.value
             // Closed before a restart got going (it failed, or the player was left meanwhile): that was the end after all.
-            if (now != null) server.reportStopped(now, stopAt(now.itemId, exo.currentPosition)) else restarting?.let { (p, at) -> server.reportStopped(p, at) }
+            if (now != null) server.reportStopped(now, stopAt(now.itemId, here())) else restarting?.let { (p, at) -> server.reportStopped(p, at) }
         }
         group?.detach(syncPlayer)
         group = null
@@ -3189,6 +3283,9 @@ class PlaybackSession(
         /** A file whose peaks reach this is worth a speed test when the link's own speed can't be read. */
         const val MEASURE_FROM_BPS = 60_000_000L
         const val NOTICE_MS = 8_000L
+
+        /** How many of the stream's latest pieces a leap logs. */
+        const val LEAP_PIECES = 6
 
         /** Events kept for a playback report. */
         const val MAX_EVENTS = 300

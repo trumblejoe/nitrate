@@ -346,7 +346,7 @@ fun PlayerScreen(
     val chatNew = (groupChat?.unread?.collectAsState()?.value ?: 0) > 0
     val chatLabel = stringResource(R.string.player_screen_chat).takeIf { chatAvailable && !easy }
     // A Live Group Session on this part: the countdown, reports, and the others' pauses and jumps offered.
-    val sessionPlayback = rememberSessionPlayback(watchGroups, item?.id, player, enabled = clipEndMs == null && testPlay == null)
+    val sessionPlayback = rememberSessionPlayback(watchGroups, item?.id, player, enabled = clipEndMs == null && testPlay == null) { session.skipTo(it, dev.raven.core.playback.SkipBy.GROUP) }
     // Who else is in it, and their reactions (read only where they're drawn).
     val sessionScene = dev.raven.showviews.rememberSessionScene(sessionPlayback, groupChat, positionMs = { player.currentPosition }, durationMs = { player.duration }, segments = { session.segments.value })
     val sessionNotice = sessionPlayback?.notice?.collectAsState()?.value
@@ -591,7 +591,7 @@ fun PlayerScreen(
         val s = skipper ?: return@LaunchedEffect
         snapshotFlow { position / 500 }.collect {
             val a = s.at(position) ?: return@collect
-            if (a is dev.raven.core.playback.CreditSkipper.Action.Skip) player.seekTo(a.toMs)
+            if (a is dev.raven.core.playback.CreditSkipper.Action.Skip) session.skipTo(a.toMs, dev.raven.core.playback.SkipBy.CREDIT_SCENES)
             creditAction = a
         }
     }
@@ -1073,7 +1073,7 @@ fun PlayerScreen(
                 takeFocus = rootHasIt,
                 onSkip = {
                     item?.let { skipWatch?.skipped(it.id, seg, System.currentTimeMillis()) }
-                    player.seekTo(seg.endMs)
+                    session.skipTo(seg.endMs, dev.raven.core.playback.SkipBy.SKIP_BUTTON)
                     skipFaded = seg
                     skipFocused = false
                     refocus()
@@ -1114,8 +1114,8 @@ fun PlayerScreen(
             }
             AskPhones(remote, ask) {
                 when (a) {
-                    is dev.raven.core.playback.CreditSkipper.Action.Skip -> player.seekTo(a.backMs)
-                    is dev.raven.core.playback.CreditSkipper.Action.Offer -> player.seekTo(a.toMs)
+                    is dev.raven.core.playback.CreditSkipper.Action.Skip -> session.skipTo(a.backMs, dev.raven.core.playback.SkipBy.CREDIT_SCENES)
+                    is dev.raven.core.playback.CreditSkipper.Action.Offer -> session.skipTo(a.toMs, dev.raven.core.playback.SkipBy.CREDIT_SCENES)
                     else -> Unit
                 }
                 creditAction = null
@@ -1127,8 +1127,8 @@ fun PlayerScreen(
                 takeFocus = panel == Panel.NONE && person == null && shownPanel == null,
                 onAct = { act ->
                     when (act) {
-                        is dev.raven.core.playback.CreditSkipper.Action.Skip -> player.seekTo(act.backMs)
-                        is dev.raven.core.playback.CreditSkipper.Action.Offer -> player.seekTo(act.toMs)
+                        is dev.raven.core.playback.CreditSkipper.Action.Skip -> session.skipTo(act.backMs, dev.raven.core.playback.SkipBy.CREDIT_SCENES)
+                        is dev.raven.core.playback.CreditSkipper.Action.Offer -> session.skipTo(act.toMs, dev.raven.core.playback.SkipBy.CREDIT_SCENES)
                         else -> Unit
                     }
                 },

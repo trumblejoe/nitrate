@@ -173,6 +173,8 @@ It opens with **Summary of the picture** (core `playback/PlaybackSummary`), in p
 
 HDR that leaves the device as HDR is as far as Raven can see: the HDMI signal is the TV's to show.
 
+Playback that jumped: the events have a "Skip … by …" line for every move somebody asked for, and "Playback leaped …" for one nobody did, with the converted stream's latest pieces after it. A piece "out of turn" was the player's wrong request; one that "holds" another part of the film was the server's wrong answer (`playback.md`, "Playback landing somewhere else by itself").
+
 For the details, read these sections in this order:
 
 1. **Server decision**: the method, the reasons, and the URL's encoder options (Stage 4).

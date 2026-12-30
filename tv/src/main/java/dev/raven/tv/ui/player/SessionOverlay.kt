@@ -40,7 +40,7 @@ import dev.raven.tv.R
  * (or moving on to another item) leaves the session.
  */
 @Composable
-internal fun rememberSessionPlayback(container: AppContainer?, itemId: String?, player: Player, enabled: Boolean): SessionPlayback? {
+internal fun rememberSessionPlayback(container: AppContainer?, itemId: String?, player: Player, enabled: Boolean, seekTo: (Long) -> Unit = { player.seekTo(it) }): SessionPlayback? {
     if (container == null || !enabled || itemId == null) return null
     val current by container.groupSessions.current.collectAsState()
     val inIt = current?.itemId == itemId
@@ -49,7 +49,7 @@ internal fun rememberSessionPlayback(container: AppContainer?, itemId: String?, 
         if (!inIt) null else SessionPlayback(
             container.groupSessions, scope, itemId, System::currentTimeMillis,
             position = { player.currentPosition }, paused = { !player.playWhenReady },
-            play = { player.play() }, pause = { player.pause() }, seekTo = { player.seekTo(it) },
+            play = { player.play() }, pause = { player.pause() }, seekTo = seekTo,
         )
     }
     DisposableEffect(playback) {

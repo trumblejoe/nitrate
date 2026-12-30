@@ -290,7 +290,7 @@ actual fun PlayerScreen(
     val sessionPlayback = rememberSessionPlayback(
         actions.container, item?.id, enabled = !local && clipEndMs == null && testPlay == null,
         position = { session.player.currentPosition }, paused = { !session.player.playWhenReady },
-        play = { session.player.play() }, pause = { session.player.pause() }, seekTo = { session.seekTo(it) },
+        play = { session.player.play() }, pause = { session.player.pause() }, seekTo = { session.skipTo(it, dev.raven.core.playback.SkipBy.GROUP) },
     )
     // Who else is in it, and their reactions.
     val sessionScene = dev.raven.showviews.rememberSessionScene(sessionPlayback, groupChat, positionMs = { session.player.currentPosition }, durationMs = { session.player.duration }, segments = { session.segments.value })
@@ -511,7 +511,7 @@ actual fun PlayerScreen(
         if (!inPip && !small) StutterPrompt(stutterOffer?.takeIf { lowerOffer == null && !skipOffer && skipNow == null && !showUpNext }, onFix = session::takeStutterFix, onDismiss = session::dismissStutter)
         if (!small) SkipButton(skipNow) {
             item?.let { i -> actions.container.skipWatch.skipped(i.id, it, dev.raven.android.nowMs()) }
-            session.seekTo(it.endMs)
+            session.skipTo(it.endMs, dev.raven.core.playback.SkipBy.SKIP_BUTTON)
         }
         // Going straight back into what was just skipped tells the Companion it was found wrong.
         LaunchedEffect(progress.positionMs / 1000) { item?.let { i -> actions.container.skipWatch.position(i.id, progress.positionMs, dev.raven.android.nowMs()) } }
@@ -526,13 +526,13 @@ actual fun PlayerScreen(
         var creditAction by remember(item?.id) { mutableStateOf<dev.raven.core.playback.CreditSkipper.Action?>(null) }
         LaunchedEffect(skipper, progress.positionMs / 500) {
             val a = skipper?.at(progress.positionMs) ?: return@LaunchedEffect
-            if (a is dev.raven.core.playback.CreditSkipper.Action.Skip) session.seekTo(a.toMs)
+            if (a is dev.raven.core.playback.CreditSkipper.Action.Skip) session.skipTo(a.toMs, dev.raven.core.playback.SkipBy.CREDIT_SCENES)
             creditAction = a
         }
         if (!small) CreditSceneBanner(creditAction.takeIf { scrub == null && !showUpNext }, onAct = { a ->
             when (a) {
-                is dev.raven.core.playback.CreditSkipper.Action.Skip -> session.seekTo(a.backMs)
-                is dev.raven.core.playback.CreditSkipper.Action.Offer -> session.seekTo(a.toMs)
+                is dev.raven.core.playback.CreditSkipper.Action.Skip -> session.skipTo(a.backMs, dev.raven.core.playback.SkipBy.CREDIT_SCENES)
+                is dev.raven.core.playback.CreditSkipper.Action.Offer -> session.skipTo(a.toMs, dev.raven.core.playback.SkipBy.CREDIT_SCENES)
                 else -> Unit
             }
         }) { creditAction = null }
@@ -548,12 +548,12 @@ actual fun PlayerScreen(
                 onPlayNext = { next?.let { playNext(it) } }, onHideNext = { upNextHidden = true }, onCountdownEnd = { next?.let { rollOn(it) } },
                 skip = skipNow, onSkip = {
                     item?.let { i -> actions.container.skipWatch.skipped(i.id, it, dev.raven.android.nowMs()) }
-                    session.seekTo(it.endMs)
+                    session.skipTo(it.endMs, dev.raven.core.playback.SkipBy.SKIP_BUTTON)
                 },
                 offer = label?.let { l -> l to {
                     when (val a = creditAction) {
-                        is dev.raven.core.playback.CreditSkipper.Action.Skip -> session.seekTo(a.backMs)
-                        is dev.raven.core.playback.CreditSkipper.Action.Offer -> session.seekTo(a.toMs)
+                        is dev.raven.core.playback.CreditSkipper.Action.Skip -> session.skipTo(a.backMs, dev.raven.core.playback.SkipBy.CREDIT_SCENES)
+                        is dev.raven.core.playback.CreditSkipper.Action.Offer -> session.skipTo(a.toMs, dev.raven.core.playback.SkipBy.CREDIT_SCENES)
                         else -> Unit
                     }
                     creditAction = null
