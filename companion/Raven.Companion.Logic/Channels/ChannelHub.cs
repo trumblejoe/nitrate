@@ -283,6 +283,29 @@ public class ChannelHub : Raven.Companion.Titles.IFollowsTitles
         }
     }
 
+    /// <summary>Everyone with channels only they see.</summary>
+    public IReadOnlyCollection<Guid> People()
+    {
+        lock (_lock)
+        {
+            return _channels.Values.Select(c => c.Person).OfType<Guid>().ToHashSet();
+        }
+    }
+
+    /// <summary>Deletes the channels only <paramref name="person"/> saw (their account is deleted).</summary>
+    public void ForgetPerson(Guid person)
+    {
+        lock (_lock)
+        {
+            foreach (var c in _channels.Values.Where(c => c.Person == person).ToList())
+            {
+                _channels.Remove(c.Id);
+                _storage.Delete(c.Id);
+                _places.Forget(c.Id);
+            }
+        }
+    }
+
     /// <summary>
     /// The guide between <paramref name="from"/> and <paramref name="to"/> for the user's channels, as they'd watch them
     /// alone or, with <paramref name="group"/>, with that watch group.

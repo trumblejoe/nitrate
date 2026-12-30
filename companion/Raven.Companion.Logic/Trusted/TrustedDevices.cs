@@ -458,6 +458,21 @@ public sealed class TrustedDevices : IDisposable
 
     private void Tell() => News?.Invoke(_accounts.Admins());
 
+    /// <summary>Everyone with a trusted device, or one waiting to be.</summary>
+    public IReadOnlyCollection<Guid> People() => All().Select(d => d.UserId).ToHashSet();
+
+    /// <summary>Lets go of every device of a person (their account is deleted, and its sign-ins with it).</summary>
+    public void Forget(Guid userId)
+    {
+        lock (_lock)
+        {
+            foreach (var d in All().Where(d => d.UserId == userId))
+            {
+                Delete(d);
+            }
+        }
+    }
+
     private TrustedDevice? Load(Guid userId, string deviceId) =>
         _db.Record(Kind, "all", Key(userId, deviceId)) is { } json ? DbDiaryStorage.Read<TrustedDevice>(json) : null;
 

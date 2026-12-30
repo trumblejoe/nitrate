@@ -277,7 +277,8 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new Raven.Companion.Accounts.AccountKeeper(
             sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
             () => sp.GetRequiredService<IUserManager>().GetUsers().Select(u => u.Id).ToList(),
-            sp.GetRequiredService<Raven.Companion.Diary.DiaryHub>(), sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<Raven.Companion.Devices.DeviceHub>(), sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<Raven.Companion.Diary.DiaryHub>(), sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<Raven.Companion.Devices.DeviceHub>(),
+            sp.GetRequiredService<Raven.Companion.Trusted.TrustedDevices>(), sp.GetRequiredService<ChannelHub>(), sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddHostedService<Raven.Companion.Accounts.AccountKeeping>();
         // Subtitle readings for track kinds, and the household's ways of watching.
         serviceCollection.AddSingleton(sp => new Raven.Companion.Tracks.TrackFactsStore(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()));

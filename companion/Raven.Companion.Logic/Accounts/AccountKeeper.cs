@@ -8,8 +8,9 @@ namespace Raven.Companion.Accounts;
 /// <summary>
 /// Deletes what was a deleted account's alone: its diary, its playlists' records (rewatches and watchlists'
 /// too), where it stopped in things (for its groups, in catalogs' books), what it watched when, its log of
-/// watched changes, its places on channels, its children's limits and minutes, and its devices' reports. What
-/// it wrote to others stays, under "Former account". Jellyfin doesn't tell plugins' logic of a deletion, so the accounts are compared
+/// watched changes, its places on channels, its children's limits and minutes, its saved moments and
+/// subtitle looks, its own channels, and its devices' reports and trust. What it wrote to others stays, under
+/// "Former account", and so do its screenplays, which may be shared. Jellyfin doesn't tell plugins' logic of a deletion, so the accounts are compared
 /// with whose data is kept; one counts as deleted only when it has been missing for <see cref="Wait"/>, and
 /// nothing is decided while no account can be read at all.
 /// </summary>
@@ -21,23 +22,27 @@ public class AccountKeeper
     private const string MissingKind = "account-missing";
 
     /// <summary>The kinds whose owner is a person.</summary>
-    private static readonly string[] Owned = ["diary", "plrecord", "catalog-place", "sitting", "watchlog", "watchq", "watchundo", "chplace", "childlimits", "childminutes", "childday"];
+    private static readonly string[] Owned = ["diary", "plrecord", "catalog-place", "sitting", "watchlog", "watchq", "watchundo", "chplace", "childlimits", "childminutes", "childday", "moment", "looks.people"];
 
     private readonly CompanionDb _db;
     private readonly Func<IReadOnlyCollection<Guid>> _accounts;
     private readonly Diary.DiaryHub _diary;
     private readonly Partners.PartnerHub _partners;
     private readonly Devices.DeviceHub _devices;
+    private readonly Trusted.TrustedDevices _trusted;
+    private readonly Channels.ChannelHub _channels;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new instance of the <see cref="AccountKeeper"/> class ([accounts]: every account there is, disabled ones too).</summary>
-    public AccountKeeper(CompanionDb db, Func<IReadOnlyCollection<Guid>> accounts, Diary.DiaryHub diary, Partners.PartnerHub partners, Devices.DeviceHub devices, TimeProvider time)
+    public AccountKeeper(CompanionDb db, Func<IReadOnlyCollection<Guid>> accounts, Diary.DiaryHub diary, Partners.PartnerHub partners, Devices.DeviceHub devices, Trusted.TrustedDevices trusted, Channels.ChannelHub channels, TimeProvider time)
     {
         _db = db;
         _accounts = accounts;
         _diary = diary;
         _partners = partners;
         _devices = devices;
+        _trusted = trusted;
+        _channels = channels;
         _time = time;
     }
 
@@ -53,7 +58,7 @@ public class AccountKeeper
         var now = _time.GetUtcNow();
         var people = Owned.SelectMany(k => _db.Rows("SELECT DISTINCT owner, '' FROM records WHERE kind = $k", ("$k", k))).Select(r => r.Key)
             .Select(o => Guid.TryParseExact(o, "N", out var id) ? id : Guid.Empty)
-            .Concat(_partners.Resuming()).Concat(_devices.People()).Where(id => id != Guid.Empty).ToHashSet();
+            .Concat(_partners.Resuming()).Concat(_devices.People()).Concat(_trusted.People()).Concat(_channels.People()).Where(id => id != Guid.Empty).ToHashSet();
         var missing = _db.Pairs(MissingKind);
         var gone = new List<Guid>();
         foreach (var id in people.Where(p => !accounts.Contains(p)))
@@ -68,6 +73,8 @@ public class AccountKeeper
                 _diary.Forget(id);
                 _partners.ForgetResume(id);
                 _devices.Forget(id);
+                _trusted.Forget(id);
+                _channels.ForgetPerson(id);
                 foreach (var kind in Owned)
                 {
                     _db.Execute("DELETE FROM records WHERE kind = $k AND owner = $o", ("$k", kind), ("$o", key));

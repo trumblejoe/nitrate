@@ -16,7 +16,7 @@ namespace Raven.Companion.Tests;
 public class TitleFollowerTests
 {
     private static readonly Guid Films = Guid.NewGuid();
-    private static readonly string[] Private = ["sitting", "watchlog", "watchq", "watchundo", "chplace", "childlimits", "childminutes", "childday"];
+    private static readonly string[] Private = ["sitting", "watchlog", "watchq", "watchundo", "chplace", "childlimits", "childminutes", "childday", "moment", "looks.people"];
     private readonly FakeTimeProvider _time = new(DateTimeOffset.Parse("2026-12-30T20:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
     private readonly CompanionDb _db = new(":memory:");
     private readonly Library _library = new();
@@ -191,8 +191,17 @@ public class TitleFollowerTests
             }
         }
 
+        var trusted = new Raven.Companion.Trusted.TrustedDevices(_db, System.Reflection.DispatchProxy.Create<Raven.Companion.Trusted.ITrustedAccounts, Hosting.NullServer>(), _time);
+        foreach (var who in new[] { _sam, _kim })
+        {
+            _db.PutRecord("trusted-device", "all", who.ToString("N") + "|tv", $"{{\"UserId\":\"{who:D}\",\"DeviceId\":\"tv\"}}", 1);
+        }
+
+        var household = Guid.NewGuid();
+        var kept = new Channels([new() { Id = Guid.NewGuid(), Person = _sam }, new() { Id = Guid.NewGuid(), Person = _kim }, new() { Id = household, CreatedBy = _kim, Everyone = true }]);
+        var channels = new ChannelHub(kept, System.Reflection.DispatchProxy.Create<IChannelLibrary, Hosting.NullServer>(), _time);
         List<Guid> accounts = [_sam, _kim];
-        var keeper = new AccountKeeper(_db, () => accounts, diary, partners, devices, _time);
+        var keeper = new AccountKeeper(_db, () => accounts, diary, partners, devices, trusted, channels, _time);
         Assert.Empty(keeper.Look());
 
         // No account readable at all: nothing is decided, however long.
@@ -223,6 +232,11 @@ public class TitleFollowerTests
         Assert.Single(_db.Records("plrecord", _sam.ToString("N")));
         Assert.All(Private, k => Assert.Single(_db.Records(k, _sam.ToString("N"))));
         Assert.Equal(new[] { _sam }, devices.People());
+        Assert.Equal(new[] { _sam }, trusted.People());
+        Assert.Equal(new[] { _sam }, channels.People());
+        // Only their own channel: the household's stays, whoever made it.
+        Assert.Equal(1, kept.Deleted);
+        Assert.Contains(channels.List(_sam, false), c => c.Id == household);
         Assert.Single(_db.Records("note", null));
         var state = new DbPartnerStorage(_db, null, _time).Load();
         Assert.Equal(_sam, state.Groups.Single().Resume.Single().Member);
@@ -338,9 +352,9 @@ public class TitleFollowerTests
 
         public void Save(StoredChannel channel) => Saved = channel;
 
-        public void Delete(Guid id)
-        {
-        }
+        public int Deleted { get; private set; }
+
+        public void Delete(Guid id) => Deleted++;
     }
 
     private sealed class Nobody : IPartnerDirectory
