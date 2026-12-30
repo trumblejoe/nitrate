@@ -91,6 +91,8 @@ fun VideoSurface(
     simple: Boolean = false,
     /** Shown instead of a picture (music). */
     coverUrl: String? = null,
+    /** How far in from the right something lies over the picture (px, the whole chat): subtitles and the controls keep to the left of it. */
+    asidePx: Int = 0,
 ) {
     val look = rememberControlsLook()
     AndroidView(
@@ -106,7 +108,8 @@ fun VideoSurface(
         },
         update = { view ->
             view.resizeMode = if (fill) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
-            view.applySubtitleStyle(subtitleStyle, styledSubtitle)
+            view.applySubtitleStyle(subtitleStyle, styledSubtitle, asidePx = asidePx)
+            view.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_controller)?.setPadding(0, 0, asidePx, 0)
             view.assSubtitles().apply {
                 this.player = view.player
                 offsetMs = subtitleOffsetMs

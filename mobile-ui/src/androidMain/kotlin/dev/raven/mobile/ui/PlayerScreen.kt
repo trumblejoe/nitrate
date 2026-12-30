@@ -11,6 +11,7 @@ import dev.raven.android.playbackReport
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
@@ -128,10 +129,18 @@ actual fun PlayerScreen(
     val still = actions.container.stillWatching
     var stillAsk by remember { mutableStateOf<MediaItem?>(null) }
     val askStill by actions.container.playbackSettings.settings.map { it.askStillWatching }.collectAsState(true)
-    // The chat beside the picture (sideways) or under it (upright); moving on to the next one, it stays as it was (ChatKeptOpen).
+    // The chat over the picture: the corner to answer from, or the whole of it (sideways over the right side, upright
+    // under the picture), which stays open as the next one starts (ChatKeptOpen).
     var chatOpen by remember { mutableStateOf(false) }
+    var chatWhole by remember { mutableStateOf(false) }
+    // How far in from the right the whole chat reaches (px).
+    var chatAside by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    fun closeChat() {
+        chatOpen = false
+        chatWhole = false
+    }
     fun playNext(next: MediaItem) {
-        ChatKeptOpen.left(chatOpen)
+        ChatKeptOpen.left(chatOpen && chatWhole)
         onPlayNext?.invoke(next)
     }
     val rollOn by rememberUpdatedState { next: MediaItem ->
@@ -258,8 +267,8 @@ actual fun PlayerScreen(
     val enabledPlugins by actions.container.plugins.enabledIds.collectAsState(emptySet())
     val canWrite = WritingPlugin.id in enabledPlugins
     var writing by rememberSaveable { mutableStateOf(false) }
-    FullscreenPlayback(lockLandscape = !writing && !chatOpen)
-    BackHandler(onBack = { if (chatOpen) chatOpen = false else if (writing) writing = false else onExit() })
+    FullscreenPlayback(lockLandscape = !writing && !(chatOpen && chatWhole))
+    BackHandler(onBack = { if (chatOpen) closeChat() else if (writing) writing = false else onExit() })
     val keys = remember { FocusRequester() }
     LaunchedEffect(writing) { if (!writing) runCatching { keys.requestFocus() } }
 
@@ -276,7 +285,7 @@ actual fun PlayerScreen(
     )
     val withChip = company?.chip?.collectAsState()?.value
     var withOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(item?.id, chatAvailable) { if (chatAvailable && ChatKeptOpen.take()) chatOpen = true }
+    LaunchedEffect(item?.id, chatAvailable) { if (chatAvailable && ChatKeptOpen.take()) { chatWhole = true; chatOpen = true } }
     // A Live Group Session on this part: the countdown, reports, and the others' pauses and jumps offered.
     val sessionPlayback = rememberSessionPlayback(
         actions.container, item?.id, enabled = !local && clipEndMs == null && testPlay == null,
@@ -306,7 +315,8 @@ actual fun PlayerScreen(
     val view = androidx.compose.ui.platform.LocalView.current
     // Easy mode: no swipes or pinches, and only the essential buttons.
     val easy = LocalDisplayPrefs.current.easyMode
-    val chatPane = chatOpen && !easy && groupChat != null && chatAvailable
+    val chatPane = chatOpen && chatWhole && !easy && groupChat != null && chatAvailable
+    val chatCorner = chatOpen && !chatWhole && !easy && groupChat != null && chatAvailable && !inPip
     val swipesOn by rememberUpdatedState(playbackSettings.swipeControls && !easy)
     val easyNow by rememberUpdatedState(easy)
 
@@ -397,7 +407,7 @@ actual fun PlayerScreen(
     }
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     // Writing has the screen and the picture plays on small (unless another split is chosen in it).
-    val small = writing && canWrite && !chatPane && !inPip && playbackSettings.writingSplit == dev.raven.core.playback.WritingSplit.AUTO
+    val small = writing && canWrite && !chatPane && !chatCorner && !inPip && playbackSettings.writingSplit == dev.raven.core.playback.WritingSplit.AUTO
     PlayerLayout(
         writing = !inPip && (chatPane || writing && canWrite),
         split = if (chatPane) dev.raven.core.playback.WritingSplit.AUTO else playbackSettings.writingSplit,
@@ -425,7 +435,8 @@ actual fun PlayerScreen(
                 actions, withChip, item, groupChat,
                 chatTitle = groupSession?.title ?: syncGroup?.name ?: groupChat.groups.collectAsState().value.firstOrNull()?.title,
                 positionMs = { session.player.currentPosition },
-            ) { chatOpen = false }
+                glass = true,
+            ) { closeChat() }
             else WritingScreen(
                 actions, onBack = { writing = false }, pane = true, playback = session.controls,
                 headerActions = {
@@ -437,7 +448,9 @@ actual fun PlayerScreen(
             )
         },
         small = small,
-    ) {
+        over = chatPane,
+        onAside = { chatAside = it },
+        picture = {
         val subtitleLookNow by session.subtitleLook.collectAsState()
         VideoSurface(
             session.player,
@@ -450,21 +463,27 @@ actual fun PlayerScreen(
             assTrack = session.assTrack.collectAsState().value,
             pictureTrack = session.pictureTrack.collectAsState().value,
             subtitleOffsetMs = session.subtitleOffsetMs.collectAsState().value,
-            hideControls = inPip || small,
+            hideControls = inPip || small || chatCorner,
+            asidePx = chatAside,
             simple = easy,
             coverUrl = playingItem?.takeIf { it.mediaKind == dev.raven.core.model.MediaKind.AUDIO }?.let { actions.server.imageUrl(it, dev.raven.core.model.ImageKind.PRIMARY, 720) },
         )
+        },
+    ) {
+        if (chatCorner) ChatTapAway { closeChat() }
+        var barHeight by remember { mutableStateOf(0.dp) }
+        val density = androidx.compose.ui.platform.LocalDensity.current
         lyrics?.takeIf { showLyrics && !inPip && !small }?.let { LyricsView(it, progress.positionMs, onSeek = { ms -> session.seekTo(ms) }) }
         if (!small) GestureFeedbackView(feedback, onMiddle = { isBrightness -> setLevel(isBrightness, 0.5f) })
 
         // Top bar that shows and hides with the player's own controls.
-        AnimatedVisibility(controlsVisible && !inPip && !small, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopStart)) {
+        AnimatedVisibility(controlsVisible && !inPip && !small && !chatCorner, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopStart)) {
             val sub = listOfNotNull(item?.episodeLabel, stringResource(Res.string.player_screen_downloaded).takeIf { local }, plan?.method?.takeIf { it != PlayMethod.DIRECT_PLAY }?.let { if (it == PlayMethod.TRANSCODE) stringResource(Res.string.player_screen_transcoding) else stringResource(Res.string.player_screen_direct_stream) })
             PlayerTopBar(
                 title = item?.displayTitle.orEmpty(), sub = sub.joinToString(" · "), easy = easy, onBack = onExit,
-                modifier = Modifier.background(playerFade(top = true)),
+                modifier = Modifier.background(playerFade(top = true)).onSizeChanged { barHeight = with(density) { it.height.toDp() } },
                 withChip = withChip, onGroup = { withOpen = true },
-                chat = groupChat?.takeIf { chatAvailable }, onChat = { writing = false; chatOpen = true },
+                chat = groupChat?.takeIf { chatAvailable }, onChat = { writing = false; chatWhole = false; chatOpen = true },
                 lyricsShown = showLyrics.takeIf { lyrics != null }, onLyrics = { showLyrics = !showLyrics },
                 ready = plan != null,
                 onChapters = { dialog = PlayerDialog.CHAPTERS }.takeIf { (item?.chapters?.size ?: 0) > 1 && !easy },
@@ -608,7 +627,11 @@ actual fun PlayerScreen(
             modifier = Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 16.dp)
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), MaterialTheme.shapes.medium).padding(horizontal = 12.dp, vertical = 8.dp),
         )
-        if (groupChat != null && chatAvailable && !chatOpen && !small) NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
+        if (groupChat != null && chatAvailable && !easy && !small && !inPip) PlayerChatOver(
+            actions, withChip, item, groupChat, open = chatCorner, passing = !chatPane,
+            onShowAll = { chatWhole = true }, onClose = { closeChat() }, positionMs = { session.player.currentPosition },
+            below = if (controlsVisible) barHeight else 0.dp,
+        )
         if (!inPip) SessionOverlay(sessionPlayback, actions.container, Modifier.matchParentSize(), sessionScene.takeIf { !small }) { controlsVisible }
     }
     if (withOpen && !easy && withChip != null) {
@@ -633,7 +656,7 @@ actual fun PlayerScreen(
             tools = {
                 PlayerTools(
                     onInfo = { dialog = PlayerDialog.INFO },
-                    onWrite = { dialog = PlayerDialog.NONE; chatOpen = false; writing = true }.takeIf { canWrite && !writing },
+                    onWrite = { dialog = PlayerDialog.NONE; closeChat(); writing = true }.takeIf { canWrite && !writing },
                     onReport = { dialog = PlayerDialog.NONE; reportOf = session.report() },
                 )
             },

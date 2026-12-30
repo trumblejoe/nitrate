@@ -1,5 +1,6 @@
 package dev.raven.mobile.ui
 
+import platform.UIKit.additionalSafeAreaInsets
 import dev.raven.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -230,10 +232,18 @@ actual fun PlayerScreen(
     val withChip = company?.chip?.collectAsState()?.value
     var withOpen by remember { mutableStateOf(false) }
     var chatOpen by remember { mutableStateOf(false) }
-    chatOpenNow[0] = chatOpen
-    LaunchedEffect(item?.id, chatAvailable) { if (chatAvailable && ChatKeptOpen.take()) chatOpen = true }
-    // The chat beside the picture (sideways) or under it (upright).
-    val chatPane = chatOpen && !easy && groupChat != null && chatAvailable
+    var chatWhole by remember { mutableStateOf(false) }
+    fun closeChat() {
+        chatOpen = false
+        chatWhole = false
+    }
+    // How far in from the right the whole chat reaches (px).
+    var chatAside by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    chatOpenNow[0] = chatOpen && chatWhole
+    LaunchedEffect(item?.id, chatAvailable) { if (chatAvailable && ChatKeptOpen.take()) { chatWhole = true; chatOpen = true } }
+    // The chat over the picture: the corner to answer from, or the whole of it (sideways over the right side, upright under the picture).
+    val chatPane = chatOpen && chatWhole && !easy && groupChat != null && chatAvailable
+    val chatCorner = chatOpen && !chatWhole && !easy && groupChat != null && chatAvailable
     // A Live Group Session on this part: the countdown, reports, and the others' pauses and jumps offered.
     val sessionPlayback = rememberSessionPlayback(
         container, item?.id, enabled = !local && clipEndMs == null && testPlay == null,
@@ -257,7 +267,8 @@ actual fun PlayerScreen(
     PlatformBackHandler(enabled = writing && !chatPane) { writing = false }
 
     // Writing has the screen and the picture plays on small (unless another split is chosen in it).
-    val small = writing && canWrite && !easy && !chatPane && (playerPrefs?.writingSplit ?: dev.raven.core.playback.WritingSplit.AUTO) == dev.raven.core.playback.WritingSplit.AUTO
+    val small = writing && canWrite && !easy && !chatPane && !chatCorner && (playerPrefs?.writingSplit ?: dev.raven.core.playback.WritingSplit.AUTO) == dev.raven.core.playback.WritingSplit.AUTO
+    val asideWidth = with(androidx.compose.ui.platform.LocalDensity.current) { chatAside.toDp() }
     PlayerLayout(
         writing = chatPane || (writing && canWrite && !easy),
         split = if (chatPane) dev.raven.core.playback.WritingSplit.AUTO else playerPrefs?.writingSplit ?: dev.raven.core.playback.WritingSplit.AUTO,
@@ -268,7 +279,8 @@ actual fun PlayerScreen(
                 actions, withChip, item, groupChat,
                 chatTitle = groupSession?.title ?: syncGroup?.name ?: groupChat.groups.collectAsState().value.firstOrNull()?.title,
                 positionMs = { session.currentMs() },
-            ) { chatOpen = false }
+                glass = true,
+            ) { closeChat() }
             else WritingScreen(
                 actions, onBack = { writing = false }, pane = true, playback = session.controls,
                 headerActions = {
@@ -280,29 +292,41 @@ actual fun PlayerScreen(
             )
         },
         small = small,
-    ) {
+        over = chatPane,
+        onAside = { chatAside = it },
+        picture = {
         val engine by session.engine.collectAsState()
         val mpv = session.mpv
         if (engine == IosEngine.MPV && mpv != null) {
             androidx.compose.ui.viewinterop.UIKitView(factory = { mpv.view() }, modifier = Modifier.fillMaxSize())
-            if (!small) MpvControls(actions.server, session, item?.id, positionMs, durationMs)
         } else {
             UIKitViewController(
                 factory = { AVPlayerViewController().apply { player = session.player; showsPlaybackControls = true } },
                 modifier = Modifier.fillMaxSize(),
-                update = { it.showsPlaybackControls = !small },
+                update = {
+                    it.showsPlaybackControls = !small && !chatCorner
+                    // Apple's controls keep to the left of the whole chat.
+                    it.additionalSafeAreaInsets = platform.UIKit.UIEdgeInsetsMake(0.0, 0.0, 0.0, asideWidth.value.toDouble())
+                },
             )
         }
+        },
+    ) {
+        val engine by session.engine.collectAsState()
+        if (engine == IosEngine.MPV && session.mpv != null && !small && !chatCorner) MpvControls(actions.server, session, item?.id, positionMs, durationMs)
+        if (chatCorner) ChatTapAway { pressed(); closeChat() }
+        var barHeight by remember { mutableStateOf(0.dp) }
+        val density = androidx.compose.ui.platform.LocalDensity.current
         lyrics?.takeIf { showLyrics && !small }?.let { LyricsView(it, positionMs, onSeek = { ms -> pressed(); session.seekTo(ms) }) }
 
         // Back, the title, and the track menus (Apple's own controls stay below).
-        if (!small) PlayerTopBar(
+        if (!small && !chatCorner) PlayerTopBar(
             title = item?.displayTitle.orEmpty(), sub = item?.episodeLabel, easy = easy,
             onBack = { pressed(); onExit() },
-            modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing),
+            modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing).onSizeChanged { barHeight = with(density) { it.height.toDp() } },
             // Who it counts for, the chat and Live Group Sessions (easy mode: who it counts for, said).
             withChip = withChip, onGroup = { pressed(); withOpen = true },
-            chat = groupChat?.takeIf { chatAvailable }, onChat = { pressed(); chatOpen = true },
+            chat = groupChat?.takeIf { chatAvailable }, onChat = { pressed(); chatWhole = false; chatOpen = true },
             lyricsShown = showLyrics.takeIf { lyrics != null }, onLyrics = { pressed(); showLyrics = !showLyrics },
             ready = plan != null,
             onChapters = { pressed(); chapters = true }.takeIf { !easy && clipEndMs == null && item?.chapters.orEmpty().isNotEmpty() },
@@ -400,7 +424,12 @@ actual fun PlayerScreen(
             // The offer goes by itself, as the full-size banner does.
             LaunchedEffect(creditAction) { if (creditAction != null) { kotlinx.coroutines.delay(10_000); creditAction = null } }
         }
-        if (groupChat != null && chatAvailable && !chatOpen && !small) NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
+        // Under the top row, which is always up here.
+        if (groupChat != null && chatAvailable && !easy && !small) PlayerChatOver(
+            actions, withChip, item, groupChat, open = chatCorner, passing = !chatPane,
+            onShowAll = { pressed(); chatWhole = true }, onClose = { closeChat() }, positionMs = { session.currentMs() },
+            below = barHeight,
+        )
         // Apple's controls don't say when they're up: here the names show as it starts, at the credits and with a reaction.
         SessionOverlay(sessionPlayback, container, Modifier.matchParentSize().windowInsetsPadding(WindowInsets.safeDrawing), sessionScene.takeIf { !small })
 

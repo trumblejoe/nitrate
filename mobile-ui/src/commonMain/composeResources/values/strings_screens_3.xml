@@ -417,6 +417,7 @@
     <string name="chat_list_close">Back to the messages</string>
     <string name="chat_list_emojis">Emoji</string>
     <string name="chat_list_replies">Quick replies</string>
+    <string name="chat_corner_show_all">Show all</string>
     <string name="group_sheet_message">Message</string>
     <string name="group_sheet_send">Send</string>
     <string name="group_sheet_chat_options">Chat options</string>

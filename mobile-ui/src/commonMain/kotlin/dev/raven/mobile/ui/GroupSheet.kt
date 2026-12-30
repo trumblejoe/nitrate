@@ -221,7 +221,7 @@ internal object ChatKeptOpen {
 
 /** The title's quick replies (the usual ones until its own are worked out: an episode's show is asked for once). */
 @Composable
-private fun rememberPicks(actions: AppActions, item: MediaItem?): QuickPicks {
+internal fun rememberPicks(actions: AppActions, item: MediaItem?): QuickPicks {
     val container = actions.container
     val picks by produceState(QuickReplies.forTitle(item), item?.id) {
         if (item != null) container.quickPicksFlow(item).collect { value = it }
@@ -230,9 +230,9 @@ private fun rememberPicks(actions: AppActions, item: MediaItem?): QuickPicks {
 }
 
 /**
- * The player's chat beside the picture (held sideways) or under it (held upright), in the
- * player's split ([PlayerLayout]): the Chat button opens it, and its close button (or Back)
- * closes it. See [Conversation].
+ * The player's whole chat, in [PlayerLayout]'s pane: on phones and tablets as [glass] over the
+ * picture's right side (held upright, under the picture), opened with [ChatCorner]'s Show all; in
+ * Windows beside or under the picture. Its close button (or Back) closes it. See [Conversation].
  */
 @Composable
 fun PlayerChatPane(
@@ -242,6 +242,7 @@ fun PlayerChatPane(
     chat: TimelineChat,
     chatTitle: String?,
     positionMs: () -> Long,
+    glass: Boolean = false,
     onClose: () -> Unit,
 ) {
     val container = actions.container
@@ -261,6 +262,7 @@ fun PlayerChatPane(
         reactions = container.companionOffers("notereactions"),
         replies = container.companionOffers("notereplies"),
         onClose = onClose,
+        glass = glass,
     ) }
 }
 
@@ -285,13 +287,21 @@ fun ChatPane(
     people: List<dev.raven.core.partners.SessionPerson> = emptyList(),
     /** A message went out (the most used replies are counted). */
     onSaid: suspend (String) -> Unit = {},
+    /** Over the picture, which shows through: no artwork or backdrop of its own. */
+    glass: Boolean = false,
 ) = AlwaysDark {
     val tint by dev.raven.mobile.platform.rememberArtworkColor(art)
     val said by chat.history.collectAsState()
     val colours = remember(people, said) { dev.raven.showviews.coloursFor(people.map { it.name } + said.map { it.userName }) }
     // Dark like the player it's part of, on a light theme too.
-    TintedBackdrop(tint, Modifier) {
-    dev.raven.showviews.ChatArt(art, Modifier.fillMaxWidth().height(200.dp))
+    val backdrop: @Composable (@Composable () -> Unit) -> Unit = { inside ->
+        if (glass) Box { inside() }
+        else TintedBackdrop(tint, Modifier) {
+            dev.raven.showviews.ChatArt(art, Modifier.fillMaxWidth().height(200.dp))
+            inside()
+        }
+    }
+    backdrop {
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground, dev.raven.showviews.LocalPeopleColours provides colours) { Column(
         Modifier.fillMaxSize().padding(horizontal = 14.dp).padding(top = 6.dp, bottom = 10.dp).imePadding(),
         verticalArrangement = Arrangement.spacedBy(6.dp),

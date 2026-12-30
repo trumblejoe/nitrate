@@ -36,6 +36,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.navigation.compose.composable
@@ -80,6 +82,8 @@ import dev.raven.mobile.ui.RowBuilderDialog
 import dev.raven.mobile.ui.SettingsScreen
 import dev.raven.mobile.ui.SettingsPageScreen
 import dev.raven.mobile.ui.SettingsPage
+import dev.raven.mobile.ui.ChatTapAway
+import dev.raven.mobile.ui.PlayerChatOver
 import dev.raven.mobile.ui.PlayerLayout
 import dev.raven.mobile.ui.SmallPictureOverlay
 import dev.raven.mobile.ui.WritingScreen
@@ -302,12 +306,85 @@ class ScreenshotTest {
         }
     }
 
-    /** The player's split with [pane] beside the picture (sideways) or under it (upright); the picture is a dark stand-in. */
+    /** The whole chat ([pane]) as glass over a bright scene (sideways) or under it (upright). */
     @Composable
     private fun PlayerSplit(pane: @Composable () -> Unit) {
-        dev.raven.mobile.ui.PlayerLayout(true, dev.raven.core.playback.WritingSplit.AUTO, 16f / 9f, Modifier, { pane() }) {
-            Box(Modifier.fillMaxSize().background(Color(0xFF1B2433)))
+        dev.raven.mobile.ui.PlayerLayout(
+            true, dev.raven.core.playback.WritingSplit.AUTO, 16f / 9f, Modifier, { pane() }, over = true, onAside = { chatAside = it },
+            picture = { Box(Modifier.fillMaxSize().testTag("picture")) { BrightScene() } },
+        ) {
+            // What's on the picture's right side (Skip, Up Next) stays clear of it.
+            Box(Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(16.dp).background(Color.Black).padding(8.dp)) { androidx.compose.material3.Text("Skip intro", color = Color.White) }
         }
+    }
+
+    private var chatAside = 0
+
+    @Composable
+    private fun BrightScene() = Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFFDF3D8), Color(0xFF7FB3D9), Color(0xFFF2B880)))))
+
+    /** The chat's corner over a bright scene at ten seconds in, and what it was told. */
+    private fun chatCorner(name: String, act: () -> Unit) = shoot(name, act = act, wholeScreen = true, setup = { c ->
+        (c.server as dev.raven.testing.FakeServer).companionFeatures += listOf("notes", "threads", "sessions", "notereactions", "notereplies")
+        c.refreshCompanionForTests()
+        cornerWhole = false
+        cornerOpen.value = true
+    }) { actions ->
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val chat = androidx.compose.runtime.remember { actions.container.timelineChat(scope, live = false).also { it.start("s1e2", 10_000, null) { true } } }
+        Box(Modifier.fillMaxSize()) {
+            BrightScene()
+            if (cornerOpen.value) ChatTapAway { cornerOpen.value = false }
+            PlayerChatOver(actions, null, null, chat, open = cornerOpen.value, passing = true, onShowAll = { cornerWhole = true }, onClose = { cornerOpen.value = false }, positionMs = { 10_000L })
+        }
+    }
+
+    private var cornerWhole = false
+    private val cornerOpen = androidx.compose.runtime.mutableStateOf(true)
+
+    /** Answering: the last messages as cards at the top left with the row under them; Show all asks for the whole chat. */
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")
+    fun chatCornerOpen() = chatCorner("phone-chat-corner") {
+        compose.onNodeWithText("The opening shot!").assertIsDisplayed()
+        compose.onNodeWithText("Show all").performClick()
+        check(cornerWhole) { "Show all opens the whole chat" }
+    }
+
+    /** The replies under the row, the newest message kept above it; sending one, the corner goes by itself. */
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")
+    fun chatCornerReplies() {
+        chatCorner("phone-chat-corner-replies") {
+            compose.onNode(androidx.compose.ui.test.hasContentDescription("Quick replies")).performClick()
+            settle(800)
+            compose.onNodeWithText("The opening shot!").assertDoesNotExist()
+        }
+        compose.onNodeWithText("Reactions").performClick()
+        settle(800)
+        compose.onNodeWithText("No way!").performClick()
+        settle(1_500)
+        compose.onNodeWithText("No way!").assertIsDisplayed()
+        check(cornerOpen.value) { "it stays a moment, so what was sent is seen" }
+        settle(4_500)
+        check(!cornerOpen.value) { "then it goes by itself" }
+    }
+
+    /** A touch on the picture closes the corner; one on its cards does not. */
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")
+    fun chatCornerTapAway() = chatCorner("phone-chat-corner-closed") {
+        compose.onNodeWithText("The opening shot!").performTouchInput { click() }
+        settle(400)
+        check(cornerOpen.value) { "a touch on a message keeps it" }
+        compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.8f, height * 0.7f)) }
+        settle(800)
+        check(!cornerOpen.value) { "a touch on the picture closes it" }
+        compose.onNodeWithText("Show all").assertDoesNotExist()
+    }
+
+    /** The emojis on a tablet. */
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi")
+    fun chatCornerTablet() = chatCorner("tablet-chat-corner-emojis") {
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Emoji")).performClick()
+        settle(800)
     }
 
     /** The chat on an older server without chat histories: the group's notes up to 16:40 (not the one at 25:00), reactions, the message box. */
@@ -340,7 +417,7 @@ class ScreenshotTest {
         }
         val item by androidx.compose.runtime.produceState<dev.raven.core.model.MediaItem?>(null) { value = actions.server.getItem("s1e2") }
         PlayerSplit {
-            dev.raven.mobile.ui.ChatPane(chat, "Will", art = dev.raven.showviews.chatArtUrl(actions.server, item), positionMs = { 1_000_000 }, picks = picks.value, reactions = true, replies = true, onClose = {}, showList = list)
+            dev.raven.mobile.ui.ChatPane(chat, "Will", art = dev.raven.showviews.chatArtUrl(actions.server, item), positionMs = { 1_000_000 }, picks = picks.value, reactions = true, replies = true, onClose = {}, showList = list, glass = true)
         }
     }
 
@@ -363,9 +440,14 @@ class ScreenshotTest {
      */
     @Test fun chatUpright() = chatsPanel("phone-chat-upright")
 
-    /** Held sideways, the chat beside the picture. */
+    /** Held sideways, the chat as glass over the picture's right side, which says how far in it reaches. */
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")
-    fun chatSideways() = chatsPanel("phone-chat-sideways")
+    fun chatSideways() = chatsPanel("phone-chat-sideways") {
+        val picture = compose.onNodeWithTag("picture").fetchSemanticsNode().size
+        val screen = compose.onRoot().fetchSemanticsNode().size
+        check(picture == screen) { "the picture never changes size: $picture of $screen" }
+        check(chatAside in 300 * 3..400 * 3) { "the picture knows what is covered: $chatAside" }
+    }
 
     /** In Editorial and Poster board: the bubbles take the theme's corners and the reaction chips its pill (square in both). */
     @Test fun chatEditorial() = chatsPanel("phone-chat-editorial", theme = dev.raven.core.look.AppTheme.EDITORIAL)
@@ -450,7 +532,7 @@ class ScreenshotTest {
             for (s in 0..8L) chat.at(s * 1_000)
         }
         Box(Modifier.fillMaxSize().background(Color.DarkGray)) {
-            dev.raven.mobile.ui.NoteToasts(chat.popups, Modifier.align(androidx.compose.ui.Alignment.CenterStart).padding(start = 16.dp))
+            dev.raven.mobile.ui.PassingCards(chat, Modifier.align(androidx.compose.ui.Alignment.TopStart).padding(16.dp))
         }
     }
 
