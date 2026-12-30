@@ -7397,21 +7397,20 @@ class TvScreenshotTest {
     }
 
     /** Who is in the session over the video: a joined reaction beside someone who hasn't reacted, and one filling the screen. */
-    @Test fun sessionPeople() = shoot("tv-session-people", act = {
-        settle(1_200)
+    @Test fun sessionPeople() {
+        val will = dev.raven.core.partners.SessionPerson("user-2", "Will")
+        val suzy = dev.raven.core.partners.SessionPerson("user-3", "Suzy")
+        val scene = dev.raven.showviews.SessionScene().apply { people = listOf(will, suzy, dev.raven.core.partners.SessionPerson("user-4", "Frank")) }
+        shoot("tv-session-people", act = {
+        // Caught halfway up the screen: the clock moves only as told, or waiting would run them to their end.
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { scene.react(will, "❤️", 1_000); scene.react(suzy, "❤️❤️", 2_000) }
+        settle(800)
+        check(scene.bursts.size == 1) { "still rising" }
         check(compose.onAllNodes(androidx.compose.ui.test.isFocusable()).fetchSemanticsNodes().isEmpty()) { "they never take focus" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Will and Suzy")).fetchSemanticsNodes().size == 1) { "the same reaction is one" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Frank")).fetchSemanticsNodes().size == 1)
-    }) { c ->
-        val will = dev.raven.core.partners.SessionPerson("user-2", "Will")
-        val suzy = dev.raven.core.partners.SessionPerson("user-3", "Suzy")
-        val scene = androidx.compose.runtime.remember {
-            dev.raven.showviews.SessionScene().apply {
-                people = listOf(will, suzy, dev.raven.core.partners.SessionPerson("user-4", "Frank"))
-                react(will, "❤️", 1_000)
-                react(suzy, "❤️❤️", 2_000)
-            }
-        }
+    }) {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF203040))) {
             dev.raven.showviews.SessionBursts(scene, moves = true, modifier = Modifier.fillMaxSize())
             dev.raven.showviews.SessionPeople(
@@ -7420,6 +7419,7 @@ class TvScreenshotTest {
                 Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(48.dp),
             )
         }
+    }
     }
 
     /** In the player, who else is there shows with the controls and goes with them. */
