@@ -510,6 +510,8 @@
     <string name="search_screen_clear">Clear</string>
     <string name="search_screen_failed">Could not search: %1$s</string>
     <string name="search_screen_nothing_matches">Nothing matches “%1$s”.</string>
+    <string name="search_screen_close">Close matches</string>
+    <string name="search_screen_close_people">People with similar names</string>
     <string name="search_screen_said_in">Said in…</string>
     <string name="search_screen_movies">Movies</string>
     <string name="search_screen_shows">Shows</string>

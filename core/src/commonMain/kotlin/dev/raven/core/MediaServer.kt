@@ -1664,6 +1664,9 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
      */
     suspend fun search(query: String, areas: Set<dev.raven.core.search.SearchArea> = emptySet()): SearchResults = unsupported()
 
+    /** Films, shows, collections and people whose names are close to [query] (Companion feature `closematches`); none without it. */
+    suspend fun closeMatches(query: String): dev.raven.core.search.CloseMatches = dev.raven.core.search.CloseMatches()
+
     /** Movies and shows [personId] appears in, newest first. */
     suspend fun itemsWithPerson(personId: String): List<MediaItem> = unsupported()
 

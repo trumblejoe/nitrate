@@ -84,6 +84,9 @@ fun SearchScreen(
     var query by retained("search-query") { initialQuery }
     var results by retained<SearchResults?>("search-results") { null }
     var resultsFor by retained("search-results-for") { "" }
+    // Names close to what was typed (Companion plugin), where the search itself found little.
+    var closest by retained("search-close") { dev.raven.core.search.CloseMatches() }
+    val close = closest.beside(results)
     var searching by remember { mutableStateOf(false) }
     val recent by history.recent.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
@@ -108,16 +111,21 @@ fun SearchScreen(
         val q = query.trim()
         if (q.length < 2) {
             results = null
+            closest = dev.raven.core.search.CloseMatches()
             return@LaunchedEffect
         }
         // Back from a result: what was shown is still right.
         if (q == resultsFor && results != null) return@LaunchedEffect
         delay(200)
         searching = true
+        var failed = false
         // Quick matches first (names and pictures, cheap for the server), then the full results.
         // A newer query cancels this one (keep what's shown until its results arrive).
         try { results = dev.raven.core.diagnostics.withQueryOrigin("Search") { repository.searchHints(q) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
-        results = try { dev.raven.core.diagnostics.withQueryOrigin("Search") { repository.search(q, areas()) }.also { resultsFor = q } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { results }
+        results = try { dev.raven.core.diagnostics.withQueryOrigin("Search") { repository.search(q, areas()) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { results.also { failed = true } }
+        closest = if (!dev.raven.core.search.CloseMatches.wanted(q, results)) dev.raven.core.search.CloseMatches()
+        else try { dev.raven.core.diagnostics.withQueryOrigin("Search") { repository.closeMatches(q) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { dev.raven.core.search.CloseMatches() }
+        if (!failed) resultsFor = q
         searching = false
     }
     var lines by remember { mutableStateOf<List<dev.raven.core.lines.SpokenLine>>(emptyList()) }
@@ -141,7 +149,7 @@ fun SearchScreen(
     val wordsEnd = dev.raven.core.pages.Steady.wordsEnd(prefs)
     // The title in front: the one focused (or last focused), else the first found.
     var front by remember(query) { mutableStateOf<MediaItem?>(null) }
-    val found = results?.run { movies + shows + episodes + collections + playlists + artists + albums + songs + audiobooks + books + videos + channels }?.firstOrNull()
+    val found = results?.run { movies + shows + episodes + collections + playlists + artists + albums + songs + audiobooks + books + videos + channels + close.titles }?.firstOrNull()
     // The search itself stays put as results come and go, so typing is never interrupted.
     val steady = wordsEnd != null
     val shown = if (!steady) null else dev.raven.tv.ui.partners.spoilerSafe(listOfNotNull(front ?: found)).firstOrNull()
@@ -170,8 +178,8 @@ fun SearchScreen(
                         Text(stringResource(R.string.search_screen_recent), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         recent.take(6).forEach { r -> FilterChip(selected = false, onClick = { query = r }) { Text(r) } }
                     }
-                    searching && results == null -> Text(stringResource(R.string.search_screen_searching), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    results?.isEmpty == true && lines.isEmpty() -> Text(stringResource(R.string.search_screen_nothing_found, query.trim()), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    searching && (results == null || results?.isEmpty == true && close.isEmpty) -> Text(stringResource(R.string.search_screen_searching), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    results?.isEmpty == true && lines.isEmpty() && close.isEmpty -> Text(stringResource(R.string.search_screen_nothing_found, query.trim()), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
     }
@@ -270,17 +278,23 @@ fun SearchScreen(
         row(context.getString(R.string.search_screen_videos), r.videos, wide = true, key = "Videos")
         row(context.getString(R.string.search_screen_channels), r.channels, wide = true, key = "Channels") { ch -> scope.launch { history.add(query) }; onPlay(ch) }
         if (!quoteFirst) saidIn()
-        if (r.people.isNotEmpty()) order += "people"
-        if (r.people.isNotEmpty()) item(key = "people") {
-            Column(inPlace("people"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.search_screen_people), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = PagePadding))
+        fun people(title: Int, list: List<Person>, key: String) {
+            if (list.isEmpty()) return
+            order += key
+            item(key = key) {
+            Column(inPlace(key), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = PagePadding))
                 Sideways { LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(r.people, key = { it.id }) { p ->
+                    items(list, key = { it.id }) { p ->
                         FilterChip(selected = false, onClick = { scope.launch { history.add(query) }; onPerson(p) }) { Text(p.name) }
                     }
                 } }
             }
+            }
         }
+        people(R.string.search_screen_people, r.people, "people")
+        row(context.getString(R.string.search_screen_close), close.titles, key = "close")
+        people(R.string.search_screen_close_people, close.people, "close-people")
     }
     }
     }

@@ -6371,6 +6371,7 @@ class TvScreenshotTest {
             check(customize) { "Customize opens" }
             line("Screensaver")
             check(focusedHasText("10 min")) { "focused: ${focusedNodes()}" }
+            press("down"); check(focusedHasText("Keyboard")) { "focused: ${focusedNodes()}" }
             press("down"); press("ok"); settle(200)
             check(profile) { "Display profile opens; focused: ${focusedNodes()}" }
             wholeScreen("tv-display-settings-end")
@@ -7320,6 +7321,15 @@ class TvScreenshotTest {
     @Test fun diary() = shoot("tv-diary") { c -> dev.raven.tv.ui.settings.DiaryScreen(c.server) }
 
     /** Search finds what people say too. */
+    /** A misspelled title: nothing by that name, and what was probably meant, a press below the letters. */
+    @Test fun searchCloseMatches() = shoot("tv-search-close", act = {
+        check(shows("Close matches") && shows("People with similar names")) { "both rows are there" }
+        check(!shows("Nothing found")) { "nothing is said to be missing" }
+        press("down"); check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription("Silver Screen", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "focused: ${focusedNodes()}" }
+    }) { c ->
+        dev.raven.tv.ui.search.SearchScreen(c.server, c.searchHistory, initialQuery = dev.raven.testing.MISSPELLED, onOpen = {}, onPerson = {})
+    }
+
     @Test fun saidIn() = shoot("tv-search-said-in") { c ->
         dev.raven.tv.ui.search.SearchScreen(c.server, c.searchHistory, initialQuery = "need a bigger boat", onOpen = {}, onPerson = {}, linesOn = true)
     }

@@ -222,6 +222,8 @@ public class CompanionController : ControllerBase
         features.Add("changes");
         // What titles are made of (GET /Raven/Formats) and the hardest file per format for the device check (GET /Raven/Formats/Heaviest).
         features.Add("formats");
+        // Names close to what was typed (GET /Raven/Search/Close): misspelled, joined, out of order, or initials.
+        features.Add("closematches");
         // Library images overview for admins (POST /Raven/Images/Overview): sizes, files, missing and small images.
         features.Add("imagesurvey");
         // Free up space for admins (GET /Raven/Space, DELETE /Raven/Space/{itemId}): what nobody has watched for a long time.

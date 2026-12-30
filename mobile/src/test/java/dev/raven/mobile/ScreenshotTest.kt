@@ -3304,6 +3304,12 @@ class ScreenshotTest {
     }
 
     /** Search finds what people say too. */
+    /** A misspelled title: nothing by that name, and what was probably meant. */
+    @Test fun searchCloseMatches() = shoot("phone-search-close", act = {
+        compose.onNodeWithText("Close matches").assertExists()
+        compose.onNodeWithText("People with similar names").assertExists()
+    }) { SearchScreen(it, initialQuery = dev.raven.testing.MISSPELLED, autoFocus = false) }
+
     @Test fun saidIn() = shoot("phone-search-said-in", setup = { c -> c.refreshCompanionForTests() }) { actions -> dev.raven.mobile.ui.SearchScreen(actions, initialQuery = "need a bigger boat", autoFocus = false) }
 
     /** Easy mode: bigger everything, and only Home, Search, Library and Settings in the navigation. */

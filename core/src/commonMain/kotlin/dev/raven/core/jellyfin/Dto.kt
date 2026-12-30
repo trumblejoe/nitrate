@@ -369,6 +369,13 @@ internal data class SearchHintDto(
     val backdropImageItemId: String? = null,
 )
 
+/** `GET /Raven/Search/Close` (the Companion). */
+@Serializable
+internal data class CloseMatchesDto(val titles: List<String> = emptyList(), val people: List<ClosePersonDto> = emptyList())
+
+@Serializable
+internal data class ClosePersonDto(val id: String, val name: String, val imageTag: String? = null)
+
 @Serializable
 internal data class SearchHintResultDto(val searchHints: List<SearchHintDto> = emptyList(), val totalRecordCount: Int = 0)
 

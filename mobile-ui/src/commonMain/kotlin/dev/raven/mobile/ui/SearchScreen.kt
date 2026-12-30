@@ -66,6 +66,7 @@ import coil3.compose.AsyncImage
 import dev.raven.core.model.MediaItem
 import dev.raven.core.model.Person
 import dev.raven.core.model.SearchResults
+import dev.raven.core.search.CloseMatches
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import dev.raven.mobile.ui.res.Res
@@ -76,6 +77,8 @@ import dev.raven.mobile.ui.res.search_screen_back
 import dev.raven.mobile.ui.res.search_screen_books
 import dev.raven.mobile.ui.res.search_screen_channels
 import dev.raven.mobile.ui.res.search_screen_clear
+import dev.raven.mobile.ui.res.search_screen_close
+import dev.raven.mobile.ui.res.search_screen_close_people
 import dev.raven.mobile.ui.res.search_screen_collections
 import dev.raven.mobile.ui.res.search_screen_episodes
 import dev.raven.mobile.ui.res.search_screen_failed
@@ -103,22 +106,30 @@ fun SearchScreen(actions: AppActions, modifier: Modifier = Modifier, initialQuer
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     var results by retained<Result<SearchResults>?>("search-results") { null }
     var resultsFor by retained("search-results-for") { "" }
+    // Names close to what was typed (Companion plugin), where the search itself found little.
+    var closest by retained("search-close") { CloseMatches() }
+    val close = closest.beside(results?.getOrNull())
     var loading by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
 
     LaunchedEffect(query) {
         if (query.isBlank()) {
             results = null
+            closest = CloseMatches()
             return@LaunchedEffect
         }
         // Back from a result: what was shown is still right.
         if (query == resultsFor && results?.isSuccess == true) return@LaunchedEffect
         delay(150) // A short pause in typing.
         loading = true
+        var failed = false
         // Quick matches first (names and pictures, cheap for the server), then the full results.
         // A newer query cancels this one: not an error to show.
         try { results = Result.success(dev.raven.core.diagnostics.withQueryOrigin("Search") { actions.server.searchHints(query) }) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
-        results = try { Result.success(dev.raven.core.diagnostics.withQueryOrigin("Search") { actions.server.search(query, actions.container.searchAreas()) }.also { resultsFor = query }) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { results?.takeIf { it.isSuccess } ?: Result.failure(e) }
+        results = try { Result.success(dev.raven.core.diagnostics.withQueryOrigin("Search") { actions.server.search(query, actions.container.searchAreas()) }) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failed = true; results?.takeIf { it.isSuccess } ?: Result.failure(e) }
+        closest = if (!CloseMatches.wanted(query, results?.getOrNull())) CloseMatches()
+        else try { dev.raven.core.diagnostics.withQueryOrigin("Search") { actions.server.closeMatches(query) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { CloseMatches() }
+        if (!failed) resultsFor = query
         loading = false
     }
     if (autoFocus) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -166,7 +177,8 @@ fun SearchScreen(actions: AppActions, modifier: Modifier = Modifier, initialQuer
                 } else Unit
                 results?.isFailure == true -> item { Text(stringResource(Res.string.search_screen_failed, results?.exceptionOrNull()?.message.toString()), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = ScreenPadding)) }
                 r == null -> Unit
-                r.isEmpty && lines.isEmpty() -> item { Text(stringResource(Res.string.search_screen_nothing_matches, query), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding)) }
+                // Not said until the close matches are in: the ring in the search box turns meanwhile.
+                r.isEmpty && lines.isEmpty() && close.isEmpty -> if (loading) Unit else item { Text(stringResource(Res.string.search_screen_nothing_matches, query), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding)) }
                 else -> {
                     // Lines said, first when the search reads like a quote.
                     val quoteFirst = dev.raven.core.lines.SpokenLines.looksLikeQuote(query)
@@ -186,7 +198,7 @@ fun SearchScreen(actions: AppActions, modifier: Modifier = Modifier, initialQuer
                     if (quoteFirst) saidIn()
                     if (r.movies.isNotEmpty()) item { PosterResults(stringResource(Res.string.search_screen_movies), r.movies, actions, ::openFromResults) }
                     if (r.shows.isNotEmpty()) item { PosterResults(stringResource(Res.string.search_screen_shows), r.shows, actions, ::openFromResults) }
-                    if (r.people.isNotEmpty()) item { PeopleResults(r.people, actions) { scope.launch { history.add(query) } } }
+                    if (r.people.isNotEmpty()) item { PeopleResults(stringResource(Res.string.search_screen_people), r.people, actions) { scope.launch { history.add(query) } } }
                     if (r.collections.isNotEmpty()) item { PosterResults(stringResource(Res.string.search_screen_collections), r.collections, actions, ::openFromResults) }
                     if (r.playlists.isNotEmpty()) item { PosterResults(stringResource(Res.string.search_screen_playlists), r.playlists, actions, ::openFromResults, CardShape.SQUARE) }
                     if (r.artists.isNotEmpty()) item { PosterResults(stringResource(Res.string.search_screen_artists), r.artists, actions, ::openFromResults, CardShape.SQUARE) }
@@ -218,6 +230,8 @@ fun SearchScreen(actions: AppActions, modifier: Modifier = Modifier, initialQuer
                         items(r.episodes.take(20), key = { "ep-${it.id}" }) { ep -> EpisodeResult(ep, actions) { openFromResults(ep, "search-${ep.id}") } }
                     }
                     if (!quoteFirst) saidIn()
+                    if (close.titles.isNotEmpty()) item { PosterResults(stringResource(Res.string.search_screen_close), close.titles, actions, ::openFromResults) }
+                    if (close.people.isNotEmpty()) item { PeopleResults(stringResource(Res.string.search_screen_close_people), close.people, actions) { scope.launch { history.add(query) } } }
                 }
             }
         }
@@ -271,9 +285,9 @@ private fun PosterResults(title: String, items: List<MediaItem>, actions: AppAct
 }
 
 @Composable
-private fun PeopleResults(people: List<Person>, actions: AppActions, onOpen: () -> Unit) {
+private fun PeopleResults(title: String, people: List<Person>, actions: AppActions, onOpen: () -> Unit) {
     Column {
-        SectionHeader(stringResource(Res.string.search_screen_people))
+        SectionHeader(title)
         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(people, key = { it.id }) { person -> PersonBubble(person, actions) { onOpen(); actions.nav.navigate(PersonRoute(person.id, person.name)) } }
         }

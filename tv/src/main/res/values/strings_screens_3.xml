@@ -367,6 +367,8 @@
     <string name="search_screen_recent">Recent</string>
     <string name="search_screen_searching">Searching…</string>
     <string name="search_screen_nothing_found">Nothing found for “%1$s”.</string>
+    <string name="search_screen_close">Close matches</string>
+    <string name="search_screen_close_people">People with similar names</string>
     <string name="search_screen_said_in">Said in…</string>
     <string name="search_screen_movies">Movies</string>
     <string name="search_screen_shows">Shows</string>

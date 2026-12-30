@@ -21,6 +21,9 @@ import dev.raven.core.rows.RowStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
+/** A title typed wrong, for close matches. */
+const val MISSPELLED = "silvre scren"
+
 /** A small, believable library for rendering screens without a server. */
 class FakeServer : MediaServer {
     override val userId = "user-1"
@@ -324,7 +327,9 @@ class FakeServer : MediaServer {
 
     override fun backdropUrl(item: MediaItem): String? = art("${artKey(item)}-backdrop")
     override fun backdropUrls(item: MediaItem) = listOfNotNull(backdropUrl(item))
-    override suspend fun search(query: String, areas: Set<dev.raven.core.search.SearchArea>) = dev.raven.core.model.SearchResults(
+    /** [MISSPELLED] stands for a misspelling with two titles and a person close to it, and finds nothing itself. */
+    override suspend fun closeMatches(query: String) = if (query != MISSPELLED) dev.raven.core.search.CloseMatches() else dev.raven.core.search.CloseMatches(films.filter { it.id == "m2" || it.id == "m4" }, series.people.take(1))
+    override suspend fun search(query: String, areas: Set<dev.raven.core.search.SearchArea>) = if (query == MISSPELLED) dev.raven.core.model.SearchResults() else dev.raven.core.model.SearchResults(
         movies = films.filter { it.name.contains(query, ignoreCase = true) || query.length < 3 },
         shows = listOf(series),
         episodes = (1..3).map { episode(1, it, false) },

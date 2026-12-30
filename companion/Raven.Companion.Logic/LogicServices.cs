@@ -53,6 +53,9 @@ public static class LogicServices
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Raven.Companion.Changes.ChangeStamps>());
         serviceCollection.AddSingleton<Raven.Companion.Formats.FormatIndex>();
         serviceCollection.AddSingleton<Raven.Companion.Images.ImageFiles>();
+        // The library's names, for search's close matches (GET /Raven/Search/Close).
+        serviceCollection.AddSingleton(sp => new Raven.Companion.Search.TitleIndex(sp.GetRequiredService<MediaBrowser.Controller.Library.ILibraryManager>(), sp.GetRequiredService<MediaBrowser.Controller.Drawing.IImageProcessor>(), TimeProvider.System));
+        serviceCollection.AddHostedService(sp => sp.GetRequiredService<Raven.Companion.Search.TitleIndex>());
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Raven.Companion.Formats.FormatIndex>());
         // The server's own time for each request Raven tags (the apps' query analyzer); the shell's middleware times them.
         serviceCollection.AddSingleton<Raven.Companion.QueryTimes.QueryTimeStore>();

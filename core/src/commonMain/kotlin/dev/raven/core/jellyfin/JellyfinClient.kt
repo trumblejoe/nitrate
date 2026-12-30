@@ -3194,6 +3194,20 @@ class JellyfinClient(
         )
     }
 
+    override suspend fun closeMatches(query: String): dev.raven.core.search.CloseMatches {
+        val term = query.trim()
+        if (term.length < dev.raven.core.search.CloseMatches.MIN_QUERY || !companionHas(dev.raven.core.search.CloseMatches.FEATURE)) return dev.raven.core.search.CloseMatches()
+        val asked = mapOf("query" to term)
+        val close = shared(dev.raven.core.cache.AnswerKind.SEARCH, arrayOf("Raven", "Search", "Close"), asked) {
+            get("Raven", "Search", "Close", query = asked).decode<CloseMatchesDto>()
+        }
+        return dev.raven.core.search.CloseMatches(
+            // As cards: what's hidden here (a child's limits, locked titles) is left out as everywhere.
+            cardsFor(close.titles.map(::normalizeId)),
+            close.people.map { Person(normalizeId(it.id), it.name, null, it.imageTag) },
+        )
+    }
+
     override suspend fun itemsWithPerson(personId: String): List<MediaItem> = items(
         "Items",
         query = mapOf(
