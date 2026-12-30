@@ -2568,7 +2568,9 @@ class PlaybackSession(
         val plan = _plan.value
         if (decider != null && item != null && plan != null) {
             // The person's pick: remembered for the show, and the show's way of watching follows it.
-            val setup = _trackSetup.value?.takeIf { it.source.id == plan.source.id } ?: dev.raven.core.playback.TrackSetup(plan.source, plan.audioIndex, plan.subtitleIndex)
+            // The tracks playing until now, not those it started with: Off depends on what was turned off.
+            val setup = _trackSetup.value?.takeIf { it.source.id == plan.source.id }?.copy(audioIndex = plan.audioIndex, subtitleIndex = plan.subtitleIndex)
+                ?: dev.raven.core.playback.TrackSetup(plan.source, plan.audioIndex, plan.subtitleIndex)
             val audio = if (kind == StreamKind.AUDIO) index else plan.audioIndex
             val subtitle = if (kind == StreamKind.SUBTITLE) index else (plan.subtitleIndex)
             appScope.launch { runCatching { decider.picked(item, setup, kind, index, audio, subtitle) } }

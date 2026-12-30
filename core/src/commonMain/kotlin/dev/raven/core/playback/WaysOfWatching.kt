@@ -450,7 +450,8 @@ object TrackChooser {
             val (a, s) = TrackMemory.pick(source.streams, choice)
             if (audio == null && a != null) { audio = a; audioStep = TrackStep.PICKED }
             // A picked "signs" track that holds every line isn't used as signs.
-            if (subtitle == null && s != null && !(choice.subtitleForced && kinds[s]?.let { it.fromContents && it.kind.dialogue } == true)) {
+            // Subtitles turned off are settled below, once the audio is known.
+            if (subtitle == null && s != null && !choice.subtitlesOff && !(choice.subtitleForced && kinds[s]?.let { it.fromContents && it.kind.dialogue } == true)) {
                 subtitle = s; subtitleStep = TrackStep.PICKED
             }
         }
@@ -467,6 +468,12 @@ object TrackChooser {
         }
         if (audio == null) { audio = serverAudio(source); audioStep = TrackStep.SERVER }
         val audioLanguage = source.streams.firstOrNull { it.kind == StreamKind.AUDIO && it.index == audio }?.language
+        // Subtitles turned off for the show: none with the dialogue, but an episode's forced track still
+        // shows (it translates only what the audio doesn't say), unless those were turned off too.
+        if (subtitle == null && choice?.subtitlesOff == true) {
+            subtitle = if (noForced(choice, settings)) -1 else partial(kinds, audioLanguage) ?: -1
+            subtitleStep = TrackStep.PICKED
+        }
         if (subtitle == null) {
             byMode(source, kinds, settings, audioLanguage)?.let { subtitle = it; subtitleStep = TrackStep.SETTINGS }
         }
@@ -497,8 +504,7 @@ object TrackChooser {
         val language = Languages.normal(settings.subtitle) ?: settings.own
         fun full(): Int? = kinds.values.filter { it.kind.dialogue && (language == null || Languages.same(it.stream.language, language)) }
             .sortedBy { if (it.kind == SubtitleContent.HEARING_IMPAIRED) 1 else 0 }.firstOrNull()?.stream?.index
-        fun partial(): Int? = kinds.values.filter { it.kind.partial && sameOrUnknown(it.stream.language, audioLanguage) }
-            .sortedBy { if (it.stream.isForced) 0 else 1 }.firstOrNull()?.stream?.index
+        fun partial(): Int? = partial(kinds, audioLanguage)
         fun forcedFull(): Int? = kinds.values.firstOrNull { it.kind.dialogue && it.stream.isForced && TrackKinds.onlyOtherAudio(source, it.stream) }?.stream?.index
         return when (settings.subtitleMode) {
             SubtitleMode.DEFAULT -> null
@@ -510,6 +516,15 @@ object TrackChooser {
                 else partial() ?: -1
         }
     }
+
+    /** The forced (short) track for sound in [audioLanguage], one tagged forced first. */
+    private fun partial(kinds: Map<Int, KnownSubtitle>, audioLanguage: String?): Int? =
+        kinds.values.filter { it.kind.partial && sameOrUnknown(it.stream.language, audioLanguage) }
+            .sortedBy { if (it.stream.isForced) 0 else 1 }.firstOrNull()?.stream?.index
+
+    /** Off means no forced track either: one was itself turned off, or the account's subtitle mode is None. */
+    private fun noForced(choice: LanguageChoice, settings: AccountLanguages): Boolean =
+        choice.subtitlesOff && (choice.forcedOff || settings.subtitleMode == SubtitleMode.NONE)
 
     /**
      * The tracks [way] picks in this file (null for a part with nothing that fits): the original or
@@ -544,9 +559,9 @@ object TrackChooser {
                 bestSubtitle(ordered, choice?.subtitleTitle)?.index
             }
             // The dub, or the original for those who speak it: a forced (short) track in the audio's
-            // language, whatever it holds (signs, songs or foreign lines), unless subtitles were turned off.
+            // language, whatever it holds (signs, songs or foreign lines), unless those were turned off.
             WayOfWatching.DUB_SIGNS, WayOfWatching.DUB, WayOfWatching.ORIGINAL_ONLY -> audio?.let { a ->
-                if (choice?.subtitlesOff == true) -1
+                if (choice != null && noForced(choice, input.languages)) -1
                 else bestSubtitle(subtitleKinds.filter { it.kind.partial && sameOrUnknown(it.stream.language, a.language) }.sortedBy { if (it.stream.isForced) 0 else 1 }, choice?.subtitleTitle)?.index ?: -1
             }
         }
@@ -627,7 +642,7 @@ interface TrackDecider {
     /** The tracks [item] starts with from [source] ([facts] and [originalLanguage]: what a download kept). */
     suspend fun decide(item: dev.raven.core.model.MediaItem, source: MediaSource, facts: TrackFacts? = null, originalLanguage: String? = null): TrackSetup
 
-    /** The person picked stream [index] of [kind] while [audioIndex] and [subtitleIndex] are the current tracks (after the pick). */
+    /** [setup] holds the tracks as they were until the pick. The person picked stream [index] of [kind]; [audioIndex] and [subtitleIndex] are the tracks after it. */
     suspend fun picked(item: dev.raven.core.model.MediaItem, setup: TrackSetup, kind: StreamKind, index: Int, audioIndex: Int?, subtitleIndex: Int)
 
     /** The subtitle look picked in the player for [item]'s show, or null to follow the device's ([SubtitleStyle.look]). */
