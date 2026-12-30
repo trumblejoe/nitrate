@@ -2703,7 +2703,11 @@ class AppContainer(
         watchNetwork()
         packForTrips()
         loadPlaylistRecords()
+        // What this device plays, read once Home has settled: asked for by the first play, it held up the screen as Play was pressed.
+        recordsScope.launch { kotlinx.coroutines.delay(PROBE_AFTER_MS); runCatching { capabilities } }
     }
+
+    private val PROBE_AFTER_MS = 5_000L
 
     /** The user's playlists' own records into memory (spoilers and resume points need them at once). */
     fun loadPlaylistRecords() {
