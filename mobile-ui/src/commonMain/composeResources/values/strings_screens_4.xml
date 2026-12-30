@@ -946,6 +946,10 @@
     <string name="unwanted_allow_ask">Allow Raven to modify media files?</string>
     <string name="unwanted_allow_detail">Whenever this task runs, it permanently changes the video files that the last check listed, without asking again.</string>
     <string name="unwanted_allow_yes">Allow</string>
+    <string name="unwanted_new">Remove unwanted tracks from new titles</string>
+    <string name="unwanted_new_ask">Remove unwanted tracks from new titles?</string>
+    <string name="unwanted_new_detail">Films and episodes added to the chosen libraries have their unwanted tracks removed as they arrive, without appearing in a check first. Files that are hard-linked, or whose subtitles must be read first, wait for the two scheduled tasks, so schedule both.</string>
+    <string name="unwanted_new_yes">Turn on</string>
     <string name="tasks_title">Scheduled tasks</string>
     <string name="tasks_run_now">Run now</string>
     <string name="tasks_schedule">Schedule</string>

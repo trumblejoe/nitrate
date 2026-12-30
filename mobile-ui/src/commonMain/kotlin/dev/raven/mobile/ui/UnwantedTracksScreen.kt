@@ -100,6 +100,10 @@ import dev.raven.mobile.ui.res.unwanted_sdh
 import dev.raven.mobile.ui.res.unwanted_show_more
 import dev.raven.mobile.ui.res.unwanted_state_count
 import dev.raven.mobile.ui.res.unwanted_stop
+import dev.raven.mobile.ui.res.unwanted_new
+import dev.raven.mobile.ui.res.unwanted_new_ask
+import dev.raven.mobile.ui.res.unwanted_new_detail
+import dev.raven.mobile.ui.res.unwanted_new_yes
 import dev.raven.mobile.ui.res.unwanted_stopped
 import dev.raven.mobile.ui.res.unwanted_subtitles
 import dev.raven.mobile.ui.res.unwanted_undo
@@ -204,6 +208,7 @@ internal fun UnwantedRemoveScreen(actions: AppActions, parts: TaskParts) {
     val model = remember { UnwantedTracksModel(actions.server, scope) }
     val state by model.now.collectAsState()
     var allowing by remember { mutableStateOf(false) }
+    var addingNew by remember { mutableStateOf(false) }
     var asking by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -216,6 +221,7 @@ internal fun UnwantedRemoveScreen(actions: AppActions, parts: TaskParts) {
         item("allow") {
             Panel(stringResource(Res.string.unwanted_modifies)) {
                 if (rules != null) KeepLine(stringResource(Res.string.unwanted_allow), state.tasks.allowed) { if (it) allowing = true else model.change(state.tasks.copy(allowed = false)) }
+                if (rules != null && state.tasks.allowed) KeepLine(stringResource(Res.string.unwanted_new), state.tasks.newTitles) { if (it) addingNew = true else model.change(state.tasks.copy(newTitles = false)) }
                 if (rules == null || state.error != null) ReadingOr(state.error)
             }
         }
@@ -236,6 +242,10 @@ internal fun UnwantedRemoveScreen(actions: AppActions, parts: TaskParts) {
         stringResource(Res.string.unwanted_allow_ask), stringResource(Res.string.unwanted_allow_detail), rules, stringResource(Res.string.unwanted_allow_yes),
         onDismiss = { allowing = false }, onYes = { allowing = false; model.change(state.tasks.copy(allowed = true)) },
     )
+    if (addingNew && rules != null) AskRemoval(
+        stringResource(Res.string.unwanted_new_ask), stringResource(Res.string.unwanted_new_detail), rules, stringResource(Res.string.unwanted_new_yes),
+        onDismiss = { addingNew = false }, onYes = { addingNew = false; model.change(state.tasks.copy(newTitles = true)) },
+    )
     if (asking && rules != null) AskRemoval(
         (state.run?.counts?.change ?: 0).let { pluralStringResource(Res.plurals.unwanted_confirm_files, it, it) }, null, rules, stringResource(Res.string.unwanted_remove),
         onDismiss = { asking = false }, onYes = { asking = false; parts.onRun() },
@@ -252,7 +262,8 @@ internal fun UnwantedRemoveScreen(actions: AppActions, parts: TaskParts) {
         title = { Text(stringResource(Res.string.unwanted_removal)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { Removals(state, model::undo) { history = false; deleting = true } } },
         confirmButton = { TextButton(onClick = { history = false }) { Text(stringResource(Res.string.close)) } },
-        dismissButton = if (state.removing) ({ TextButton(onClick = parts.onRun) { Text(stringResource(Res.string.unwanted_stop)) } }) else null,
+        // An undo, or new titles having theirs removed, is no run of this task to stop.
+        dismissButton = if (state.removing && parts.running) ({ TextButton(onClick = parts.onRun) { Text(stringResource(Res.string.unwanted_stop)) } }) else null,
     )
 }
 

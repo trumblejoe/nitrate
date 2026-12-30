@@ -124,7 +124,7 @@ class SpaceAndComingUpTest {
         assertEquals(dev.raven.core.admin.DryRunReach.ALL, tasks.reach)
         // How many titles is always sent: left out, the Companion would take it for all of them.
         c.saveTrackTasks(tasks.copy(newest = 25))
-        assertEquals("""{"Allowed":false,"Libraries":["0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"],"Newest":25}""", (asked.last().body as io.ktor.http.content.TextContent).text)
+        assertEquals("""{"Allowed":false,"Libraries":["0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"],"Newest":25,"NewTitles":false}""", (asked.last().body as io.ktor.http.content.TextContent).text)
         refuse = true
         try {
             c.previewUnwantedTracks("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0")

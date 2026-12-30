@@ -217,6 +217,8 @@ data class TrackTasks(
     val libraries: List<String> = emptyList(),
     /** Only this many of each one's titles, the latest added; null: all of them. */
     val newest: Int? = null,
+    /** Also from new titles as they arrive, while [allowed]; off until an admin turns it on. */
+    val newTitles: Boolean = false,
 ) {
     val reach: DryRunReach get() = DryRunReach.entries.firstOrNull { it.newest == newest } ?: DryRunReach.ALL
 

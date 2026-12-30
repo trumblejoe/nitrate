@@ -971,6 +971,23 @@ class ScreenshotTest {
         check(fake.unwantedTasks.allowed) { "allowed" }
     }
 
+    /** Offered only once files may be changed, and asked about first. */
+    @Test fun unwantedTracksNewTitles() {
+        lateinit var fake: dev.raven.testing.FakeServer
+        shoot("phone-unwanted-new-titles", wholeScreen = true, setup = { c ->
+            fake = c.server as dev.raven.testing.FakeServer
+            fake.unwantedTasks = fake.unwantedTasks.copy(allowed = true, libraries = listOf("lib"))
+        }, act = {
+            compose.onNodeWithText("Remove unwanted tracks from new titles").performClick()
+            compose.onNodeWithText("Cancel").performClick()
+            check(!fake.unwantedTasks.newTitles) { "Cancel leaves it off" }
+            compose.onNodeWithText("Remove unwanted tracks from new titles").performClick()
+            compose.onNodeWithText("Turn on").performClick()
+            settle(500)
+            check(fake.unwantedTasks.newTitles) { "on" }
+        }) { dev.raven.mobile.ui.ScheduledTaskScreen(it, "t5") }
+    }
+
     @Test fun unwantedTracksAsk() = shoot("phone-unwanted-ask", wholeScreen = true, act = {
         compose.onNodeWithText("Allow Raven to modify media files").performClick()
     }) { dev.raven.mobile.ui.ScheduledTaskScreen(it, "t5") }
