@@ -825,9 +825,12 @@ private fun FocusedSummary(item: MediaItem?, inTogetherRow: Boolean, peopleNamed
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
                     append(androidx.compose.ui.text.AnnotatedString(st.word.text(), androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)))
-                    st.partners.text().takeIf { it.isNotEmpty() }?.let { append("  ·  " + it) }
+                    // On a break, what follows and where everyone stands go on a line under it.
+                    val stands = st.stands.text()
+                    st.partners.text().takeIf { it.isNotEmpty() }?.let { append((if (stands.isNotEmpty()) "\n" else "  ·  ") + it) }
+                    if (stands.isNotEmpty()) append("  ·  " + stands)
                 },
-                style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelLarge, maxLines = if (st.stands == dev.raven.core.words.Words.NONE) 1 else 2, overflow = TextOverflow.Ellipsis,
                 color = if (st.bright) androidx.tv.material3.MaterialTheme.colorScheme.primary else Color(0xDDFFFFFF),
             )
         }

@@ -124,10 +124,10 @@ class PlaylistBreaksTest {
         assertEquals("f3" to listOf("tag"), card.images.parentBackdropItemId to card.images.parentBackdrops)
         val pictured = list.copy(images = ItemImages(backdrops = listOf("own")))
         assertEquals(pictured, BreakNow(week, 17 * day, after).pictured(pictured))
-        // It says the break, how long is left and what follows, not where everyone stands; once it's over, that again.
+        // It says the break, how long is left and what follows, then where everyone stands; once it's over, only that.
         val info = PartnersInfo(listOf(group("f1", "f2")), emptyList(), emptyList())
         val said = TogetherRow.line(card, info, mapOf("p" to k), 11 * day)!!
-        assertEquals(listOf("Break", "Break: 6 days left", "Next: Film 3", "6 days left · Next: Film 3"), listOf(said.tag!!, said.word, said.partners, said.short).map { it.english() })
+        assertEquals(listOf("Break", "Break: 6 days left", "Next: Film 3", "Level · Sam level", "6 days left · Next: Film 3 · Level · Sam level"), listOf(said.tag!!, said.word, said.partners, said.stands, said.short).map { it.english() })
         assertEquals("Break: 6 days left · Next: Film 3", TogetherRow.panelLines(card, info, mapOf("p" to k), 11 * day).first().english())
         assertNull(TogetherRow.line(card, info, mapOf("p" to k), 17 * day)!!.tag)
         // Not started: who it waits for. An episode that follows goes by its number and show, with its show's artwork.

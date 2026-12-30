@@ -7491,13 +7491,13 @@ class TvScreenshotTest {
         check(played == null) { "nothing played on the way: $played" }
     }
 
-    /** A group on a break in a playlist: its card says so, how long is left and what follows, never where everyone stands. */
+    /** A group on a break in a playlist: its card says so, how long is left, what follows and where everyone stands. */
     @Test fun togetherBreakFullArt() = shoot("tv-together-break-full-art", act = {
         waitFor { shows("Sci-Fi Shows") }
         if (!somethingFocused()) { press("down"); settle(1_000) }
         press("up"); settle(600)
         repeat(3) { if (!shows("Far Signal in Release Order")) { press("right"); settle(1_000) } }
-        check(shows("Break: 28 days left") && shows("Next: Far Signal: The Return")) { "the break, and what follows" }
+        check(shows("Break: 28 days left") && shows("Next: Far Signal: The Return") && shows("Ahead")) { "the break, what follows and the standing" }
     }) { c -> GroupsRow(c, dev.raven.testing.SampleGroups()) { _ -> dev.raven.tv.ui.home.FullArtPage(listOf(dev.raven.testing.SampleGroups().resting()), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, onEditPage = {}) } }
 
     /** The names under the page's own label, and the caption under them where it's at the top. */

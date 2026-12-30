@@ -459,12 +459,12 @@ object TogetherRow {
         val rest = item.onBreak?.takeIf { it.lasts(nowMs) }
         val stands = standingOf(item, info, standings).let { if (people || item.watchGroupId == null || ofPlaylist(item)) it else it?.copy(partners = Words.NONE) }
         info?.liveOn(item.watchGroupId)?.let { return liveLine(it, item, stands) }
-        // On a break nobody is ahead or behind: that it is one, how long is left and what follows, in place of where everyone stands.
         val st = stands ?: if (rest != null) Standing(Words.NONE, Words.NONE) else return null
         val party = sessionOn(item, info)
         val which = which(item, info, standings)
         val release = release(item, info, standings)
-        val partners = if (rest != null) PlaylistBreaks.line(rest, nowMs) else st.partners.takeIf { it != Words.NONE }
+        val everyone = st.partners.takeIf { it != Words.NONE }
+        val partners = if (rest != null) listOfNotNull(PlaylistBreaks.line(rest, nowMs), everyone).joined() else everyone
         fun scheduled(tag: Words, at: Words, bright: Boolean, vararg rest: Words?): Standing = listOfNotNull(*rest).let { under ->
             Standing(
                 (listOf(at) + under).joined(), st.long, word = listOf(tag, at).joined(), partners = if (under.isEmpty()) Words.NONE else under.joined(),
@@ -478,11 +478,16 @@ object TogetherRow {
         }
         // The one to be there for comes first; a part that comes out before it is said under it.
         party?.liveAt(nowMs)?.let { return scheduled(WatchParty.WATCH_LIVE, it, true, release?.out, partners, which) }
+        // On a break: that it is one and how long is left, what follows, then where everyone stands.
         if (rest != null) {
+            val standing = listOfNotNull(st.word.takeIf { it != Words.NONE }, everyone)
             val now = PlaylistBreaks.line(rest, nowMs)
             val under = listOfNotNull(PlaylistGuideWords.next(rest.next), which).joined()
             val left = rest.endsAtMs?.let { PlaylistBreaks.left(it, nowMs) } ?: words("plbreak_waiting_for", WatchPartners.names(rest.waitingFor))
-            return Standing(listOf(left, under).joined(), listOf(now, under).joined(), word = now, partners = under, tag = words("plbreak_name"), brief = now)
+            return Standing(
+                (listOf(left, under) + standing).joined(), listOf(listOf(now, under).joined(), st.long).filter { it != Words.NONE }.joined(words("words_space")),
+                word = now, partners = under, tag = words("plbreak_name"), brief = now, stands = if (standing.isEmpty()) Words.NONE else standing.joined(),
+            )
         }
         release?.let { return scheduled(it.name, it.at, false, partners, which).let { s -> if (it.waiting) s.copy(brief = it.at) else s } }
         if (which == null) return st

@@ -731,6 +731,8 @@ data class Standing(
     /** Its group is watching now. */
     val live: Boolean = false,
     val brief: Words = tag ?: word,
+    /** On a break ([word] the break, [partners] what follows it): where everyone stands, on a line of its own under them. */
+    val stands: Words = Words.NONE,
 )
 
 /** Whether the user is private (never listed, not findable by name), and whether an admin made it so. */
