@@ -239,8 +239,7 @@ internal fun androidx.navigation.NavHostController.openSettingsPlace(place: dev.
         dev.raven.core.settings.SettingsPlace.CUSTOMIZE, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_GUIDE, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_STYLE, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_STYLE_FINE,
         dev.raven.core.settings.SettingsPlace.CUSTOMIZE_LAYOUT, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_LAYOUT_FINE, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_ROWS,
         dev.raven.core.settings.SettingsPlace.CUSTOMIZE_ROWS_FINE, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_INFORMATION_FINE, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_ATMOSPHERE,
-        dev.raven.core.settings.SettingsPlace.CUSTOMIZE_TITLES, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_TITLES_PARTS,
-        dev.raven.core.settings.SettingsPlace.DISPLAY_DETAILS -> Unit
+        dev.raven.core.settings.SettingsPlace.CUSTOMIZE_TITLES, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_TITLES_PARTS -> Unit
         // Phone only.
         dev.raven.core.settings.SettingsPlace.NOTIFICATIONS, dev.raven.core.settings.SettingsPlace.REMOTE, dev.raven.core.settings.SettingsPlace.PHONE_CHECK -> Unit
     }

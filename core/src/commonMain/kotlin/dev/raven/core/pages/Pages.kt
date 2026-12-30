@@ -228,6 +228,14 @@ object PageComposer {
         return layout.toMutableList().apply { add(to, removeAt(from)) }
     }
 
+    /** The entries in the order of these [ids] (dragged into place); any not named, new since, stay after the one they followed. */
+    fun arrange(layout: List<RowEntry>, ids: List<String>): List<RowEntry> {
+        val byId = layout.associateBy { it.id }
+        val result = ids.distinct().mapNotNull { byId[it] }.toMutableList()
+        layout.forEachIndexed { i, e -> if (e.id !in ids) result.add(if (i == 0) 0 else result.indexOf(layout[i - 1]) + 1, e) }
+        return result
+    }
+
     /** Default display for a custom row: posters, titles off; wide for episodes. */
     fun defaultDisplay(source: RowSource): RowDisplay = when {
         source is RowSource.Query && source.query.types == listOf(ItemKind.EPISODE) -> RowDisplay(RowStyle.WIDE, showTitles = true)

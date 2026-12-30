@@ -117,6 +117,9 @@ enum class DetailsLook(val label: Words, val detail: Words, val style: DetailsSt
     );
 
     companion object {
+        /** The looks offered first on the phone; the rest are under More looks. */
+        val RECOMMENDED = listOf(CLASSIC, MOMENTS, POSTER)
+
         /** The look [style] is exactly (any Classic is Classic), if any ("Your own" otherwise). */
         fun matching(style: DetailsStyle): DetailsLook? =
             if (style.classic) CLASSIC else entries.firstOrNull { it.style == style }

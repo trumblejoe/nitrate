@@ -67,6 +67,8 @@ import dev.raven.mobile.ui.res.Res
 import dev.raven.mobile.ui.res.customize_change_count
 import dev.raven.mobile.ui.res.customize_settings_note
 import dev.raven.mobile.ui.res.customize_title
+import dev.raven.mobile.ui.res.style_your_own
+import dev.raven.mobile.ui.res.customize_titles
 import dev.raven.mobile.ui.res.companion_required
 import dev.raven.mobile.ui.res.settings_page_title_equipment
 import dev.raven.mobile.ui.res.settings_pages_advanced
@@ -97,10 +99,6 @@ import dev.raven.mobile.ui.res.settings_pages_count_again
 import dev.raven.mobile.ui.res.settings_pages_credit_scenes
 import dev.raven.mobile.ui.res.settings_pages_deinterlace
 import dev.raven.mobile.ui.res.settings_pages_deinterlace_detail
-import dev.raven.mobile.ui.res.settings_pages_details_layout
-import dev.raven.mobile.ui.res.settings_pages_details_pages
-import dev.raven.mobile.ui.res.settings_pages_details_pages_own
-import dev.raven.mobile.ui.res.settings_pages_details_shown
 import dev.raven.mobile.ui.res.settings_pages_device_does_not_report
 import dev.raven.mobile.ui.res.settings_pages_device_supports
 import dev.raven.mobile.ui.res.settings_pages_easy_mode
@@ -138,11 +136,6 @@ import dev.raven.mobile.ui.res.settings_pages_install_note_desktop
 import dev.raven.mobile.ui.res.settings_pages_install_note_desktop_copy
 import dev.raven.mobile.ui.res.settings_pages_install_note_quietly
 import dev.raven.mobile.ui.res.settings_pages_keep_audio_in_sync
-import dev.raven.mobile.ui.res.settings_pages_look
-import dev.raven.mobile.ui.res.settings_pages_look_play
-import dev.raven.mobile.ui.res.settings_pages_look_title
-import dev.raven.mobile.ui.res.settings_pages_look_top
-import dev.raven.mobile.ui.res.settings_pages_look_your_own
 import dev.raven.mobile.ui.res.settings_pages_max_resolution
 import dev.raven.mobile.ui.res.settings_pages_music_loudness
 import dev.raven.mobile.ui.res.settings_pages_no_atmos
@@ -204,8 +197,6 @@ import dev.raven.mobile.ui.res.settings_pages_screenplay_pdf_scene_numbers
 import dev.raven.mobile.ui.res.settings_pages_screenplay_pdf_scene_numbers_note
 import dev.raven.mobile.ui.res.settings_pages_screenplay_typing_help
 import dev.raven.mobile.ui.res.settings_pages_screenplay_typing_help_note
-import dev.raven.mobile.ui.res.settings_pages_season_layout
-import dev.raven.mobile.ui.res.settings_pages_show_layout
 import dev.raven.mobile.ui.res.settings_pages_show_missing_episodes
 import dev.raven.mobile.ui.res.settings_pages_shown_age_rating
 import dev.raven.mobile.ui.res.settings_pages_shown_age_rating_example
@@ -534,13 +525,9 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 item(key = "customize") { LookCard(actions, prefs) }
                 easyMode(prefs, updatePrefs)
                 item { DisplayProfileRow(actions) }
-                item { Link(stringResource(Res.string.settings_pages_details_pages), dev.raven.core.details.DetailsPreset.matching(prefs.detailsOff)?.label?.text() ?: stringResource(Res.string.settings_pages_details_pages_own)) { pane?.invoke(SettingsPage.DETAILS) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.DETAILS.name)) } }
+                item { Link(stringResource(Res.string.customize_titles), dev.raven.core.details.DetailsLook.matching(prefs.detailsStyle)?.label?.text() ?: stringResource(Res.string.style_your_own)) { CustomizeAsk.openTitle(actions, CustomizePlace.TITLE) } }
                 heading(headingServerAccount, dev.raven.core.settings.SettingScope.EVERYWHERE)
                 item { MissingEpisodesToggle(actions) }
-            }
-            SettingsPage.DETAILS -> {
-                item { ScopeTag(dev.raven.core.settings.SettingScope.PROFILE, profile) }
-                detailsSettings(prefs, updatePrefs)
             }
             SettingsPage.WATCHING -> {
                 // Each heading names where its settings apply, so no tag repeating it underneath.
@@ -803,104 +790,6 @@ internal fun LazyListScope.titleThemeSettings(prefs: DisplayPrefs, update: ((Dis
         val home = dev.raven.core.pages.PageKeys.HOME
         Toggle(stringResource(Res.string.settings_pages_title_themes_home), stringResource(Res.string.settings_pages_title_themes_home_detail), dev.raven.core.themes.TitleThemes.on(prefs, home)) { v ->
             update { dev.raven.core.themes.TitleThemes.set(it, home, v) }
-        }
-    }
-}
-
-/** Display → Details pages: three ready-made sets, then each part on its own, grouped by page. */
-internal fun LazyListScope.detailsSettings(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
-    // The look of a film's, show's, season's, collection's and playlist's page: the ready-made looks (the TV's
-    // too), then each part to mix (any part changed reads "Your own"). Classic keeps the layouts below.
-    item(key = "look-heading") {
-        Text(stringResource(Res.string.settings_pages_look), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp))
-    }
-    item(key = "looks") {
-        val matching = dev.raven.core.details.DetailsLook.matching(prefs.detailsStyle)
-        androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                dev.raven.core.details.DetailsLook.entries.forEach { look ->
-                    androidx.compose.material3.FilterChip(
-                        selected = matching == look,
-                        onClick = { update { it.copy(detailsStyle = look.style) } },
-                        label = { Text(look.label.text()) },
-                    )
-                }
-            }
-            Text(matching?.detail?.text() ?: stringResource(Res.string.settings_pages_look_your_own), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-    if (!prefs.detailsStyle.classic) {
-        item(key = "look-top") {
-            val tops = dev.raven.core.details.DetailsTop.entries.filter { it != dev.raven.core.details.DetailsTop.CLASSIC }
-            val top = prefs.detailsStyle.top
-            Choice(stringResource(Res.string.settings_pages_look_top), top.label.text(), detail = top.detail.text()) {
-                update { it.copy(detailsStyle = it.detailsStyle.copy(top = tops[(tops.indexOf(top) + 1) % tops.size])) }
-            }
-        }
-        item(key = "look-title") {
-            val titles = dev.raven.core.details.DetailsTitleStyle.entries
-            val title = prefs.detailsStyle.title
-            Choice(stringResource(Res.string.settings_pages_look_title), title.label.text(), detail = title.detail.text()) {
-                update { it.copy(detailsStyle = it.detailsStyle.copy(title = titles[(title.ordinal + 1) % titles.size])) }
-            }
-        }
-        item(key = "look-resume") {
-            val resumes = dev.raven.core.details.ResumeStyle.entries
-            val resume = prefs.detailsStyle.resume
-            Choice(stringResource(Res.string.settings_pages_look_play), resume.label.text(), detail = resume.detail.text()) {
-                update { it.copy(detailsStyle = it.detailsStyle.copy(resume = resumes[(resume.ordinal + 1) % resumes.size])) }
-            }
-        }
-        dev.raven.core.details.DetailsTouch.entries.forEach { touch ->
-            item(key = "look-touch-${touch.name}") {
-                Toggle(touch.label.text(), touch.detail.text(), prefs.detailsStyle.has(touch)) { update { it.copy(detailsStyle = it.detailsStyle.toggled(touch)) } }
-            }
-        }
-    }
-    // The classic page's layout: standard, centred, or with the file's facts in a panel (any theme; the TV's too).
-    if (prefs.detailsStyle.classic) item(key = "details-layout") {
-        val layouts = dev.raven.core.pages.DetailsLayout.entries
-        Choice(stringResource(Res.string.settings_pages_details_layout), prefs.detailsLayout.label.text(), detail = prefs.detailsLayout.detail.text()) {
-            update { it.copy(detailsLayout = layouts[(it.detailsLayout.ordinal + 1) % layouts.size]) }
-        }
-    }
-    // How a classic show's page and any season's page are arranged (the same choices as the TV's).
-    if (prefs.detailsStyle.classic) item(key = "show-layout") {
-        val layouts = dev.raven.core.pages.ShowLayout.entries
-        Choice(stringResource(Res.string.settings_pages_show_layout), prefs.showLayout.label.text(), detail = prefs.showLayout.detail.text()) {
-            update { it.copy(showLayout = layouts[(it.showLayout.ordinal + 1) % layouts.size]) }
-        }
-    }
-    item(key = "season-layout") {
-        val layouts = dev.raven.core.pages.SeasonLayout.entries
-        Choice(stringResource(Res.string.settings_pages_season_layout), prefs.seasonLayout.label.text(), detail = prefs.seasonLayout.detail.text()) {
-            update { it.copy(seasonLayout = layouts[(it.seasonLayout.ordinal + 1) % layouts.size]) }
-        }
-    }
-    // Three ready-made sets of what the page shows, then each part on its own (spoilers still apply to all of them).
-    item(key = "shown-heading") {
-        Text(stringResource(Res.string.settings_pages_details_shown), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp))
-    }
-    item(key = "details-presets") {
-        val matching = dev.raven.core.details.DetailsPreset.matching(prefs.detailsOff)
-        androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-            dev.raven.core.details.DetailsPreset.entries.forEach { preset ->
-                androidx.compose.material3.FilterChip(
-                    selected = matching == preset,
-                    onClick = { update { it.copy(detailsOff = preset.off) } },
-                    label = { Text(preset.label.text()) },
-                )
-            }
-        }
-    }
-    dev.raven.core.details.DetailsPageKind.entries.forEach { kind ->
-        heading(kind.label)
-        dev.raven.core.details.DetailsPart.entries.filter { it.page == kind }.forEach { part ->
-            item(key = "part-${part.name}") {
-                Toggle(part.label.text(), part.detail.text(), prefs.shows(part)) { on ->
-                    update { p -> p.copy(detailsOff = if (on) p.detailsOff - part else p.detailsOff + part) }
-                }
-            }
         }
     }
 }

@@ -541,7 +541,6 @@
     <string name="customize_sheet_move_down">Move down</string>
     <string name="customize_sheet_rename">Rename</string>
     <string name="customize_sheet_hide_row">Hide this row</string>
-    <string name="customize_sheet_edit_rows">Edit rows</string>
 
     <!-- QueryAnalyzerScreen.kt: the query analyzer -->
     <string name="query_analyzer_server_times_added_companion">Server times added (Raven Companion)</string>

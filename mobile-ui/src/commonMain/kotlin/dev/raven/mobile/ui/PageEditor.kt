@@ -2,8 +2,6 @@ package dev.raven.mobile.ui
 
 import dev.raven.android.words.text
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,14 +21,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -49,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,8 +96,6 @@ import dev.raven.mobile.ui.res.page_editor_genres
 import dev.raven.mobile.ui.res.page_editor_ink
 import dev.raven.mobile.ui.res.page_editor_ink_colour
 import dev.raven.mobile.ui.res.page_editor_items
-import dev.raven.mobile.ui.res.page_editor_move_down
-import dev.raven.mobile.ui.res.page_editor_move_up
 import dev.raven.mobile.ui.res.page_editor_movies
 import dev.raven.mobile.ui.res.page_editor_name
 import dev.raven.mobile.ui.res.page_editor_new_row
@@ -127,7 +118,6 @@ import dev.raven.mobile.ui.res.page_editor_row_name_example
 import dev.raven.mobile.ui.res.page_editor_save
 import dev.raven.mobile.ui.res.page_editor_show
 import dev.raven.mobile.ui.res.page_editor_show_cards
-import dev.raven.mobile.ui.res.page_editor_show_row
 import dev.raven.mobile.ui.res.page_editor_shows
 import dev.raven.mobile.ui.res.page_editor_sort_by
 import dev.raven.mobile.ui.res.page_editor_style
@@ -164,30 +154,8 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, actions: AppActions, librar
                     }
                     TextButton(onClick = { confirmReset = true }) { Text(stringResource(Res.string.page_editor_reset)) }
                 }
-                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (entries.isEmpty()) item {
-                        Text(stringResource(Res.string.page_editor_no_rows), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
-                    }
-                    itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
-                        EntryCard(
-                            title = vm.titleOf(e).text(),
-                            detail = when (val s = e.source) {
-                                is RowSource.BuiltIn -> if (loaded.none { it.key == e.rowKey } && !e.hidden) stringResource(Res.string.page_editor_built_in_empty) else stringResource(Res.string.page_editor_built_in)
-                                is RowSource.Query -> s.query.describe().text()
-                                is RowSource.Collection -> stringResource(Res.string.page_editor_collection)
-                                is RowSource.Playlist -> stringResource(Res.string.page_editor_playlist)
-                                is RowSource.AppRow -> if (loaded.none { it.key == e.rowKey } && !e.hidden) stringResource(Res.string.page_editor_app_row_empty) else stringResource(Res.string.page_editor_app_row)
-                            },
-                            shown = !e.hidden,
-                            first = i == 0,
-                            last = i == entries.lastIndex,
-                            onUp = { vm.move(e.id, -1) },
-                            onDown = { vm.move(e.id, 1) },
-                            onShown = { vm.setHidden(e.id, !it) },
-                            onEdit = { editing = e },
-                        )
-                    }
-                }
+                if (entries.isEmpty()) Text(stringResource(Res.string.page_editor_no_rows), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 24.dp))
+                RowsList(vm, Modifier.weight(1f), detailOf = { rowKind(it, empty = loaded.none { r -> r.key == it.rowKey } && !it.hidden) }, onOrder = { ids, _ -> vm.arrange(ids) }, onHidden = { e, hidden -> vm.setHidden(e.id, hidden) }, onOpen = { editing = it })
                 Box(Modifier.fillMaxWidth().padding(ScreenPadding), Alignment.Center) {
                     PillButton(stringResource(Res.string.page_editor_add_row), Icons.Default.Add, primary = true, onClick = { adding = true }, modifier = Modifier.fillMaxWidth())
                 }
@@ -231,35 +199,14 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, actions: AppActions, librar
 
 fun newId() = Random.nextBytes(8).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
+/** What an entry is: one of the app's rows, or what one of the user's own holds. */
 @Composable
-private fun EntryCard(
-    title: String,
-    detail: String,
-    shown: Boolean,
-    first: Boolean,
-    last: Boolean,
-    onUp: () -> Unit,
-    onDown: () -> Unit,
-    onShown: (Boolean) -> Unit,
-    onEdit: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(1.dp, pageWash(0.06f), MaterialTheme.shapes.medium).padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column {
-            IconButton(onClick = onUp, enabled = !first) { Icon(Icons.Default.KeyboardArrowUp, stringResource(Res.string.page_editor_move_up)) }
-            IconButton(onClick = onDown, enabled = !last) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.page_editor_move_down)) }
-        }
-        Column(Modifier.weight(1f).clickable(onClick = onEdit).padding(vertical = 8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (shown) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, stringResource(Res.string.page_editor_edit_row)) }
-        Switch(checked = shown, onCheckedChange = onShown, modifier = Modifier.labelled(stringResource(Res.string.page_editor_show_row, title)))
-    }
+internal fun rowKind(e: RowEntry, empty: Boolean): String = when (val s = e.source) {
+    is RowSource.BuiltIn -> stringResource(if (empty) Res.string.page_editor_built_in_empty else Res.string.page_editor_built_in)
+    is RowSource.Query -> s.query.describe().text()
+    is RowSource.Collection -> stringResource(Res.string.page_editor_collection)
+    is RowSource.Playlist -> stringResource(Res.string.page_editor_playlist)
+    is RowSource.AppRow -> stringResource(if (empty) Res.string.page_editor_app_row_empty else Res.string.page_editor_app_row)
 }
 
 /** Rename, card style, and (for rows the user made) what's in it or delete. */

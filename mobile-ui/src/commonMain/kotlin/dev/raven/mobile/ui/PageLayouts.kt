@@ -79,8 +79,8 @@ import dev.raven.mobile.ui.res.layouts_stat_seasons
 import dev.raven.mobile.ui.res.layouts_stat_watched
 import org.jetbrains.compose.resources.stringResource
 
-// The arrangements a show's and a season's page can take (Display → Details pages → Show pages,
-// Season pages), drawn the TV's way for touch: the same choices on every app.
+// The arrangements a show's and a season's page can take (Customize this page → Fine-tune, Show pages
+// and Season pages), drawn the TV's way for touch: the same choices on every app.
 
 /** Poster and tabs: which of the show's rows is shown under the tabs. */
 internal enum class ShowTab { SEASONS, CAST, EXTRAS, SIMILAR }

@@ -213,7 +213,7 @@ data class DisplayPrefs(
         detailsOff = if (on && detailsOff.isEmpty()) dev.raven.core.details.DetailsPreset.MINIMAL.off else detailsOff,
     )
 
-    /** Whether a details page shows [part] (Settings → Display → Details pages). */
+    /** Whether a details page shows [part] (Customize this page → Fine-tune). */
     fun shows(part: dev.raven.core.details.DetailsPart): Boolean = part !in detailsOff
 
     /** How progress shows on cards (from the old [progressBars] switch until a style is chosen). */

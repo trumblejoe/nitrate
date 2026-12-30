@@ -199,7 +199,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
         val asked = dev.raven.tv.ui.pages.CustomizeDoor.leadsTo(place)
         if (asked == null) nav.openSettingsPlace(place, container) else scope.launch {
             // Title pages: on the newest film (else show) this profile may see; Home when the library has none.
-            val title = if (asked.first == dev.raven.core.pages.PageKeys.DETAILS) dev.raven.tv.ui.pages.titleToCustomize(container) else null
+            val title = if (asked.first == dev.raven.core.pages.PageKeys.DETAILS) dev.raven.android.titleToCustomize(container) else null
             if (title != null) { customizeDoor.ask(asked.first, asked.second); nav.openItem(title) }
             else {
                 customizeDoor.ask(dev.raven.core.pages.PageKeys.HOME, if (asked.first == dev.raven.core.pages.PageKeys.HOME) asked.second else dev.raven.tv.ui.pages.CustomizePlace())

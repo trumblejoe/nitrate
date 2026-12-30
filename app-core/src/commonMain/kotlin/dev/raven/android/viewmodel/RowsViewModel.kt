@@ -480,6 +480,7 @@ class RowsViewModel(
     }
 
     fun move(id: String, delta: Int) = updateEntries { PageComposer.move(it, id, delta) }
+    fun arrange(ids: List<String>) = updateEntries { PageComposer.arrange(it, ids) }
     fun setHidden(id: String, hidden: Boolean) = updateEntries { list -> list.map { if (it.id == id) it.copy(hidden = hidden) else it } }
     fun rename(id: String, title: String?) = updateEntries { list -> list.map { if (it.id == id) it.copy(title = title?.takeIf(String::isNotBlank)) else it } }
     fun remove(id: String) = updateEntries { list -> list.filterNot { it.id == id && it.isCustom } }

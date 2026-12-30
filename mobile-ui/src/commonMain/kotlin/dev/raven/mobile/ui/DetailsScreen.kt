@@ -5,6 +5,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.toArgb
 import dev.raven.mobile.ui.res.catch_up_screen_name
 import dev.raven.mobile.ui.res.cancel
+import dev.raven.mobile.ui.res.library_screens_customize
+import dev.raven.mobile.ui.res.style_your_own
 import dev.raven.mobile.ui.res.make_track_entry
 import dev.raven.mobile.ui.res.unwanted_preview_entry
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -183,7 +185,7 @@ fun DetailsScreen(actions: AppActions, itemId: String, seasonId: String?, artKey
 private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, artKey: String?, onShown: (show: String, seasonId: String?) -> Unit, lastSeason: String?) {
     // "More like this" off: the server isn't asked for similar titles at all.
     val similarOn = LocalDisplayPrefs.current.similar
-    // What the page's parts need is asked for only when they show (Display → Details pages).
+    // What the page's parts need is asked for only when they show (Customize this page → Fine-tune).
     val shownParts = androidx.compose.runtime.rememberUpdatedState(LocalDisplayPrefs.current)
     val rewatch = LocalViewing.current?.rewatch
     val shownRewatch = androidx.compose.runtime.rememberUpdatedState(rewatch)
@@ -218,6 +220,17 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
         CollectionPage(remember(actions, item.id) { actions.fromCollection(item.id) }, item, state.contents, state.inCollection, vm)
         return
     }
+    // Customize over this page: from its More, or asked for from Settings. Held here, above what a look rearranges.
+    var customizing by remember { mutableStateOf<CustomizePlace?>(null) }
+    val asked by CustomizeAsk.title.collectAsState()
+    LaunchedEffect(asked) { asked?.takeIf { it.first == item.id }?.let { customizing = it.second; CustomizeAsk.title.value = null } }
+    customizing?.let {
+        val kind = when {
+            item.kind == ItemKind.SERIES -> if (seasonId != null) dev.raven.core.details.DetailsPageKind.SEASON else dev.raven.core.details.DetailsPageKind.SHOW
+            else -> dev.raven.core.details.DetailsPageKind.EPISODE
+        }
+        CustomizeSheet(null, null, onDismiss = { customizing = null }, start = it, titlePage = kind)
+    }
     val server = actions.server
     val backdrop = server.backdropUrl(item) ?: server.imageUrl(item, maxHeight = 1080)
     val headerStill = server.backdropUrl(item) == null && spoilerStill(item)
@@ -247,7 +260,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
     dev.raven.showviews.look.DrenchFrom(tint)
     // Its dialogs and sheets take the title's colour.
     androidx.compose.runtime.CompositionLocalProvider(LocalPartnerProgress provides partnerProgress, LocalDialogTint provides tint) {
-    // Display → Details pages → Look: films, episodes, shows and seasons in a look (core `DetailsLooks`, as on
+    // Customize this page → Look: films, episodes, shows and seasons in a look (core `DetailsLooks`, as on
     // the TV); Classic keeps the layouts below.
     val look = prefs.detailsStyle.takeIf { it.appliesTo(item) }?.let { dev.raven.core.details.LookPages.forPage(it, item, season != null) }
     // Artwork first: the page resting on its artwork until touched (only looks that fill the screen with it).
@@ -256,11 +269,11 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
         // The page's parts: the picture and title, the facts and actions, and the rows below. A wide
         // window (a tablet, a phone on its side at 840 dp and up) puts the first two in a column on the
         // left that stays put, with the rows scrolling beside it; narrower, they're one list.
-        // Display → Details pages → Layout (any theme): centred, or the file's facts in a panel of their own.
+        // Customize this page → Fine-tune, Page arrangement (any theme): centred, or the file's facts in a panel of their own.
         val centred = prefs.detailsLayout == dev.raven.core.pages.DetailsLayout.CENTRED && item.kind != ItemKind.MUSIC_ALBUM && item.kind != ItemKind.MUSIC_ARTIST
         val factsPanel = prefs.detailsLayout == dev.raven.core.pages.DetailsLayout.CATALOGUE
         val align = if (centred) androidx.compose.ui.text.style.TextAlign.Center else null
-        // Display → Details pages → Show pages and Season pages: how a show's and a season's pages are arranged.
+        // Customize this page → Fine-tune, Show pages and Season pages: how a show's and a season's pages are arranged.
         val showLayout = if (item.kind == ItemKind.SERIES && season == null) prefs.showLayout else dev.raven.core.pages.ShowLayout.CLASSIC
         val seasonLayout = if (season != null) dev.raven.core.details.LookPages.seasonLayout(look, prefs.seasonLayout) else dev.raven.core.pages.SeasonLayout.CLASSIC
         val cinematic = showLayout == dev.raven.core.pages.ShowLayout.CINEMATIC
@@ -345,7 +358,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             RoundAction(Icons.Default.MoreVert, stringResource(Res.string.details_screen_more), iconOnly = true, onClick = { more = true })
             // Manage: admins, and metadata editors for titles in their libraries (the Companion says).
             val canManage by produceState(account?.isAdmin == true, item.id, account) { value = actions.container.canManageMetadata(item.id) }
-            if (more) DetailsMoreSheet(actions, item, canManage = canManage, music = music, places = placesOf(actions, item, season, state.seasons), playTarget = playTarget, onTrailer = onTrailer, rewatches = rewatches, onRewatch = rewatchControl::choose) { more = false }
+            if (more) DetailsMoreSheet(actions, item, canManage = canManage, music = music, places = placesOf(actions, item, season, state.seasons), playTarget = playTarget, onTrailer = onTrailer, rewatches = rewatches, onRewatch = rewatchControl::choose, onCustomize = { customizing = CustomizePlace.TITLE }.takeIf { !music && !prefs.easyMode }) { more = false }
         }
         // A page in a look: the words, Play and everything to do in the look's arrangement.
         val lookHeader: @Composable (dev.raven.core.details.DetailsStyle, Boolean) -> Unit = { style, wide ->
@@ -719,7 +732,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     }
                 }
             }
-            // A film's or episode's chapters (Display → Details pages → Chapters).
+            // A film's or episode's chapters (Customize this page → Fine-tune, Chapters).
             if (item.isPlayable && item.chapters.size > 1 && prefs.shows(dev.raven.core.details.DetailsPart.CHAPTERS)) {
                 item(key = "chapters") {
                     // Filmstrip: the chapters on a strip of film.
@@ -1125,7 +1138,7 @@ private fun placesOf(actions: AppActions, item: MediaItem, season: MediaItem?, s
 
 /** Everything the action row leaves out: how it plays, moments, chat, lists, more like it, managing. */
 @Composable
-internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Boolean, music: Boolean, places: List<Triple<String, String, () -> Unit>> = emptyList(), playTarget: MediaItem? = null, onTrailer: (() -> Unit)? = null, rewatches: List<dev.raven.core.playlists.RewatchChoice> = emptyList(), onRewatch: (dev.raven.core.playlists.RewatchChoice) -> Unit = {}, onDismiss: () -> Unit) {
+internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Boolean, music: Boolean, places: List<Triple<String, String, () -> Unit>> = emptyList(), playTarget: MediaItem? = null, onTrailer: (() -> Unit)? = null, rewatches: List<dev.raven.core.playlists.RewatchChoice> = emptyList(), onRewatch: (dev.raven.core.playlists.RewatchChoice) -> Unit = {}, onCustomize: (() -> Unit)? = null, onDismiss: () -> Unit) {
     var open by remember { mutableStateOf<String?>(null) }
     val container = actions.container
     val video = item.isPlayable && !music
@@ -1163,6 +1176,7 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
             if (together) add(dev.raven.core.details.MoreEntry.WATCH_GROUP to SheetChoice(RavenIcons.Group, stringResource(Res.string.details_screen_watch_group)) { open = "together" })
             if (item.isPlayable || item.kind == ItemKind.SERIES || item.kind == ItemKind.MUSIC_ALBUM) add(dev.raven.core.details.MoreEntry.ADD_TO_LIST to SheetChoice(Icons.Default.Add, stringResource(Res.string.details_screen_add_to_list)) { open = "add" })
             if (themeOn) add(dev.raven.core.details.MoreEntry.TITLE_THEME to SheetChoice(Icons.Default.Star, stringResource(Res.string.details_screen_title_theme), themeChoiceLabel) { open = "ttheme" })
+            onCustomize?.let { customize -> add(dev.raven.core.details.MoreEntry.PAGE_LOOK to SheetChoice(RavenIcons.Tune, stringResource(Res.string.library_screens_customize), dev.raven.core.details.DetailsLook.matching(prefs.detailsStyle)?.label?.text() ?: stringResource(Res.string.style_your_own)) { onDismiss(); customize() }) }
             onTrailer?.let { play -> add(dev.raven.core.details.MoreEntry.TRAILER to SheetChoice(Icons.Default.PlayArrow, stringResource(Res.string.details_screen_trailer)) { onDismiss(); play() }) }
             studio?.let { add(dev.raven.core.details.MoreEntry.MORE_FROM_STUDIO to SheetChoice(Icons.Default.Search, stringResource(Res.string.details_screen_more_from, it)) { onDismiss(); actions.nav.navigate(PersonRoute("", it, studio = it)) }) }
             year?.let { val fromYear = stringResource(Res.string.details_screen_from_year, it); add(dev.raven.core.details.MoreEntry.MORE_FROM_YEAR to SheetChoice(Icons.Default.DateRange, stringResource(Res.string.details_screen_more_from, it)) { onDismiss(); actions.nav.navigate(PersonRoute("", fromYear, year = it)) }) }

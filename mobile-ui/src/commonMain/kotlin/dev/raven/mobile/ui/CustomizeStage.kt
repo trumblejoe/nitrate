@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.raven.android.AppContainer
 import dev.raven.android.storage.DisplaySettingsStore
+import dev.raven.core.details.DetailsPageKind
 import dev.raven.core.rows.MediaRow
 import dev.raven.mobile.platform.PlatformBackHandler
 import dev.raven.mobile.platform.windowSizeDp
@@ -67,10 +68,14 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Each page of the Customize sheet; [under] is where Back goes. */
 enum class CustomizePlace {
-    MAIN, STYLE, STYLE_FINE, LAYOUT, ROWS, ROWS_FINE, INFORMATION, INFORMATION_FINE, ATMOSPHERE, CHANGES, PAGE_ROWS, ROW;
+    MAIN, STYLE, STYLE_FINE, LAYOUT, ROWS, ROWS_FINE, INFORMATION, INFORMATION_FINE, ATMOSPHERE, CHANGES, PAGE_ROWS, ROW,
+    /** On a film's, show's, season's or episode's page. */
+    TITLE, TITLE_FINE;
 
     val under: CustomizePlace? get() = when (this) {
-        MAIN -> null
+        MAIN, TITLE -> null
+        TITLE_FINE -> TITLE
+        ROW -> PAGE_ROWS
         STYLE_FINE -> STYLE
         ROWS_FINE -> ROWS
         INFORMATION_FINE -> INFORMATION
@@ -78,8 +83,8 @@ enum class CustomizePlace {
     }
 }
 
-/** What Customize was opened on: a page of rows ([panel], maybe one [row] of it) or a library's full list ([list]), at [start]. */
-class CustomizeRequest(val row: MediaRow?, val panel: PagePanel?, val list: ListPanel?, val start: CustomizePlace, val onClosed: () -> Unit) {
+/** What Customize was opened on: a page of rows ([panel], maybe one [row] of it), a library's full list ([list]) or a title's page ([titlePage]), at [start]. */
+class CustomizeRequest(val row: MediaRow?, val panel: PagePanel?, val list: ListPanel?, val titlePage: DetailsPageKind?, val start: CustomizePlace, val onClosed: () -> Unit) {
     val title: String get() = list?.title ?: panel?.title.orEmpty()
 }
 
@@ -166,6 +171,18 @@ object CustomizeAsk {
         RemoteTabs.ask.value = RemoteTabs.Ask(search = false)
         actions.nav.popBackStack(MainRoute, inclusive = false)
     }
+
+    /** A title's page about to open, by its id, and where Customize opens on it. */
+    val title = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, CustomizePlace>?>(null)
+
+    /** Opens a film's (else a show's) page with Customize over it, at [at]; without a title to show, over Home. */
+    fun openTitle(actions: AppActions, at: CustomizePlace) {
+        actions.container.saveScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+            val item = kotlinx.coroutines.withTimeoutOrNull(4_000) { dev.raven.android.titleToCustomize(actions.container) } ?: return@launch open(actions, at)
+            title.value = item.id to at
+            actions.nav.openDetails(DetailsRoute(item.id))
+        }
+    }
 }
 
 /** Where the page's picture, the words about it and the sheet go, in a window of [window]. */
@@ -247,21 +264,23 @@ fun CustomizeStage(actions: AppActions, content: @Composable () -> Unit) {
                         .graphicsLayer { if (places.side) translationX = size.width * (1f - open) else translationY = size.height * (1f - open) }
                         .then(if (places.side) Modifier else Modifier.fillMaxSize())
                         .darkGlass(shape, solid = true),
-                ) { OnGlass { CompositionLocalProvider(LocalContentColor provides GlassTitle) { CustomizePages(state, showing, actions, lightPages, if (places.side) statusBar else 0.dp) } } }
+                ) { OnGlass { CompositionLocalProvider(LocalContentColor provides GlassTitle) { CustomizePages(state, showing, actions, lightPages, covers = !places.side && state.place in COVERING, if (places.side) statusBar else 0.dp) } } }
             }
         }
     }
 }
 
-/** The changes are a list, not a look: there the sheet covers the picture. */
-private fun sheetTop(state: CustomizeState, places: StagePlaces, statusBar: Dp): Dp = if (state.place == CustomizePlace.CHANGES) statusBar + 10.dp else places.sheetTop
+/** Lists, not looks: there the sheet covers the picture. */
+private val COVERING = setOf(CustomizePlace.CHANGES, CustomizePlace.PAGE_ROWS)
+
+private fun sheetTop(state: CustomizeState, places: StagePlaces, statusBar: Dp): Dp = if (state.place in COVERING) statusBar + 10.dp else places.sheetTop
 
 /** Beside the picture: what was just chosen here, else what this page of Customize is about; Undo while there's something to undo. */
 @Composable
 private fun Words(state: CustomizeState, request: CustomizeRequest, modifier: Modifier, under: Boolean, open: Float) {
     val step = state.steps.lastOrNull()
     // On the first page, the last thing chosen anywhere; on the others, only what was chosen there.
-    val said = step?.takeIf { state.place == CustomizePlace.MAIN || it.place == state.place }
+    val said = step?.takeIf { state.path.size == 1 || it.place == state.place }
     val (kicker, title, about) = said?.let { Triple(stringResource(if (it.picked) Res.string.customize_you_chose else Res.string.customize_you_changed), it.name, it.detail) } ?: placeWords(state, request)
     Column(
         modifier.graphicsLayer { alpha = open }, verticalArrangement = if (under) Arrangement.Top else Arrangement.Center,
@@ -271,19 +290,20 @@ private fun Words(state: CustomizeState, request: CustomizeRequest, modifier: Mo
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
             if (about != null) Text(about, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (under) 2 else 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
         }
-        if (step != null) OutlinedButton(onClick = { state.undo() }, Modifier.padding(top = 10.dp)) { Text(stringResource(Res.string.style_undo)) }
+        // Covered by the sheet, it's in the sheet's own heading.
+        if (step != null && (under || state.place !in COVERING)) OutlinedButton(onClick = { state.undo() }, Modifier.padding(top = 10.dp)) { Text(stringResource(Res.string.style_undo)) }
     }
 }
 
 /**
- * Opens Customize over the page while this is composed: on the page ([panel]), one [row] of it, or a library's full
- * list ([list]); [onDismiss] once it's closed.
+ * Opens Customize over the page while this is composed: on the page ([panel]), one [row] of it, a library's full
+ * list ([list]), or a title's page ([titlePage]); [onDismiss] once it's closed.
  */
 @Composable
-fun CustomizeSheet(row: MediaRow?, panel: PagePanel?, onDismiss: () -> Unit, list: ListPanel? = null, start: CustomizePlace = if (row != null) CustomizePlace.ROW else CustomizePlace.MAIN) {
+fun CustomizeSheet(row: MediaRow?, panel: PagePanel?, onDismiss: () -> Unit, list: ListPanel? = null, start: CustomizePlace = if (row != null) CustomizePlace.ROW else CustomizePlace.MAIN, titlePage: DetailsPageKind? = null) {
     val state = LocalCustomize.current ?: return
     DisposableEffect(state) {
-        val request = CustomizeRequest(row, panel, list, start, onDismiss)
+        val request = CustomizeRequest(row, panel, list, titlePage, start, onDismiss)
         state.open(request)
         onDispose { state.close(request) }
     }

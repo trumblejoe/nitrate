@@ -50,7 +50,7 @@ import dev.raven.mobile.ui.res.details_mix_usual
 import org.jetbrains.compose.resources.stringResource
 
 /*
- * The parts of a details page each user can turn off (Settings → Display → Details pages, core
+ * The parts of a details page each user can turn off (Customize this page → Fine-tune, core
  * `details/DetailsPart`); every line comes from core `details/DetailsFacts`, and anything about an
  * episode goes through the spoiler rules first. The same parts as the TV's `details/DetailsParts.kt`.
  */
