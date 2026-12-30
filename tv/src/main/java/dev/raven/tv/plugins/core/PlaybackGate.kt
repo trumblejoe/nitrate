@@ -55,8 +55,10 @@ class PlaybackGate(
     private val episodeOf: suspend (MediaItem) -> MediaItem? = { dev.raven.core.playback.PlayTargets.episodeFor(registry.host.server, it) },
     /** For the on-screen words of the "could not start" question. */
     private val context: android.content.Context? = null,
-    /** Shows at once that a video is about to play, while the checks run (`RollingOn.open`); its first argument is run when Back gives the play up. */
-    private val cover: (onGivenUp: () -> Unit, play: () -> Job?) -> Job? = { _, play -> play() },
+    /** Shows at once that a video is about to play, while the checks run (`RollingOn.open`), naming the title; its second argument is run when Back gives the play up. */
+    private val cover: (item: MediaItem, onGivenUp: () -> Unit, play: () -> Job?) -> Job? = { _, _, play -> play() },
+    /** Waits until [cover]'s page is on screen (`RollingOn.shown`), so quick checks never replace it unseen. */
+    private val covered: suspend () -> Unit = {},
     /** What will play, unless a check objects, when Play was pressed, and where from (null: its resume point): what the player needs is asked for now (`PlayAhead.begin`). */
     private val ahead: (MediaItem, Long, Long?) -> Unit = { _, _, _ -> },
 ) {
@@ -75,7 +77,7 @@ class PlaybackGate(
         if (checking) return null
         if (!dev.raven.core.playback.PlayTargets.opensPlayer(item)) return check(item, fromStart, startMs, origin)
         val plays = arrayOf(item)
-        return cover({ turnedDown(plays[0]) }) { check(item, fromStart, startMs, origin) { plays[0] = it } }
+        return cover(item, { turnedDown(plays[0]) }) { check(item, fromStart, startMs, origin) { plays[0] = it } }
     }
 
     /** [play]'s checks, then the play itself. [plays] hears which title it is, once known and unlocked. */
@@ -83,6 +85,7 @@ class PlaybackGate(
         checking = true
         val pressed = dev.raven.android.nowMs()
         return scope.launch {
+            if (plays != null) covered()
             val from = origin ?: dev.raven.core.partners.PlayOrigin.of(item).takeIf { it is dev.raven.core.partners.PlayOrigin.GroupCard }
             // A show or season on a card: its next episode (else its first) is what plays.
             val item = if (dev.raven.core.playback.PlayTargets.needsEpisode(item)) {
@@ -159,13 +162,14 @@ fun rememberPlaybackGate(
     turnedDown: (MediaItem) -> Unit = {},
     unlock: suspend (MediaItem) -> Boolean = { true },
     episodeOf: suspend (MediaItem) -> MediaItem? = { dev.raven.core.playback.PlayTargets.episodeFor(registry.host.server, it) },
-    cover: (onGivenUp: () -> Unit, play: () -> Job?) -> Job? = { _, play -> play() },
+    cover: (item: MediaItem, onGivenUp: () -> Unit, play: () -> Job?) -> Job? = { _, _, play -> play() },
+    covered: suspend () -> Unit = {},
     ahead: (MediaItem, Long, Long?) -> Unit = { _, _, _ -> },
     start: suspend (MediaItem, Boolean, Long?) -> Unit,
 ): PlaybackGate {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    return remember(registry) { PlaybackGate(registry, scope, start, groupStart, turnedDown, unlock, episodeOf, context, cover, ahead) }
+    return remember(registry) { PlaybackGate(registry, scope, start, groupStart, turnedDown, unlock, episodeOf, context, cover, covered, ahead) }
 }
 
 /** Shows a guard's question when there is one. Place once, near the root. */

@@ -3,12 +3,15 @@ package dev.raven.tv.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import dev.raven.core.model.ItemKind
+import dev.raven.core.model.MediaItem
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,7 +88,7 @@ class RollingOnTest {
             }
         }
         compose.runOnIdle {
-            rolling.open(givenUp) { CoroutineScope(Dispatchers.Main).launch { if (checks.await()) nav.navigate(PlayerRoute("one"), RollingOn.inPlace) } }
+            rolling.open(MediaItem("one", "The Long Night", ItemKind.MOVIE), givenUp) { CoroutineScope(Dispatchers.Main).launch { if (checks.await()) nav.navigate(PlayerRoute("one"), RollingOn.inPlace) } }
         }
         compose.waitForIdle()
         assertTrue("answered before the checks are done", nav.currentBackStackEntry!!.destination.hasRoute(RollingOnRoute::class))
@@ -98,6 +101,35 @@ class RollingOnTest {
         assertEquals("one", nav.currentBackStackEntry!!.toRoute<PlayerRoute>().itemId)
         compose.runOnIdle { nav.popBackStack() }
         atHome()
+    }
+
+    /** Checks that are done at once (nothing to ask the server) still leave the press answered on screen before the player, which takes long to build. */
+    @Test fun quickChecksDontSkipTheAnswer() {
+        val built = mutableListOf<String>()
+        compose.setContent {
+            nav = rememberNavController()
+            rolling = RollingOn(nav)
+            NavHost(nav, startDestination = HomeRoute) {
+                composable<HomeRoute> { }
+                rollingOnPage(rolling, open)
+                composable<PlayerRoute>(enterTransition = playerEnters) { SideEffect { built += "player, page drawn: ${rolling.drawn}" } }
+            }
+        }
+        compose.runOnIdle {
+            rolling.open(MediaItem("one", "The Long Night", ItemKind.MOVIE), {}) {
+                CoroutineScope(Dispatchers.Main.immediate).launch { rolling.shown(); nav.navigate(PlayerRoute("one"), RollingOn.inPlace) }
+            }
+            assertTrue("the dark page first", nav.currentBackStackEntry!!.destination.hasRoute(RollingOnRoute::class))
+        }
+        compose.waitForIdle()
+        assertEquals("one", nav.currentBackStackEntry!!.toRoute<PlayerRoute>().itemId)
+        assertEquals("player, page drawn: true", built.first())
+    }
+
+    /** What was pressed is named while it opens. */
+    @Test fun thePageSaysWhatIsOpening() {
+        press()
+        compose.onNodeWithText("The Long Night").assertExists()
     }
 
     @Test fun aPressTurnedDownGoesBack() {

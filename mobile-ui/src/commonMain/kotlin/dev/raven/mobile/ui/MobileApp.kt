@@ -474,6 +474,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 var plays = picked
                 val from = origin ?: dev.raven.core.partners.PlayOrigin.of(picked).takeIf { it is dev.raven.core.partners.PlayOrigin.GroupCard }
                 fun checked() = scope.launch {
+                    // The press answered on screen before anything else, however quick the checks are.
+                    if (here) rolling.shown()
                     // A show or season: its next episode (else its first) is what plays.
                     val item = if (dev.raven.core.playback.PlayTargets.needsEpisode(picked)) {
                         container.episodeToPlay(picked) ?: return@launch
@@ -548,7 +550,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                         }
                     }
                 }
-                return if (here) rolling.open({ container.playTurnedDown(plays) }) { checked() } else checked()
+                return if (here) rolling.open(picked, { container.playTurnedDown(plays) }) { checked() } else checked()
         }
 
         val actions = remember(nav) {
