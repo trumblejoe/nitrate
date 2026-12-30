@@ -752,8 +752,8 @@ class TvScreenshotTest {
         press("ok")
         settle(600)
         check(shows("How is it connected?")) { "goes on" }
-        val p = kotlinx.coroutines.runBlocking { c0.displaySettings.prefs("user-1").first() }
-        check(p.hideSpoilers && p.spoilersAsked)
+        // The page goes on while the answer is still being saved.
+        settleUntil("the answer is kept") { kotlinx.coroutines.runBlocking { c0.displaySettings.prefs("user-1").first() }.let { it.hideSpoilers && it.spoilersAsked } }
         check(dev.raven.core.setup.SetupStep.SPOILERS !in kotlinx.coroutines.runBlocking { c0.setupQuestions(tv = true) })
     }
     @Test fun setupLookMore() = setupShot("tv-setup-look-more", dev.raven.core.setup.SetupStep.LOOK, setup = { it.displaySettings.savePrefs("user-1", DisplayPrefs()) }) {
@@ -5083,6 +5083,37 @@ class TvScreenshotTest {
         dev.raven.tv.ui.player.PlayerScreen(withIntro, c.playbackSettings, "s1e2", fromStart = true, onExit = {})
     }
 
+    /** Skip intro goes back to watching: the controls fade (never focus on play/pause), whether they were up or not. */
+    private fun skipIntroWatchesOn(name: String, controlsUp: Boolean) = shoot(name, act = {
+        fun controls() = shows("More")
+        // Nothing starts by itself here (no plan), and paused, the controls stay.
+        compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.MediaPlay) }
+        settle(300)
+        press("menu")
+        settle(600)
+        check(focusedHasText("Skip intro")) { "Skip intro has focus; focused: ${focusedNodes()}" }
+        if (controlsUp) {
+            press("up")
+            check(controls()) { "a key brings the controls up" }
+            if (!focusedHasText("Skip intro")) compose.onNodeWithText("Skip intro").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+            settle(300)
+        }
+        press("ok")
+        settle(1_000)
+        check(!shows("Skip intro")) { "the intro is skipped" }
+        check(!controls()) { "the controls are gone; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(600)
+        check(controls()) { "the player has focus, so the next key brings the controls back; focused: ${focusedNodes()}" }
+    }) { c ->
+        val withIntro = object : dev.raven.core.MediaServer by c.server {
+            override suspend fun mediaSegments(itemId: String) = listOf(dev.raven.core.model.MediaSegment(dev.raven.core.model.SegmentKind.INTRO, 0, 90_000))
+        }
+        dev.raven.tv.ui.player.PlayerScreen(withIntro, c.playbackSettings, "s1e2", fromStart = true, onExit = {})
+    }
+    @Test fun playerSkipIntroWatchesOn() = skipIntroWatchesOn("tv-player-skip-watches-on", controlsUp = false)
+    @Test fun playerSkipIntroFadesControls() = skipIntroWatchesOn("tv-player-skip-fades-controls", controlsUp = true)
+
     /**
      * The action corner: with the controls up, Skip intro docks at the right end of their buttons'
      * row (level with play/pause, after the last button); with them hidden it sits 48 dp up in the corner.
@@ -9157,8 +9188,8 @@ class TvScreenshotTest {
         check(shows("Continue") && shows("3 to catch up on") && !shows("Play from the start")) { "what's waiting" }
         chooseIcon("3 to catch up on"); settle(800)
         check(shows("Coming weeks") && shows("Start from what is on now") && shows("Night Reel S1:E4")) { "the coming weeks" }
-        choose("Start from what is on now"); settle(1_000)
-        check(shows("2 of 10 watched") && shows("Due tonight")) { "from what's on now" }
+        choose("Start from what is on now")
+        settleUntil("from what's on now") { shows("2 of 10 watched") && shows("Due tonight") }
     }
     /** Nothing due: when the next one is stands in Continue's place; it can still be watched ahead, and the schedule changed: at one's own pace again, from the same place. */
     @Test fun scheduleWaiting() = schedulePage("waiting", watched = "reel1") { c ->
