@@ -247,6 +247,9 @@ class TimelineChat(
     /** The live session this device is in, if any. */
     private val sessionId: String? get() = live?.groupId?.value
 
+    /** This device is in a Live Group Session: reactions show with who left them ([sessionReactions]). */
+    val inSession: Boolean get() = sessionId != null
+
     private val _groups = MutableStateFlow<List<NoteGroup>>(emptyList())
     /** The viewer's watch groups on this title (empty: notes can't be written here). */
     val groups: StateFlow<List<NoteGroup>> = _groups
@@ -291,6 +294,13 @@ class TimelineChat(
     /** Notes to pop up over the video, as they're reached (or arrive live). */
     val popups: SharedFlow<TimelineNote> = _popups
 
+    private val _sessionReactions = MutableSharedFlow<TimelineNote>(extraBufferCapacity = 32)
+    /**
+     * Reactions left in this device's Live Group Session just now, the viewer's own included: shown with
+     * who left them (`SessionReactions`), so they aren't among the [popups]. None while chat is off.
+     */
+    val sessionReactions: SharedFlow<TimelineNote> = _sessionReactions
+
     private val _unread = MutableStateFlow(0)
     /** Notes popped up since the chat was last looked at ([read]), for the Chat button's count. */
     val unread: StateFlow<Int> = _unread
@@ -299,6 +309,10 @@ class TimelineChat(
     fun read() { _unread.value = 0 }
 
     private fun pop(n: TimelineNote) {
+        if (n.live && n.kind == ChatKind.REACTION && sessionId != null) {
+            _sessionReactions.tryEmit(n)
+            return
+        }
         _unread.value += 1
         _popups.tryEmit(n)
     }
@@ -636,6 +650,11 @@ class TimelineChat(
      * title. Older servers without `livenotes` get it twice, as before: to the live group and pinned.
      */
     suspend fun send(text: String, kind: ChatKind, positionMs: Long, replyTo: TimelineNote? = null): Result<TimelineNote> {
+        val inSession = sessionId != null
+        return write(text, kind, positionMs, replyTo).onSuccess { if (inSession && kind == ChatKind.REACTION) _sessionReactions.tryEmit(it) }
+    }
+
+    private suspend fun write(text: String, kind: ChatKind, positionMs: Long, replyTo: TimelineNote?): Result<TimelineNote> {
         val id = itemId ?: return Result.failure(WordsException(words("chat_nothing_playing")))
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return Result.failure(ChatRejected(words("chat_empty"), tooFast = false))

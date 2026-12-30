@@ -3805,6 +3805,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="emoji_hands_hearts">Hands and hearts</string>
     <string name="emoji_things">Things</string>
     <string name="emoji_for_this">For this</string>
+    <string name="emoji_fill_screen">Fill the screen</string>
     <!-- Companion insights -->
     <string name="insight_trend">%1$s in %2$d days · typically about %3$d ms</string>
     <string name="insight_trend_changed">%1$s in %2$d days · typically about %3$d ms, %4$s</string>

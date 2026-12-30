@@ -31,6 +31,8 @@ data class RemoteChatState(
     val emojis: List<String> = emptyList(),
     /** Its characters' names and short lines. */
     val lines: List<String> = emptyList(),
+    /** In a Live Group Session: the phone offers one-press reactions, and those that fill the screen. */
+    val session: Boolean = false,
 ) {
     @Serializable data class Line(val name: String, val at: String, val text: String, val reaction: Boolean = false)
 
@@ -57,6 +59,7 @@ data class RemoteChatState(
             emojis: List<String>,
             lines: List<Words>,
             say: suspend (Words) -> String,
+            session: Boolean = false,
             offsetAt: (Long) -> Int,
         ) = RemoteChatState(
             deviceId = deviceId,
@@ -66,6 +69,7 @@ data class RemoteChatState(
             recent = if (on) history.takeLast(RECENT).map { Line(it.userName, Moments.clock(it.positionMs), say(Notes.text(it)), it.kind == ChatKind.REACTION) } else emptyList(),
             emojis = emojis,
             lines = lines.map { say(it) },
+            session = session,
         )
     }
 }

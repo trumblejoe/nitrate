@@ -7412,6 +7412,45 @@ class TvScreenshotTest {
         }
     }
 
+    /** Who is in the session over the video: a joined reaction beside someone who hasn't reacted, and one filling the screen. */
+    @Test fun sessionPeople() {
+        val will = dev.raven.core.partners.SessionPerson("user-2", "Will")
+        val suzy = dev.raven.core.partners.SessionPerson("user-3", "Suzy")
+        val scene = dev.raven.showviews.SessionScene().apply { people = listOf(will, suzy, dev.raven.core.partners.SessionPerson("user-4", "Frank")) }
+        shoot("tv-session-people", act = {
+        // Caught halfway up the screen: the clock moves only as told, or waiting would run them to their end.
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { scene.react(will, "❤️", 1_000); scene.react(suzy, "❤️❤️", 2_000) }
+        settle(800)
+        check(scene.bursts.size == 1) { "still rising" }
+        check(compose.onAllNodes(androidx.compose.ui.test.isFocusable()).fetchSemanticsNodes().isEmpty()) { "they never take focus" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Will and Suzy")).fetchSemanticsNodes().size == 1) { "the same reaction is one" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Frank")).fetchSemanticsNodes().size == 1)
+    }) {
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF203040))) {
+            dev.raven.showviews.SessionBursts(scene, moves = true, modifier = Modifier.fillMaxSize())
+            dev.raven.showviews.SessionPeople(
+                scene, { true }, { null },
+                dev.raven.showviews.SessionPeopleStyle(androidx.tv.material3.MaterialTheme.typography.titleSmall.copy(color = androidx.compose.ui.graphics.Color.White), 32.dp, 24f),
+                Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(48.dp),
+            )
+        }
+    }
+    }
+
+    /** In the player, who else is there shows with the controls and goes with them. */
+    @Test fun playerSessionPeople() = shoot("tv-player-session-people", setup = { c ->
+        val fake = c.server as FakeServer
+        fake.watchSessionState = fake.sampleSession(positionMs = 1_000)
+        c.groupSessions.choose(fake.watchSessionState!!, dev.raven.core.partners.SessionChoice.FromStart)
+    }, act = {
+        settle(1_500)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasTextExactly("Will")).fetchSemanticsNodes().isNotEmpty()) { "Will is shown" }
+        check(!focusedHasText("Will")) { "never focused: ${focusedNodes()}" }
+    }) { c ->
+        dev.raven.tv.ui.player.PlayerScreen(c.server, c.playbackSettings, "s1e2", fromStart = true, onExit = {}, watchGroups = c)
+    }
+
     /** The others' news over the video: words only, never focusable; the action is in the controls. */
     @Test fun sessionNotices() = shoot("tv-session-notices", act = {
         check(compose.onAllNodes(androidx.compose.ui.test.isFocusable()).fetchSemanticsNodes().isEmpty()) { "the notices never take focus" }

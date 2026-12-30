@@ -4220,6 +4220,17 @@ class ScreenshotTest {
         check(sent == listOf(dev.raven.core.remote.RemoteChatDo(dev.raven.core.remote.RemoteChatDo.Kind.TEXT, text = "Iris!"), dev.raven.core.remote.RemoteChatDo(dev.raven.core.remote.RemoteChatDo.Kind.TURN, on = false))) { sent.toString() }
     }
 
+    /** In a Live Group Session the card has reactions to send with one press, and those that fill the screen. */
+    @Test fun remoteChatInSession() {
+        val sent = mutableListOf<dev.raven.core.remote.RemoteChatDo>()
+        val state = dev.raven.core.remote.RemoteChatState("tv1", "s1e2", on = true, line = "Chat · Will", emojis = dev.raven.core.companion.QUICK_REACTIONS, session = true)
+        shoot("phone-remote-chat-session") { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { dev.raven.mobile.ui.RemoteChatCard(state, "Living room TV") { sent += it } } }
+        compose.onNodeWithText("Fill the screen").assertExists()
+        compose.onNodeWithText("❤️").performClick()
+        compose.onNodeWithText("😮").performClick()
+        check(sent.map { it.text } == listOf("❤️❤️", "😮")) { sent.toString() }
+    }
+
     /** One the TV hosts, gathering: who it waits for, and the starter's Start now and End for everyone. */
     @Test fun remoteSessionGathering() {
         lateinit var server: FakeServer

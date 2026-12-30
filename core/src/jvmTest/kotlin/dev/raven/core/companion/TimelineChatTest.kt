@@ -213,11 +213,11 @@ class TimelineChatTest {
         assertEquals(0, server.liveSends)
 
         // Kim's message comes live as her note: it pops up at once...
-        server.pages.send(ChatPage(listOf(ChatMessage(1, "kim", "Kim", ChatKind.REACTION, "😂", 31_000, 0, noteId = "k1", itemId = "ep1")), 1))
+        server.pages.send(ChatPage(listOf(ChatMessage(1, "kim", "Kim", ChatKind.TEXT, "Ha!", 31_000, 0, noteId = "k1", itemId = "ep1")), 1))
         advanceUntilIdle()
         assertEquals(listOf("k1"), popped.map { it.id })
         // ...and the same note loaded later is that one, not a second (no second pop-up as playback passes it).
-        server.stored = server.stored + TimelineNote("k1", "kim", "Kim", "ep1", 31_000, ChatKind.REACTION, "😂")
+        server.stored = server.stored + TimelineNote("k1", "kim", "Kim", "ep1", 31_000, ChatKind.TEXT, "Ha!")
         now = TimelineChat.REOPEN_MS
         chat.opened()
         advanceUntilIdle()
@@ -228,6 +228,30 @@ class TimelineChatTest {
         assertEquals(1, chat.history.value.count { it.text == "what a twist" })
         // Told once per playback, however often the notes load.
         assertEquals(1, shared)
+    }
+
+    @Test fun inALiveSessionReactionsShowWithWhoLeftThemTheUsersOwnToo() = runTest(UnconfinedTestDispatcher()) {
+        val server = LiveServer(unused)
+        val live = GroupChat(server, backgroundScope) { "me" }
+        live.follow("sess")
+        val chat = TimelineChat(server, backgroundScope, { "me" }, live) { 0L }
+        val popped = mutableListOf<TimelineNote>()
+        val reacted = mutableListOf<TimelineNote>()
+        backgroundScope.launch { chat.popups.toList(popped) }
+        backgroundScope.launch { chat.sessionReactions.toList(reacted) }
+        chat.start("ep1", 0) { true }
+        advanceUntilIdle()
+        assertTrue(chat.send("❤️❤️", ChatKind.REACTION, 30_000).isSuccess)
+        server.pages.send(ChatPage(listOf(ChatMessage(1, "kim", "Kim", ChatKind.REACTION, "😂", 31_000, 0, noteId = "k1", itemId = "ep1")), 1))
+        advanceUntilIdle()
+        assertEquals(listOf("me", "kim"), reacted.map { it.userId })
+        assertEquals(emptyList<TimelineNote>(), popped)
+        assertEquals(0, chat.unread.value)
+        // With chat off, nobody's show.
+        chat.turn(false, 40_000)
+        server.pages.send(ChatPage(listOf(ChatMessage(2, "kim", "Kim", ChatKind.REACTION, "🔥", 41_000, 0, noteId = "k2", itemId = "ep1")), 2))
+        advanceUntilIdle()
+        assertEquals(2, reacted.size)
     }
 }
 

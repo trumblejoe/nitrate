@@ -396,6 +396,8 @@ fun DesktopPlayer(
         position = { session.currentMs() }, paused = { session.isPaused },
         play = { if (session.isPaused) session.togglePlay() }, pause = { session.pause() }, seekTo = { session.seekTo(it) },
     )
+    // Who else is in it, and their reactions.
+    val sessionScene = dev.raven.showviews.rememberSessionScene(sessionPlayback, groupChat, positionMs = { session.currentMs() }, durationMs = { session.durationMs.value }, segments = { session.segments.value })
 
     // The writing pane beside the video (Writing plugin): Write or Ctrl+E, as on the phone.
     val enabledPlugins by container.plugins.enabledIds.collectAsState(emptySet())
@@ -613,7 +615,7 @@ fun DesktopPlayer(
                     LaunchedEffect(creditAction) { if (creditAction != null) { kotlinx.coroutines.delay(10_000); creditAction = null } }
                 }
                 if (groupChat != null && chatAvailable && panel != Panel.CHAT && !small) NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
-                SessionOverlay(sessionPlayback, container, Modifier.matchParentSize())
+                SessionOverlay(sessionPlayback, container, Modifier.matchParentSize(), sessionScene.takeIf { !small && !pip }) { controls }
 
                 if (testPlay) Text(
                     testLeftMs?.let { stringResource(Res.string.player_screen_test_play_left, (it + 999) / 1000) } ?: stringResource(Res.string.player_screen_test_play_starting),

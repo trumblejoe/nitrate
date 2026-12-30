@@ -3231,6 +3231,9 @@ class JellyfinClient(
         TrickplayInfo(info.width, info.height, info.tileWidth, info.tileHeight, info.thumbnailCount, info.interval.toLong(), sourceId)
     }.getOrNull()
 
+    override fun userImageUrl(userId: String, fresh: String): String =
+        url("UserImage", query = mapOf("userId" to userId, "tag" to fresh))
+
     override fun trickplaySheetUrl(itemId: String, info: TrickplayInfo, sheet: Int): String =
         url("Videos", itemId, "Trickplay", info.width.toString(), "$sheet.jpg", query = mapOf("mediaSourceId" to info.mediaSourceId))
 

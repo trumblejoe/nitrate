@@ -60,6 +60,20 @@ internal fun rememberSessionPlayback(container: AppContainer?, itemId: String?, 
 }
 
 /**
+ * Who is in the session and what they react with (`:show-views`), above the controls' title whether
+ * or not they're up, clear of the subtitles and the action corner. Never focusable.
+ */
+@Composable
+internal fun androidx.compose.foundation.layout.BoxScope.SessionScenePeople(scene: dev.raven.showviews.SessionScene, sessionId: String, server: dev.raven.core.MediaServer, controlsUp: () -> Boolean) {
+    dev.raven.showviews.SessionBursts(scene, dev.raven.core.discover.Discover.moves(dev.raven.tv.ui.components.LocalDisplayPrefs.current), Modifier.matchParentSize())
+    dev.raven.showviews.SessionPeople(
+        scene, controlsUp, { server.userImageUrl(it.id, sessionId) },
+        dev.raven.showviews.SessionPeopleStyle(MaterialTheme.typography.titleSmall.copy(color = Color.White), 32.dp, 24f),
+        Modifier.align(Alignment.BottomStart).padding(start = 48.dp, end = 48.dp, bottom = CONTROLS_HEIGHT),
+    )
+}
+
+/**
  * The countdown before a Live Group Session starts ("Starting together in 3"), or while it gathers
  * "Waiting for Suzy to join" (the starter's Start now is a button in the controls). Never focusable.
  */

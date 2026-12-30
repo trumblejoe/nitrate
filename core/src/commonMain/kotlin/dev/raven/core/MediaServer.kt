@@ -438,6 +438,9 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
     fun backdropUrls(item: MediaItem): List<String>
     fun logoUrl(item: MediaItem): String?
 
+    /** Another account's picture by its id (nothing there without one: draw their initial underneath). [fresh] changes when it should be read again. */
+    fun userImageUrl(userId: String, fresh: String): String? = null
+
     /** The title's ClearArt (or its show's), a cutout on a clear ground that title themes stand on the page; null: it has none. */
     fun clearArtUrl(item: MediaItem): String? = null
     fun personImageUrl(person: Person): String?

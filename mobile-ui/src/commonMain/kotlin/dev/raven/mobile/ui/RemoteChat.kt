@@ -1,13 +1,17 @@
 package dev.raven.mobile.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.raven.core.companion.Emojis
 import dev.raven.core.companion.QuickPicks
+import dev.raven.android.words.text
+import dev.raven.core.partners.SessionReactions
 import dev.raven.core.remote.RemoteChatDo
 import dev.raven.core.remote.RemoteChatState
 import dev.raven.mobile.ui.res.Res
@@ -95,6 +102,11 @@ fun RemoteChatCard(chat: RemoteChatState, deviceName: String, send: (RemoteChatD
                 Text(m.text, fontSize = if (m.reaction) 22.sp else 14.sp)
             }
         }
+        // Watching live together: one press each, without opening the list.
+        if (chat.session) {
+            ReactionRow(null, chat.emojis) { send(RemoteChatDo(RemoteChatDo.Kind.REACTION, text = it)) }
+            ReactionRow(dev.raven.core.words.words("emoji_fill_screen").text(), SessionReactions.BIG) { send(RemoteChatDo(RemoteChatDo.Kind.REACTION, text = SessionReactions.big(it))) }
+        }
         if (chat.lines.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(chat.lines) { line -> SuggestionChip(onClick = { send(RemoteChatDo(RemoteChatDo.Kind.TEXT, text = line)) }, label = { Text(line) }) }
         }
@@ -112,6 +124,21 @@ fun RemoteChatCard(chat: RemoteChatState, deviceName: String, send: (RemoteChatD
             )
             IconButton(onClick = { sendText() }, enabled = draft.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(Res.string.remote_chat_send), tint = accentColor()) }
         }
-        if (picking) EmojiList(Emojis.groupsFor(QuickPicks(chat.emojis, chat.lines.map(dev.raven.core.words.Words::plain)))) { emoji -> send(RemoteChatDo(RemoteChatDo.Kind.REACTION, text = emoji)); picking = false }
+        if (picking) EmojiList(Emojis.groupsFor(QuickPicks(chat.emojis, chat.lines.map(dev.raven.core.words.Words::plain)), chat.session)) { emoji -> send(RemoteChatDo(RemoteChatDo.Kind.REACTION, text = emoji)); picking = false }
+    }
+}
+
+/** Reactions sent with one press each, under what they do ([title]) when that needs saying. */
+@Composable
+private fun ReactionRow(title: String?, emojis: List<String>, onPick: (String) -> Unit) {
+    val sendLabel = stringResource(Res.string.remote_chat_send)
+    title?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        items(emojis) { emoji ->
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)).clickable(role = Role.Button, onClickLabel = sendLabel) { onPick(emoji) },
+                contentAlignment = Alignment.Center,
+            ) { Text(emoji, fontSize = 24.sp) }
+        }
     }
 }

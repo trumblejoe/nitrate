@@ -240,6 +240,8 @@ actual fun PlayerScreen(
         position = { session.currentMs() }, paused = { session.isPaused },
         play = { session.play() }, pause = { session.pause() }, seekTo = { session.seekTo(it) },
     )
+    // Who else is in it, and their reactions.
+    val sessionScene = dev.raven.showviews.rememberSessionScene(sessionPlayback, groupChat, positionMs = { session.currentMs() }, durationMs = { session.durationMs.value }, segments = { session.segments.value })
 
     // The writing pane beside the picture (Writing plugin), as on the other players.
     val enabledPlugins by container.plugins.enabledIds.collectAsState(emptySet())
@@ -399,7 +401,8 @@ actual fun PlayerScreen(
             LaunchedEffect(creditAction) { if (creditAction != null) { kotlinx.coroutines.delay(10_000); creditAction = null } }
         }
         if (groupChat != null && chatAvailable && !chatOpen && !small) NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
-        SessionOverlay(sessionPlayback, container, Modifier.matchParentSize().windowInsetsPadding(WindowInsets.safeDrawing))
+        // Apple's controls don't say when they're up: here the names show as it starts, at the credits and with a reaction.
+        SessionOverlay(sessionPlayback, container, Modifier.matchParentSize().windowInsetsPadding(WindowInsets.safeDrawing), sessionScene.takeIf { !small })
 
         stillAsk?.let { next ->
             val rewind = remember(next) { still.rewind() }
