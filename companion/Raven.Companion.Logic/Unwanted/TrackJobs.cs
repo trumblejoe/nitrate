@@ -1,7 +1,9 @@
 using System.Globalization;
+using MediaBrowser.Controller.Session;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.Logging;
 using Raven.Companion.Scanning;
+using Raven.Companion.Tracks;
 
 namespace Raven.Companion.Unwanted;
 
@@ -43,8 +45,9 @@ public sealed class TrackCheckJob(UnwantedTracks tracks, ILogger<TrackCheckJob> 
 /// <summary>
 /// "Remove unwanted tracks": changes the files the last check listed, only while an admin allows
 /// media files to be modified (<see cref="TrackTasks.Allowed"/>). No schedule until an admin adds one.
+/// It waits while anyone is watching: the file being copied then is left as it was, and done again afterwards.
 /// </summary>
-public sealed class TrackRemoveJob(UnwantedTracks tracks, TrackRemover remover, ILogger<TrackRemoveJob> log) : IScheduledTask
+public sealed class TrackRemoveJob(UnwantedTracks tracks, TrackRemover remover, ISessionManager sessions, ILogger<TrackRemoveJob> log) : IScheduledTask
 {
     /// <summary>What the shell's adapter is called: by its name, as an older shell has no such type.</summary>
     public const string Adapter = "Raven.Companion.Unwanted.UnwantedTrackRemover";
@@ -67,7 +70,15 @@ public sealed class TrackRemoveJob(UnwantedTracks tracks, TrackRemover remover, 
     /// <inheritdoc />
     public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
-        var run = await remover.RemoveAsync(progress, cancellationToken).ConfigureAwait(false);
+        // One run however often it pauses: the most to write in a day goes by when it began.
+        var begun = remover.Now;
+        RemovalRun? run = null;
+        await NewTitleWork.WhileNobodyWatchesAsync(
+            async token => run = await remover.RemoveAsync(progress, token, begun).ConfigureAwait(false),
+            () => tracks.Tasks.Allowed && NewTitleWork.Watching(sessions),
+            NewTitleWork.LookEvery,
+            () => Say("waits while someone is watching"),
+            cancellationToken).ConfigureAwait(false);
         if (run == null)
         {
             Say(tracks.Tasks.Allowed ? "nothing to remove" : "no files were changed: \"Allow Raven to modify media files\" is off");

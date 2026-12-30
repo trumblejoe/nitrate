@@ -122,6 +122,9 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
         _log = log;
     }
 
+    /// <summary>Gets the time, as a run is said to begin.</summary>
+    public long Now => _time.GetUtcNow().ToUnixTimeMilliseconds();
+
     /// <summary>Gets the removal going, or the last one since the server started.</summary>
     public RemovalRun? Run
     {
@@ -149,13 +152,16 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
     /// Removes what the last check listed, one file after another, until done, stopped or out of
     /// room. Null, with nothing touched, while changing media files isn't allowed or when it lists
     /// nothing. Refused unless the check is finished and was made with the rules and libraries chosen now.
+    /// [since]: when it first began, for one carried on after a pause (the most to write in a day goes by it).
     /// </summary>
-    public async Task<RemovalRun?> RemoveAsync(IProgress<double>? progress, CancellationToken cancellationToken)
+    public async Task<RemovalRun?> RemoveAsync(IProgress<double>? progress, CancellationToken cancellationToken, long? since = null)
     {
         if (!_tracks.Tasks.Allowed)
         {
             return null;
         }
+
+        await IdleAsync(cancellationToken).ConfigureAwait(false);
 
         // Both tasks set for the same time: this one waits for the list the other is making.
         if (_tracks.Run is { Running: true })
@@ -179,7 +185,70 @@ public sealed partial class TrackRemover : IHostedService, IDisposable
             return null;
         }
 
-        var begun = _time.GetUtcNow().ToUnixTimeMilliseconds();
+        return await RemoveAsync(rules, plans, since ?? Now, progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Removes unwanted tracks from [ids], just added (<see cref="Raven.Companion.Tracks.NewTitleWork"/>),
+    /// before their files are read whole: a file changed later is read all over again. Only while an
+    /// admin allows both that media files are changed and this, in the libraries chosen, by the rules
+    /// saved, and with everything a scheduled removal checks. What can't be done now is left for the
+    /// scheduled tasks (<see cref="UnwantedTracks.LookNewAsync"/>). Ends once Jellyfin has read the files changed again.
+    /// </summary>
+    public async Task RemoveNewAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        if (_tracks.Tasks is not { Allowed: true, NewTitles: true } || _tracks.Saved is not { } rules || _tracks.Always.Count == 0)
+        {
+            return;
+        }
+
+        await IdleAsync(cancellationToken).ConfigureAwait(false);
+        var plans = await _tracks.LookNewAsync(rules, ids, cancellationToken).ConfigureAwait(false);
+        var run = plans.Count == 0 ? null : await RemoveAsync(rules, plans, Now, null, cancellationToken).ConfigureAwait(false);
+        if (run is { Changed: > 0 })
+        {
+            await TakenInAsync(plans, cancellationToken).ConfigureAwait(false);
+        }
+
+        var waiting = _tracks.Settle(rules, ids);
+        if (run != null || waiting > 0)
+        {
+            var line = string.Create(CultureInfo.InvariantCulture, $"finished: {run?.Changed ?? 0:N0} files changed, {waiting:N0} titles left for the scheduled tasks") + (run?.Note is { } note ? ". " + note.English : string.Empty);
+            var name = Raven.Companion.Tracks.NewTitleWork.RunName("Remove unwanted tracks", ids);
+            _log.LogInformation("{Task}: {Line}", name, line);
+            TaskLog.Write(name, line, warning: run?.Note != null);
+        }
+    }
+
+    /// <summary>Waits for whatever is changing files now: a scheduled removal, one from new titles, or an undo.</summary>
+    private async Task IdleAsync(CancellationToken cancellationToken)
+    {
+        while (Run is { Running: true })
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Waits, for a while, until Jellyfin has read the files of [plans] that were changed again.</summary>
+    private async Task TakenInAsync(IReadOnlyList<FilePlan> plans, CancellationToken cancellationToken)
+    {
+        var changed = All.Where(r => r.State == "kept").Select(r => r.ItemId).ToHashSet();
+        var left = plans.Where(p => changed.Contains(p.ItemId)).ToList();
+        var clock = Stopwatch.StartNew();
+        while ((left = left.Where(p => !_tracks.TakenIn(p)).ToList()).Count > 0)
+        {
+            if (clock.Elapsed > TrackFixer.RereadWait)
+            {
+                _log.LogWarning("Unwanted tracks: Jellyfin has not read {Count} changed files again yet; what is read from them now may be read again at night", left.Count);
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<RemovalRun?> RemoveAsync(TrackRules rules, IReadOnlyList<FilePlan> plans, long begun, IProgress<double>? progress, CancellationToken cancellationToken)
+    {
         var smallest = plans.Min(p => p.Bytes);
         Begin(plans.Select(p => (new LeftAlone(p.ItemId, p.Name, p.Year, p.Season, p.Episode, Unsound().Said), (Func<CancellationToken, Task>)(stop => ChangeAsync(rules, p, begun, stop)))).ToList(), stop =>
         {

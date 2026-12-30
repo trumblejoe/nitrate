@@ -1049,7 +1049,7 @@ class FakeServer : MediaServer {
     var unwantedTasks = dev.raven.core.admin.TrackTasks(newest = 25)
     override suspend fun trackTasks() = unwantedTasks
     override suspend fun saveTrackTasks(tasks: dev.raven.core.admin.TrackTasks) {
-        if (tasks.copy(allowed = unwantedTasks.allowed) != unwantedTasks) unwantedRun = unwantedRun?.copy(rulesChanged = true)
+        if (tasks.copy(allowed = unwantedTasks.allowed, newTitles = unwantedTasks.newTitles) != unwantedTasks) unwantedRun = unwantedRun?.copy(rulesChanged = true)
         unwantedTasks = tasks
     }
     /** The check task has run, and finished at once. */

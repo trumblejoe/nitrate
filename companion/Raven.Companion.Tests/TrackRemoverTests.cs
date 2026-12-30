@@ -157,8 +157,22 @@ public sealed class TrackRemoverTests : IDisposable
             if (!goes)
             {
                 // And that is no failed task.
-                await new TrackRemoveJob(tracks, remover, NullLogger<TrackRemoveJob>.Instance).ExecuteAsync(new Progress<double>(), CancellationToken.None);
+                await new TrackRemoveJob(tracks, remover, Sessions(), NullLogger<TrackRemoveJob>.Instance).ExecuteAsync(new Progress<double>(), CancellationToken.None);
             }
+        }
+    }
+
+    [Fact]
+    public async Task TheTaskWaitsWhileSomeoneIsWatching()
+    {
+        var (tracks, remover) = Set(new TrackTasks(true, [Films], 25), checkedLibraries: [Films]);
+        using (remover)
+        {
+            var watching = new SessionInfo(Nothing.Of<ISessionManager>(), NullLogger.Instance) { NowPlayingItem = new() };
+            var sessions = SmartCollectionTriggerTests.Fake.Of<ISessionManager>(f => f.Answers["Sessions"] = _ => new[] { watching });
+            using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new TrackRemoveJob(tracks, remover, sessions, NullLogger<TrackRemoveJob>.Instance).ExecuteAsync(new Progress<double>(), stop.Token));
+            Assert.Null(remover.Run);
         }
     }
 
@@ -342,6 +356,116 @@ public sealed class TrackRemoverTests : IDisposable
         using var remover = With("/no/such/ffmpeg");
         Assert.Equal("unwanted_test_error", (await Assert.ThrowsAsync<NoRoomException>(() => remover.TestAsync(_folder, _film, CancellationToken.None))).Said.Code);
         Assert.Empty(Directory.GetDirectories(_folder));
+    }
+
+    private static ISessionManager Sessions() => SmartCollectionTriggerTests.Fake.Of<ISessionManager>(f => f.Answers["Sessions"] = _ => Array.Empty<SessionInfo>());
+
+    private static string? Ffmpeg() => (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator).Select(d => Path.Combine(d, "ffmpeg")).FirstOrDefault(File.Exists);
+
+    /// <summary>A film of two seconds with English and French sound and subtitles, the subtitles named [names].</summary>
+    private static void Make(string film, params string[] names)
+    {
+        var lines = Path.ChangeExtension(film, ".srt");
+        File.WriteAllText(lines, "1\n00:00:00,100 --> 00:00:01,900\nA line\n\n");
+        var args = new List<string> { "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=320x180:r=12:d=2", "-f", "lavfi", "-i", "sine=440:d=2", "-i", lines, "-map", "0", "-map", "1", "-map", "1" };
+        args.AddRange(names.SelectMany(_ => new[] { "-map", "2" }));
+        args.AddRange(["-c:v", "mpeg4", "-g", "12", "-c:a", "ac3", "-c:s", "srt", "-metadata:s:a:0", "language=eng", "-metadata:s:a:1", "language=fre"]);
+        args.AddRange(names.SelectMany((n, i) => new[] { $"-metadata:s:s:{i}", "language=eng", $"-metadata:s:s:{i}", "title=" + n }));
+        args.Add(film);
+        using var ffmpeg = System.Diagnostics.Process.Start(Ffmpeg()!, args);
+        ffmpeg.WaitForExit();
+        Assert.Equal(0, ffmpeg.ExitCode);
+        File.Delete(lines);
+    }
+
+    /// <summary>
+    /// New titles with a real ffmpeg: what can go goes at once; a hard-linked file and one whose SDH
+    /// hangs on subtitles not read yet are left whole for the next check, which looks at them again
+    /// although they are no longer among the newest, and forgets them once there is nothing left to do.
+    /// </summary>
+    [Fact]
+    public async Task NewTitlesHaveTheirTracksRemovedAndTheRestWaitForTheTasks()
+    {
+        if (Ffmpeg() is not { } ffmpeg || !OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        var media = Directory.CreateDirectory(Path.Combine(_folder, "media")).FullName;
+        MediaBrowser.Controller.Entities.Movies.Movie Film(string name, params string[] subtitles)
+        {
+            var path = Path.Combine(media, name + ".mkv");
+            Make(path, subtitles);
+            return new() { Id = Guid.NewGuid(), Name = name, Path = path, PreferredMetadataLanguage = "en", OriginalLanguage = "en", DateModified = File.GetLastWriteTimeUtc(path) };
+        }
+
+        var (ready, linked, unread, elsewhere) = (Film("Ready", "Plain"), Film("Linked", "Plain"), Film("Unread", "Plain", "SDH"), Film("Elsewhere", "Plain"));
+        var seeding = Path.Combine(_folder, "seeding.mkv");
+        Assert.True(HardLinks.Make(linked.Path, seeding));
+        var films = new[] { ready, linked, unread, elsewhere }.ToDictionary(f => f.Id);
+        var rescans = 0;
+        var library = SmartCollectionTriggerTests.Fake.Of<ILibraryManager>(f =>
+        {
+            f.Answers["GetItemById"] = a => films.GetValueOrDefault((Guid)a![0]!);
+            f.Answers["GetCollectionFolders"] = a => new List<MediaBrowser.Controller.Entities.Folder> { new() { Id = a![0] == elsewhere ? Guid.NewGuid() : Films } };
+            f.Answers["GetLocalAlternateVersionIds"] = _ => Array.Empty<Guid>();
+            f.Answers["GetVirtualFolders"] = _ => new List<MediaBrowser.Model.Entities.VirtualFolderInfo> { new() { Locations = [media] } };
+            f.Answers["GetItemList"] = _ => new List<MediaBrowser.Controller.Entities.BaseItem>();
+        });
+        var sources = SmartCollectionTriggerTests.Fake.Of<IMediaSourceManager>(f => f.Answers["GetMediaStreams"] = a =>
+            Raven.Companion.TrackFixes.MkvTags.Read(films[(Guid)a![0]!].Path).Where(t => t.Type is 2 or 17)
+                .Select(t => new MediaBrowser.Model.Entities.MediaStream { Index = t.Ordinal, Type = t.Type == 2 ? MediaBrowser.Model.Entities.MediaStreamType.Audio : MediaBrowser.Model.Entities.MediaStreamType.Subtitle, Language = t.Language }).ToList());
+        // Jellyfin's rescan: the item takes the file's new date.
+        var providers = SmartCollectionTriggerTests.Fake.Of<MediaBrowser.Controller.Providers.IProviderManager>(f => f.Answers["QueueRefresh"] = a =>
+        {
+            var film = films[(Guid)a![0]!];
+            film.DateModified = File.GetLastWriteTimeUtc(film.Path);
+            rescans++;
+            return null;
+        });
+        var fixer = new Raven.Companion.TrackFixes.TrackFixer(_db, library, sources, null!, _time, NullLogger<Raven.Companion.TrackFixes.TrackFixer>.Instance, providers, Nothing.Of<MediaBrowser.Model.IO.IFileSystem>());
+        var tracks = new UnwantedTracks(library, sources, English.Of(), new OriginalLanguages(library, providers, _db, NullLogger<OriginalLanguages>.Instance), new TrackLists(_db, library, NullLogger<TrackLists>.Instance), new Raven.Companion.Tracks.TrackFactsStore(_db), fixer, _db, _time, NullLogger<UnwantedTracks>.Instance);
+        using var remover = new TrackRemover(tracks, library, Nothing.Of<ILibraryMonitor>(), Sessions(), SmartCollectionTriggerTests.Fake.Of<IMediaEncoder>(f => f.Answers["EncoderPath"] = _ => ffmpeg), fixer, _db, _time, NullLogger<TrackRemover>.Instance);
+        remover.Save(new SpaceRules(0, 1_000_000_000));
+        tracks.Save(new TrackRules(["eng"], ["eng"], KeepSdh: false));
+        var whole = films.Values.ToDictionary(f => f.Id, f => File.ReadAllBytes(f.Path));
+        string[] Changed() => films.Values.Where(f => !File.ReadAllBytes(f.Path).AsSpan().SequenceEqual(whole[f.Id])).Select(f => f.Name).ToArray();
+        int Waiting() => _db.Pairs("unwantedwaiting").Count;
+
+        // Off, or files not to be changed at all: nothing happens.
+        foreach (var off in new[] { new TrackTasks(true, [Films], 25), new TrackTasks(false, [Films], 25, true) })
+        {
+            tracks.Save(off);
+            await remover.RemoveNewAsync(films.Keys, CancellationToken.None);
+            Assert.Empty(Changed());
+            Assert.Null(remover.Run);
+        }
+
+        tracks.Save(new TrackTasks(true, [Films], 25, true));
+        foreach (var id in films.Keys)
+        {
+            tracks.Arrived(id);
+        }
+
+        await remover.RemoveNewAsync(films.Keys, CancellationToken.None);
+        Assert.Equal(["Ready"], Changed());
+        Assert.Equal(1, rescans);
+        Assert.Equal(["eng"], Raven.Companion.TrackFixes.MkvTags.Read(ready.Path).Where(t => t.Type == 2).Select(t => t.Language ?? "eng"));
+        Assert.Equal(2, Waiting());
+
+        // Run again, as after a pause for someone watching: what is done stays done.
+        await remover.RemoveNewAsync(films.Keys, CancellationToken.None);
+        Assert.Equal(1, rescans);
+
+        // The seeding ends: the next check lists it, and the scheduled removal changes it.
+        File.Delete(seeding);
+        var run = await tracks.CheckAsync(null, CancellationToken.None);
+        Assert.Equal(["Linked", "Unread"], run.Files.Where(f => f.State == "change").Select(f => f.Name));
+        await remover.RemoveAsync(null, CancellationToken.None);
+        Assert.Equal(["Ready", "Linked", "Unread"], Changed());
+        await tracks.CheckAsync(null, CancellationToken.None);
+        // Its SDH still hangs on subtitles not read.
+        Assert.Equal([unread.Id.ToString("N")], _db.Pairs("unwantedwaiting").Keys);
     }
 
     /// <summary>A folder with something of someone else's in it is never cleared: the test fails instead.</summary>

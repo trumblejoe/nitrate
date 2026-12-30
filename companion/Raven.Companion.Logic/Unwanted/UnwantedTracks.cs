@@ -93,7 +93,8 @@ public record DryRunCounts(int Change = 0, int Nothing = 0, int Linked = 0, int 
 /// <param name="Allowed">Media files may be changed. Off until an admin turns it on: nothing is ever removed without it.</param>
 /// <param name="Libraries">The libraries checked; none until chosen.</param>
 /// <param name="Newest">Only this many of each one's titles, the latest added; null for all of them.</param>
-public record TrackTasks(bool Allowed, IReadOnlyList<Guid> Libraries, int? Newest)
+/// <param name="NewTitles">Also removed from newly added titles as they arrive (<see cref="TrackRemover.RemoveNewAsync"/>), while <paramref name="Allowed"/>. Off until an admin turns it on.</param>
+public record TrackTasks(bool Allowed, IReadOnlyList<Guid> Libraries, int? Newest, bool NewTitles = false)
 {
     /// <summary>Before anyone has chosen.</summary>
     public static readonly TrackTasks Unset = new(false, [], 25);
@@ -122,6 +123,9 @@ public record DryRun(bool Running, bool Stopped, IReadOnlyList<Guid> Libraries, 
 public sealed class UnwantedTracks
 {
     private const string Kind = "unwantedtracks";
+
+    /// <summary>New titles not finished with yet: still to be looked at, or waiting on a hard link, their subtitles being read and so on.</summary>
+    private const string WaitingKind = "unwantedwaiting";
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
     private static readonly BaseItemKind[] Kinds = [BaseItemKind.Movie, BaseItemKind.Episode];
     private readonly ILibraryManager _library;
@@ -316,20 +320,29 @@ public sealed class UnwantedTracks
         Exception? failed = null;
         try
         {
-            var titles = tasks.Libraries.SelectMany(l => Titles(null, l, tasks.Newest)).DistinctBy(t => t.Id).ToList();
+            var waiting = tasks.NewTitles ? Waiting(tasks) : [];
+            var titles = tasks.Libraries.SelectMany(l => Titles(null, l, tasks.Newest)).Concat(waiting).DistinctBy(t => t.Id).ToList();
+            var waits = waiting.Select(t => t.Id).ToHashSet();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var asked = new HashSet<Guid>();
             for (var i = 0; i < titles.Count; i++)
             {
                 stop.ThrowIfCancellationRequested();
+                var unfinished = false;
                 foreach (var version in Versions(titles[i]).Where(v => seen.Add(v.Path ?? v.Id.ToString("N"))))
                 {
                     var plan = await LookAskingAsync(rules, version, asked, stop).ConfigureAwait(false);
+                    unfinished |= Unfinished(plan);
                     counts = counts.With(plan);
                     if (plan.State != "nothing")
                     {
                         files.Add(plan);
                     }
+                }
+
+                if (!unfinished && waits.Contains(titles[i].Id))
+                {
+                    _db.DeletePair(WaitingKind, titles[i].Id.ToString("N"));
                 }
 
                 Update(r => r with { Total = titles.Count, Done = i + 1, Counts = counts });
@@ -364,6 +377,87 @@ public sealed class UnwantedTracks
         stop.ThrowIfCancellationRequested();
         return failed == null ? ended : throw new InvalidOperationException(failed.Message, failed);
     }
+
+    /// <summary>
+    /// Notes [id], just added, so that every check looks at it until it is finished with, however many
+    /// titles have come since and whatever the server was stopped in the middle of.
+    /// </summary>
+    public void Arrived(Guid id)
+    {
+        if (Tasks.NewTitles)
+        {
+            _db.PutPair(WaitingKind, id.ToString("N"), string.Empty);
+        }
+    }
+
+    /// <summary>
+    /// The files of [ids], just added to a library chosen, that can have their tracks removed now.
+    /// Left for the scheduled tasks: those waiting on a hard link, and those whose SDH subtitles are
+    /// to go but whose plain ones haven't been read yet (a file is changed once for everything: what
+    /// was removed is kept for undoing, and until that is over it isn't changed again).
+    /// </summary>
+    public async Task<IReadOnlyList<FilePlan>> LookNewAsync(TrackRules rules, IReadOnlyCollection<Guid> ids, CancellationToken stop)
+    {
+        var plans = new List<FilePlan>();
+        var asked = new HashSet<Guid>();
+        foreach (var version in Chosen(Tasks, ids).SelectMany(Versions).DistinctBy(v => v.Path))
+        {
+            stop.ThrowIfCancellationRequested();
+            var plan = await LookAskingAsync(rules, version, asked, stop).ConfigureAwait(false);
+            if (plan.State == "change" && !Unread(plan))
+            {
+                plans.Add(plan);
+            }
+        }
+
+        return plans;
+    }
+
+    /// <summary>Stops following those of [ids] with nothing left to remove, and says how many still wait for the scheduled tasks.</summary>
+    public int Settle(TrackRules rules, IReadOnlyCollection<Guid> ids)
+    {
+        var waiting = Chosen(Tasks, ids).Where(t => Versions(t).Any(v => Unfinished(Look(rules, v)))).Select(t => t.Id).ToHashSet();
+        foreach (var id in ids.Where(id => !waiting.Contains(id)))
+        {
+            _db.DeletePair(WaitingKind, id.ToString("N"));
+        }
+
+        return waiting.Count;
+    }
+
+    /// <summary>Whether Jellyfin has read [plan]'s file again since its tracks were removed: what is read from it before then would be kept as the old file's.</summary>
+    public bool TakenIn(FilePlan plan)
+    {
+        if (_library.GetItemById(plan.ItemId) is not Video video || !File.Exists(video.Path))
+        {
+            return true;
+        }
+
+        return (video.DateModified.ToUniversalTime() - File.GetLastWriteTimeUtc(video.Path)).Duration() < TimeSpan.FromSeconds(2)
+            && _sources.GetMediaStreams(video.Id).Count(s => !s.IsExternal && s.Type is MediaStreamType.Audio or MediaStreamType.Subtitle) <= plan.Tracks.Count - plan.Removed;
+    }
+
+    /// <summary>Whether a later look may find something to remove from a file that has none removed now.</summary>
+    public static bool Unfinished(FilePlan plan) =>
+        Unread(plan) || (plan.State != "nothing" && plan.Note?.Code is not ("unwanted_not_a_plain_file" or "unwanted_only_mkv"));
+
+    private static bool Unread(FilePlan plan) => plan.Tracks.Any(t => t.Why == "plain_unread");
+
+    /// <summary>The new titles not finished with; those that have left the libraries chosen are forgotten.</summary>
+    private List<Video> Waiting(TrackTasks tasks)
+    {
+        var ids = _db.Pairs(WaitingKind).Keys.Select(k => Guid.ParseExact(k, "N")).ToList();
+        var titles = Chosen(tasks, ids);
+        foreach (var id in ids.Except(titles.Select(t => t.Id)))
+        {
+            _db.DeletePair(WaitingKind, id.ToString("N"));
+        }
+
+        return titles;
+    }
+
+    private List<Video> Chosen(TrackTasks tasks, IEnumerable<Guid> ids) =>
+        ids.Select(id => _library.GetItemById(id)).OfType<Video>().Where(v => _library.GetCollectionFolders(v).Any(f => tasks.Libraries.Contains(f.Id))).ToList();
 
     private DryRun Update(Func<DryRun, DryRun> change)
     {

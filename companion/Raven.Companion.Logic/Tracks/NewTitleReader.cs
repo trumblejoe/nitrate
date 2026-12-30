@@ -32,8 +32,12 @@ public sealed class NewTitleReader : IHostedService, IDisposable
     private bool _stopped;
 
     /// <summary>Initializes a new instance of the <see cref="NewTitleReader"/> class.</summary>
-    public NewTitleReader(ILibraryManager library, IMediaSourceManager sources, ISessionManager sessions, NewTitleWork work, Raven.Companion.TrackFixes.PictureLines pictures)
-        : this(library, id => sources.GetMediaStreams(id).Count > 0, () => NewTitleWork.Watching(sessions), work.Add, pictures.Arrived)
+    public NewTitleReader(ILibraryManager library, IMediaSourceManager sources, ISessionManager sessions, NewTitleWork work, Raven.Companion.TrackFixes.PictureLines pictures, Raven.Companion.Unwanted.UnwantedTracks unwanted)
+        : this(library, id => sources.GetMediaStreams(id).Count > 0, () => NewTitleWork.Watching(sessions), work.Add, id =>
+        {
+            pictures.Arrived(id);
+            unwanted.Arrived(id);
+        })
     {
     }
 
