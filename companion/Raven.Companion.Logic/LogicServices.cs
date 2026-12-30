@@ -84,7 +84,8 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new Raven.Companion.Lines.LineIndex(
             Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "lines.db")));
         serviceCollection.AddSingleton(sp => new ChannelHub(
-            new FileChannelStorage(Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "channels")),
+            new DbChannelStorage(
+                sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(), Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "channels"), sp.GetRequiredService<TimeProvider>()),
             new JellyfinChannelLibrary(sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>(), sp.GetRequiredService<ChannelFranchises>(),
                 sp.GetRequiredService<MediaBrowser.Controller.Playlists.IPlaylistManager>(), sp.GetRequiredService<Raven.Companion.Playlists.PlaylistRecordBook>(),
                 // A smart collection or a list of titles (a studio's films) tells no story.

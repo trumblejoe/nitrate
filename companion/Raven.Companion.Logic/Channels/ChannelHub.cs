@@ -74,54 +74,6 @@ public interface IChannelStorage
     void Delete(Guid id);
 }
 
-/// <summary>One JSON file per channel.</summary>
-public class FileChannelStorage : IChannelStorage
-{
-    private static readonly JsonSerializerOptions Json = new();
-    private readonly string _dir;
-
-    /// <summary>Initializes a new instance of the <see cref="FileChannelStorage"/> class.</summary>
-    public FileChannelStorage(string dir)
-    {
-        _dir = dir;
-        Directory.CreateDirectory(dir);
-    }
-
-    /// <inheritdoc />
-    public IEnumerable<StoredChannel> LoadAll()
-    {
-        foreach (var file in Directory.EnumerateFiles(_dir, "*.json"))
-        {
-            StoredChannel? channel = null;
-            try
-            {
-                channel = JsonSerializer.Deserialize<StoredChannel>(File.ReadAllText(file), Json);
-            }
-            catch (JsonException)
-            {
-                // Left alone rather than lost.
-            }
-
-            if (channel is not null)
-            {
-                yield return channel;
-            }
-        }
-    }
-
-    /// <inheritdoc />
-    public void Save(StoredChannel channel)
-    {
-        var path = Path.Combine(_dir, channel.Id.ToString("N") + ".json");
-        var temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(channel, Json));
-        File.Move(temp, path, true);
-    }
-
-    /// <inheritdoc />
-    public void Delete(Guid id) => File.Delete(Path.Combine(_dir, id.ToString("N") + ".json"));
-}
-
 /// <summary>
 /// The household's channels: made by admins, each watchable by everyone or by the people it's
 /// granted to. A channel's schedule is made a few days ahead when someone looks at the guide or
