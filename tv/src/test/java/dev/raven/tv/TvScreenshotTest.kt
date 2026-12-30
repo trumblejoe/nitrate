@@ -245,6 +245,7 @@ class TvScreenshotTest {
     /** A list's own page: each title with its place on it. */
     @Test fun watchlistPage() = shoot("tv-watchlist", setup = { c -> twoWatchlists(c) }, act = {
         settleUntil("where each is") { shows("Season 1, episode 1") && shows("Not started") }
+        check(focusedHasText("Raven")) { "opens on its first title: ${focusedNodes()}" }
     }) { c -> dev.raven.tv.ui.watchlists.WatchlistScreen(c, c.watchlists.lists.collectAsState().value.lastOrNull()?.id.orEmpty(), {}, {}, {}) }
 
     @Test fun watchlistsPage() = shoot("tv-watchlists", setup = { c -> twoWatchlists(c) }) { c -> dev.raven.tv.ui.watchlists.WatchlistsScreen(c) {} }

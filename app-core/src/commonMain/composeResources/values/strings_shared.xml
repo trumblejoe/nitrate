@@ -4468,7 +4468,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="watchlist_where">Where should %1$s start?</string>
     <string name="watchlist_added">%1$s is on %2$s.</string>
     <string name="watchlist_removed">%1$s was removed from %2$s.</string>
-    <string name="watchlist_on">On %1$s</string>
+    <string name="watchlist_on">Watchlist: %1$s</string>
     <string name="watchlist_season">Season %1$s</string>
     <string name="watchlist_other_episodes">Other episodes</string>
     <string name="watchlist_ask_delete">Delete %1$s?</string>

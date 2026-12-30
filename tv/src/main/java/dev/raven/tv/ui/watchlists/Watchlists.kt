@@ -182,10 +182,10 @@ fun WatchlistsScreen(container: AppContainer, onOpen: (String) -> Unit) {
             Column(Modifier.padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(WatchlistWords.watchlists.text(), style = MaterialTheme.typography.headlineMedium)
                 Text(if (lists.isEmpty()) WatchlistWords.none.text() + " " + WatchlistWords.about.text() else WatchlistWords.about.text(), Modifier.width(720.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { naming = true }, modifier = Modifier.focusRequester(first)) { Text(WatchlistWords.new.text()) }
+                Button(onClick = { naming = true }, modifier = if (lists.isEmpty()) Modifier.focusRequester(first) else Modifier) { Text(WatchlistWords.new.text()) }
             }
         }
-        items(lists, key = { it.id }) { l -> Choice(l.name, listOf(WatchlistWords.count(l.titles.size).text(), l.titles.take(3).joinToString { it.name }).filter { it.isNotEmpty() }.joinToString("  ·  ")) { onOpen(l.id) } }
+        items(lists, key = { it.id }) { l -> Choice(l.name, listOf(WatchlistWords.count(l.titles.size).text(), l.titles.take(3).joinToString { it.name }).filter { it.isNotEmpty() }.joinToString("  ·  "), if (l.id == lists.first().id) Modifier.focusRequester(first) else Modifier) { onOpen(l.id) } }
     }
     TakeFocus(first)
     if (naming) NameDialog(WatchlistWords.new.text(), "", WatchlistWords.create.text(), { naming = false }) { name ->
@@ -215,7 +215,7 @@ fun WatchlistScreen(container: AppContainer, listId: String, onPlay: (MediaItem)
                 Text(list.name, style = MaterialTheme.typography.headlineMedium)
                 Text(if (list.titles.isEmpty()) WatchlistWords.empty.text() else WatchlistWords.count(list.titles.size).text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = { renaming = true }, modifier = Modifier.focusRequester(first)) { Text(WatchlistWords.rename.text()) }
+                    OutlinedButton(onClick = { renaming = true }, modifier = if (list.titles.isEmpty()) Modifier.focusRequester(first) else Modifier) { Text(WatchlistWords.rename.text()) }
                     OutlinedButton(onClick = { deleting = true }) { Text(WatchlistWords.delete.text()) }
                 }
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -224,6 +224,7 @@ fun WatchlistScreen(container: AppContainer, listId: String, onPlay: (MediaItem)
         items(lines?.filter { list.holds(it.title.id) } ?: list.titles.map { WatchlistLine(it, list.run(it), null, null, null) }, key = { it.title.id }) { line ->
             ListItem(
                 selected = false, onClick = { chosen = line },
+                modifier = if (line.title.id == list.titles.first().id) Modifier.focusRequester(first) else Modifier,
                 leadingContent = {
                     Box(Modifier.size(width = 44.dp, height = 66.dp).clip(MaterialTheme.shapes.small)) {
                         AsyncImage(line.item?.let { container.server.imageUrl(it, ImageKind.PRIMARY, 200) }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
