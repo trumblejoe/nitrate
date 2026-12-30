@@ -41,6 +41,20 @@ class QuickRepliesTest {
         assertEquals(listOf("Kestrel!", "Pell!", "Teddy!") + QuickReplies.PHRASES.map { it.english() }, picks.lines.map { it.english() })
     }
 
+    @Test fun theRepliesListSuitsTheTitle() {
+        val groups = QuickReplies.forTitle(arena).replies.map { g -> g.name.english() to g.lines.map { it.english() } }
+        assertEquals(listOf("For this", "Reactions", "Questions", "Characters", "Opinions", "Watching together", "The ending"), groups.map { it.first })
+        // Its leads, then what suits an action film and science fiction; nothing from kinds it isn't.
+        assertEquals(listOf("Kestrel!", "Pell!", "Teddy!", "What a fight!", "How did they survive that?", "That stunt!", "My brain hurts"), groups[0].second.take(7))
+        assertTrue("Don't go in there!" !in groups[0].second)
+        assertEquals(listOf("I love Kestrel", "I don't trust Kestrel"), groups[3].second.take(2))
+        // No line twice, whatever the title: every one is a key in the list.
+        val all = (QuickReplies.GROUPS.flatMap { it.lines } + QuickReplies.SUITED.flatMap { it.lines }).map { it.english() }
+        assertEquals(all.size, all.toSet().size)
+        // Nothing known: the usual ones, with no empty headings.
+        assertEquals(QuickReplies.GROUPS, QuickReplies.forTitle(MediaItem("x", "Nothing known", ItemKind.MOVIE)).replies)
+    }
+
     @Test fun rolesReadAsPeopleWouldCallThem() {
         assertEquals("Katniss", QuickReplies.characterName("Katniss Everdeen"))
         assertEquals("Gregory", QuickReplies.characterName("Dr. Gregory House"))

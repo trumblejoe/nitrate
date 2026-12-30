@@ -264,10 +264,11 @@
     <!-- Player: chat strip -->
     <string name="chat_strip_could_not_send">Could not send</string>
     <string name="chat_strip_emoji">Emoji</string>
+    <string name="chat_column_message">Message</string>
+    <string name="chat_column_replies">Quick replies</string>
     <string name="chat_strip_off">Chat is off</string>
     <string name="chat_strip_turn_off">Turn off</string>
     <string name="chat_strip_turn_on">Turn on</string>
-    <string name="chat_strip_type_message">Type a message</string>
     <string name="chat_strip_send">Send</string>
     <string name="chat_column_options">Chat options</string>
     <string name="chat_strip_show_missed">Show what I missed (%1$d)</string>

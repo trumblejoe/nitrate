@@ -80,9 +80,7 @@ import kotlinx.coroutines.launch
 import dev.raven.mobile.ui.res.Res
 import dev.raven.mobile.ui.res.group_sheet_back
 import dev.raven.mobile.ui.res.group_sheet_chat_off
-import dev.raven.mobile.ui.res.group_sheet_close_emoji
 import dev.raven.mobile.ui.res.group_sheet_done
-import dev.raven.mobile.ui.res.group_sheet_emoji
 import dev.raven.mobile.ui.res.group_sheet_end_session
 import dev.raven.mobile.ui.res.group_sheet_here
 import dev.raven.mobile.ui.res.group_sheet_leave_session
@@ -275,8 +273,8 @@ fun ChatPane(
     reactions: Boolean = false,
     replies: Boolean = false,
     onClose: () -> Unit,
-    /** Opens with the emoji list showing (screenshots). */
-    showEmojis: Boolean = false,
+    /** Opens with a list showing (screenshots). */
+    showList: ChatList? = null,
     /** The device's offset from UTC (minutes) at a moment, for a replay's date. */
     offsetAt: (Long) -> Int = { (timeZoneOffsetMsAt(it) / 60_000).toInt() },
     /** The title's artwork, behind the top of it. */
@@ -294,7 +292,7 @@ fun ChatPane(
         Modifier.fillMaxSize().padding(horizontal = 14.dp).padding(top = 6.dp, bottom = 10.dp).imePadding(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Conversation(chat, who, positionMs, picks, offsetAt, onTurn, showEmojis, reactions, replies, onClose, people)
+        Conversation(chat, who, positionMs, picks, offsetAt, onTurn, showList, reactions, replies, onClose, people)
     } }
     }
 }
@@ -303,7 +301,7 @@ fun ChatPane(
  * Which conversation (with the options, Turn off and Show what I missed, and in a pane its close
  * button); what was said up to here as bubbles (a tap offers the quick reactions and Reply,
  * [MessageChoices]; a reaction's chip leaves or takes back the user's own); "Replying to" while
- * answering; quick lines and the message box.
+ * answering; the message box with its emojis and replies.
  */
 @Composable
 private fun ColumnScope.Conversation(
@@ -313,7 +311,7 @@ private fun ColumnScope.Conversation(
     picks: QuickPicks,
     offsetAt: (Long) -> Int,
     onTurn: (Boolean) -> Unit,
-    showEmojis: Boolean,
+    showList: ChatList?,
     reactions: Boolean,
     replies: Boolean,
     onClose: () -> Unit,
@@ -329,12 +327,10 @@ private fun ColumnScope.Conversation(
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
     var sendProblem by remember { mutableStateOf<String?>(null) }
-    var picking by remember { mutableStateOf(showEmojis) }
+    var picking by remember { mutableStateOf(showList) }
     var options by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf<ConversationLine.Message?>(null) }
     var replying by remember { mutableStateOf<TimelineNote?>(null) }
-    val closeEmojiLabel = stringResource(Res.string.group_sheet_close_emoji)
-    val emojiLabel = stringResource(Res.string.group_sheet_emoji)
     val answerable = chat.answerable
     val canChoose = answerable && (reactions || replies)
     val list = rememberLazyListState()
@@ -379,8 +375,9 @@ private fun ColumnScope.Conversation(
         androidx.compose.material3.Button(onClick = { onTurn(true) }) { Text(stringResource(Res.string.group_sheet_turn_on)) }
         return
     }
-    // The emoji list takes the messages' place.
-    if (picking) EmojiList(Emojis.groupsFor(picks, chat.inSession), Modifier.weight(1f)) { emoji -> send(emoji, ChatKind.REACTION); picking = false }
+    // The emojis or the replies take the messages' place.
+    if (picking == ChatList.EMOJIS) EmojiList(Emojis.groupsFor(picks, chat.inSession), Modifier.weight(1f)) { emoji -> send(emoji, ChatKind.REACTION); picking = null }
+    else if (picking == ChatList.REPLIES) ReplyList(picks.replies.map { g -> g.name.text() to g.lines.map { it.text() } }, Modifier.weight(1f)) { line -> send(line, ChatKind.TEXT); picking = null }
     else LazyColumn(
         Modifier.weight(1f).fillMaxWidth(),
         state = list, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.Bottom),
@@ -408,12 +405,10 @@ private fun ColumnScope.Conversation(
             IconButton(onClick = { replying = null }) { Icon(Icons.Default.Close, stringResource(Res.string.group_page_stop_replying)) }
         }
     }
-    // Its characters' names and short lines: one tap sends.
-    ChatLines(picks.lines.map { it.text() }) { send(it, ChatKind.TEXT) }
-    // One emoji button opens the whole list (the title's own and the usual ones first), as chat apps do.
+    // Each opens its whole list in the messages' place, as chat apps do.
     ChatMessageBox(
         draft, { draft = it.take(500) }, stringResource(Res.string.group_sheet_message), stringResource(Res.string.group_sheet_send), onSend = { send(draft, ChatKind.TEXT) },
-        leading = { IconButton(onClick = { picking = !picking }) { Text(if (picking) "⌨️" else "🙂", fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = if (picking) closeEmojiLabel else emojiLabel }) } },
+        leading = { ChatListButtons(picking) { picking = it } },
     )
     sendProblem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     choosing?.let { line ->

@@ -8,14 +8,17 @@ import dev.raven.core.model.MediaItem
 /**
  * The chat's one-press chips for one title: [emojis] sent as reactions (the title's own first, then
  * the usual [QUICK_REACTIONS]) and [lines] sent as messages (its main characters' names, then
- * [QuickReplies.PHRASES]).
+ * [QuickReplies.PHRASES]); [replies] is the whole list the replies button opens, by kind.
  */
-data class QuickPicks(val emojis: List<String>, val lines: List<Words>) {
+data class QuickPicks(val emojis: List<String>, val lines: List<Words>, val replies: List<ReplyGroup> = QuickReplies.GROUPS) {
     companion object {
         /** Nothing known about the title: the usual reactions and phrases. */
         val PLAIN = QuickPicks(QUICK_REACTIONS, QuickReplies.PHRASES)
     }
 }
+
+/** A heading in the replies list and the lines under it, each sent as a message with one press. */
+data class ReplyGroup(val name: Words, val lines: List<Words>)
 
 /**
  * Quick replies for group chat, worked out on the device from what the server already said about
@@ -27,6 +30,81 @@ object QuickReplies {
         words("quick_no_way"), words("quick_called_it"), words("quick_whos_that"), words("quick_wait_what"),
         words("quick_love_this"), words("quick_pause"), words("quick_ha"), words("quick_so_good"),
     )
+
+    /** What anyone says while watching, by kind, in the order offered (original wording). */
+    val GROUPS: List<ReplyGroup> = listOf(
+        ReplyGroup(words("quick_group_reactions"), listOf(
+            words("quick_no_way"), words("quick_wait_what"), words("quick_called_it"),
+            words("quick_ha"), words("quick_so_good"), words("quick_oh_no"),
+            words("quick_finally"), words("quick_not_coming"), words("quick_close_one"),
+            words("quick_wow"), words("quick_yes"), words("quick_ouch"),
+            words("quick_cant_watch"),
+        )),
+        ReplyGroup(words("quick_group_questions"), listOf(
+            words("quick_whos_that"), words("quick_what_happened"), words("quick_what_said"),
+            words("quick_see_that"), words("quick_know_them_from"), words("quick_rooting_for"),
+            words("quick_miss_something"), words("quick_what_next"),
+        )),
+        ReplyGroup(words("quick_group_opinions"), listOf(
+            words("quick_love_this"), words("quick_best_scene"), words("quick_great_casting"),
+            words("quick_love_song"), words("quick_end_well"), words("quick_deserve_better"),
+            words("quick_dont_trust_them"), words("quick_so_well_done"), words("quick_new_favorite"),
+        )),
+        ReplyGroup(words("quick_group_together"), listOf(
+            words("quick_pause"), words("quick_back_in_a_minute"), words("quick_im_back"),
+            words("quick_snacks"), words("quick_rewind"), words("quick_still_there"),
+            words("quick_glad"),
+        )),
+        ReplyGroup(words("quick_group_ending"), listOf(
+            words("quick_what_an_ending"), words("quick_cant_be_the_end"), words("quick_need_a_minute"),
+            words("quick_what_did_you_think"), words("quick_ready_for_next"), words("quick_watch_again"),
+            words("quick_good_night"),
+        )),
+    )
+
+    /** What suits a kind of title: any of [genres] (its genres and tags, whole) brings [lines]. */
+    internal class Suited(val genres: Set<String>, val lines: List<Words>)
+
+    /** The most telling first: nearly everything is a drama. */
+    internal val SUITED: List<Suited> = listOf(
+        Suited(setOf("horror", "slasher", "haunted", "ghost", "zombie"), listOf(words("quick_go_in_there"), words("quick_behind_you"), words("quick_nope"), words("quick_not_looking"))),
+        Suited(setOf("mystery", "crime", "detective", "whodunit"), listOf(words("quick_know_who"), words("quick_thats_a_clue"), words("quick_all_along"), words("quick_lying"))),
+        Suited(setOf("romance", "romantic comedy", "love story"), listOf(words("quick_just_kiss"), words("quick_perfect_together"), words("quick_my_heart"))),
+        Suited(setOf("comedy", "sitcom", "parody", "stand-up"), listOf(words("quick_crying_laughing"), words("quick_that_got_me"), words("quick_classic"))),
+        Suited(setOf("thriller", "suspense"), listOf(words("quick_so_tense"), words("quick_trust_nobody"), words("quick_hurry"))),
+        Suited(setOf("action", "action & adventure", "adventure", "superhero", "martial arts", "war", "western"), listOf(words("quick_what_a_fight"), words("quick_survive_that"), words("quick_that_stunt"))),
+        Suited(setOf("science fiction", "sci-fi", "sci-fi & fantasy", "fantasy"), listOf(words("quick_brain_hurts"), words("quick_looks_incredible"), words("quick_explain"))),
+        Suited(setOf("family", "animation", "anime", "kids", "children"), listOf(words("quick_so_cute"), words("quick_beautiful"), words("quick_grew_up"))),
+        Suited(setOf("music", "musical", "concert"), listOf(words("quick_turn_it_up"), words("quick_sing_along"), words("quick_stuck_in_head"))),
+        Suited(setOf("sport", "sports"), listOf(words("quick_what_a_play"), words("quick_come_on"), words("quick_robbed"))),
+        Suited(setOf("documentary", "history", "biography"), listOf(words("quick_didnt_know"), words("quick_really_true"), words("quick_look_up"))),
+        Suited(setOf("drama"), listOf(words("quick_not_crying"), words("quick_hug_them"), words("quick_heavy"))),
+    )
+
+    /** How many kinds of title one draws its lines from. */
+    const val MAX_SUITED = 3
+
+    /** How many characters have lines of their own. */
+    private const val NAMED = 3
+
+    /** The lines that suit [item] by its genres and tags (an episode's: its show's too). */
+    fun suited(item: MediaItem, show: MediaItem? = null): List<Words> {
+        val about = (item.genres + show?.genres.orEmpty() + item.tags + show?.tags.orEmpty()).map { it.trim().lowercase() }.toSet()
+        return SUITED.filter { s -> s.genres.any { it in about } }.take(MAX_SUITED).flatMap { it.lines }
+    }
+
+    /**
+     * Everything the replies list offers for [item]: "For this" (its leads' names, then what suits
+     * its kind), then the usual ones by kind, with lines about its characters among them.
+     */
+    fun repliesFor(item: MediaItem, show: MediaItem? = null): List<ReplyGroup> {
+        val names = names(item, show)
+        val own = names.map { words("quick_name", it) } + suited(item, show)
+        val about = names.take(NAMED).flatMap {
+            listOf(words("quick_love_name", it), words("quick_dont_trust_name", it), words("quick_poor_name", it), words("quick_team_name", it), words("quick_careful_name", it))
+        }
+        return (listOf(ReplyGroup(words("emoji_for_this"), own)) + GROUPS.take(2) + ReplyGroup(words("quick_group_characters"), about) + GROUPS.drop(2)).filter { it.lines.isNotEmpty() }
+    }
 
     /** How many emojis the title adds at most, before the usual ones. */
     const val MAX_TITLE_EMOJIS = 4
@@ -50,6 +128,7 @@ object QuickReplies {
         return QuickPicks(
             (own + QUICK_REACTIONS).distinct().take(MAX_EMOJIS),
             (names(item, show).map { words("quick_name", it) } + PHRASES).distinct(),
+            repliesFor(item, show),
         )
     }
 

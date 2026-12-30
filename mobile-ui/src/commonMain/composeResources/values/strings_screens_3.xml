@@ -414,8 +414,9 @@
     <string name="group_sheet_turn_on">Turn on</string>
     <string name="group_sheet_show_missed">Show what I missed (%1$d)</string>
     <string name="group_sheet_no_messages">No messages yet</string>
-    <string name="group_sheet_close_emoji">Close the emoji list</string>
-    <string name="group_sheet_emoji">Emoji</string>
+    <string name="chat_list_close">Back to the messages</string>
+    <string name="chat_list_emojis">Emoji</string>
+    <string name="chat_list_replies">Quick replies</string>
     <string name="group_sheet_message">Message</string>
     <string name="group_sheet_send">Send</string>
     <string name="group_sheet_chat_options">Chat options</string>
@@ -627,8 +628,6 @@
     <string name="remote_chat_off_on_device">Chat is off on %1$s.</string>
     <string name="remote_chat_turn_on">Turn on</string>
     <string name="remote_chat_no_messages">No messages up to this point.</string>
-    <string name="remote_chat_close_emoji">Close the emoji list</string>
-    <string name="remote_chat_emoji">Emoji</string>
     <string name="remote_chat_message">Message</string>
     <string name="remote_chat_send">Send</string>
 

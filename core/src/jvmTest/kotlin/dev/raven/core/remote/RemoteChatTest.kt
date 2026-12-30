@@ -17,7 +17,7 @@ class RemoteChatTest {
         val threads = listOf(ThreadGroup("g1", "The Bear", "show", canStart = false, threads = listOf(ChatThread("now", 10, current = true), ChatThread("old", 0))))
         val history = (1..8).map { note(it) } + note(9, ChatKind.REACTION)
         val s = RemoteChatState.of("tv1", "ep1", on = true, who = "Will", replaying = null, threads = threads,
-            history = history, emojis = listOf("👻"), lines = listOf(Words.plain("Iris!")), say = { it.english() }, offsetAt = { 0 })
+            history = history, emojis = listOf("👻"), replies = listOf(dev.raven.core.companion.ReplyGroup(Words.plain("For this"), listOf(Words.plain("Iris!")))), say = { it.english() }, offsetAt = { 0 })
         assertEquals("Chat · Will", s.line)
         assertEquals(RemoteChatState.RECENT, s.recent.size)
         assertEquals(RemoteChatState.Line("Will", "9:00", "🔥", reaction = true, userId = "will"), s.recent.last())

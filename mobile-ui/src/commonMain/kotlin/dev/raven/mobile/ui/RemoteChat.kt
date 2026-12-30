@@ -49,8 +49,6 @@ import dev.raven.core.remote.RemoteChatState
 import dev.raven.mobile.ui.res.Res
 import dev.raven.mobile.ui.res.group_page_byline
 import dev.raven.mobile.ui.res.group_page_you
-import dev.raven.mobile.ui.res.remote_chat_close_emoji
-import dev.raven.mobile.ui.res.remote_chat_emoji
 import dev.raven.mobile.ui.res.remote_chat_message
 import dev.raven.mobile.ui.res.remote_chat_no_messages
 import dev.raven.mobile.ui.res.remote_chat_off
@@ -63,18 +61,16 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The remote's Chat card, while the TV ([deviceName]) plays something with group chat: what it
- * shows (which conversation, the last few messages), the quick lines, the emoji button with the full
- * list and a message box with this phone's keyboard, and Turn off (or on) for that playback. Which
+ * shows (which conversation, the last few messages), the emojis and replies, each a full
+ * list, and a message box with this phone's keyboard, and Turn off (or on) for that playback. Which
  * conversation is chosen before playing; here it's talked in. Everything goes through the TV
  * ([send]): it posts at its own position, in the group's conversation, and the card shows it once
  * the TV says so (nothing here changes before then).
  */
 @Composable
 fun RemoteChatCard(chat: RemoteChatState, deviceName: String, send: (RemoteChatDo) -> Unit) {
-    var picking by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf<ChatList?>(null) }
     var draft by remember { mutableStateOf("") }
-    val closeEmojiLabel = stringResource(Res.string.remote_chat_close_emoji)
-    val emojiLabel = stringResource(Res.string.remote_chat_emoji)
     fun sendText() {
         val text = draft.trim()
         if (text.isEmpty()) return
@@ -124,16 +120,15 @@ fun RemoteChatCard(chat: RemoteChatState, deviceName: String, send: (RemoteChatD
             ReactionRow(null, chat.emojis) { send(RemoteChatDo(RemoteChatDo.Kind.REACTION, text = it)) }
             ReactionRow(dev.raven.core.words.words("emoji_fill_screen").text(), SessionReactions.BIG) { send(RemoteChatDo(RemoteChatDo.Kind.REACTION, text = SessionReactions.big(it))) }
         }
-        if (chat.lines.isNotEmpty()) ChatLines(chat.lines) { send(RemoteChatDo(RemoteChatDo.Kind.TEXT, text = it)) }
         ChatMessageBox(
             draft, { draft = it.take(500) }, stringResource(Res.string.remote_chat_message), stringResource(Res.string.remote_chat_send), onSend = { sendText() },
-            leading = {
-                IconButton(onClick = { picking = !picking }) {
-                    Text(if (picking) "⌨️" else "🙂", fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = if (picking) closeEmojiLabel else emojiLabel })
-                }
-            },
+            leading = { ChatListButtons(picking) { picking = it } },
         )
-        if (picking) EmojiList(Emojis.groupsFor(QuickPicks(chat.emojis, chat.lines.map(dev.raven.core.words.Words::plain)), chat.session)) { emoji -> send(RemoteChatDo(RemoteChatDo.Kind.REACTION, text = emoji)); picking = false }
+        when (picking) {
+            ChatList.EMOJIS -> EmojiList(Emojis.groupsFor(QuickPicks(chat.emojis, emptyList()), chat.session)) { emoji -> send(RemoteChatDo(RemoteChatDo.Kind.REACTION, text = emoji)); picking = null }
+            ChatList.REPLIES -> ReplyList(chat.replies.map { it.name to it.lines }) { line -> send(RemoteChatDo(RemoteChatDo.Kind.TEXT, text = line)); picking = null }
+            null -> Unit
+        }
     }
 }
 

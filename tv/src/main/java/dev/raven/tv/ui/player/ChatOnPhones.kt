@@ -55,7 +55,7 @@ internal fun ChatOnPhones(
             val now = System.currentTimeMillis()
             val state = RemoteChatState.of(
                 deviceId, itemId, chat.on.value, currentWho, chat.replaying.value, chat.threads.value,
-                chat.history.value, currentPicks.emojis, currentPicks.lines, { it.string() }, session = chat.inSession, offsetAt = offsetAt,
+                chat.history.value, currentPicks.emojis, currentPicks.replies, { it.string() }, session = chat.inSession, offsetAt = offsetAt,
             )
             // Told at once when something changed (a phone's own message comes back this way), else now and then.
             if (state != last || now - lastAt >= RemotePrompt.REPEAT_MS) {

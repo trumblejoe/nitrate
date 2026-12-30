@@ -2,7 +2,6 @@ package dev.raven.tv.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -144,10 +142,10 @@ internal fun PlayerChatColumn(
  * and it stays until Back): which conversation this is ("Chat · Will", "Replaying 2026/10/02 ·
  * Will") with the options button (Turn off for this playback, Show what I missed); what was said
  * up to here, newest at the bottom, each message taking focus (OK: the quick reactions and Reply,
- * [MessageChoices]); then the emoji button (focus starts there; OK shows the full emoji list in
- * place of the messages, [Emojis.groupsFor], and picking one sends it and closes the list), the
- * title's quick lines, and the message box. Which conversation is chosen before playing (the
- * details page); here it's talked in. Back closes the emoji list, then (left to the player) the column.
+ * [MessageChoices]); then one row: the emoji button (focus starts there; OK shows the full emoji
+ * list in place of the messages, [Emojis.groupsFor], and picking one sends it and closes the list),
+ * the replies button (the same, for [QuickPicks.replies]) and the message box. Which conversation is chosen before playing (the
+ * details page); here it's talked in. Back closes the list, then (left to the player) the column.
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
@@ -178,7 +176,7 @@ fun ChatColumn(
     val history by chat.history.collectAsState()
     val missed by chat.missed.collectAsState()
     val scope = rememberCoroutineScope()
-    var picking by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf<Picking?>(null) }
     var options by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf<ConversationLine.Message?>(null) }
     var replying by remember { mutableStateOf<TimelineNote?>(null) }
@@ -187,9 +185,11 @@ fun ChatColumn(
     var sendProblem by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
     val box = remember { FocusRequester() }
+    val repliesButton = remember { FocusRequester() }
     val pickerFirst = remember { FocusRequester() }
     val couldNotSend = stringResource(R.string.chat_strip_could_not_send)
     val emojiLabel = stringResource(R.string.chat_strip_emoji)
+    val repliesLabel = stringResource(R.string.chat_column_replies)
     val optionsLabel = stringResource(R.string.chat_column_options)
     val answerable = chat.answerable
     val canChoose = answerable && (reactions || replies)
@@ -197,7 +197,7 @@ fun ChatColumn(
     LaunchedEffect(Unit) { chat.opened() }
     // Open: what pops up meanwhile is seen here.
     LaunchedEffect(unread) { if (unread > 0) chat.read() }
-    LaunchedEffect(history.size, picking) { if (history.isNotEmpty() && !picking) list.scrollToItem(history.size - 1) }
+    LaunchedEffect(history.size, picking) { if (history.isNotEmpty() && picking == null) list.scrollToItem(history.size - 1) }
     fun send(text: String, kind: ChatKind) {
         val answering = replying.takeIf { kind == ChatKind.TEXT }
         scope.launch {
@@ -217,8 +217,8 @@ fun ChatColumn(
     Column(
         Modifier.fillMaxSize()
             .onKeyEvent { e ->
-                if (e.key != Key.Back && e.key != Key.Escape || !picking) return@onKeyEvent false
-                if (e.type == KeyEventType.KeyUp) picking = false
+                if (e.key != Key.Back && e.key != Key.Escape || picking == null) return@onKeyEvent false
+                if (e.type == KeyEventType.KeyUp) picking = null
                 true
             }
             // Focus stays in the column.
@@ -251,7 +251,8 @@ fun ChatColumn(
             return@Column
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (picking) EmojiList(Emojis.groupsFor(picks, chat.inSession), pickerFirst) { emoji -> send(emoji, ChatKind.REACTION); picking = false }
+            if (picking == Picking.EMOJIS) EmojiList(Emojis.groupsFor(picks, chat.inSession), pickerFirst) { emoji -> send(emoji, ChatKind.REACTION); picking = null }
+            else if (picking == Picking.REPLIES) ReplyList(picks.replies, pickerFirst) { line -> send(line, ChatKind.TEXT); picking = null }
             else LazyColumn(
                 Modifier.fillMaxWidth().fillMaxHeight().fadeTop(), state = list,
                 verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.Bottom),
@@ -285,26 +286,13 @@ fun ChatColumn(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            // One emoji button opens the whole list, as chat apps do.
-            Button(
-                onClick = { returnTo = first; picking = !picking },
-                colors = quietFill(),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                modifier = Modifier.focusRequester(first).semantics(mergeDescendants = true) { contentDescription = emojiLabel },
-            ) { Text("🙂", fontSize = 20.sp) }
-            // Its characters' names and short lines, one press sending each as a message; they fade where they run off.
-            Row(Modifier.weight(1f).fadeEnd().horizontalScroll(rememberScrollState()).focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                picks.lines.forEach { words ->
-                    val line = words.text()
-                    Button(onClick = { send(line, ChatKind.TEXT) }, colors = quietFill(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
-                        Text(line, maxLines = 1, style = MaterialTheme.typography.labelMedium)
-                    }
-                }
+            // The emojis and the replies, each a whole list over the messages; a message being written has the row to itself.
+            if (draft.isBlank()) {
+                ListButton("🙂", emojiLabel, open = picking == Picking.EMOJIS, Modifier.focusRequester(first)) { returnTo = first; picking = if (picking == Picking.EMOJIS) null else Picking.EMOJIS }
+                ListButton("💬", repliesLabel, open = picking == Picking.REPLIES, Modifier.focusRequester(repliesButton)) { returnTo = repliesButton; picking = if (picking == Picking.REPLIES) null else Picking.REPLIES }
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TvTextField(
-                draft, { draft = it.take(500) }, stringResource(R.string.chat_strip_type_message),
+                draft, { draft = it.take(500) }, stringResource(R.string.chat_column_message),
                 modifier = Modifier.weight(1f).focusRequester(box),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (draft.isNotBlank()) send(draft, ChatKind.TEXT) }),
@@ -334,8 +322,8 @@ fun ChatColumn(
     // Reply puts focus on the message box. Turned on or off, focus goes to what's there now.
     LaunchedEffect(picking, on, replying) {
         delay(50)
-        runCatching { (if (picking) pickerFirst else returnTo?.takeIf { on } ?: first).requestFocus() }
-        if (picking || returnTo != null) return@LaunchedEffect
+        runCatching { (if (picking != null) pickerFirst else returnTo?.takeIf { on } ?: first).requestFocus() }
+        if (picking != null || returnTo != null) return@LaunchedEffect
         delay(300)
         runCatching { first.requestFocus() }
     }
@@ -351,10 +339,39 @@ private fun Modifier.fadeTop(): Modifier = graphicsLayer { compositingStrategy =
     drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.12f to Color.Black), blendMode = BlendMode.DstIn)
 }
 
-/** Fades the right end of the quick lines, where they run off. */
-private fun Modifier.fadeEnd(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-    drawContent()
-    drawRect(Brush.horizontalGradient(0.82f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+/** Which list is open over the messages. */
+private enum class Picking { EMOJIS, REPLIES }
+
+/** Opens one of the chat's lists ([open]: lit while its list is up). */
+@Composable
+private fun ListButton(mark: String, label: String, open: Boolean, modifier: Modifier, onClick: () -> Unit) = Button(
+    onClick = onClick,
+    colors = if (open) androidx.tv.material3.ButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), contentColor = Color.White) else quietFill(),
+    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+    modifier = modifier.semantics(mergeDescendants = true) { contentDescription = label },
+) { Text(mark, fontSize = 20.sp) }
+
+/** The replies in place of the messages, by heading ("For this" first), as many to a line as fit; OK sends one. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ReplyList(groups: List<dev.raven.core.companion.ReplyGroup>, first: FocusRequester, onPick: (String) -> Unit) {
+    // Room for a focused line, which grows a little, at either end.
+    LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(), contentPadding = PaddingValues(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(groups.size, key = { groups[it].name.code() }) { g ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(groups[g].name.text(), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.75f), modifier = Modifier.padding(top = 4.dp, start = 4.dp))
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    groups[g].lines.forEachIndexed { i, words ->
+                        val line = words.text()
+                        Button(
+                            onClick = { onPick(line) }, colors = quietFill(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = if (g == 0 && i == 0) Modifier.focusRequester(first) else Modifier,
+                        ) { Text(line, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium) }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** The full emoji list in place of the messages, by heading ("For this" first); OK sends one. */

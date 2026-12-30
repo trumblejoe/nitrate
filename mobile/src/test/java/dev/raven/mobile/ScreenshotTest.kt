@@ -313,7 +313,7 @@ class ScreenshotTest {
      * A playback's chat with chat histories (and favourites), started from a group's card: the chat
      * sheet on a new chat (nothing earlier loaded), with the title's quick replies; with [chats], on Chats.
      */
-    private fun chatsPanel(name: String, chats: Boolean = false, emojis: Boolean = false, theme: dev.raven.core.look.AppTheme? = null, act: () -> Unit = {}) = shoot(name, act = act, wholeScreen = true, setup = { c ->
+    private fun chatsPanel(name: String, chats: Boolean = false, list: dev.raven.mobile.ui.ChatList? = null, theme: dev.raven.core.look.AppTheme? = null, act: () -> Unit = {}) = shoot(name, act = act, wholeScreen = true, setup = { c ->
         if (theme != null) c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(appTheme = theme))
         (c.server as dev.raven.testing.FakeServer).companionFeatures += listOf("notes", "threads", "sessions", "notereactions", "notereplies")
         c.refreshCompanionForTests()
@@ -329,7 +329,7 @@ class ScreenshotTest {
         }
         val item by androidx.compose.runtime.produceState<dev.raven.core.model.MediaItem?>(null) { value = actions.server.getItem("s1e2") }
         PlayerSplit {
-            dev.raven.mobile.ui.ChatPane(chat, "Will", art = dev.raven.showviews.chatArtUrl(actions.server, item), positionMs = { 1_000_000 }, picks = picks.value, reactions = true, replies = true, onClose = {}, showEmojis = emojis)
+            dev.raven.mobile.ui.ChatPane(chat, "Will", art = dev.raven.showviews.chatArtUrl(actions.server, item), positionMs = { 1_000_000 }, picks = picks.value, reactions = true, replies = true, onClose = {}, showList = list)
         }
     }
 
@@ -370,7 +370,16 @@ class ScreenshotTest {
     }
 
     /** The one emoji button's full list in place of the messages: the title's own and the usual ones first, then the rest by kind. */
-    @Test fun chatEmojis() = chatsPanel("phone-chat-emojis", emojis = true)
+    @Test fun chatEmojis() = chatsPanel("phone-chat-emojis", list = dev.raven.mobile.ui.ChatList.EMOJIS)
+
+    /** The replies in place of the messages, by heading; a tap sends one and brings the messages back. */
+    @Test fun chatReplies() {
+        chatsPanel("phone-chat-replies", list = dev.raven.mobile.ui.ChatList.REPLIES)
+        compose.onNodeWithText("Iris!").performClick()
+        settle(600)
+        compose.onNodeWithText("For this").assertDoesNotExist()
+        compose.onNodeWithText("Iris!").assertExists()
+    }
 
 
     /** An episode of The Night Reel, shared with two watch groups (Will; Frank, Tommy and Jane). */
@@ -4141,10 +4150,13 @@ class ScreenshotTest {
                 dev.raven.core.remote.RemoteChatState.Line("Me", "0:09", "I called it.", userId = "user-1"),
                 dev.raven.core.remote.RemoteChatState.Line("Suzy", "0:12", "You always say that", userId = "user-3"),
             ),
-            emojis = listOf("👻") + dev.raven.core.companion.QUICK_REACTIONS, lines = listOf("Iris!", "No way!", "Called it"),
+            emojis = listOf("👻") + dev.raven.core.companion.QUICK_REACTIONS, replies = listOf(dev.raven.core.remote.RemoteChatState.Replies("For this", listOf("Iris!", "The Projectionist!")), dev.raven.core.remote.RemoteChatState.Replies("Reactions", listOf("No way!", "Called it", "So good"))),
         )
         shoot("phone-remote-chat") { a -> androidx.compose.runtime.CompositionLocalProvider(dev.raven.mobile.ui.LocalAppContainer provides a.container) { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { dev.raven.mobile.ui.RemoteChatCard(state, "Living room TV") { sent += it } } } }
         compose.onNodeWithText("You · 0:09").assertExists()
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Quick replies")).performClick()
+        settle(400)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/phone-remote-chat-replies.png")
         compose.onNodeWithText("Iris!").performClick()
         compose.onNodeWithText("Turn off").performClick()
         check(sent == listOf(dev.raven.core.remote.RemoteChatDo(dev.raven.core.remote.RemoteChatDo.Kind.TEXT, text = "Iris!"), dev.raven.core.remote.RemoteChatDo(dev.raven.core.remote.RemoteChatDo.Kind.TURN, on = false))) { sent.toString() }

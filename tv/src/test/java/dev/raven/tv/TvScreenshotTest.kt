@@ -4977,7 +4977,7 @@ class TvScreenshotTest {
 
     /**
      * The Chat button opens the chat column at the right, the picture smaller beside it (the
-     * controls out of the way), on its emoji button; ▶ reaches the quick lines and ▼ the text field;
+     * controls out of the way), on its emoji button; ▶ reaches the replies button and then the text field;
      * focus stays in the column, and Back closes it with focus back on the button.
      */
     @Test fun playerChatColumn() = groupChatPlayer("tv-player-chat-column") {
@@ -4988,16 +4988,16 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Audio")).fetchSemanticsNodes().isEmpty()) { "the controls make way for it" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("The Night Reel")).fetchSemanticsNodes().isNotEmpty()) { "the title under the smaller picture" }
         press("right")
-        check(focusedHasText("No way!")) { "▶ from the emoji button reaches the quick lines; focused: ${focusedNodes()}" }
-        press("down")
-        check(focusedHasText("Type a message")) { "▼ reaches the text field; focused: ${focusedNodes()}" }
+        check(focusedHasDescription("Quick replies")) { "▶ from the emoji button reaches the replies; focused: ${focusedNodes()}" }
+        press("right")
+        check(focusedExact("Message")) { "▶ again reaches the text field; focused: ${focusedNodes()}" }
         // Further down and sideways: still inside the column.
         press("down", "down", "right", "left")
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "focus must stay in the column" }
         check(!focusedHasText("Audio") && !focusedHasText("Subtitles")) { "focus must not fall out to the controls; focused: ${focusedNodes()}" }
         press("back")
         settle(600)
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Type a message")).fetchSemanticsNodes().isEmpty()) { "Back closes the column" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasTextExactly("Message")).fetchSemanticsNodes().isEmpty()) { "Back closes the column" }
         check(focusedHasText("Chat")) { "focus returns to the Chat button; focused: ${focusedNodes()}" }
     }
 
@@ -5052,7 +5052,7 @@ class TvScreenshotTest {
         choose("Reply")
         settle(400)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Replying to Will")).fetchSemanticsNodes().isNotEmpty()) { "the reply line shows" }
-        check(focusedHasText("Type a message")) { "focus on the message box; focused: ${focusedNodes()}" }
+        check(focusedExact("Message")) { "focus on the message box; focused: ${focusedNodes()}" }
     }
 
     /**
@@ -5146,7 +5146,7 @@ class TvScreenshotTest {
     /**
      * The strip's one emoji button opens the full list, the title's own emojis first (its tags), then
      * the usual ones and the rest by kind; OK on one sends it and closes the list, focus back on the
-     * button. Beside it the title's characters' names and short lines, one press sending a line.
+     * button. Beside it the replies button does the same: the title's characters' names first, one press sending a line.
      */
     @Test fun playerGroupQuickReplies() = withPlayer("tv-player-group-quick-replies", chats = true) {
         reachChatButton()
@@ -5161,12 +5161,26 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("For this")).fetchSemanticsNodes().isEmpty()) { "sending closes the list" }
         check(focusedHasDescription("Emoji")) { "focus back on the emoji button; focused: ${focusedNodes()}" }
         press("right")
+        check(focusedHasDescription("Quick replies")) { "the replies beside it; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(600)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-player-chat-replies.png")
         check(focusedHasText("Iris!")) { "the lead character's name comes first among the lines; focused: ${focusedNodes()}" }
         press("right")
         check(focusedHasText("The Projectionist!")) { "◀▶ along the lines; focused: ${focusedNodes()}" }
-        press("left", "ok")
+        // Down through every heading to the last line, and back out.
+        repeat(80) { if (!focusedHasText("I'd watch that again") && !focusedHasText("Good night")) press("down") }
+        check(focusedHasText("I'd watch that again") || focusedHasText("Good night")) { "▼ reaches the last line; focused: ${focusedNodes()}" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-player-chat-replies-end.png")
+        press("back")
         settle(600)
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Iris!")).fetchSemanticsNodes().size >= 2) { "one press sent it: it's in the column" }
+        check(focusedHasDescription("Quick replies")) { "Back closes the list, focus back on its button; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(600)
+        press("ok")
+        settle(600)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("For this")).fetchSemanticsNodes().isEmpty()) { "sending closes the list" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Iris!")).fetchSemanticsNodes().isNotEmpty()) { "one press sent it: it's in the column" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("👻")).fetchSemanticsNodes().isNotEmpty()) { "and the reaction" }
     }
 

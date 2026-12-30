@@ -4,6 +4,7 @@ import dev.raven.core.words.Words
 import dev.raven.core.companion.ChatKind
 import dev.raven.core.companion.Moments
 import dev.raven.core.companion.Notes
+import dev.raven.core.companion.ReplyGroup
 import dev.raven.core.companion.ThreadGroup
 import dev.raven.core.companion.Threads
 import dev.raven.core.companion.TimelineNote
@@ -29,11 +30,13 @@ data class RemoteChatState(
     val recent: List<Line> = emptyList(),
     /** The title's own emojis and the usual ones, first in the emoji list. */
     val emojis: List<String> = emptyList(),
-    /** Its characters' names and short lines. */
-    val lines: List<String> = emptyList(),
+    /** The replies list, by heading. */
+    val replies: List<Replies> = emptyList(),
     /** In a Live Group Session: the phone offers one-press reactions, and those that fill the screen. */
     val session: Boolean = false,
 ) {
+    @Serializable data class Replies(val name: String, val lines: List<String>)
+
     @Serializable data class Line(val name: String, val at: String, val text: String, val reaction: Boolean = false, val userId: String = "")
 
     companion object {
@@ -57,7 +60,7 @@ data class RemoteChatState(
             threads: List<ThreadGroup>,
             history: List<TimelineNote>,
             emojis: List<String>,
-            lines: List<Words>,
+            replies: List<ReplyGroup>,
             say: suspend (Words) -> String,
             session: Boolean = false,
             offsetAt: (Long) -> Int,
@@ -68,7 +71,7 @@ data class RemoteChatState(
             line = say(Threads.line(replaying.takeIf { on }, threads, who, offsetAt = offsetAt)),
             recent = if (on) history.takeLast(RECENT).map { Line(it.userName, Moments.clock(it.positionMs), say(Notes.text(it)), it.kind == ChatKind.REACTION, it.userId) } else emptyList(),
             emojis = emojis,
-            lines = lines.map { say(it) },
+            replies = replies.map { g -> Replies(say(g.name), g.lines.map { say(it) }) },
             session = session,
         )
     }

@@ -89,6 +89,9 @@ import dev.raven.core.partners.WatchGroup
 import dev.raven.core.stats.GroupStats
 import dev.raven.mobile.platform.formatDateTime
 import dev.raven.mobile.ui.res.Res
+import dev.raven.mobile.ui.res.chat_list_replies
+import dev.raven.mobile.ui.res.chat_list_emojis
+import dev.raven.mobile.ui.res.chat_list_close
 import dev.raven.mobile.ui.res.group_page_add_titles
 import dev.raven.mobile.ui.res.group_page_all_watched
 import dev.raven.mobile.ui.res.group_page_at
@@ -652,18 +655,42 @@ internal fun ChatMessageBox(
     }
 }
 
-/** Short lines sent with one press each: soft pills in the accent. */
+/** Which of the chat's lists is open. */
+enum class ChatList { EMOJIS, REPLIES }
+
+/** The message box's two buttons: the emojis and the replies, each opening its list (the open one's becomes the keyboard's). */
 @Composable
-internal fun ChatLines(lines: List<String>, onPick: (String) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(lines) { line ->
-            Box(
-                Modifier.heightIn(min = 40.dp).clip(pillShape()).background(accentColor().copy(alpha = 0.2f)).clickable(role = androidx.compose.ui.semantics.Role.Button) { onPick(line) }.padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text(line, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1) }
+internal fun ChatListButtons(open: ChatList?, onOpen: (ChatList?) -> Unit) = Row(Modifier.padding(start = 4.dp)) {
+    val close = stringResource(Res.string.chat_list_close)
+    listOf(Triple(ChatList.EMOJIS, "🙂", stringResource(Res.string.chat_list_emojis)), Triple(ChatList.REPLIES, "💬", stringResource(Res.string.chat_list_replies))).forEach { (list, mark, label) ->
+        IconButton(onClick = { onOpen(if (open == list) null else list) }, modifier = Modifier.size(44.dp)) {
+            Text(if (open == list) "⌨️" else mark, fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = if (open == list) close else label })
         }
     }
 }
+
+/** The replies by heading ("For this" first), as many to a line as fit; a tap sends one. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun ReplyList(groups: List<Pair<String, List<String>>>, modifier: Modifier = Modifier.heightIn(max = 320.dp), onPick: (String) -> Unit) {
+    LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(groups) { (name, lines) ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    lines.forEach { ReplyPill(it) { onPick(it) } }
+                }
+            }
+        }
+    }
+}
+
+/** One reply: a soft pill in the accent. */
+@Composable
+private fun ReplyPill(line: String, onPick: () -> Unit) = Box(
+    Modifier.heightIn(min = 40.dp).clip(pillShape()).background(accentColor().copy(alpha = 0.2f)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onPick).padding(horizontal = 14.dp),
+    contentAlignment = Alignment.Center,
+) { Text(line, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface) }
 
 /** The message a reply answers: quoted when the user has reached it, else only who wrote it. */
 @Composable
