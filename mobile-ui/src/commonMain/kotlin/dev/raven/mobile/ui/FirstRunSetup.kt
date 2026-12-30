@@ -297,7 +297,7 @@ private fun PhoneCopyStep(container: AppContainer, data: PhoneSetupData, onNext:
         )
     }
     PillButton(stringResource(Res.string.first_run_setup_start_fresh), null, primary = false, onClick = { scope.launch { container.backups.notNow(); onNext() } }, modifier = Modifier.fillMaxWidth())
-    preview?.let { p -> DifferencesDialog(p, onApply = { scope.launch { container.backups.apply(p); preview = null; onNext() } }, onBack = { preview = null }) }
+    preview?.let { p -> DifferencesDialog(p, onApply = { chosen -> scope.launch { container.backups.apply(chosen); preview = null; onNext() } }, onBack = { preview = null }) }
 }
 
 @Composable

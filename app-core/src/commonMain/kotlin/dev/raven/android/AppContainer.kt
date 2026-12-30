@@ -2135,8 +2135,8 @@ class AppContainer(
     suspend fun beforeCheck(part: String) = playbackSettings.beforeCheck(part, nowMs())
 
     /**
-     * Fixes to offer here ([dev.raven.core.playback.ReceiverFixes]): what other household devices
-     * on the receiver named [receiver] chose for their sound (none without the Companion), then the
+     * Fixes to offer here ([dev.raven.core.playback.ReceiverFixes]): what the account's other devices
+     * at home on the receiver named [receiver] chose for their sound (none without the Companion), then the
      * HDMI device's own lip-sync report and speakers.
      */
     suspend fun receiverOffers(receiver: String): List<dev.raven.core.playback.ReceiverOffer> {

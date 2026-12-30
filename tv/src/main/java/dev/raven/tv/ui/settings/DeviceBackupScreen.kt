@@ -103,7 +103,7 @@ internal fun RestoreChooser(
     val first = remember { FocusRequester() }
     val unreadable = stringResource(R.string.device_backup_unreadable)
     preview?.let { p ->
-        DifferencesDialog(p, onApply = { scope.launch { manager.apply(p); preview = null; onApplied() } }, onBack = { preview = null })
+        DifferencesDialog(p, onApply = { chosen -> scope.launch { manager.apply(chosen); preview = null; onApplied() } }, onBack = { preview = null })
         return
     }
     TvDialog(onDismiss) {
@@ -124,25 +124,37 @@ internal fun RestoreChooser(
     }
 }
 
-/** What restoring would change, setting by setting. */
+/**
+ * What restoring would change, setting by setting. Another device's TV and sound system are left out
+ * unless "Same TV and sound system" is turned on; [onApply] gets the restore as chosen.
+ */
 @Composable
-internal fun DifferencesDialog(preview: RestorePreview, onApply: () -> Unit, onBack: () -> Unit) = DifferencesPanel(
-    intro = "${preview.source.deviceName} · ${age(preview.source.savedAtMs)}".let { if (preview.sameModel) stringResource(R.string.device_backup_same_model, it) else it },
-    differences = preview.differences,
-    onApply = onApply,
-    onBack = onBack,
-)
+internal fun DifferencesDialog(preview: RestorePreview, onApply: (RestorePreview) -> Unit, onBack: () -> Unit) {
+    var sameRoom by remember(preview) { mutableStateOf(false) }
+    val room = preview.withRoom
+    val chosen = room?.takeIf { sameRoom } ?: preview
+    DifferencesPanel(
+        intro = "${preview.source.deviceName} · ${age(preview.source.savedAtMs)}".let { if (preview.sameModel) stringResource(R.string.device_backup_same_model, it) else it },
+        differences = chosen.differences,
+        onApply = { onApply(chosen) },
+        onBack = onBack,
+        choice = room?.let {
+            { ToggleRow(stringResource(R.string.device_backup_same_room), sameRoom, stringResource(R.string.device_backup_same_room_detail)) { on -> sameRoom = on } }
+        },
+    )
+}
 
 /**
  * A Differences list before anything is applied: Apply and Back first, then every change grouped
- * by section; each line is focusable so the D-pad scrolls through them.
+ * by section, after [choice] (what else to bring) where there is one; each line is focusable so the D-pad scrolls through them.
  */
 @Composable
-internal fun DifferencesPanel(intro: String, differences: List<dev.raven.core.backup.Difference>, onApply: () -> Unit, onBack: () -> Unit) {
+internal fun DifferencesPanel(intro: String, differences: List<dev.raven.core.backup.Difference>, onApply: () -> Unit, onBack: () -> Unit, choice: (@Composable () -> Unit)? = null) {
     val apply = remember { FocusRequester() }
     TvDialog(onBack, width = 720) {
         Text(stringResource(R.string.device_backup_differences), style = MaterialTheme.typography.headlineSmall)
         Text(intro, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        choice?.invoke()
         val n = differences.size
         ListItem(
             selected = false,
@@ -278,7 +290,7 @@ fun DeviceBackupScreen(manager: DeviceBackupManager) {
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     savedPreview?.let { p ->
-        DifferencesDialog(p, onApply = { scope.launch { manager.apply(p); savedPreview = null; status = context.getString(R.string.device_backup_restored) } }, onBack = { savedPreview = null })
+        DifferencesDialog(p, onApply = { chosen -> scope.launch { manager.apply(chosen); savedPreview = null; status = context.getString(R.string.device_backup_restored) } }, onBack = { savedPreview = null })
     }
     acting?.let { b ->
         val key = b.profileId + "|" + b.slot

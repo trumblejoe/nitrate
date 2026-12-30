@@ -4,7 +4,7 @@ import dev.raven.core.words.Words
 import dev.raven.core.words.plural
 import dev.raven.core.words.words
 
-/** A fix offered here: a sound choice other household devices on the receiver made, or a start from the HDMI report. */
+/** A fix offered here: a sound choice the account's other devices on the receiver made, or a start from the HDMI report. */
 data class ReceiverOffer(
     /** The codec to decode here ("dts", "truehd"…), or null for DTS-HD as its DTS core (or a settings change, [change]). */
     val decode: String?,
@@ -19,10 +19,10 @@ data class ReceiverOffer(
 )
 
 /**
- * Fixes follow the receiver: what other devices in the household playing through the same HDMI
+ * Fixes follow the receiver: what the account's other devices on the same home network, playing through the same HDMI
  * device ([OutputFacts.name], as each device's summary on the Companion says) chose for their
  * sound, offered here when this device hasn't made the same choice. Offered, never applied by
- * itself; nothing about the other devices or their people is shown.
+ * itself; other people's devices and other homes never count (many have a receiver of that name).
  */
 object ReceiverFixes {
     fun offers(own: PlaybackSettings, receiver: String, others: List<SoundChoices>): List<ReceiverOffer> {

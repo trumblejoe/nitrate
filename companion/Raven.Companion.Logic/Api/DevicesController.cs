@@ -53,7 +53,7 @@ public class DevicesController : ControllerBase
 
         try
         {
-            _devices.Report(user.Id, user.Username, post.DeviceId, post.DeviceName, post.Summary);
+            _devices.Report(user.Id, user.Username, post.DeviceId, post.DeviceName, post.Summary, DeviceHub.NetworkOf(HttpContext.Connection.RemoteIpAddress));
             return NoContent();
         }
         catch (DeviceReportException e)
@@ -77,8 +77,8 @@ public class DevicesController : ControllerBase
     }
 
     /// <summary>
-    /// How other household devices on the same receiver send their sound (any signed-in person):
-    /// only the choices, nothing about whose devices they are.
+    /// How the caller's other devices on the same receiver and home network send their sound: only the
+    /// choices.
     /// </summary>
     [HttpGet("Receiver")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -89,7 +89,7 @@ public class DevicesController : ControllerBase
             return Unauthorized();
         }
 
-        return Ok(_devices.SameReceiver(name ?? string.Empty, user.Id, deviceId ?? string.Empty));
+        return Ok(_devices.SameReceiver(name ?? string.Empty, user.Id, deviceId ?? string.Empty, DeviceHub.NetworkOf(HttpContext.Connection.RemoteIpAddress)));
     }
 
     /// <summary>Asks one device to run its checks (admins): its Checkup and Settings mark show it.</summary>

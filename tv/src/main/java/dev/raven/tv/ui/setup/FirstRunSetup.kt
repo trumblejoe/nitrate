@@ -254,7 +254,7 @@ private fun CopyStep(container: AppContainer, data: SetupData, primary: FocusReq
     }
     Button(onClick = { scope.launch { container.backups.notNow(); onNext() } }) { Text(stringResource(R.string.first_run_start_fresh)) }
     preview?.let { p ->
-        dev.raven.tv.ui.settings.DifferencesDialog(p, onApply = { scope.launch { container.backups.apply(p); preview = null; onNext() } }, onBack = { preview = null })
+        dev.raven.tv.ui.settings.DifferencesDialog(p, onApply = { chosen -> scope.launch { container.backups.apply(chosen); preview = null; onNext() } }, onBack = { preview = null })
     }
 }
 

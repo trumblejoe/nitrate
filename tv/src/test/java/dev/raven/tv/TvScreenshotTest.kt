@@ -9841,6 +9841,41 @@ class TvScreenshotTest {
 
     @Test fun backupDifferences() = shoot("tv-backup-differences", act = { focusOn("Apply") }) { dev.raven.tv.ui.settings.DifferencesDialog(dev.raven.testing.SampleBackups.preview, {}, {}) }
 
+    /** Another home's TV and sound system come only once "Same TV and sound system" is turned on, just above Apply. */
+    @Test fun backupSameRoom() {
+        var applied: dev.raven.android.backup.RestorePreview? = null
+        val sample = dev.raven.testing.SampleBackups.preview
+        shoot("tv-backup-same-room", act = {
+            focusOn("Apply")
+            check(!shows("Speakers on DENON-AVR")) { "the other TV's speakers aren't brought" }
+            press("up")
+            check(focusedHasText("Same TV and sound system")) { "the choice is above Apply; focused: ${focusedNodes()}" }
+            press("ok")
+            settle(400)
+            press("down")
+            check(focusedHasText("Apply ${sample.withRoom!!.differences.size} changes")) { "the count follows; focused: ${focusedNodes()}" }
+            press("ok")
+            check(applied == sample.withRoom) { "what was chosen is applied" }
+        }) { dev.raven.tv.ui.settings.DifferencesDialog(sample, { applied = it }, {}) }
+    }
+
+    /** The same through the backups themselves: this device's own backup asks nothing, another home's keeps this one's TV. */
+    @Test fun backupFromAnotherHome() = shoot("tv-backup-another-home", act = {}) { c ->
+        val lines = androidx.compose.runtime.produceState<String?>(null) {
+            c.playbackSettings.update { it.copy(tvBrand = "Sony", nightMode = false) }
+            val mine = dev.raven.core.backup.DeviceBackups.json.decodeFromString(dev.raven.core.backup.DeviceBackup.serializer(), c.backups.exportFile().decodeToString())
+            fun file(b: dev.raven.core.backup.DeviceBackup) = dev.raven.core.backup.DeviceBackups.json.encodeToString(dev.raven.core.backup.DeviceBackup.serializer(), b).encodeToByteArray()
+            val theirs = mine.settings.copy(playback = mine.settings.playback.copy(tvBrand = "LG", nightMode = true))
+            val own = c.backups.previewFile(file(mine.copy(settings = theirs)))!!
+            check(own.withRoom == null && own.next.playback.tvBrand == "LG") { "its own backup brings everything: $own" }
+            val other = c.backups.previewFile(file(mine.copy(deviceId = "another-stick", settings = theirs)))!!
+            check(other.next.playback.tvBrand == "Sony" && other.next.playback.nightMode) { "the same model elsewhere: $other" }
+            check(other.withRoom?.next?.playback?.tvBrand == "LG") { "offered as a choice" }
+            value = "checked"
+        }.value
+        androidx.tv.material3.Text(lines ?: "…")
+    }
+
     @Test fun displayProfiles() = shoot("tv-display-profiles", { c ->
         c.displaySettings.useProfile("user-1", "tv")
         c.displaySettings.createProfile("user-1", "Bedroom TV", from = "tv")

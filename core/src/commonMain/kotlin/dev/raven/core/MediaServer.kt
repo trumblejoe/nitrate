@@ -751,9 +751,9 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
     suspend fun householdDevices(): List<dev.raven.core.playback.HouseholdDevice> = unsupported()
 
     /**
-     * How other household devices playing through the HDMI device named [receiver] send their
-     * sound (Companion feature `devices`; [dev.raven.core.playback.ReceiverFixes]): this device's
-     * own summary left out, and nothing about whose they are.
+     * How the account's other devices on this home network, playing through the HDMI device named
+     * [receiver], send their sound (Companion feature `devices`; [dev.raven.core.playback.ReceiverFixes]):
+     * this device's own summary left out.
      */
     suspend fun receiverChoices(receiver: String): List<dev.raven.core.playback.SoundChoices> = emptyList()
 

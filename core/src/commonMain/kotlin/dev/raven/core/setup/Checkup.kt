@@ -554,27 +554,11 @@ object SettingsUndo {
         playQuality = current.playQuality,
     )
 
-    /** What Undo would change, as backups word it, plus the settings checks change that backups don't list. */
+    /** What Undo would change, as backups word it. */
     fun changes(current: PlaybackSettings, before: SettingsSnapshot): List<Difference> {
         val back = restore(current, before)
         if (back == current) return emptyList()
-        val listed = DeviceBackups.differences(DeviceSettings(playback = current), DeviceSettings(playback = back)) + buildList {
-            fun line(setting: Words, from: Words, to: Words) { if (from != to) add(Difference(words("backup_section_playback"), setting, from, to)) }
-            fun onOff(b: Boolean) = if (b) words("backup_on") else words("backup_off")
-            fun list(s: Collection<String>) = if (s.isEmpty()) words("backup_none") else Words.plain(s.sorted().joinToString(", "))
-            fun names(s: Collection<Words>) = if (s.isEmpty()) words("backup_none") else s.sortedBy { it.code() }.joined(words("words_comma"))
-            line(words("checkup_undo_measured_sync"), names(current.measuredSync.values.map { it.label.takeUnless { l -> l.isBlank } ?: Words.plain("?") }), names(back.measuredSync.values.map { it.label.takeUnless { l -> l.isBlank } ?: Words.plain("?") }))
-            if (current.measuredSync != back.measuredSync && current.measuredSync.keys == back.measuredSync.keys) line(words("checkup_undo_measured_sync"), words("checkup_undo_changed"), words("checkup_undo_as_before"))
-            line(words("checkup_undo_decoded_here"), list(current.decodeHere), list(back.decodeHere))
-            line(words("checkup_undo_dts"), current.dtsOutput.label, back.dtsOutput.label)
-            line(words("checkup_undo_night_mode"), onOff(current.nightMode), onOff(back.nightMode))
-            line(words("checkup_undo_dialogue_boost"), onOff(current.dialogueBoost), onOff(back.dialogueBoost))
-            line(words("checkup_undo_fuller_dialogue"), onOff(current.fullerDialogue), onOff(back.fullerDialogue))
-            line(words("checkup_undo_resync"), onOff(current.autoResync), onOff(back.autoResync))
-            fun receivers(s: PlaybackSettings) = list((s.receiverBrands.keys + s.receiverModels.keys).map { dev.raven.core.playback.Equipment.receiverLabel(s, it).ifBlank { dev.raven.core.playback.Equipment.OTHER } })
-            line(words("checkup_undo_receiver_models"), receivers(current), receivers(back))
-            line(words("checkup_undo_tv_model"), dev.raven.core.playback.Equipment.tvLabel(current).ifBlank { null }?.let { Words.plain(it) } ?: words("backup_not_set"), dev.raven.core.playback.Equipment.tvLabel(back).ifBlank { null }?.let { Words.plain(it) } ?: words("backup_not_set"))
-        }
+        val listed = DeviceBackups.differences(DeviceSettings(playback = current), DeviceSettings(playback = back))
         return listed.ifEmpty { listOf(Difference(words("backup_section_playback"), words("checkup_undo_other"), words("checkup_undo_changed"), words("checkup_undo_as_before"))) }
     }
 }

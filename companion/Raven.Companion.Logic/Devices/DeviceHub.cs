@@ -1,4 +1,7 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Raven.Companion.Devices;
 
@@ -8,7 +11,8 @@ namespace Raven.Companion.Devices;
 /// kept as it came (only its size is limited), so newer apps can add to it without a plugin update.
 /// </summary>
 /// <param name="CheckupAsked">When an admin last asked this device to run its checks (ms), if ever: the device's Checkup shows it.</param>
-public record DeviceReport(Guid UserId, string UserName, string DeviceId, string DeviceName, long At, JsonElement Summary, long? CheckupAsked = null);
+/// <param name="Network">The home network it reported from (<see cref="DeviceHub.NetworkOf"/>), kept to tell households apart; never sent to an app.</param>
+public record DeviceReport(Guid UserId, string UserName, string DeviceId, string DeviceName, long At, JsonElement Summary, long? CheckupAsked = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Network = null);
 
 /// <summary>Where the reports are kept.</summary>
 public interface IDeviceReportStorage
@@ -82,7 +86,7 @@ public class DeviceHub
     }
 
     /// <summary>Keeps <paramref name="summary"/> as this person's report for <paramref name="deviceId"/>.</summary>
-    public DeviceReport Report(Guid userId, string userName, string deviceId, string deviceName, JsonElement summary)
+    public DeviceReport Report(Guid userId, string userName, string deviceId, string deviceName, JsonElement summary, string? network = null)
     {
         if (string.IsNullOrWhiteSpace(deviceId) || deviceId.Length > 200)
         {
@@ -99,7 +103,7 @@ public class DeviceHub
             throw new DeviceReportException(Said.It("device_summary_too_large", "The summary is too large."));
         }
 
-        var report = new DeviceReport(userId, userName, deviceId, deviceName.Length > 200 ? deviceName[..200] : deviceName, _time.GetUtcNow().ToUnixTimeMilliseconds(), summary.Clone());
+        var report = new DeviceReport(userId, userName, deviceId, deviceName.Length > 200 ? deviceName[..200] : deviceName, _time.GetUtcNow().ToUnixTimeMilliseconds(), summary.Clone(), Network: network);
         lock (_lock)
         {
             var all = _storage.Load();
@@ -124,20 +128,22 @@ public class DeviceHub
     {
         lock (_lock)
         {
-            return _storage.Load().OrderByDescending(r => r.At).ToList();
+            return _storage.Load().OrderByDescending(r => r.At).Select(r => r with { Network = null }).ToList();
         }
     }
 
     /// <summary>
-    /// How other devices playing through the HDMI device named <paramref name="receiver"/> send their
-    /// sound: the "Sound" part of each one's summary (codecs decoded there, DTS-HD as its core) where
-    /// it chose anything, every device but <paramref name="deviceId"/> of <paramref name="userId"/>.
-    /// Nothing says whose devices they are.
+    /// How <paramref name="userId"/>'s other devices playing through the HDMI device named
+    /// <paramref name="receiver"/> send their sound: the "Sound" part of each one's summary (codecs
+    /// decoded there, DTS-HD as its core) where it chose anything, every device but
+    /// <paramref name="deviceId"/>. Only devices of the same account that reported from the same home
+    /// network (<paramref name="network"/>): many homes have a receiver of that name. None when the
+    /// network isn't known.
     /// </summary>
-    public IReadOnlyList<JsonElement> SameReceiver(string receiver, Guid userId, string deviceId)
+    public IReadOnlyList<JsonElement> SameReceiver(string receiver, Guid userId, string deviceId, string? network)
     {
         var name = receiver.Trim();
-        if (name.Length == 0)
+        if (name.Length == 0 || network is null)
         {
             return Array.Empty<JsonElement>();
         }
@@ -145,13 +151,43 @@ public class DeviceHub
         lock (_lock)
         {
             return _storage.Load()
-                .Where(r => !(r.UserId == userId && r.DeviceId == deviceId))
+                .Where(r => r.UserId == userId && r.DeviceId != deviceId && r.Network == network)
                 .Where(r => ReceiverOf(r.Summary) is { } n && string.Equals(n, name, StringComparison.OrdinalIgnoreCase))
                 .Select(r => r.Summary.TryGetProperty("Sound", out var sound) && sound.ValueKind == JsonValueKind.Object ? sound.Clone() : (JsonElement?)null)
                 .OfType<JsonElement>()
                 .Where(Chose)
                 .ToList();
         }
+    }
+
+    /// <summary>
+    /// The home network an address belongs to, as far as the server can tell: on the server's own network
+    /// the /24 it's in; from outside, the home's public address (IPv6: its /64). A VPN such as Tailscale
+    /// (100.64.0.0/10) gives each device an address of its own, which says nothing about where it is, so
+    /// it stands alone; null for the server itself (a proxy beside it that doesn't pass addresses on
+    /// makes everyone look like that).
+    /// </summary>
+    public static string? NetworkOf(IPAddress? address)
+    {
+        if (address is null)
+        {
+            return null;
+        }
+
+        var a = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+        if (IPAddress.IsLoopback(a))
+        {
+            return null;
+        }
+
+        var b = a.GetAddressBytes();
+        if (a.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            return Convert.ToHexString(b, 0, 8) + "/64";
+        }
+
+        var home = b[0] == 10 || (b[0] == 172 && b[1] is >= 16 and < 32) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254);
+        return home ? $"{b[0]}.{b[1]}.{b[2]}.0/24" : a.ToString();
     }
 
     /// <summary>The HDMI device a summary's sound goes to ("Output"."Name"), if it named one.</summary>

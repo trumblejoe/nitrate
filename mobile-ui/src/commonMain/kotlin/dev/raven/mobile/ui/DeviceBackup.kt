@@ -4,6 +4,10 @@ import dev.raven.android.words.said
 import dev.raven.core.words.code
 import dev.raven.android.words.text
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -161,7 +165,7 @@ fun RestoreChooser(
     var preview by remember { mutableStateOf<RestorePreview?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     preview?.let { p ->
-        DifferencesDialog(p, onApply = { scope.launch { manager.apply(p); preview = null; onApplied() } }, onBack = { preview = null })
+        DifferencesDialog(p, onApply = { chosen -> scope.launch { manager.apply(chosen); preview = null; onApplied() } }, onBack = { preview = null })
         return
     }
     RavenDialog(
@@ -191,9 +195,15 @@ fun RestoreChooser(
     )
 }
 
-/** What restoring would change, setting by setting, before anything is applied. */
+/**
+ * What restoring would change, setting by setting, before anything is applied. Another device's TV and
+ * sound system are left out unless "Same TV and sound system" is turned on; [onApply] gets the restore
+ * as chosen.
+ */
 @Composable
-fun DifferencesDialog(preview: RestorePreview, onApply: () -> Unit, onBack: () -> Unit) {
+fun DifferencesDialog(preview: RestorePreview, onApply: (RestorePreview) -> Unit, onBack: () -> Unit) {
+    var sameRoom by remember(preview) { mutableStateOf(false) }
+    val chosen = preview.withRoom?.takeIf { sameRoom } ?: preview
     RavenDialog(
         onDismissRequest = onBack,
         title = { Text(stringResource(Res.string.device_backup_differences)) },
@@ -205,16 +215,29 @@ fun DifferencesDialog(preview: RestorePreview, onApply: () -> Unit, onBack: () -
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (preview.differences.isEmpty()) {
+                if (preview.withRoom != null) {
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(sameRoom, role = Role.Switch) { sameRoom = it }.padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(Res.string.device_backup_same_room), style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(Res.string.device_backup_same_room_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = sameRoom, onCheckedChange = null)
+                    }
+                }
+                if (chosen.differences.isEmpty()) {
                     Text(stringResource(Res.string.device_backup_no_differences))
                 } else {
-                    DifferenceList(preview.differences, Modifier.heightIn(max = 380.dp))
+                    DifferenceList(chosen.differences, Modifier.heightIn(max = 380.dp))
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onApply) {
-                Text(if (preview.differences.isEmpty()) stringResource(Res.string.device_backup_ok) else pluralStringResource(Res.plurals.device_backup_apply_changes, preview.differences.size, preview.differences.size))
+            TextButton(onClick = { onApply(chosen) }) {
+                Text(if (chosen.differences.isEmpty()) stringResource(Res.string.device_backup_ok) else pluralStringResource(Res.plurals.device_backup_apply_changes, chosen.differences.size, chosen.differences.size))
             }
         },
         dismissButton = { TextButton(onClick = onBack) { Text(stringResource(Res.string.device_backup_back)) } },
@@ -297,7 +320,7 @@ fun DeviceBackupSection(manager: DeviceBackupManager) {
         )
     }
     filePreview?.let { p ->
-        DifferencesDialog(p, onApply = { scope.launch { manager.apply(p); filePreview = null; status = getString(Res.string.device_backup_restored) } }, onBack = { filePreview = null })
+        DifferencesDialog(p, onApply = { chosen -> scope.launch { manager.apply(chosen); filePreview = null; status = getString(Res.string.device_backup_restored) } }, onBack = { filePreview = null })
     }
 }
 
@@ -355,7 +378,7 @@ private fun SavedBackupsSection(manager: DeviceBackupManager, onStatus: (String?
         }
     }
     preview?.let { p ->
-        DifferencesDialog(p, onApply = { scope.launch { manager.apply(p); preview = null; onStatus(getString(Res.string.device_backup_restored)) } }, onBack = { preview = null })
+        DifferencesDialog(p, onApply = { chosen -> scope.launch { manager.apply(chosen); preview = null; onStatus(getString(Res.string.device_backup_restored)) } }, onBack = { preview = null })
     }
     deleting?.let { b ->
         RavenDialog(

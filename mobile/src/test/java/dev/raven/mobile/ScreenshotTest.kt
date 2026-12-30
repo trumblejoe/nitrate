@@ -5269,6 +5269,16 @@ class ScreenshotTest {
     @Test
     fun backupDifferences() = shoot("phone-backup-differences") { dev.raven.mobile.ui.DifferencesDialog(dev.raven.testing.SampleBackups.preview, {}, {}) }
 
+    /** The other device's TV and sound system come only once "Same TV and sound system" is turned on. */
+    @Test
+    fun backupSameRoom() = shoot("phone-backup-same-room", act = {
+        val sample = dev.raven.testing.SampleBackups.preview
+        compose.onNodeWithText("Apply ${sample.differences.size} changes").assertIsDisplayed()
+        compose.onNodeWithText("Same TV and sound system").performClick()
+        settle(400)
+        compose.onNodeWithText("Apply ${sample.withRoom!!.differences.size} changes").assertIsDisplayed()
+    }) { dev.raven.mobile.ui.DifferencesDialog(dev.raven.testing.SampleBackups.preview, {}, {}) }
+
     @Test
     @Config(qualifiers = "w1280dp-h800dp-land-night-mdpi")
     fun tabletHome() = shoot("tablet-home") { MainScreen(it) {} }

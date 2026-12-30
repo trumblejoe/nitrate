@@ -51,6 +51,11 @@ data class RestorePreview(
     val sameModel: Boolean,
     /** A saved backup's display settings, put into the profile this device uses on apply; null: none. */
     val display: Map<String, String>? = null,
+    /**
+     * The same restore with what belongs to the TV and sound system too, for when the user says they're
+     * the same ones; null: nothing to ask (this device's own backup, another kind of app, or none in it).
+     */
+    val withRoom: RestorePreview? = null,
 )
 
 /**
@@ -134,8 +139,16 @@ class DeviceBackupManager(
 
     private suspend fun preview(backup: DeviceBackup): RestorePreview {
         val current = currentSettings()
-        val same = DeviceBackups.sameModel(backup.summary, model())
-        val next = DeviceBackups.restored(current, backup.settings, same)
+        val own = DeviceBackups.ownDevice(backup.deviceId, deviceId)
+        val same = own || DeviceBackups.sameModel(backup.summary, model())
+        val plain = previewOf(backup, current, DeviceBackups.restored(current, backup.settings, same, ownDevice = own), same)
+        // The TV and sound system are another device's own: they come only when the user says they're the same.
+        if (own || backup.app != app) return plain
+        val room = previewOf(backup, current, DeviceBackups.restored(current, backup.settings, same, sameRoom = true), same)
+        return if (room.next.playback == plain.next.playback) plain else plain.copy(withRoom = room)
+    }
+
+    private suspend fun previewOf(backup: DeviceBackup, current: DeviceSettings, next: DeviceSettings, same: Boolean): RestorePreview {
         val list = pluginList()
         val names = (dev.raven.core.pages.DisplayProfiles.BUILT_IN + server.userId?.let { display.profiles(it).first() }.orEmpty()).associate { it.id to it.name }
         // A profile the backup used that this account no longer has stays as it is here.
@@ -179,11 +192,15 @@ class DeviceBackupManager(
 
     /**
      * What restoring a saved backup would change here: this device's own settings as from any backup
-     * (hardware results only from the same model), and its display settings put into the profile this
+     * (what comes from another device: core `SettingsBelonging`), and its display settings put into the profile this
      * device uses (this device keeps its own profile: it doesn't switch to the saving one).
      */
     suspend fun preview(saved: SavedBackup): RestorePreview {
         val base = preview(saved.device)
+        return withDisplay(base, saved).copy(withRoom = base.withRoom?.let { withDisplay(it, saved) })
+    }
+
+    private suspend fun withDisplay(base: RestorePreview, saved: SavedBackup): RestorePreview {
         val next = base.next.copy(displayProfile = base.current.displayProfile)
         val user = server.userId
         val now = user?.let { u -> currentProfile()?.first?.let { display.profileEntries(u, it) } }.orEmpty()

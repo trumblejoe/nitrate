@@ -54,20 +54,42 @@ public class DeviceTests
         var hub = new DeviceHub(new MemoryStorage(), new FakeTimeProvider());
         var joe = Guid.NewGuid();
         var sam = Guid.NewGuid();
-        hub.Report(joe, "joe", "tv-1", "Living room", Json("""{"Output":{"Name":"DENON-AVR"},"Sound":{"DecodeHere":["dts"],"DtsCoreOnly":false}}"""));
-        hub.Report(sam, "sam", "tv-2", "Den", Json("""{"Output":{"Name":"DENON-AVR"},"Sound":{"DecodeHere":[],"DtsCoreOnly":false}}"""));
-        hub.Report(sam, "sam", "tv-3", "Bedroom", Json("""{"Output":{"Name":"SONY TV"},"Sound":{"DecodeHere":["truehd"]}}"""));
+        const string Home = "192.168.1.0/24";
+        const string Denon = """{"Output":{"Name":"DENON-AVR"},"Sound":{"DecodeHere":["dts"],"DtsCoreOnly":false}}""";
+        hub.Report(sam, "sam", "tv-1", "Living room", Json(Denon), Home);
+        hub.Report(sam, "sam", "tv-2", "Den", Json("""{"Output":{"Name":"DENON-AVR"},"Sound":{"DecodeHere":[],"DtsCoreOnly":false}}"""), Home);
+        hub.Report(sam, "sam", "tv-3", "Bedroom", Json("""{"Output":{"Name":"SONY TV"},"Sound":{"DecodeHere":["truehd"]}}"""), Home);
+        // Receivers of the same name elsewhere: Sam's own in another home, one whose network isn't known, and Joe's.
+        hub.Report(sam, "sam", "tv-4", "Cabin", Json(Denon), "203.0.113.7");
+        hub.Report(sam, "sam", "tv-5", "Somewhere", Json(Denon));
+        hub.Report(joe, "joe", "tv-6", "Joe's", Json(Denon), Home);
 
         // A new device on the Denon hears what the living room TV chose, and nothing else.
-        var others = hub.SameReceiver(" denon-avr ", sam, "tv-new");
+        var others = hub.SameReceiver(" denon-avr ", sam, "tv-new", Home);
         var only = Assert.Single(others);
         Assert.Equal("dts", only.GetProperty("DecodeHere")[0].GetString());
-        Assert.DoesNotContain("joe", only.GetRawText(), StringComparison.Ordinal);
 
         // A device never hears its own choices back.
-        Assert.Empty(hub.SameReceiver("DENON-AVR", joe, "tv-1"));
-        Assert.Empty(hub.SameReceiver("", sam, "tv-new"));
+        Assert.Empty(hub.SameReceiver("DENON-AVR", sam, "tv-1", Home));
+        Assert.Empty(hub.SameReceiver("DENON-AVR", joe, "tv-6", Home));
+        Assert.Empty(hub.SameReceiver("", sam, "tv-new", Home));
+        // Where the server can't tell which network it is, nothing is offered.
+        Assert.Empty(hub.SameReceiver("DENON-AVR", sam, "tv-new", null));
+        // The network is kept for this alone, never handed out.
+        Assert.All(hub.All(), r => Assert.Null(r.Network));
     }
+
+    [Theory]
+    [InlineData("192.168.1.20", "192.168.1.0/24")]
+    [InlineData("::ffff:192.168.1.20", "192.168.1.0/24")]
+    [InlineData("172.20.3.4", "172.20.3.0/24")]
+    [InlineData("203.0.113.7", "203.0.113.7")]
+    [InlineData("100.100.5.6", "100.100.5.6")]
+    [InlineData("2001:db8:1:2:3:4:5:6", "20010DB800010002/64")]
+    [InlineData("127.0.0.1", null)]
+    [InlineData("::1", null)]
+    public void AHomeNetworkIsToldFromTheAddress(string address, string? network) =>
+        Assert.Equal(network, DeviceHub.NetworkOf(System.Net.IPAddress.Parse(address)));
 
     [Fact]
     public void AnAdminsCheckupAskStaysUntilAskedAgain()

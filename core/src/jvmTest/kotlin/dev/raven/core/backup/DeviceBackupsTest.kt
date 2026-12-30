@@ -1,10 +1,15 @@
 package dev.raven.core.backup
 
+import dev.raven.core.playback.CheckedClip
+import dev.raven.core.playback.DeviceCheck
 import dev.raven.core.playback.LearnedFailure
 import dev.raven.core.playback.MaxResolution
+import dev.raven.core.playback.Outcome
 import dev.raven.core.playback.Override
 import dev.raven.core.playback.PlaybackSettings
+import dev.raven.core.playback.SpeakerLayout
 import dev.raven.core.playback.SubtitleStyle
+import dev.raven.core.playback.Wiring
 import dev.raven.core.playback.WritingSplit
 import dev.raven.core.words.english
 import kotlin.test.Test
@@ -40,6 +45,38 @@ class DeviceBackupsTest {
         val next = DeviceBackups.restored(phone, backup, sameModel = true)
         assertEquals(mapOf("hevc" to Override.NEVER), next.playback.overrides)
         assertEquals(setOf("hevc"), next.playback.tenBitAllowed)
+    }
+
+    /** The same model in another home: its decoder results come, the other home's TV and sound system don't. */
+    @Test
+    fun sameModelElsewhereKeepsItsOwnRoom() {
+        val theirs = PlaybackSettings(
+            nightMode = true, overrides = mapOf("hevc" to Override.NEVER, "range:DOVI" to Override.NEVER, "dts" to Override.NEVER),
+            speakerLayouts = mapOf("HDMI:DENON-AVR" to SpeakerLayout.SEVEN_ONE), wiring = Wiring.RECEIVER_THEN_TV, tvBrand = "LG", tvHdr = true,
+            audioDelayMs = 80, decodeHere = setOf("dts"),
+            deviceCheck = DeviceCheck(5, "AFTKA", clips = mapOf("hevc" to CheckedClip(Outcome.PASSED), "dts" to CheckedClip(Outcome.PASSED, passthrough = true))),
+        )
+        val mine = PlaybackSettings(speakerLayouts = mapOf("HDMI:SONY TV" to SpeakerLayout.STEREO), overrides = mapOf("range:HDR10" to Override.ALWAYS))
+        fun next(room: Boolean) = DeviceBackups.restored(DeviceSettings(mine), DeviceSettings(theirs), sameModel = true, sameRoom = room).playback
+        val apart = next(room = false)
+        assertTrue(apart.nightMode)
+        assertEquals(mapOf("hevc" to Override.NEVER, "range:HDR10" to Override.ALWAYS), apart.overrides)
+        assertEquals(mine.speakerLayouts, apart.speakerLayouts)
+        assertEquals(listOf(null, "", null, 0, emptySet<String>()), listOf(apart.wiring, apart.tvBrand, apart.tvHdr, apart.audioDelayMs, apart.decodeHere))
+        assertEquals(setOf("hevc"), apart.deviceCheck?.clips?.keys)
+        val together = next(room = true)
+        assertEquals(theirs.overrides, together.overrides)
+        assertEquals(theirs.speakerLayouts, together.speakerLayouts)
+        assertEquals(theirs.deviceCheck, together.deviceCheck)
+        assertEquals(Wiring.RECEIVER_THEN_TV, together.wiring)
+    }
+
+    @Test
+    fun itsOwnBackupBringsEverything() {
+        val own = DeviceBackups.restored(DeviceSettings(), DeviceSettings(stick.copy(tvBrand = "LG", audioDelayMs = 40)), sameModel = true, ownDevice = true).playback
+        assertEquals(stick.copy(tvBrand = "LG", audioDelayMs = 40), own)
+        assertTrue(DeviceBackups.ownDevice("abc", "abc") && DeviceBackups.ownDevice("abc-earlier", "abc"))
+        assertTrue(!DeviceBackups.ownDevice("abd", "abc") && !DeviceBackups.ownDevice("", ""))
     }
 
     @Test

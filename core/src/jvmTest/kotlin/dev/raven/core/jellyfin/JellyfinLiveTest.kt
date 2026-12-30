@@ -1766,8 +1766,10 @@ class JellyfinLiveTest {
         )
         a.sendDeviceSummary(summary)
         try {
-            // Fixes follow the receiver: the den hears the living room's choice, by any spelling of the name.
-            assertEquals(listOf(listOf("dts")), b.receiverChoices(receiver.lowercase()).map { it.decodeHere })
+            // Fixes follow the receiver: the den hears the living room's choice, by any spelling of the name. Asked
+            // over loopback (CI's server) the Companion can't tell which home it is, and offers nothing.
+            val loopback = java.net.InetAddress.getByName(java.net.URI(url!!).host).isLoopbackAddress
+            assertEquals(if (loopback) emptyList() else listOf(listOf("dts")), b.receiverChoices(receiver.lowercase()).map { it.decodeHere })
             assertTrue("a device never hears its own choices back", a.receiverChoices(receiver).isEmpty())
             // The conversion reader answers for the caller's own plays only: nothing running is "no content".
             if (a.companion()?.features?.contains("conversion") == true) {

@@ -638,6 +638,8 @@
     <string name="device_backup_unreadable">Could not read that backup</string>
     <string name="device_backup_backup_line">%1$s · %2$s · saved %3$s</string>
     <string name="device_backup_same_model">%1$s · same model: includes test results</string>
+    <string name="device_backup_same_room">Same TV and sound system</string>
+    <string name="device_backup_same_room_detail">Also copies speakers, audio sync, receiver and wiring. Leave this off if this device is connected to a different TV or sound system.</string>
     <string name="device_backup_differences">Differences</string>
     <string name="device_backup_ok">OK</string>
     <string name="device_backup_from_to">%1$s  →  %2$s</string>

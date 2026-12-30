@@ -2,7 +2,10 @@ package dev.raven.core.backup
 
 import dev.raven.core.words.Words
 import dev.raven.core.words.words
+import dev.raven.core.words.code
+import dev.raven.core.words.isBlank
 import dev.raven.core.words.joined
+import dev.raven.core.playback.Equipment
 import dev.raven.core.playback.PlaybackSettings
 import dev.raven.core.playback.SubtitleStyle
 import kotlinx.serialization.Serializable
@@ -68,31 +71,27 @@ object DeviceBackups {
     /** Whether hardware results (codec tests, format choices) carry over. */
     fun sameModel(backup: BackupSummary, model: String) = backup.model.isNotBlank() && backup.model.equals(model, ignoreCase = true)
 
+    /** Whether [backupId] is [deviceId]'s own backup, the one kept from before a reinstall included. */
+    fun ownDevice(backupId: String, deviceId: String) = deviceId.isNotBlank() && backupId.removeSuffix(EARLIER_SUFFIX) == deviceId
+
     /**
-     * This device's settings after restoring [backup]: every preference from the backup; the
-     * hardware results only when the backup came from the same model, otherwise this device keeps
-     * its own. Plugins the backup doesn't mention keep their settings here.
+     * This device's settings after restoring [backup]. Its own backup ([ownDevice]) brings everything.
+     * Another device's brings the user's preferences, the hardware's results only from the same model,
+     * and what belongs to the TV and sound system only when the user says they're the same ones
+     * ([sameRoom]; which is which: [SettingsBelonging]). Plugins the backup doesn't mention keep their
+     * settings here.
      */
-    fun restored(current: DeviceSettings, backup: DeviceSettings, sameModel: Boolean): DeviceSettings {
-        val b = backup.playback
-        val playback = if (sameModel) b else b.copy(
-            overrides = current.playback.overrides,
-            learnedFailures = emptyMap(),
-            failedTitles = emptyMap(),
-            deviceCheck = current.playback.deviceCheck,
-            codecMaxHeight = current.playback.codecMaxHeight,
-            eightBitOnly = current.playback.eightBitOnly,
-            tenBitAllowed = current.playback.tenBitAllowed,
-            speakerLayouts = current.playback.speakerLayouts,
-        )
-        return DeviceSettings(
-            // The HDMI device this one is plugged into stays this one's.
-            playback = playback.copy(hdmi = current.playback.hdmi, versions = current.playback.versions),
-            pluginsEnabled = current.pluginsEnabled + backup.pluginsEnabled,
-            pluginSettings = current.pluginSettings + backup.pluginSettings,
-            displayProfile = backup.displayProfile ?: current.displayProfile,
-        )
-    }
+    fun restored(current: DeviceSettings, backup: DeviceSettings, sameModel: Boolean, sameRoom: Boolean = false, ownDevice: Boolean = false): DeviceSettings = DeviceSettings(
+        playback = if (ownDevice) {
+            // The HDMI device this one is plugged into now stays.
+            backup.playback.copy(hdmi = current.playback.hdmi, versions = current.playback.versions)
+        } else {
+            SettingsBelonging.restored(current.playback, backup.playback, sameModel, sameRoom)
+        },
+        pluginsEnabled = current.pluginsEnabled + backup.pluginsEnabled,
+        pluginSettings = current.pluginSettings + backup.pluginSettings,
+        displayProfile = backup.displayProfile ?: current.displayProfile,
+    )
 
     /**
      * What changes going from [current] to [next], in words. [pluginNames] names plugins by id;
@@ -113,6 +112,14 @@ object DeviceBackups {
         val n = next.playback
         fun playback(setting: Words, from: Any, to: Any) { if (Words.of(from) != Words.of(to)) add(Difference(words("backup_section_playback"), setting, Words.of(from), Words.of(to))) }
         fun hardware(setting: Words, from: Any, to: Any) { if (Words.of(from) != Words.of(to)) add(Difference(words("backup_section_hardware"), setting, Words.of(from), Words.of(to))) }
+        // Always listed when [changed], even where both would read the same.
+        fun line(section: Words, setting: Words, changed: Boolean, from: Words, to: Words) {
+            if (!changed) return
+            if (from != to) add(Difference(section, setting, from, to))
+            else add(Difference(section, setting, words("backup_current_settings"), words("backup_different_values")))
+        }
+        fun tested(setting: Words, changed: Boolean, from: Words, to: Words) = line(words("backup_section_hardware"), setting, changed, from, to)
+        fun room(setting: Words, changed: Boolean, from: Words, to: Words) = line(words("backup_section_room"), setting, changed, from, to)
 
         playback(words("backup_max_bitrate"), dev.raven.core.playback.formatBitrate(a.maxBitrate), dev.raven.core.playback.formatBitrate(n.maxBitrate))
         playback(words("backup_quality_away"), dev.raven.core.playback.formatBitrate(a.awayMaxBitrate), dev.raven.core.playback.formatBitrate(n.awayMaxBitrate))
@@ -122,19 +129,20 @@ object DeviceBackups {
         playback(words("backup_direct_play"), onOff(a.allowDirectPlay), onOff(n.allowDirectPlay))
         playback(words("backup_direct_stream"), onOff(a.allowDirectStream), onOff(n.allowDirectStream))
         playback(words("backup_sound"), dev.raven.core.playback.SoundMode.of(a).label, dev.raven.core.playback.SoundMode.of(n).label)
-        playback(words("backup_upmix_stereo"), onOff(a.upmixStereo), onOff(n.upmixStereo))
-        playback(words("backup_processed_as_dolby"), onOff(a.processedAsDolby), onOff(n.processedAsDolby))
-        (a.speakerLayouts.keys + n.speakerLayouts.keys).sorted().forEach { k ->
-            hardware(words("backup_speakers_on", k.substringAfter(':').ifBlank { k.substringBefore(':') }), a.speakerLayouts[k]?.label ?: words("backup_not_set"), n.speakerLayouts[k]?.label ?: words("backup_not_set"))
+        if (dev.raven.core.playback.SoundMode.of(a) == dev.raven.core.playback.SoundMode.of(n)) {
+            playback(words("checkup_undo_night_mode"), onOff(a.nightMode), onOff(n.nightMode))
+            playback(words("checkup_undo_dialogue_boost"), onOff(a.dialogueBoost), onOff(n.dialogueBoost))
+            playback(words("checkup_undo_fuller_dialogue"), onOff(a.fullerDialogue), onOff(n.fullerDialogue))
         }
+        playback(words("backup_levelling"), a.levelling.label, n.levelling.label)
+        playback(words("checkup_undo_resync"), onOff(a.autoResync), onOff(n.autoResync))
+        playback(words("backup_convert_size"), a.convertSize.label, n.convertSize.label)
+        playback(words("backup_share_admin"), onOff(a.shareWithAdmin), onOff(n.shareWithAdmin))
+        playback(words("backup_upmix_stereo"), onOff(a.upmixStereo), onOff(n.upmixStereo))
         playback(words("backup_still_watching"), onOff(a.askStillWatching), onOff(n.askStillWatching))
-        playback(words("backup_tunneled"), onOff(a.tunneling), onOff(n.tunneling))
-        playback(words("backup_deinterlaces"), onOff(a.deinterlaceOnServer), onOff(n.deinterlaceOnServer))
         playback(words("backup_match_frame_rate"), a.frameRateMatch.label, n.frameRateMatch.label)
         playback(words("backup_stay_film_rate"), a.refreshHold.label, n.refreshHold.label)
-        playback(words("backup_three_d"), a.threeD.label, n.threeD.label)
         playback(words("backup_profile7"), onOff(a.convertProfile7), onOff(n.convertProfile7))
-        playback(words("backup_audio_sync"), dev.raven.core.playback.AudioSync.label(a.audioDelayMs), dev.raven.core.playback.AudioSync.label(n.audioDelayMs))
         playback(words("backup_pip"), onOff(a.pictureInPicture), onOff(n.pictureInPicture))
         playback(words("backup_swipe"), onOff(a.swipeControls), onOff(n.swipeControls))
         playback(words("backup_background_audio"), onOff(a.backgroundAudio), onOff(n.backgroundAudio))
@@ -145,6 +153,30 @@ object DeviceBackups {
         hardware(words("backup_height_limits"), list(a.codecMaxHeight.entries.map { "${it.key} ${it.value}p" }), list(n.codecMaxHeight.entries.map { "${it.key} ${it.value}p" }))
         hardware(words("backup_eight_bit_only"), list(a.eightBitOnly), list(n.eightBitOnly))
         hardware(words("backup_ten_bit_allowed"), list(a.tenBitAllowed), list(n.tenBitAllowed))
+        hardware(words("backup_raven_decoder"), list(a.ravenDecoder), list(n.ravenDecoder))
+        hardware(words("backup_level_limits"), limits(a.codecMaxLevel), limits(n.codecMaxLevel))
+        hardware(words("backup_ref_limits"), limits(a.codecMaxRefs), limits(n.codecMaxRefs))
+        hardware(words("backup_burn_in"), list(a.burnInSubtitles), list(n.burnInSubtitles))
+        hardware(words("backup_tunneled"), onOff(a.tunneling), onOff(n.tunneling))
+        hardware(words("backup_deinterlaces"), onOff(a.deinterlaceOnServer), onOff(n.deinterlaceOnServer))
+        tested(words("backup_test_results"), a.deviceCheck != n.deviceCheck, day(a.deviceCheck), day(n.deviceCheck))
+        tested(words("backup_phone_timing"), a.ownMeterCorrection != n.ownMeterCorrection, ms(a.ownMeterCorrection), ms(n.ownMeterCorrection))
+
+        room(words("backup_tv_model"), a.tvBrand != n.tvBrand || a.tvModel != n.tvModel, plainOrNotSet(Equipment.tvLabel(a)), plainOrNotSet(Equipment.tvLabel(n)))
+        room(words("backup_tv_hdr"), a.tvHdr != n.tvHdr, yesNo(a.tvHdr), yesNo(n.tvHdr))
+        room(words("backup_wiring"), a.wiring != n.wiring, a.wiring?.label ?: words("backup_not_set"), n.wiring?.label ?: words("backup_not_set"))
+        room(words("backup_three_d"), a.threeD != n.threeD, a.threeD.label, n.threeD.label)
+        (a.speakerLayouts.keys + n.speakerLayouts.keys).sorted().forEach { k ->
+            room(words("backup_speakers_on", k.substringAfter(':').ifBlank { k.substringBefore(':') }), a.speakerLayouts[k] != n.speakerLayouts[k], a.speakerLayouts[k]?.label ?: words("backup_not_set"), n.speakerLayouts[k]?.label ?: words("backup_not_set"))
+        }
+        room(words("checkup_undo_receiver_models"), a.receiverBrands != n.receiverBrands || a.receiverModels != n.receiverModels, receivers(a), receivers(n))
+        room(words("backup_network_receiver"), a.receiver != n.receiver, plainOrNotSet(a.receiver?.label), plainOrNotSet(n.receiver?.label))
+        room(words("backup_audio_sync"), a.audioDelayMs != n.audioDelayMs, Words.of(dev.raven.core.playback.AudioSync.label(a.audioDelayMs)), Words.of(dev.raven.core.playback.AudioSync.label(n.audioDelayMs)))
+        room(words("checkup_undo_measured_sync"), a.measuredSync != n.measuredSync, measured(a), measured(n))
+        room(words("backup_phone_corrections"), a.meterCorrections != n.meterCorrections, limits(a.meterCorrections), limits(n.meterCorrections))
+        room(words("checkup_undo_decoded_here"), a.decodeHere != n.decodeHere, list(a.decodeHere), list(n.decodeHere))
+        room(words("checkup_undo_dts"), a.dtsCoreOnly != n.dtsCoreOnly || a.dtsOutput != n.dtsOutput, a.dtsOutput.label, n.dtsOutput.label)
+        room(words("backup_processed_as_dolby"), a.processedAsDolby != n.processedAsDolby, onOff(a.processedAsDolby), onOff(n.processedAsDolby))
 
         val plugins = (current.pluginsEnabled.keys + next.pluginsEnabled.keys + current.pluginSettings.keys + next.pluginSettings.keys).sorted()
         for (id in plugins) {
@@ -176,6 +208,17 @@ object DeviceBackups {
     private fun colour(argb: Long): Words = SubtitleStyle.COLORS.firstOrNull { it.first == argb }?.second ?: Words.plain("#" + (argb and 0xFFFFFF).toString(16).padStart(6, '0').uppercase())
     private fun onOff(on: Boolean): Words = if (on) words("backup_on") else words("backup_off")
     private fun list(items: Collection<String>): Words = if (items.isEmpty()) words("backup_none") else Words.plain(items.sorted().joinToString(", "))
+
+    private fun limits(entries: Map<String, Int>): Words = list(entries.map { "${it.key} ${it.value}" })
+    private fun plainOrNotSet(text: String?): Words = text?.takeIf { it.isNotBlank() }?.let { Words.plain(it) } ?: words("backup_not_set")
+    private fun yesNo(answer: Boolean?): Words = when (answer) { null -> words("backup_not_set"); true -> words("backup_yes"); false -> words("backup_no") }
+    private fun ms(value: Int?): Words = value?.let { Words.of(dev.raven.core.playback.AudioSync.label(it)) } ?: words("backup_not_set")
+    private fun day(check: dev.raven.core.playback.DeviceCheck?): Words = check?.let { Words.of(dev.raven.core.model.AirDates.full(it.atMs)) } ?: words("backup_none")
+    private fun receivers(s: PlaybackSettings): Words = list((s.receiverBrands.keys + s.receiverModels.keys).map { Equipment.receiverLabel(s, it).ifBlank { Equipment.OTHER } })
+    private fun measured(s: PlaybackSettings): Words {
+        val labels = s.measuredSync.map { (key, m) -> if (m.label.isBlank) Words.plain(key) else m.label }
+        return if (labels.isEmpty()) words("backup_none") else labels.sortedBy { it.code() }.joined(words("words_comma"))
+    }
 
     private fun choices(overrides: Map<String, dev.raven.core.playback.Override>): Words =
         if (overrides.isEmpty()) words("backup_none") else overrides.entries.sortedBy { it.key }.map { words("backup_format_choice", it.key, it.value.label) }.joined(words("words_comma"))
