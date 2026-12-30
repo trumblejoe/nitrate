@@ -170,9 +170,15 @@ class WatchlistBook(
         val cards = own.filter { it.playlistId == null && it.watchGroupId == null }
         val shows by lazy(LazyThreadSafetyMode.NONE) { cards.filter { it.seriesId in away } }
         val played = if (shows.any { !dev.raven.core.rows.ContinueAndNext.started(it) }) playlists.showsPlayed() else emptyMap()
-        val last = (cards.filter { it.id in away }.map { it.id to it.user.lastPlayedMs } + shows.map { c -> c.seriesId!! to listOfNotNull(c.user.lastPlayedMs, played[c.seriesId!!]).maxOrNull() } +
-            playlistsAt.filterKeys { it in away }.toList())
-        val returned = last.filter { (id, at) -> Watchlists.returned(away.getValue(id), at) }.map { it.first }.toSet()
+        val lastCards = (cards.filter { it.id in away }.map { it.id to it.user.lastPlayedMs } + shows.map { c -> c.seriesId!! to listOfNotNull(c.user.lastPlayedMs, played[c.seriesId!!]).maxOrNull() })
+            .filter { (id, at) -> Watchlists.returned(away.getValue(id), at) }.map { it.first }.toSet()
+        // One playing now may be playing from its list, on any device: the user's own state has its date until the stop puts it
+        // back. Looked at again the next time.
+        val playing = if (lastCards.isEmpty()) emptySet() else {
+            if (playlists.sittingsNow.value.isNotEmpty()) return
+            server.controllableSessions().mapNotNull { it.nowPlaying }.flatMap { listOfNotNull(it.id, it.seriesId) }.toSet()
+        }
+        val returned = lastCards - playing + playlistsAt.filter { (id, at) -> id in away && Watchlists.returned(away.getValue(id), at) }.keys
         if (returned.isNotEmpty()) lock.withLock { back(returned) }
     }
 

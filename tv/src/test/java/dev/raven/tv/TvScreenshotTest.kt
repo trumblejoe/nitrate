@@ -105,8 +105,14 @@ class TvScreenshotTest {
     @get:Rule
     val slow = dev.raven.testing.SlowTestDump()
 
+    private val made = mutableListOf<AppContainer>()
+
+    /** Its settings sync would otherwise still write this test's into the file the next one uses (one process, one file, another server). */
+    @org.junit.After fun stopSyncing() = made.forEach { it.settingsSync.stop() }
+
     private fun shoot(name: String, setup: suspend (AppContainer) -> Unit = {}, act: () -> Unit = {}, settleMs: Long = 1_000, server: dev.raven.core.MediaServer = FakeServer(), platform: (dev.raven.android.AppPlatform) -> dev.raven.android.AppPlatform = { it }, content: @Composable (AppContainer) -> Unit) {
         val container = AppContainer(platform(dev.raven.android.AndroidPlatform(compose.activity, "test", "0")), "test", "0", serverOverride = server)
+        made += container
         runBlocking {
             // Stored settings outlive a test in the same process: start each one clean.
             container.displaySettings.import("user-1", emptyMap())
@@ -232,7 +238,7 @@ class TvScreenshotTest {
             settleUntil("asked where it starts") { shows("From where I am") && shows("Choose an episode") }
         }) { c ->
             val show by androidx.compose.runtime.produceState<dev.raven.core.model.MediaItem?>(null) { value = c.server.getItem("series-1") }
-            androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.pages.LocalTvContainer provides c) { show?.let { dev.raven.tv.ui.watchlists.AddToWatchlistDialog(it) {} } }
+            androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.pages.LocalTvContainer provides c) { show?.let { dev.raven.tv.ui.watchlists.WatchlistActionDialog(dev.raven.core.playlists.Watchlists.shownOn(it, null, false)!!, dev.raven.core.playlists.WatchlistAction.ADD) {} } }
         }
         compose.onNode(androidx.compose.ui.test.hasText("From where I am") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settleUntil("done, and said") { shows("Done") }

@@ -112,6 +112,7 @@ import dev.raven.mobile.ui.MainScreen
 import dev.raven.mobile.ui.RavenTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.padding
@@ -146,6 +147,11 @@ class ScreenshotTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private val made = mutableListOf<AppContainer>()
+
+    /** Its settings sync would otherwise still write this test's into the file the next one uses (one process, one file, another server). */
+    @org.junit.After fun stopSyncing() = made.forEach { it.settingsSync.stop() }
+
     private fun shoot(
         name: String,
         downloads: DownloadsData = DownloadsData(),
@@ -159,6 +165,7 @@ class ScreenshotTest {
         content: @Composable (AppActions) -> Unit,
     ) {
         val container = AppContainer(platform(dev.raven.android.AndroidPlatform(compose.activity, "test", "0")), "test", "0", serverOverride = server, downloadStoreOverride = MemoryDownloadStore(downloads))
+        made += container
         dev.raven.mobile.ui.CustomizeAsk.place.value = null
         dev.raven.mobile.ui.CustomizeAsk.title.value = null
         // The container reads these files on this thread as it starts, so it runs on while they're set: blocking it
@@ -3489,7 +3496,7 @@ class ScreenshotTest {
             settleUntil("asked where it starts") { shows("From where I am") && shows("Choose an episode") }
         }) { a ->
             val show by androidx.compose.runtime.produceState<dev.raven.core.model.MediaItem?>(null) { value = a.server.getItem("series-1") }
-            show?.let { dev.raven.mobile.ui.AddToWatchlistSheet(a, it) {} }
+            show?.let { dev.raven.mobile.ui.WatchlistActionSheet(a, dev.raven.core.playlists.Watchlists.shownOn(it, null, false)!!, dev.raven.core.playlists.WatchlistAction.ADD) {} }
         }
         tapInSheet("From the beginning")
         settleUntil("done, and said") { shows("Done") }
@@ -3592,7 +3599,12 @@ class ScreenshotTest {
     @Test fun movedTitleLeavesIndividual() {
         lateinit var used: AppContainer
         val show = dev.raven.core.playlists.WatchlistTitle("series-1", dev.raven.core.model.ItemKind.SERIES, "The Night Reel")
-        shoot("phone-watchlist-card-held", wholeScreen = true, setup = { c ->
+        var playing: dev.raven.core.model.MediaItem? = null
+        val fake = dev.raven.testing.FakeServer()
+        val server = object : dev.raven.core.MediaServer by fake {
+            override suspend fun controllableSessions() = fake.controllableSessions().map { it.copy(nowPlaying = playing) }
+        }
+        shoot("phone-watchlist-card-held", wholeScreen = true, server = server, setup = { c ->
             used = c; c.displaySettings.savePrefs("user-1", DisplayPrefs(mobileHome = dev.raven.core.pages.MobileHome.ARTWORK_ROWS)); c.watchlists.create("Evenings")
         }, act = {
             settleUntil("Home") { shows("The Night Reel") }
@@ -3606,6 +3618,10 @@ class ScreenshotTest {
         settleUntil("moved") { away() == setOf("series-1") }
         kotlinx.coroutines.runBlocking { used.watchlists.lookForReturns(listOf(own(50_000)), emptyMap()) }
         settle(300); check(away() == setOf("series-1")) { "not watched on its own since" }
+        playing = own(90_000)
+        kotlinx.coroutines.runBlocking { used.watchlists.lookForReturns(listOf(own(90_000)), emptyMap()) }
+        settle(300); check(away() == setOf("series-1")) { "playing now, from its list perhaps: not yet" }
+        playing = null
         kotlinx.coroutines.runBlocking { used.watchlists.lookForReturns(listOf(own(90_000)), emptyMap()) }
         settleUntil("watched on its own since: back, and still on its list") { away().isEmpty() && used.watchlists.lists.value.single().holds("series-1") }
     }

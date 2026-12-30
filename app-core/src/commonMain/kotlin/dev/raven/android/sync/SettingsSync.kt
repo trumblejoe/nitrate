@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -63,6 +64,9 @@ class SettingsSync(
     fun returned() {
         if (dev.raven.android.nowMs() - lastSync > AWAY_MS) pull()
     }
+
+    /** Ends it, with anything still to be sent: for a test, whose settings file the next one uses with another server. */
+    fun stop() = scope.cancel()
 
     private suspend fun sync(userId: String) = lock.withLock {
         // The server answers for whoever is signed in now: a change made just before switching account

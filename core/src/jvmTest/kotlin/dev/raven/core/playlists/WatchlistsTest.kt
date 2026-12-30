@@ -127,7 +127,7 @@ class WatchlistsTest {
         assertTrue(Watchlists.away(Watchlists.takenOff(listOf(mornings, evenings), mornings.id, "show")).isEmpty(), "only added: nothing to hand on")
     }
 
-    private fun own(watched: Int, resume: Long = 0) = Watchlists.ownPlace("x", episodes.mapIndexed { i, e -> e.copy(user = e.user.copy(played = i < watched, positionMs = if (i == watched) resume else 0)) }, 7)
+    private fun own(watched: Int, resume: Long = 0) = Watchlists.ownPlace(mornings.run(show), episodes.mapIndexed { i, e -> e.copy(user = e.user.copy(played = i < watched, positionMs = if (i == watched) resume else 0)) }, 7)
 
     @Test fun saysWhatTakingOneProgressOverAnotherChanges() {
         assertEquals("e2" to setOf("e1"), own(1).lastId to own(1).watched)

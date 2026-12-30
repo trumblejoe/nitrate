@@ -83,7 +83,7 @@ private fun WatchlistActionsSheet(actions: AppActions, shown: ShownTitle, onDism
     RavenSheet(onDismiss) {
         Column(Modifier.padding(bottom = 24.dp)) {
             Heading(shown.title.name, null)
-            shown.actions.forEach { a -> Choice(shown.label(a).text(), null) { chosen = a } }
+            shown.actions.forEach { a -> ListChoice(shown.label(a).text(), null) { chosen = a } }
         }
     }
 }
@@ -118,9 +118,9 @@ private fun MoveSheet(actions: AppActions, title: WatchlistTitle, from: Watchlis
                     val lists by container.watchlists.lists.collectAsState()
                     Heading(WatchlistWords.move(from != null).text(), title.name)
                     LazyColumn(Modifier.weight(1f, fill = false)) {
-                        if (moving.offersIndividual) item(key = "own") { Choice(WatchlistWords.individual.text(), WatchlistWords.individualAbout.text()) { moving.toIndividual() } }
-                        items(lists.filter { it.id != from?.id }, key = { it.id }) { l -> Choice(l.name, WatchlistWords.count(l.titles.size).text(), on = l.holds(title.id)) { moving.to(l) } }
-                        item(key = "new") { Choice(WatchlistWords.new.text(), null, icon = Icons.Default.Add) { moving.naming() } }
+                        if (moving.offersIndividual) item(key = "own") { ListChoice(WatchlistWords.individual.text(), WatchlistWords.individualAbout.text()) { moving.toIndividual() } }
+                        items(lists.filter { it.id != from?.id }, key = { it.id }) { l -> ListChoice(l.name, WatchlistWords.count(l.titles.size).text(), on = l.holds(title.id)) { moving.to(l) } }
+                        item(key = "new") { ListChoice(WatchlistWords.new.text(), null, icon = Icons.Default.Add) { moving.naming() } }
                     }
                 }
                 MoveStep.Naming -> {
@@ -134,7 +134,7 @@ private fun MoveSheet(actions: AppActions, title: WatchlistTitle, from: Watchlis
                 }
                 is MoveStep.Which -> {
                     Heading(WatchlistWords.which(s.name).text(), title.name)
-                    listOf(s.previous, s.new).forEach { p -> Choice(p.label.text(), p.about.text()) { moving.choose(p) } }
+                    listOf(s.previous, s.new).forEach { p -> ListChoice(p.label.text(), p.about.text()) { moving.choose(p) } }
                 }
                 is MoveStep.Done -> {
                     Heading(s.said.text(), null)
@@ -164,8 +164,8 @@ private fun WatchlistSheet(actions: AppActions, title: WatchlistTitle, again: Wa
                     val lists by container.watchlists.lists.collectAsState()
                     Heading(WatchlistWords.add.text(), title.name)
                     LazyColumn(Modifier.weight(1f, fill = false)) {
-                        items(lists, key = { it.id }) { l -> Choice(l.name, WatchlistWords.count(l.titles.size).text(), on = l.holds(title.id)) { adding.pick(l) } }
-                        item(key = "new") { Choice(WatchlistWords.new.text(), null, icon = Icons.Default.Add) { adding.show(WatchlistStep.Naming) } }
+                        items(lists, key = { it.id }) { l -> ListChoice(l.name, WatchlistWords.count(l.titles.size).text(), on = l.holds(title.id)) { adding.pick(l) } }
+                        item(key = "new") { ListChoice(WatchlistWords.new.text(), null, icon = Icons.Default.Add) { adding.show(WatchlistStep.Naming) } }
                     }
                 }
                 WatchlistStep.Naming -> {
@@ -179,20 +179,20 @@ private fun WatchlistSheet(actions: AppActions, title: WatchlistTitle, again: Wa
                 }
                 is WatchlistStep.There -> {
                     Heading(title.name, WatchlistWords.on(s.list.name).text())
-                    Choice(WatchlistWords.again.text(), null) { adding.again(s.list) }
-                    Choice(WatchlistWords.remove.text(), WatchlistWords.removeAbout.text()) { adding.remove(s.list) }
+                    ListChoice(WatchlistWords.again.text(), null) { adding.again(s.list) }
+                    ListChoice(WatchlistWords.remove.text(), WatchlistWords.removeAbout.text()) { adding.remove(s.list) }
                 }
                 is WatchlistStep.Where -> {
                     Heading(WatchlistWords.whereOn(title.name).text(), WatchlistWords.on(s.list.name).text())
-                    s.ways.forEach { way -> Choice(way.label(title.kind).text(), null) { adding.start(s.list, way) } }
+                    s.ways.forEach { way -> ListChoice(way.label(title.kind).text(), null) { adding.start(s.list, way) } }
                 }
                 is WatchlistStep.Choose -> {
                     var part by remember(s) { mutableStateOf(s.parts.singleOrNull()) }
                     Heading(WatchlistWords.whereOn(title.name).text(), part?.first?.text() ?: WatchlistWords.on(s.list.name).text())
                     val shown = part
                     LazyColumn(Modifier.weight(1f, fill = false)) {
-                        if (shown == null) items(s.parts.size) { i -> Choice(s.parts[i].first?.text().orEmpty(), null) { part = s.parts[i] } }
-                        else itemsIndexed(shown.second, key = { i, e -> "$i:${e.id}" }) { _, e -> Choice(spoilerSafe(e).displayTitle, null) { adding.startAt(s.list, e) } }
+                        if (shown == null) items(s.parts.size) { i -> ListChoice(s.parts[i].first?.text().orEmpty(), null) { part = s.parts[i] } }
+                        else itemsIndexed(shown.second, key = { i, e -> "$i:${e.id}" }) { _, e -> ListChoice(spoilerSafe(e).displayTitle, null) { adding.startAt(s.list, e) } }
                     }
                 }
                 is WatchlistStep.Done -> {
@@ -212,7 +212,7 @@ private fun Heading(title: String, under: String?) = Column(Modifier.padding(hor
 }
 
 @Composable
-private fun Choice(label: String, about: String?, on: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) = ListItem(
+private fun ListChoice(label: String, about: String?, on: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) = ListItem(
     modifier = Modifier.pressable(onClick).semantics { if (on) selected = true }, colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     headlineContent = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) }, supportingContent = about?.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
     leadingContent = icon?.let { { Icon(it, null) } }, trailingContent = if (on) ({ Icon(Icons.Default.Check, null) }) else null,
@@ -251,7 +251,7 @@ fun WatchlistsScreen(actions: AppActions) {
                 }
             }
             items(lists, key = { it.id }) { l ->
-                Choice(l.name, listOf(WatchlistWords.count(l.titles.size).text(), l.titles.take(3).joinToString { it.name }).filter { it.isNotEmpty() }.joinToString("  ·  ")) { actions.nav.navigate(WatchlistRoute(l.id)) }
+                ListChoice(l.name, listOf(WatchlistWords.count(l.titles.size).text(), l.titles.take(3).joinToString { it.name }).filter { it.isNotEmpty() }.joinToString("  ·  ")) { actions.nav.navigate(WatchlistRoute(l.id)) }
             }
         }
     }
@@ -309,11 +309,11 @@ fun WatchlistScreen(actions: AppActions, listId: String) {
         RavenSheet({ chosen = null }) {
             Column(Modifier.padding(bottom = 24.dp)) {
                 Heading(line.title.name, line.place?.text())
-                line.next?.let { n -> Choice(WatchlistWords.play.text(), spoilerSafe(n).displayTitle) { chosen = null; actions.play(n, false) } }
-                line.item?.let { i -> Choice(WatchlistWords.open.text(), null) { chosen = null; actions.fromPlaylist(line.run).open(i) } }
-                Choice(WatchlistWords.again.text(), null) { chosen = null; restarting = line }
-                Choice(WatchlistWords.move(true).text(), null) { chosen = null; moving = line }
-                Choice(WatchlistWords.remove.text(), WatchlistWords.removeAbout.text()) {
+                line.next?.let { n -> ListChoice(WatchlistWords.play.text(), spoilerSafe(n).displayTitle) { chosen = null; actions.play(n, false) } }
+                line.item?.let { i -> ListChoice(WatchlistWords.open.text(), null) { chosen = null; actions.fromPlaylist(line.run).open(i) } }
+                ListChoice(WatchlistWords.again.text(), null) { chosen = null; restarting = line }
+                ListChoice(WatchlistWords.move(true).text(), null) { chosen = null; moving = line }
+                ListChoice(WatchlistWords.remove.text(), WatchlistWords.removeAbout.text()) {
                     chosen = null
                     scope.launch { problem = runCatching { book.remove(listId, line.title.id) }.exceptionOrNull()?.said() }
                 }

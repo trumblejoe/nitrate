@@ -4,6 +4,7 @@ import dev.raven.android.words.said
 import dev.raven.android.words.string
 import dev.raven.core.model.ItemKind
 import dev.raven.core.playlists.PlaylistRecord
+import dev.raven.core.playlists.PlaylistRuns
 import dev.raven.core.playlists.Watchlist
 import dev.raven.core.playlists.WatchlistTitle
 import dev.raven.core.playlists.WatchlistWords
@@ -41,6 +42,9 @@ class MovingTitle(
     private val playlists: PlaylistPlaying,
     private val scope: CoroutineScope,
 ) {
+    /** Nothing watched, kept as a place on a list is (what it holds decides how a place in it is said). */
+    private val blank = PlaylistRecord(PlaylistRuns.listed(title.id, title.kind, "own"))
+
     private val steps = MutableStateFlow<MoveStep>(MoveStep.Places)
     val step: StateFlow<MoveStep> = steps
     private val working = MutableStateFlow(false)
@@ -71,9 +75,9 @@ class MovingTitle(
 
     private suspend fun move(list: Watchlist) {
         val entries = playlists.ownEntries(title, fresh = true)
-        val own = Watchlists.ownPlace("", entries, 0)
+        val own = Watchlists.ownPlace(blank.playlistId, entries, 0)
         val last = if (from == null) playlists.ownLastMs(title, entries) else 0L
-        val with = if (from == null) own.copy(lastAtMs = last) else playlists.placeNow(from.run(title)) ?: PlaylistRecord("")
+        val with = if (from == null) own.copy(lastAtMs = last) else playlists.placeNow(from.run(title)) ?: blank
         val there = if (list.holds(title.id)) playlists.placeNow(list.run(title)) else null
         suspend fun put(place: PlaylistRecord?) {
             book.move(title, from?.id, list.id, place, last)
@@ -94,8 +98,8 @@ class MovingTitle(
     fun toIndividual() = doing {
         val list = from ?: return@doing
         val entries = playlists.ownEntries(title, fresh = true)
-        val own = Watchlists.ownPlace("", entries, 0)
-        val with = playlists.placeNow(list.run(title)) ?: PlaylistRecord("")
+        val own = Watchlists.ownPlace(blank.playlistId, entries, 0)
+        val with = playlists.placeNow(list.run(title)) ?: blank
         suspend fun back() {
             book.moveBack(title.id, list.id)
             steps.value = MoveStep.Done(WatchlistWords.movedTo(title.name, WatchlistWords.individual))
