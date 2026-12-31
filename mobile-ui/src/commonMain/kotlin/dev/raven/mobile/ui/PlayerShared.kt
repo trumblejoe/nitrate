@@ -1,6 +1,10 @@
 package dev.raven.mobile.ui
 
 import dev.raven.android.words.said
+import dev.raven.mobile.ui.res.player_quality_title
+import dev.raven.mobile.ui.res.player_quality_automatic
+import dev.raven.android.words.text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -180,6 +184,30 @@ internal fun PlayOnDevices(actions: AppActions, item: MediaItem?, positionMs: ()
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * More's Quality line: what plays now, then Automatic, Original and the smaller sizes of a download that
+ * suit this file. Kept until the player is left ([dev.raven.android.AppContainer.playerQuality]).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PlayerQualityChoice(container: dev.raven.android.AppContainer, plan: PlaybackPlan, runtimeMs: Long?, onChosen: () -> Unit) {
+    val chosen by container.playerQuality.collectAsState()
+    val offered = remember(plan, runtimeMs, chosen) { dev.raven.core.playback.PlayerQuality.offered(plan, runtimeMs, chosen) }
+    if (offered.isEmpty()) return
+    fun choose(quality: dev.raven.core.downloads.DownloadQuality?) {
+        if (quality == chosen) return
+        container.choosePlayerQuality(quality)
+        onChosen()
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(Res.string.player_quality_title, dev.raven.core.playback.PlayerQuality.now(plan).text()), style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = chosen == null, onClick = { choose(null) }, label = { Text(stringResource(Res.string.player_quality_automatic)) })
+            offered.forEach { q -> FilterChip(selected = chosen == q, onClick = { choose(q) }, label = { Text(dev.raven.core.playback.PlayerQuality.label(q).text()) }) }
         }
     }
 }

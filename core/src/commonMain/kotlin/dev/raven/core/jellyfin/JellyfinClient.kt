@@ -1947,6 +1947,7 @@ class JellyfinClient(
         deviceCaps: DeviceCapabilities?,
         convert: Set<String>,
         maxBitrate: Int?,
+        maxHeight: Int?,
         repackage: Boolean,
     ): PlaybackPlan {
         val settings = playbackSettings.current().let { s -> maxBitrate?.let { s.copy(maxBitrate = it) } ?: s }
@@ -2053,9 +2054,9 @@ class JellyfinClient(
                 val burnIn = streams.any { it.kind == StreamKind.SUBTITLE && it.index == chosenSubtitle && it.delivery == SubtitleDelivery.ENCODE }
                 val reencoded = !isAudio && how == PlayMethod.TRANSCODE &&
                     dev.raven.core.playback.ConversionSize.reencoded(transcodeReasons(transcodingUrl), forceTranscode || !directStream, burnIn)
-                val box = dev.raven.core.playback.ConversionSize.box(caps.displayWidth, caps.displayHeight, settings.convertSize)
+                val box = dev.raven.core.playback.ConversionSize.box(caps.displayWidth, caps.displayHeight, settings.convertSize, maxHeight)
                 val address = dev.raven.core.playback.ConversionSize.keepPicture(absoluteUrl(transcodingUrl), video?.bitrate, source.bitrate, settings.maxBitrate, reencoded || video == null)
-                dev.raven.core.playback.ConversionSize.fit(address, video?.width, video?.height, source.bitrate?.toLong(), box, reencoded) to how
+                dev.raven.core.playback.ConversionSize.fit(address, video?.width, video?.height, source.bitrate?.toLong(), box, reencoded, keepRate = maxHeight != null) to how
             }
             else -> throw dev.raven.core.words.WordsException(dev.raven.core.words.words("play_no_way"))
         }

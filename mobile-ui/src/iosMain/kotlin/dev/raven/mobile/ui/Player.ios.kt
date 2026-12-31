@@ -124,11 +124,13 @@ actual fun PlayerScreen(
     val container = actions.container
     val session = remember(itemId) { ApplePlayerSession(container, reported = clipEndMs == null) }
     DisposableEffect(session) {
+        container.playersOpen.value++
         if (local) session.loadLocal(itemId, fromStart, startMs) else session.load(itemId, fromStart, startMs)
         container.remote.active = session
         onDispose {
             if (container.remote.active === session) container.remote.active = null
             session.release()
+            container.playersOpen.value--
         }
     }
 
@@ -477,6 +479,7 @@ actual fun PlayerScreen(
         onPlayedElsewhere = { more = false; onExit() },
         onReport = { more = false; actions.scope.launch { reportOf = session.report() } },
         onWrite = { more = false; writing = true }.takeIf { canWrite && !writing && !chatPane },
+        choosesQuality = !local && testPlay == null,
     ) { more = false }
     if (chapters) item?.let { ChapterSheet(it, actions.server, session.currentMs(), onSeek = { at -> session.seekTo(at); chapters = false }, onDismiss = { chapters = false }) }
     reportOf?.let { r -> SendReportDialog(container, onDismiss = { reportOf = null }, playing = r) }
@@ -565,7 +568,7 @@ private fun IosPlayerMore(
     actions: AppActions, session: ApplePlayerSession, plan: dev.raven.core.model.PlaybackPlan, local: Boolean,
     sleepAt: Long?, sleepAtEnd: Boolean, onSleep: (at: Long?, atEnd: Boolean) -> Unit,
     onPlayedElsewhere: () -> Unit, onReport: () -> Unit, onWrite: (() -> Unit)?,
-    groupChat: (@Composable () -> Unit)? = null, onDismiss: () -> Unit,
+    groupChat: (@Composable () -> Unit)? = null, choosesQuality: Boolean = true, onDismiss: () -> Unit,
 ) {
     // Find subtitles and Play on another device open in More's place, with Back (as on the others).
     var page by remember { mutableStateOf(IosMorePage.MAIN) }
@@ -615,6 +618,7 @@ private fun IosPlayerMore(
             // How it plays is further down this sheet.
             PlayerTools(onInfo = null, onWrite = onWrite, onReport = onReport)
             groupChat?.invoke()
+            if (choosesQuality) PlayerQualityChoice(actions.container, plan, item?.runtimeMs, onChosen = session::qualityChosen)
             Text(stringResource(Res.string.player_ios_speed), style = MaterialTheme.typography.titleSmall)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                 listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { s ->

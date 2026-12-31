@@ -391,4 +391,37 @@ class DesktopPlayerTest {
             session.release()
         }
     }
+
+    @Test
+    fun `a quality chosen in More plays on from here, stays for the next episode and goes when the player is left`() {
+        val server = PlayingServer()
+        val mpv = FakeMpvPlayer()
+        val c = container(server)
+        c.playersOpen.value = 1
+        val session = DesktopPlayerSession(c, reported = true, player = mpv)
+        session.load("m2", fromStart = true, startMs = null)
+        waitFor("the file") { mpv.loads.isNotEmpty() && session.plan.value != null }
+        assertEquals(null to null, server.limits.last(), "at home the settings' own limit")
+        mpv.state.update { it.copy(positionSeconds = 30.0) }
+        c.choosePlayerQuality(dev.raven.core.downloads.DownloadQuality.MEDIUM)
+        session.qualityChosen()
+        waitFor("the smaller stream") { mpv.loads.size == 2 }
+        assertEquals(4_160_000 to 720, server.limits.last())
+        assertEquals(30.0, mpv.loads[1].startSeconds, "from where it was")
+        // The next episode's player opens as this one closes.
+        c.playersOpen.value = 0
+        Thread.sleep(300)
+        c.playersOpen.value = 1
+        Thread.sleep(3_500)
+        assertEquals(dev.raven.core.downloads.DownloadQuality.MEDIUM, c.playerQuality.value)
+        // Automatic again: the settings' limit, not what was chosen.
+        c.choosePlayerQuality(null)
+        session.qualityChosen()
+        waitFor("the file again") { mpv.loads.size == 3 }
+        assertEquals(null to null, server.limits.last())
+        c.choosePlayerQuality(dev.raven.core.downloads.DownloadQuality.LOW)
+        session.release()
+        c.playersOpen.value = 0
+        waitFor("the player left") { c.playerQuality.value == null }
+    }
 }

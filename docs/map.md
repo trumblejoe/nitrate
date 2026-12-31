@@ -113,6 +113,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Colors** (the theme, its accent; true black) | Customize → Colors | The same |
 | **Style** (the whole look) | Customize → Style; first-run setup "Choose your look" | Customize → Style (also from Settings → Display); first-run setup "Choose your look" |
 | **Film, show, season and episode pages** (their look, parts, theme music) | More → "Customize this page" on one; Customize → "Film, show and episode pages"; Settings search | More → "Customize this page" on one; Customize → Information → "Film, show and episode pages"; Settings → Display; Settings search |
+| **Quality** (while playing) | The player's More → Settings → "Quality"; the limits it starts from: Settings → Picture & Sound | The player's More → "Quality"; the same settings |
 | **Subtitle look** | Settings → Subtitles (everything); first-run setup "Subtitles"; player More → "Subtitle look for this show" | The same |
 | **Hide spoilers** | Settings → While watching; first-run setup "Hide spoilers?" | The same |
 | **Checkup** (every check of this device) | Settings → Tools; the dot on Settings and the avatar while checks are due | Settings → Tools |

@@ -49,7 +49,7 @@ import dev.raven.mobile.ui.res.player_ios_device_hardware
 import dev.raven.mobile.ui.res.apple_player_session_download_failed
 import dev.raven.mobile.ui.res.apple_player_session_download_file_missing
 import dev.raven.mobile.ui.res.apple_player_session_download_gone
-import dev.raven.mobile.ui.res.apple_player_session_lower_failed
+import dev.raven.mobile.ui.res.player_quality_failed
 import dev.raven.mobile.ui.res.apple_player_session_lowered_quality
 import dev.raven.mobile.ui.res.apple_player_session_start_failed
 import dev.raven.mobile.ui.res.apple_player_session_track_failed
@@ -425,14 +425,14 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         val version = dev.raven.android.playback.VersionChoices[itemId]
         val limit = travel.maxBitrateFor(itemId)
         // Answered already, when it was asked as Play was pressed and nothing about it is different.
-        var p = container.playAhead.how(dev.raven.android.playback.PlayAhead.HowAsked(itemId, startMs, audioIndex, subtitleIndex, limit, version))
-            ?: server.resolvePlayback(itemId, isAudio = false, startMs = startMs, audioIndex = audioIndex, subtitleIndex = subtitleIndex, mediaSourceId = version, maxBitrate = limit)
+        var p = container.playAhead.how(dev.raven.android.playback.PlayAhead.HowAsked(itemId, startMs, audioIndex, subtitleIndex, limit, version, maxHeight = travel.maxHeight))
+            ?: server.resolvePlayback(itemId, isAudio = false, startMs = startMs, audioIndex = audioIndex, subtitleIndex = subtitleIndex, mediaSourceId = version, maxBitrate = limit, maxHeight = travel.maxHeight)
         // Apple's player would need the server to convert it: mpv plays the file as it is instead.
         val factory = Mpv.factory
         if (p.method == dev.raven.core.model.PlayMethod.TRANSCODE && factory != null) {
             val forMpv = runCatching {
                 server.resolvePlayback(itemId, isAudio = false, startMs = startMs, audioIndex = audioIndex, subtitleIndex = subtitleIndex, mediaSourceId = version,
-                    deviceCaps = Mpv.capabilities(container.capabilities), maxBitrate = limit)
+                    deviceCaps = Mpv.capabilities(container.capabilities), maxBitrate = limit, maxHeight = travel.maxHeight)
             }.getOrNull()
             if (forMpv != null && forMpv.method != dev.raven.core.model.PlayMethod.TRANSCODE) {
                 // The Apple play session the server opened is closed straight away (a "Watch from here" stretch,
@@ -471,7 +471,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         val drawn = p.subtitleIndex.takeIf { drawsSmart(p, it) }
         if (drawn != null) {
             val bare = runCatching {
-                server.resolvePlayback(itemId, isAudio = false, startMs = startMs, audioIndex = p.audioIndex, subtitleIndex = -1, mediaSourceId = version, maxBitrate = limit)
+                server.resolvePlayback(itemId, isAudio = false, startMs = startMs, audioIndex = p.audioIndex, subtitleIndex = -1, mediaSourceId = version, maxBitrate = limit, maxHeight = travel.maxHeight)
             }.getOrNull()
             if (bare != null) {
                 p = bare.copy(subtitleIndex = drawn)
@@ -579,11 +579,19 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         scope.launch { restartLower() }
     }
 
+    /** Another quality was chosen in More (`AppContainer.playerQuality`): plays on from here with it. */
+    fun qualityChosen() {
+        scope.launch {
+            travel.chosen()
+            restartLower()
+        }
+    }
+
     private suspend fun restartLower() {
         val p = _plan.value ?: return
         val item = _item.value ?: return
         runCatching { play(item.id, currentMs(), p.audioIndex, p.subtitleIndex) }
-            .onFailure { _error.value = getString(Res.string.apple_player_session_lower_failed, it.said().toString()) }
+            .onFailure { _error.value = getString(Res.string.player_quality_failed, it.said().toString()) }
     }
 
     private fun showNotice(message: String) {

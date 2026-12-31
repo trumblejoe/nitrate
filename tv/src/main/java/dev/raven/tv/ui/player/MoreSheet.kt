@@ -169,6 +169,8 @@ internal fun CardRow(count: Int, start: Int, wrap: Boolean = false, item: @Compo
  * playback only unless "Make default" saves it there.
  */
 internal class PlayerChoices(
+    /** The quality line; null: nothing to choose (music, a test play). */
+    val quality: QualityChoice? = null,
     val speed: Float,
     val onSpeed: (Float) -> Unit,
     val sound: SoundMode,
@@ -193,6 +195,14 @@ internal class PlayerChoices(
     val refreshNote: String? = null,
     /** Pages of their own (Speakers, Second subtitles, Find subtitles, Watch party): label → content. */
     val pages: List<Pair<String, @Composable (onBack: () -> Unit) -> Unit>> = emptyList(),
+)
+
+/** More's Quality: what plays now ([now]), what's [offered] beside Automatic, and which is [chosen] (null: Automatic). */
+internal class QualityChoice(
+    val now: dev.raven.core.words.Words,
+    val offered: List<dev.raven.core.downloads.DownloadQuality>,
+    val chosen: dev.raven.core.downloads.DownloadQuality?,
+    val onChoose: (dev.raven.core.downloads.DownloadQuality?) -> Unit,
 )
 
 internal val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
@@ -260,6 +270,12 @@ internal fun PlayerChoicesTab(choices: PlayerChoices, tools: List<PlayerAction> 
             SPEEDS.forEach { s ->
                 DefaultChip(if (s == 1f) stringResource(R.string.more_sheet_speed_normal) else "$s×", selected = choices.speed == s, isDefault = s == 1f,
                     modifier = if (tools.isEmpty() && (s == choices.speed || (s == 1f && choices.speed !in SPEEDS))) Modifier.focusRequester(first) else Modifier) { choices.onSpeed(s) }
+            }
+        }
+        choices.quality?.let { q ->
+            Line(stringResource(R.string.more_sheet_quality), q.now.text()) {
+                DefaultChip(stringResource(R.string.more_sheet_quality_automatic), selected = q.chosen == null, isDefault = true) { q.onChoose(null) }
+                q.offered.forEach { o -> DefaultChip(dev.raven.core.playback.PlayerQuality.label(o).text(), selected = q.chosen == o, isDefault = false) { q.onChoose(o) } }
             }
         }
         Line(stringResource(R.string.more_sheet_sound), choices.sound.label.text()) {
@@ -522,6 +538,8 @@ internal fun rememberPlayerChoices(
     displayHz: Float? = null,
     /** Save as a track (admins with the Companion's track fixes): writes this title's subtitles in the smart look beside the video. */
     onSaveStyled: (suspend () -> Unit)? = null,
+    /** Keeps the quality chosen here while the player is open; null: no choice (a test play, "Watch from here"). */
+    app: dev.raven.android.AppContainer? = null,
 ): PlayerChoices {
     val scope = rememberCoroutineScope()
     val saved by settings.settings.collectAsState(dev.raven.core.playback.PlaybackSettings())
@@ -556,7 +574,17 @@ internal fun rememberPlayerChoices(
         if (subtitleOn) add(lookPage to { _ -> SubtitleLookPage(look, session::chooseSubtitleLook, onSaveStyled.takeIf { plainText && look != dev.raven.core.playback.SubtitleLook.FILE && look != dev.raven.core.playback.SubtitleLook.MINE }, accent, session::chooseSubtitleAccent, fromHousehold) })
         add(findSubtitlesPage to { back -> SubtitleSearch(repository, session, onDone = { lang -> session.reloadWithNewSubtitle(lang); onDone() }, onBack = back) })
     }
+    val quality = app?.let { a ->
+        val chosen by a.playerQuality.collectAsState()
+        val runtimeMs = session.item.collectAsState().value?.runtimeMs
+        plan?.let { p ->
+            dev.raven.core.playback.PlayerQuality.offered(p, runtimeMs, chosen).takeIf { it.isNotEmpty() }?.let { offered ->
+                QualityChoice(dev.raven.core.playback.PlayerQuality.now(p), offered, chosen) { q -> if (q != chosen) { a.choosePlayerQuality(q); session.qualityChosen() } }
+            }
+        }
+    }
     return PlayerChoices(
+        quality = quality,
         speed = speed,
         onSpeed = session::setSpeed,
         sound = sound,

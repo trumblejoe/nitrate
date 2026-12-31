@@ -20,9 +20,14 @@ data class QualityDecision(
     val auto: Boolean = false,
     val measuredBps: Long? = null,
     val lowered: Boolean = false,
+    /** Chosen in the player ([PlayerQuality]), in place of the settings' limit. */
+    val chosen: dev.raven.core.downloads.DownloadQuality? = null,
 ) {
-    /** The limit to ask the server for; null at home (not lowered): the settings' own, so a change made while playing counts. */
-    val askBps: Int? get() = limitBps.takeIf { place != NetworkPlace.HOME || lowered }
+    /** The limit to ask the server for; null at home (not lowered or chosen): the settings' own, so a change made while playing counts. */
+    val askBps: Int? get() = limitBps.takeIf { place != NetworkPlace.HOME || lowered || chosen != null }
+
+    /** The tallest picture to ask for when the server converts it (the size chosen); null: whatever suits the screen. */
+    val askHeight: Int? get() = chosen?.height
 
     /** "Away · measured 18 Mbps · limit Auto → 12 Mbps", for the player's Info and reports. */
     fun describe(): Words = listOfNotNull(
@@ -30,6 +35,7 @@ data class QualityDecision(
         measuredBps?.let { words("quality_measured", formatBitrate(it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())) },
         formatBitrate(limitBps).let { l ->
             when {
+                chosen != null && !lowered -> words("quality_limit_chosen", PlayerQuality.label(chosen))
                 auto && lowered -> words("quality_limit_auto_lowered", l)
                 auto -> words("quality_limit_auto", l)
                 lowered -> words("quality_limit_lowered", l)
@@ -72,6 +78,9 @@ object TravelQuality {
         NetworkPlace.AWAY -> settings.awayMaxBitrate == PlaybackSettings.AUTO_BITRATE
         NetworkPlace.MOBILE_DATA -> settings.mobileMaxBitrate == PlaybackSettings.AUTO_BITRATE
     }
+
+    /** The limit for [place] with a quality chosen in the player: nothing to measure. */
+    fun chosen(quality: dev.raven.core.downloads.DownloadQuality, place: NetworkPlace) = QualityDecision(place, PlayerQuality.limitBps(quality), chosen = quality)
 
     /** The limit for [place] with [settings], Auto worked out from [measuredBps]. */
     fun decide(settings: PlaybackSettings, place: NetworkPlace, measuredBps: Long?): QualityDecision {

@@ -918,7 +918,6 @@
     <string name="apple_player_session_download_failed">Could not play the download: %1$s</string>
     <string name="apple_player_session_bad_address">The server gave an address the player cannot open.</string>
     <string name="apple_player_session_lowered_quality">Lowered the quality to %1$s — it kept buffering</string>
-    <string name="apple_player_session_lower_failed">Could not lower the quality: %1$s</string>
     <string name="apple_player_session_track_failed">Could not change the track: %1$s</string>
 
     <!-- Epub.desktop.kt (Windows): the EPUB reader -->

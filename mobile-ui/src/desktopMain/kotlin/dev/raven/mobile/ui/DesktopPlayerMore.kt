@@ -140,6 +140,7 @@ fun DesktopPlayerMore(
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 PlayerTools(onInfo = onInfo, onWrite = onWrite, onReport = { reporting = true })
                 groupChat?.invoke()
+                if (!session.testPlay) PlayerQualityChoice(session.container, plan, item?.runtimeMs, onChosen = session::qualityChosen)
                 // Normal, clearer dialogue or night, as on the phone: remembered for this PC, heard at once.
                 val playback by session.container.playbackSettings.settings.collectAsState(null)
                 val sound = playback?.let(dev.raven.core.playback.SoundMode::of) ?: dev.raven.core.playback.SoundMode.NORMAL

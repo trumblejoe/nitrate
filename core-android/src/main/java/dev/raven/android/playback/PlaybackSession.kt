@@ -816,6 +816,18 @@ class PlaybackSession(
     private val leapWatch = dev.raven.core.playback.LeapWatch()
     private val skipLog = dev.raven.core.playback.SkipLog()
 
+    /** Where the wait after a skip goes, for the log; used by the player's threads too, locked on itself. */
+    private val skipTiming = dev.raven.core.playback.SkipTiming()
+    private val skipTold = object : FullFrameStart.Skips {
+        override fun began(toMs: Long, frameMs: Long?) = synchronized(skipTiming) {
+            skipTiming.began(toMs, frameMs, pictures.decoded.get(), pictures.decodeNs.get() / 1_000_000, android.os.SystemClock.elapsedRealtime())
+        }
+        override fun loadedToPlace() = synchronized(skipTiming) { skipTiming.loadedToPlace(android.os.SystemClock.elapsedRealtime()) }
+    }
+
+    /** The skip the log has a line for hasn't played yet (Raven setting the sound up again has none). */
+    private var skipToTime = false
+
     /** Whose skip is being carried out ([skipping]); null: Raven's own. */
     private var skipBy: dev.raven.core.playback.SkipBy? = null
 
@@ -904,7 +916,7 @@ class PlaybackSession(
         val http = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(mapOf("Authorization" to server.authorizationHeader()))
-        pieces = WatchedPieces(http, ::log)
+        pieces = WatchedPieces(http, skipTiming, ::log)
         // Night mode sits in the audio path; it's off (passes audio through) until switched on.
         val renderers = object : DefaultRenderersFactory(context) {
             // Raven's software video decoder, after the device's own: only for video it can't decode.
@@ -1270,6 +1282,12 @@ class PlaybackSession(
             }
             if (state == Player.STATE_READY) stallFrom?.let { from -> stalls++; stalledMs += now - from; stallFrom = null }
             log("State ${when (state) { Player.STATE_BUFFERING -> "buffering"; Player.STATE_READY -> "ready"; Player.STATE_ENDED -> "ended"; else -> "idle" }} at ${exo.currentPosition}ms")
+            if (state == Player.STATE_READY) {
+                val raven = decodedByRaven()
+                val told = synchronized(skipTiming) { skipTiming.ready(android.os.SystemClock.elapsedRealtime(), pictures.decoded.get().takeIf { raven }, pictures.decodeNs.get() / 1_000_000) }
+                if (skipToTime) told?.let { log(it) }
+                skipToTime = false
+            }
             group?.onPlayerState()
             if (state != Player.STATE_ENDED) return
             // Ended only because it leaped to the end: back to where it was.
@@ -1550,7 +1568,7 @@ class PlaybackSession(
                 }
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) skipLog.skipped(
                     oldPosition.positionMs, newPosition.positionMs, skipBy ?: dev.raven.core.playback.SkipBy.RAVEN, android.os.SystemClock.elapsedRealtime(),
-                )?.let(::logSkip)
+                )?.let { logSkip(it); skipToTime = true }
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) { seekedAt = System.currentTimeMillis(); stutterWatch.reset() }
                 when (reason) {
                     // A jump nobody asked for, within one item: the file's own timing.
@@ -1926,8 +1944,9 @@ class PlaybackSession(
         fileAt = System.currentTimeMillis()
         leapWatch.moved(startMs, android.os.SystemClock.elapsedRealtime())
         pieces.skipped()
-        if (resuming && startMs > 0 && p.method == PlayMethod.DIRECT_PLAY && !inGroup) exo.setMediaSource(
-            FullFrameStart(mediaSources.createMediaSource(media)) { from, asked -> log("Resumes from the full frame at ${from}ms, ${asked - from} ms before where it was left") }, startMs,
+        // Files played as they are: resumed on a full frame, and their skips timed.
+        if (p.method == PlayMethod.DIRECT_PLAY && !p.isHls && _item.value?.kind != dev.raven.core.model.ItemKind.TV_CHANNEL) exo.setMediaSource(
+            FullFrameStart(mediaSources.createMediaSource(media), resuming && startMs > 0 && !inGroup, skipTold) { from, asked -> log("Resumes from the full frame at ${from}ms, ${asked - from} ms before where it was left") }, startMs,
         ) else exo.setMediaItem(media, startMs)
         resuming = false
         exo.prepare()
@@ -2389,6 +2408,18 @@ class PlaybackSession(
         restart(here(), forceTranscode = forcedTranscode, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex)
     }
 
+    /** Another quality was chosen in the player (`AppContainer.playerQuality`): plays on from here with it. */
+    fun qualityChosen() {
+        val p = _plan.value ?: return
+        _lowerQualityOffer.value = null
+        _lowerQualityWhy.value = null
+        pauseWatch.reset()
+        restart(here(), forceTranscode = forcedTranscode, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex, before = {
+            _quality.value = askQuality()
+            _quality.value?.let { q -> log(q.describe()) { "Quality chosen in the player: $it" } }
+        })
+    }
+
     private fun pictureRate(): Float? =
         videoFormat?.frameRate?.takeIf { it > 0 } ?: _plan.value?.source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }?.frameRate
 
@@ -2589,7 +2620,7 @@ class PlaybackSession(
         runCatching {
             // Answered already, when it was asked as Play was pressed and nothing about it is different.
             val ahead = if (useMemory && !forceTranscode && sound.isEmpty() && !plainConversion && !repackaged)
-                playAhead?.how(PlayAhead.HowAsked(current.id, startMs, audioIndex, subtitleIndex, maxBitrate, versionId, current.mediaKind == MediaKind.AUDIO)) else null
+                playAhead?.how(PlayAhead.HowAsked(current.id, startMs, audioIndex, subtitleIndex, maxBitrate, versionId, current.mediaKind == MediaKind.AUDIO, _quality.value?.askHeight)) else null
             ahead?.also { log("Answered ahead, while the checks ran") } ?: server.resolvePlayback(
                 itemId = current.id,
                 isAudio = current.mediaKind == MediaKind.AUDIO,
@@ -2599,6 +2630,7 @@ class PlaybackSession(
                 subtitleIndex = subtitleIndex,
                 convert = if (plainConversion) sound + dev.raven.core.jellyfin.JellyfinDeviceProfile.PLAIN_CONVERSION else sound,
                 maxBitrate = maxBitrate,
+                maxHeight = _quality.value?.askHeight,
                 repackage = repackaged,
                 mediaSourceId = versionId,
             )

@@ -60,4 +60,14 @@ class ConversionSizeTest {
         val capped = "http://s/v?VideoCodec=h264&MaxWidth=1280&MaxHeight=720"
         assertEquals(capped, ConversionSize.fit(capped, 1280, 720, null, 1920 to 1080, reencoded = true))
     }
+
+    @Test fun aSizeChosenInThePlayerKeepsItsOwnRate() {
+        val asked = "http://s/videos/1/master.m3u8?VideoBitrate=8000000"
+        val out = ConversionSize.fit(asked, 3840, 2160, 70_000_000, ConversionSize.box(3840, 2160, ConvertSize.SCREEN, maxHeight = 1080), reencoded = true, keepRate = true)
+        assertEquals("1920", param(out, "MaxWidth"))
+        assertEquals("1080", param(out, "MaxHeight"))
+        assertEquals("8000000", param(out, "VideoBitrate"))
+        // The smaller of the two: a setting for 720p conversions still holds.
+        assertEquals(1280 to 720, ConversionSize.box(3840, 2160, ConvertSize.HD, maxHeight = 1080))
+    }
 }
