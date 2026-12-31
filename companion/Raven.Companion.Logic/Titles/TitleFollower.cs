@@ -16,7 +16,7 @@ public interface IFollowsTitles
 
 /// <summary>
 /// Keeps what Raven holds about a title when its file is replaced under another name: groups' titles and
-/// marks, playlists' records, diaries, places on channels, chats. Remembers what each title it holds
+/// marks, playlists' records, diaries, places on channels, chats, viewing statistics, saved moments. Remembers what each title it holds
 /// something about is (<see cref="TitleIdentity"/>) while it's in the library; once its id is gone from there
 /// and the same title is there under another, everything moves over. One that isn't back stays as it is, for later.
 /// </summary>

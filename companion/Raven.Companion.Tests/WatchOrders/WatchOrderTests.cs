@@ -286,7 +286,7 @@ public sealed class WatchOrderTests : IDisposable
     public async Task TheListsAreFetchedOnceADayAndOnlyWhenChanged()
     {
         var web = new Web(Archive(("lists/harbour.txt", "# id: 0b52f9d5-32ff-4dec-bfc7-093cdeb648f6\nplaylist: Harbour Release\nmovie: Harbour Film (2015)\nmovie: Harbour Two (2016)"), ("lists/covers/harbour-release.jpg", "not a picture"), ("lists/../../evil.txt", "playlist: Evil\nmovie: X (2000)")));
-        var lists = new OrderLists(Path.Combine(_folder, "fetched"), new HttpClient(web), _time);
+        var lists = new OrderLists(Path.Combine(_folder, "fetched"), new OwnLists(new(":memory:"), Path.Combine(_folder, "fetched", "own"), _time), new HttpClient(web), _time);
         Assert.Null(await lists.RefreshAsync(default));
         var harbour = Assert.Single(lists.All());
         Assert.Equal(("0b52f9d5-32ff-4dec-bfc7-093cdeb648f6", "Harbour Release"), (harbour.Id, harbour.PlaylistName));
@@ -345,7 +345,7 @@ public sealed class WatchOrderTests : IDisposable
     }
 
     private WatchOrderKeeper Keeper() =>
-        new(_store, new OrderLists(_folder, null, _time), _shelf, _records, new OldPlugin(() => _oldRuns, Path.Combine(_folder, "old.xml"), Path.Combine(_folder, "old")), NullLogger<WatchOrderKeeper>.Instance);
+        new(_store, new OrderLists(_folder, new OwnLists(_db, Path.Combine(_folder, "own"), _time), null, _time), _shelf, _records, new OldPlugin(() => _oldRuns, Path.Combine(_folder, "old.xml"), Path.Combine(_folder, "old")), NullLogger<WatchOrderKeeper>.Instance);
 
     private sealed class Web(byte[] archive) : HttpMessageHandler
     {

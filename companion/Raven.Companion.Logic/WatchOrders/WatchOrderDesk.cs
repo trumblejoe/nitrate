@@ -139,11 +139,11 @@ public class WatchOrderDesk
 
     /// <summary>The list of the admins' own [id], to be edited.</summary>
     public OwnListOut? Own(string id) =>
-        _lists.Find(id) is { Own: true } list && OwnLists.Lines(_lists.OwnFolder, list.Id) is { } lines ? new OwnListOut(list.PlaylistName, list.Description, lines, list.Id) : null;
+        _lists.Find(id) is { Own: true } list && _lists.Own.Lines(list.Id) is { } lines ? new OwnListOut(list.PlaylistName, list.Description, lines, list.Id) : null;
 
     /// <summary>Changes one of their own lists, its name included, or makes one (no id, or that of one deleted meanwhile). Its id.</summary>
     /// <exception cref="SaidException">It can't be saved as it is.</exception>
-    public async Task<string> SaveAsync(OwnListOut list, CancellationToken cancellationToken)
+    public string Save(OwnListOut list)
     {
         var name = list.Name.Trim();
         if (name.Length is 0 or > 100)
@@ -165,7 +165,7 @@ public class WatchOrderDesk
 
         try
         {
-            await OwnLists.SaveAsync(_lists.OwnFolder, id, name, list.Description, list.Lines, cancellationToken).ConfigureAwait(false);
+            _lists.Own.Save(id, name, list.Description, list.Lines);
             _keeper.LookAgain();
             return id;
         }
@@ -183,7 +183,7 @@ public class WatchOrderDesk
             return false;
         }
 
-        OwnLists.Delete(_lists.OwnFolder, list.Id);
+        _lists.Own.Delete(list.Id);
         var settings = _store.Settings;
         _store.Settings = settings with { Recommended = With(settings.Recommended, list.Id, false), HideMissing = With(settings.HideMissing, list.Id, false) };
         _keeper.Release(list.Id);

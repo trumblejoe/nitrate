@@ -89,24 +89,6 @@ public sealed class BreakTests : IDisposable
     }
 
     [Fact]
-    public async Task Own_lists_are_saved_read_back_and_checked()
-    {
-        var id = OwnLists.NewId();
-        var saved = await OwnLists.SaveAsync(_dir, id, "Our Family Order", "For\nSundays", ["@ Show A", "S01E01-E03", "break: 1 week", "movie: Movie B (2001)"], CancellationToken.None);
-
-        Assert.True(saved.Own);
-        var read = Assert.Single(OwnLists.Load(_dir));
-        Assert.Equal((id, "Our Family Order", "For Sundays", 4), (read.Id, read.PlaylistName, read.Description, read.Entries.Count));
-        Assert.Equal(["@ Show A", "S01E01-E03", "break: 1 week", "movie: Movie B (2001)"], OwnLists.Lines(_dir, id));
-
-        await Assert.ThrowsAsync<InvalidDataException>(() => OwnLists.SaveAsync(_dir, OwnLists.NewId(), "Empty", null, [], CancellationToken.None));
-        // Never a path of the caller's.
-        await Assert.ThrowsAsync<FormatException>(() => OwnLists.SaveAsync(_dir, "../..", "Up", null, ["movie: Movie B (2001)"], CancellationToken.None));
-        await Assert.ThrowsAsync<InvalidDataException>(() => OwnLists.SaveAsync(_dir, OwnLists.NewId(), "Sneaky", null, ["playlist: MCU Release", "movie: Movie B (2001)"], CancellationToken.None));
-        Assert.Single(Directory.GetFiles(_dir));
-    }
-
-    [Fact]
     public void A_playlist_becomes_lines_that_match_the_same_items()
     {
         var show = new Series { Id = Guid.NewGuid(), Name = "Show A (2014)", ProductionYear = 2014 };

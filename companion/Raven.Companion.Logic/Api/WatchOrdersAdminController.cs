@@ -121,7 +121,7 @@ public class WatchOrdersAdminController : ControllerBase
 
     /// <summary>Changes a list of their own, or with no id makes one.</summary>
     [HttpPut("Own")]
-    public async Task<ActionResult> Save([FromBody] OwnListOut list, CancellationToken cancellationToken = default)
+    public async Task<ActionResult> Save([FromBody] OwnListOut list)
     {
         if (Admin() is null)
         {
@@ -130,7 +130,7 @@ public class WatchOrdersAdminController : ControllerBase
 
         try
         {
-            await _desk.SaveAsync(new OwnListOut(list.Name ?? string.Empty, list.Description, list.Lines ?? [], list.Id), cancellationToken).ConfigureAwait(false);
+            _desk.Save(new OwnListOut(list.Name ?? string.Empty, list.Description, list.Lines ?? [], list.Id));
         }
         catch (SaidException e)
         {

@@ -208,6 +208,10 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new Raven.Companion.WatchOrders.OldPlugin(sp.GetRequiredService<MediaBrowser.Common.Plugins.IPluginManager>(), sp.GetRequiredService<IApplicationPaths>()));
         serviceCollection.AddSingleton(sp => new Raven.Companion.WatchOrders.OrderLists(
             Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "watch-orders"),
+            new Raven.Companion.WatchOrders.OwnLists(
+                sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
+                Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "watch-orders", "own"),
+                sp.GetRequiredService<TimeProvider>()),
             new HttpClient { Timeout = TimeSpan.FromMinutes(2) },
             sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddSingleton<Raven.Companion.WatchOrders.IOrderShelf>(sp => new Raven.Companion.WatchOrders.JellyfinOrderShelf(
@@ -259,6 +263,7 @@ public static class LogicServices
             var channels = sp.GetRequiredService<ChannelHub>();
             var lists = sp.GetRequiredService<Raven.Companion.Titles.TitleLists>();
             var settings = sp.GetRequiredService<Raven.Companion.Titles.TitleSettings>();
+            var records = sp.GetRequiredService<Raven.Companion.Insights.PeopleRecords>();
             return new Raven.Companion.Titles.TitleFollower(
                 sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
                 sp.GetRequiredService<Raven.Companion.Titles.ITitleLibrary>(),
@@ -266,9 +271,9 @@ public static class LogicServices
                     sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<Raven.Companion.Playlists.PlaylistRecordBook>(), sp.GetRequiredService<Raven.Companion.Diary.DiaryHub>(),
                     channels, sp.GetRequiredService<ChannelPlaces>(),
                     sp.GetRequiredService<Raven.Companion.Insights.ThreadBook>(), sp.GetRequiredService<Raven.Companion.Insights.TimelineNoteBook>(),
-                    sp.GetRequiredService<Raven.Companion.Franchises.FranchiseStore>(), lists, settings,
+                    sp.GetRequiredService<Raven.Companion.Franchises.FranchiseStore>(), lists, settings, records,
                 ],
-                () => lists.Look().Concat(channels.Titles()).Concat(settings.Titles()),
+                () => lists.Look().Concat(channels.Titles()).Concat(settings.Titles()).Concat(records.Titles()),
                 sp.GetRequiredService<ILogger<Raven.Companion.Titles.TitleFollower>>());
         });
         serviceCollection.AddHostedService<Raven.Companion.Titles.TitleFollowing>();
@@ -277,7 +282,8 @@ public static class LogicServices
             sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
             () => sp.GetRequiredService<IUserManager>().GetUsers().Select(u => u.Id).ToList(),
             sp.GetRequiredService<Raven.Companion.Diary.DiaryHub>(), sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<Raven.Companion.Devices.DeviceHub>(),
-            sp.GetRequiredService<Raven.Companion.Trusted.TrustedDevices>(), sp.GetRequiredService<ChannelHub>(), sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<Raven.Companion.Trusted.TrustedDevices>(), sp.GetRequiredService<ChannelHub>(),
+            sp.GetRequiredService<Raven.Companion.Metadata.MetadataEditorStore>(), sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddHostedService<Raven.Companion.Accounts.AccountKeeping>();
         // Subtitle readings for track kinds, and the household's ways of watching.
         serviceCollection.AddSingleton(sp => new Raven.Companion.Tracks.TrackFactsStore(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()));

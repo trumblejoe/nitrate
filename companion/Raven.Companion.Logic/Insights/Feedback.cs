@@ -30,7 +30,9 @@ public class SegmentVotes
     /// <summary>How many different people (not admins) it takes.</summary>
     public const int Needed = 2;
 
-    private const string Kind = "segment-vote";
+    /// <summary>The database kind of votes.</summary>
+    public const string Kind = "segment-vote";
+
     private readonly CompanionDb _db;
 
     /// <summary>Initializes a new instance of the <see cref="SegmentVotes"/> class.</summary>
@@ -111,7 +113,7 @@ public record ProblemTitle(Guid ItemId, string Name, int Devices, int Failed, in
 public record Moment(Guid Id, Guid UserId, string UserName, Guid ItemId, long PositionMs, string? Note, Guid? GroupId, long At);
 
 /// <summary>Every new thing the database keeps for people: sittings, problems, moments, chat.</summary>
-public class PeopleRecords
+public class PeopleRecords : Raven.Companion.Titles.IFollowsTitles
 {
     /// <summary>How long problem reports are kept.</summary>
     public const int ProblemDays = 90;
@@ -193,8 +195,43 @@ public class PeopleRecords
     public IReadOnlyList<Moment> Moments(Guid user) =>
         _db.Records("moment", user.ToString("N")).Select(r => DbDiaryStorage.Read<Moment>(r.Value)).OfType<Moment>().ToList();
 
+    /// <summary>The titles with a sitting or a moment. Told by the rows' keys where they say it: there is a sitting for everything ever watched.</summary>
+    public IReadOnlyCollection<Guid> Titles() =>
+        _db.Rows("SELECT DISTINCT substr(key, instr(key, '|') + 1), '' FROM records WHERE kind = 'sitting'").Select(r => r.Key)
+            .Select(k => Guid.TryParseExact(k, "N", out var id) ? id : Guid.Empty)
+            .Concat(_db.Records("moment", null).Select(r => DbDiaryStorage.Read<Moment>(r.Value)?.ItemId ?? Guid.Empty))
+            .Where(id => id != Guid.Empty).ToHashSet();
+
+    /// <inheritdoc />
+    public void MoveTitle(Guid from, Guid to)
+    {
+        var puts = new List<(string Kind, string Owner, string Key, string Json, long At)>();
+        var deletes = new List<(string Kind, string Owner, string Key)>();
+        foreach (var (owner, key, json) in Rows("sitting").Where(r => r.Key.EndsWith("|" + from.ToString("N"), StringComparison.Ordinal)))
+        {
+            if (DbDiaryStorage.Read<Sitting>(json) is { } s)
+            {
+                puts.Add(("sitting", owner, s.StartedAt + "|" + to.ToString("N"), JsonSerializer.Serialize(s with { ItemId = to }), s.StartedAt));
+                deletes.Add(("sitting", owner, key));
+            }
+        }
+
+        foreach (var (owner, key, json) in Rows("moment"))
+        {
+            if (DbDiaryStorage.Read<Moment>(json) is { } m && m.ItemId == from)
+            {
+                puts.Add(("moment", owner, key, JsonSerializer.Serialize(m with { ItemId = to }), m.At));
+            }
+        }
+
+        _db.WriteRecords(puts, deletes);
+    }
+
     /// <summary>Forgets one of a person's moments.</summary>
     public void DeleteMoment(Guid user, Guid id) => _db.DeleteRecord("moment", user.ToString("N"), id.ToString("N"));
+
+    private IEnumerable<(string Owner, string Key, string Json)> Rows(string kind) =>
+        _db.Records(kind, null).Select(r => (r.Key[..r.Key.IndexOf('|', StringComparison.Ordinal)], r.Key[(r.Key.IndexOf('|', StringComparison.Ordinal) + 1)..], r.Value));
 
     private void Prune()
     {

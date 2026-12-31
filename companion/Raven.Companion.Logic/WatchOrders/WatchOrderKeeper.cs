@@ -376,7 +376,7 @@ public class WatchOrderKeeper
             return false;
         }
 
-        _old.CopyOwnLists(_lists.OwnFolder);
+        _old.CopyOwnLists(_lists.Own.Folder);
         _lists.ReadAgain();
 
         // One that comes with the lists before one of the admins' own of the same name, as the old plugin had it.

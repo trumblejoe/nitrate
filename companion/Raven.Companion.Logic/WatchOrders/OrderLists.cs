@@ -10,7 +10,7 @@ namespace Raven.Companion.WatchOrders;
 /// MCU and Arrowverse guides) on its data branch. That branch is fetched whole, at most once a day,
 /// and only when it changed, so the server asks one place one question and never the guides' own sites.
 /// A file is taken only when it can be read and hasn't shrunk to a fragment; otherwise the last good
-/// copy stays. An admin's own lists are beside them.
+/// copy stays. An admin's own lists (<see cref="OwnLists"/>) are in the database.
 /// </summary>
 /// <remarks>No spoilers: the files hold show names, episode numbers and film titles, never an episode's title.</remarks>
 public class OrderLists
@@ -33,15 +33,16 @@ public class OrderLists
     private DateTimeOffset? _asked;
 
     /// <summary>Initializes a new instance of the <see cref="OrderLists"/> class, keeping its files in [folder] ([http] null: never downloads).</summary>
-    public OrderLists(string folder, HttpClient? http, TimeProvider time)
+    public OrderLists(string folder, OwnLists own, HttpClient? http, TimeProvider time)
     {
+        Own = own;
         _folder = folder;
         _http = http;
         _time = time;
     }
 
-    /// <summary>Where an admin's own lists are.</summary>
-    public string OwnFolder => Path.Combine(_folder, "own");
+    /// <summary>The admins' own lists.</summary>
+    public OwnLists Own { get; }
 
     /// <summary>When the lists last changed here, if they were ever fetched.</summary>
     public DateTimeOffset? Changed => File.Exists(VersionFile) ? File.GetLastWriteTimeUtc(VersionFile) : null;
@@ -264,7 +265,7 @@ public class OrderLists
             lists.AddRange(Enum.GetValues<McuOrder>().SelectMany(o => new[] { false, true }.Select(extended => Breaks(McuSource.Build(mcu.Items, o, extended, today) with { Id = McuSource.Id(o, extended) }))));
         }
 
-        return lists.Where(l => l.Id.Length > 0).DistinctBy(l => ListFile.Slug(l.PlaylistName)).Concat(OwnLists.Load(OwnFolder)).DistinctBy(l => l.Id).OrderBy(l => l.PlaylistName, StringComparer.OrdinalIgnoreCase).ToList();
+        return lists.Where(l => l.Id.Length > 0).DistinctBy(l => ListFile.Slug(l.PlaylistName)).Concat(Own.Load()).DistinctBy(l => l.Id).OrderBy(l => l.PlaylistName, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private WatchOrderList Breaks(WatchOrderList list) =>

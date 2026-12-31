@@ -29,7 +29,7 @@ public sealed class WatchOrderDeskTests : IDisposable
             Path.Combine(_folder, "lists", "island-release.txt"),
             $"# id: {Release}\nplaylist: Island Release\ndescription: As it came out.\n@ Island (2010)\nS01E01-E05\nbreak: 1 week\nmovie: Island Film (2012)\nmovie: Lost Film (2013)\n@ Harbor\nS01E01-E02\nS02E01");
         File.WriteAllText(Path.Combine(_folder, "lists", "elsewhere.txt"), "# id: 82d4f4e3-bd8d-4d98-aa1d-2ba120e04df3\nplaylist: Elsewhere\n@ Not Here\nS01E01-E02");
-        _lists = new OrderLists(_folder, null, new FakeTimeProvider(DateTimeOffset.Parse("2026-12-28T12:00:00Z")));
+        _lists = new OrderLists(_folder, new OwnLists(_db, Path.Combine(_folder, "own"), TimeProvider.System), null, new FakeTimeProvider(DateTimeOffset.Parse("2026-12-28T12:00:00Z")));
         _keeper = new(_store, _lists, _shelf, _records, new OldPlugin(() => false, Path.Combine(_folder, "old.xml"), Path.Combine(_folder, "old")), NullLogger<WatchOrderKeeper>.Instance);
         _desk = new(_store, _lists, _keeper);
     }
@@ -86,7 +86,7 @@ public sealed class WatchOrderDeskTests : IDisposable
     [Fact]
     public async Task ListsOfTheirOwnAreMadeChangedAndDeleted()
     {
-        await _desk.SaveAsync(new("Quiet Island", "A short one.", ["@ Island (2010)", "S01E01-E02", "break: 1 week", "movie: Island Film (2012)"]), default);
+        _desk.Save(new("Quiet Island", "A short one.", ["@ Island (2010)", "S01E01-E02", "break: 1 week", "movie: Island Film (2012)"]));
         var made = _desk.Read().Orders.Single(o => o.Own);
         Assert.Equal(("Quiet Island", 3, 3), (made.Name, made.Titles, made.Here));
         Assert.Equal(["@ Island (2010)", "S01E01-E02", "break: 1 week", "movie: Island Film (2012)"], _desk.Own(made.Id)!.Lines);
@@ -94,7 +94,7 @@ public sealed class WatchOrderDeskTests : IDisposable
         var joe = Guid.NewGuid();
         await _keeper.FollowAsync(joe, made.Id, true, default);
         // Another name, in any script: the same list, still followed.
-        Assert.Equal(made.Id, await _desk.SaveAsync(new("島", null, ["@ Island (2010)", "S01E01"], made.Id), default));
+        Assert.Equal(made.Id, _desk.Save(new("島", null, ["@ Island (2010)", "S01E01"], made.Id)));
         var changed = _desk.Read().Orders.Single(o => o.Own);
         Assert.Equal((made.Id, "島", 1), (changed.Id, changed.Name, changed.Titles));
         Assert.True(_keeper.Orders(joe).Single(o => o.Id == made.Id).Following);
@@ -112,8 +112,8 @@ public sealed class WatchOrderDeskTests : IDisposable
     [InlineData("Island release", "S01E01", "order_name_taken")]
     [InlineData("Mine", "break: 1 week", "order_empty")]
     [InlineData("Mine", "what is this", "order_line")]
-    public async Task WhatCantBeSavedSaysWhy(string name, string line, string code) =>
-        Assert.Equal(code, (await Assert.ThrowsAsync<SaidException>(() => _desk.SaveAsync(new(name, null, ["@ Island (2010)", line]), default))).Said.Code);
+    public void WhatCantBeSavedSaysWhy(string name, string line, string code) =>
+        Assert.Equal(code, Assert.Throws<SaidException>(() => _desk.Save(new(name, null, ["@ Island (2010)", line]))).Said.Code);
 
     [Fact]
     public async Task ToldHowFarTheyAreAlsoOnceTheyStopped()

@@ -197,11 +197,21 @@ public class TitleFollowerTests
             _db.PutRecord("trusted-device", "all", who.ToString("N") + "|tv", $"{{\"UserId\":\"{who:D}\",\"DeviceId\":\"tv\"}}", 1);
         }
 
+        // Kept by the chat or the title, with the person in the key.
+        var editors = new Raven.Companion.Metadata.MetadataEditorStore(_db, _time);
+        foreach (var who in new[] { _sam, _kim })
+        {
+            _db.PutRecord("threadfav", _show.ToString("N"), who.ToString("N"), "{}", 1);
+            _db.PutRecord("threadread", _show.ToString("N"), who.ToString("N"), "{}", 1);
+            new SegmentVotes(_db).Add(_old, new(who, SegmentPart.Intro, false, 1));
+            editors.Put(new(who, true, []));
+        }
+
         var household = Guid.NewGuid();
         var kept = new Channels([new() { Id = Guid.NewGuid(), Person = _sam }, new() { Id = Guid.NewGuid(), Person = _kim }, new() { Id = household, CreatedBy = _kim, Everyone = true }]);
         var channels = new ChannelHub(kept, System.Reflection.DispatchProxy.Create<IChannelLibrary, Hosting.NullServer>(), _time);
         List<Guid> accounts = [_sam, _kim];
-        var keeper = new AccountKeeper(_db, () => accounts, diary, partners, devices, trusted, channels, _time);
+        var keeper = new AccountKeeper(_db, () => accounts, diary, partners, devices, trusted, channels, editors, _time);
         Assert.Empty(keeper.Look());
 
         // No account readable at all: nothing is decided, however long.
@@ -217,17 +227,27 @@ public class TitleFollowerTests
         _time.Advance(TimeSpan.FromDays(2));
         Assert.Empty(keeper.Look());
         accounts.Remove(_kim);
+
+        // Someone with nothing else kept is found by those alone.
+        var gone = Guid.NewGuid();
+        _db.PutRecord("threadread", _show.ToString("N"), gone.ToString("N"), "{}", 1);
         Assert.Empty(keeper.Look());
         Assert.Equal(2, _db.Records("diary", _kim.ToString("N")).Count);
 
         _time.Advance(AccountKeeper.Wait);
-        Assert.Equal(new[] { _kim }, keeper.Look());
+        Assert.Equal(new[] { _kim, gone }.ToHashSet(), keeper.Look().ToHashSet());
         Assert.Empty(keeper.Look());
         foreach (var kind in new[] { "diary", "plrecord", "catalog-place" }.Concat(Private))
         {
             Assert.Empty(_db.Records(kind, _kim.ToString("N")));
         }
 
+        foreach (var kind in new[] { "threadfav", "threadread", "segment-vote" })
+        {
+            Assert.StartsWith(_sam.ToString("N"), Assert.Single(_db.Records(kind, kind == "segment-vote" ? _old.ToString("N") : _show.ToString("N"))).Key, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(_sam, Assert.Single(editors.Editors()).UserId);
         Assert.Single(_db.Records("diary", _sam.ToString("N")));
         Assert.Single(_db.Records("plrecord", _sam.ToString("N")));
         Assert.All(Private, k => Assert.Single(_db.Records(k, _sam.ToString("N"))));
@@ -241,6 +261,30 @@ public class TitleFollowerTests
         var state = new DbPartnerStorage(_db, _time).Load();
         Assert.Equal(_sam, state.Groups.Single().Resume.Single().Member);
         Assert.Single(state.Groups[0].Watched);
+    }
+
+    [Fact]
+    public void StatisticsAndMomentsFollowAReplacedFile()
+    {
+        var records = new PeopleRecords(_db);
+        var other = Guid.NewGuid();
+        records.AddSitting(_sam, new(_old, "Movie", "Heat", null, 1000, 2000, 900));
+        records.AddSitting(_kim, new(_old, "Movie", "Heat", null, 1000, 3000, 900));
+        records.AddSitting(_sam, new(other, "Movie", "Ronin", null, 5000, 6000, 900));
+        records.PutMoment(new(Guid.NewGuid(), _sam, "Sam", _old, 60_000, "Here", null, 7));
+        Assert.Equal(new[] { _old, other }.ToHashSet(), records.Titles().ToHashSet());
+
+        _library.Items[_old] = Film(Named("Heat", 1995));
+        _library.Items[other] = Film(Named("Ronin", 1998));
+        var follower = new TitleFollower(_db, _library, [records], records.Titles, NullLogger.Instance);
+        follower.Look();
+        _library.Items.Remove(_old);
+        _library.Items[_new] = Film(Named("Heat", 1995));
+        Assert.Equal(1, follower.Look());
+        Assert.Equal(new[] { _new, other }, records.Sittings(_sam, 0, 9999).Select(s => s.ItemId));
+        Assert.Equal((_new, 3000L), (records.Sittings(_kim, 0, 9999).Single().ItemId, records.Sittings(_kim, 0, 9999).Single().EndedAt));
+        Assert.Equal((_new, "Here"), (records.Moments(_sam).Single().ItemId, records.Moments(_sam).Single().Note));
+        Assert.Equal(0, follower.Look());
     }
 
     [Fact]
