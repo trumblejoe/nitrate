@@ -10,6 +10,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,7 +79,7 @@ fun FullArtPage(
     // Every row style shows titles spoiler-safe (named "Episode 5", blurred, no description). With Watch groups
     // switched off on this device the Watching together row isn't shown (its cards would open nothing that works).
     val togetherOn = dev.raven.tv.ui.partners.LocalTogetherCards.current != null
-    // Several watch groups: their names stand on the picture, and the row steps through one group's titles at a time.
+    // Several watch groups: the caption says which is shown (their names come up only to choose another), and the row steps through one group's titles at a time.
     val rowNames = dev.raven.tv.ui.partners.rowNames(rows)
     @Suppress("NAME_SHADOWING") val rows = dev.raven.tv.ui.partners.spoilerSafeRows(if (togetherOn) rows else rows.filter { it.key !in dev.raven.core.partners.TogetherRow.ROW_KEYS })
     val pageFocus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -107,8 +109,9 @@ fun FullArtPage(
     val row = shown[rowIndex]
     val names = rowNames[row.key]
     val groupShown = names?.shown
-    // ▲ from the row's titles goes to the names: ◀ ▶ change the group there, ▼ or OK goes back to the titles.
+    // ▲ from the row's titles goes to the names: ◀ ▶ change the group there, ▼ goes back to the titles, as does pressing nothing for a while.
     var onNames by remember(row.key) { mutableStateOf(false) }
+    var presses by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // The Customize panel when the page's rows are known, else the row's dialog.
     fun customizeRow() { customize?.takeIf { pageRows != null }?.openRow(row, pageRows!!) ?: run { editing = row } }
     fun stepGroup(by: Int) {
@@ -118,6 +121,8 @@ fun FullArtPage(
         itemIndex[row.key] = 0
     }
     val current = (itemIndex[row.key] ?: 0).coerceIn(0, row.items.lastIndex)
+    // The caption stays on its side while a name is chosen, so the names never jump across.
+    val sideOf = remember(row.key, onNames) { current.takeIf { onNames } } ?: current
     val item = row.items[current]
     // The menu's Customize stop opens on this row.
     SideEffect { customize?.lastRow = row; customize?.lastRows = pageRows }
@@ -151,6 +156,14 @@ fun FullArtPage(
 
     val along = LocalDisplayPrefs.current.tvUpDownAlong
     var selfFocused by remember { mutableStateOf(false) }
+    val namesOpen = names != null && onNames && selfFocused
+    // Never on a timer while a screen reader is reading them out.
+    val reader = remember { (context.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)?.isTouchExplorationEnabled == true }
+    LaunchedEffect(namesOpen, presses) {
+        if (!namesOpen || reader) return@LaunchedEffect
+        kotlinx.coroutines.delay(dev.raven.tv.ui.partners.GroupNamesStayMs)
+        onNames = false
+    }
     // Back on the page (from a title or Settings): focus at once, as rows pages do, so no press is
     // lost. Not while the section switcher has focus or is taking it.
     val sectionHost = LocalSectionHost.current
@@ -170,11 +183,12 @@ fun FullArtPage(
                 // The page's own keys only while it has focus itself, not while the section switcher drawn on it does.
                 if (!selfFocused) return@onPreviewKeyEvent false
                 val down = event.type == KeyEventType.KeyDown
+                if (onNames) presses++
                 // A title in use keeps its group the one shown.
                 if (down) names?.use?.invoke()
                 if (onNames && names != null && groupShown != null) when (event.key) {
-                    Key.DirectionLeft -> { if (down) { if (names.tabs.first().id == groupShown.id) reachMenu(event.key) else stepGroup(-1) }; return@onPreviewKeyEvent true }
-                    Key.DirectionRight -> { if (down) { if (names.tabs.last().id == groupShown.id) reachMenu(event.key) else stepGroup(1) }; return@onPreviewKeyEvent true }
+                    Key.DirectionLeft -> { if (down) { if (names.tabs.first().id == groupShown.id) { if (reachMenu(event.key)) onNames = false } else stepGroup(-1) }; return@onPreviewKeyEvent true }
+                    Key.DirectionRight -> { if (down) { if (names.tabs.last().id == groupShown.id) { if (reachMenu(event.key)) onNames = false } else stepGroup(1) }; return@onPreviewKeyEvent true }
                     Key.DirectionDown -> { if (down) onNames = false; return@onPreviewKeyEvent true }
                     // OK opens the group's or list's page as its press comes up; held, the group's own choices.
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
@@ -209,7 +223,7 @@ fun FullArtPage(
                             !onNames && along && current > 0 -> itemIndex[row.key] = current - 1
                             !onNames && groupShown != null -> onNames = true
                             rowIndex > 0 -> { val previous = shown[rowIndex - 1]; if (along) itemIndex[previous.key] = previous.items.lastIndex.coerceAtLeast(0); rowKey = previous.key }
-                            else -> reachMenu(event.key)
+                            else -> if (reachMenu(event.key)) onNames = false
                         }
                         true
                     }
@@ -243,34 +257,50 @@ fun FullArtPage(
         // Captioned as the screensaver is: the row and place as a small label, the title, a quiet line
         // or two, in a bottom corner that alternates side from one title to the next.
         val corner = dev.raven.tv.ui.components.LocalDisplayPrefs.current.tvCaptionCorner
-        val (capTop, capEnd) = corner.resolve(current)
+        val (capTop, capEnd) = corner.resolve(sideOf)
         // The picture (or the page's chosen background) and the theme over it, drawn by the menu; with a
         // title theme on, the title's cutout on the side the caption leaves free.
         dev.raven.tv.ui.effects.PageBackdropSlot(repository.backdropUrl(item), clean = true,
             cutout = repository.clearArtUrl(item), cutoutOwner = item.takeIf { it.kind in dev.raven.core.themes.TitleThemes.WITH_ART }?.let { dev.raven.core.themes.themeOwnerId(it) }, cutoutAtStart = capEnd)
-        // Shaded only behind the words (the caption, the names and the page's label, each by itself): the rest of
+        // Shaded only behind the words (the caption and the page's label, each by itself): the rest of
         // the picture is left as it is.
-        // The groups' names near the top, or under the page's label where the page draws one (not when the menu bar has it).
-        val labelled = header != null && LocalSectionHost.current?.namedByBar != true
-        val namesTop = if (labelled) dev.raven.tv.ui.partners.GroupNamesUnderLabel else dev.raven.tv.ui.partners.GroupNamesTop
-        if (names != null) {
-            dev.raven.tv.ui.partners.GroupNamesOnArt(names, item, lit = onNames && selfFocused, modifier = Modifier.padding(start = 48.dp + insets.start, end = maxOf(58.dp, dev.raven.tv.ui.components.LocalClockRoom.current) + insets.end, top = namesTop + insets.top))
-        }
-        AnimatedContent(item, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "details", contentKey = { it.cardId },
-            modifier = Modifier.fillMaxSize()) { it ->
+        // How tall the caption is while the names are over it: only ever taller, so they stay put as the titles change.
+        var captionTall by remember(row.key, namesOpen) { androidx.compose.runtime.mutableIntStateOf(0) }
+        val tall = with(androidx.compose.ui.platform.LocalDensity.current) { captionTall.toDp() }
+        val capAt = when { corner.centred -> Alignment.BottomCenter; capTop && capEnd -> Alignment.TopEnd; capTop -> Alignment.TopStart; capEnd -> Alignment.BottomEnd; else -> Alignment.BottomStart }
+        AnimatedContent(item to capAt, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "details", contentKey = { (it, at) -> it.cardId to at },
+            modifier = Modifier.fillMaxSize()) { (it, at) ->
             Box(Modifier.fillMaxSize()) {
-                val end = capEnd
-                dev.raven.tv.ui.components.ArtCaption(
-                    it, label = dev.raven.tv.ui.components.rowCaptionLabel(row.title.text(), current + 1, row.items.size), end = end,
-                    logoUrl = dev.raven.tv.ui.components.captionLogo(repository, it, showcase.showLogo, captionSize), size = captionSize,
-                    showDetails = showcase.showDetails, showRatings = showcase.showRatings, showOverview = showcase.showOverview,
-                    inTogetherRow = row.key in dev.raven.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true, peopleNamed = groupShown != null, alone = true,
-                    modifier = Modifier.align(when { corner.centred -> Alignment.BottomCenter; capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
-                        .cardFx(it.cardId, spark = false)
-                        .then(pad).padding(top = if (capTop) insets.top + (if (groupShown != null) namesTop + dev.raven.tv.ui.partners.GroupNamesHeight + 12.dp else 84.dp) else 0.dp, bottom = if (capTop) 0.dp else 56.dp + insets.bottom),
-                )
+                // Which name is shown is said where the row's name is; the user's own needs the row's name too.
+                val rowName = row.title.text()
+                val name = when {
+                    groupShown == null -> rowName
+                    groupShown.id == dev.raven.core.partners.WatchlistTabs.OWN -> stringResource(R.string.full_art_row_of, rowName, groupShown.name.text())
+                    else -> groupShown.name.text()
+                }
+                val elsewhere = names?.let { n -> dev.raven.core.partners.TogetherTabs.elsewhere(n.tabs, n.shown) }
+                Column(
+                    Modifier.align(at).then(pad)
+                        .padding(top = if (capTop) insets.top + 84.dp + (if (namesOpen) dev.raven.tv.ui.partners.GroupNamesLine else 0.dp) else 0.dp, bottom = if (capTop) 0.dp else 56.dp + insets.bottom)
+                        .then(if (namesOpen && !capTop) Modifier.heightIn(min = tall).onSizeChanged { size -> captionTall = maxOf(captionTall, size.height) } else Modifier),
+                ) {
+                    dev.raven.tv.ui.components.ArtCaption(
+                        it, label = if (namesOpen) null else dev.raven.tv.ui.components.rowCaptionLabel(name, current + 1, row.items.size), end = capEnd,
+                        logoUrl = dev.raven.tv.ui.components.captionLogo(repository, it, showcase.showLogo, captionSize), size = captionSize,
+                        showDetails = showcase.showDetails, showRatings = showcase.showRatings, showOverview = showcase.showOverview,
+                        inTogetherRow = row.key in dev.raven.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true, alone = true,
+                        // Only where Up does open the names (along a row, it steps back through the titles first).
+                        more = names != null && !(along && current > 0),
+                        note = elsewhere?.takeIf { !namesOpen }?.let { tab -> stringResource(R.string.full_art_elsewhere, tab.name.text(), tab.status.text()) },
+                        modifier = Modifier.cardFx(it.cardId, spark = false),
+                    )
+                }
             }
         }
+        // The names, only while one is being chosen: where the caption's label was. Not part of the caption, which fades from title to title.
+        if (namesOpen && (capTop || captionTall > 0)) dev.raven.tv.ui.partners.GroupNamesOnArt(
+            names!!, Modifier.align(capAt).then(pad).padding(top = if (capTop) insets.top + 84.dp else 0.dp, bottom = if (capTop) 0.dp else 56.dp + insets.bottom + tall + 8.dp),
+        )
 
       }
 

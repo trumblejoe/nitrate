@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -68,6 +71,10 @@ fun ArtCaption(
     peopleNamed: Boolean = false,
     /** Alone on the picture, with no page shade under it (full art, a row with its cards hidden): its own shade carries the words. */
     alone: Boolean = false,
+    /** An arrow after the label: Up from here opens the names of what else the row can show. */
+    more: Boolean = false,
+    /** One short line under the label: something elsewhere in the row that won't wait. */
+    note: String? = null,
 ) {
     val prefs = LocalDisplayPrefs.current
     val align = if (centred) Alignment.CenterHorizontally else if (end) Alignment.End else Alignment.Start
@@ -81,7 +88,13 @@ fun ArtCaption(
         horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
     ) {
         if (steady) SteadyKicker(label)
-        else label?.let { Text(it.uppercase(), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = textAlign) }
+        else label?.let {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(it.uppercase(), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = textAlign, modifier = Modifier.weight(1f, fill = false))
+                if (more) androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp, null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(20.dp))
+            }
+        }
+        note?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = textAlign) }
       // The label may run past the words below it (a long row name on one line); they keep to the caption's width.
       Column(Modifier.widthIn(max = if (steady) SteadyFrame.WordsWidth else captionWidth(compact)), horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
         if (labelStarted) InProgressLabel(item, Modifier.padding(vertical = 2.dp))

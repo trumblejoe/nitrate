@@ -219,9 +219,17 @@ class TvScreenshotTest {
         }) { c -> HomeWithLists(c, opened) }
     }
 
-    /** The same over full-screen artwork. */
+    /** Over full-screen artwork the caption says which list is shown; Up brings all the names, and they go by themselves. */
     @Test fun homeWatchlistsFullArt() = shoot("tv-home-watchlists-full-art", setup = { c -> twoWatchlists(c) }, act = {
-        settleUntil("the names are there") { shows("Saturday mornings") && shows("Evenings") }
+        settleUntil("the list shown is named in the caption, alone") { shows("SATURDAY MORNINGS") && !shows("Evenings") }
+        press("up")
+        settleUntil("up brings the names") { shows("Saturday mornings") && shows("Evenings") && shows("Individual") && !shows("SATURDAY MORNINGS") }
+        val at = topOf("Evenings")
+        press("left"); settle(1_000)
+        check(kotlin.math.abs(topOf("Evenings") - at) < 40f) { "the names stay near where they were: $at, ${topOf("Evenings")}" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-home-watchlists-full-art-names.png")
+        settle(7_000)
+        check(!shows("Evenings") && shows("· INDIVIDUAL")) { "gone with nothing pressed, on the one chosen" }
     }) { c -> HomeWithLists(c) }
 
     /** A show the user is part way through, put on a new list: named, then where it starts. */
@@ -346,8 +354,10 @@ class TvScreenshotTest {
 
     /** Held over full-screen artwork, the same choices. */
     @Test fun watchlistNameHeldFullArt() = shoot("tv-watchlist-name-held-full-art", setup = { c -> twoWatchlists(c) }, act = {
+        settleUntil("the list shown is named") { shows("SATURDAY MORNINGS") }
+        press("up")
         settleUntil("the names are there") { shows("Saturday mornings") }
-        press("up"); holdOk()
+        holdOk()
         settleUntil("the list's choices") { shows("Open watchlist") && shows("Customize this row") }
     }) { c -> HomeWithLists(c) }
 
@@ -4771,8 +4781,9 @@ class TvScreenshotTest {
     @Test fun brightFullArtNames() = shoot("tv-bright-full-art-names", setup = { c ->
         c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(tvCaptionCorner = dev.raven.core.pages.CaptionCorner.TOP_LEFT)); twoWatchlists(c)
     }, act = {
-        settleUntil("the names are there") { shows("Saturday mornings") && shows("Evenings") }
+        settleUntil("the list shown is named") { shows("SATURDAY MORNINGS") }
         press("up")
+        settleUntil("the names are there") { shows("Saturday mornings") && shows("Evenings") }
     }) { c ->
         val art = androidx.compose.runtime.remember { busyArt() }
         val server = androidx.compose.runtime.remember { object : dev.raven.core.MediaServer by c.server { override fun backdropUrl(item: MediaItem): String? = art } }
@@ -8112,12 +8123,12 @@ class TvScreenshotTest {
         GroupsRow(c, dev.raven.testing.SampleGroups()) { row -> dev.raven.tv.ui.rows.RowsPage(listOf(otherRow("Above"), row, otherRow("Below")), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, startOnRows = true) }
     }
 
-    /** Over full-screen artwork the names stand at the top: ▲ goes to them, ◀ ▶ change the group and its picture. */
+    /** Over full-screen artwork the names come only when asked for, a group that's waiting mentioned meanwhile: ▲ brings them, ◀ ▶ change the group and its picture. */
     @Test fun togetherGroupsFullArt() {
         var played: String? = null
         shoot("tv-together-groups-full-art", act = {
-            waitFor { shows("Horror Club") }
-            check(shows("Jane invited you") && shows("Paper Moons")) { "the invite first" }
+            waitFor { shows("HORROR CLUB") }
+            check(shows("Paper Moons") && !shows("Sunday Night Movies")) { "the invite first, no other names" }
             if (!somethingFocused()) { press("down"); settle(1_000) }
             if (shows("Below film 1")) { press("up"); settle(1_000) }
             press("up"); settle(600)
@@ -8125,6 +8136,7 @@ class TvScreenshotTest {
             compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-together-groups-full-art-names.png")
             check(shows("The Night Reel") && !shows("Paper Moons")) { "the next group's title" }
             press("down"); settle(1_000)
+            check(shows("Horror Club · Jane invited you") && !shows("Suzy and Kim")) { "the names gone, the invite still mentioned" }
         }) { c -> GroupsRow(c, dev.raven.testing.SampleGroups(invited = true), onPlay = { played = it.id }) { row -> dev.raven.tv.ui.home.FullArtPage(listOf(row, otherRow("Below")), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, onEditPage = {}) } }
         press("down"); settle(600)
         check(shows("Below film 1")) { "down from the titles goes to the next row" }
@@ -8133,17 +8145,22 @@ class TvScreenshotTest {
 
     /** A group on a break in a playlist: its card says so, how long is left, what follows and where everyone stands. */
     @Test fun togetherBreakFullArt() = shoot("tv-together-break-full-art", act = {
-        waitFor { shows("Sci-Fi Shows") }
+        waitFor { shows("The Night Reel") }
         if (!somethingFocused()) { press("down"); settle(1_000) }
         press("up"); settle(600)
         repeat(3) { if (!shows("Far Signal in Release Order")) { press("right"); settle(1_000) } }
         check(shows("Break: 28 days left") && shows("Next: Far Signal: The Return") && shows("Ahead")) { "the break, what follows and the standing" }
     }) { c -> GroupsRow(c, dev.raven.testing.SampleGroups()) { _ -> dev.raven.tv.ui.home.FullArtPage(listOf(dev.raven.testing.SampleGroups().resting()), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, onEditPage = {}) } }
 
-    /** The names under the page's own label, and the caption under them where it's at the top. */
+    /** The names under the page's own label with the caption at the top, and the caption under them. */
     @Test fun togetherGroupsFullArtLabelled() = shoot("tv-together-groups-full-art-labelled", { c ->
         c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(tvArrangement = dev.raven.core.pages.PageArrangement.FULL_ART, tvCaptionCorner = dev.raven.core.pages.CaptionCorner.TOP_LEFT, tvClock = true))
-    }, act = { waitFor { shows("Sunday Night Movies") } }) { c ->
+    }, act = {
+        waitFor { shows("SUNDAY NIGHT MOVIES") }
+        if (!somethingFocused()) { press("down"); settle(1_000) }
+        press("up"); settle(600)
+        check(shows("Suzy and Kim")) { "the names" }
+    }) { c ->
         GroupsRow(c, dev.raven.testing.SampleGroups()) { row ->
             dev.raven.tv.ui.home.FullArtPage(listOf(row, otherRow("Below")), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, onEditPage = {},
                 header = { dev.raven.tv.ui.home.SectionLabel("Home", "Films", androidx.compose.ui.Modifier.padding(start = 58.dp, end = 58.dp, top = 24.dp, bottom = 8.dp)) })

@@ -50,6 +50,9 @@ class TogetherTabsTest {
         assertEquals(listOf("partners_tab_invited", "partners_watch_live_tonight(Clock(hour=21, minute=0))", "partners_tab_left(runtime_m(24))", "partners_standing_behind", "partners_tab_waiting"), tabs.map { it.status.said() })
         assertEquals(listOf(true, true, false, false, false), tabs.map { it.bright })
         assertEquals(listOf("Jane", "Tom"), tabs[0].people.map { it.name })
+        // The invite is mentioned while another name is shown, never beside itself.
+        assertEquals("invite:rq", TogetherTabs.elsewhere(tabs, tabs[1])?.id)
+        assertEquals(null, TogetherTabs.elsewhere(tabs, tabs[0]))
 
         // The row opens on the first; one chosen shows its own cards and the start card, and a group gone falls back.
         assertEquals(listOf("Echo", TogetherRow.START_ID), TogetherTabs.only(row, tabs, null).items.map { it.id })

@@ -105,6 +105,10 @@
 
     <!-- Home: full art page -->
     <string name="full_art_page_no_titles">No titles yet</string>
+    <!-- The label over a title on full-screen Home: the row's name, then the user's own titles ("Individual"). -->
+    <string name="full_art_row_of">%1$s · %2$s</string>
+    <!-- A watch group not on screen that is waiting: its name, then why ("Live now", "Jane invited you"). -->
+    <string name="full_art_elsewhere">%1$s · %2$s</string>
 
     <!-- Details: seasons and episodes rows -->
     <string name="details_rows_season_number">Season %1$s</string>
