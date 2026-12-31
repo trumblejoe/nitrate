@@ -97,6 +97,12 @@ class WatchlistsTest {
         assertEquals(listOf("own", "p"), WatchlistTabs.only(row, emptyList(), null).items.map { it.id })
     }
 
+    @Test fun aNameSaysInProgressOrUpNextNeverTheTimeLeft() {
+        val begun = card("own", null).copy(runtimeMs = 2_400_000, user = dev.raven.core.model.UserState(positionMs = 1_560_000))
+        val row = MediaRow(ContinueAndNext.KEY, Words.plain("Continue"), listOf(begun, card("e2", mornings.run(show))), RowDisplay())
+        assertEquals(listOf(ContinueAndNext.IN_PROGRESS, dev.raven.core.words.words("partners_tab_next")), WatchlistTabs.of(row, listOf(mornings)).map { it.status })
+    }
+
     @Test fun thePillListsIndividualThenEachList() {
         val ways = Viewing.choices(emptyList(), lists = listOf(mornings.run(show) to mornings.name, evenings.run(show) to evenings.name))
         assertEquals(listOf(null, mornings.run(show), evenings.run(show)), ways.map { it.list })
