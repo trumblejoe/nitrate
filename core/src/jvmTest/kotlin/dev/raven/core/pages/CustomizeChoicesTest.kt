@@ -95,4 +95,22 @@ class CustomizeChoicesTest {
         val after = RowLooks.useOnEveryRow(own, PageKeys.HOME, RowDisplay())
         assertEquals(LayoutPreset.CLASSIC.look, PageLooks.resolved(after, PageKeys.HOME))
     }
+
+    @Test fun `every page's layout changes while a page keeps the whole of its own`() {
+        val own = PageLooks.choose(glass.copy(tvArrangement = PageArrangement.STACKED), PageKeys.HOME, PageLook(cardSpacing = CardSpacing.ROOMY), false)
+        val looked = PageLooks.resolved(own, PageKeys.HOME)
+        val after = PageLooks.chooseForEvery(own, LayoutPreset.CINEMATIC.look)
+        assertEquals(LayoutPreset.CINEMATIC.look, PageLooks.defaults(after, PageKeys.HOME))
+        assertEquals(looked, PageLooks.resolved(after, PageKeys.HOME))
+        // The same as every page's now: no longer its own.
+        assertFalse(PageLooks.hasOwn(PageLooks.chooseForEvery(after, looked), PageKeys.HOME))
+    }
+
+    @Test fun `a page follows every page's atmosphere again`() {
+        val own = Atmosphere.withTitleThemes(Atmosphere.withBackdrop(Atmosphere.withTheme(DisplayPrefs(), movies, PageTheme.FLOWERS, false), movies, PageBackdrop.BLACK, false), movies, true, false)
+        assertTrue(Atmosphere.hasOwn(own, movies))
+        assertFalse(Atmosphere.hasOwn(Atmosphere.likeEveryPage(own, movies), movies))
+        // Given what every page has, title themes are no longer its own; a kind of page with its own switch keeps its answer.
+        assertFalse(Atmosphere.hasOwn(Atmosphere.withTitleThemes(DisplayPrefs(titleThemes = mapOf(movies to true)), movies, false, false), movies))
+    }
 }

@@ -70,7 +70,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Help me choose** (Customize's questions one at a time, with pictures) | Customize → "Help me choose"; first-run setup → a style → "Help me choose the rest"; a new display profile → "Help me choose"; Settings search | Customize → "Help me choose"; first-run setup and a new display profile, as on the TV; Settings → Display; Settings search |
 | **One look on every row** | Customize → Rows (Every row); or one row → Fine-tune → "Use on every row…" (undone in Rows → "Each row its own", or in the changes list) | Customize → Rows; or one row → "Use this look on every row" |
 | **Saved layouts** | Customize → Layout → "Save this layout as…" and "Your layouts" (Rename or delete… under them) | (No page layouts) |
-| **Row editor** ("Edit rows" everywhere) | Customize → Rows → "Edit rows"; a row's dialog → "Edit rows"; a section's choices → "Edit rows" | Customize → "Home only" → Rows on this page; a section's "Edit rows" in Edit sections |
+| **Row editor** ("Edit rows" everywhere) | Customize → the page's own Rows ("Home only") → "Edit rows"; a row's dialog → "Edit rows"; a section's choices → "Edit rows" | Customize → "Home only" → Rows; a section's "Edit rows" in Edit sections |
 | **Menu stops** | Settings → Display → Menu stops | (No menu) |
 | **Movie night** | Menu stop "Movie night" | Library tab card "Movie night" or "Movie night with …"; the "asked" prompt |
 | **Browse more** | Movie night → Browse more | Movie night → Browse more |

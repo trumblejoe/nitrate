@@ -8,7 +8,7 @@ corners (core `look/AppTheme`); about a dozen separate layout settings decide th
 theme. A style sets them together.
 
 - In the apps the theme is called **Colors** (its lettering and corners come with it): a line of its own in Customize, with the accent (and, on TV, true black).
-- Style is at the top of Customize, set apart from the parts it sets ("Each part on its own": Colors, Layout, Rows, Information, Atmosphere). It says the style's name, and
+- Style is at the top of Customize, set apart from the parts it sets ("Every page": Colors, Layout, Rows, Information, Atmosphere; then what the page showing has to itself). It says the style's name, and
   "Steady (Custom)" once anything it sets is something else, there and in Settings → Display (`styleCalled`, from `Styles.state`'s changes).
 - Choosing another style always asks first (TV `UseStyle`, phone `UseStyle` in `CustomizePages`): that it replaces the whole look, then each part it changes here as it is now and as the
   style has it ("Colors: Glass → Marquee", core `Styles.replaces`/`byPart`), and the pages, libraries and rows set up on their own, which take it too (`Styles.whole`). Cancel has focus and changes nothing.

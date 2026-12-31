@@ -155,6 +155,8 @@ internal fun CustomizePages(state: CustomizeState, request: CustomizeRequest, ac
                     CustomizePlace.STYLE -> style(scope)
                     CustomizePlace.COLORS -> colors(scope)
                     CustomizePlace.LAYOUT -> layout(scope)
+                    CustomizePlace.HOME_OPENS -> homeOpens(scope)
+                    CustomizePlace.LIST -> scope.request.list?.let { list(scope, it) }
                     CustomizePlace.ROWS -> rows(scope)
                     CustomizePlace.ROWS_FINE -> rowsFine(scope)
                     CustomizePlace.INFORMATION -> information(scope)
@@ -186,6 +188,8 @@ private fun placeTitle(scope: Scope): String = when (scope.state.place) {
     CustomizePlace.GUIDE -> stringResource(Res.string.guide_result)
     CustomizePlace.TITLE -> stringResource(if (scope.request.titlePage != null) Res.string.library_screens_customize else Res.string.customize_titles)
     CustomizePlace.CHANGES -> scope.prefs.style?.let { pluralStringResource(Res.plurals.customize_changes, scope.changes.size, scope.changes.size, styleName(it)) }.orEmpty()
+    CustomizePlace.HOME_OPENS -> stringResource(Res.string.customize_home_opens)
+    CustomizePlace.LIST -> stringResource(Res.string.customize_page_only, scope.request.title)
     CustomizePlace.PAGE_ROWS -> stringResource(Res.string.customize_rows_on, scope.request.title)
     CustomizePlace.ROW -> scope.state.row?.title?.text().orEmpty()
 }
@@ -197,8 +201,10 @@ internal fun placeWords(state: CustomizeState, request: CustomizeRequest): Tripl
     fun words(title: String, about: String) = Triple(here, title, about)
     return when (state.place) {
         CustomizePlace.MAIN, CustomizePlace.CHANGES ->
-            if (state.everyPage) words(stringResource(Res.string.customize_whole), stringResource(Res.string.customize_whole_about))
-            else Triple(stringResource(Res.string.customize_page_only, here), stringResource(Res.string.customize_just_this), stringResource(Res.string.customize_just_this_about))
+            words(stringResource(Res.string.customize_whole), stringResource(Res.string.customize_whole_about))
+        CustomizePlace.HOME_OPENS -> words(stringResource(Res.string.customize_home_opens), stringResource(Res.string.customize_home_opens_about))
+        CustomizePlace.LIST ->
+            Triple(stringResource(Res.string.customize_page_only, here), stringResource(Res.string.customize_just_this), stringResource(Res.string.customize_just_this_about))
         CustomizePlace.STYLE -> words(stringResource(Res.string.style_title), stringResource(Res.string.customize_style_about))
         CustomizePlace.LAYOUT -> words(stringResource(Res.string.customize_layout), stringResource(Res.string.customize_layout_about))
         CustomizePlace.ROWS -> words(stringResource(Res.string.customize_rows), stringResource(Res.string.customize_rows_about))
@@ -265,71 +271,56 @@ private fun Note(words: String) = Text(words, style = MaterialTheme.typography.b
 @Composable
 private fun Chips(content: @Composable () -> Unit) = FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 
-/** Every page, or this one alone. */
-@Composable
-private fun Reach(scope: Scope) {
-    val edge = RoundedCornerShape(14.dp)
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(edge).background(Color.White.copy(alpha = 0.10f)).padding(3.dp).selectableGroup()) {
-        listOf(true to stringResource(Res.string.customize_every_page), false to stringResource(Res.string.customize_page_only, scope.request.title)).forEach { (every, words) ->
-            val on = scope.state.everyPage == every
-            Box(
-                Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(11.dp)).background(if (on) GlassTitle else Color.Transparent)
-                    .selectable(selected = on, role = Role.Tab, onClick = { scope.state.everyPage = every }).padding(horizontal = 10.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text(words, style = MaterialTheme.typography.titleSmall, color = if (on) Color(0xFF14121A) else GlassTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        }
-    }
-}
-
 // ---- The first page ----
 
 private fun LazyListScope.main(scope: Scope) {
     val state = scope.state
     val prefs = scope.prefs
-    item(key = "reach") { Reach(scope) }
-    if (state.everyPage) {
-        // On a ground of its own: it sets everything under it.
-        item(key = "style") {
-            val style = prefs.style
-            val changes = scope.changes.size
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.08f))) {
-                Way(
-                    stringResource(Res.string.style_title), styleCalled(style, custom = changes > 0),
-                    stringResource(if (style != null && style.theme == null) Res.string.customize_style_sets_layouts else Res.string.customize_style_sets), line = changes > 0,
-                ) { state.go(CustomizePlace.STYLE) }
-                if (style != null && changes > 0) Way(
-                    pluralStringResource(Res.plurals.customize_changes, changes, changes, styleName(style)), detail = stringResource(Res.string.customize_changes_detail), line = false,
-                ) { state.go(CustomizePlace.CHANGES) }
-            }
+    // On a ground of its own: it sets everything under it.
+    item(key = "style") {
+        val style = prefs.style
+        val changes = scope.changes.size
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.08f))) {
+            Way(
+                stringResource(Res.string.style_title), styleCalled(style, custom = changes > 0),
+                stringResource(if (style != null && style.theme == null) Res.string.customize_style_sets_layouts else Res.string.customize_style_sets), line = changes > 0,
+            ) { state.go(CustomizePlace.STYLE) }
+            if (style != null && changes > 0) Way(
+                pluralStringResource(Res.plurals.customize_changes, changes, changes, styleName(style)), detail = stringResource(Res.string.customize_changes_detail), line = false,
+            ) { state.go(CustomizePlace.CHANGES) }
         }
-        item(key = "parts") { Head(stringResource(Res.string.customize_parts)) }
-        item(key = "colors") { Way(stringResource(Res.string.customize_colors), stringResource(themeName(prefs.appTheme))) { state.go(CustomizePlace.COLORS) } }
-        item(key = "layout") { Way(stringResource(Res.string.customize_layout), prefs.mobileHome.label.text()) { state.go(CustomizePlace.LAYOUT) } }
-        item(key = "rows") { Way(stringResource(Res.string.customize_rows), rowsCalled(prefs)) { state.go(CustomizePlace.ROWS) } }
-        item(key = "information") { Way(stringResource(Res.string.customize_information), InformationLevel.matching(prefs)?.label?.text() ?: stringResource(Res.string.style_your_own)) { state.go(CustomizePlace.INFORMATION) } }
-        item(key = "atmosphere") { Way(stringResource(Res.string.customize_atmosphere), groundCalled(scope)) { state.go(CustomizePlace.ATMOSPHERE) } }
-        item(key = "guide") { Way(stringResource(Res.string.guide), detail = stringResource(Res.string.guide_detail)) { state.go(CustomizePlace.GUIDE) } }
-        return
     }
+    item(key = "parts") { Head(stringResource(Res.string.customize_every_page)) }
+    item(key = "colors") { Way(stringResource(Res.string.customize_colors), stringResource(themeName(prefs.appTheme))) { state.go(CustomizePlace.COLORS) } }
+    item(key = "layout") { Way(stringResource(Res.string.customize_layout), libraryView(prefs).label.text(), stringResource(Res.string.customize_libraries_open)) { state.go(CustomizePlace.LAYOUT) } }
+    item(key = "rows") { Way(stringResource(Res.string.customize_rows), rowsCalled(prefs)) { state.go(CustomizePlace.ROWS) } }
+    item(key = "information") { Way(stringResource(Res.string.customize_information), InformationLevel.matching(prefs)?.label?.text() ?: stringResource(Res.string.style_your_own)) { state.go(CustomizePlace.INFORMATION) } }
+    item(key = "atmosphere") { Way(stringResource(Res.string.customize_atmosphere), groundCalled(scope)) { state.go(CustomizePlace.ATMOSPHERE) } }
+    // What this page can have to itself.
     val list = scope.request.list
-    if (list != null) return item(key = "list") {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ListSections(list) { name, detail, change -> state.choose(name, detail) { list.vm.update(change)?.join() } }
+    val panel = scope.request.panel
+    if (list != null || panel != null) item(key = "page") { Head(stringResource(Res.string.customize_page_only, scope.request.title)) }
+    if (list != null) item(key = "list") {
+        val shown by list.vm.state.collectAsStateWithLifecycle()
+        Way(stringResource(Res.string.customize_sheet_view), shown.options.view.let { if (it.tvOnly) BrowseView.GRID else it }.label.text(), stringResource(Res.string.customize_list_detail)) { state.go(CustomizePlace.LIST) }
+    }
+    if (panel != null) {
+        val owner = PageLooks.ownerOf(panel.vm.pageKey)
+        if (owner == PageKeys.HOME) item(key = "home-opens") { Way(stringResource(Res.string.customize_home_opens), prefs.mobileHome.label.text()) { state.go(CustomizePlace.HOME_OPENS) } }
+        item(key = "page-rows") {
+            val own = scope.rowLooks.count { it.page == owner }
+            Way(
+                stringResource(Res.string.customize_rows), if (own == 0) stringResource(Res.string.customize_same_as_every) else pluralStringResource(Res.plurals.customize_rows_own_count, own, own),
+                stringResource(Res.string.customize_page_rows_detail),
+            ) { state.go(CustomizePlace.PAGE_ROWS) }
+        }
+        item(key = "title-themes") {
+            val name = stringResource(Res.string.customize_title_themes)
+            val detail = stringResource(if (owner in prefs.titleThemes) Res.string.customize_title_themes_detail else Res.string.customize_same_as_every)
+            Toggle(name, detail, TitleThemes.on(prefs, owner)) { on -> scope.switch(name) { Atmosphere.withTitleThemes(it, owner, on, everyPage = false) } }
         }
     }
-    val panel = scope.request.panel ?: return
-    val home = panel.vm.pageKey == PageKeys.HOME
-    if (home) item(key = "home-opens") { Way(stringResource(Res.string.customize_home_opens), prefs.mobileHome.label.text()) { state.go(CustomizePlace.LAYOUT) } }
-    item(key = "page-rows") {
-        val count = shownRows(panel).size
-        Way(stringResource(Res.string.customize_page_rows), pluralStringResource(Res.plurals.customize_row_count, count, count), stringResource(Res.string.customize_page_rows_detail)) { state.go(CustomizePlace.PAGE_ROWS) }
-    }
-    item(key = "title-themes") {
-        val owner = PageLooks.ownerOf(panel.vm.pageKey)
-        val name = stringResource(Res.string.customize_title_themes)
-        Toggle(name, stringResource(Res.string.customize_title_themes_detail), TitleThemes.on(prefs, owner)) { on -> scope.switch(name) { TitleThemes.set(it, owner, on) } }
-    }
-    item(key = "same") { Note(stringResource(Res.string.customize_page_note)) }
+    item(key = "guide") { Way(stringResource(Res.string.guide), detail = stringResource(Res.string.guide_detail)) { state.go(CustomizePlace.GUIDE) } }
 }
 
 /** The style by name, "Steady (Custom)" once anything it sets is something else, or "Your own". */
@@ -492,18 +483,30 @@ private fun LazyListScope.colors(scope: Scope) {
 
 // ---- Layout ----
 
-private fun LazyListScope.layout(scope: Scope) {
-    item(key = "home") {
-        Head(stringResource(Res.string.customize_home_opens))
+/** How libraries open on the phone: views only the TV has show as posters. */
+private fun libraryView(prefs: DisplayPrefs): BrowseView = prefs.libraryView.let { if (it.tvOnly) BrowseView.GRID else it }
+
+private fun LazyListScope.homeOpens(scope: Scope) = item(key = "home") {
+    Column {
         MobileHome.entries.forEach { h ->
             val name = h.label.text()
             val detail = h.detail.text()
             OneOf(name, detail, scope.prefs.mobileHome == h) { scope.save(name, detail) { it.copy(mobileHome = h) } }
         }
     }
+}
+
+/** A full list's own view, saved with that list. */
+private fun LazyListScope.list(scope: Scope, list: ListPanel) = item(key = "list") {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ListSections(list) { name, detail, change -> scope.state.choose(name, detail) { list.vm.update(change)?.join() } }
+    }
+}
+
+private fun LazyListScope.layout(scope: Scope) {
     item(key = "libraries") {
         var all by rememberSaveable { mutableStateOf(false) }
-        val now = scope.prefs.libraryView.let { if (it.tvOnly) BrowseView.GRID else it }
+        val now = libraryView(scope.prefs)
         val about = stringResource(Res.string.customize_libraries_about)
         Head(stringResource(Res.string.customize_libraries_open))
         Chips {
@@ -844,7 +847,7 @@ private fun PageRows(scope: Scope, modifier: Modifier, bottom: Dp) {
                 e.hidden -> stringResource(Res.string.customize_row_hidden)
                 row == null -> stringResource(Res.string.customize_row_empty)
                 e.rowKey in own -> { val look = (overrides[row.key] ?: row.defaultDisplay).normalized(); stringResource(Res.string.customize_row_own, RowPick.matching(look)?.label?.text() ?: look.styleLabel.text()) }
-                else -> stringResource(Res.string.customize_row_as_every)
+                else -> stringResource(Res.string.customize_same_as_every)
             }
         },
         onOrder = { ids, e -> names.launch { state.choose(getString(Res.string.customize_moved, vm.titleOf(e).string()), picked = false) { vm.arrange(ids)?.join() } } },
@@ -885,7 +888,7 @@ private fun OneRow(scope: Scope) {
     var changing by remember { mutableStateOf(false) }
     Column {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val same = stringResource(Res.string.customize_as_every_page)
+            val same = stringResource(Res.string.customize_same_as_every)
             RowLookControls(
                 display.takeIf { own }, base = display,
                 first = { FilterChip(selected = !own, onClick = { if (own) scope.state.choose(same) { user -> clearRowLooks(user, setOf(row.key)) } }, label = { Text(same) }) },

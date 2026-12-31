@@ -69,7 +69,9 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Each page of the Customize sheet; [under] is where Back goes. */
 enum class CustomizePlace {
-    MAIN, STYLE, COLORS, LAYOUT, ROWS, ROWS_FINE, INFORMATION, INFORMATION_FINE, ATMOSPHERE, CHANGES, PAGE_ROWS, ROW,
+    MAIN, STYLE, COLORS, LAYOUT, ROWS, ROWS_FINE, INFORMATION, INFORMATION_FINE, ATMOSPHERE, CHANGES,
+    /** This page alone: how Home opens, its rows and one of them, or a full list's own view. */
+    HOME_OPENS, PAGE_ROWS, ROW, LIST,
     /** On a film's, show's, season's or episode's page. */
     TITLE, TITLE_FINE,
     /** Help me choose: the questions one at a time over everything, then the look they make. */
@@ -103,8 +105,6 @@ class CustomizeState(private val container: AppContainer) {
     /** The pages gone through, the last one showing. */
     var path by mutableStateOf(listOf(CustomizePlace.MAIN))
         private set
-    /** Every page's settings, or this page's alone. */
-    var everyPage by mutableStateOf(true)
     /** The row being looked at, outlined on the page. */
     var row by mutableStateOf<MediaRow?>(null)
     /** Help me choose, while it's open. */
@@ -122,7 +122,6 @@ class CustomizeState(private val container: AppContainer) {
     fun open(r: CustomizeRequest) {
         steps.clear()
         row = r.row
-        everyPage = r.row == null && r.list == null && r.panel?.vm?.pageKey == dev.raven.core.pages.PageKeys.HOME
         path = generateSequence(r.start) { it.under }.toList().reversed()
         guide = if (r.start == CustomizePlace.GUIDE) LookGuide() else null
         trying = null
@@ -153,7 +152,6 @@ class CustomizeState(private val container: AppContainer) {
     fun leaveGuide(saved: Boolean = false) {
         if (saved) { settling = true; request?.panel?.vm?.settleTried() } else untry()
         guide = null
-        everyPage = true
         path = listOf(CustomizePlace.MAIN)
     }
 
@@ -354,7 +352,7 @@ private fun Words(state: CustomizeState, request: CustomizeRequest, modifier: Mo
  * list ([list]), or a title's page ([titlePage]); [onDismiss] once it's closed.
  */
 @Composable
-fun CustomizeSheet(row: MediaRow?, panel: PagePanel?, onDismiss: () -> Unit, list: ListPanel? = null, start: CustomizePlace = if (row != null) CustomizePlace.ROW else CustomizePlace.MAIN, titlePage: DetailsPageKind? = null) {
+fun CustomizeSheet(row: MediaRow?, panel: PagePanel?, onDismiss: () -> Unit, list: ListPanel? = null, start: CustomizePlace = if (row != null) CustomizePlace.ROW else if (list != null) CustomizePlace.LIST else CustomizePlace.MAIN, titlePage: DetailsPageKind? = null) {
     val state = LocalCustomize.current ?: return
     DisposableEffect(state) {
         val request = CustomizeRequest(row, panel, list, titlePage, start, onDismiss)
