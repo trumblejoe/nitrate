@@ -5463,8 +5463,60 @@ class TvScreenshotTest {
                 )
             }
         }
-        if (open) dev.raven.tv.ui.player.TrackDialog("Subtitles", markedChoices, 3, onSelect = { open = false }, onDismiss = { open = false }, anchor = focus.bounds["Subtitles"])
+        if (open) dev.raven.tv.ui.player.TrackDialog("Subtitles", markedChoices, 3, onSelect = { open = false }, onDismiss = { open = false }, anchor = androidx.compose.runtime.remember { focus.bounds["Subtitles"] }, inPage = true)
         androidx.compose.runtime.LaunchedEffect(Unit) { focus.playPause() }
+    }
+
+    /**
+     * The player's lists stand in its own window, never one of their own (which blinked over Raven's decoder on a Fire TV):
+     * they open beside their button on the track in use, focus stays inside, and one Back closes them, focus back on the button.
+     */
+    @Test fun playerListsInItsOwnWindow() = shoot("tv-player-lists-own-window", act = {
+        fun windows() = compose.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().size
+        fun open() = compose.onAllNodes(androidx.compose.ui.test.isDialog()).fetchSemanticsNodes().isNotEmpty()
+        compose.waitUntil(10_000) { settle(200); compose.onAllNodes(androidx.compose.ui.test.hasText("Audio") and androidx.compose.ui.test.isEnabled() and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        for (name in listOf("Subtitles", "Audio")) {
+            repeat(6) { if (!focusedIs(name)) press(if (name == "Audio") "left" else "right") }
+            check(focusedIs(name)) { "should reach $name; focused: ${focusedNodes()}" }
+            press("ok")
+            settle(500)
+            check(open()) { "$name opens its list" }
+            check(windows() == 1) { "$name's list has a window of its own" }
+            check(!focusedIs(name)) { "the list has focus, not the button; focused: ${focusedNodes()}" }
+            repeat(8) { press("down") }
+            press("left", "right", "up", "up", "up", "up", "up", "up", "up", "up", "up", "up")
+            val inside = compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog())).fetchSemanticsNodes()
+            check(inside.isNotEmpty()) { "focus stays in the list; focused: ${focusedNodes()}" }
+            press("back")
+            settle(500)
+            check(!open()) { "one Back closes $name's list" }
+            check(focusedIs(name)) { "and focus is back on its button; focused: ${focusedNodes()}" }
+        }
+        press("ok")
+        settle(500)
+    }) { c ->
+        dev.raven.tv.ui.player.PlayerScreen(c.server, c.playbackSettings, "s1e2", fromStart = true, onExit = {})
+    }
+
+    /** The fixer in the player's window while the server is still being asked: it holds focus with nothing in it to press, then hands it to the first fix. */
+    @Test fun playerFixerInItsOwnWindow() {
+        var diagnosis by androidx.compose.runtime.mutableStateOf<dev.raven.core.playback.PlaybackDiagnosis?>(null)
+        shoot("tv-player-fixer-own-window", act = {
+            check(!focusedIs("Behind")) { "the page behind has let go of focus; focused: ${focusedNodes()}" }
+            press("down", "left")
+            check(!focusedIs("Behind")) { "and can't take it; focused: ${focusedNodes()}" }
+            diagnosis = dev.raven.core.playback.PlaybackDiagnosis(dev.raven.core.playback.PlaybackQuality.ORIGINAL, dev.raven.core.words.Words.plain("Plays as it is"), emptyList())
+            settle(500)
+            check(focusedIs("Close")) { "then its first choice has it; focused: ${focusedNodes()}" }
+        }) { _ ->
+            val behind = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+            Box(Modifier.fillMaxSize()) {
+                dev.raven.tv.ui.theme.Button(onClick = {}, modifier = Modifier.focusRequester(behind)) { androidx.tv.material3.Text("Behind") }
+                var asked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                androidx.compose.runtime.LaunchedEffect(Unit) { behind.requestFocus(); asked = true }
+                if (asked) dev.raven.tv.ui.player.PlaybackFixDialog(diagnosis, null, onFix = {}, onDismiss = {}, inPage = true)
+            }
+        }
     }
 
     /** The real player before it's ready (buttons not yet usable): where focus is still shows plainly. */

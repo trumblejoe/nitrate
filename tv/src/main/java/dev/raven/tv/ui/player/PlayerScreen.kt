@@ -134,8 +134,8 @@ private object ChatKeptOpen {
     }
 }
 
-/** Panels shown as dialogs (their own window, with focus of their own). */
-private val DIALOG_PANELS = setOf(Panel.AUDIO, Panel.SUBTITLES, Panel.FIX)
+/** The lists and the fixer, over the controls: they hold focus until they close. */
+private val LIST_PANELS = setOf(Panel.AUDIO, Panel.SUBTITLES, Panel.FIX)
 
 /** The With… button's place for focus (its label changes with who's watching). */
 private const val WITH_KEY = "with"
@@ -478,7 +478,7 @@ fun PlayerScreen(
             }
             // Focus lost (what had it went away) with no pop-up, dialog or side panel open: put it
             // back after a moment, so the remote never goes dead.
-            val dialogOpen = panel in DIALOG_PANELS || person != null || stillAsk != null || openPanel != null || panelFocused
+            val dialogOpen = panel in LIST_PANELS || person != null || stillAsk != null || openPanel != null || panelFocused
             lostFocusTicks = if (!playerHasFocus && !dialogOpen) lostFocusTicks + 1 else 0
             if (lostFocusTicks >= 3) { lostFocusTicks = 0; refocus() }
             delay(250)
@@ -508,7 +508,7 @@ fun PlayerScreen(
         if (panel != Panel.NONE) { panelWasOpen = true; return@LaunchedEffect }
         if (!panelWasOpen) return@LaunchedEffect
         panelWasOpen = false
-        // Once the dialog's window has gone and this one has focus again.
+        // Once what had focus has gone.
         delay(50)
         controlFocus.restore()
     }
@@ -768,10 +768,10 @@ fun PlayerScreen(
                 // it hide them again instead of leaving.
                 if (event.key == Key.Back || event.key == Key.Escape) return@onPreviewKeyEvent false
                 // The remote's menu key (≡) shows the controls, and hides them again; with More or
-                // Info open it closes that, back to the controls.
+                // Info (or a list) open it closes that, back to the controls.
                 if (event.key == Key.Menu && openPanel == null) {
                     if (event.type == KeyEventType.KeyUp) when {
-                        panel == Panel.MORE || panel == Panel.INFO || panel == Panel.CHAT -> panel = Panel.NONE
+                        panel == Panel.MORE || panel == Panel.INFO || panel == Panel.CHAT || panel in LIST_PANELS -> panel = Panel.NONE
                         controlsVisible -> { controlsVisible = false; runCatching { rootFocus.requestFocus() } }
                         else -> touch()
                     }
@@ -1224,23 +1224,44 @@ fun PlayerScreen(
             modifier = Modifier.align(Alignment.TopEnd).padding(32.dp)
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), MaterialTheme.shapes.medium).padding(horizontal = 16.dp, vertical = 10.dp),
         )
+
+        // The lists and the fixer are drawn here, in the player's own window, over everything else: in one of their own
+        // they blinked over the pictures Raven's decoder draws (a Fire TV has one layer more to put together, and a dim one).
+        if (panel in LIST_PANELS) Apart {
+            // Where the button was as it was pressed: it shrinks back once the list has focus.
+            val audio = stringResource(R.string.player_screen_audio)
+            val subtitles = stringResource(R.string.player_screen_subtitles)
+            val beside = remember(panel) { besideButton(if (panel == Panel.AUDIO) audio else subtitles) }
+            when {
+                panel == Panel.FIX && capabilities != null -> {
+                    val diagnosis by androidx.compose.runtime.produceState<dev.raven.core.playback.PlaybackDiagnosis?>(null, plan) {
+                        value = session.diagnosis(capabilities)
+                    }
+                    PlaybackFixDialog(
+                        diagnosis = diagnosis,
+                        error = null,
+                        onFix = { fix -> session.applyFix(fix); panel = Panel.NONE },
+                        onDismiss = { panel = Panel.NONE },
+                        report = reports,
+                        playing = { session.report() },
+                        inPage = true,
+                    )
+                }
+                p != null && panel == Panel.AUDIO -> TrackDialog(
+                    audio, p.source.audioChoices(session.trackLabels(p)), p.audioIndex,
+                    onSelect = { selectTrack(StreamKind.AUDIO, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE },
+                    anchor = beside, inPage = true,
+                )
+                p != null && panel == Panel.SUBTITLES -> TrackDialog(
+                    subtitles, p.source.subtitleChoices(session.trackLabels(p)), p.subtitleIndex,
+                    onSelect = { selectTrack(StreamKind.SUBTITLE, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE },
+                    anchor = beside, inPage = true,
+                )
+            }
+        }
     }
     }
 
-    val p = plan
-    if (panel == Panel.FIX && capabilities != null) {
-        val diagnosis by androidx.compose.runtime.produceState<dev.raven.core.playback.PlaybackDiagnosis?>(null, plan) {
-            value = session.diagnosis(capabilities)
-        }
-        PlaybackFixDialog(
-            diagnosis = diagnosis,
-            error = null,
-            onFix = { fix -> session.applyFix(fix); panel = Panel.NONE },
-            onDismiss = { panel = Panel.NONE },
-            report = reports,
-            playing = { session.report() },
-        )
-    }
     // The button went (the title stopped being shared, or the session ended) while its panel was open.
     LaunchedEffect(groupLabel == null) { if (groupLabel == null && panel == Panel.GROUP) panel = Panel.NONE }
     LaunchedEffect(chatLabel == null) { if (chatLabel == null && panel == Panel.CHAT) panel = Panel.NONE }
@@ -1248,12 +1269,6 @@ fun PlayerScreen(
     person?.let { who ->
         // Focus stays on their photo in the cast strip; the controls stay up a while longer.
         PersonDialog(repository, who, item, onDismiss = { person = null; touch() }, onOpenPage = onOpenPerson?.let { open -> { person = null; open(who) } })
-    }
-    if (p != null && panel == Panel.AUDIO) {
-        TrackDialog(stringResource(R.string.player_screen_audio), p.source.audioChoices(session.trackLabels(p)), p.audioIndex, onSelect = { selectTrack(StreamKind.AUDIO, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE }, anchor = besideButton(stringResource(R.string.player_screen_audio)))
-    }
-    if (p != null && panel == Panel.SUBTITLES) {
-        TrackDialog(stringResource(R.string.player_screen_subtitles), p.source.subtitleChoices(session.trackLabels(p)), p.subtitleIndex, onSelect = { selectTrack(StreamKind.SUBTITLE, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE }, anchor = besideButton(stringResource(R.string.player_screen_subtitles)))
     }
 }
 

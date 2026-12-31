@@ -34,7 +34,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.semantics.dialog
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import dev.raven.tv.ui.theme.Button
@@ -103,15 +108,49 @@ fun TvDialog(onDismiss: () -> Unit, width: Int = 520, header: (@Composable () ->
 
 /**
  * A side panel like [TvDialog] whose [content] arranges and scrolls itself (a `LazyColumn` of choices
- * takes the panel's height): track lists, fixes, Add to.
+ * takes the panel's height): track lists, fixes, Add to. [inPage]: see [PanelHolder].
  */
 @Composable
-fun TvPanel(onDismiss: () -> Unit, width: Int = 520, content: @Composable () -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+fun TvPanel(onDismiss: () -> Unit, width: Int = 520, inPage: Boolean = false, content: @Composable () -> Unit) {
+    PanelHolder(onDismiss, inPage, shade = 0.3f) {
         SidePanel(width) {
             androidx.compose.foundation.layout.Box(Modifier.ignoreHeldSelect().fillMaxSize().padding(horizontal = 32.dp, vertical = 40.dp)) { content() }
         }
     }
+}
+
+/**
+ * What a panel stands in: a window of its own, or ([inPage]) the page itself, filling the box it's called in.
+ * The player's panels are in the page: over pictures Raven's own decoder draws, a second window and its
+ * dimming made the panel blink on a Fire TV. In the page it does what the window would: shades what's
+ * behind ([shade]), holds focus until it closes (its own while there's nothing in it to focus yet), and Back closes it.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun PanelHolder(onDismiss: () -> Unit, inPage: Boolean, shade: Float, content: @Composable () -> Unit) {
+    if (!inPage) {
+        Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false), content = content)
+        return
+    }
+    val holder = remember { FocusRequester() }
+    val inside = remember { booleanArrayOf(false) }
+    val dark = remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { dark.animateTo(shade, androidx.compose.animation.core.tween(160)) }
+    androidx.compose.foundation.layout.Box(
+        Modifier.fillMaxSize()
+            .semantics { dialog() }
+            .drawBehind { drawRect(androidx.compose.ui.graphics.Color.Black, alpha = dark.value) }
+            .onKeyEvent { e ->
+                if (e.key != Key.Back && e.key != Key.Escape) return@onKeyEvent false
+                if (e.type == KeyEventType.KeyUp) onDismiss()
+                true
+            }
+            .onFocusChanged { inside[0] = it.hasFocus }
+            .focusProperties { exit = { FocusRequester.Cancel } }
+            .focusRequester(holder)
+            .focusable(),
+    ) { content() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (!inside[0]) runCatching { holder.requestFocus() } }
 }
 
 /**
@@ -171,10 +210,11 @@ val LocalChoicesToTheRight = androidx.compose.runtime.compositionLocalOf { false
  * when there's more room there (or to its right: [LocalChoicesToTheRight]), kept on the screen, with a small point aimed at the button. Like the
  * side panels it holds focus until it closes and Back closes it. The [content] gets a bounded height:
  * a `LazyColumn` inside takes what's left (`Modifier.weight(1f, fill = false)` in a column).
+ * [inPage]: see [PanelHolder].
  */
 @Composable
-fun AnchoredPanel(anchor: androidx.compose.ui.geometry.Rect, onDismiss: () -> Unit, width: Int = 440, content: @Composable () -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+fun AnchoredPanel(anchor: androidx.compose.ui.geometry.Rect, onDismiss: () -> Unit, width: Int = 440, inPage: Boolean = false, content: @Composable () -> Unit) {
+    PanelHolder(onDismiss, inPage, shade = 0.2f) {
         // The page stays in view around it: the lightest shade, the button it points at still readable.
         val view = androidx.compose.ui.platform.LocalView.current
         androidx.compose.runtime.SideEffect {
@@ -257,8 +297,8 @@ fun AnchoredPanel(anchor: androidx.compose.ui.geometry.Rect, onDismiss: () -> Un
 
 /** Choices beside their button when it's known ([AnchoredPanel]), else in the side panel ([TvPanel]). */
 @Composable
-fun ChoicesPanel(anchor: androidx.compose.ui.geometry.Rect?, onDismiss: () -> Unit, width: Int = 520, content: @Composable () -> Unit) {
-    if (anchor != null) AnchoredPanel(anchor, onDismiss, width.coerceAtMost(480), content) else TvPanel(onDismiss, width, content)
+fun ChoicesPanel(anchor: androidx.compose.ui.geometry.Rect?, onDismiss: () -> Unit, width: Int = 520, inPage: Boolean = false, content: @Composable () -> Unit) {
+    if (anchor != null) AnchoredPanel(anchor, onDismiss, width.coerceAtMost(480), inPage, content) else TvPanel(onDismiss, width, inPage, content)
 }
 
 /**

@@ -48,6 +48,8 @@ fun PlaybackFixDialog(
     report: dev.raven.android.AppContainer? = null,
     /** The playback on screen, when the fixer is opened from the player. */
     playing: (() -> dev.raven.android.PlayerReport)? = null,
+    /** Drawn in the page rather than in a window of its own: the player's. */
+    inPage: Boolean = false,
 ) {
     val focus = remember { FocusRequester() }
     var reporting by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<dev.raven.android.PlayerReport?>(null) }
@@ -58,7 +60,7 @@ fun PlaybackFixDialog(
     }
     // Focus starts on the first fix that can be applied here, else on Close.
     val firstFix = diagnosis?.findings?.flatMap { it.fixes }?.firstOrNull(canApply)
-    dev.raven.tv.ui.lists.TvPanel(onDismiss, width = 680) {
+    dev.raven.tv.ui.lists.TvPanel(onDismiss, width = 680, inPage = inPage) {
         Column(
             Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),

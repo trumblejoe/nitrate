@@ -39,10 +39,12 @@ fun TrackDialog(
     onRemove: ((TrackChoice) -> Unit)? = null,
     /** The button it opened from (its bounds in the window): the list opens beside it, else in the side panel. */
     anchor: androidx.compose.ui.geometry.Rect? = null,
+    /** Drawn in the page rather than in a window of its own: the player's. */
+    inPage: Boolean = false,
 ) {
     val focus = remember { FocusRequester() }
     var confirming by remember { mutableStateOf<Int?>(null) }
-    dev.raven.tv.ui.lists.ChoicesPanel(anchor, onDismiss, width = 520) {
+    dev.raven.tv.ui.lists.ChoicesPanel(anchor, onDismiss, width = 520, inPage = inPage) {
         Column(Modifier.fillMaxWidth()) {
             Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
             if (choices.isEmpty()) Text(stringResource(R.string.track_dialogs_no_tracks), color = MaterialTheme.colorScheme.onSurfaceVariant)
