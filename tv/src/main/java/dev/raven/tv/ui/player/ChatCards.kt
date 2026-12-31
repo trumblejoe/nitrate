@@ -28,7 +28,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -119,13 +118,8 @@ internal fun BoxScope.PlayerChat(
     val people = chip?.group?.others.orEmpty()
     val colours = remember(people, history) { coloursFor(people.map { it.name } + history.map { it.userName }) }
     val today = remember { "${System.currentTimeMillis() / 86_400_000}" }
-    // The title's quick replies (the usual ones until its own are worked out: an episode's show is asked for once).
-    // Keyed whole, so a new title never shows the one before's.
-    val picks by key(item?.id) {
-        produceState(remember { container?.quickPicksReady(item) ?: QuickPicks.PLAIN }, open) {
-            if (open && item != null && container != null) container.quickPicksFlow(item).collect { value = it }
-        }
-    }
+    // The title's quick replies: the usual ones until its own come with its conversations.
+    val picks by remember(chat, container) { container?.chatPicks(chat) ?: chat.picks }.collectAsState(chat.picks.value)
     var fromWhole by remember { mutableStateOf(false) }
     LaunchedEffect(open, whole) { fromWhole = open && whole }
     CompositionLocalProvider(

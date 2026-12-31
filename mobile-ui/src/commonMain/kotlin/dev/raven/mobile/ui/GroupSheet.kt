@@ -54,9 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -219,16 +217,10 @@ internal object ChatKeptOpen {
     }
 }
 
-/** The title's quick replies (the usual ones until its own are worked out: an episode's show is asked for once). */
+/** [chat]'s quick replies (the usual ones until its title's own come), the user's most used first. */
 @Composable
-internal fun rememberPicks(actions: AppActions, item: MediaItem?): QuickPicks {
-    val container = actions.container
-    // Keyed whole, so a new title never shows the one before's.
-    val picks by key(item?.id) {
-        produceState(remember { container.quickPicksReady(item) }) {
-            if (item != null) container.quickPicksFlow(item).collect { value = it }
-        }
-    }
+internal fun rememberPicks(actions: AppActions, chat: TimelineChat): QuickPicks {
+    val picks by remember(chat) { actions.container.chatPicks(chat) }.collectAsState(chat.picks.value)
     return picks
 }
 
@@ -249,7 +241,7 @@ fun PlayerChatPane(
     onClose: () -> Unit,
 ) {
     val container = actions.container
-    val picks = rememberPicks(actions, item)
+    val picks = rememberPicks(actions, chat)
     // The title's artwork behind it and its colour through it; people's own pictures.
     val art = remember(item?.id) { dev.raven.showviews.chatArtUrl(container.server, item) }
     val today = remember { "${dev.raven.android.nowMs() / 86_400_000}" }

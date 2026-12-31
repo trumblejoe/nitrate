@@ -301,6 +301,12 @@ public static class LogicServices
                 sp.GetRequiredService<ILogger<Raven.Companion.Titles.TitleFollower>>());
         });
         serviceCollection.AddHostedService<Raven.Companion.Titles.TitleFollowing>();
+        // Titles' own quick replies for their chats, worked out as titles come and change.
+        serviceCollection.AddSingleton(sp => new Raven.Companion.Replies.TitleReplies(
+            sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(), sp.GetRequiredService<MediaBrowser.Controller.Library.ILibraryManager>(), TimeProvider.System));
+        serviceCollection.AddHostedService(sp => new Raven.Companion.Replies.TitleRepliesKeeping(
+            sp.GetRequiredService<Raven.Companion.Replies.TitleReplies>(), sp.GetRequiredService<MediaBrowser.Controller.Library.ILibraryManager>(), TimeProvider.System,
+            sp.GetRequiredService<ILogger<Raven.Companion.Replies.TitleRepliesKeeping>>()));
         // What was a deleted account's alone goes with it.
         serviceCollection.AddSingleton(sp => new Raven.Companion.Accounts.AccountKeeper(
             sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),

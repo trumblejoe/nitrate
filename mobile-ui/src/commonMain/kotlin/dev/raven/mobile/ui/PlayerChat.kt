@@ -139,7 +139,7 @@ fun BoxScope.PlayerChatOver(
         val place = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
         if (passing && !open) PassingCards(chat, place.padding(start = 16.dp, top = 12.dp + below))
         AnimatedVisibility(open, place.padding(start = 16.dp, top = 12.dp, end = 16.dp), enter = fadeIn(tween(FADE_MS)), exit = fadeOut(tween(FADE_MS))) {
-            val picks = rememberPicks(actions, item)
+            val picks = rememberPicks(actions, chat)
             ChatCorner(
                 chat, positionMs, picks, onShowAll = onShowAll, onClose = onClose,
                 onTurn = { on -> turnGroupChat(actions, chat, on, positionMs()) }, onSaid = { container.replySent(it, picks) },

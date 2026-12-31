@@ -1157,6 +1157,7 @@ class JellyfinClient(
                 page.notes.map { it.toNote() },
                 solo = page.individual.map { it.toThread() },
                 soloOn = companionHas("solothreads"),
+                quick = page.quick?.let { dev.raven.core.companion.TitleReplies(it.names, it.emojis, it.kinds) },
             )
         }
 

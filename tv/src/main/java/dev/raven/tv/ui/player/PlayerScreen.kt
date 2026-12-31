@@ -964,11 +964,7 @@ fun PlayerScreen(
         }
         if (groupChat != null && chatLabel != null && item != null) {
             // The chat on the user's phones' remotes too: what they send is posted here, as this TV.
-            val chatPicks by androidx.compose.runtime.key(item?.id) {
-                androidx.compose.runtime.produceState(remember { watchGroups?.quickPicksReady(item) ?: dev.raven.core.companion.QuickPicks.PLAIN }) {
-                    item?.let { i -> watchGroups?.let { g -> g.quickPicksFlow(i).collect { value = it } } }
-                }
-            }
+            val chatPicks by remember(groupChat, watchGroups) { watchGroups?.chatPicks(groupChat) ?: groupChat.picks }.collectAsState(groupChat.picks.value)
             ChatOnPhones(
                 remote, repository.deviceId, item!!.id, groupChat,
                 who = dev.raven.core.partners.WithChip.chatWho(withChip, groupSession?.title ?: syncGroup?.name ?: noteGroups.firstOrNull()?.title).text(),

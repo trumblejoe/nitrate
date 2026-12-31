@@ -81,6 +81,8 @@ data class TitleThreads(
     val notes: List<TimelineNote>,
     val solo: List<ChatThread> = emptyList(),
     val soloOn: Boolean = false,
+    /** The part's own quick replies, as the Companion keeps them; null when it has none yet. */
+    val quick: TitleReplies? = null,
 ) {
     /** The viewer's own Individual threads. */
     val mine: List<ChatThread> get() = solo.filter { it.sharedBy == null }

@@ -254,6 +254,11 @@ class TimelineChat(
     /** This device is in a Live Group Session: reactions show with who left them ([sessionReactions]). */
     val inSession: Boolean get() = sessionId != null
 
+    private val _picks = MutableStateFlow(QuickPicks.PLAIN)
+    /** The title's quick replies: the usual ones until its conversations are loaded, which bring its own. */
+    val picks: StateFlow<QuickPicks> = _picks
+    private var quick: TitleReplies? = null
+
     private val _groups = MutableStateFlow<List<NoteGroup>>(emptyList())
     /** The viewer's watch groups on this title (empty: notes can't be written here). */
     val groups: StateFlow<List<NoteGroup>> = _groups
@@ -382,6 +387,10 @@ class TimelineChat(
      * replay too, once the part's threads are known).
      */
     fun start(itemId: String, startMs: Long, pick: ChatPick? = null, onFor: (List<String>) -> Boolean) {
+        if (this.itemId != itemId) {
+            quick = null
+            _picks.value = QuickPicks.PLAIN
+        }
         this.itemId = itemId
         this.onFor = onFor
         turned = pick != null
@@ -559,6 +568,10 @@ class TimelineChat(
                 load()
             }
             return
+        }
+        if (page.quick != null && page.quick != quick) {
+            quick = page.quick
+            _picks.value = QuickReplies.picks(page.quick)
         }
         _hasThreads.value = true
         _groups.value = page.groups

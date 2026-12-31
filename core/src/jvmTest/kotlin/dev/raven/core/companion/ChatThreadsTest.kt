@@ -76,7 +76,8 @@ class TimelineChatThreadsTest {
             ThreadGroup("g1", "The Bear", "show", canStart = true, threads = listOf(ChatThread("now", 2, 2, current = true), ChatThread("old", 1, 2))),
             ThreadGroup("g2", "The Bear", "show", canStart = false, threads = listOf(ChatThread("theirs", 1, 1, current = true))),
         )
-        override suspend fun titleThreads(itemId: String) = TitleThreads(listOf(NoteGroup("g1", "The Bear"), NoteGroup("g2", "The Bear")), threads, notes)
+        override suspend fun titleThreads(itemId: String) = TitleThreads(listOf(NoteGroup("g1", "The Bear"), NoteGroup("g2", "The Bear")), threads, notes, quick = quick[itemId])
+        val quick = mutableMapOf<String, TitleReplies>()
         override suspend fun titleNotes(itemId: String): TitleNotes { noteLoads++; return TitleNotes(emptyList(), emptyList()) }
         override suspend fun threadNotes(itemId: String, threadId: String) = if (threadId == "old") older else emptyList()
         override suspend fun pinNote(itemId: String, positionMs: Long, kind: ChatKind, text: String, sessionId: String?, groupIds: List<String>?): TimelineNote {
@@ -91,6 +92,17 @@ class TimelineChatThreadsTest {
         override suspend fun playAlong(sessionId: String, itemId: String, chatId: String?) { along += chatId }
         override suspend fun sessionChat(sessionId: String, itemId: String) = SessionChat("now", along.lastOrNull(), "me", if (along.lastOrNull() == "old") older else emptyList())
         override suspend fun chatMessages(groupId: String, after: Long, waitMs: Int): ChatPage = kotlinx.coroutines.awaitCancellation()
+    }
+
+    @Test fun aTitlesOwnQuickRepliesComeWithItsConversationsAndNeverStayForTheNext() = runTest(UnconfinedTestDispatcher()) {
+        val server = Server().apply { quick["ep1"] = TitleReplies(listOf("Carmy"), listOf("🍳")) }
+        val chat = TimelineChat(server, backgroundScope, { "me" }, null, threadsOn = { true }) { 0 }
+        assertEquals(QuickPicks.PLAIN, chat.picks.value)
+        chat.start("ep1", 0) { true }
+        assertEquals("🍳", chat.picks.value.emojis.first())
+        // The next title has none kept yet: the usual ones.
+        chat.start("ep2", 0) { true }
+        assertEquals(QuickPicks.PLAIN, chat.picks.value)
     }
 
     @Test fun theGroupsConversationPopsUpAsItsReachedAndWhatsWrittenGoesIntoIt() = runTest(UnconfinedTestDispatcher()) {

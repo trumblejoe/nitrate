@@ -638,7 +638,12 @@ internal data class ThreadsPageDto(
     val groups: List<NoteGroupDto> = emptyList(), val threads: List<ThreadGroupDto> = emptyList(), val notes: List<NoteDto> = emptyList(),
     /** The caller's own Individual threads (newest first, the first current), then those shared with them (`solothreads`). */
     val individual: List<ThreadViewDto> = emptyList(),
+    val quick: TitleRepliesDto? = null,
 )
+
+/** A title's own quick replies (the Companion's `TitleRepliesView`). */
+@Serializable
+internal data class TitleRepliesDto(val names: List<String> = emptyList(), val emojis: List<String> = emptyList(), val kinds: List<String> = emptyList())
 
 @Serializable
 internal data class ThreadPostDto(val itemId: String, val groupId: String)

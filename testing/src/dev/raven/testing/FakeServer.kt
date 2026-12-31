@@ -1443,6 +1443,7 @@ class FakeServer : MediaServer {
             threadGroups(),
             (notes.filter { it.itemId == itemId && (it.chatId == "t-now" || it.chatId == "t-g2") } + mine).sortedBy { it.positionMs },
             solo, soloOn,
+            quick = dev.raven.core.companion.TitleReplies(listOf("Iris", "The Projectionist"), listOf("👻", "🔍"), listOf("horror", "mystery", "thriller")),
         )
     }
 

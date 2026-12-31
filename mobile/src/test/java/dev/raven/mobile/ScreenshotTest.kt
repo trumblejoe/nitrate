@@ -416,9 +416,7 @@ class ScreenshotTest {
     }) { actions ->
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         val chat = androidx.compose.runtime.remember { actions.container.timelineChat(scope, live = false) }
-        val picks = androidx.compose.runtime.produceState(dev.raven.core.companion.QuickPicks.PLAIN) {
-            value = actions.container.quickPicks(actions.server.getItem("s1e2"))
-        }
+        val picks = androidx.compose.runtime.remember { actions.container.chatPicks(chat) }.collectAsState(chat.picks.value)
         androidx.compose.runtime.LaunchedEffect(Unit) {
             chat.start("s1e2", 1_000_000) { true }
             chat.focus(listOf("g1"))

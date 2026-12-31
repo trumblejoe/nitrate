@@ -92,10 +92,12 @@ public class InsightsController : ControllerBase
     private readonly PartnerHub _partners;
     private readonly TimelineNoteBook _notes;
     private readonly GroupNotes _groupNotes;
+    private readonly Raven.Companion.Replies.TitleReplies _replies;
 
     /// <summary>Initializes a new instance of the <see cref="InsightsController"/> class.</summary>
-    public InsightsController(IUserManager users, ILibraryManager library, IMediaSegmentManager segments, IntroStore intros, CreditStore credits, SegmentVotes votes, PeopleRecords records, PartnerHub partners, TimelineNoteBook notes, GroupNotes groupNotes)
+    public InsightsController(IUserManager users, ILibraryManager library, IMediaSegmentManager segments, IntroStore intros, CreditStore credits, SegmentVotes votes, PeopleRecords records, PartnerHub partners, TimelineNoteBook notes, GroupNotes groupNotes, Raven.Companion.Replies.TitleReplies replies)
     {
+        _replies = replies;
         _notes = notes;
         _groupNotes = groupNotes;
         _users = users;
@@ -334,11 +336,15 @@ public class InsightsController : ControllerBase
     /// A part's conversations for the caller: each of their watch groups on it with its threads on
     /// its title (the current one first; each counting the messages on this part they may read), and
     /// the current threads' messages on the part they may read, for playback to pop up as it reaches them.
+    /// The part's own quick replies come with it, when the caller can see the part.
     /// </summary>
     [HttpGet("Threads")]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public ActionResult<ThreadsPage> Threads([FromQuery] Guid itemId) =>
-        !ChatEnabled || Me() is not { } user ? Forbid() : _groupNotes.Threads(user.Id, itemId);
+        !ChatEnabled || Me() is not { } user ? Forbid() : _groupNotes.Threads(user.Id, itemId) with
+        {
+            Quick = _library.GetItemById(itemId) is { } item && item.IsVisibleStandalone(user) ? _replies.Of(item) : null,
+        };
 
     /// <summary>
     /// A watch group's whole conversation on one of its titles (the group's page): the current thread,

@@ -94,11 +94,13 @@ public record ThreadGroupView(Guid GroupId, string Title, Guid TitleId, bool Can
 /// Individual threads on the part's title (feature <c>solothreads</c>): the caller's own, newest
 /// first (the first is current), then those shared with them; null without the feature.
 /// </param>
+/// <param name="Quick">The part's own quick replies, worked out beforehand; null when there are none yet.</param>
 public record ThreadsPage(
     IReadOnlyList<NoteGroupView> Groups,
     IReadOnlyList<ThreadGroupView> Threads,
     IReadOnlyList<NoteView> Notes,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ThreadView>? Individual = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ThreadView>? Individual = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Raven.Companion.Replies.TitleRepliesView? Quick = null);
 
 /// <summary>
 /// A watch group's whole conversation on one of its titles, as one member sees it (the group's page):
