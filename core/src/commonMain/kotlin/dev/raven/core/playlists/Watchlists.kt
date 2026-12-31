@@ -167,13 +167,15 @@ object Watchlists {
         else list.copy(titles = list.titles.map { if (it.id == title.id) it.copy(addedAtMs = title.addedAtMs) else it })
 
     /**
-     * [cards] of one list as Home has them, each with its title and its place there: the last watched from the list first,
-     * part way or not, then those not watched from it yet, in the order they were added. Adding, moving or starting one
-     * again isn't watching it, though its place has a time from then (or from the user's own watching before).
+     * [cards] of one list as Home has them, each with its title and its place there: as Individual's are, those part way
+     * ([started]) first, then what's next, each the last watched first; then those not watched from the list yet, in the
+     * order they were added. One moved here part way is among the first, by when it was watched before; adding, moving or
+     * starting one again isn't watching it, though its place has a time from then.
      */
-    fun <T> inOrder(cards: List<T>, title: (T) -> WatchlistTitle, place: (T) -> PlaylistRecord): List<T> {
-        val (watched, waiting) = cards.partition { place(it).lastAtMs > title(it).addedAtMs }
-        return watched.sortedByDescending { place(it).lastAtMs } + waiting.sortedBy { title(it).addedAtMs }
+    fun <T> inOrder(cards: List<T>, started: (T) -> Boolean, title: (T) -> WatchlistTitle, place: (T) -> PlaylistRecord): List<T> {
+        val (partWay, rest) = cards.partition(started)
+        val (watched, waiting) = rest.partition { place(it).lastAtMs > title(it).addedAtMs }
+        return partWay.sortedByDescending { place(it).lastAtMs } + watched.sortedByDescending { place(it).lastAtMs } + waiting.sortedBy { title(it).addedAtMs }
     }
 
     fun removed(list: Watchlist, titleId: String): Watchlist = list.copy(titles = list.titles.filterNot { it.id == titleId })

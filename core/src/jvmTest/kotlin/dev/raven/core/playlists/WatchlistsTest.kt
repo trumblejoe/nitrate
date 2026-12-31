@@ -97,13 +97,17 @@ class WatchlistsTest {
         assertEquals(listOf("own", "p"), WatchlistTabs.only(row, emptyList(), null).items.map { it.id })
     }
 
-    @Test fun aListGoesByWhatWasLastWatchedFromItThenAsAdded() {
+    @Test fun aListIsInIndividualsOrderWithNewTitlesLast() {
         fun on(id: String, added: Long, at: Long, partWay: Boolean = false) =
             WatchlistTitle(id, ItemKind.SERIES, id, added) to PlaylistRecord(id, resume = if (partWay) mapOf("e" to 300_000L) else emptyMap(), lastAtMs = at)
         val cards = listOf(
-            on("movedLastPartWay", added = 90, at = 5, partWay = true), on("added", added = 40, at = 40), on("watchedBefore", added = 1, at = 60, partWay = true), on("watchedLast", added = 2, at = 80),
+            on("movedLast", added = 95, at = 6), on("added", added = 40, at = 40), on("watchedBefore", added = 1, at = 60), on("watchedLast", added = 2, at = 80),
+            on("movedPartWay", added = 90, at = 5, partWay = true), on("partWay", added = 3, at = 50, partWay = true),
         )
-        assertEquals(listOf("watchedLast", "watchedBefore", "added", "movedLastPartWay"), Watchlists.inOrder(cards, { it.first }, { it.second }).map { it.first.id })
+        assertEquals(
+            listOf("partWay", "movedPartWay", "watchedLast", "watchedBefore", "added", "movedLast"),
+            Watchlists.inOrder(cards, { it.second.resume.isNotEmpty() }, { it.first }, { it.second }).map { it.first.id },
+        )
         // Started again: not watched since, and its place in the list's own page stays.
         val again = Watchlists.added(Watchlist("l", "L", listOf(cards[3].first.copy(awayMs = 7), cards[1].first)), cards[3].first.copy(addedAtMs = 100))
         assertEquals(listOf("watchedLast" to 100L, "added" to 40L), again.titles.map { it.id to it.addedAtMs })
