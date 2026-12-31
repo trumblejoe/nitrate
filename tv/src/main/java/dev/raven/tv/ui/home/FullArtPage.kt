@@ -1,5 +1,6 @@
 package dev.raven.tv.ui.home
 
+import dev.raven.tv.ui.components.wordsShade
 import dev.raven.android.words.text
 import dev.raven.tv.ui.effects.cardFx
 import androidx.compose.animation.AnimatedContent
@@ -247,13 +248,12 @@ fun FullArtPage(
         // title theme on, the title's cutout on the side the caption leaves free.
         dev.raven.tv.ui.effects.PageBackdropSlot(repository.backdropUrl(item), clean = true,
             cutout = repository.clearArtUrl(item), cutoutOwner = item.takeIf { it.kind in dev.raven.core.themes.TitleThemes.WITH_ART }?.let { dev.raven.core.themes.themeOwnerId(it) }, cutoutAtStart = capEnd)
-        // From below (or above) and from the caption's own side, so light pictures keep it readable.
-        dev.raven.tv.ui.components.ArtCaptionShade(top = capTop, side = if (corner.centred) null else capEnd)
+        // Shaded only behind the words (the caption, the names and the page's label, each by itself): the rest of
+        // the picture is left as it is.
         // The groups' names near the top, or under the page's label where the page draws one (not when the menu bar has it).
         val labelled = header != null && LocalSectionHost.current?.namedByBar != true
         val namesTop = if (labelled) dev.raven.tv.ui.partners.GroupNamesUnderLabel else dev.raven.tv.ui.partners.GroupNamesTop
         if (names != null) {
-            if (!capTop) dev.raven.tv.ui.components.ArtCaptionShade(top = true)
             dev.raven.tv.ui.partners.GroupNamesOnArt(names, item, lit = onNames && selfFocused, modifier = Modifier.padding(start = 48.dp + insets.start, end = maxOf(58.dp, dev.raven.tv.ui.components.LocalClockRoom.current) + insets.end, top = namesTop + insets.top))
         }
         AnimatedContent(item, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "details", contentKey = { it.cardId },
@@ -264,7 +264,7 @@ fun FullArtPage(
                     it, label = dev.raven.tv.ui.components.rowCaptionLabel(row.title.text(), current + 1, row.items.size), end = end,
                     logoUrl = dev.raven.tv.ui.components.captionLogo(repository, it, showcase.showLogo, captionSize), size = captionSize,
                     showDetails = showcase.showDetails, showRatings = showcase.showRatings, showOverview = showcase.showOverview,
-                    inTogetherRow = row.key in dev.raven.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true, peopleNamed = groupShown != null,
+                    inTogetherRow = row.key in dev.raven.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true, peopleNamed = groupShown != null, alone = true,
                     modifier = Modifier.align(when { corner.centred -> Alignment.BottomCenter; capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
                         .cardFx(it.cardId, spark = false)
                         .then(pad).padding(top = if (capTop) insets.top + (if (groupShown != null) namesTop + dev.raven.tv.ui.partners.GroupNamesHeight + 12.dp else 84.dp) else 0.dp, bottom = if (capTop) 0.dp else 56.dp + insets.bottom),
@@ -286,7 +286,11 @@ fun FullArtPage(
 
         // Where you are (the page's name and section) and the way to another, small at the top left.
         header?.let { label ->
-            Box(Modifier.align(Alignment.TopStart).padding(start = insets.start, top = insets.top)) { label() }
+            val named = LocalSectionHost.current?.namedByBar == true
+            Box(
+                Modifier.align(Alignment.TopStart).padding(start = insets.start, top = insets.top)
+                    .then(if (named || prefs.tvCaptionBox) Modifier else Modifier.wordsShade(dev.raven.tv.ui.theme.scrim())),
+            ) { label() }
         }
 
     }

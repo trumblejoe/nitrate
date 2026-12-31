@@ -4553,6 +4553,17 @@ class TvScreenshotTest {
         steadyRows("tv-bright-$name", change(dev.raven.core.pages.DisplayPrefs(tvArrangement = arrangement, tvCaptionCorner = corner)), art = busyArt())
     @Test fun brightFullArt() = brightHome("full-art", dev.raven.core.pages.PageArrangement.FULL_ART, dev.raven.core.pages.CaptionCorner.BOTTOM_LEFT)
     @Test fun brightFullArtTop() = brightHome("full-art-top", dev.raven.core.pages.PageArrangement.FULL_ART, dev.raven.core.pages.CaptionCorner.TOP_RIGHT)
+    /** Full art over the brightest picture with the watchlists' names, chosen and focused: only the words are shaded, never the sky across from them. */
+    @Test fun brightFullArtNames() = shoot("tv-bright-full-art-names", setup = { c ->
+        c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(tvCaptionCorner = dev.raven.core.pages.CaptionCorner.TOP_LEFT)); twoWatchlists(c)
+    }, act = {
+        settleUntil("the names are there") { shows("Saturday mornings") && shows("Evenings") }
+        press("up")
+    }) { c ->
+        val art = androidx.compose.runtime.remember { busyArt() }
+        val server = androidx.compose.runtime.remember { object : dev.raven.core.MediaServer by c.server { override fun backdropUrl(item: MediaItem): String? = art } }
+        WithMenu(c) { dev.raven.tv.ui.watchlists.ProvideWatchlistNames(c, onOpen = {}) { HomeScreen(server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
+    }
     @Test fun brightFullArtCentre() = brightHome("full-art-centre", dev.raven.core.pages.PageArrangement.FULL_ART, dev.raven.core.pages.CaptionCorner.BOTTOM_CENTRE)
     @Test fun brightRows() = brightHome("rows", dev.raven.core.pages.PageArrangement.ROWS, dev.raven.core.pages.CaptionCorner.BOTTOM_LEFT)
     @Test fun brightRowsTop() = brightHome("rows-top", dev.raven.core.pages.PageArrangement.ROWS, dev.raven.core.pages.CaptionCorner.TOP_LEFT)

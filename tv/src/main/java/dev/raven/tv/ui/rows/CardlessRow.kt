@@ -212,14 +212,15 @@ private fun Expanded(row: MediaRow, item: MediaItem, index: Int, repository: Med
         // or two, in the corner the user chose (alternating side from one title to the next).
         val corner = dev.raven.tv.ui.components.LocalDisplayPrefs.current.tvCaptionCorner
         val (capTop, end) = corner.resolve(index)
-        dev.raven.tv.ui.components.ArtCaptionShade()
-        if (capTop || names != null) dev.raven.tv.ui.components.ArtCaptionShade(top = true)
-        names?.invoke(Modifier.align(Alignment.TopStart).padding(top = dev.raven.tv.ui.partners.GroupNamesTop, end = dev.raven.tv.ui.components.LocalClockRoom.current), RowPadding)
+        // Shaded only behind the names and the caption, each by itself: the rest of the picture is left as it is.
+        if (names != null) androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.partners.LocalNamesAlone provides true) {
+            names(Modifier.align(Alignment.TopStart).padding(top = dev.raven.tv.ui.partners.GroupNamesTop, end = dev.raven.tv.ui.components.LocalClockRoom.current), RowPadding)
+        }
         dev.raven.tv.ui.components.ArtCaption(
             item, label = dev.raven.tv.ui.components.rowCaptionLabel(row.title.text(), index + 1, row.items.size), end = end,
             logoUrl = dev.raven.tv.ui.components.captionLogo(repository, item, size = captionSize).takeIf { options.showLogo }, size = captionSize,
             showDetails = options.showDetails, showRatings = options.showRatings, showOverview = options.showOverview,
-            inTogetherRow = row.key in dev.raven.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true, peopleNamed = names != null,
+            inTogetherRow = row.key in dev.raven.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true, peopleNamed = names != null, alone = true,
             modifier = Modifier.align(when { corner.centred -> Alignment.BottomCenter; capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
                 .padding(start = RowPadding, end = RowPadding, top = if (capTop) (if (names != null) dev.raven.tv.ui.partners.GroupNamesTop + dev.raven.tv.ui.partners.GroupNamesHeight + 6.dp else 72.dp) else 0.dp, bottom = if (capTop) 0.dp else 56.dp).cardFx(item.cardId, spark = false),
         )

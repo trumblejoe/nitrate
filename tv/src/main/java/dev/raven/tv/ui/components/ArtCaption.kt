@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -64,6 +66,8 @@ fun ArtCaption(
     labelStarted: Boolean = false,
     /** The group's people are named above the cards with where each one is: the caption leaves that out. */
     peopleNamed: Boolean = false,
+    /** Alone on the picture, with no page shade under it (full art, a row with its cards hidden): its own shade carries the words. */
+    alone: Boolean = false,
 ) {
     val prefs = LocalDisplayPrefs.current
     val align = if (centred) Alignment.CenterHorizontally else if (end) Alignment.End else Alignment.Start
@@ -72,7 +76,7 @@ fun ArtCaption(
     val boxed = LocalDisplayPrefs.current.tvCaptionBox
     val pool = dev.raven.tv.ui.theme.scrim()
     Column(
-        modifier.then(if (boxed) Modifier.background(CaptionBoxColor, MaterialTheme.shapes.large).padding(horizontal = 18.dp, vertical = 12.dp) else if (!steady) Modifier.wordsPool(pool) else Modifier)
+        modifier.then(if (boxed) Modifier.background(CaptionBoxColor, MaterialTheme.shapes.large).padding(horizontal = 18.dp, vertical = 12.dp) else if (steady) Modifier else if (alone) Modifier.wordsShade(pool) else Modifier.wordsPool(pool))
             .widthIn(max = LabelWidth),
         horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
     ) {
@@ -183,6 +187,37 @@ private fun Modifier.wordsPool(dark: Color): Modifier = drawBehind {
     val brush = Brush.radialGradient(*WordsPool.map { (out, alpha) -> out to dark.copy(alpha = alpha) }.toTypedArray(), center = center, radius = across)
     withTransform({ scale(1f, down / across, center) }) { drawCircle(brush, across, center) }
 }
+
+/**
+ * The whole of the shade for words standing alone on a picture: even behind all of them, corners included, easing off
+ * to nothing around them, so the rest of the picture keeps its own colours. Not under the caption box setting's words.
+ */
+internal fun Modifier.wordsShade(dark: Color): Modifier = drawBehind {
+    // On whole pixels, so the pieces meet with no line between them.
+    val across = kotlin.math.ceil(WordsEaseAcross.toPx())
+    val down = kotlin.math.ceil(WordsEaseDown.toPx())
+    val right = kotlin.math.ceil(size.width)
+    val bottom = kotlin.math.ceil(size.height)
+    val out = Array(WordsShade.size) { i -> WordsShade[i].let { (at, alpha) -> at to dark.copy(alpha = alpha) } }
+    val back = Array(out.size) { i -> out[out.lastIndex - i].let { (at, c) -> 1f - at to c } }
+    fun piece(brush: Brush, x: Float, y: Float, w: Float, h: Float) = drawRect(brush, Offset(x, y), Size(w, h))
+    drawRect(out.first().second, Offset.Zero, Size(right, bottom))
+    piece(Brush.verticalGradient(*back, startY = -down, endY = 0f), 0f, -down, right, down)
+    piece(Brush.verticalGradient(*out, startY = bottom, endY = bottom + down), 0f, bottom, right, down)
+    piece(Brush.horizontalGradient(*back, startX = -across, endX = 0f), -across, 0f, across, bottom)
+    piece(Brush.horizontalGradient(*out, startX = right, endX = right + across), right, 0f, across, bottom)
+    // The corners: a quarter of an oval each.
+    for (x in listOf(0f, right)) for (y in listOf(0f, bottom)) withTransform({ scale(1f, down / across, Offset(x, y)) }) {
+        piece(Brush.radialGradient(*out, center = Offset(x, y), radius = across), if (x == 0f) -across else x, if (y == 0f) -across else y, across, across)
+    }
+}
+
+/** How far past the words their shade takes to ease off: long enough that it never looks like a box. */
+private val WordsEaseAcross = 150.dp
+private val WordsEaseDown = 84.dp
+
+/** From the words' edge (0) outwards (1), curved at both ends so neither shows as a line. */
+private val WordsShade = listOf(0f to 0.58f, 0.1f to 0.55f, 0.25f to 0.45f, 0.4f to 0.32f, 0.55f to 0.2f, 0.7f to 0.1f, 0.85f to 0.03f, 1f to 0f)
 
 private val WordsPool = listOf(0f to 0.6f, 0.5f to 0.55f, 0.72f to 0.36f, 0.88f to 0.12f, 1f to 0f)
 

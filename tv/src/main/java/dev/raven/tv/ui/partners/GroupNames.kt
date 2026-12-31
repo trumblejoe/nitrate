@@ -54,6 +54,7 @@ import dev.raven.showviews.PersonInk
 import dev.raven.showviews.look.LookColours
 import dev.raven.showviews.personColour
 import dev.raven.tv.ui.components.LocalGroupStandings
+import dev.raven.tv.ui.components.wordsShade
 
 /**
  * The names above a row (Watching together's groups; the user's watchlists), each with its one status, and who is
@@ -81,7 +82,7 @@ internal fun GroupNames(
         KeepInView(state, tabs, shown)
         LazyRow(
             state = state, contentPadding = PaddingValues(horizontal = (edge - NamePad).coerceAtLeast(0.dp), vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(NameGap),
-            modifier = Modifier.onFocusChanged { onFocused(it.hasFocus) }.onPreviewKeyEvent { e ->
+            modifier = (if (LocalNamesAlone.current) Modifier.namesShade() else Modifier).onFocusChanged { onFocused(it.hasFocus) }.onPreviewKeyEvent { e ->
                 if (e.key != Key.DirectionDown) return@onPreviewKeyEvent false
                 if (e.type == KeyEventType.KeyDown) toCards()
                 true
@@ -116,7 +117,7 @@ internal fun GroupNamesOnArt(names: dev.raven.showviews.RowNames, item: MediaIte
     Column(modifier.fillMaxWidth()) {
         val state = rememberLazyListState()
         KeepInView(state, tabs, shown)
-        LazyRow(state = state, userScrollEnabled = false, horizontalArrangement = Arrangement.spacedBy(NameGap), contentPadding = PaddingValues(vertical = 2.dp)) {
+        LazyRow(state = state, modifier = Modifier.namesShade(), userScrollEnabled = false, horizontalArrangement = Arrangement.spacedBy(NameGap), contentPadding = PaddingValues(vertical = 2.dp)) {
             itemsIndexed(tabs, key = { _, t -> t.id }) { _, tab ->
                 val chosen = tab.id == shown.id
                 Box(
@@ -128,6 +129,14 @@ internal fun GroupNamesOnArt(names: dev.raven.showviews.RowNames, item: MediaIte
         if (names.hasPeople) GroupPeople(shown, item, Modifier.padding(start = NamePad, top = 6.dp))
     }
 }
+
+/** The names stand alone on the picture ([GroupNames] over a row with its cards hidden): they carry their own shade. */
+internal val LocalNamesAlone = androidx.compose.runtime.compositionLocalOf { false }
+
+/** The shade behind the names, as wide as they are; none with the caption box, which keeps the picture whole. */
+@Composable
+private fun Modifier.namesShade(): Modifier =
+    if (dev.raven.tv.ui.components.LocalDisplayPrefs.current.tvCaptionBox) this else wordsShade(dev.raven.tv.ui.theme.scrim())
 
 /** The chosen name scrolled into sight, wherever it was chosen from. */
 @Composable
