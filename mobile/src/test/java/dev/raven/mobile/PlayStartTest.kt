@@ -165,7 +165,7 @@ class PlayStartTest {
                 }
                 skip(9_000, dev.raven.core.playback.SkipBy.CONTROLS, 9_000, "the full frame before it is 4.0 s back")
                 skip(11_400, dev.raven.core.playback.SkipBy.SKIP_BUTTON, 10_000, "1.4 s after a full frame and 3.6 s before the next, so it went back to that one; it's on a full frame")
-                skip(19_300, dev.raven.core.playback.SkipBy.SKIP_BUTTON, 20_000, "4.3 s after a full frame and 0.7 s before the next, so it went on to that one; it's on a full frame")
+                skip(14_300, dev.raven.core.playback.SkipBy.SKIP_BUTTON, 15_000, "4.3 s after a full frame and 0.7 s before the next, so it went on to that one; it's on a full frame")
                 skip(12_500, dev.raven.core.playback.SkipBy.SKIP_BUTTON, 12_500, "2.5 s after a full frame and 2.5 s before the next, and it went exactly there")
                 skip(11_400, dev.raven.core.playback.SkipBy.CONTROLS, 11_400, "the full frame before it is 1.4 s back")
                 session.release()
