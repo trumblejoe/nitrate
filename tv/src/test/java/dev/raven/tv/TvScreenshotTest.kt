@@ -302,6 +302,86 @@ class TvScreenshotTest {
         settleUntil("on a list: all three, and Customize") { shows("Add to watchlist") && shows("Move to another list") && shows("Remove from watchlist") && shows("Customize this row") }
     }) { c -> HomeWithLists(c) }
 
+    /** Every list in its order, first at the top. */
+    @Test fun reorderWatchlists() = shoot("tv-watchlists-reorder", setup = { c -> twoWatchlists(c); c.watchlists.create("With Kim") }, act = {
+        settleUntil("each list") { shows("1. Saturday mornings") && shows("2. Evenings") && shows("3. With Kim") }
+    }) { c -> if (c.watchlists.lists.collectAsState().value.size == 3) dev.raven.tv.ui.watchlists.ReorderWatchlistsDialog(c) {} }
+
+    /** OK held on a list's name: all it offers; reordered from there, the moved list keeping focus. */
+    @Test fun watchlistNameHeld() {
+        lateinit var used: AppContainer
+        shoot("tv-watchlist-name-held", setup = { c -> used = c; c.displaySettings.savePrefs("user-1", rowsHome); twoWatchlists(c); c.watchlists.create("With Kim") }, act = {
+            settleUntil("Home") { shows("Saturday mornings") }
+            press("up")
+            settleUntil("on the name") { focusedHasText("Saturday mornings") }
+            holdOk()
+            settleUntil("the list's choices") { listOf("Open watchlist", "Add titles", "Reorder watchlists", "Rename", "New watchlist", "Customize this row", "Delete watchlist").all { shows(it) } }
+        }) { c -> HomeWithLists(c) }
+        fun names() = used.watchlists.lists.value.map { it.name }
+        fun focused(words: String) = compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription(words)).fetchSemanticsNodes().isNotEmpty()
+        ok("Reorder watchlists")
+        settleUntil("opens on the list held") { focused("Move Saturday mornings down") }
+        press("ok")
+        settleUntil("one down, keeping focus") { names() == listOf("Evenings", "Saturday mornings", "With Kim") && focused("Move Saturday mornings down") }
+        press("ok")
+        settleUntil("the last") { names() == listOf("Evenings", "With Kim", "Saturday mornings") && focused("Move Saturday mornings down") }
+        press("ok"); settle(300)
+        check(names().last() == "Saturday mornings") { "never past the end: ${names()}" }
+        ok("Done")
+        settleUntil("back on Home, in the new order, focus kept") { !shows("Reorder watchlists") && focusedHasText("Saturday mornings") }
+    }
+
+    /** Deleted from its name on Home, a list leaves with its name, and focus stays on the page; Individual offers only a new list and Customize. */
+    @Test fun watchlistDeletedFromItsName() {
+        lateinit var used: AppContainer
+        shoot("tv-watchlist-delete-from-home", setup = { c -> used = c; c.displaySettings.savePrefs("user-1", rowsHome); twoWatchlists(c) }, act = {
+            settleUntil("Home") { shows("Saturday mornings") }
+            press("up")
+            settleUntil("on the name") { focusedHasText("Saturday mornings") }
+            holdOk()
+            settleUntil("the list's choices") { shows("Delete watchlist") }
+            ok("Delete watchlist")
+            settleUntil("asked first") { shows("Delete Saturday mornings?") && focusedHasText("Cancel") }
+        }) { c -> HomeWithLists(c) }
+        ok("Delete watchlist")
+        settleUntil("gone") { used.watchlists.lists.value.map { it.name } == listOf("Evenings") && !shows("Saturday mornings") }
+        settleUntil("focus is somewhere on the page") { focusedNodes().isNotEmpty() }
+        used.watchlists.choose("own")
+        settleUntil("Individual") { compose.onAllNodes(androidx.compose.ui.test.hasText("Individual") and androidx.compose.ui.test.isSelected()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Individual") and androidx.compose.ui.test.isSelected()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
+        settleUntil("Individual's own") { shows("New watchlist") && shows("Customize this row") && !shows("Rename") && !shows("Delete watchlist") }
+    }
+
+    /** Held over full-screen artwork, the same choices; in Easy mode, the row's Customize alone. */
+    @Test fun watchlistNameHeldFullArt() = shoot("tv-watchlist-name-held-full-art", setup = { c -> twoWatchlists(c) }, act = {
+        settleUntil("the list shown is named") { shows("SATURDAY MORNINGS") }
+        press("up")
+        settleUntil("the names are there") { shows("Saturday mornings") }
+        holdOk()
+        settleUntil("the list's choices") { shows("Open watchlist") && shows("Customize this row") }
+    }) { c -> HomeWithLists(c) }
+
+    /** Titles picked for a list: those with nothing to ask are added together, one the user is part way through is asked about. */
+    @Test fun addTitlesToWatchlist() {
+        lateinit var used: AppContainer
+        shoot("tv-watchlist-add-titles", setup = { c -> used = c; c.watchlists.create("With Kim") }, act = {
+            settleUntil("the picker") { shows("Add titles to With Kim") }
+            check(focusedNodes().isNotEmpty())
+        }) { c ->
+            val lists by c.watchlists.lists.collectAsState()
+            lists.firstOrNull()?.let { dev.raven.tv.ui.watchlists.AddTitlesToWatchlistDialog(c, it) {} }
+        }
+        val list = used.watchlists.lists.value.single()
+        val left = kotlinx.coroutines.runBlocking {
+            used.watchlists.addAll(list.id, listOf(
+                dev.raven.core.playlists.WatchlistTitle("series-1", dev.raven.core.model.ItemKind.SERIES, "The Night Reel"),
+                dev.raven.core.playlists.WatchlistTitle("m3", dev.raven.core.model.ItemKind.MOVIE, "Film"),
+            ))
+        }
+        check(left.map { it.id } == listOf("series-1")) { "part way through: asked about: $left" }
+        settleUntil("the other is on the list") { used.watchlists.lists.value.single().titles.map { it.id } == listOf("m3") }
+    }
+
     @Test fun watchlistsPage() = shoot("tv-watchlists", setup = { c -> twoWatchlists(c) }) { c -> dev.raven.tv.ui.watchlists.WatchlistsScreen(c) {} }
 
     /** A show's page from a list: the list's own place, and the pill to go to the others. */

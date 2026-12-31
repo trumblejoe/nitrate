@@ -11,7 +11,8 @@ import dev.raven.core.rows.MediaRow
 /**
  * The names above a row whose cards are shown one name's at a time: Watching together's groups, or the user's own
  * and their watchlists in Continue Watching and Next Up. [choose]: that name's cards. [use]: a card of the
- * one shown was used. [open]: its page; false where it has none. [hold]: its own choices, where it has any.
+ * one shown was used. [open]: its page; false where it has none. [hold]: its own choices, where it has any, with the
+ * row's own Customize to offer too (the TV's).
  */
 class RowNames(
     val tabs: List<TogetherTab>,
@@ -19,7 +20,7 @@ class RowNames(
     val choose: (TogetherTab) -> Unit,
     val use: () -> Unit = {},
     val open: (TogetherTab) -> Boolean = { false },
-    val hold: ((TogetherTab) -> Unit)? = null,
+    val hold: ((tab: TogetherTab, customize: (() -> Unit)?) -> Unit)? = null,
 ) {
     /** Whether anyone is named under the names (a group's people). */
     val hasPeople: Boolean get() = tabs.any { it.people.isNotEmpty() }
@@ -28,7 +29,9 @@ class RowNames(
 /** The user's watchlists for Home's names ([WatchlistTabs]): the one shown on this device ([chosen], as last used), [choose] another, [open] a list's page. */
 class WatchlistNames(val lists: List<Watchlist>, val chosen: String?, val choose: (String) -> Unit,
     /** What a card of the row can do, held: move, add, remove; [customize]: the row's own Customize, offered with them (the TV's). */
-    val hold: (item: dev.raven.core.model.MediaItem, customize: (() -> Unit)?) -> Unit = { _, _ -> }, val open: (String) -> Unit)
+    val hold: (item: dev.raven.core.model.MediaItem, customize: (() -> Unit)?) -> Unit = { _, _ -> },
+    /** What a name can do, held: list [listId]'s, or (null) Individual's; [customize] as in [hold]. */
+    val holdName: (listId: String?, customize: (() -> Unit)?) -> Unit = { _, _ -> }, val open: (String) -> Unit)
 
 /** Null: a page without them. */
 val LocalWatchlistNames = staticCompositionLocalOf<WatchlistNames?> { null }
@@ -42,7 +45,7 @@ fun rememberWatchlistNames(rows: List<MediaRow>): Pair<String, RowNames>? {
         if (row == null || names == null) return@remember null
         val tabs = WatchlistTabs.of(row, names.lists)
         val shown = dev.raven.core.partners.TogetherTabs.shown(tabs, names.chosen) ?: return@remember null
-        row.key to RowNames(tabs, shown, choose = { names.choose(it.id) }, open = { tab -> tab.opens?.let { names.open(it); true } ?: false })
+        row.key to RowNames(tabs, shown, choose = { names.choose(it.id) }, open = { tab -> tab.opens?.let { names.open(it); true } ?: false }, hold = { tab, customize -> names.holdName(tab.opens, customize) })
     }
 }
 

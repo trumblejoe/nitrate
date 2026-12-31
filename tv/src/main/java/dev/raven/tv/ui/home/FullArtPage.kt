@@ -112,6 +112,8 @@ fun FullArtPage(
     // ▲ from the row's titles goes to the names: ◀ ▶ change the group there, ▼ goes back to the titles, as does pressing nothing for a while.
     var onNames by remember(row.key) { mutableStateOf(false) }
     var presses by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // The Customize panel when the page's rows are known, else the row's dialog.
+    fun customizeRow() { customize?.takeIf { pageRows != null }?.openRow(row, pageRows!!) ?: run { editing = row } }
     fun stepGroup(by: Int) {
         val tabs = names?.tabs ?: return
         val to = tabs.getOrNull(tabs.indexOfFirst { it.id == groupShown?.id } + by) ?: return
@@ -191,7 +193,7 @@ fun FullArtPage(
                     // OK opens the group's or list's page as its press comes up; held, the group's own choices.
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
                         if (down && event.nativeKeyEvent.repeatCount == 0) longPressHandled = false
-                        else if (down && !longPressHandled) { longPressHandled = true; names.hold?.invoke(groupShown) }
+                        else if (down && !longPressHandled) { longPressHandled = true; names.hold?.invoke(groupShown, ::customizeRow) }
                         else if (!down) { if (!longPressHandled) { if (!names.open(groupShown)) onNames = false }; longPressHandled = false }
                         return@onPreviewKeyEvent true
                     }
@@ -230,8 +232,6 @@ fun FullArtPage(
                         if (down && event.nativeKeyEvent.repeatCount == 0) longPressHandled = false
                         if (down && event.nativeKeyEvent.repeatCount > 0 && !longPressHandled) {
                             longPressHandled = true
-                            // The Customize panel when the page's rows are known, else the row's dialog.
-                            val customizeRow = { customize?.takeIf { pageRows != null }?.openRow(row, pageRows!!) ?: run { editing = row } }
                             if (together != null && together.shares(item)) together.hold(item) { customizeRow() }
                             else if (ownNames != null && (row.key == dev.raven.core.rows.ContinueAndNext.KEY || row.mixesNext)) ownNames.hold(item) { customizeRow() }
                             else customizeRow()

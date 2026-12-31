@@ -114,6 +114,26 @@ class WatchlistsTest {
         assertEquals(7L, again.titles.first().awayMs, "still out of Individual")
     }
 
+    @Test fun listsStandInTheUsersOrderNewOnesLast() {
+        fun list(id: String, made: Long, position: Int? = null) = Watchlist(id, id, createdAtMs = made, position = position)
+        fun ids(lists: List<Watchlist>) = Watchlists.ordered(lists).map { it.id }
+        val lists = listOf(list("c", 3), list("a", 1), list("b", 2))
+        assertEquals(listOf("a", "b", "c"), ids(lists), "the oldest first until they're put in an order")
+        val moved = Watchlists.moved(lists, "c", -1)
+        assertEquals(listOf("a", "c", "b"), ids(moved))
+        assertEquals(listOf("a", "c", "b", "new"), ids(moved + list("new", 0)), "a new list goes last")
+        assertEquals(listOf("a", "c", "b"), ids(Watchlists.moved(moved, "a", -1)), "never past an end")
+        assertEquals(listOf("a", "c", "b"), ids(Watchlists.moved(moved, "gone", 1)))
+    }
+
+    @Test fun aHeldNameOffersWhatItCanDo() {
+        fun of(list: Boolean, lists: Int, customize: Boolean) = Watchlists.nameActions(list, lists, customize)
+        assertEquals(WatchlistNameAction.entries.toList(), of(true, 2, true))
+        assertEquals(false, WatchlistNameAction.REORDER in of(true, 1, true), "one list has no order")
+        assertEquals(listOf(WatchlistNameAction.NEW, WatchlistNameAction.CUSTOMIZE), of(false, 2, true))
+        assertEquals(listOf(WatchlistNameAction.NEW), of(false, 2, false))
+    }
+
     @Test fun aNameSaysInProgressOrUpNextNeverTheTimeLeft() {
         val begun = card("own", null).copy(runtimeMs = 2_400_000, user = dev.raven.core.model.UserState(positionMs = 1_560_000))
         val row = MediaRow(ContinueAndNext.KEY, Words.plain("Continue"), listOf(begun, card("e2", mornings.run(show))), RowDisplay())

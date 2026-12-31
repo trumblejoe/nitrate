@@ -4637,6 +4637,14 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="other">Marks %1$s titles as unwatched.</item>
     </plurals>
     <string name="watchlist_finished">Finished</string>
+    <string name="watchlist_open_list">Open watchlist</string>
+    <string name="watchlist_add_titles">Add titles</string>
+    <string name="watchlist_add_titles_to">Add titles to %1$s</string>
+    <string name="watchlist_add_picked">Add</string>
+    <string name="watchlist_reorder">Reorder watchlists</string>
+    <string name="watchlist_reorder_about">The first list here comes first on Home, after Individual.</string>
+    <string name="watchlist_move_up">Move %1$s up</string>
+    <string name="watchlist_move_down">Move %1$s down</string>
     <string name="broadcast_follow">Follow the broadcast schedule</string>
     <string name="broadcast_about">Each title comes round on its original weekday and time of year, starting in the year you choose. The schedule has progress of its own, beside watching at your own pace, which carries on as it is.</string>
     <string name="broadcast_title">Schedule</string>
