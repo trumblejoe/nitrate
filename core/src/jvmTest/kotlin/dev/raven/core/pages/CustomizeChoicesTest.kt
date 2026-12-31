@@ -113,4 +113,21 @@ class CustomizeChoicesTest {
         // Given what every page has, title themes are no longer its own; a kind of page with its own switch keeps its answer.
         assertFalse(Atmosphere.hasOwn(Atmosphere.withTitleThemes(DisplayPrefs(titleThemes = mapOf(movies to true)), movies, false, false), movies))
     }
+
+    @Test fun `a page's own information is all of it, and stays when every page's changes`() {
+        val base = InformationLevel.EVERYTHING.apply(DisplayPrefs(cast = false))
+        val own = PageInformation.change(base, movies, InformationLevel.MINIMAL::apply)
+        assertEquals(InformationLevel.EVERYTHING, InformationLevel.matching(own))
+        assertEquals(InformationLevel.MINIMAL, PageInformation.level(own, movies))
+        // The page reads it in the usual fields, a section of it too; another page doesn't.
+        assertFalse(PageLooks.forPage(own, movies).genres)
+        assertFalse(PageLooks.forPage(own, "$movies/genres").genres)
+        assertTrue(PageLooks.forPage(own, PageKeys.HOME).genres)
+        val single = PageInformation.changeEvery(own) { it.copy(year = false) }
+        assertTrue(!single.year && PageInformation.forPage(single, movies).year)
+        // The same as every page's, by either's change: no longer its own.
+        assertFalse(PageInformation.hasOwn(PageInformation.changeEvery(own, InformationLevel.MINIMAL::apply), movies))
+        assertEquals(base, PageInformation.change(own, movies, InformationLevel.EVERYTHING::apply))
+        assertEquals(base, PageInformation.likeEveryPage(own, movies))
+    }
 }

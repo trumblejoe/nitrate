@@ -811,8 +811,8 @@ internal fun LazyListScope.titleThemeSettings(prefs: DisplayPrefs, update: ((Dis
     }
 }
 
-/** What's shown about titles on cards and pages (Customize → Information → Fine-tune). */
-internal fun LazyListScope.shownSettings(prefs: DisplayPrefs, update: (name: String, change: (DisplayPrefs) -> DisplayPrefs) -> Unit) {
+/** What's shown about titles on cards and pages (Customize → Information → Fine-tune); [titlePages]: also what only a title's page shows. */
+internal fun LazyListScope.shownSettings(prefs: DisplayPrefs, titlePages: Boolean = true, update: (name: String, change: (DisplayPrefs) -> DisplayPrefs) -> Unit) {
     val toggles: List<Triple<StringResource, StringResource?, Pair<(DisplayPrefs) -> Boolean, (DisplayPrefs, Boolean) -> DisplayPrefs>>> = listOf(
         Triple(Res.string.settings_pages_shown_community_rating, Res.string.settings_pages_shown_community_rating_example, Pair({ p -> p.communityRating }, { p, v -> p.copy(communityRating = v) })),
         Triple(Res.string.settings_pages_shown_critic_rating, Res.string.settings_pages_shown_critic_rating_example, Pair({ p -> p.criticRating }, { p, v -> p.copy(criticRating = v) })),
@@ -830,7 +830,7 @@ internal fun LazyListScope.shownSettings(prefs: DisplayPrefs, update: (name: Str
         Triple(Res.string.settings_pages_shown_cast, Res.string.settings_pages_on_details_pages, Pair({ p -> p.cast }, { p, v -> p.copy(cast = v) })),
         Triple(Res.string.settings_pages_shown_similar, Res.string.settings_pages_on_details_pages, Pair({ p -> p.similar }, { p, v -> p.copy(similar = v) })),
     )
-    toggles.forEach { (label, detail, get) ->
+    toggles.filter { titlePages || it.second != Res.string.settings_pages_on_details_pages }.forEach { (label, detail, get) ->
         item(key = "pref-${label.key}") {
             val name = stringResource(label)
             Toggle(name, detail?.let { stringResource(it) }, get.first(prefs)) { v -> update(name) { get.second(it, v) } }

@@ -72,6 +72,7 @@ import dev.raven.core.plugins.update
 import dev.raven.core.writing.WritingPlugin
 import dev.raven.core.writing.WritingSettings
 import kotlinx.coroutines.launch
+import dev.raven.mobile.ui.res.offsite_title
 import dev.raven.mobile.ui.res.orders_settings_detail
 import dev.raven.mobile.ui.res.orders_title
 import dev.raven.mobile.ui.res.Res
@@ -274,6 +275,9 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
             if (companion?.features?.contains(dev.raven.core.stats.ServerStats.FEATURE) == true) item {
                 Link(stringResource(Res.string.settings_screen_server_stats), stringResource(Res.string.settings_screen_server_stats_detail)) { actions.nav.navigate(ServerStatsRoute) }
             }
+            if (companion?.features?.contains(dev.raven.core.admin.OffsiteStatus.FEATURE) == true) item {
+                Link(stringResource(Res.string.offsite_title), offsiteDetail(actions)) { actions.nav.navigate(OffsiteRoute) }
+            }
             if (companion?.features?.contains(dev.raven.core.admin.SpaceOverview.FEATURE) == true) item {
                 Link(stringResource(Res.string.settings_screen_free_space), stringResource(Res.string.settings_screen_free_space_detail)) { actions.nav.navigate(FreeSpaceRoute) }
             }
@@ -356,6 +360,7 @@ internal fun openPlace(actions: AppActions, place: dev.raven.core.settings.Setti
         dev.raven.core.settings.SettingsPlace.HEALTH -> actions.nav.navigate(LibraryHealthRoute)
         dev.raven.core.settings.SettingsPlace.IMAGES -> actions.nav.navigate(ImagesOverviewRoute)
         dev.raven.core.settings.SettingsPlace.SERVER_STATS -> actions.nav.navigate(ServerStatsRoute)
+        dev.raven.core.settings.SettingsPlace.OFFSITE -> actions.nav.navigate(OffsiteRoute)
         dev.raven.core.settings.SettingsPlace.SPACE -> actions.nav.navigate(FreeSpaceRoute)
         dev.raven.core.settings.SettingsPlace.SCHEDULED_TASKS -> actions.nav.navigate(ScheduledTasksRoute)
         dev.raven.core.settings.SettingsPlace.COMING_UP -> actions.nav.navigate(ComingUpRoute)

@@ -34,6 +34,11 @@ fun ProvideDisplayPrefs(container: AppContainer, userId: String?, content: @Comp
     ) { content() }
 }
 
+/** [content] as [pageKey]'s page shows it: with the page's own information about its titles, where it has some (core `PageInformation`). */
+@Composable
+fun PageFacts(pageKey: String, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalDisplayPrefs provides dev.raven.core.pages.PageInformation.forPage(LocalDisplayPrefs.current, pageKey)) { content() }
+
 /** The fixed accent the user picked, or null to take it from artwork. */
 val DisplayPrefs.fixedAccent: Color? get() = accent.argb?.let { Color(it) }
 

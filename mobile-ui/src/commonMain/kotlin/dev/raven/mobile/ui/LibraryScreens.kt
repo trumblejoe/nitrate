@@ -273,7 +273,9 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
                 else -> Row(Modifier.fillMaxSize()) {
                     if (wide && sections.size > 1) SectionColumn(sections, section.id, onChoose = { sectionId = it }, onEdit = if (easy) null else ({ editingSections = true }))
                     Box(Modifier.weight(1f).fillMaxHeight()) {
-                        androidx.compose.runtime.key(section.id) { SectionPage(actions, lib, tab, section.artists, listKey, controls, customizing) { customizing = it } }
+                        androidx.compose.runtime.key(section.id) {
+                            PageFacts(PageKeys.library(lib.id)) { SectionPage(actions, lib, tab, section.artists, listKey, controls, customizing) { customizing = it } }
+                        }
                     }
                 }
             }

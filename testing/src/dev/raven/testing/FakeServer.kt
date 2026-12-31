@@ -385,6 +385,22 @@ class FakeServer : MediaServer {
     var watchLogLines: List<dev.raven.core.diagnostics.WatchLogEntry> = emptyList()
     override suspend fun watchLog(days: Int, limit: Int) = watchLogLines.takeLast(limit)
 
+    /** The off-site backup (feature `offsite`): each call is noted and answered as [offsiteAnswer] has it. */
+    var offsiteStatus = dev.raven.core.admin.OffsiteStatus()
+    var offsiteOnGitHub = emptyList<dev.raven.core.admin.OffsiteFile>()
+    val offsiteAsked = mutableListOf<String>()
+    var offsiteAnswer: (String) -> dev.raven.core.admin.OffsiteStatus = { offsiteStatus }
+    private fun offsiteDo(what: String) = offsiteAnswer(what.also { offsiteAsked += it }).also { offsiteStatus = it }
+    override suspend fun offsite() = offsiteStatus
+    override suspend fun connectOffsite(repository: String, token: String, passphrase: String) = offsiteDo("connect $repository $token $passphrase")
+    override suspend fun disconnectOffsite() = offsiteDo("disconnect")
+    override suspend fun backUpOffsite() = offsiteDo("backup")
+    override suspend fun offsiteFiles() = offsiteOnGitHub
+    override suspend fun openOffsite(id: Long, passphrase: String) = offsiteDo("open $id $passphrase")
+    override suspend fun restoreOffsite(settings: Boolean) = offsiteDo("restore $settings")
+    override suspend fun discardOffsite() = offsiteDo("discard")
+    override suspend fun restartForOffsite() = offsiteDo("restart")
+
     /** The copies of the user's marks (feature `markscopies`); a look or a restore is answered as [marksWork] has it. */
     var marks = dev.raven.core.diagnostics.MarksCopies(emptyList())
     var marksWork: (dev.raven.core.diagnostics.MarksJob) -> dev.raven.core.diagnostics.MarksJob = { it }

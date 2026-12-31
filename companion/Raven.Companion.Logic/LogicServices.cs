@@ -248,10 +248,33 @@ public static class LogicServices
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Raven.Companion.WatchTiming.WatchChangeTiming>());
         // The nightly tasks' results, fingerprints and unreadable files: one database, one row per
         // title.
-        serviceCollection.AddSingleton(sp => new Raven.Companion.Storage.CompanionDb(
-            Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "companion.db"),
-            sp.GetRequiredService<ILogger<Raven.Companion.Storage.CompanionDb>>()));
+        serviceCollection.AddSingleton(sp =>
+        {
+            var path = Path.Combine(CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>()), "companion.db");
+            using var server = System.Diagnostics.Process.GetCurrentProcess();
+            if (Raven.Companion.Offsite.PendingRestore.Apply(path, server.StartTime))
+            {
+                sp.GetRequiredService<ILogger<Raven.Companion.Storage.CompanionDb>>().LogInformation("Raven Companion: its database was restored from a backup; the one before is kept beside it for 30 days");
+            }
+
+            return new Raven.Companion.Storage.CompanionDb(path, sp.GetRequiredService<ILogger<Raven.Companion.Storage.CompanionDb>>());
+        });
         serviceCollection.AddHostedService<Raven.Companion.Storage.DatabaseCopier>();
+        // The encrypted weekly backup in an admin's private GitHub repository.
+        serviceCollection.AddSingleton<Raven.Companion.Offsite.IHousehold, Raven.Companion.Offsite.JellyfinHousehold>();
+        serviceCollection.AddSingleton(sp =>
+        {
+            var folder = CompanionFolders.Data(sp.GetRequiredService<IApplicationPaths>());
+            return new Raven.Companion.Offsite.OffsiteKeeper(
+                Path.Combine(folder, "companion.db"),
+                sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>(),
+                new Raven.Companion.Offsite.OffsiteStore(folder),
+                new Raven.Companion.Offsite.GitHubShelf(new HttpClient { Timeout = TimeSpan.FromHours(1) }),
+                sp.GetRequiredService<Raven.Companion.Offsite.IHousehold>(),
+                sp.GetRequiredService<TimeProvider>());
+        });
+        serviceCollection.AddSingleton<Raven.Companion.Offsite.OffsiteKeeping>();
+        serviceCollection.AddHostedService(sp => sp.GetRequiredService<Raven.Companion.Offsite.OffsiteKeeping>());
         // What's kept by a title follows it when its file is replaced under another name.
         serviceCollection.AddSingleton<Raven.Companion.Titles.ITitleLibrary, Raven.Companion.Titles.JellyfinTitleLibrary>();
         serviceCollection.AddSingleton<Raven.Companion.Titles.IListShelf, Raven.Companion.Titles.JellyfinListShelf>();

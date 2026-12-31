@@ -228,7 +228,7 @@ internal typealias PrefToggle = Triple<String, (DisplayPrefs) -> Boolean, (Displ
 
 /** What's shown's switches: each fact about a title, on or off (Customize → Information). */
 @Composable
-internal fun shownToggles(): List<PrefToggle> = listOf(
+internal fun shownToggles(titlePages: Boolean = true): List<PrefToggle> = listOfNotNull(
     Triple(stringResource(R.string.pages_shown_community_rating), { p -> p.communityRating }, { p, v -> p.copy(communityRating = v) }),
     Triple(stringResource(R.string.pages_shown_critic_rating), { p -> p.criticRating }, { p, v -> p.copy(criticRating = v) }),
     Triple(stringResource(R.string.pages_shown_age_rating), { p -> p.officialRating }, { p, v -> p.copy(officialRating = v) }),
@@ -237,13 +237,13 @@ internal fun shownToggles(): List<PrefToggle> = listOf(
     Triple(stringResource(R.string.pages_shown_end_time), { p -> p.endTime }, { p, v -> p.copy(endTime = v) }),
     Triple(stringResource(R.string.pages_shown_genres), { p -> p.genres }, { p, v -> p.copy(genres = v) }),
     Triple(stringResource(R.string.pages_shown_overviews), { p -> p.overview }, { p, v -> p.copy(overview = v) }),
-    Triple(stringResource(R.string.pages_shown_taglines), { p -> p.tagline }, { p, v -> p.copy(tagline = v) }),
+    if (!titlePages) null else Triple(stringResource(R.string.pages_shown_taglines), { p -> p.tagline }, { p, v -> p.copy(tagline = v) }),
     Triple(stringResource(R.string.pages_shown_quality_labels), { p -> p.qualityBadges }, { p, v -> p.copy(qualityBadges = v) }),
     Triple(stringResource(R.string.pages_shown_watched_ticks), { p -> p.watchedMarks }, { p, v -> p.copy(watchedMarks = v) }),
     Triple(stringResource(R.string.pages_shown_unwatched_counts), { p -> p.unwatchedCounts }, { p, v -> p.copy(unwatchedCounts = v) }),
     Triple(stringResource(R.string.pages_shown_logos), { p -> p.logos }, { p, v -> p.copy(logos = v) }),
-    Triple(stringResource(R.string.pages_shown_cast), { p -> p.cast }, { p, v -> p.copy(cast = v) }),
-    Triple(stringResource(R.string.pages_shown_similar), { p -> p.similar }, { p, v -> p.copy(similar = v) }),
+    if (!titlePages) null else Triple(stringResource(R.string.pages_shown_cast), { p -> p.cast }, { p, v -> p.copy(cast = v) }),
+    if (!titlePages) null else Triple(stringResource(R.string.pages_shown_similar), { p -> p.similar }, { p, v -> p.copy(similar = v) }),
 )
 
 /** Display settings, in this TV's display profile and synced for the user; [page] picks which. */
