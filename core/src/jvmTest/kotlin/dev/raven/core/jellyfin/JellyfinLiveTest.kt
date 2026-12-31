@@ -1138,7 +1138,7 @@ class JellyfinLiveTest {
             // As one of them is about to play: only the titles holding it, held back as the whole list says.
             assertEquals("nothing to ask without a schedule", emptyList<dev.raven.core.partners.WatchGroup>(), me.partnersPlaying(episodes[2].id))
             me.proposeSchedule(groups.of(show.id), dev.raven.core.partners.GroupSchedule(together = true))
-            theirs.partners().groups.of(show.id).let { id -> theirs.voteSchedule(id, theirs.partners().groups.first { it.id == id }.pending!!.id, true) }
+            groups.of(show.id).let { id -> theirs.voteSchedule(id, theirs.partners().groups.first { it.id == id }.pending!!.id, true) }
             val whole = me.partners().groups.filter { it.others.any { o -> o.id == other.id } }.flatMap { it.titles }.associateBy { it.id }
             for ((plays, holding) in listOf(episodes[2].id to setOf(show.id, list), films[0].id to setOf(list, set), films[2].id to setOf(films[2].id))) {
                 val told = me.partnersPlaying(plays)!!.flatMap { it.titles }.associateBy { it.id }
