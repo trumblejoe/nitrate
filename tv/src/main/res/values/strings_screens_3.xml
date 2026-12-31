@@ -388,6 +388,8 @@
     <string name="search_screen_quoted_line">“%1$s”</string>
     <string name="more_sheet_hint">◀ ▶ tabs\u0020\u0020 ·\u0020\u0020 Back closes</string>
     <string name="more_sheet_tools">Tools</string>
+    <string name="more_sheet_quality">Quality</string>
+    <string name="more_sheet_quality_automatic">Automatic</string>
     <string name="more_sheet_speed">Speed</string>
     <string name="more_sheet_speed_normal">Normal</string>
     <string name="more_sheet_sound">Sound</string>

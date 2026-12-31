@@ -7631,6 +7631,32 @@ class TvScreenshotTest {
         }
     }
 
+    /** More's Quality: what plays now, and the downloads' sizes that are smaller than the file, 720p chosen. */
+    @Test fun playerMoreQuality() = shoot("tv-player-more-quality", act = {
+        settleUntil("the quality line") { shows("720p · 4 Mbps") }
+        check(shows("Automatic") && shows("Original") && shows("360p")) { "every size is offered" }
+    }, server = FakeServer().apply {
+        playbackPlanFor = { id, _, _ ->
+            dev.raven.core.model.PlaybackPlan(
+                itemId = id, url = "http://127.0.0.1:9/master.m3u8?VideoBitrate=4000000", method = dev.raven.core.model.PlayMethod.TRANSCODE, playSessionId = "p1",
+                source = runBlocking { mediaSource(id) }, isHls = true, audioIndex = 1, subtitleIndex = -1, externalSubtitles = emptyList(),
+                transcodeReasons = listOf("ContainerBitrateExceedsLimit"),
+            )
+        }
+    }) { c ->
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val session = androidx.compose.runtime.remember {
+            c.playersOpen.value = 1
+            c.choosePlayerQuality(dev.raven.core.downloads.DownloadQuality.MEDIUM)
+            dev.raven.android.playback.PlaybackSession(context, c.server, c.playbackSettings, deviceNoun = "This TV", onEnded = {}, trackMemory = c.trackMemory).also { it.load("m1", fromStart = true) }
+        }
+        val choices = dev.raven.tv.ui.player.rememberPlayerChoices(session, c.playbackSettings, c.server, null, false, onSleep = { _, _ -> }, onDone = {}, app = c)
+        Box(Modifier.fillMaxSize()) {
+            dev.raven.tv.ui.player.MoreSheet(listOf(dev.raven.tv.ui.player.MoreTab("settings", "Settings") { dev.raven.tv.ui.player.PlayerChoicesTab(choices) }), null, {},
+                Modifier.align(androidx.compose.ui.Alignment.BottomStart))
+        }
+    }
+
     @Test fun playerMore() = shoot("tv-player-more", act = {
         press("down")
         check(focusedHasText("Info")) { "Down from the tabs lands on the first of the tools; focused: ${focusedNodes()}" }

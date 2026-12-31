@@ -721,7 +721,6 @@
     <string name="desktop_player_session_download_failed">Could not play the download: %1$s</string>
     <string name="desktop_player_session_lowered">Lowered the quality to %1$s — it kept buffering</string>
     <string name="desktop_player_session_play_failed">Could not play this: %1$s</string>
-    <string name="desktop_player_session_lower_failed">Could not lower the quality: %1$s</string>
     <string name="desktop_player_session_repackage_failed">Could not repackage it: %1$s</string>
     <string name="desktop_player_session_graphics_card">This computer's graphics card</string>
     <string name="desktop_player_session_subtitles_failed">Could not load the new subtitles: %1$s</string>

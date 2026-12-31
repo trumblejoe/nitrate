@@ -2389,6 +2389,18 @@ class PlaybackSession(
         restart(here(), forceTranscode = forcedTranscode, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex)
     }
 
+    /** Another quality was chosen in the player (`AppContainer.playerQuality`): plays on from here with it. */
+    fun qualityChosen() {
+        val p = _plan.value ?: return
+        _lowerQualityOffer.value = null
+        _lowerQualityWhy.value = null
+        pauseWatch.reset()
+        restart(here(), forceTranscode = forcedTranscode, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex, before = {
+            _quality.value = askQuality()
+            _quality.value?.let { q -> log(q.describe()) { "Quality chosen in the player: $it" } }
+        })
+    }
+
     private fun pictureRate(): Float? =
         videoFormat?.frameRate?.takeIf { it > 0 } ?: _plan.value?.source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }?.frameRate
 
@@ -2589,7 +2601,7 @@ class PlaybackSession(
         runCatching {
             // Answered already, when it was asked as Play was pressed and nothing about it is different.
             val ahead = if (useMemory && !forceTranscode && sound.isEmpty() && !plainConversion && !repackaged)
-                playAhead?.how(PlayAhead.HowAsked(current.id, startMs, audioIndex, subtitleIndex, maxBitrate, versionId, current.mediaKind == MediaKind.AUDIO)) else null
+                playAhead?.how(PlayAhead.HowAsked(current.id, startMs, audioIndex, subtitleIndex, maxBitrate, versionId, current.mediaKind == MediaKind.AUDIO, _quality.value?.askHeight)) else null
             ahead?.also { log("Answered ahead, while the checks ran") } ?: server.resolvePlayback(
                 itemId = current.id,
                 isAudio = current.mediaKind == MediaKind.AUDIO,
@@ -2599,6 +2611,7 @@ class PlaybackSession(
                 subtitleIndex = subtitleIndex,
                 convert = if (plainConversion) sound + dev.raven.core.jellyfin.JellyfinDeviceProfile.PLAIN_CONVERSION else sound,
                 maxBitrate = maxBitrate,
+                maxHeight = _quality.value?.askHeight,
                 repackage = repackaged,
                 mediaSourceId = versionId,
             )

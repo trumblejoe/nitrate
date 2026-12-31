@@ -1176,7 +1176,7 @@ fun PlayerScreen(
                         reports?.let { PlayerAction(stringResource(R.string.send_report_open)) { panel = Panel.NONE; reportOf = session.report() } },
                     ),
                     choices = rememberPlayerChoices(session, playbackSettings, repository, sleepAt, sleepAtEndState.value,
-                        onSleep = { at, end -> sleepAt = at; sleepAtEndState.value = end }, onDone = { panel = Panel.NONE },
+                        onSleep = { at, end -> sleepAt = at; sleepAtEndState.value = end }, onDone = { panel = Panel.NONE }, app = watchGroups,
                         frameRate = frameRateOverride, onFrameRate = { frameRateOverride = it }, displayHz = rememberDisplayHz(),
                         onSaveStyled = watchGroups?.takeIf { c ->
                             c.account.value?.isAdmin == true && c.companion.value?.features?.contains(dev.raven.core.diagnostics.TrackFixes.FEATURE) == true

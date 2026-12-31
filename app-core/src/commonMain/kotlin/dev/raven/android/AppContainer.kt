@@ -1355,6 +1355,22 @@ class AppContainer(
     /** Players open now (each player screen counts itself while it's showing). */
     val playersOpen = kotlinx.coroutines.flow.MutableStateFlow(0)
 
+    private val _playerQuality = MutableStateFlow<dev.raven.core.downloads.DownloadQuality?>(null)
+
+    /** The quality chosen in the player ([dev.raven.core.playback.PlayerQuality]); null: Automatic, as the settings say. */
+    val playerQuality: StateFlow<dev.raven.core.downloads.DownloadQuality?> = _playerQuality
+    private var playerQualityKept: kotlinx.coroutines.Job? = null
+
+    /** Chooses it for what plays now and what follows, until the player is left (the next episode's opens as this one's closes). */
+    fun choosePlayerQuality(quality: dev.raven.core.downloads.DownloadQuality?) {
+        _playerQuality.value = quality
+        playerQualityKept?.cancel()
+        playerQualityKept = if (quality == null) null else networkScope.launch {
+            do playersOpen.first { it == 0 } while (kotlinx.coroutines.withTimeoutOrNull(PLAYER_LEFT_MS) { playersOpen.first { it > 0 } } != null)
+            _playerQuality.value = null
+        }
+    }
+
     /** Whether something is playing (a player open, or music and audiobooks): updates wait for it. */
     fun busyPlaying(): Boolean = playersOpen.value > 0 || (listeningLazy.isInitialized() && listening?.state?.value?.playing == true)
 
@@ -2748,6 +2764,7 @@ class AppContainer(
         val inNetwork = placeKnown?.takeIf { it.server == url && now - it.atMs < PLACE_KEPT_MS }?.value
             ?: server.inServerNetwork().also { placeKnown = Measured(url, now, it) }
         val place = dev.raven.core.playback.TravelQuality.place(inNetwork, runCatching { platform.onMobileData() }.getOrDefault(false))
+        _playerQuality.value?.let { return@withLock dev.raven.core.playback.TravelQuality.chosen(it, place) }
         val measured = if (!dev.raven.core.playback.TravelQuality.needsMeasuring(settings, place)) null
         else speedKnown?.takeIf { it.server == url && now - it.atMs < SPEED_KEPT_MS }?.value
             ?: server.measureBitrate().also { speedKnown = Measured(url, nowMs(), it) }
@@ -3017,6 +3034,8 @@ class AppContainer(
 
         /** How long where the device is (home or away) stays known, unless the network changes first. */
         const val PLACE_KEPT_MS = 2 * 60_000L
+        /** No player for this long: it was left, not moving on to the next title. */
+        const val PLAYER_LEFT_MS = 3_000L
 
         /** How long Auto's speed test stays good, unless the network changes first. */
         const val SPEED_KEPT_MS = 10 * 60_000L

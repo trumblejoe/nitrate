@@ -52,7 +52,7 @@ class PlayStartTest {
         override suspend fun accountLanguages(): AccountLanguages = trip("languages") { fake.accountLanguages() }
         override suspend fun resolvePlayback(
             itemId: String, isAudio: Boolean, startMs: Long, forceTranscode: Boolean, audioIndex: Int?, subtitleIndex: Int?, mediaSourceId: String?,
-            deviceCaps: DeviceCapabilities?, convert: Set<String>, maxBitrate: Int?, repackage: Boolean,
+            deviceCaps: DeviceCapabilities?, convert: Set<String>, maxBitrate: Int?, maxHeight: Int?, repackage: Boolean,
         ): PlaybackPlan = trip(PLAN) {
             PlaybackPlan(
                 itemId = itemId, url = "http://127.0.0.1:9/video", method = PlayMethod.DIRECT_PLAY, playSessionId = "s", source = fake.mediaSource(itemId),
@@ -133,7 +133,7 @@ class PlayStartTest {
             override suspend fun itemToPlay(id: String) = fake.itemToPlay(id).let { (item, source) -> item.copy(user = item.user.copy(positionMs = 8_000)) to source }
             override suspend fun resolvePlayback(
                 itemId: String, isAudio: Boolean, startMs: Long, forceTranscode: Boolean, audioIndex: Int?, subtitleIndex: Int?, mediaSourceId: String?,
-                deviceCaps: DeviceCapabilities?, convert: Set<String>, maxBitrate: Int?, repackage: Boolean,
+                deviceCaps: DeviceCapabilities?, convert: Set<String>, maxBitrate: Int?, maxHeight: Int?, repackage: Boolean,
             ) = PlaybackPlan(
                 itemId = itemId, url = file.path, method = PlayMethod.DIRECT_PLAY, playSessionId = "s", source = fake.mediaSource(itemId),
                 isHls = false, audioIndex = null, subtitleIndex = -1, externalSubtitles = emptyList(), transcodeReasons = emptyList(),
@@ -160,5 +160,46 @@ class PlayStartTest {
     private companion object {
         const val TRIP_MS = 150L
         const val PLAN = "how to play it"
+    }
+
+    @Test fun `a quality chosen in More is asked for from there on, and Automatic lets it go`() {
+        val fake = FakeServer()
+        val limits = java.util.concurrent.CopyOnWriteArrayList<Pair<Int?, Int?>>()
+        val server = object : MediaServer by fake {
+            override suspend fun resolvePlayback(
+                itemId: String, isAudio: Boolean, startMs: Long, forceTranscode: Boolean, audioIndex: Int?, subtitleIndex: Int?, mediaSourceId: String?,
+                deviceCaps: DeviceCapabilities?, convert: Set<String>, maxBitrate: Int?, maxHeight: Int?, repackage: Boolean,
+            ): PlaybackPlan {
+                limits += maxBitrate to maxHeight
+                return PlaybackPlan(
+                    itemId = itemId, url = "http://127.0.0.1:9/video", method = PlayMethod.DIRECT_PLAY, playSessionId = "s${limits.size}", source = fake.mediaSource(itemId),
+                    isHls = false, audioIndex = null, subtitleIndex = -1, externalSubtitles = emptyList(), transcodeReasons = emptyList(),
+                )
+            }
+        }
+        ActivityScenario.launch(ComponentActivity::class.java).onActivity { activity ->
+            val container = AppContainer(activity, "test", "0", serverOverride = server)
+            val session = PlaybackSession(activity, server, container.playbackSettings, "This device", onEnded = {}, qualityFor = { container.qualityDecision() })
+            fun waitFor(what: String, done: () -> Boolean) {
+                val end = System.currentTimeMillis() + 20_000
+                while (!done()) { check(System.currentTimeMillis() < end) { "$what: $limits" }; ShadowLooper.idleMainLooper(); Thread.sleep(5) }
+            }
+            container.playersOpen.value = 1
+            session.load("m1", fromStart = true)
+            waitFor("the first ask") { session.plan.value != null }
+            val before = limits.last()
+            container.choosePlayerQuality(dev.raven.core.downloads.DownloadQuality.MEDIUM)
+            session.qualityChosen()
+            waitFor("720p") { limits.last() == (4_160_000 to 720) }
+            // The next episode in the same player.
+            val asked = limits.size
+            session.load("m2", fromStart = true)
+            waitFor("the next at 720p") { limits.size > asked && session.plan.value?.itemId == "m2" }
+            assertEquals(4_160_000 to 720, limits.last())
+            container.choosePlayerQuality(null)
+            session.qualityChosen()
+            waitFor("Automatic") { limits.last() == before }
+            session.release()
+        }
     }
 }

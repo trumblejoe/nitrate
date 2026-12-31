@@ -93,6 +93,8 @@ fun PlayerMoreSheet(
     groupChat: (@Composable () -> Unit)? = null,
     /** Playback info, Write and Send a report, first ([PlayerTools]). */
     tools: (@Composable () -> Unit)? = null,
+    /** False for a test play, which plays the file as it is. */
+    choosesQuality: Boolean = true,
 ) {
     var page by remember { mutableStateOf(MorePage.MAIN) }
     val speed by session.speed.collectAsState()
@@ -163,6 +165,8 @@ fun PlayerMoreSheet(
                         }
                     }
                     groupChat?.invoke()
+                    val playing by session.item.collectAsState()
+                    if (choosesQuality) plan?.let { PlayerQualityChoice(actions.container, it, playing?.runtimeMs, onChosen = session::qualityChosen) }
                     Section(stringResource(Res.string.player_more_speed)) {
                         SPEEDS.forEach { s -> FilterChip(selected = speed == s, onClick = { session.setSpeed(s) }, label = { Text(if (s == 1f) stringResource(Res.string.player_more_normal) else "${s}×") }) }
                     }

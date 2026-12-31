@@ -36,7 +36,7 @@ class PlayAhead(
     }
 
     /** Everything the server's answer to how a title plays depends on, beside the device itself. */
-    data class HowAsked(val itemId: String, val startMs: Long, val audioIndex: Int?, val subtitleIndex: Int?, val maxBitrate: Int?, val versionId: String?, val isAudio: Boolean = false)
+    data class HowAsked(val itemId: String, val startMs: Long, val audioIndex: Int?, val subtitleIndex: Int?, val maxBitrate: Int?, val versionId: String?, val isAudio: Boolean = false, val maxHeight: Int? = null)
 
     private var asked: Asked? = null
 
@@ -57,11 +57,11 @@ class PlayAhead(
             val (item, source) = title.await()?.takeIf { it.first.kind != ItemKind.TV_CHANNEL } ?: return@async null
             if (source == null) return@async null
             val chosen = tracks.await()
-            val ask = HowAsked(itemId, startMs ?: item.user.positionMs, chosen?.audioIndex, chosen?.subtitleIndex, limit.await()?.askBps, VersionChoices[itemId], item.mediaKind == MediaKind.AUDIO)
+            val ask = HowAsked(itemId, startMs ?: item.user.positionMs, chosen?.audioIndex, chosen?.subtitleIndex, limit.await()?.askBps, VersionChoices[itemId], item.mediaKind == MediaKind.AUDIO, limit.await()?.askHeight)
             runCatching {
                 ask to server.resolvePlayback(
                     itemId = itemId, isAudio = ask.isAudio, startMs = ask.startMs, forceTranscode = false,
-                    audioIndex = ask.audioIndex, subtitleIndex = ask.subtitleIndex, mediaSourceId = ask.versionId, maxBitrate = ask.maxBitrate,
+                    audioIndex = ask.audioIndex, subtitleIndex = ask.subtitleIndex, mediaSourceId = ask.versionId, maxBitrate = ask.maxBitrate, maxHeight = ask.maxHeight,
                 )
             }.getOrNull()
         }

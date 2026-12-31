@@ -599,7 +599,9 @@ object PlaybackDoctor {
     private fun bitrateFinding(plan: PlaybackPlan, settings: PlaybackSettings, quality: QualityDecision?): PlaybackFinding {
         val bitrate = plan.source.bitrate
         // Away, on mobile data or lowered: that limit, not the home one, made the server send less.
-        quality?.takeIf { it.place != NetworkPlace.HOME || it.lowered }?.let { q ->
+        quality?.takeIf { it.place != NetworkPlace.HOME || it.lowered || it.chosen != null }?.let { q ->
+            // Asked for in the player: nothing is wrong, and More is where it's changed.
+            q.chosen?.takeIf { !q.lowered }?.let { return PlaybackFinding(words("doctor_quality_chosen"), words("doctor_quality_chosen_detail", PlayerQuality.label(it)), versionFixes(plan)) }
             val why = if (q.lowered) words("doctor_kept_buffering_quality_was", formatBitrate(q.limitBps))
             else if (q.auto) words("doctor_device_s_limit_auto", q.place.lower, formatBitrate(q.limitBps)) else words("doctor_device_s_limit", q.place.lower, formatBitrate(q.limitBps))
             val setting = if (q.place == NetworkPlace.MOBILE_DATA) words("doctor_quality_mobile_data") else words("doctor_quality_away_from_home")
