@@ -70,8 +70,9 @@ object PageLooks {
     /** Whether the page has any layout of its own. */
     fun hasOwn(prefs: DisplayPrefs, pageKey: String): Boolean = prefs.pageLooks[ownerOf(pageKey)]?.isEmpty == false
 
-    /** [prefs] as a page with [pageKey] sees them: its layout in the tv fields every screen reads. */
-    fun forPage(prefs: DisplayPrefs, pageKey: String?): DisplayPrefs {
+    /** [stored] settings as a page with [pageKey] sees them: its layout (in the tv fields) and its information, where every screen reads them. */
+    fun forPage(stored: DisplayPrefs, pageKey: String?): DisplayPrefs {
+        val prefs = PageInformation.forPage(stored, pageKey)
         if (pageKey == null || prefs.pageLooks[ownerOf(pageKey)] == null) return prefs
         val look = resolved(prefs, pageKey)
         return prefs.copy(

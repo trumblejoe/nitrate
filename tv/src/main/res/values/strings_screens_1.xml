@@ -825,6 +825,8 @@
     <string name="customize_same_as_every">Same as every page</string>
     <string name="customize_same_as_every_layout">No layout of its own. The layout of every page is now: %1$s.</string>
     <string name="customize_same_as_every_atmosphere">Nothing of its own: the background, title themes and page theme of every page.</string>
+    <string name="customize_same_as_every_information">Nothing of its own. Every page is now set to: %1$s.</string>
+    <string name="customize_own_information_stays">%1$s has its own information, so it won\'t change.</string>
     <string name="customize_own_layout_stays">%1$s has its own layout, so it won\'t change.</string>
     <string name="customize_own_atmosphere_stays">%1$s has choices of its own, which it keeps.</string>
     <plurals name="customize_rows_own_count">

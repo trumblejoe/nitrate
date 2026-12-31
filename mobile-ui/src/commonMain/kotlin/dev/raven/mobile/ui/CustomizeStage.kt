@@ -70,8 +70,8 @@ import org.jetbrains.compose.resources.stringResource
 /** Each page of the Customize sheet; [under] is where Back goes. */
 enum class CustomizePlace {
     MAIN, STYLE, COLORS, LAYOUT, ROWS, ROWS_FINE, INFORMATION, INFORMATION_FINE, ATMOSPHERE, CHANGES,
-    /** This page alone: how Home opens, its rows and one of them, or a full list's own view. */
-    HOME_OPENS, PAGE_ROWS, ROW, LIST,
+    /** This page alone: how Home opens, its rows and one of them, a full list's own view, or what's written about its titles. */
+    HOME_OPENS, PAGE_ROWS, ROW, LIST, PAGE_INFORMATION, PAGE_INFORMATION_FINE,
     /** On a film's, show's, season's or episode's page. */
     TITLE, TITLE_FINE,
     /** Help me choose: the questions one at a time over everything, then the look they make. */
@@ -83,6 +83,7 @@ enum class CustomizePlace {
         ROW -> PAGE_ROWS
         ROWS_FINE -> ROWS
         INFORMATION_FINE -> INFORMATION
+        PAGE_INFORMATION_FINE -> PAGE_INFORMATION
         else -> MAIN
     }
 }
@@ -90,6 +91,9 @@ enum class CustomizePlace {
 /** What Customize was opened on: a page of rows ([panel], maybe one [row] of it), a library's full list ([list]) or a title's page ([titlePage]), at [start]. */
 class CustomizeRequest(val row: MediaRow?, val panel: PagePanel?, val list: ListPanel?, val titlePage: DetailsPageKind?, val start: CustomizePlace, val onClosed: () -> Unit) {
     val title: String get() = list?.title ?: panel?.title.orEmpty()
+
+    /** The page what's set for it alone is kept under; null on a title's page. */
+    val owner: String? get() = list?.let { dev.raven.core.pages.PageKeys.library(it.libraryId) } ?: panel?.let { dev.raven.core.pages.PageLooks.ownerOf(it.vm.pageKey) }
 }
 
 /** One change made in Customize: what it was called ([picked]: one of several, rather than something switched or moved), where it was made, and what was stored before and after, for Undo. */
