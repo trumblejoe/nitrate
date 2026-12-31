@@ -320,7 +320,7 @@ internal class CustomizeScope(
     val questions get() = CustomizeQuestion.entries.filter { !onTitle || it != CustomizeQuestion.ROWS }
 
     val vm get() = request.vm
-    val fullArt get() = PageLooks.resolved(prefs, owner).arrangement == PageArrangement.FULL_ART
+    val fullArt get() = dev.raven.core.pages.RowLooks.noCards(prefs, owner)
 
     /** Shows [change] on the page beside without saving it; null: back as it was. */
     fun tryOut(change: ((DisplayPrefs) -> DisplayPrefs)?) { preview?.show(change) }
@@ -402,7 +402,6 @@ fun CustomizePanel(
                 val title = stringResource(place.question?.label ?: R.string.customize_panel_title)
                 Text(if (place.fine) stringResource(R.string.customize_fine_title, title) else title, style = MaterialTheme.typography.headlineSmall)
                 Text(whereabouts(scope), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val cardsNote = layoutNote(scope, scope.reach(rows)).orEmpty()
                 LazyColumn(Modifier.weight(1f).onFocusChanged { listFocused = it.hasFocus }, state = list) {
                     if (scope.onTitle && place.question?.shared == false) titleQuestion(scope, place, first)
                     else when (place.question) {
@@ -410,7 +409,7 @@ fun CustomizePanel(
                         CustomizeQuestion.STYLE -> styleQuestion(scope, rows, first)
                         CustomizeQuestion.COLORS -> colorsQuestion(scope, first)
                         CustomizeQuestion.LAYOUT -> if (place.fine) layoutFine(scope, first) else layoutQuestion(scope, first)
-                        CustomizeQuestion.ROWS -> if (place.fine) rowsFine(scope, rows, first, cardsNote) else rowsQuestion(scope, rows, first)
+                        CustomizeQuestion.ROWS -> if (place.fine) rowsFine(scope, rows, first) else rowsQuestion(scope, rows, first)
                         CustomizeQuestion.INFORMATION -> if (place.fine) informationFine(scope, first) else informationQuestion(scope, first)
                         CustomizeQuestion.ATMOSPHERE -> atmosphereQuestion(scope, first)
                     }
@@ -452,6 +451,8 @@ private fun whereabouts(scope: CustomizeScope): String {
 /** What a change for every page won't reach: this page first, since it then stays as it is beside the panel, then the others by name. */
 @Composable
 private fun keptApart(scope: CustomizeScope, question: CustomizeQuestion): String? {
+    // Rows' look reaches every page, but this one shows no cards to see it on.
+    if (question == CustomizeQuestion.ROWS) return if (scope.fullArt && !scope.noCards(RowsReach.EVERY)) stringResource(R.string.customize_no_cards_here, scope.name) else null
     val has: (String) -> Boolean = when (question) {
         CustomizeQuestion.LAYOUT -> { key -> PageLooks.hasOwn(scope.prefs, key) }
         CustomizeQuestion.ATMOSPHERE -> { key -> dev.raven.core.pages.Atmosphere.hasOwn(scope.prefs, key) }

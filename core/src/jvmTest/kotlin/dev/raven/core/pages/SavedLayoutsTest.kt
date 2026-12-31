@@ -6,8 +6,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SavedLayoutsTest {
-    private val wall = SavedLayout("a", "Wall", LayoutPreset.COMPACT.look.copy(cardSpacing = CardSpacing.ROOMY))
-    private val calm = SavedLayout("b", "calm", LayoutPreset.STEADY.look.copy(captionSize = CaptionSize.MINIMAL))
+    private val wall = SavedLayout("a", "Wall", PageLooks.defaults(DisplayPrefs(tvArrangement = PageArrangement.STACKED, tvCardSpacing = CardSpacing.ROOMY), PageKeys.HOME))
+    private val calm = SavedLayout("b", "calm", PageLooks.defaults(DisplayPrefs(tvArrangement = PageArrangement.STEADY, tvCaptionSize = CaptionSize.MINIMAL), PageKeys.HOME))
     private fun entries(vararg l: SavedLayout) = l.associate { SavedLayouts.entry(it.id) to SavedLayouts.encode(it) }
 
     @Test fun readsBackByNameAndPassesOverTheRest() {

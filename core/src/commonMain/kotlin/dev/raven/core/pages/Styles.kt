@@ -94,7 +94,7 @@ enum class AppStyle(val theme: AppTheme?, val detail: Words, val label: Words? =
                 seasonLayout = SeasonLayout.TIMELINE,
             )
             // Home's layout as the Look of the same name has it, so Look reads Steady too.
-            STEADY -> PageLooks.applyEverywhere(d, LayoutPreset.STEADY).copy(detailsStyle = DetailsLook.STEADY.style, libraryView = BrowseView.STEADY)
+            STEADY -> PageLooks.applyEverywhere(d, LayoutPreset.STEADY).copy(tvFocusStyle = FocusStyle.OUTLINE, detailsStyle = DetailsLook.STEADY.style, libraryView = BrowseView.STEADY)
         }.let { if (theme != null) it.copy(appTheme = theme) else it }
     }
 

@@ -307,7 +307,6 @@
     <!-- Rows: customize rows dialog -->
     <string name="row_settings_dialog_edit_page">Edit rows</string>
     <string name="row_settings_dialog_style">Style</string>
-    <string name="row_settings_dialog_one_title">One title at a time</string>
     <string name="row_settings_dialog_size">Size</string>
     <string name="row_settings_dialog_ink">Ink</string>
     <string name="row_settings_dialog_ink_smart">Smart (from each picture)</string>

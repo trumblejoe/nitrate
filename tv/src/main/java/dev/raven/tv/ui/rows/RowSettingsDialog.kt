@@ -100,9 +100,6 @@ fun RowSettingsDialog(
     TakeFocus(first)
 }
 
-/** Card styles offered on a page laid out as full art: [note] says the layout changes too, and both callbacks change it with the row. */
-internal class CardStyles(val note: String, val onTry: (RowDisplay?) -> Unit, val onPick: (RowDisplay) -> Unit)
-
 /**
  * A row's look as list items: style, size, its style's own choices, effects and Reset. The row's
  * long-press dialog and the Customize panel (pages/CustomizePanel) both show these.
@@ -115,23 +112,13 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
     fullArt: Boolean = false,
     /** Shows a look on the page without saving it (a choice in focus); null: back as it was. */
     onTry: (RowDisplay?) -> Unit = {},
-    /** On full art, which has no cards: the card styles too, each changing the page's layout with it. */
-    cardStyles: CardStyles? = null,
 ) {
     fun <T> tried(change: (T) -> RowDisplay): (T?) -> Unit = { v -> onTry(v?.let(change)) }
     fun showcase(update: ShowcaseOptions.() -> ShowcaseOptions) = onChange(display.copy(showcase = display.showcase.update()))
     val firstMod = first?.let { Modifier.focusRequester(it) } ?: Modifier
 
                 if (fullArt) {
-                    if (cardStyles != null) item {
-                        val pick = { it: RowStyle -> display.copy(style = it, cards = true) }
-                        ChoiceLine(
-                            stringResource(R.string.row_settings_dialog_style),
-                            RowStyle.choices.map { Choice(it, it.label.text(), "${it.detail.text()} ${cardStyles.note}") }, null, firstMod,
-                            shown = stringResource(R.string.row_settings_dialog_one_title), onTry = { cardStyles.onTry(it?.let(pick)) },
-                        ) { cardStyles.onPick(pick(it)) }
-                    }
-                    showcaseItems(display, onChange, if (cardStyles == null) firstMod else Modifier)
+                    showcaseItems(display, onChange, firstMod)
                     item { captionChoice(display, onChange, onTry) }
                 } else {
                 item {

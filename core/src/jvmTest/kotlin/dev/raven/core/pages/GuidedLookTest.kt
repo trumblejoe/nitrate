@@ -22,9 +22,9 @@ class GuidedLookTest {
 
     @Test fun `every answer reaches every page and the page it was asked on`() {
         val before = glass.copy(pageLooks = mapOf(PageKeys.HOME to PageLook(arrangement = PageArrangement.ROWS)), pageBackdrops = mapOf(PageKeys.HOME to PageBackdrop.BLACK))
-        val after = GuidedLook(AppStyle.PAPER, LayoutPreset.CLASSIC.look, RowsAnswer(RowPick.ARTWORK_LOGOS), InformationLevel.MINIMAL, Ambience(null, PageTheme.DEEP_SPACE)).on(before, PageKeys.HOME)
+        val after = GuidedLook(AppStyle.PAPER, LayoutPreset.STACKED.look, RowsAnswer(RowPick.ARTWORK_LOGOS), InformationLevel.MINIMAL, Ambience(null, PageTheme.DEEP_SPACE)).on(before, PageKeys.HOME)
         assertEquals(AppStyle.PAPER, after.style)
-        assertEquals(LayoutPreset.CLASSIC.look, PageLooks.defaults(after, PageKeys.HOME))
+        assertEquals(LayoutPreset.STACKED.look, PageLooks.defaults(after, PageKeys.HOME).shape)
         assertTrue(after.pageLooks.isEmpty())
         assertEquals(RowPick.ARTWORK_LOGOS, RowPick.matching(after.rowLook!!))
         assertEquals(InformationLevel.MINIMAL, InformationLevel.matching(after))
@@ -34,10 +34,10 @@ class GuidedLookTest {
 
     @Test fun `rows are not asked about, nor changed, where one title fills the screen`() {
         assertFalse(GuidedLook.asksRows(glass))
-        val after = GuidedLook(layout = LayoutPreset.CINEMATIC.look, rows = RowsAnswer(RowPick.POSTERS)).on(glass, PageKeys.HOME)
+        val after = GuidedLook(layout = LayoutPreset.ONE_TITLE.look, rows = RowsAnswer(RowPick.POSTERS)).on(glass, PageKeys.HOME)
         assertNull(after.rowLook)
         assertEquals(PageArrangement.FULL_ART, after.tvArrangement)
-        assertTrue(GuidedLook.asksRows(GuidedLook(layout = LayoutPreset.CLASSIC.look).on(glass, PageKeys.HOME)))
+        assertTrue(GuidedLook.asksRows(GuidedLook(layout = LayoutPreset.STACKED.look).on(glass, PageKeys.HOME)))
     }
 
     @Test fun `each row as it comes undoes one look for them all`() {
@@ -50,7 +50,7 @@ class GuidedLookTest {
         val views = mapOf("a" to setOf(BrowseView.LIST))
         fun kept(g: GuidedLook) = GuidedLook.keptApart(own, g.on(own, PageKeys.HOME), views, listOf("home/next_up"))
         assertEquals(emptyList(), kept(GuidedLook(information = InformationLevel.MINIMAL)))
-        assertEquals(listOf<StyleChange>(StyleChange.Page("library/a")), kept(GuidedLook(layout = LayoutPreset.CLASSIC.look)))
+        assertEquals(listOf<StyleChange>(StyleChange.Page("library/a")), kept(GuidedLook(layout = LayoutPreset.STACKED.look)))
         assertEquals(listOf<StyleChange>(StyleChange.Page("library/a"), StyleChange.Library("a"), StyleChange.Row("home/next_up")), kept(GuidedLook(style = AppStyle.STEADY)))
     }
 

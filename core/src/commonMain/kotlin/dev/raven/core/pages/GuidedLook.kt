@@ -43,7 +43,7 @@ data class GuidedLook(
     companion object {
         /** The choices shown first; the rest come under More. */
         val STYLES = listOf(AppStyle.GLASS, AppStyle.STEADY, AppStyle.MARQUEE)
-        val LAYOUTS = listOf(LayoutPreset.CINEMATIC, LayoutPreset.CLASSIC, LayoutPreset.SHOWCASE)
+        val LAYOUTS = listOf(LayoutPreset.ONE_TITLE, LayoutPreset.STACKED, LayoutPreset.ONE_ROW)
         /** One title at a time isn't here: it's a layout, asked about before. */
         val ROWS = listOf(RowPick.POSTERS, RowPick.ARTWORK_LOGOS, RowPick.LARGE_POSTERS, RowPick.ARTWORK_TITLES, null).map(::RowsAnswer)
         val AMBIENCES = listOf(Ambience(null), Ambience(PageBackdrop.SMART_GRADIENT), Ambience(null, PageTheme.DEEP_SPACE)) +

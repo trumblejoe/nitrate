@@ -2395,8 +2395,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_pages_find">home rows library tabs page themes backgrounds custom pages edit</string>
     <string name="ssearch_page_themes_and_backgrounds">Page themes and backgrounds</string>
     <string name="ssearch_page_themes_and_backgrounds_find">theme scene background gradient colour roses poetry</string>
-    <string name="ssearch_looks_layout_presets">Looks (layout presets)</string>
-    <string name="ssearch_looks_layout_presets_find">preset cinematic classic compact minimal steady style save my own named layout</string>
+    <string name="ssearch_looks_layout_presets">Layout</string>
+    <string name="ssearch_looks_layout_presets_find">looks preset one title fills the screen one row at a time stacked rows steady cinematic classic save my own named layout</string>
     <string name="ssearch_default_layout">Default layout</string>
     <string name="ssearch_default_layout_find">every page layout for every page arrangement full art rows one at a time stacked</string>
     <string name="ssearch_caption_corner_and_size">Caption corner and size</string>
@@ -2868,9 +2868,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dp_soft_glow_accent_colour">A soft glow in the accent colour, nothing moves</string>
     <string name="dp_lift">Lift</string>
     <string name="dp_rises_slightly_shadow_under">Rises slightly with a shadow under it</string>
-    <string name="dp_full_art">Full art</string>
+    <string name="dp_full_art">One title fills the screen</string>
     <string name="dp_one_title_time_across">One title at a time across the screen: ◀ ▶ through a row, ▲ ▼ between rows</string>
-    <string name="dp_rows_one_time">Rows one at a time</string>
+    <string name="dp_rows_one_time">One row at a time</string>
     <string name="dp_row_use_picture_around">The row in use with the picture around it; the others show as you reach them</string>
     <string name="dp_stacked_rows">Stacked rows</string>
     <string name="dp_every_row_down_page">Every row down the page, the focused title's summary above them</string>
@@ -2962,16 +2962,12 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ltab_playlists">Playlists</string>
     <string name="ltab_your_music_playlists_grid">Your music playlists, as a grid</string>
     <!-- Page looks -->
-    <string name="plook_cinematic">Cinematic</string>
-    <string name="plook_one_title_fills_screen">One title fills the screen, its name bottom left</string>
-    <string name="plook_classic_rows">Classic rows</string>
-    <string name="plook_rows_stacked_down_page">Rows stacked down the page under the focused title's summary</string>
-    <string name="plook_showcase">Showcase</string>
-    <string name="plook_one_row_time_over">One row at a time over the picture, captions changing sides, roomy cards</string>
-    <string name="plook_compact">Compact</string>
-    <string name="plook_stacked_rows_short_captions">Stacked rows, short captions, tight square cards: the most titles on screen</string>
-    <string name="plook_minimal">Minimal</string>
-    <string name="plook_one_row_time_logos">One row at a time, logos instead of names, nothing but the picture</string>
+    <string name="plook_one_title">One title fills the screen</string>
+    <string name="plook_one_title_detail">The title in use across the whole screen, with no cards. Its name and description sit at the bottom left.</string>
+    <string name="plook_one_row">One row at a time</string>
+    <string name="plook_one_row_detail">The row in use along the bottom, with the artwork behind it and the title above it.</string>
+    <string name="plook_stacked">Stacked rows</string>
+    <string name="plook_stacked_detail">Every row down the page, several at once, with the title in use described at the top.</string>
     <string name="plook_steady">Steady</string>
     <string name="plook_steady_detail">One row at a time, the words always in one place</string>
     <!-- Compositions -->

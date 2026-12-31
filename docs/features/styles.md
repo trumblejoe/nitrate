@@ -48,7 +48,7 @@ page by `StylesTest` (Glass is exactly the defaults, every style differs, pages 
 | Setting | TV | Phone, tablet, iPhone, Windows |
 | --- | --- | --- |
 | Colors: the theme (and its accent: the theme's own) | yes | yes |
-| Home arrangement: Full art, Rows one at a time or Stacked rows | yes | no (its own, below) |
+| Home arrangement: One title fills the screen, One row at a time or Stacked rows | yes | no (its own, below) |
 | How Home opens: Large title or Artwork rows | no | yes: Artwork rows in Signal and Drench, Large title in the rest |
 | Home captions: corner and size | yes | no |
 | Where the row sits: along the bottom, along the top, down a side | yes | no |
@@ -78,16 +78,16 @@ exactly today's defaults: nobody who never changed anything sees a difference.
 
 | Style | Home | Captions | Row | Cards | Progress | Menu |
 | --- | --- | --- | --- | --- | --- | --- |
-| Glass | Full art | Alternate sides, Normal | Along the bottom | Rounded, Normal spacing, titles by row | Bar | Overlay |
-| Marquee | Full art | Bottom left, Normal | Along the bottom | Rounded, Normal spacing, titles always | Bar | Overlay |
+| Glass | One title | Alternate sides, Normal | Along the bottom | Rounded, Normal spacing, titles by row | Bar | Overlay |
+| Marquee | One title | Bottom left, Normal | Along the bottom | Rounded, Normal spacing, titles always | Bar | Overlay |
 | Editorial | Stacked rows | Top left, Compact | Along the bottom | Square, Roomy spacing, titles always | Bar | Top bar |
-| Paper | Rows one at a time | Top left, Normal | Along the bottom | Rounded, Roomy spacing, titles always | Bar | Side rail |
-| Signal | Rows one at a time | Bottom left, Compact | Along the bottom | Rounded, Normal spacing, titles by row | Circle | Dial |
-| Drench | Full art | Bottom centre, Normal | Along the bottom | Rounded, Normal spacing, titles never | Bar | Overlay |
-| Velvet | Full art | Bottom centre, Normal | Along the bottom | Rounded, Roomy spacing, titles by row | Bar | Overlay |
+| Paper | One row at a time | Top left, Normal | Along the bottom | Rounded, Roomy spacing, titles always | Bar | Side rail |
+| Signal | One row at a time | Bottom left, Compact | Along the bottom | Rounded, Normal spacing, titles by row | Circle | Dial |
+| Drench | One title | Bottom centre, Normal | Along the bottom | Rounded, Normal spacing, titles never | Bar | Overlay |
+| Velvet | One title | Bottom centre, Normal | Along the bottom | Rounded, Roomy spacing, titles by row | Bar | Overlay |
 | Archive | Stacked rows | Top left, Compact | Along the bottom | Square, Tight spacing, titles always | Bar | Side rail, kept in view |
-| Poster board | Rows one at a time | Top left, Minimal | Along the bottom | Square, Roomy spacing, titles never | Bar | Top bar |
-| Soft | Full art | Bottom left, Normal | Along the bottom | Rounded, Roomy spacing, titles always | Bar | Overlay |
+| Poster board | One row at a time | Top left, Minimal | Along the bottom | Square, Roomy spacing, titles never | Bar | Top bar |
+| Soft | One title | Bottom left, Normal | Along the bottom | Rounded, Roomy spacing, titles always | Bar | Overlay |
 | Steady | Steady | Bottom left, Normal | Along the bottom | Rounded, Normal spacing, titles by row, Outline focus | Bar | the user's own |
 
 ### Details, show and season pages (every app)

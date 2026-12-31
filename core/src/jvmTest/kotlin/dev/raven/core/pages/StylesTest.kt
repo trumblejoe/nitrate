@@ -83,7 +83,7 @@ class StylesTest {
         assertTrue(picked.tvRailStays)
         // Another theme or menu later is no change against it, and its layout is the Look of the same name.
         assertTrue(Styles.state(picked.copy(appTheme = AppTheme.SOFT, tvMenu = TvMenuStyle.TOP), tv = true).changes.isEmpty())
-        assertEquals(LayoutPreset.STEADY.look, PageLooks.defaults(picked, "home"))
+        assertEquals(LayoutPreset.STEADY.look, PageLooks.defaults(picked, "home").shape)
     }
 
     @Test fun `a library shown in a view of its own is a change, on the TV`() {

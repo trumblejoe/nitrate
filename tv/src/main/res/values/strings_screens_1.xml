@@ -846,18 +846,23 @@
     <string name="customize_view_everywhere_detail">Libraries with a view of their own keep it</string>
     <string name="customize_layout_rows">Pages of rows</string>
     <string name="customize_layout_own_detail">The layout you have now, with its parts as you chose them.</string>
-    <string name="customize_layout_fine">Captions, focus, cards, clock and A–Z bar</string>
-    <string name="customize_layout_fine_page">Captions, focus and cards</string>
+    <string name="customize_layout_fine">Captions, clock and A–Z bar</string>
+    <string name="customize_layout_fine_page">Captions and where they sit</string>
+    <string name="customize_cards">Cards</string>
+    <string name="customize_rows_no_cards">No cards</string>
+    <string name="customize_no_cards_every">Every page\'s layout is “%1$s”, which has no cards.</string>
+    <string name="customize_no_cards_page">This page\'s layout is “%1$s”, which has no cards.</string>
+    <string name="customize_no_cards_here">%1$s shows no cards in its layout, so it won\'t change.</string>
+    <string name="customize_choose_with_cards">Choose a layout with cards</string>
     <string name="customize_no_cards">Focus style, corners and spacing are not used: this layout shows no cards.</string>
     <string name="customize_rows_as_they_come">Each row its own</string>
     <string name="customize_rows_as_they_come_detail">Every row has the look that suits what is in it, such as posters for films and wide pictures for episodes.</string>
     <string name="customize_rows_as_every_detail">No look of its own: the same as rows on every page.</string>
     <string name="customize_rows_mixed">A mix</string>
     <string name="customize_rows_own_detail">The look you have now, with its parts as you chose them.</string>
-    <string name="customize_also_every_layout">Also changes the layout of every page to %1$s.</string>
     <string name="customize_every_row">Every row</string>
     <string name="customize_this_row">This row</string>
-    <string name="customize_rows_fine">Size, titles, wrapping and effects</string>
+    <string name="customize_rows_fine">Size, titles, corners, spacing and focus</string>
     <string name="customize_on_the_page">On this page</string>
     <string name="customize_edit_rows_detail">Order, hide and add rows</string>
     <string name="customize_sections_detail">Order, hide and add sections</string>
@@ -946,7 +951,6 @@
     <string name="customize_panel_automatic">Automatic</string>
     <string name="customize_panel_look">Look</string>
     <string name="customize_panel_your_own">Your own</string>
-    <string name="customize_panel_arrangement">Arrangement</string>
     <string name="customize_panel_caption_corner">Caption corner</string>
     <string name="customize_panel_caption_size">Caption size</string>
     <string name="customize_panel_focus_style">Focus style</string>
@@ -963,7 +967,6 @@
     <string name="customize_panel_save_default">Use on every page</string>
     <string name="customize_panel_hint">OK opens · Back closes</string>
     <string name="customize_panel_hint_choice">OK chooses · Back returns</string>
-    <string name="customize_panel_also_layout">Also changes this page\'s layout to %1$s.</string>
     <string name="customize_panel_every_row_more">Use on every row…</string>
     <string name="customize_panel_every_row_now">Every row has this look</string>
     <string name="customize_panel_rows_own">Give each row its own look again</string>
@@ -973,7 +976,6 @@
         <item quantity="one">%1$d other row you have set up yourself changes too.</item>
         <item quantity="other">%1$d other rows you have set up yourself change too.</item>
     </plurals>
-    <string name="customize_panel_every_row_layout">Every page\'s layout changes to %1$s, because the present one shows one title at a time.</string>
     <string name="customize_panel_every_row">Use on every row</string>
 
     <!-- LayoutPicker -->

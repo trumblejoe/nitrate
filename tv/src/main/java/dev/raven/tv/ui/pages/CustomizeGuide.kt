@@ -139,7 +139,7 @@ private fun picks(scope: LookPlace, question: CustomizeQuestion, draft: DisplayP
     // Not asked: they come with the style.
     CustomizeQuestion.COLORS -> emptyList()
     CustomizeQuestion.LAYOUT -> (GuidedLook.LAYOUTS + (LayoutPreset.entries - GuidedLook.LAYOUTS.toSet()))
-        .map { l -> Pick(l.label.text(), l.detail.text(), PageLooks.defaults(draft, PageKeys.HOME) == l.look) { it.copy(layout = l.look) } }
+        .map { l -> Pick(l.label.text(), l.detail.text(), LayoutPreset.matching(PageLooks.defaults(draft, PageKeys.HOME)) == l) { it.copy(layout = l.look) } }
     CustomizeQuestion.ROWS -> GuidedLook.ROWS.map { r ->
         val inUse = if (r.pick == null) draft.rowLook == null else draft.rowLook?.let { dev.raven.core.rows.RowPick.matching(it) } == r.pick
         Pick(
@@ -181,7 +181,7 @@ private fun keepWords(scope: LookPlace, question: CustomizeQuestion, base: Displ
 @Composable
 private fun layoutUnnamed(scope: LookPlace, prefs: DisplayPrefs): Boolean {
     val look = PageLooks.defaults(prefs, PageKeys.HOME)
-    return prefs.style?.let { styleLook(it) } != look && LayoutPreset.matching(look) == null && rememberSavedLayouts(scope.container).none { it.look == look }
+    return prefs.style?.let { styleLook(it).shape } != look.shape && LayoutPreset.matching(look) == null && rememberSavedLayouts(scope.container).none { it.look == look }
 }
 
 /** What [question] is set to in [prefs], for every page. */
@@ -190,7 +190,7 @@ internal fun valueOf(scope: LookPlace, question: CustomizeQuestion, prefs: Displ
     CustomizeQuestion.STYLE -> styleCalled(SetupLook.current(prefs, tv = true))
     CustomizeQuestion.COLORS -> stringResource(themeName(prefs.appTheme))
     CustomizeQuestion.LAYOUT -> pageLayoutName(rememberSavedLayouts(scope.container), prefs.style, PageLooks.defaults(prefs, PageKeys.HOME))
-    CustomizeQuestion.ROWS -> rowsLook(prefs, !GuidedLook.asksRows(prefs))
+    CustomizeQuestion.ROWS -> rowsLook(prefs)
     CustomizeQuestion.INFORMATION -> informationCalled(prefs)
     CustomizeQuestion.ATMOSPHERE -> GuidedLook.ambience(prefs, scope.owner).label.text()
 }

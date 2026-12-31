@@ -14,31 +14,12 @@ class RowLooksTest {
     private val wide = RowDisplay(RowStyle.WIDE)
     private val fullArt = Styles.pick(DisplayPrefs(), AppStyle.GLASS)
 
-    @Test fun `a card style on full art lays out that page alone with rows, and the style stays`() {
-        assertTrue(RowLooks.changesLayout(fullArt, PageKeys.HOME, wide))
-        val after = RowLooks.showOnPage(fullArt, PageKeys.HOME, wide)
-        assertEquals(LayoutPreset.CLASSIC.look, PageLooks.resolved(after, PageKeys.HOME))
-        assertEquals(PageArrangement.FULL_ART, after.tvArrangement)
-        assertEquals(listOf<StyleChange>(StyleChange.Page(PageKeys.HOME)), Styles.state(after, tv = true).changes)
-        assertEquals(fullArt, Styles.undo(after, StyleChange.Page(PageKeys.HOME)))
-    }
-
-    @Test fun `a page with cards, or a look without them, keeps its layout`() {
-        val rows = fullArt.copy(tvArrangement = PageArrangement.ROWS)
-        assertEquals(rows, RowLooks.showOnPage(rows, PageKeys.HOME, wide))
-        assertEquals(fullArt, RowLooks.showOnPage(fullArt, PageKeys.HOME, wide.copy(cards = false)))
-    }
-
-    @Test fun `every row from full art changes the default layout, and pages with their own keep it`() {
+    @Test fun `a look for every row leaves every layout alone, and a page with no cards says so`() {
         val movies = PageKeys.library("films")
+        assertTrue(RowLooks.noCards(fullArt, PageKeys.HOME) && RowLooks.noCardsAnywhere(fullArt))
         val steady = PageLooks.applyToPage(fullArt, movies, LayoutPreset.STEADY)
-        val before = RowLooks.showOnPage(steady, PageKeys.HOME, wide)
-        val after = RowLooks.useOnEveryRow(before, wide)
-        assertEquals(wide, after.rowLook)
-        assertEquals(LayoutPreset.CLASSIC.look, PageLooks.defaults(after, PageKeys.HOME))
-        // Home's is the default now, so no longer its own.
-        assertEquals(setOf(movies), after.pageLooks.keys)
-        assertEquals(LayoutPreset.STEADY.look, PageLooks.resolved(after, movies))
+        assertTrue(RowLooks.noCards(steady, PageKeys.HOME) && !RowLooks.noCards(steady, movies) && !RowLooks.noCardsAnywhere(steady))
+        assertEquals(steady.copy(rowLook = wide), RowLooks.useOnEveryRow(steady, wide))
     }
 
     @Test fun `every row's look is a change against the style, undone alone or with the rest`() {

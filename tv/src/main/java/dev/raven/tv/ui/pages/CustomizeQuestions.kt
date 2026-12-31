@@ -73,7 +73,6 @@ import dev.raven.core.settings.SettingsPlace
 import dev.raven.core.themes.TitleThemes
 import dev.raven.core.words.Words
 import dev.raven.tv.R
-import dev.raven.tv.ui.rows.CardStyles
 import dev.raven.tv.ui.rows.rowLookItems
 import dev.raven.tv.ui.theme.themeName
 
@@ -167,15 +166,15 @@ internal fun LazyListScope.questions(scope: CustomizeScope, rows: RowsNow, first
                 CustomizeQuestion.STYLE -> null
                 CustomizeQuestion.COLORS -> stringResource(themeName(prefs.appTheme))
                 CustomizeQuestion.LAYOUT -> pageLayoutName(saved, style, every)
-                CustomizeQuestion.ROWS -> rowsLook(prefs, every.arrangement == PageArrangement.FULL_ART)
+                CustomizeQuestion.ROWS -> rowsLook(prefs)
                 CustomizeQuestion.INFORMATION -> informationCalled(prefs)
                 CustomizeQuestion.ATMOSPHERE -> dev.raven.core.pages.GuidedLook.ambience(prefs, PageKeys.EVERY).label.text()
             }
             val changed = when {
                 q == CustomizeQuestion.COLORS -> changes.any { it is StyleChange.Setting && it.setting.part == StylePart.COLORS }
                 scope.onTitle -> q == CustomizeQuestion.LAYOUT && titleLayoutChanged(prefs)
-                q == CustomizeQuestion.LAYOUT -> style != null && every != styleLook(style)
-                q == CustomizeQuestion.ROWS -> style != null && prefs.rowLook != null
+                q == CustomizeQuestion.LAYOUT -> style != null && every.shape != styleLook(style).shape
+                q == CustomizeQuestion.ROWS -> style != null && (prefs.rowLook != null || every.cards != styleLook(style).cards)
                 else -> false
             }
             Way(stringResource(q.label), place(q), value = value, about = stringResource(if (scope.onTitle && !q.shared) titleAbout(q) else q.about), changed = changed) { nav.open(q) }
@@ -207,14 +206,20 @@ private fun PageOnly(scope: CustomizeScope, rows: RowsNow, saved: List<dev.raven
     Way(
         stringResource(R.string.customize_layout), place(CustomizeQuestion.LAYOUT),
         value = scope.view?.takeIf { it.rows != true }?.view?.label?.text() ?: if (ownLayout) pageLayoutName(saved, style, look) else same,
-        about = stringResource(R.string.customize_layout_about), changed = ownLayout && style != null && look != styleLook(style),
+        about = stringResource(R.string.customize_layout_about), changed = ownLayout && style != null && look.shape != styleLook(style).shape,
     ) { nav.open(CustomizeQuestion.LAYOUT, page = true) }
     if (rows.all.isNotEmpty() || scope.arranges) {
         val own = rows.looks.count { it.page == scope.owner }
+        val ownCards = PageLooks.hasOwnCards(prefs, scope.owner)
         Way(
             stringResource(R.string.customize_rows), place(CustomizeQuestion.ROWS),
-            value = if (own == 0) same else pluralStringResource(R.plurals.customize_rows_own_count, own, own),
-            about = stringResource(R.string.customize_rows_about), changed = own > 0 && style != null,
+            value = when {
+                scope.fullArt -> stringResource(R.string.customize_rows_no_cards)
+                own > 0 -> pluralStringResource(R.plurals.customize_rows_own_count, own, own)
+                ownCards -> stringResource(R.string.customize_panel_your_own)
+                else -> same
+            },
+            about = stringResource(R.string.customize_rows_about), changed = (own > 0 || ownCards) && style != null,
         ) { nav.thisRow = false; nav.open(CustomizeQuestion.ROWS, page = true) }
     }
     Way(
@@ -243,10 +248,10 @@ internal fun informationCalled(prefs: DisplayPrefs): String = InformationLevel.m
 
 /** What the rows look like, in a word or two. */
 @Composable
-internal fun rowsLook(prefs: DisplayPrefs, fullArt: Boolean): String {
+internal fun rowsLook(prefs: DisplayPrefs): String {
     val look = prefs.rowLook
     return when {
-        fullArt -> RowPick.ONE_TITLE.label.text()
+        RowLooks.noCardsAnywhere(prefs) -> stringResource(R.string.customize_rows_no_cards)
         look == null -> stringResource(R.string.customize_rows_as_they_come)
         else -> RowPick.matching(look)?.label?.text() ?: look.normalized().styleLabel.text()
     }
@@ -258,7 +263,7 @@ internal fun styleLook(style: AppStyle): PageLook = PageLooks.defaults(style.set
 /** [look] by name: the user's or a built-in one's, the style's own, or "Your own". */
 @Composable
 internal fun pageLayoutName(saved: List<dev.raven.core.pages.SavedLayout>, style: AppStyle?, look: PageLook): String =
-    if (style != null && look == styleLook(style) && LayoutPreset.matching(look) == null) stringResource(R.string.customize_styles_own, styleName(style)) else layoutName(saved, look)
+    if (style != null && look.shape == styleLook(style).shape && LayoutPreset.matching(look) == null && dev.raven.core.pages.SavedLayouts.matching(saved, look) == null) stringResource(R.string.customize_styles_own, styleName(style)) else layoutName(saved, look)
 
 // ---- Style ----
 
@@ -349,11 +354,13 @@ private fun PageLayouts(scope: CustomizeScope, first: FocusRequester, start: Boo
     val saved = rememberSavedLayouts(scope.container)
     var asking by remember { mutableStateOf<String?>(null) }
     val style = prefs.style
-    val styles = style?.let { styleLook(it) }
+    val styles = style?.let { styleLook(it).shape }
+    // The layout in use as it's listed: a saved one is the whole of it, cards included, the rest the page's shape alone.
+    val now = dev.raven.core.pages.SavedLayouts.matching(saved, look)?.look ?: look.shape
     val named = listOfNotNull(
         // The style's own first, where it isn't one of those below; then this page's, once fine-tuned.
         styles?.takeIf { LayoutPreset.matching(it) == null }?.let { Choice(it, stringResource(R.string.customize_styles_own, styleName(style)), stringResource(R.string.customize_styles_own_detail)) },
-        look.takeIf { (every || own) && it != styles && LayoutPreset.matching(it) == null && saved.none { s -> s.look == it } }?.let { Choice(it, stringResource(R.string.customize_panel_your_own), stringResource(R.string.customize_layout_own_detail)) },
+        now.takeIf { (every || own) && it != styles && LayoutPreset.matching(it) == null && saved.none { s -> s.look == it } }?.let { Choice(it, stringResource(R.string.customize_panel_your_own), stringResource(R.string.customize_layout_own_detail)) },
     ) + LayoutPreset.entries.map { Choice(it.look, it.label.text(), it.detail.text()) }
     val yours = stringResource(R.string.layout_picker_yours)
     val mine = saved.filter { s -> named.none { it.value == s.look } }.distinctBy { it.look }.mapIndexed { i, l -> Choice(l.look, l.name, group = yours.takeIf { i == 0 }) }
@@ -361,7 +368,7 @@ private fun PageLayouts(scope: CustomizeScope, first: FocusRequester, start: Boo
     fun picked(p: DisplayPrefs, pick: LayoutPick) = if (pick.look == null) PageLooks.reset(p, owner) else scope.withLayout(p, pick.look)
     Column {
         ChoiceList(
-            same + (named + mine).map { Choice(LayoutPick(it.value), it.name, it.detail, it.group) }, LayoutPick(look.takeIf { every || own }), if (start) scope.start(first) else null,
+            same + (named + mine).map { Choice(LayoutPick(it.value), it.name, it.detail, it.group) }, LayoutPick(now.takeIf { every || own }), if (start) scope.start(first) else null,
             onTry = { l -> scope.tryOut(l?.let { { p: DisplayPrefs -> picked(p, it) } }) },
         ) { l -> scope.save { picked(it, l) } }
         Way(stringResource(R.string.layout_save_more), Modifier.padding(top = 8.dp), detail = dev.raven.core.pages.SavedLayouts.matching(saved, look)?.let { stringResource(R.string.layout_saved_as, it.name) }) { asking = "save" }
@@ -383,7 +390,7 @@ private fun PageLayouts(scope: CustomizeScope, first: FocusRequester, start: Boo
     }
 }
 
-/** Each part of a layout on its own; for every page, then what they all have beside their rows. */
+/** Each part of a layout on its own, how cards are drawn aside (Rows' Fine-tune: [cardParts]); for every page, then what they all have beside their rows. */
 internal fun LazyListScope.layoutFine(scope: CustomizeScope, first: FocusRequester) = item(key = "layout-fine") {
     val prefs = scope.prefs
     val look = scope.layoutHere
@@ -395,21 +402,16 @@ internal fun LazyListScope.layoutFine(scope: CustomizeScope, first: FocusRequest
             stringResource(label), choices, read(look), modifier, changed = styles != null && read(look) != read(styles),
             onTry = { v -> scope.tryOut(v?.let { { p: DisplayPrefs -> scope.withLayout(p, set(it)) } }) },
         ) { v -> scope.save { scope.withLayout(it, set(v)) } }
-        part(R.string.customize_panel_arrangement, PageArrangement.entries.map { Choice(it, it.label.text(), it.note.text()) }, { it.arrangement }, Modifier.focusRequester(first)) { PageLook(arrangement = it) }
         // Stacked rows keep their summary at the top left: no corner to choose there.
-        if (arrangement != PageArrangement.STACKED) part(R.string.customize_panel_caption_corner, CaptionCorner.entries.map { Choice(it, it.label.text()) }, { it.captionCorner }) { PageLook(captionCorner = it) }
-        part(R.string.customize_panel_caption_size, CaptionSize.entries.map { Choice(it, it.label.text(), it.detail.text()) }, { it.captionSize }) { PageLook(captionSize = it) }
+        val stacked = arrangement == PageArrangement.STACKED
+        if (!stacked) part(R.string.customize_panel_caption_corner, CaptionCorner.entries.map { Choice(it, it.label.text()) }, { it.captionCorner }, Modifier.focusRequester(first)) { PageLook(captionCorner = it) }
+        part(R.string.customize_panel_caption_size, CaptionSize.entries.map { Choice(it, it.label.text(), it.detail.text()) }, { it.captionSize }, if (stacked) Modifier.focusRequester(first) else Modifier) { PageLook(captionSize = it) }
         if (arrangement.oneAtATime) {
             part(R.string.customize_panel_row_position, RowPlace.entries.map { Choice(it, it.label.text()) }, { it.rowPlace }) { PageLook(rowPlace = it) }
             part(R.string.customize_panel_row_length, RowExtent.entries.map { Choice(it, it.label.text()) }, { it.rowExtent }) { PageLook(rowExtent = it) }
         }
         if (arrangement == PageArrangement.FULL_ART) {
             part(R.string.customize_panel_up_down, listOf(Choice(false, stringResource(R.string.customize_panel_between_rows)), Choice(true, stringResource(R.string.customize_panel_along_row))), { it.upDownAlong }) { PageLook(upDownAlong = it) }
-            Text(stringResource(R.string.customize_no_cards), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-        } else {
-            part(R.string.customize_panel_focus_style, FocusStyle.entries.map { Choice(it, it.label.text(), it.note.text()) }, { it.focusStyle }) { PageLook(focusStyle = it) }
-            part(R.string.customize_panel_card_corners, CardCorners.entries.map { Choice(it, it.label.text()) }, { it.cardCorners }) { PageLook(cardCorners = it) }
-            part(R.string.customize_panel_card_spacing, CardSpacing.entries.map { Choice(it, it.label.text()) }, { it.cardSpacing }) { PageLook(cardSpacing = it) }
         }
         // The rest is one setting for them all.
         if (!scope.everyPage) return@Column
@@ -461,21 +463,21 @@ private class RowsPicker(private val scope: CustomizeScope, private val rows: Ro
             RowsReach.PAGE -> vm?.tryEveryRow { look(now(it)) }
             RowsReach.EVERY -> vm?.tryEveryRow { sample }
         }
-        scope.tryOut(layout(sample))
+        if (reach == RowsReach.EVERY) scope.tryOut { RowLooks.useOnEveryRow(it, sample) }
     }
 
     fun save(look: (RowDisplay) -> RowDisplay) {
         val sample = look(base())
         when (reach) {
-            RowsReach.ROW -> { rows.row?.let { vm?.save(it, sample) }; scope.save(layout(sample)) }
-            RowsReach.PAGE -> { vm?.saveEveryRow { look(now(it)) }; scope.save(layout(sample)) }
+            RowsReach.ROW -> { rows.row?.let { vm?.save(it, sample) }; scope.preview?.keep() }
+            RowsReach.PAGE -> { vm?.saveEveryRow { look(now(it)) }; scope.preview?.keep() }
             // Rows with a look of their own lose it: asked first.
             RowsReach.EVERY -> if (rows.looks.isNotEmpty()) ask(sample) else useOnEvery(sample)
         }
     }
 
     fun useOnEvery(display: RowDisplay) {
-        scope.container.useOnEveryRow(scope.owner, display)
+        scope.container.useOnEveryRow(display)
         scope.preview?.keep()
         vm?.settleTried()
     }
@@ -488,37 +490,54 @@ private class RowsPicker(private val scope: CustomizeScope, private val rows: Ro
     }
 
     fun now(row: MediaRow): RowDisplay = (rows.saved[row.key] ?: row.defaultDisplay).normalized()
-
-    /** The settings the look brings with it: a page of full art, which has no cards, is laid out with rows. */
-    private fun layout(display: RowDisplay): (DisplayPrefs) -> DisplayPrefs = when (reach) {
-        RowsReach.EVERY -> { p -> RowLooks.useOnEveryRow(p, scope.owner, display) }
-        else -> { p -> RowLooks.showOnPage(p, scope.owner, display) }
-    }
 }
 
 /** Asks before every row, on every page, takes one look, where rows with their own would lose it. */
 @Composable
 private fun AskEveryRow(scope: CustomizeScope, rows: RowsNow, display: RowDisplay, except: String?, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val others = rows.looks.count { it.key != except }
-    val changesLayout = RowLooks.changesDefaultLayout(scope.prefs, display)
     ConfirmChange(
         stringResource(R.string.customize_panel_every_row_title),
         buildList {
             add(stringResource(R.string.customize_panel_every_row_body, display.styleLabel.text(), display.size.label.text()))
             if (others > 0) add(pluralStringResource(R.plurals.customize_panel_every_row_others, others, others))
-            if (changesLayout) add(stringResource(R.string.customize_panel_every_row_layout, RowLooks.LAYOUT.label.text()))
-        } + if (changesLayout) defaultLayoutLines(scope.container, scope.prefs, except = scope.owner) else emptyList(),
+        },
         action = stringResource(R.string.customize_panel_every_row),
         onConfirm = onConfirm, onDismiss = onDismiss,
     )
 }
 
-/** What choosing a look with cards also does, on a page or in a default layout with none; null: nothing. */
+/** Whether there are no cards for a look to change, where [reach] goes. */
+internal fun CustomizeScope.noCards(reach: RowsReach): Boolean = if (reach == RowsReach.EVERY) RowLooks.noCardsAnywhere(prefs) else fullArt
+
+/** Rows where the layout has no cards: that it's so, and the way to one that has them. */
 @Composable
-internal fun layoutNote(scope: CustomizeScope, reach: RowsReach): String? = when {
-    reach == RowsReach.EVERY && RowLooks.changesDefaultLayout(scope.prefs, RowDisplay()) -> stringResource(R.string.customize_also_every_layout, RowLooks.LAYOUT.label.text())
-    scope.fullArt -> stringResource(R.string.customize_panel_also_layout, RowLooks.LAYOUT.label.text())
-    else -> null
+private fun NoCards(scope: CustomizeScope, first: FocusRequester) = Column {
+    Text(
+        stringResource(if (scope.everyPage) R.string.customize_no_cards_every else R.string.customize_no_cards_page, LayoutPreset.ONE_TITLE.label.text()),
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+    Way(stringResource(R.string.customize_choose_with_cards), scope.start(first)?.let { Modifier.focusRequester(it) } ?: Modifier, about = stringResource(R.string.customize_layout_about)) { scope.nav.open(CustomizeQuestion.LAYOUT) }
+}
+
+/** How cards are drawn, on every page or this one: the focus style, the corners and the gap between them. */
+@Composable
+private fun CardParts(scope: CustomizeScope, noCards: Boolean) = Column {
+    Heading(stringResource(R.string.customize_cards))
+    if (noCards) {
+        Text(stringResource(R.string.customize_no_cards), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        return@Column
+    }
+    val look = scope.layoutHere
+    val styles = scope.prefs.style?.let { styleLook(it) }
+    @Composable
+    fun <T> part(label: Int, choices: List<Choice<T>>, read: (PageLook) -> T?, set: (T) -> PageLook) = ChoiceLine(
+        stringResource(label), choices, read(look), changed = styles != null && read(look) != read(styles),
+        onTry = { v -> scope.tryOut(v?.let { { p: DisplayPrefs -> scope.withLayout(p, set(it)) } }) },
+    ) { v -> scope.save { scope.withLayout(it, set(v)) } }
+    part(R.string.customize_panel_focus_style, FocusStyle.entries.map { Choice(it, it.label.text(), it.note.text()) }, { it.focusStyle }) { PageLook(focusStyle = it) }
+    part(R.string.customize_panel_card_corners, CardCorners.entries.map { Choice(it, it.label.text()) }, { it.cardCorners }) { PageLook(cardCorners = it) }
+    part(R.string.customize_panel_card_spacing, CardSpacing.entries.map { Choice(it, it.label.text()) }, { it.cardSpacing }) { PageLook(cardSpacing = it) }
 }
 
 internal fun LazyListScope.rowsQuestion(scope: CustomizeScope, rows: RowsNow, first: FocusRequester) = item(key = "rows") {
@@ -544,17 +563,16 @@ internal fun LazyListScope.rowsQuestion(scope: CustomizeScope, rows: RowsNow, fi
         RowsReach.EVERY -> scope.prefs.rowLook == null
     }
     val picks = looks.map { RowPick.matching(it) }.distinct()
-    val fullArt = if (reach == RowsReach.EVERY) scope.prefs.tvArrangement == PageArrangement.FULL_ART else scope.fullArt
+    val ownCards = reach == RowsReach.PAGE && PageLooks.hasOwnCards(scope.prefs, scope.owner)
+    // One title at a time is a layout; for one row among others it's still a look.
+    val offered = if (reach == RowsReach.ROW) RowPick.entries else RowPick.entries - RowPick.ONE_TITLE
     val current = when {
-        reach == RowsReach.PAGE && plain -> RowsChoice(null)
-        fullArt -> RowsChoice(RowPick.ONE_TITLE)
-        plain -> RowsChoice(null)
-        picks.size == 1 && picks[0] != null -> RowsChoice(picks[0])
+        plain && !ownCards -> RowsChoice(null)
+        !plain && picks.size == 1 && picks[0] in offered -> RowsChoice(picks[0])
         else -> RowsChoice(null, asItIs = true)
     }
-    val note = layoutNote(scope, reach)
     val asItIs = if (!current.asItIs) emptyList() else listOf(Choice(
-        current, if (looks.map { it.styleLabel }.distinct().size == 1) looks[0].styleLabel.text() else stringResource(R.string.customize_rows_mixed), stringResource(R.string.customize_rows_own_detail),
+        current, picks.singleOrNull()?.label?.text() ?: if (plain) stringResource(R.string.customize_panel_your_own) else if (looks.map { it.styleLabel }.distinct().size == 1) looks[0].styleLabel.text() else stringResource(R.string.customize_rows_mixed), stringResource(R.string.customize_rows_own_detail),
     ))
     val come = Choice(
         RowsChoice(null), stringResource(if (reach == RowsReach.EVERY) R.string.customize_rows_as_they_come else R.string.customize_same_as_every),
@@ -565,8 +583,8 @@ internal fun LazyListScope.rowsQuestion(scope: CustomizeScope, rows: RowsNow, fi
             FilterChip(selected = !nav.thisRow, onClick = { nav.from = null; nav.thisRow = false }) { Text(stringResource(R.string.customize_every_row)) }
             FilterChip(selected = nav.thisRow, onClick = { nav.from = null; nav.thisRow = true }) { Text(rows.row.title.text(), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         }
-        ChoiceList(
-            asItIs + come + RowPick.entries.map { p -> Choice(RowsChoice(p), p.label.text(), listOfNotNull(p.detail.text(), note?.takeIf { p != RowPick.ONE_TITLE }).joinToString(" ")) },
+        if (scope.noCards(reach)) NoCards(scope, first) else ChoiceList(
+            asItIs + come + offered.map { p -> Choice(RowsChoice(p), p.label.text(), p.detail.text()) },
             current, scope.start(first),
             onTry = { c ->
                 when {
@@ -584,6 +602,7 @@ internal fun LazyListScope.rowsQuestion(scope: CustomizeScope, rows: RowsNow, fi
                 reach == RowsReach.EVERY -> { scope.save { it.copy(rowLook = null) }; vm?.settleTried() }
                 else -> {
                     scope.container.clearRowLooks(if (reach == RowsReach.ROW) setOfNotNull(rows.row?.key) else rows.looks.filter { it.page == scope.owner }.map { it.key }.toSet())
+                    if (ownCards) scope.save { PageLooks.resetCards(it, scope.owner) }
                     vm?.settleTried()
                 }
             }
@@ -634,7 +653,7 @@ private fun OnThePage(scope: CustomizeScope, first: FocusRequester? = null) {
 }
 
 /** Everything a row's look has: the row's own choices, or the same for every row. */
-internal fun LazyListScope.rowsFine(scope: CustomizeScope, rows: RowsNow, first: FocusRequester, cardsNote: String) {
+internal fun LazyListScope.rowsFine(scope: CustomizeScope, rows: RowsNow, first: FocusRequester) {
     val reach = scope.reach(rows)
     // A question asked from any of the lines, in one place that stays while the lines change.
     val asking = scope.nav.asking
@@ -645,15 +664,16 @@ internal fun LazyListScope.rowsFine(scope: CustomizeScope, rows: RowsNow, first:
         val d = asking.value
         if (d != null) AskEveryRow(scope, rows, d, except = null, onConfirm = { picker.useOnEvery(d) }, onDismiss = { asking.value = null; if (scope.preview?.kept != true) picker.tryOut(null) })
     }
-    val fullArt = if (reach == RowsReach.EVERY) scope.prefs.tvArrangement == PageArrangement.FULL_ART else scope.fullArt
+    val fullArt = scope.noCards(reach)
     rowLookItems(
         // Only one row goes back to how it comes from here: for every row that's a choice of its own.
         if (reach == RowsReach.ROW) row else row.copy(defaultDisplay = display), display, onChange = { d -> picker.save { d } }, first, fullArt = fullArt,
         onTry = { d -> picker.tryOut(d?.let { { _: RowDisplay -> it } }) },
-        cardStyles = if (!fullArt) null else CardStyles(cardsNote, onTry = { d -> picker.tryOut(d?.let { { _: RowDisplay -> it } }) }, onPick = { d -> picker.save { d } }),
     )
     // This look reaching every row. Not from full art: it shows no row's cards.
     if (reach == RowsReach.ROW && !fullArt) item(key = "every-row") { EveryRow(scope, rows, row, display) }
+    // One row's cards are drawn as the rest of its page's.
+    if (reach != RowsReach.ROW) item(key = "cards") { CardParts(scope, fullArt) }
     if (reach == RowsReach.EVERY) item(key = "rows-everywhere") {
         val prefs = scope.prefs
         Column {
@@ -686,7 +706,7 @@ private fun EveryRow(scope: CustomizeScope, rows: RowsNow, row: MediaRow, displa
         )
         if (scope.prefs.rowLook != null && !everywhere) ListItem(selected = false, onClick = own, headlineContent = { Text(stringResource(R.string.customize_panel_rows_own)) })
     }
-    if (asking) AskEveryRow(scope, rows, display, except = row.key, onConfirm = { scope.container.useOnEveryRow(scope.owner, display) }, onDismiss = { asking = false })
+    if (asking) AskEveryRow(scope, rows, display, except = row.key, onConfirm = { scope.container.useOnEveryRow(display) }, onDismiss = { asking = false })
 }
 
 // ---- Information ----

@@ -297,11 +297,11 @@ internal fun AppContainer.clearRowLooks(keys: Set<String>) {
     if (keys.isNotEmpty()) saveScope.launch { displaySettings.clearRowLooks(user, keys) }
 }
 
-/** Every row, on every page, takes [display], chosen on [pageKey]'s page; none keeps a look of its own. */
-internal fun AppContainer.useOnEveryRow(pageKey: String, display: dev.raven.core.rows.RowDisplay) {
+/** Every row, on every page, takes [display]; none keeps a look of its own. */
+internal fun AppContainer.useOnEveryRow(display: dev.raven.core.rows.RowDisplay) {
     val user = server.userId ?: return
     saveScope.launch {
-        displaySettings.updatePrefs(user) { dev.raven.core.pages.RowLooks.useOnEveryRow(it, pageKey, display) }
+        displaySettings.updatePrefs(user) { dev.raven.core.pages.RowLooks.useOnEveryRow(it, display) }
         displaySettings.clearRowLooks(user)
     }
 }

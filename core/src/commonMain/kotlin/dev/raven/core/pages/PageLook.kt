@@ -27,6 +27,12 @@ data class PageLook(
     val cardSpacing: CardSpacing? = null,
 ) {
     val isEmpty: Boolean get() = this == PageLook()
+
+    /** The page's shape alone (Customize → Layout): how it's arranged and where the words and the row sit. */
+    val shape: PageLook get() = copy(focusStyle = null, cardCorners = null, cardSpacing = null)
+
+    /** How its cards are drawn alone (Customize → Rows). */
+    val cards: PageLook get() = PageLook(focusStyle = focusStyle, cardCorners = cardCorners, cardSpacing = cardSpacing)
 }
 
 /** Per-page layouts: reading a page's, changing one, and making one the layout for every page. */
@@ -67,8 +73,10 @@ object PageLooks {
         )
     }
 
-    /** Whether the page has any layout of its own. */
-    fun hasOwn(prefs: DisplayPrefs, pageKey: String): Boolean = prefs.pageLooks[ownerOf(pageKey)]?.isEmpty == false
+    /** Whether the page has any layout of its own; how its cards are drawn isn't one ([hasOwnCards]). */
+    fun hasOwn(prefs: DisplayPrefs, pageKey: String): Boolean = prefs.pageLooks[ownerOf(pageKey)]?.shape?.isEmpty == false
+
+    fun hasOwnCards(prefs: DisplayPrefs, pageKey: String): Boolean = prefs.pageLooks[ownerOf(pageKey)]?.cards?.isEmpty == false
 
     /** [stored] settings as a page with [pageKey] sees them: its layout (in the tv fields) and its information, where every screen reads them. */
     fun forPage(stored: DisplayPrefs, pageKey: String?): DisplayPrefs {
@@ -108,7 +116,6 @@ object PageLooks {
         return prefs.copy(pageLooks = if (own.isEmpty) prefs.pageLooks - owner else prefs.pageLooks + (owner to own))
     }
 
-    /** This page goes back to the layout every page uses. */
     /**
      * The choices made in [set] (those left null stay as they are), for [pageKey]'s page alone or, with [everyPage],
      * in the Default Layout: this page follows it there, other pages keep the choices of their own.
@@ -121,12 +128,16 @@ object PageLooks {
 
     /**
      * The choices made in [set] for every page: only the Default Layout changes. A page with a layout of its own keeps
-     * all of it, so it looks the same afterwards (one now the same as the default is no longer its own).
+     * all of it, so it looks the same afterwards (one now the same as the default is no longer its own); likewise one
+     * with cards of its own, each apart from the other.
      */
-    fun chooseForEvery(prefs: DisplayPrefs, set: PageLook): DisplayPrefs {
-        val before = ownLayouts(prefs).associateWith { resolved(prefs, it) }
-        return before.entries.fold(applyEverywhere(prefs, set).copy(pageLooks = emptyMap())) { p, (page, look) -> change(p, page) { look } }
-    }
+    fun chooseForEvery(prefs: DisplayPrefs, set: PageLook): DisplayPrefs =
+        prefs.pageLooks.entries.fold(applyEverywhere(prefs, set).copy(pageLooks = emptyMap())) { p, (page, own) ->
+            val before = resolved(prefs, page)
+            change(p, page) { now ->
+                (if (own.shape.isEmpty) now else now.with(before.shape)).let { if (own.cards.isEmpty) it else it.with(before.cards) }
+            }
+        }
 
     private fun PageLook.with(set: PageLook) = PageLook(
         arrangement = set.arrangement ?: arrangement,
@@ -141,7 +152,7 @@ object PageLooks {
     )
 
     /** The pages (owner keys) with a layout of their own. */
-    fun ownLayouts(prefs: DisplayPrefs): List<String> = prefs.pageLooks.filterValues { !it.isEmpty }.keys.toList()
+    fun ownLayouts(prefs: DisplayPrefs): List<String> = prefs.pageLooks.filterValues { !it.shape.isEmpty }.keys.toList()
 
     /** Of [pageKeys], those using the Default Layout (no layout of their own): what a change to it changes. */
     fun usingDefault(prefs: DisplayPrefs, pageKeys: List<String>): List<String> {
@@ -151,12 +162,22 @@ object PageLooks {
 
     /**
      * [pageKey]'s layout becomes the Default Layout, and the page uses it from now on. Pages with a
-     * layout of their own keep it.
+     * layout of their own keep it, and how cards are drawn stays as it is.
      */
     fun saveAsDefault(prefs: DisplayPrefs, pageKey: String): DisplayPrefs =
-        useEverywhere(prefs, pageKey).copy(pageLooks = prefs.pageLooks - ownerOf(pageKey))
+        reset(applyEverywhere(prefs, resolved(prefs, pageKey).shape), pageKey)
 
-    fun reset(prefs: DisplayPrefs, pageKey: String): DisplayPrefs = prefs.copy(pageLooks = prefs.pageLooks - ownerOf(pageKey))
+    /** This page goes back to the layout every page uses, its cards as they are. */
+    fun reset(prefs: DisplayPrefs, pageKey: String): DisplayPrefs = keepOnly(prefs, pageKey) { it.cards }
+
+    /** This page's cards go back to being drawn as every page's, its layout as it is. */
+    fun resetCards(prefs: DisplayPrefs, pageKey: String): DisplayPrefs = keepOnly(prefs, pageKey) { it.shape }
+
+    private fun keepOnly(prefs: DisplayPrefs, pageKey: String, part: (PageLook) -> PageLook): DisplayPrefs {
+        val owner = ownerOf(pageKey)
+        val left = prefs.pageLooks[owner]?.let(part)
+        return prefs.copy(pageLooks = if (left == null || left.isEmpty) prefs.pageLooks - owner else prefs.pageLooks + (owner to left))
+    }
 
     /**
      * This page's layout becomes every page's, and no page keeps one of its own (so they all match,
@@ -180,42 +201,25 @@ object PageLooks {
 }
 
 /**
- * Named layouts ("Looks") that set every layout choice at once, for picking a style without going
- * through each switch; the switches stay below for fine-tuning. Applied to every page
+ * The shapes a page can have, one for each [PageArrangement], offered in Customize → Layout. Each sets the shape alone:
+ * how cards are drawn is Customize → Rows', and stays. The parts below them are for fine-tuning. Applied to every page
  * ([PageLooks.applyEverywhere]) or one page ([PageLooks.applyToPage]).
  */
 enum class LayoutPreset(val label: Words, val detail: Words, val look: PageLook) {
-    CINEMATIC(
-        words("plook_cinematic"), words("plook_one_title_fills_screen"),
-        PageLook(PageArrangement.FULL_ART, CaptionCorner.BOTTOM_LEFT, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.THEME, CardCorners.ROUNDED, CardSpacing.NORMAL),
-    ),
-    CLASSIC(
-        words("plook_classic_rows"), words("plook_rows_stacked_down_page"),
-        PageLook(PageArrangement.STACKED, CaptionCorner.TOP_LEFT, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.THEME, CardCorners.ROUNDED, CardSpacing.NORMAL),
-    ),
-    SHOWCASE(
-        words("plook_showcase"), words("plook_one_row_time_over"),
-        PageLook(PageArrangement.ROWS, CaptionCorner.ALTERNATE, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.PARTIAL, false, FocusStyle.THEME, CardCorners.ROUNDED, CardSpacing.ROOMY),
-    ),
-    COMPACT(
-        words("plook_compact"), words("plook_stacked_rows_short_captions"),
-        PageLook(PageArrangement.STACKED, CaptionCorner.TOP_LEFT, CaptionSize.COMPACT, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.OUTLINE, CardCorners.SQUARE, CardSpacing.TIGHT),
-    ),
-    MINIMAL(
-        words("plook_minimal"), words("plook_one_row_time_logos"),
-        PageLook(PageArrangement.ROWS, CaptionCorner.BOTTOM_LEFT, CaptionSize.MINIMAL, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.GLOW, CardCorners.ROUNDED, CardSpacing.NORMAL),
-    ),
-    STEADY(
-        words("plook_steady"), words("plook_steady_detail"),
-        PageLook(PageArrangement.STEADY, CaptionCorner.BOTTOM_LEFT, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.OUTLINE, CardCorners.ROUNDED, CardSpacing.NORMAL),
-    ),
+    ONE_TITLE(words("plook_one_title"), words("plook_one_title_detail"), shape(PageArrangement.FULL_ART)),
+    ONE_ROW(words("plook_one_row"), words("plook_one_row_detail"), shape(PageArrangement.ROWS)),
+    STEADY(words("plook_steady"), words("plook_steady_detail"), shape(PageArrangement.STEADY)),
+    STACKED(words("plook_stacked"), words("plook_stacked_detail"), shape(PageArrangement.STACKED, CaptionCorner.TOP_LEFT)),
     ;
 
     companion object {
-        /** The preset a page's full layout is, if it's exactly one of them (else it's been fine-tuned). */
-        fun matching(look: PageLook): LayoutPreset? = entries.firstOrNull { it.look == look }
+        /** The one a page's layout is, if it's exactly one of them (else it's been fine-tuned); its cards don't matter. */
+        fun matching(look: PageLook): LayoutPreset? = entries.firstOrNull { it.look == look.shape }
     }
 }
+
+private fun shape(arrangement: PageArrangement, corner: CaptionCorner = CaptionCorner.BOTTOM_LEFT) =
+    PageLook(arrangement, corner, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.FULL, upDownAlong = false)
 
 /** The Default Layout takes [look]; pages with a layout of their own keep it. */
 fun PageLooks.applyEverywhere(prefs: DisplayPrefs, look: PageLook): DisplayPrefs = prefs.copy(
@@ -233,6 +237,6 @@ fun PageLooks.applyEverywhere(prefs: DisplayPrefs, look: PageLook): DisplayPrefs
 fun PageLooks.applyEverywhere(prefs: DisplayPrefs, preset: LayoutPreset): DisplayPrefs = applyEverywhere(prefs, preset.look)
 
 /** Just [pageKey]'s page takes [look] (kept as what differs from the Default Layout). */
-fun PageLooks.applyToPage(prefs: DisplayPrefs, pageKey: String, look: PageLook): DisplayPrefs = change(prefs, pageKey) { look }
+fun PageLooks.applyToPage(prefs: DisplayPrefs, pageKey: String, look: PageLook): DisplayPrefs = choose(prefs, pageKey, look, everyPage = false)
 
 fun PageLooks.applyToPage(prefs: DisplayPrefs, pageKey: String, preset: LayoutPreset): DisplayPrefs = applyToPage(prefs, pageKey, preset.look)

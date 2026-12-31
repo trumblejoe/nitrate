@@ -10,13 +10,10 @@ data class OwnRowLook(val key: String, val title: Words?, val display: RowDispla
 data class PageChanges(val page: String?, val changes: List<StyleChange>)
 
 /**
- * Rows' looks reaching past one row: "Use on every row" ([DisplayPrefs.rowLook]), and the layout that goes
- * with choosing one where the page has no cards. A page laid out as full art shows one title at a time, so
- * choosing a row's cards there lays the page out as [LAYOUT] too; the choice says so before it's made.
+ * Rows' looks reaching past one row: "Use on every row" ([DisplayPrefs.rowLook]). A look never changes a page's
+ * layout; one with no cards to show it ([noCards]) says so where looks are chosen.
  */
 object RowLooks {
-    val LAYOUT = LayoutPreset.CLASSIC
-
     /** The page a built-in row's [key] belongs to ("library/<id>/recently_added" to that library). A custom row's says only which row it is. */
     fun pageOf(key: String): String = if (key.startsWith("library/")) PageLooks.ownerOf(key) else key.substringBefore('/')
 
@@ -42,31 +39,15 @@ object RowLooks {
         else -> 4
     }
 
-    /** Whether showing [display] on [pageKey]'s page takes another layout (full art has no cards to show it on). */
-    fun changesLayout(prefs: DisplayPrefs, pageKey: String, display: RowDisplay): Boolean =
-        PageLooks.resolved(prefs, pageKey).arrangement == PageArrangement.FULL_ART && !display.normalized().cardsHidden
+    /** Whether [pageKey]'s page shows no cards, so no row's look: one title fills it. */
+    fun noCards(prefs: DisplayPrefs, pageKey: String): Boolean = PageLooks.resolved(prefs, pageKey).arrangement == PageArrangement.FULL_ART
 
-    /** [prefs] with [pageKey]'s page laid out so a row there can show [display] (the row's look itself is kept with the row). */
-    fun showOnPage(prefs: DisplayPrefs, pageKey: String, display: RowDisplay): DisplayPrefs =
-        if (changesLayout(prefs, pageKey, display)) PageLooks.applyToPage(prefs, pageKey, LAYOUT) else prefs
+    /** Whether no page shows any: every page's layout has none, and no page has one of its own that does. */
+    fun noCardsAnywhere(prefs: DisplayPrefs): Boolean =
+        prefs.tvArrangement == PageArrangement.FULL_ART && PageLooks.ownLayouts(prefs).all { noCards(prefs, it) }
 
-    /** Whether using [display] on every row changes the default layout too (it's full art). */
-    fun changesDefaultLayout(prefs: DisplayPrefs, display: RowDisplay): Boolean =
-        prefs.tvArrangement == PageArrangement.FULL_ART && !display.normalized().cardsHidden
-
-    /**
-     * Every row takes [display], the default layout becoming [LAYOUT] where it has no cards. Pages with a layout
-     * of their own keep it, except that one now the same as the default is no longer its own.
-     */
-    fun useOnEveryRow(prefs: DisplayPrefs, display: RowDisplay): DisplayPrefs {
-        val looked = prefs.copy(rowLook = display.normalized())
-        if (!changesDefaultLayout(prefs, display)) return looked
-        val before = PageLooks.ownLayouts(prefs).associateWith { PageLooks.resolved(prefs, it) }
-        return before.entries.fold(PageLooks.applyEverywhere(looked, LAYOUT).copy(pageLooks = emptyMap())) { p, (page, look) -> PageLooks.applyToPage(p, page, look) }
-    }
-
-    /** [useOnEveryRow] chosen on [pageKey]'s page, which shows it too where its own layout has no cards. */
-    fun useOnEveryRow(prefs: DisplayPrefs, pageKey: String, display: RowDisplay): DisplayPrefs = showOnPage(useOnEveryRow(prefs, display), pageKey, display)
+    /** Every row takes [display]; pages keep their layouts. */
+    fun useOnEveryRow(prefs: DisplayPrefs, display: RowDisplay): DisplayPrefs = prefs.copy(rowLook = display.normalized())
 
     /** Whether a custom row's look was chosen, not just what a new row of its kind starts with. */
     fun isOwn(entry: RowEntry): Boolean = entry.isCustom && entry.display != null && entry.display.normalized() != PageComposer.defaultDisplay(entry.source)

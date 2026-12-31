@@ -2486,23 +2486,12 @@ class TvScreenshotTest {
             question("Layout", page = true)
             check(focusedHasText("Same as every page") && shows("Home only")) { "Home has no layout of its own yet; focused: ${focusedNodes()}" }
             line("Fine-tune"); press("ok"); settle(900)
-            check(focusedHasText("Arrangement")) { "Fine-tune opens on its first line; focused: ${focusedNodes()}" }
-            // OK opens the choices on the one in use; the next is chosen, and focus is back on the line.
-            press("ok"); settle(400)
-            check(focusedHasText("Rows one at a time")) { "the list opens on the one in use; focused: ${focusedNodes()}" }
-            press("down"); settle(200)
-            check(focusedHasText("Stacked rows")) { "one press to the next; focused: ${focusedNodes()}" }
-            press("ok"); settle(400)
-            check(focusedHasText("Arrangement")) { "choosing goes back to the line; focused: ${focusedNodes()}" }
-            // The save lands a beat later on a slow machine: wait for it rather than a fixed time.
-            var stored = runBlocking { container.displaySettings.prefs("user-1").first() }
-            repeat(50) {
-                if (stored.pageLooks["home"]?.arrangement == dev.raven.core.pages.PageArrangement.STACKED) return@repeat
-                settle(200); Thread.sleep(50)
-                stored = runBlocking { container.displaySettings.prefs("user-1").first() }
-            }
-            check(stored.pageLooks["home"]?.arrangement == dev.raven.core.pages.PageArrangement.STACKED) { "Home should have stacked rows of its own: ${stored.pageLooks}" }
-            check(stored.tvArrangement == dev.raven.core.pages.PageArrangement.ROWS) { "every page's layout should be unchanged" }
+            check(focusedHasText("Caption corner") && !shows("Card corners")) { "Fine-tune opens on its first line, cards being Rows'; focused: ${focusedNodes()}" }
+            press("back"); settle(700)
+            line("Stacked rows", "up"); press("ok")
+            fun stored() = runBlocking { container.displaySettings.prefs("user-1").first() }
+            settleUntil("Home has stacked rows of its own") { stored().pageLooks["home"]?.arrangement == dev.raven.core.pages.PageArrangement.STACKED }
+            check(stored().tvArrangement == dev.raven.core.pages.PageArrangement.ROWS) { "every page's layout should be unchanged" }
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("Stacked rows", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the choice should show" }
         }) { c ->
             WithMenu(c) {
@@ -2543,7 +2532,7 @@ class TvScreenshotTest {
             question("Layout", page = true)
             check(on("Your own")) { "a layout of its own has no name yet; focused: ${focusedNodes()}" }
             go("Save this layout as…"); press("ok"); settle(600)
-            type("Cinematic"); settle(300)
+            type("Stacked rows"); settle(300)
             check(shows("A built-in look has this name")) { "a built-in look's name is refused" }
             type("Movie wall"); settle(300)
             picture("tv-layout-save")
@@ -2556,7 +2545,7 @@ class TvScreenshotTest {
             check(shows("Your layouts") && !shows("Your own")) { "it is listed by its name" }
             picture("tv-layout-picker")
             go("Steady", "up"); press("ok")
-            settleUntil("Home takes Steady") { look() == dev.raven.core.pages.LayoutPreset.STEADY.look }
+            settleUntil("Home takes Steady") { look().shape == dev.raven.core.pages.LayoutPreset.STEADY.look }
             settle(400)
             check(on("Steady")) { "chosen, focus stays on it; focused: ${focusedNodes()}" }
             go("Movie wall"); press("ok")
@@ -2579,7 +2568,7 @@ class TvScreenshotTest {
             check(look() == mine) { "the page stays as it was" }
             // The line went with the last saved layout: focus is on the layout in use.
             check(on("Your own")) { "focused: ${focusedNodes()}" }
-            check(!shows("Your layouts") && shows("Cinematic")) { "only the built-in looks are left" }
+            check(!shows("Your layouts") && shows("One title fills the screen")) { "only the built-in looks are left" }
         }) { c ->
             WithMenu(c) {
                 HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {})
@@ -2767,18 +2756,18 @@ class TvScreenshotTest {
             // Layout: for every page.
             question("Layout")
             check(focusedHasText("Glass's own")) { "it opens on the layout in use; focused: ${focusedNodes()}" }
-            line("Classic rows"); settle(600)
+            line("Stacked rows"); settle(600)
             wholeScreen("tv-customize-layout-try")
             press("ok")
             settleUntil("every page has rows") { prefs().tvArrangement == dev.raven.core.pages.PageArrangement.STACKED && prefs().pageLooks.isEmpty() }
             settle(600)
-            check(focusedHasText("Classic rows")) { "focus stays; focused: ${focusedNodes()}" }
+            check(focusedHasText("Stacked rows")) { "focus stays; focused: ${focusedNodes()}" }
             line("Fine-tune"); press("ok"); settle(900)
             wholeScreen("tv-customize-layout-fine")
             press("back"); settle(600)
             check(focusedHasText("Fine-tune")) { "Back from Fine-tune is on Fine-tune; focused: ${focusedNodes()}" }
             press("back"); settle(600)
-            check(focusedHasText("Layout") && focusedHasText("Classic rows") && compose.onAllNodes(androidx.compose.ui.test.hasText("from Glass", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "and Back again on Layout; focused: ${focusedNodes()}" }
+            check(focusedHasText("Layout") && focusedHasText("Stacked rows") && compose.onAllNodes(androidx.compose.ui.test.hasText("from Glass", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "and Back again on Layout; focused: ${focusedNodes()}" }
 
             // Rows: every row, with no question asked where no row has a look of its own.
             question("Rows")
@@ -2841,22 +2830,22 @@ class TvScreenshotTest {
             question("Layout", page = true)
             check(focusedHasText("Same as every page")) { "nothing of its own yet; focused: ${focusedNodes()}" }
             wholeScreen("tv-customize-page-layout")
-            line("Cinematic"); press("ok")
-            settleUntil("Home has its own") { home() == dev.raven.core.pages.LayoutPreset.CINEMATIC.look && prefs().tvArrangement == rowsHome.tvArrangement }
+            line("One title fills the screen"); press("ok")
+            settleUntil("Home has its own") { home().shape == dev.raven.core.pages.LayoutPreset.ONE_TITLE.look && prefs().tvArrangement == rowsHome.tvArrangement }
             settle(600); press("back"); settle(700)
-            check(focusedHasText("Layout") && focusedHasText("Cinematic")) { "Back is on this page's Layout; focused: ${focusedNodes()}" }
+            check(focusedHasText("Layout") && focusedHasText("One title fills the screen")) { "Back is on this page's Layout; focused: ${focusedNodes()}" }
             wholeScreen("tv-customize-page-own")
 
             line("Information", "up"); line("Layout", "up"); press("ok"); settle(900)
             check(shows("Home has its own layout, so it won't change.")) { "it says why nothing moves" }
             line("Steady"); settle(400); wholeScreen("tv-customize-every-stays"); press("ok")
             settleUntil("every page has Steady, Home keeps its own") {
-                dev.raven.core.pages.PageLooks.defaults(prefs(), PageKeys.HOME) == dev.raven.core.pages.LayoutPreset.STEADY.look && home() == dev.raven.core.pages.LayoutPreset.CINEMATIC.look
+                dev.raven.core.pages.PageLooks.defaults(prefs(), PageKeys.HOME).shape == dev.raven.core.pages.LayoutPreset.STEADY.look && home().shape == dev.raven.core.pages.LayoutPreset.ONE_TITLE.look
             }
             settle(600); press("back"); settle(700)
 
             question("Layout", page = true)
-            check(focusedHasText("Cinematic")) { "focused: ${focusedNodes()}" }
+            check(focusedHasText("One title fills the screen")) { "focused: ${focusedNodes()}" }
             line("Same as every page", "up"); press("ok")
             settleUntil("Home follows again") { prefs().pageLooks.isEmpty() }
             settle(600)
@@ -2950,63 +2939,55 @@ class TvScreenshotTest {
     private fun wholeScreen(name: String) = com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/$name.png")
 
     /**
-     * A row's card style chosen on full art: trying one shows the page with rows and saves nothing, Back leaves it
-     * as it was, OK keeps the row's look and gives this page (alone) Classic rows. Then on every row, asking first.
+     * Rows where one title fills the screen: it says there are no cards, keeps the row's place on the page, and leads to
+     * Layout, for this page. A look chosen afterwards leaves the layout alone, for the page and for every row; the cards'
+     * corners are Rows' too, and "Same as every page" takes them all away.
      */
     @Test fun customizeCardsOnFullArt() {
         lateinit var container: AppContainer
         fun prefs() = runBlocking { container.displaySettings.prefs("user-1").first() }
         fun looks() = runBlocking { container.displaySettings.rowLooks("user-1").first() }
-        fun arrangement() = dev.raven.core.pages.PageLooks.resolved(prefs(), PageKeys.HOME).arrangement
+        fun home() = dev.raven.core.pages.PageLooks.resolved(prefs(), PageKeys.HOME)
         shoot("tv-customize-full-art-cards", setup = { c ->
             container = c
             c.displaySettings.savePrefs("user-1", dev.raven.core.pages.Styles.pick(dev.raven.core.pages.DisplayPrefs(), dev.raven.core.pages.AppStyle.GLASS))
         }, act = {
             settle(800)
-            val start = prefs()
             holdOk()
-            check(focusedHasText("One title at a time") && shows("Move up")) { "Rows opens on the row, on what full art shows; focused: ${focusedNodes()}" }
+            check(focusedHasText("Choose a layout with cards") && shows("Move up") && !shows("Posters")) { "no looks to choose, the row's place is; focused: ${focusedNodes()}" }
             wholeScreen("tv-customize-full-art-open")
-            press("up"); settle(800)
-            check(focusedHasText("Artwork with logos") && shows("Also changes this page's layout to Classic rows.")) { "it says the layout changes too; focused: ${focusedNodes()}" }
-            wholeScreen("tv-customize-full-art-try")
-            check(prefs() == start && looks().isEmpty()) { "trying a look saves nothing" }
+            press("ok"); settle(900)
+            check(shows("Home only") && focusedHasText("Same as every page")) { "this page's Layout; focused: ${focusedNodes()}" }
+            line("Stacked rows"); press("ok")
+            settleUntil("Home alone has rows") { home().arrangement == dev.raven.core.pages.PageArrangement.STACKED && prefs().tvArrangement == dev.raven.core.pages.PageArrangement.FULL_ART }
+            settle(900); press("back"); settle(700)
+
+            question("Rows", page = true)
+            line("Artwork with logos"); press("ok")
+            settleUntil("Home's rows have it") { looks().isNotEmpty() && looks().all { it.display.logoCards } }
             line("Fine-tune"); press("ok"); settle(900)
-            check(focusedHasText("Style") && focusedHasText("One title at a time")) { "focused: ${focusedNodes()}" }
-            press("ok"); settle(800); press("back"); settle(600)
-            check(focusedHasText("Style") && shows("Fine-tune: Rows")) { "Back closes the list, not the page; focused: ${focusedNodes()}" }
-            check(prefs() == start && looks().isEmpty()) { "and leaves everything as it was" }
-            press("ok"); settle(500); press("down"); settle(300); press("down"); settle(300)
-            check(focusedHasText("Film strip")) { "focused: ${focusedNodes()}" }
-            press("ok")
-            settleUntil("the row and the page's layout are saved") { looks().singleOrNull()?.display?.style == dev.raven.core.rows.RowStyle.FILM_STRIP && arrangement() == dev.raven.core.pages.PageArrangement.STACKED }
-            check(prefs().tvArrangement == dev.raven.core.pages.PageArrangement.FULL_ART) { "every other page keeps its layout" }
-            settle(1200)
-            check(focusedHasText("Style") && focusedHasText("Film strip")) { "focus is on the row's Style; focused: ${focusedNodes()}" }
-            wholeScreen("tv-customize-full-art-chosen")
-            // Reset takes its own line away: focus goes to the first choice, never nowhere. Then the style again.
-            repeat(24) { if (!focusedHasText("Reset to default")) { press("down"); settle(150) } }
-            press("ok"); settle(1000)
-            check(looks().isEmpty() && focusedHasText("Style")) { "reset, with focus on Style; focused: ${focusedNodes()}" }
-            press("ok"); settle(500)
-            repeat(5) { if (!focusedHasText("Film strip")) { press("down"); settle(300) } }
-            press("ok"); settleUntil("Film strip again") { looks().singleOrNull()?.display?.style == dev.raven.core.rows.RowStyle.FILM_STRIP }
-            settle(600)
-            repeat(24) { if (!focusedHasText("Use on every row…")) { press("down"); settle(150) } }
-            check(focusedHasText("Use on every row…")) { "it can go on every row; focused: ${focusedNodes()}" }
-            press("ok"); settle(600)
-            check(shows("Use this look on every row?") && shows("Every page's layout changes to Classic rows") && focusedHasText("Cancel")) { "it asks first; focused: ${focusedNodes()}" }
-            wholeScreen("tv-customize-every-row")
-            press("right"); press("ok")
-            settleUntil("every row has it") { prefs().rowLook?.style == dev.raven.core.rows.RowStyle.FILM_STRIP && looks().isEmpty() }
-            check(prefs().tvArrangement == dev.raven.core.pages.PageArrangement.STACKED && prefs().pageLooks.isEmpty()) { "with the default layout: ${prefs().pageLooks}" }
-            settle(800)
-            check(focusedHasText("Every row has this look")) { "and the panel says so, in focus; focused: ${focusedNodes()}" }
-            repeat(3) { press("back"); settle(600) }
-            settle(900)
-            wholeScreen("tv-customize-full-art-closed")
-            check(!shows("Give each row its own look again")) { "Back closes the panel" }
-            check(somethingFocused()) { "the page has focus again" }
+            line("Card corners"); press("ok"); settle(500); press("down"); settle(300); press("ok")
+            settleUntil("square on Home alone") { home().cardCorners == dev.raven.core.pages.CardCorners.SQUARE && prefs().tvCardCorners == dev.raven.core.pages.CardCorners.ROUNDED }
+            settle(900); wholeScreen("tv-customize-rows-fine-cards")
+            press("back"); settle(700)
+            line("Same as every page", "up"); press("ok")
+            settleUntil("all of it gone, the layout kept") { looks().isEmpty() && home().cardCorners == dev.raven.core.pages.CardCorners.ROUNDED && home().arrangement == dev.raven.core.pages.PageArrangement.STACKED }
+            settle(700); press("back"); settle(700)
+
+            // Every page's layout still has no cards, though Home's does: a look can be chosen, and changes no layout.
+            line("Colors", "up"); question("Rows")
+            line("Large posters"); press("ok")
+            settleUntil("every row has it") { prefs().rowLook?.size == dev.raven.core.rows.RowSize.LARGE }
+            check(prefs().tvArrangement == dev.raven.core.pages.PageArrangement.FULL_ART) { "every page's layout stays" }
+            press("back"); settle(700)
+            question("Layout", page = true); line("Same as every page", "up"); press("ok")
+            settleUntil("Home follows again") { prefs().pageLooks.isEmpty() }
+            settle(700); press("back"); settle(700)
+            line("Colors", "up"); question("Rows")
+            check(focusedHasText("Choose a layout with cards")) { "no page has cards now; focused: ${focusedNodes()}" }
+            wholeScreen("tv-customize-every-no-cards")
+            press("back"); settle(700); press("back"); settle(1200)
+            check(somethingFocused() && !shows("Every page")) { "closed, the page has focus" }
         }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
     }
 
@@ -9964,7 +9945,7 @@ class TvScreenshotTest {
             ask(dev.raven.core.settings.SettingsPlace.CUSTOMIZE_LAYOUT_FINE)
             settleUntil("Layout's Fine-tune opens") { shows("Fine-tune: Layout") }
             settle(900)
-            check(focusedHasText("Arrangement")) { "focused: ${focusedNodes()}" }
+            check(focusedHasText("Caption corner")) { "focused: ${focusedNodes()}" }
             line("Library list layout")
             repeat(3) { press("back"); settle(700) }
             check(!shows("Atmosphere") && somethingFocused()) { "closed; focused: ${focusedNodes()}" }
@@ -10006,7 +9987,7 @@ class TvScreenshotTest {
             press("ok"); settle(1500)
             wholeScreen("tv-guide-layout")
             press("right"); settle(400)
-            check(focusedSays("Classic rows.")) { "focused: ${focusedNodes()}" }
+            check(focusedSays("Stacked rows.")) { "focused: ${focusedNodes()}" }
             press("ok"); settle(1500)
             check(shows("What should rows look like?") && shows("Question 3 of 5")) { "a layout with cards asks about them" }
             wholeScreen("tv-guide-rows")
@@ -10030,7 +10011,7 @@ class TvScreenshotTest {
             settleUntil("all saved") { prefs().style == dev.raven.core.pages.AppStyle.EDITORIAL && rowLooks().isEmpty() }
             val now = prefs()
             check(dev.raven.core.rows.RowPick.matching(now.rowLook!!) == dev.raven.core.rows.RowPick.ARTWORK_LOGOS && now.pageBackdrops[PageKeys.EVERY] != null) { "$now" }
-            check(dev.raven.core.pages.PageLooks.defaults(now, PageKeys.HOME) == dev.raven.core.pages.LayoutPreset.CLASSIC.look) { "the layout chosen, not the style's" }
+            check(dev.raven.core.pages.PageLooks.defaults(now, PageKeys.HOME).shape == dev.raven.core.pages.LayoutPreset.STACKED.look) { "the layout chosen, not the style's" }
             settle(1500)
             check(focusedHasText("Help me choose") && shows("Every page")) { "back at the five questions; focused: ${focusedNodes()}" }
             press("back"); settle(1500)

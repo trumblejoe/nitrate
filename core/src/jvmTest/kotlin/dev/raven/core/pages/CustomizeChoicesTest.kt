@@ -20,10 +20,10 @@ class CustomizeChoicesTest {
 
     @Test fun `a layout for every page reaches this page too, and leaves other pages' own choices`() {
         val own = PageLooks.choose(PageLooks.choose(glass, movies, PageLook(captionSize = CaptionSize.COMPACT), false), PageKeys.HOME, LayoutPreset.STEADY.look, false)
-        val after = PageLooks.choose(own, PageKeys.HOME, LayoutPreset.CLASSIC.look, true)
-        assertEquals(LayoutPreset.CLASSIC.look, PageLooks.defaults(after, PageKeys.HOME))
+        val after = PageLooks.choose(own, PageKeys.HOME, LayoutPreset.STACKED.look, true)
+        assertEquals(LayoutPreset.STACKED.look, PageLooks.defaults(after, PageKeys.HOME).shape)
         assertFalse(PageLooks.hasOwn(after, PageKeys.HOME))
-        assertEquals(LayoutPreset.CLASSIC.look.copy(captionSize = CaptionSize.COMPACT), PageLooks.resolved(after, movies))
+        assertEquals(LayoutPreset.STACKED.look.copy(captionSize = CaptionSize.COMPACT), PageLooks.resolved(after, movies).shape)
     }
 
     @Test fun `one choice for every page leaves the page's other choices its own`() {
@@ -36,7 +36,7 @@ class CustomizeChoicesTest {
 
     @Test fun `a page alone changes only that page`() {
         val after = PageLooks.choose(glass, PageKeys.HOME, LayoutPreset.STEADY.look, false)
-        assertEquals(LayoutPreset.STEADY.look, PageLooks.resolved(after, PageKeys.HOME))
+        assertEquals(LayoutPreset.STEADY.look, PageLooks.resolved(after, PageKeys.HOME).shape)
         assertEquals(PageLooks.defaults(glass, movies), PageLooks.resolved(after, movies))
     }
 
@@ -90,17 +90,32 @@ class CustomizeChoicesTest {
         assertNull(RowPick.matching(RowDisplay(size = RowSize.SMALL)))
     }
 
-    @Test fun `a look for every row shows on a full art page with a layout of its own`() {
-        val own = PageLooks.choose(glass.copy(tvArrangement = PageArrangement.STACKED), PageKeys.HOME, LayoutPreset.CINEMATIC.look, false)
-        val after = RowLooks.useOnEveryRow(own, PageKeys.HOME, RowDisplay())
-        assertEquals(LayoutPreset.CLASSIC.look, PageLooks.resolved(after, PageKeys.HOME))
+    @Test fun `layouts and cards are apart, for every page and for one`() {
+        val square = PageLooks.choose(glass, PageKeys.HOME, PageLook(cardCorners = CardCorners.SQUARE), false)
+        assertTrue(PageLooks.hasOwnCards(square, PageKeys.HOME) && !PageLooks.hasOwn(square, PageKeys.HOME))
+        // Home follows every page's layout, its cards its own; and a layout chosen for it leaves them, as going back does.
+        val every = PageLooks.chooseForEvery(square, LayoutPreset.STACKED.look)
+        assertEquals(LayoutPreset.STACKED.look.copy(cardCorners = CardCorners.SQUARE), PageLooks.resolved(every, PageKeys.HOME).copy(focusStyle = null, cardSpacing = null))
+        val steady = PageLooks.choose(every, PageKeys.HOME, LayoutPreset.STEADY.look, false)
+        assertEquals(CardCorners.SQUARE, PageLooks.resolved(steady, PageKeys.HOME).cardCorners)
+        assertEquals(every, PageLooks.reset(steady, PageKeys.HOME))
+        assertEquals(LayoutPreset.STEADY, LayoutPreset.matching(PageLooks.resolved(PageLooks.resetCards(steady, PageKeys.HOME), PageKeys.HOME)))
+        // Cards for every page reach a page with only a layout of its own.
+        val roomy = PageLooks.chooseForEvery(PageLooks.resetCards(steady, PageKeys.HOME), PageLook(cardSpacing = CardSpacing.ROOMY))
+        assertEquals(CardSpacing.ROOMY, PageLooks.resolved(roomy, PageKeys.HOME).cardSpacing)
+        assertEquals(LayoutPreset.STEADY, LayoutPreset.matching(PageLooks.resolved(roomy, PageKeys.HOME)))
+    }
+
+    @Test fun `there is one layout for each arrangement`() {
+        assertEquals(PageArrangement.entries.toSet(), LayoutPreset.entries.map { it.look.arrangement }.toSet())
+        assertEquals(PageArrangement.entries.size, LayoutPreset.entries.size)
     }
 
     @Test fun `every page's layout changes while a page keeps the whole of its own`() {
-        val own = PageLooks.choose(glass.copy(tvArrangement = PageArrangement.STACKED), PageKeys.HOME, PageLook(cardSpacing = CardSpacing.ROOMY), false)
+        val own = PageLooks.choose(glass.copy(tvArrangement = PageArrangement.STACKED), PageKeys.HOME, PageLook(captionSize = CaptionSize.MINIMAL), false)
         val looked = PageLooks.resolved(own, PageKeys.HOME)
-        val after = PageLooks.chooseForEvery(own, LayoutPreset.CINEMATIC.look)
-        assertEquals(LayoutPreset.CINEMATIC.look, PageLooks.defaults(after, PageKeys.HOME))
+        val after = PageLooks.chooseForEvery(own, LayoutPreset.ONE_TITLE.look)
+        assertEquals(LayoutPreset.ONE_TITLE.look, PageLooks.defaults(after, PageKeys.HOME).shape)
         assertEquals(looked, PageLooks.resolved(after, PageKeys.HOME))
         // The same as every page's now: no longer its own.
         assertFalse(PageLooks.hasOwn(PageLooks.chooseForEvery(after, looked), PageKeys.HOME))
