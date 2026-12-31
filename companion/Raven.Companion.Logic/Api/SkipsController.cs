@@ -515,7 +515,7 @@ public class SkipsController : ControllerBase
             var neighbours = new[] { i - 1, i + 1 }.Where(j => j >= 0 && j < group.Count && prints[j] != null).Select(j => prints[j]!).ToList();
             if (neighbours.Count == 0)
             {
-                hints.Add(new SkipHint(e.Id, null, null, Said.It("skip_hint_no_neighbour", "No neighbouring episode has been read yet")));
+                hints.Add(new SkipHint(e.Id, null, null, Said.It("skip_hint_no_neighbour", "No neighboring episode has been read yet")));
                 continue;
             }
 
@@ -535,7 +535,7 @@ public class SkipsController : ControllerBase
                 ? new SkipHint(e.Id, b.StartMs, b.LengthMs, b.LengthMs > IntroFinder.MaxMs
                     ? Said.It("skip_hint_too_long", "Shares " + Seconds(b.LengthMs) + " at " + Clock(b.StartMs) + ", longer than an intro (2.5 min at most): a two-part episode or a recap?", SecondsNumber(b.LengthMs), Clock(b.StartMs))
                     : Said.It("skip_hint_closest", "Closest: " + Seconds(b.LengthMs) + " shared at " + Clock(b.StartMs) + " (an intro needs at least 15 s, or 8 s when most of the season shares it after the start of the episode; logos and silence do not count)", SecondsNumber(b.LengthMs), Clock(b.StartMs)))
-                : new SkipHint(e.Id, null, null, Said.It("skip_hint_nothing_shared", "Shares no audio with the neighbouring episodes in the first " + searched + ": the intro may start later, or change in each episode", SkipMarks.MinutesNumber(searchedMs))));
+                : new SkipHint(e.Id, null, null, Said.It("skip_hint_nothing_shared", "Shares no audio with the neighboring episodes in the first " + searched + ": the intro may start later, or change in each episode", SkipMarks.MinutesNumber(searchedMs))));
         }
 
         return Ok(hints);

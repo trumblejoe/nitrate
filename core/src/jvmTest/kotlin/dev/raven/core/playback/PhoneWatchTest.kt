@@ -94,7 +94,7 @@ class PhoneWatchTest {
         assertTrue(ratio in 2.2f..2.7f, "ratio $ratio")
         val a = assertNotNull(PhoneWatch.answer(peaks, seen))
         assertEquals(Answer.YES, a.answer)
-        assertTrue(a.words.english().matches(Regex("One grey measured 2\\.\\d times the other: HDR")), a.words.english())
+        assertTrue(a.words.english().matches(Regex("One gray measured 2\\.\\d times the other: HDR")), a.words.english())
         // The TV far off, a fourteenth of the picture: the same.
         val far = PhoneWatch.see(peaks.id, WatchKind.HDR_PEAKS, film(greys(7.0), 2_000.0, 20_000.0, scene = Scene(tvCols = 12..19, tvRows = 6..10)))
         assertTrue(far.peakRatio!! in 2.2f..2.7f, "far ratio ${far.peakRatio}")
@@ -104,7 +104,7 @@ class PhoneWatchTest {
         // Tone-mapped to SDR: 100-nit white near the top, the peak a little above it.
         val seen = PhoneWatch.see(peaks.id, WatchKind.HDR_PEAKS, film(greys(1.6), 2_000.0, 20_000.0))
         assertTrue(seen.peakRatio!! < PhoneWatch.SDR_RATIO, "ratio ${seen.peakRatio}")
-        assertEquals(Answer.NO to "The two greys measured nearly alike: shown without HDR", PhoneWatch.answer(peaks, seen)?.let { it.answer to it.words.english() })
+        assertEquals(Answer.NO to "The two grays measured nearly alike: shown without HDR", PhoneWatch.answer(peaks, seen)?.let { it.answer to it.words.english() })
         // Exactly alike (clipped to the same white by the box): still the TV, still No.
         val flat = PhoneWatch.see(peaks.id, WatchKind.HDR_PEAKS, film({ 0.6 }, 2_000.0, 20_000.0))
         assertEquals(Answer.NO, PhoneWatch.answer(peaks, flat)?.answer, flat.toString())
@@ -430,11 +430,11 @@ class PhoneWatchTest {
 
     @Test fun theSummarySaysWhatThePhoneSaw() {
         val settings = PlaybackSettings(deviceCheck = DeviceCheck(1, "Box", seen = mapOf(
-            "hdr10" to SeenClip(Answer.YES, "HDR10", "HDR10 · 4K", 1, phone = Words.plain("One grey measured 3.1 times the other: HDR")),
+            "hdr10" to SeenClip(Answer.YES, "HDR10", "HDR10 · 4K", 1, phone = Words.plain("One gray measured 3.1 times the other: HDR")),
             PhoneWatch.CADENCE_CLIP to SeenClip(Answer.NO, TvCheck.CADENCE, "Film motion · 23.976", 1, phone = Words.plain("Pictures held 33 and 50 ms in turn: 3:2 judder")),
         )))
         val summary = DeviceSummary.build("TV", "Box", "1.0", 1, caps(), settings, null, emptyList())
-        assertEquals("Yes · phone: One grey measured 3.1 times the other: HDR", summary.seen.first { it.label.english() == "HDR10 · 4K" }.value)
+        assertEquals("Yes · phone: One gray measured 3.1 times the other: HDR", summary.seen.first { it.label.english() == "HDR10 · 4K" }.value)
         val problems = HouseholdDevice("u", "joe", "d", "TV", 1, summary).problems
         assertTrue(problems.contains("Film motion · 23.976: judders (the display did not match the film's frame rate)"), problems.toString())
     }

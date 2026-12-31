@@ -11,11 +11,12 @@ owner's to make; until then, new work avoids both sides of them where it can.
 
 ## House style
 
-- **British spelling**: colour, centre, favourite, licence, travelling, programme, grey. Names from elsewhere
-  keep their own spelling (Labor Day, a product's name), and so does "catalog", OPDS's word.
+- **American spelling** (the owner's choice; it was British until December 2026): color, center, favorite, license,
+  traveling, program, gray, recognize. Names from elsewhere keep their own spelling, and code names and string names
+  may still have the British one. Settings search finds both.
 - **Sentence case** for everything (buttons, headings, settings, checks), except the names of Jellyfin's own
   rows, which keep Jellyfin's Title Case wherever they name that row: Continue Watching, Next Up, Recently
-  Added, Recently Released, Latest, Favourites.
+  Added, Recently Released, Latest, Favorites.
 - **Established terms of the field and of Jellyfin** over invented plain words (CLAUDE.md "Words on screen").
 - "Audio" for tracks, formats and checks; "sound" only for the Picture & Sound settings and what comes out of
   the speakers.
@@ -29,7 +30,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Rewatch** | A show watched again with its own progress, beside the user's own Watched marks; on its page **Individual (rewatch)**, with Start a rewatch, Rewatch from here, Start the rewatch again and Stop rewatch | Replay, Second watch, Watch-through | `Rewatches`, `PlaylistRuns.rewatch` |
 | **Watchlist** | A person's own set of titles for a time of day or for watching with someone at home, each title with its own place on it, apart from the person's Watched marks | Queue, Profile, Group (that's a watch group) | `Watchlist`, `WatchlistBook`, `PlaylistRuns.listed` |
 | **Unwatched** | Not yet watched | Unplayed, Not seen | |
-| **Favourite** / **Favourites** | The user's own favourites (Jellyfin's row: "Favourites") | Favorite, Liked | `favorites` |
+| **Favorite** / **Favorites** | The user's own favorites (Jellyfin's row: "Favorites") | Liked | `favorites` |
 | **Resume** | The main button for something under way | Continue, Carry on | |
 | **Continue Watching** | Jellyfin's row of titles under way (also its widget and the menu preview) | Continue watching, In progress | `home/continue_watching` |
 | **In progress** | The label on a started title's card in the combined Continue Watching and Next Up row | Started, Part way | `ContinueAndNext.IN_PROGRESS` |
@@ -126,9 +127,9 @@ What disagrees with the glossary today. String names are the entries in the stri
 
 ### Still to do
 
-Done in December 2026: Favourites, Jellyfin's row names, Next Up / Up next / Next episode, sentence case,
+Done in December 2026: Favorites, Jellyfin's row names, Next Up / Up next / Next episode, sentence case,
 Switch user, Watched for Seen, Individual, SyncPlay's name, Remote and Play on…, Playback info in the phone
-and Windows players, Programmes, Leave the group and Invite someone, Keep pace, Movie night, the Passthrough
+and Windows players, Programs, Leave the group and Invite someone, Keep pace, Movie night, the Passthrough
 timing check, Catalog, conversation for thread, and one "Send a report…" for every report. The TV player's compact Info button keeps its name
 (`docs/features/tv-ui.md`, "Player controls and focus").
 

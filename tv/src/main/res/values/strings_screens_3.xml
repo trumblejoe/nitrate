@@ -84,7 +84,7 @@
     <string name="licenses_footage_name">Effect footage</string>
     <string name="licenses_footage_license">Public domain / Creative Commons</string>
     <string name="licenses_footage_note">Film clips in the seasonal and page effects, from Wikimedia Commons, trimmed and looped.</string>
-    <string name="licenses_title">Open-source licences</string>
+    <string name="licenses_title">Open-source licenses</string>
     <string name="library_screen_could_not_open">Could not open the library</string>
     <string name="library_screen_no_rows">No rows yet</string>
     <string name="library_screen_no_music_playlists">No music playlists yet.</string>
@@ -833,8 +833,8 @@
     <string name="details_header_shuffle">Shuffle</string>
     <string name="details_header_instant_mix">Instant mix</string>
     <string name="details_header_artist">Artist</string>
-    <string name="details_header_favourite">Favourite</string>
-    <string name="details_header_add_favourite">Add to favourites</string>
+    <string name="details_header_favourite">Favorite</string>
+    <string name="details_header_add_favourite">Add to favorites</string>
     <string name="details_header_add_to">Add to…</string>
     <string name="details_header_resume_from">Resume from %1$s</string>
     <string name="details_header_from_start">From start</string>

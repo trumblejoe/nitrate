@@ -1250,7 +1250,7 @@ class FakeServer : MediaServer {
         dev.raven.core.playback.CheckClip("decode_av1", "AV1", "Decode", "av1", "Plays smoothly."),
         dev.raven.core.playback.CheckClip("decode_interlaced", "Interlaced 1080i", "Decode", "interlaced", "The moving bars' edges are smooth, not combed."),
         // Only a watching phone plays these (core PhoneWatch).
-        dev.raven.core.playback.CheckClip("look_peaks_hdr10", "HDR highlights · HDR10", "Look", "peaks:HDR10", "For the phone: two greys in turn. Shown in HDR, one is several times brighter than the other.", "video/mp4"),
+        dev.raven.core.playback.CheckClip("look_peaks_hdr10", "HDR highlights · HDR10", "Look", "peaks:HDR10", "For the phone: two grays in turn. Shown in HDR, one is several times brighter than the other.", "video/mp4"),
         dev.raven.core.playback.CheckClip("look_cadence", "Film motion · 23.976", "Look", "cadence", "For the phone: a bar stepping across. Every picture held as long as the last means the display matched the film.", "video/x-matroska"),
         dev.raven.core.playback.CheckClip("sync_pcm", "Audio sync · PCM", "Sync", "pcm", "Flashes and beeps for the phone to time."),
         dev.raven.core.playback.CheckClip("sync_dts", "Audio sync · DTS", "Sync", "dts", "Flashes and beeps for the phone to time."),
@@ -1363,7 +1363,7 @@ class FakeServer : MediaServer {
                     ),
                     dev.raven.core.companion.SkipEpisode(
                         "ep-2", 1, 2, "Chestnut", 3_600_000,
-                        intro = dev.raven.core.companion.SkipMark("none", why = dev.raven.core.companion.SaidDto("skip_no_shared_audio", "no audio long enough for an intro (up to 2.5 min) shared with the neighbouring episodes in the first 10 min", listOf("10"))),
+                        intro = dev.raven.core.companion.SkipMark("none", why = dev.raven.core.companion.SaidDto("skip_no_shared_audio", "no audio long enough for an intro (up to 2.5 min) shared with the neighboring episodes in the first 10 min", listOf("10"))),
                         recap = dev.raven.core.companion.SkipMark("none"),
                         credits = dev.raven.core.companion.SkipMark("notYet", why = dev.raven.core.companion.SaidDto("skip_waiting_episode_credits", "waiting for Find scenes in the credits (episodes: newest first, 2 h a night)", listOf("2"))),
                     ),
@@ -1372,7 +1372,7 @@ class FakeServer : MediaServer {
         ),
     )
     override suspend fun skipDetail(itemId: String) = skipDetailAnswer
-    var skipHintsAnswer = listOf(dev.raven.core.companion.SkipHint("ep-2", null, null, dev.raven.core.companion.SaidDto("skip_hint_nothing_shared", "Shares no audio with the neighbouring episodes in the first 10 min: the intro may start later, or change in each episode", listOf("10"))))
+    var skipHintsAnswer = listOf(dev.raven.core.companion.SkipHint("ep-2", null, null, dev.raven.core.companion.SaidDto("skip_hint_nothing_shared", "Shares no audio with the neighboring episodes in the first 10 min: the intro may start later, or change in each episode", listOf("10"))))
     override suspend fun skipHints(seriesId: String, season: Int?) = skipHintsAnswer
     val skipChecks = mutableListOf<String>()
     override suspend fun checkSkipsNow(itemId: String) { skipChecks += itemId }
@@ -1628,7 +1628,7 @@ class FakeServer : MediaServer {
     override suspend fun channelTestClips() = emptyList<ChannelClip>()
 
     companion object {
-        private const val LONG_FILM = "A night projectionist at a failing picture palace finds an unmarked reel in the booth. Each time it runs, the audience in it looks a little more like tonight's crowd, and by the third showing she recognises herself in the back row. With the cinema due to close at the end of the week, she has six screenings to work out who left it there and what happens when the film catches up with the present."
+        private const val LONG_FILM = "A night projectionist at a failing picture palace finds an unmarked reel in the booth. Each time it runs, the audience in it looks a little more like tonight's crowd, and by the third showing she recognizes herself in the back row. With the cinema due to close at the end of the week, she has six screenings to work out who left it there and what happens when the film catches up with the present."
         private const val LONG_SHOW = "The Paragon has shown films every night for ninety years without once closing its doors. When a new manager arrives to shut it down, the staff discover that the building keeps its own programme: rooms that weren't there yesterday, audiences that never leave, and a projection booth that runs whether anyone is in it or not. Over three seasons the ushers, the projectionist and a reluctant heir uncover what the cinema has been keeping, and why it can never go dark."
         private const val LONG_SEASON = "The heir takes over the Paragon and tries to sell it, but every buyer who tours the building comes out changed. Iris begins mapping the rooms that appear after midnight, while the projectionist finds the first of the missing reels hidden behind the screen and learns who has been changing the programme."
         private const val LONG_EPISODE = "Iris works a double shift and notices that screen # has been sold out every night for a month, though nobody remembers buying a ticket. The projectionist refuses to let her into the booth, and when the lights come up the audience has changed seats. Meanwhile the manager receives an offer for the building that is too good to be true."

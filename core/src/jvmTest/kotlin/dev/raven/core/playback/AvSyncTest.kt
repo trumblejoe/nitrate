@@ -258,10 +258,10 @@ class AvSyncTest {
     @Test fun speakerWalkFindsAMissingAndAQuietSpeaker() {
         val (light, tone) = walk(listOf(50f, 50f, 1f, 50f, 10f))
         val speakers = AvSync.speakers(light, tone, 6)!!
-        assertEquals(listOf("Front left", "Front right", "Centre", "Surround left", "Surround right"), speakers.map { it.name.english() })
+        assertEquals(listOf("Front left", "Front right", "Center", "Surround left", "Surround right"), speakers.map { it.name.english() })
         assertTrue(speakers[2].missing)
         assertTrue(speakers[4].quiet)
-        assertEquals("Centre: not heard · Surround right: -14 dB", AvSync.speakerSummary(speakers).english())
+        assertEquals("Center: not heard · Surround right: -14 dB", AvSync.speakerSummary(speakers).english())
         val all = AvSync.speakers(walk(listOf(50f, 48f, 52f, 45f, 50f)).first, walk(listOf(50f, 48f, 52f, 45f, 50f)).second, 6)!!
         assertEquals("All 5 speakers heard", AvSync.speakerSummary(all).english())
     }
@@ -286,7 +286,7 @@ class AvSyncTest {
         // The 7.1 walk is skipped on a 5.1 way out; the repeat is of the first timed clip.
         assertEquals(listOf("pcm", "walk6", "walk8", "library:dtshd", "pcm"), played)
         assertEquals(listOf("pcm", "walk6", "library:dtshd", "again:pcm"), results.map { it.format })
-        assertEquals("Centre: not heard", results[1].why?.english())
+        assertEquals("Center: not heard", results[1].why?.english())
         assertEquals(AvSync.HEARD_NOTHING, results[2].why)
         assertEquals(listOf("dts"), AvSync.unheard(results))
         assertEquals(setOf("pcm2"), AvSync.corrections(results).sound.keys)

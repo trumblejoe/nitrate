@@ -33,7 +33,7 @@ class ChatThreadsTest {
         assertEquals("Chat · Will", Threads.line(null, groups, "Will") { 0 }.english())
         assertEquals("Replaying 2026/10/25 · Will", Threads.line("old", groups, "Will") { 0 }.english())
         assertEquals("Replaying an earlier conversation", Threads.line("gone", groups, null) { 0 }.english())
-        assertEquals("Not a favourite", Threads.heart(ChatThread("t")).english())
+        assertEquals("Not a favorite", Threads.heart(ChatThread("t")).english())
     }
 
     @Test fun individualThreadsAreNamedAndSaidShared() {

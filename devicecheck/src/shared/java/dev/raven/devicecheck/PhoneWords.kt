@@ -20,7 +20,7 @@ object PhoneWords {
         "search_screen_title" to "Search",
         "search_screen_back" to "Back",
         "settings_screen_picture_sound" to "Picture & Sound",
-        "details_screen_favourite" to "Favourite",
+        "details_screen_favourite" to "Favorite",
         "player_screen_audio" to "Audio",
         "player_screen_subtitles" to "Subtitles",
         "player_overlays_play_now" to "Play now",

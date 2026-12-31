@@ -308,7 +308,7 @@
     <string name="channels_number">Channel number</string>
     <string name="channels_section_lineup">Lineup</string>
     <string name="channels_section_turns">Taking turns</string>
-    <string name="channels_section_start">Programmes start</string>
+    <string name="channels_section_start">Programs start</string>
     <string name="channels_section_slots">Time slots</string>
     <string name="channels_slot_summary">%1$s · %2$d in lineup</string>
     <string name="channels_remove">Remove</string>
@@ -871,12 +871,12 @@
     <string name="coming_up_reading">Reading what is coming up…</string>
     <string name="coming_up_failed">The calendar could not be read: %1$s</string>
     <string name="coming_up_try_again">Try again</string>
-    <string name="coming_up_empty_yours">Nothing is coming up in the next four weeks for the shows you follow: your favourites, shows you have started and your watch groups' titles.</string>
+    <string name="coming_up_empty_yours">Nothing is coming up in the next four weeks for the shows you follow: your favorites, shows you have started and your watch groups' titles.</string>
     <string name="coming_up_empty_every">Nothing is coming up in the next four weeks.</string>
     <string name="coming_up_note">Episodes appear here once your server has their air dates. For episodes that are not in the library yet, Jellyfin needs a metadata plugin that adds them, such as TheTVDB.</string>
     <!-- Free up space (Settings, Tools; admins) -->
     <string name="free_space_title">Free up space</string>
-    <string name="free_space_intro">Films and shows nobody on this server has watched for a long time, largest first. Favourites and anything in a playlist, a watch group or Continue Watching are left out. Nothing is deleted unless you choose it.</string>
+    <string name="free_space_intro">Films and shows nobody on this server has watched for a long time, largest first. Favorites and anything in a playlist, a watch group or Continue Watching are left out. Nothing is deleted unless you choose it.</string>
     <string name="free_space_all_libraries">All libraries</string>
     <string name="free_space_library">Library</string>
     <string name="free_space_not_watched_for">Not watched for</string>

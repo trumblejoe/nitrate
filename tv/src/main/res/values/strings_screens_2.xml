@@ -562,7 +562,7 @@
     <string name="channel_editor_number_higher">One higher</string>
     <string name="channel_editor_lineup">Lineup</string>
     <string name="channel_editor_taking_turns">Taking turns</string>
-    <string name="channel_editor_programs_start">Programmes start</string>
+    <string name="channel_editor_programs_start">Programs start</string>
     <string name="channel_editor_time_slots">Time slots</string>
     <string name="channel_editor_slot_value">%1$s · %2$d in lineup</string>
     <string name="channel_editor_remove">Remove</string>
@@ -690,7 +690,7 @@
     <string name="tv_check_answer_myself">Answer it myself</string>
     <string name="tv_check_ask_interlaced">Were the moving bars\' edges smooth?</string>
     <string name="tv_check_ask_black_level">Did bars 1 to 5 all show, with nothing under the ×?</string>
-    <string name="tv_check_ask_film_grain">Was there fine moving grain over the grey?</string>
+    <string name="tv_check_ask_film_grain">Was there fine moving grain over the gray?</string>
     <string name="tv_check_ask_decode">Did it play smoothly?</string>
     <string name="tv_check_ask_picture">Did the TV show it?</string>
     <string name="tv_check_ask_receiver">Did the receiver show it?</string>
@@ -1009,8 +1009,8 @@
     <string name="collection_page_play_in_order">Play in order</string>
     <string name="collection_page_shuffle">Shuffle</string>
     <string name="collection_page_more">More</string>
-    <string name="collection_page_favorite">Add to favourites</string>
-    <string name="collection_page_unfavorite">Remove from favourites</string>
+    <string name="collection_page_favorite">Add to favorites</string>
+    <string name="collection_page_unfavorite">Remove from favorites</string>
     <string name="collection_page_manage">Manage</string>
     <string name="collection_page_play">Play</string>
     <string name="collection_page_open">Open its page</string>

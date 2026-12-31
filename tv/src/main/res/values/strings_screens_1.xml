@@ -792,7 +792,7 @@
     <string name="page_editor_descending">Descending</string>
     <string name="page_editor_order">Order</string>
     <string name="page_editor_section_items">Items</string>
-    <string name="page_editor_favourites_only">Favourites only</string>
+    <string name="page_editor_favourites_only">Favorites only</string>
     <string name="page_editor_loading">Loading…</string>
     <string name="page_editor_no_collections">You have no collections yet.</string>
     <string name="page_editor_no_playlists">You have no playlists yet.</string>
@@ -1048,12 +1048,12 @@
     <string name="settings_hub_playback_overview">Library playback overview</string>
     <!-- Settings, Tools: the daily copies of the user's own marks, and restoring one -->
     <string name="marks_title">Restore my marks</string>
-    <string name="marks_detail">Go back to an earlier day\'s watched marks, resume points and favourites</string>
+    <string name="marks_detail">Go back to an earlier day\'s watched marks, resume points and favorites</string>
     <string name="marks_intro">The server copies your marks once a day. Choose a copy to see what restoring it would change.</string>
     <string name="marks_empty">There are no copies yet. The first is made once you have marks and nothing is playing.</string>
     <string name="marks_failed">The copies could not be read.</string>
     <string name="marks_before_restore">%1$s, before a restore</string>
-    <string name="marks_copy_line">%1$d watched · %2$d part-way · %3$d favourites</string>
+    <string name="marks_copy_line">%1$d watched · %2$d part-way · %3$d favorites</string>
     <string name="marks_looking">Comparing this copy with your marks now…</string>
     <string name="marks_look_failed">This copy could not be compared or restored. Please try again.</string>
     <string name="marks_interrupted">The server stopped before this was finished. Choose the copy again to do the rest.</string>
@@ -1061,11 +1061,11 @@
     <string name="marks_change_watched">Marked watched again: %1$d</string>
     <string name="marks_change_unwatched">Marked unwatched again: %1$d</string>
     <string name="marks_change_resume">Resume points put back: %1$d</string>
-    <string name="marks_change_favourites">Favourites put back: %1$d</string>
+    <string name="marks_change_favourites">Favorites put back: %1$d</string>
     <string name="marks_change_other">Play counts and dates put back: %1$d</string>
     <string name="marks_left_played">Left as they are, played since: %1$d</string>
     <string name="marks_left_missing">No longer in your library: %1$d</string>
-    <string name="marks_note">Favourites you have added since stay. Your marks as they are now are copied first, so you can undo this.</string>
+    <string name="marks_note">Favorites you have added since stay. Your marks as they are now are copied first, so you can undo this.</string>
     <string name="marks_restore">Restore</string>
     <string name="marks_restoring">Restoring %1$d of %2$d…</string>
     <string name="marks_restoring_note">You can close this. The server carries on.</string>
@@ -1091,7 +1091,7 @@
     <string name="settings_hub_about">About</string>
     <string name="settings_hub_updates">Updates</string>
     <string name="settings_hub_plugins">Plugins</string>
-    <string name="settings_hub_licences">Open-source licences</string>
+    <string name="settings_hub_licences">Open-source licenses</string>
     <string name="settings_hub_privacy">Privacy policy</string>
     <string name="privacy_own_server_title">Your own server</string>
     <string name="privacy_own_server">Raven plays media from a Jellyfin server that you choose. It signs in there and sends it what it needs to work: what you search for, play and mark as watched, your settings, and this device\'s name and capabilities. Watch groups and chat, where your server has Raven Companion, are kept there too. Whoever runs that server can see this information.</string>

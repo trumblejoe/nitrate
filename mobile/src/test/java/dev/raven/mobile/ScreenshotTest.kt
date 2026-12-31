@@ -4545,7 +4545,7 @@ class ScreenshotTest {
             }
         }) { a -> dev.raven.mobile.ui.RestoreMarksDialog(a.container) {} }
         compose.onNodeWithText("Restore").assertDoesNotExist()
-        compose.onNodeWithText("1204 watched · 12 part-way · 30 favourites").performClick()
+        compose.onNodeWithText("1204 watched · 12 part-way · 30 favorites").performClick()
         settle(500)
         compose.onNodeWithText("Marked unwatched again: 436").assertExists()
         compose.onNodeWithText("Left as they are, played since: 3").assertExists()
@@ -5097,7 +5097,7 @@ class ScreenshotTest {
         compose.onNodeWithText("Start on Living room TV").assertDoesNotExist()
         compose.onNodeWithText("? Heard it: the TV asks what the receiver shows").performScrollTo().assertExists()
         compose.onNodeWithText("⚠ No: The phone heard nothing").performScrollTo().assertExists()
-        compose.onNodeWithText("✓ Yes: One grey measured 3.1 times the other: HDR").performScrollTo().assertExists()
+        compose.onNodeWithText("✓ Yes: One gray measured 3.1 times the other: HDR").performScrollTo().assertExists()
         compose.onNodeWithText("? The phone's camera ran at 60 pictures a second: too slow to time the TV's (it needs 100)").performScrollTo().assertExists()
     }) { a ->
         dev.raven.mobile.ui.PhoneCheckScreen(
@@ -5118,7 +5118,7 @@ class ScreenshotTest {
         compose.onNodeWithText("Starting…").assertExists()
         compose.onNodeWithText("Next: Audio sync · it starts by itself").assertDoesNotExist()
         compose.onNodeWithText("TV & receiver check").performScrollTo().assertExists()
-        compose.onNodeWithText("✓ Yes: One grey measured 3.1 times the other: HDR").performScrollTo().assertExists()
+        compose.onNodeWithText("✓ Yes: One gray measured 3.1 times the other: HDR").performScrollTo().assertExists()
         compose.onNodeWithText("Summary").assertDoesNotExist()
     }) { a ->
         dev.raven.mobile.ui.PhoneCheckScreen(
@@ -5164,14 +5164,14 @@ class ScreenshotTest {
     @Test fun phoneCheckHeard() = shoot("phone-check-heard", act = {
         waitFor("Summary")
         compose.onNodeWithText("Heard").performScrollTo().assertExists()
-        compose.onNodeWithText("Centre: not heard · Surround right: -14 dB").performScrollTo().assertExists()
+        compose.onNodeWithText("Center: not heard · Surround right: -14 dB").performScrollTo().assertExists()
         compose.onNodeWithText("DTS-HD MA / DTS:X · from your library").performScrollTo().assertExists()
         compose.onNodeWithText("Heard sound, but not the beeps").performScrollTo().assertExists()
         compose.onNodeWithText("Decode Dolby TrueHD, DTS on Living room TV").performScrollTo().assertExists()
     }) { a ->
         val speakers = listOf(
             dev.raven.core.playback.HeardSpeaker(dev.raven.core.words.Words.plain("Front left"), 0), dev.raven.core.playback.HeardSpeaker(dev.raven.core.words.Words.plain("Front right"), -1),
-            dev.raven.core.playback.HeardSpeaker(dev.raven.core.words.Words.plain("Centre"), null), dev.raven.core.playback.HeardSpeaker(dev.raven.core.words.Words.plain("Surround left"), -2),
+            dev.raven.core.playback.HeardSpeaker(dev.raven.core.words.Words.plain("Center"), null), dev.raven.core.playback.HeardSpeaker(dev.raven.core.words.Words.plain("Surround left"), -2),
             dev.raven.core.playback.HeardSpeaker(dev.raven.core.words.Words.plain("Surround right"), -14),
         )
         dev.raven.mobile.ui.PhoneCheckScreen(

@@ -576,7 +576,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="doctor_too_many_tracks">Too many tracks</string>
     <string name="doctor_file_holds_more_tracks">The file holds more tracks than this device opens at once, so the server sends only the ones you are using.</string>
     <string name="doctor_server_does_not_know">The server does not know this file well</string>
-    <string name="doctor_jellyfin_has_not_fully">Jellyfin has not fully analysed this file's video, so it plays it safe and converts it.</string>
+    <string name="doctor_jellyfin_has_not_fully">Jellyfin has not fully analyzed this file's video, so it plays it safe and converts it.</string>
     <string name="doctor_refreshing_item_s_metadata">Refreshing the item's metadata (or a library scan) usually lets the server read the file properly.</string>
     <string name="doctor_direct_play_failed">Direct play failed</string>
     <string name="doctor_server_noted_playing_file">The server noted that playing this file directly failed, so it converts it.</string>
@@ -606,7 +606,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="doctor_always_convert_above_level">Always convert %1$s above level %2$s here</string>
     <string name="doctor_saved_device_formats_lists">Saved for this device; Formats lists it, and holding OK there (a long press) clears it.</string>
     <string name="doctor_picture_stutters_too_many">The picture stutters: too many reference frames for the decoder</string>
-    <string name="doctor_refs_beyond_labelled">This file uses %1$s reference frames at %2$sp, which takes level %3$s (it is labelled %4$s); this device's %5$s decoder is rated %6$s, which holds %7$s at that size. Have the server convert it.</string>
+    <string name="doctor_refs_beyond_labelled">This file uses %1$s reference frames at %2$sp, which takes level %3$s (it is labeled %4$s); this device's %5$s decoder is rated %6$s, which holds %7$s at that size. Have the server convert it.</string>
     <string name="doctor_refs_beyond">This file uses %1$s reference frames at %2$sp, which takes level %3$s; this device's %4$s decoder is rated %5$s, which holds %6$s at that size. Have the server convert it.</string>
     <string name="doctor_always_convert_more_than">Always convert %1$s with more than %2$s reference frames here</string>
     <string name="doctor_picture_stutters">The picture stutters</string>
@@ -1594,9 +1594,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- Speaker layouts (core playback/Speakers) -->
     <string name="speakers_two_speakers_tv">Two speakers (or a TV)</string>
     <string name="speakers_two_speakers_subwoofer">Two speakers and a subwoofer</string>
-    <string name="speakers_left_centre_right_subwoofer">Left, centre, right and a subwoofer (many soundbars)</string>
-    <string name="speakers_front_centre_two_surrounds">Front, centre, two surrounds and a subwoofer</string>
-    <string name="speakers_front_centre_side_back">Front, centre, side and back surrounds and a subwoofer</string>
+    <string name="speakers_left_centre_right_subwoofer">Left, center, right and a subwoofer (many soundbars)</string>
+    <string name="speakers_front_centre_two_surrounds">Front, center, two surrounds and a subwoofer</string>
+    <string name="speakers_front_centre_side_back">Front, center, side and back surrounds and a subwoofer</string>
     <string name="speakers_keep_stereo_receiver_upmixes">Keep stereo (the receiver upmixes)</string>
     <string name="speakers_stereo_goes_receiver_own">Stereo goes to the receiver as it is, for its own Dolby Surround or DTS Neural:X</string>
     <!-- Device backups: what restoring changes (core backup/DeviceBackup) -->
@@ -1881,25 +1881,25 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="pwatch_too_brief">Listened too briefly</string>
     <string name="pwatch_no_sound">The microphone gave no sound: is it allowed?</string>
     <string name="pwatch_not_tones">Heard sound, but not the clip's tones</string>
-    <string name="pwatch_too_dark_greys">Too dark for the phone's camera to compare the greys</string>
+    <string name="pwatch_too_dark_greys">Too dark for the phone's camera to compare the grays</string>
     <string name="pwatch_no_white">Could not see the white second: point the phone at the TV</string>
     <string name="pwatch_stopped_early">The phone stopped watching before the steps ended</string>
     <string name="pwatch_too_bright_dark">Too bright for the phone's camera: its exposure moved off the dark</string>
     <string name="pwatch_too_dark_steps">Too dark for the phone's camera to see the darkest steps</string>
     <string name="pwatch_no_bar">Could not see the bar move: point the phone at the TV</string>
     <string name="pwatch_heard_nothing">The phone heard nothing</string>
-    <string name="pwatch_greys_alike">The two greys measured nearly alike: shown without HDR</string>
+    <string name="pwatch_greys_alike">The two grays measured nearly alike: shown without HDR</string>
     <string name="pwatch_washed_out">Blacker than black showed: blacks washed out</string>
     <string name="pwatch_all_steps">Every step above black showed, and nothing below it</string>
     <string name="pwatch_even">Each picture held as long as the last: the display matched 23.976</string>
     <string name="pwatch_heard_it">Heard it: the TV asks what the receiver shows</string>
     <string name="pwatch_not_sure">Not sure: the TV asks you</string>
     <string name="pwatch_too_few">The phone saw too few pictures</string>
-    <string name="pwatch_too_bright_greys">Too bright for the phone's camera: it could not compare the greys</string>
+    <string name="pwatch_too_bright_greys">Too bright for the phone's camera: it could not compare the grays</string>
     <string name="pwatch_no_tv">Could not see the TV: point the phone at it</string>
     <string name="pwatch_moved">The phone or its camera's exposure moved: hold it still</string>
     <string name="pwatch_camera_slow">The phone's camera ran at %1$s pictures a second: too slow to time the TV's (it needs %2$s)</string>
-    <string name="pwatch_hdr">One grey measured %1$s times the other: HDR</string>
+    <string name="pwatch_hdr">One gray measured %1$s times the other: HDR</string>
     <string name="pwatch_judder">Pictures held %1$s and %2$s ms in turn: 3:2 judder</string>
     <string name="pwatch_say">%1$s: %2$s</string>
     <plurals name="pwatch_darkest_steps">
@@ -1909,7 +1909,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- A/V sync: the speaker walk and why a clip has no answer -->
     <string name="avsync_spk_front_left">Front left</string>
     <string name="avsync_spk_front_right">Front right</string>
-    <string name="avsync_spk_centre">Centre</string>
+    <string name="avsync_spk_centre">Center</string>
     <string name="avsync_spk_side_left">Side left</string>
     <string name="avsync_spk_side_right">Side right</string>
     <string name="avsync_spk_back_left">Back left</string>
@@ -2049,7 +2049,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- Channel test: speaker positions -->
     <string name="speaker_front_left">Front left</string>
     <string name="speaker_front_right">Front right</string>
-    <string name="speaker_centre">Centre</string>
+    <string name="speaker_centre">Center</string>
     <string name="speaker_subwoofer">Subwoofer</string>
     <string name="speaker_surround_left">Surround left</string>
     <string name="speaker_surround_right">Surround right</string>
@@ -2276,7 +2276,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_manage_server">Tools › Manage server</string>
     <string name="splace_updates">About › Updates</string>
     <string name="splace_plugins">About › Plugins</string>
-    <string name="splace_licences">About › Open-source licences</string>
+    <string name="splace_licences">About › Open-source licenses</string>
     <string name="splace_privacy">About › Privacy policy</string>
     <string name="ssearch_picture_sound">Picture &amp; Sound</string>
     <string name="ssearch_picture_sound_find">audio video playback quality</string>
@@ -2315,14 +2315,14 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_quality_at_home">Quality at home</string>
     <string name="ssearch_quality_at_home_find">maximum bitrate quality limit network buffering convert</string>
     <string name="ssearch_quality_away_from_home">Quality away from home</string>
-    <string name="ssearch_quality_away_from_home_find">travel travelling hotel slow internet vpn remote bitrate auto speed buffering</string>
+    <string name="ssearch_quality_away_from_home_find">travel travelling hotel slow internet vpn remote bitrate auto speed buffering traveling</string>
     <string name="ssearch_quality_on_mobile_data">Quality on mobile data</string>
     <string name="ssearch_quality_on_mobile_data_find">cellular 4g 5g lte hotspot metered data plan bitrate auto</string>
     <string name="ssearch_lower_the_quality_automatically">Lower the quality automatically</string>
     <string name="ssearch_lower_the_quality_automatically_find">buffering stalls keeps buffering slow travel hotel</string>
     <string name="ssearch_packing_for_a_trip">Packing for a trip</string>
     <string name="ssearch_watchlists_find">watch list lists mornings evenings daughter son family together cartoons separate progress</string>
-    <string name="ssearch_packing_for_a_trip_find">travel travelling holiday vacation offline downloads plan pack flight hotel</string>
+    <string name="ssearch_packing_for_a_trip_find">travel travelling holiday vacation offline downloads plan pack flight hotel traveling</string>
     <string name="ssearch_advanced_playback_settings">Advanced playback settings</string>
     <string name="ssearch_advanced_playback_settings_find">troubleshooting formats fixes</string>
     <string name="ssearch_formats_automatic_this_device">Formats (Automatic / This device / Server converts)</string>
@@ -2460,7 +2460,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_episode_credits">Episode credits</string>
     <string name="ssearch_episode_credits_find">director writer guest stars</string>
     <string name="ssearch_previous_and_next">Previous and next</string>
-    <string name="ssearch_previous_and_next_find">episode neighbours before after</string>
+    <string name="ssearch_previous_and_next_find">episode neighbours before after neighbors</string>
     <string name="ssearch_technical_details">Technical details</string>
     <string name="ssearch_technical_details_find">codec resolution hdr audio file size bitrate subtitles</string>
     <string name="ssearch_time_left">Time left</string>
@@ -2598,7 +2598,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_updates_find">version new release update</string>
     <string name="ssearch_plugins">Plugins</string>
     <string name="ssearch_plugins_find">extras channels partners writing</string>
-    <string name="ssearch_open_source_licences">Open-source licences</string>
+    <string name="ssearch_open_source_licences">Open-source licenses</string>
     <string name="ssearch_open_source_licences_find">licenses credits ffmpeg</string>
     <string name="ssearch_privacy_policy">Privacy policy</string>
     <string name="ssearch_privacy_policy_find">data collected tracking personal information</string>
@@ -2928,7 +2928,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="bv_composition">Composition</string>
     <string name="bv_steady">Steady</string>
     <!-- Library filters and sorts -->
-    <string name="pg_favorites">Favourites</string>
+    <string name="pg_favorites">Favorites</string>
     <string name="pg_year_from">%1$s on</string>
     <string name="pg_year_to">Up to %1$s</string>
     <string name="pg_any">Any</string>
@@ -2984,7 +2984,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="comp_golden_triangle">Golden triangle</string>
     <string name="comp_diagonal_cuts_screen_chosen">A diagonal cuts the screen: the chosen title's picture above it, the list climbing it, the details in the corner below</string>
     <string name="comp_phi_grid">Phi grid</string>
-    <string name="comp_chosen_title_narrow_centre">The chosen title in the narrow centre column the phi lines leave, the two before and after it in the corners</string>
+    <string name="comp_chosen_title_narrow_centre">The chosen title in the narrow center column the phi lines leave, the two before and after it in the corners</string>
     <string name="comp_fibonacci_spiral">Fibonacci spiral</string>
     <string name="comp_squares_golden_ratio_chosen">Squares in the golden ratio: the chosen title fills the largest, the next ones wind inward, smaller each time</string>
     <!-- Menu stop places -->
@@ -2993,7 +2993,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="mgroup_hidden">Hidden</string>
     <!-- Collage lines -->
     <string name="collage_random">Random</string>
-    <string name="collage_lines_between_neighbours_just">Lines between neighbours, just for the look</string>
+    <string name="collage_lines_between_neighbours_just">Lines between neighbors, just for the look</string>
     <string name="collage_shared_genre">Shared genre</string>
     <string name="collage_titles_genre_common_genre">Titles with a genre in common, the genre on the line</string>
     <string name="collage_shared_collection">Shared collection</string>
@@ -3132,7 +3132,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="guide_cannot_hear_delay_stays">It cannot hear a delay that stays the same all the way through: for that, use Audio sync in Picture &amp; Sound.</string>
     <string name="guide_playback_test">Playback test</string>
     <string name="guide_settings_tools_playback_test">Settings → Tools → Checkup → Playback test plays tiny samples of each video and audio format to find what this TV really decodes, then times one refresh-rate switch. Run it once, and again after a system update. Its results make How it plays and the overview more exact.</string>
-    <string name="guide_hdr_looks_washed_out">HDR looks washed out or grey</string>
+    <string name="guide_hdr_looks_washed_out">HDR looks washed out or gray</string>
     <string name="guide_hdr_picture_badly_converted">This is an HDR picture badly converted to an ordinary (SDR) one. Path's Picture steps say who converted it.</string>
     <string name="guide_tone_mapped_sdr_server">"Tone-mapped to SDR by the server": your server converted it. Its reason says why: often HDR10 or Dolby Vision set to Server converts, or the display not reporting HDR.</string>
     <string name="guide_if_tv_can_show">If the TV can show HDR (check with the TV &amp; receiver check), set HDR10 and Dolby Vision to This device in Settings → Tools → Advanced playback settings.</string>
@@ -3453,7 +3453,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ss_hevc10_off">Check: off means every HDR film (10-bit HEVC) is decoded on the processor.</string>
     <string name="ss_hw_encoding">Hardware encoding</string>
     <string name="ss_tone_mapping">Tone mapping</string>
-    <string name="ss_tone_mapping_off">Check: off means HDR films sent to screens without HDR come out washed out, with grey, muted colors. Turn it on.</string>
+    <string name="ss_tone_mapping_off">Check: off means HDR films sent to screens without HDR come out washed out, with gray, muted colors. Turn it on.</string>
     <string name="ss_tone_mapping_processor">Without hardware acceleration Jellyfin tone-maps on the processor, which is slow at 4K.</string>
     <string name="ss_tone_mapping_on">HDR films sent to screens without HDR are converted to look right in SDR.</string>
     <string name="ss_vpp">Intel VPP tone mapping</string>
@@ -3778,8 +3778,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="approw_continue_listening_what">Audiobooks you are part way through</string>
     <string name="approw_continue_reading">Continue Reading</string>
     <string name="approw_continue_reading_what">Partly read comics and books, and the next issue of series you are reading</string>
-    <string name="approw_unwatched_favorites">Unwatched Favourites</string>
-    <string name="approw_unwatched_favorites_what">Favourite films and shows with something left to watch, newest first</string>
+    <string name="approw_unwatched_favorites">Unwatched Favorites</string>
+    <string name="approw_unwatched_favorites_what">Favorite films and shows with something left to watch, newest first</string>
     <string name="approw_watching_together">With your groups</string>
     <string name="approw_watching_together_what">Shows you watch with someone, and invites</string>
     <string name="approw_latest_in">Latest in %1$s</string>
@@ -3791,8 +3791,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="row_continue_listening">Continue Listening</string>
     <string name="row_continue_reading">Continue Reading</string>
     <string name="row_continue_watching">Continue Watching</string>
-    <string name="row_favorites">Favourites</string>
-    <string name="row_unwatched_favorites">Unwatched Favourites</string>
+    <string name="row_favorites">Favorites</string>
+    <string name="row_unwatched_favorites">Unwatched Favorites</string>
     <string name="row_next_up">Next Up</string>
     <string name="row_not_read_yet">Not Read Yet</string>
     <string name="row_recently_added">Recently Added</string>
@@ -3843,8 +3843,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="chat_listed_by">%1$s · %2$s</string>
     <string name="chat_listed_now">Now · %1$s</string>
     <string name="chat_heading_shared">Shared</string>
-    <string name="chat_favourite">Favourite</string>
-    <string name="chat_not_favourite">Not a favourite</string>
+    <string name="chat_favourite">Favorite</string>
+    <string name="chat_not_favourite">Not a favorite</string>
     <plurals name="chat_messages">
         <item quantity="one">%1$d message</item>
         <item quantity="other">%1$d messages</item>
@@ -4615,7 +4615,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="catalog_none_set_up">No comic catalogs are set up on your server yet. Your server's admin adds them (any OPDS catalog, or CLU) in Jellyfin's Dashboard → Plugins → Raven Companion → Comic catalogs.</string>
     <string name="catalog_recent">Recently added</string>
     <string name="catalog_to_read">To read</string>
-    <string name="catalog_favorites">Favourites</string>
+    <string name="catalog_favorites">Favorites</string>
     <string name="catalog_publishers">Publishers</string>
     <string name="catalog_all_series">All series</string>
     <string name="catalog_issues">Issues</string>
@@ -4956,8 +4956,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="server_no_response">the server did not respond</string>
     <string name="details_mark_watched_failed">Could not mark it as watched: %1$s</string>
     <string name="details_mark_unwatched_failed">Could not mark it as unwatched: %1$s</string>
-    <string name="details_favourite_failed">Could not add it to favourites</string>
-    <string name="details_unfavourite_failed">Could not remove it from favourites</string>
+    <string name="details_favourite_failed">Could not add it to favorites</string>
+    <string name="details_unfavourite_failed">Could not remove it from favorites</string>
     <string name="details_action_failed_why">%1$s: %2$s</string>
     <string name="livetv_will_record">Will record %1$s</string>
     <string name="livetv_will_not_record">Will not record %1$s</string>
@@ -5232,7 +5232,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_channel_channel_needs_name">A channel needs a name.</string>
     <string name="srv_channel_no_such_channel">No such channel.</string>
     <string name="srv_channel_only_administrators_change_channels">Only administrators can change channels.</string>
-    <string name="srv_channel_programs_start_5_10_15">Programmes can start on 5, 10, 15, 30 or 60-minute marks.</string>
+    <string name="srv_channel_programs_start_5_10_15">Programs can start on 5, 10, 15, 30 or 60-minute marks.</string>
     <string name="srv_order_name">Give the watch order a name of at most 100 characters.</string>
     <string name="srv_order_name_taken">There is already a watch order called %1$s.</string>
     <string name="srv_order_empty">Add at least one film or episode.</string>
@@ -5284,11 +5284,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_clip_look_cadence">Film motion · 23.976</string>
     <string name="srv_clip_look_cadence_look">For the phone: a bar stepping across. Every picture held as long as the last means the display matched the film.</string>
     <string name="srv_clip_look_grain">AV1 film grain</string>
-    <string name="srv_clip_look_grain_look">Fine grain moves over the grey. A flat, smooth grey means the decoder leaves AV1's grain out.</string>
+    <string name="srv_clip_look_grain_look">Fine grain moves over the gray. A flat, smooth gray means the decoder leaves AV1's grain out.</string>
     <string name="srv_clip_look_peaks_hdr10">HDR highlights · HDR10</string>
-    <string name="srv_clip_look_peaks_hdr10_look">For the phone: two greys in turn. Shown in HDR, one is several times brighter than the other.</string>
+    <string name="srv_clip_look_peaks_hdr10_look">For the phone: two grays in turn. Shown in HDR, one is several times brighter than the other.</string>
     <string name="srv_clip_look_peaks_hlg">HDR highlights · HLG</string>
-    <string name="srv_clip_look_peaks_hlg_look">For the phone: two greys in turn. Shown in HDR, one is several times brighter than the other.</string>
+    <string name="srv_clip_look_peaks_hlg_look">For the phone: two grays in turn. Shown in HDR, one is several times brighter than the other.</string>
     <string name="srv_clip_pcm_71">7.1 lossless (PCM)</string>
     <string name="srv_clip_pcm_71_look">The receiver shows multichannel PCM, and all eight speakers play when named.</string>
     <string name="srv_clip_sync_2160">Audio sync · 4K</string>
@@ -5512,12 +5512,12 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_skip_alone">the only episode of its season here: nothing to compare with</string>
     <string name="srv_skip_hint_closest">Closest: %1$s s shared at %2$s (an intro needs at least 15 s, or 8 s when most of the season shares it after the start of the episode; logos and silence do not count)</string>
     <string name="srv_skip_hint_logo">Shares only a service's or studio's logo, %1$s s at %2$s</string>
-    <string name="srv_skip_hint_no_neighbour">No neighbouring episode has been read yet</string>
+    <string name="srv_skip_hint_no_neighbour">No neighboring episode has been read yet</string>
     <string name="srv_skip_hint_not_read">Not read yet</string>
-    <string name="srv_skip_hint_nothing_shared">Shares no audio with the neighbouring episodes in the first %1$s min: the intro may start later, or change in each episode</string>
+    <string name="srv_skip_hint_nothing_shared">Shares no audio with the neighboring episodes in the first %1$s min: the intro may start later, or change in each episode</string>
     <string name="srv_skip_hint_too_long">Shares %1$s s at %2$s, longer than an intro (2.5 min at most): a two-part episode or a recap?</string>
     <string name="srv_skip_no_plain_credits">no final credits on a plain background at the end (credits over pictures are not found)</string>
-    <string name="srv_skip_no_shared_audio">no audio long enough for an intro (up to 2.5 min) shared with the neighbouring episodes in the first %1$s min</string>
+    <string name="srv_skip_no_shared_audio">no audio long enough for an intro (up to 2.5 min) shared with the neighboring episodes in the first %1$s min</string>
     <string name="srv_skip_reported_wrong">people reported that the one found was wrong</string>
     <string name="srv_skip_too_short">shorter than 10 min</string>
     <string name="srv_skip_waiting_credits">waiting for tonight's Find scenes in the credits</string>
@@ -5644,7 +5644,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_update_something_playing">Something is playing; restarting now would stop it.</string>
     <string name="srv_watched_title_count">Send between 1 and %1$s titles.</string>
     <!-- end srv -->
-    <string name="dp_bottom_centre">Bottom centre</string>
+    <string name="dp_bottom_centre">Bottom center</string>
     <string name="dp_show_classic">Classic</string>
     <string name="dp_show_classic_detail">The title at the top, then seasons, cast, extras and more, one row under another.</string>
     <string name="dp_show_cinematic">Cinematic</string>
@@ -5663,8 +5663,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dp_season_grid_detail">The season's poster beside its episodes, three to a row.</string>
     <string name="dp_details_standard">Standard</string>
     <string name="dp_details_standard_detail">The title and its facts at the left, over the picture.</string>
-    <string name="dp_details_centred">Centred</string>
-    <string name="dp_details_centred_detail">The title, its facts and its buttons centred on the page.</string>
+    <string name="dp_details_centred">Centered</string>
+    <string name="dp_details_centred_detail">The title, its facts and its buttons centered on the page.</string>
     <string name="dp_details_catalogue">Catalog</string>
     <string name="dp_details_catalogue_detail">The file's technical details in a panel beside the title.</string>
     <string name="more_group_places">Go to</string>
@@ -5748,7 +5748,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="filter_sort_by">Sort by</string>
     <string name="filter_order">Order</string>
     <string name="filter_watched">Watched</string>
-    <string name="filter_favourites">Favourites</string>
+    <string name="filter_favourites">Favorites</string>
     <string name="filter_quality">Quality</string>
     <string name="filter_rating">Rating</string>
     <string name="filter_decade">Decade</string>
@@ -5764,7 +5764,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="filter_lowest_first">Lowest or oldest first</string>
     <string name="filter_highest_first">Highest or newest first</string>
     <string name="filter_everything">Everything</string>
-    <string name="filter_favourites_only">Favourites only</string>
+    <string name="filter_favourites_only">Favorites only</string>
     <string name="filter_rating_at_least">★ %1$d+</string>
     <string name="filter_decade_label">%1$ds</string>
     <string name="filter_bit_depth_label">%1$d-bit</string>
@@ -5776,11 +5776,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="style_glass_detail">Frosted glass over the artwork. Home one title at a time, films on their drenched poster.</string>
     <string name="style_marquee_detail">A cinema lobby. Films open like a trailer in a letterbox with the billing underneath; shows open on their artwork.</string>
     <string name="style_editorial_detail">A film magazine. Every row on one page, square cards with room around them, shows set like a magazine spread.</string>
-    <string name="style_paper_detail">A printed programme. One row at a time with plenty of space, the poster beside the title.</string>
+    <string name="style_paper_detail">A printed program. One row at a time with plenty of space, the poster beside the title.</string>
     <string name="style_signal_detail">Modern and bold. Large artwork everywhere, progress as circles and the Dial menu.</string>
     <string name="style_drench_detail">The title's own colors. Pages drenched in them, and cards without titles so the color leads.</string>
-    <string name="style_velvet_detail">An old picture palace. The letterbox opening, centred captions and roomy cards.</string>
-    <string name="style_archive_detail">A catalogue for people who care about files. Dense rows, technical details on every film, the menu always in view and libraries as lists.</string>
+    <string name="style_velvet_detail">An old picture palace. The letterbox opening, centered captions and roomy cards.</string>
+    <string name="style_archive_detail">A catalog for people who care about files. Dense rows, technical details on every film, the menu always in view and libraries as lists.</string>
     <string name="style_poster_board_detail">Pasted-up posters. Large square posters with space around them and titles in condensed capitals.</string>
     <string name="style_soft_detail">Gentle, for families and Easy mode. Large pictures, titles always shown and nothing that hides itself.</string>
     <string name="style_steady">Steady</string>

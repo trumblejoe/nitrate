@@ -21,7 +21,7 @@ object OpenSource {
                 "MPEG-4 Part 2, VC-1, VP9 and (through dav1d) AV1 video up to 1080p, when the device cannot; and encodes processed audio to Dolby Digital " +
                 "(its AC-3 encoder) where that is chosen. Built from FFmpeg release/6.0 with only " +
                 "those decoders and that encoder (plus libswscale and libswresample) and nothing GPL or non-free, and with Raven's own changes, " +
-                "under the same licence, that decode VC-1 on several threads and 10-bit H.264 faster on ARM (ffmpeg-decoder/patches); it is a separate library " +
+                "under the same license, that decode VC-1 on several threads and 10-bit H.264 faster on ARM (ffmpeg-decoder/patches); it is a separate library " +
                 "(libffmpegJNI.so) the app loads at run time. Source: https://ffmpeg.org/download.html; build script and " +
                 "options: tools/build-ffmpeg.sh in https://github.com/trumblejoe/raven.",
         ),
@@ -46,7 +46,7 @@ object OpenSource {
             note = "Typeface for smart subtitle styling (regular and italic), unchanged.",
         ),
         OpenSourceComponent(
-            "SCOWL", "SCOWL licence (permissive, MIT-style)", "SCOWL.txt", "http://wordlist.aspell.net",
+            "SCOWL", "SCOWL license (permissive, MIT-style)", "SCOWL.txt", "http://wordlist.aspell.net",
             note = "The English word list for spell checking scripts: SCOWL 2020.12.07, size 60, American and British spellings " +
                 "with their names, contractions and abbreviations, possessives removed and the most common words first; checked on the device.",
         ),
@@ -145,11 +145,11 @@ object OpenSource {
         OpenSourceComponent(
             "Readium Kotlin Toolkit (Android)", "BSD 3-Clause License", "BSD-3-Readium.txt", "https://github.com/readium/kotlin-toolkit",
             note = "Opens and lays out EPUB books on Android phones, tablets and TVs (3.4.0, with Readium CSS). Its own " +
-                "dependencies keep their licences (jsoup: MIT; AndroidX: Apache 2.0).",
+                "dependencies keep their licenses (jsoup: MIT; AndroidX: Apache 2.0).",
         ),
         OpenSourceComponent(
             "Readium Swift Toolkit (iPhone and iPad)", "BSD 3-Clause License", "BSD-3-Readium-Swift.txt", "https://github.com/readium/swift-toolkit",
-            note = "Opens and lays out EPUB books on iPhone and iPad (3.11.1). Its own dependencies keep their licences: " +
+            note = "Opens and lays out EPUB books on iPhone and iPad (3.11.1). Its own dependencies keep their licenses: " +
                 "SwiftSoup, Zip, Fuzi and ZIPFoundation (MIT), CryptoSwift (zlib-style), DifferenceKit (Apache 2.0).",
         ),
         OpenSourceComponent(
@@ -157,7 +157,7 @@ object OpenSource {
             note = "The iPhone/iPad app only: plays what Apple's player cannot (styled subtitles exactly, DTS and TrueHD, " +
                 "Hi10P, MKV and other containers as they are). MPVKit 1.1.0-n9.0.2's LGPL product, never its GPL one: " +
                 "libmpv with FFmpeg, libplacebo and libass (LGPL), MoltenVK (Apache 2.0), dav1d (BSD), FreeType, HarfBuzz, " +
-                "FriBidi, GnuTLS/Nettle (LGPL) and their own licences. Sources: https://github.com/mpvkit/MPVKit and the " +
+                "FriBidi, GnuTLS/Nettle (LGPL) and their own licenses. Sources: https://github.com/mpvkit/MPVKit and the " +
                 "projects it builds; Raven's own source to rebuild the app with them: https://github.com/trumblejoe/raven.",
         ),
         OpenSourceComponent(
@@ -166,7 +166,7 @@ object OpenSource {
                 "build, as a separate library (libmpv-2.dll) beside the app. Source: " +
                 "https://github.com/mpv-player/mpv; build script: tools/build-libmpv-windows.sh in " +
                 "https://github.com/trumblejoe/raven. Raven calls it through its own bindings (JNA), written from " +
-                "mpv's public client.h and render.h. The DLLs' own licence files and sources are listed in the app's " +
+                "mpv's public client.h and render.h. The DLLs' own license files and sources are listed in the app's " +
                 "windows-x64/licenses folder.",
         ),
         OpenSourceComponent(
@@ -190,11 +190,11 @@ object OpenSource {
             "shaderc, SPIRV-Cross and the Vulkan loader (Windows app)", APACHE, "Apache-2.0.txt", "https://github.com/KhronosGroup",
             note = "Compile mpv's shaders for Direct3D 11 and Vulkan. Further libraries the Windows DLLs bring (GLib, " +
                 "gettext and libiconv: LGPL 2.1+; Graphite2: LGPL 2.1+; Brotli: MIT; libpng, bzip2, PCRE2: their " +
-                "BSD-style licences) are listed with their licence files in windows-x64/licenses beside the app.",
+                "BSD-style licenses) are listed with their license files in windows-x64/licenses beside the app.",
         ),
         OpenSourceComponent(
             "GCC runtime libraries (Windows app)", "GNU GPL 3 with the GCC Runtime Library Exception", "GCC-RLE-3.1.txt", "https://gcc.gnu.org",
-            note = "libstdc++ and libgcc, used by the DLLs above; the exception lets programs use them under their own licences.",
+            note = "libstdc++ and libgcc, used by the DLLs above; the exception lets programs use them under their own licenses.",
         ),
         OpenSourceComponent(
             "Java Native Access (JNA, Windows app)", APACHE, "Apache-2.0.txt", "https://github.com/java-native-access/jna",
@@ -207,7 +207,7 @@ object OpenSource {
         OpenSourceComponent(
             "OpenJDK runtime (Windows app)", "GNU GPL 2 with the Classpath Exception", "GPL-2.0-Classpath-OpenJDK.txt", "https://openjdk.org",
             note = "The Java runtime the Windows app brings with it (Eclipse Temurin 21, trimmed by jlink). The Classpath " +
-                "Exception lets programs run on it under their own licences; its own notices are in the app's runtime/legal folder.",
+                "Exception lets programs run on it under their own licenses; its own notices are in the app's runtime/legal folder.",
         ),
         OpenSourceComponent("Compose Multiplatform and Skiko (Windows app)", APACHE, "Apache-2.0.txt", "https://github.com/JetBrains/compose-multiplatform",
             note = "The Windows app's screens. Skiko carries Skia (BSD 3-Clause, https://skia.org/license)."),

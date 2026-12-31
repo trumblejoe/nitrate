@@ -2369,7 +2369,7 @@ class TvScreenshotTest {
     }, act = {
         settle(800)
         val labels = compose.onAllNodes(androidx.compose.ui.test.hasText("In progress"), useUnmergedTree = true).fetchSemanticsNodes().size
-        check(labels == 2) { "the row's two started titles should be labelled, and nothing else: $labels" }
+        check(labels == 2) { "the row's two started titles should be labeled, and nothing else: $labels" }
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** Full art: the combined row's long name and place read whole, whichever side the caption is on, with the label under it. */
@@ -5105,13 +5105,13 @@ class TvScreenshotTest {
     /** Answers the phone gave, kept with its words; film motion juddering offers Match frame rate, never set by itself. */
     @Test fun tvCheckPhoneAnswered() = shoot("tv-tv-check-phone-answered", setup = { c ->
         c.playbackSettings.update { it.copy(deviceCheck = dev.raven.core.playback.DeviceCheck(0, "TV", seen = mapOf(
-            "hdr10" to dev.raven.core.playback.SeenClip(dev.raven.core.playback.Answer.YES, "HDR10", "HDR10 · 4K", 1, phone = dev.raven.core.words.Words.plain("One grey measured 3.1 times the other: HDR")),
+            "hdr10" to dev.raven.core.playback.SeenClip(dev.raven.core.playback.Answer.YES, "HDR10", "HDR10 · 4K", 1, phone = dev.raven.core.words.Words.plain("One gray measured 3.1 times the other: HDR")),
             "dolby_truehd_51" to dev.raven.core.playback.SeenClip(dev.raven.core.playback.Answer.NO, "truehd", "Dolby TrueHD 5.1", 1, passthrough = true, phone = dev.raven.core.words.Words.plain("The phone heard nothing")),
             "look_cadence" to dev.raven.core.playback.SeenClip(dev.raven.core.playback.Answer.NO, "cadence", "Film motion · 23.976", 1, phone = dev.raven.core.words.Words.plain("Pictures held 33 and 50 ms in turn: 3:2 judder")),
         ))) }
     }, act = {
-        repeat(40) { if (!shows("Phone: One grey measured 3.1 times the other: HDR")) { Thread.sleep(25); settle(100) } }
-        check(shows("Seen · Phone: One grey measured 3.1 times the other: HDR")) { "the phone's answer, in its words" }
+        repeat(40) { if (!shows("Phone: One gray measured 3.1 times the other: HDR")) { Thread.sleep(25); settle(100) } }
+        check(shows("Seen · Phone: One gray measured 3.1 times the other: HDR")) { "the phone's answer, in its words" }
         check(shows("Not seen · sent untouched · Phone: The phone heard nothing")) { "silence from the receiver" }
         // Further down: film motion, answered (shown without a phone watching now), and what to do about it.
         compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Judders", substring = true))
@@ -6992,7 +6992,7 @@ class TvScreenshotTest {
         check(shows("OK: Server burns it in")) { "burning it in offered" }
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Warning: AAC"))
         settle(300)
-        check(shows("In the playback test, speakers in the wrong place: Centre from Front left")) { "AAC 5.1's centre in the front left" }
+        check(shows("In the playback test, speakers in the wrong place: Center from Front left")) { "AAC 5.1's center in the front left" }
     }) { c -> dev.raven.tv.ui.settings.DevicePlaysScreen(c, onFormats = {}, caps = c.capabilities) }
 
     /** The playback test lists the new kinds: subtitles, and the library's own HE-AAC and profile 7 files (with the Companion). */
@@ -10140,7 +10140,7 @@ class TvScreenshotTest {
             chooseExact("Chat")
             settle(600)
             check(textMatches(Regex("\\d{4}/\\d{2}/\\d{2}"))) { "the older thread to replay, by its day" }
-            check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Favourite")).fetchSemanticsNodes().isNotEmpty()) { "with its heart" }
+            check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Favorite")).fetchSemanticsNodes().isNotEmpty()) { "with its heart" }
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("New thread")).fetchSemanticsNodes().isNotEmpty()) { "anyone in the group can start a new one" }
             compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().captureRoboImage("build/outputs/roborazzi/tv-details-chat-choice.png")
             choose("/")
@@ -10476,13 +10476,13 @@ class TvScreenshotTest {
                 else job.copy(total = 440, done = 12)
             }
         }, act = {
-            check(focusedHasText("1640 watched · 3 part-way · 31 favourites")) { "the newest copy has focus" }
+            check(focusedHasText("1640 watched · 3 part-way · 31 favorites")) { "the newest copy has focus" }
             press("down", "ok")
             compose.onNodeWithText("Marked unwatched again: 436").assertExists()
             check(focusedHasText("Cancel")) { "the panel opens on Cancel" }
             press("ok")
             check(server.marks.job?.stage == dev.raven.core.diagnostics.MarksJob.Stage.READY) { "nothing restored" }
-            check(focusedHasText("1204 watched · 12 part-way · 30 favourites")) { "back on the copy it was opened from; focused: ${focusedNodes()}" }
+            check(focusedHasText("1204 watched · 12 part-way · 30 favorites")) { "back on the copy it was opened from; focused: ${focusedNodes()}" }
             press("ok")
             check(server.marks.job?.copyId == "1")
         }) { dev.raven.tv.ui.settings.RestoreMarksScreen(it) }

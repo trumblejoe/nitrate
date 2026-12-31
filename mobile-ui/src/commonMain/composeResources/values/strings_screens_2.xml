@@ -100,7 +100,7 @@
     <string name="manage_item_id_hint_series">tt0944947, a TVDb number, or a themoviedb.org link</string>
     <string name="manage_item_id_hint_movie">tt9652782, a TMDb number, or a themoviedb.org link</string>
     <string name="manage_item_searching_by">Searching by %1$s %2$s</string>
-    <string name="manage_item_id_not_recognised">Not an ID or link Raven recognises</string>
+    <string name="manage_item_id_not_recognised">Not an ID or link Raven recognizes</string>
     <string name="manage_item_search_failed">Search failed: %1$s</string>
     <string name="manage_item_no_matches">No matches</string>
     <string name="manage_item_use_match">Use “%1$s”?</string>
@@ -216,7 +216,7 @@
     <string name="settings_screen_manage_server_detail">Libraries, tasks, users</string>
     <string name="settings_screen_updates">Updates</string>
     <string name="settings_screen_plugins">Plugins</string>
-    <string name="settings_screen_licences">Open-source licences</string>
+    <string name="settings_screen_licences">Open-source licenses</string>
 
     <!-- WritingScreen.kt: the script editor -->
     <string name="writing_screen_element_scene">Scene</string>
@@ -519,7 +519,7 @@
     <string name="collection_page_play_in_order">Play in order</string>
     <string name="collection_page_from_start">Start over</string>
     <string name="collection_page_shuffle">Shuffle</string>
-    <string name="collection_page_favourite">Favourite</string>
+    <string name="collection_page_favourite">Favorite</string>
     <string name="collection_page_more">More</string>
     <string name="collection_page_edit">Edit</string>
     <string name="collection_page_done">Done</string>
@@ -848,7 +848,7 @@
     <string name="writing_layout_split">Split: %1$s</string>
 
     <!-- Licenses.kt: open-source licences -->
-    <string name="licenses_title">Open-source licences</string>
+    <string name="licenses_title">Open-source licenses</string>
 
     <!-- PlayerMore.kt (Android): the player's More -->
     <string name="player_more_title_playback">Playback</string>

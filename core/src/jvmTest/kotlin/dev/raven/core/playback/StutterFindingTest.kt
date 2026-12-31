@@ -48,7 +48,7 @@ class StutterFindingTest {
     @Test fun tooManyReferenceFramesUnderALowerLabel() {
         // Labelled 4.1 but 16 reference frames at 1080p: that takes 5.1, and 4.1 holds 4 at that size.
         val f = PlaybackDoctor.stutterFinding(anime(41, 16), rated41, PlaybackSettings(), stuttering.first, stuttering.second)!!
-        assertTrue("16 reference frames at 1080p" in f.text && "takes level 5.1" in f.text && "labelled 4.1" in f.text && "holds 4" in f.text, f.text)
+        assertTrue("16 reference frames at 1080p" in f.text && "takes level 5.1" in f.text && "labeled 4.1" in f.text && "holds 4" in f.text, f.text)
         val change = (f.fixes.last() as PlaybackFix.Change).change
         assertEquals(SettingsChange.LimitRefs("h264", 4), change)
         val profile = JellyfinDeviceProfile.create(rated41, change.apply(PlaybackSettings()))

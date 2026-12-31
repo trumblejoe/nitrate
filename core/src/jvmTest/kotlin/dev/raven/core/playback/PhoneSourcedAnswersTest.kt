@@ -25,8 +25,8 @@ import kotlin.test.assertTrue
  * says which source it was. Nothing here changes a setting by itself: every change is an offer.
  */
 class PhoneSourcedAnswersTest {
-    private val peaksWords = "One grey measured 3.1 times the other: HDR"
-    private val flatWords = "The two greys measured nearly alike: shown without HDR"
+    private val peaksWords = "One gray measured 3.1 times the other: HDR"
+    private val flatWords = "The two grays measured nearly alike: shown without HDR"
     private val silence = "The phone heard nothing"
     private val judderWords = "Pictures held 33 and 50 ms in turn: 3:2 judder"
     private val evenWords = "Each picture held as long as the last: the display matched 23.976"
