@@ -8104,19 +8104,41 @@ class TvScreenshotTest {
     @Test fun togetherGroupsOneTitle() = shoot("tv-together-groups-one-title", { c -> c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(tvArrangement = dev.raven.core.pages.PageArrangement.ROWS)) }, act = {
         press("down"); settle(1_000)
         check(shows("The Night Reel") && somethingFocused() && !focusedHasText("Sunday Night Movies")) { "on the title; focused: ${focusedNodes()}" }
+        check(shows("SUNDAY NIGHT MOVIES") && !shows("Suzy and Kim")) { "the group shown is named in the caption, alone" }
         press("up"); settle(600)
         check(focusedHasText("Sunday Night Movies")) { "up to the names; focused: ${focusedNodes()}" }
         press("right"); settle(1_000)
         check(focusedHasText("Suzy and Kim") && shows("Harbour Lights")) { "the next group and its title; focused: ${focusedNodes()}" }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-together-groups-one-title-names.png")
         press("down"); settle(1_000)
-        check(somethingFocused() && !focusedHasText("Suzy and Kim")) { "back to the title; focused: ${focusedNodes()}" }
+        check(somethingFocused() && !shows("Suzy and Kim") && shows("SUZY AND KIM")) { "back to the title, the names gone; focused: ${focusedNodes()}" }
+        press("up"); settle(600)
+        check(focusedHasText("Suzy and Kim")) { "the names again; focused: ${focusedNodes()}" }
+        settle(7_000)
+        check(somethingFocused() && !shows("Suzy and Kim")) { "gone with nothing pressed, focus on the title; focused: ${focusedNodes()}" }
         press("right"); settle(1_000)
         check(shows("Watch with someone")) { "right steps through that group's titles" }
         press("down"); settle(1_000)
         check(focusedHasText("Below film")) { "down goes on; focused: ${focusedNodes()}" }
     }) { c ->
         GroupsRow(c, dev.raven.testing.SampleGroups()) { row -> dev.raven.tv.ui.rows.RowsPage(listOf(row, otherRow("Below")), mapOf(row.key to dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.SHOWCASE, cards = false)), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, startOnRows = true) }
+    }
+
+    /** The same with rows down a side, and the names of the user's lists: Up brings them there too, and OK opens the list. */
+    @Test fun watchlistsOneTitle() {
+        val opened = mutableListOf<String>()
+        shoot("tv-watchlists-one-title", setup = { c ->
+            c.displaySettings.savePrefs("user-1", rowsHome.copy(tvRowPlace = dev.raven.core.pages.RowPlace.RIGHT)); twoWatchlists(c)
+            c.displaySettings.save("user-1", dev.raven.core.rows.MediaRow(dev.raven.core.rows.ContinueAndNext.KEY, dev.raven.core.words.Words.plain(""), emptyList(), dev.raven.core.rows.RowDisplay()), dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.SHOWCASE, cards = false))
+        }, act = {
+            settleUntil("the list shown is named, alone") { shows("SATURDAY MORNINGS") && !shows("Evenings") }
+            if (!somethingFocused()) { press("down"); settle(600) }
+            press("up")
+            settleUntil("up brings the names") { focusedHasText("Saturday mornings") && shows("Evenings") }
+            press("right")
+            settleUntil("the next list") { focusedHasText("Evenings") }
+            press("ok"); check(opened.size == 1) { "OK opens it: $opened" }
+        }) { c -> HomeWithLists(c, opened) }
     }
 
     @Test fun togetherGroupsStacked() = shoot("tv-together-groups-stacked", { c -> c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(tvArrangement = dev.raven.core.pages.PageArrangement.STACKED)) }, act = { groupNamesByRemote("tv-together-groups-stacked-names") }) { c ->

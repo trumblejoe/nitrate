@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -58,6 +60,9 @@ import dev.raven.core.model.MediaItem
 
 private const val ROTATE_INTERVAL_MS = 8_000L
 
+/** A row's [names] over its full-screen picture: [open] while one is being chosen, drawn by [line] where the caption's label was. */
+class NamesOnArt(val names: dev.raven.showviews.RowNames, val open: Boolean, val line: @Composable (Modifier) -> Unit)
+
 /**
  * Artwork with its cards hidden: one title at a time, its picture as the page's own background
  * (reported through [onArtwork], so the page's backdrop choice and theme layer over it as for any
@@ -79,6 +84,8 @@ fun CardlessRow(
     modifier: Modifier = Modifier,
     /** The watch groups' names and people, above the title; null: none ([dev.raven.tv.ui.partners.GroupNames]). */
     names: (@Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit)? = null,
+    /** The same names over the row's full-screen picture. */
+    onArt: NamesOnArt? = null,
 ) {
     val items = row.items
     if (items.isEmpty()) return
@@ -157,7 +164,7 @@ fun CardlessRow(
     ) {
         if (expanded) {
             androidx.compose.runtime.SideEffect { onArtwork(artwork) }
-            Expanded(row, item, current, repository, display.captionSize ?: dev.raven.tv.ui.components.LocalDisplayPrefs.current.tvCaptionSize, options, names)
+            Expanded(row, item, current, repository, display.captionSize ?: dev.raven.tv.ui.components.LocalDisplayPrefs.current.tvCaptionSize, options, onArt)
         } else {
             Collapsed(row, item, artwork, display, names)
         }
@@ -203,7 +210,7 @@ private fun Collapsed(row: MediaRow, item: MediaItem, artwork: String?, display:
 }
 
 @Composable
-private fun Expanded(row: MediaRow, item: MediaItem, index: Int, repository: MediaServer, captionSize: dev.raven.core.pages.CaptionSize, options: dev.raven.core.rows.ShowcaseOptions, names: (@Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit)?) {
+private fun Expanded(row: MediaRow, item: MediaItem, index: Int, repository: MediaServer, captionSize: dev.raven.core.pages.CaptionSize, options: dev.raven.core.rows.ShowcaseOptions, onArt: NamesOnArt?) {
     Box(Modifier.fillMaxSize()) {
         // The picture is the page's background here: sparks go over the whole of it, the click on the title.
         Box(Modifier.fillMaxSize().cardFx(item.cardId, click = false))
@@ -211,18 +218,28 @@ private fun Expanded(row: MediaRow, item: MediaItem, index: Int, repository: Med
         // Captioned as the screensaver is: the row and place as a small label, the title, a quiet line
         // or two, in the corner the user chose (alternating side from one title to the next).
         val corner = dev.raven.tv.ui.components.LocalDisplayPrefs.current.tvCaptionCorner
-        val (capTop, end) = corner.resolve(index)
-        // Shaded only behind the names and the caption, each by itself: the rest of the picture is left as it is.
-        if (names != null) androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.partners.LocalNamesAlone provides true) {
-            names(Modifier.align(Alignment.TopStart).padding(top = dev.raven.tv.ui.partners.GroupNamesTop, end = dev.raven.tv.ui.components.LocalClockRoom.current), RowPadding)
+        // On its side while a name is chosen, and never shorter meanwhile, so the names stay put as the titles change.
+        val namesOpen = onArt?.open == true
+        val sideOf = remember(row.key, namesOpen) { index.takeIf { namesOpen } } ?: index
+        val (capTop, end) = corner.resolve(sideOf)
+        var captionTall by remember(row.key, namesOpen) { mutableIntStateOf(0) }
+        val tall = with(androidx.compose.ui.platform.LocalDensity.current) { captionTall.toDp() }
+        val at = when { corner.centred -> Alignment.BottomCenter; capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart }
+        // Shaded only behind the caption: the rest of the picture is left as it is.
+        Column(
+            Modifier.align(at)
+                .padding(start = RowPadding, end = RowPadding, top = if (capTop) 72.dp + (if (namesOpen) dev.raven.tv.ui.partners.GroupNamesLine else 0.dp) else 0.dp, bottom = if (capTop) 0.dp else 56.dp)
+                .then(if (namesOpen && !capTop) Modifier.heightIn(min = tall).onSizeChanged { captionTall = maxOf(captionTall, it.height) } else Modifier),
+        ) {
+            dev.raven.tv.ui.components.ArtCaption(
+                item, label = if (namesOpen) null else dev.raven.tv.ui.components.rowCaptionLabel(dev.raven.tv.ui.partners.shownNameOf(row, onArt?.names), index + 1, row.items.size), end = end,
+                logoUrl = dev.raven.tv.ui.components.captionLogo(repository, item, size = captionSize).takeIf { options.showLogo }, size = captionSize,
+                showDetails = options.showDetails, showRatings = options.showRatings, showOverview = options.showOverview,
+                inTogetherRow = row.key in dev.raven.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true, alone = true,
+                more = onArt != null, note = dev.raven.tv.ui.partners.waitingElsewhere(onArt?.names).takeIf { !namesOpen },
+                modifier = Modifier.cardFx(item.cardId, spark = false),
+            )
         }
-        dev.raven.tv.ui.components.ArtCaption(
-            item, label = dev.raven.tv.ui.components.rowCaptionLabel(row.title.text(), index + 1, row.items.size), end = end,
-            logoUrl = dev.raven.tv.ui.components.captionLogo(repository, item, size = captionSize).takeIf { options.showLogo }, size = captionSize,
-            showDetails = options.showDetails, showRatings = options.showRatings, showOverview = options.showOverview,
-            inTogetherRow = row.key in dev.raven.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true, peopleNamed = names != null, alone = true,
-            modifier = Modifier.align(when { corner.centred -> Alignment.BottomCenter; capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
-                .padding(start = RowPadding, end = RowPadding, top = if (capTop) (if (names != null) dev.raven.tv.ui.partners.GroupNamesTop + dev.raven.tv.ui.partners.GroupNamesHeight + 6.dp else 72.dp) else 0.dp, bottom = if (capTop) 0.dp else 56.dp).cardFx(item.cardId, spark = false),
-        )
+        onArt?.line?.invoke(Modifier.align(at).padding(start = RowPadding, end = RowPadding, top = if (capTop) 72.dp else 0.dp, bottom = if (capTop) 0.dp else 56.dp + tall + 8.dp))
     }
 }

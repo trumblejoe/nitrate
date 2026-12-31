@@ -157,13 +157,7 @@ fun FullArtPage(
     val along = LocalDisplayPrefs.current.tvUpDownAlong
     var selfFocused by remember { mutableStateOf(false) }
     val namesOpen = names != null && onNames && selfFocused
-    // Never on a timer while a screen reader is reading them out.
-    val reader = remember { (context.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)?.isTouchExplorationEnabled == true }
-    LaunchedEffect(namesOpen, presses) {
-        if (!namesOpen || reader) return@LaunchedEffect
-        kotlinx.coroutines.delay(dev.raven.tv.ui.partners.GroupNamesStayMs)
-        onNames = false
-    }
+    dev.raven.tv.ui.partners.NamesGoByThemselves(namesOpen, presses) { onNames = false }
     // Back on the page (from a title or Settings): focus at once, as rows pages do, so no press is
     // lost. Not while the section switcher has focus or is taking it.
     val sectionHost = LocalSectionHost.current
@@ -271,14 +265,9 @@ fun FullArtPage(
         AnimatedContent(item to capAt, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "details", contentKey = { (it, at) -> it.cardId to at },
             modifier = Modifier.fillMaxSize()) { (it, at) ->
             Box(Modifier.fillMaxSize()) {
-                // Which name is shown is said where the row's name is; the user's own needs the row's name too.
-                val rowName = row.title.text()
-                val name = when {
-                    groupShown == null -> rowName
-                    groupShown.id == dev.raven.core.partners.WatchlistTabs.OWN -> stringResource(R.string.full_art_row_of, rowName, groupShown.name.text())
-                    else -> groupShown.name.text()
-                }
-                val elsewhere = names?.let { n -> dev.raven.core.partners.TogetherTabs.elsewhere(n.tabs, n.shown) }
+                // Which name is shown is said where the row's name is.
+                val name = dev.raven.tv.ui.partners.shownNameOf(row, names)
+                val waiting = dev.raven.tv.ui.partners.waitingElsewhere(names)
                 Column(
                     Modifier.align(at).then(pad)
                         .padding(top = if (capTop) insets.top + 84.dp + (if (namesOpen) dev.raven.tv.ui.partners.GroupNamesLine else 0.dp) else 0.dp, bottom = if (capTop) 0.dp else 56.dp + insets.bottom)
@@ -291,7 +280,7 @@ fun FullArtPage(
                         inTogetherRow = row.key in dev.raven.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred, labelStarted = true, alone = true,
                         // Only where Up does open the names (along a row, it steps back through the titles first).
                         more = names != null && !(along && current > 0),
-                        note = elsewhere?.takeIf { !namesOpen }?.let { tab -> stringResource(R.string.full_art_elsewhere, tab.name.text(), tab.status.text()) },
+                        note = waiting.takeIf { !namesOpen },
                         modifier = Modifier.cardFx(it.cardId, spark = false),
                     )
                 }

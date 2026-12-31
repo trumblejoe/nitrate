@@ -22,7 +22,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -55,7 +62,7 @@ import dev.raven.showviews.PersonInk
 import dev.raven.showviews.look.LookColours
 import dev.raven.showviews.personColour
 import dev.raven.tv.ui.components.LocalGroupStandings
-import dev.raven.tv.ui.components.wordsShade
+import dev.raven.tv.R
 
 /**
  * The names above a row (Watching together's groups; the user's watchlists), each with its one status, and who is
@@ -85,7 +92,7 @@ internal fun GroupNames(
         KeepInView(state, tabs, shown)
         LazyRow(
             state = state, contentPadding = PaddingValues(horizontal = (edge - NamePad).coerceAtLeast(0.dp), vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(NameGap),
-            modifier = (if (LocalNamesAlone.current) Modifier.namesShade() else Modifier).onFocusChanged { onFocused(it.hasFocus) }.onPreviewKeyEvent { e ->
+            modifier = Modifier.onFocusChanged { onFocused(it.hasFocus) }.onPreviewKeyEvent { e ->
                 if (e.key != Key.DirectionDown) return@onPreviewKeyEvent false
                 if (e.type == KeyEventType.KeyDown) toCards()
                 true
@@ -116,6 +123,45 @@ internal fun GroupNames(
  */
 @Composable
 internal fun GroupNamesOnArt(names: dev.raven.showviews.RowNames, modifier: Modifier = Modifier) {
+    NamesLine(names, modifier) { _, chosen, words ->
+        Box((if (chosen) Modifier.background(Color.White, MaterialTheme.shapes.small) else Modifier).semantics(mergeDescendants = true) { selected = chosen }) { words() }
+    }
+}
+
+/**
+ * [GroupNamesOnArt] where the names take focus themselves (a row with its cards hidden): always there to take it,
+ * seen and read out only once they have ([open]). ▼ and [GroupNamesStayMs] with nothing pressed go back to the title.
+ */
+@Composable
+internal fun GroupNamesOnArtFocusable(
+    names: dev.raven.showviews.RowNames, open: Boolean, requester: FocusRequester, onFocused: (Boolean) -> Unit, toCards: () -> Unit, customize: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var presses by remember { mutableIntStateOf(0) }
+    NamesGoByThemselves(open, presses, toCards)
+    NamesLine(
+        names,
+        modifier.alpha(if (open) 1f else 0f).then(if (open) Modifier else Modifier.clearAndSetSemantics {}).onFocusChanged { onFocused(it.hasFocus) }.onPreviewKeyEvent { e ->
+            presses++
+            if (e.key != Key.DirectionDown) return@onPreviewKeyEvent false
+            if (e.type == KeyEventType.KeyDown) toCards()
+            true
+        },
+    ) { tab, chosen, words ->
+        Surface(
+            onClick = { if (!names.open(tab)) toCards() },
+            onLongClick = names.hold?.let { hold -> { hold(tab, customize) } },
+            shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.small),
+            colors = ClickableSurfaceDefaults.colors(containerColor = if (chosen) Color.White else Color.Transparent, focusedContainerColor = Color.White, pressedContainerColor = Color.White),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            modifier = Modifier.then(if (chosen) Modifier.focusRequester(requester) else Modifier)
+                .onFocusChanged { if (it.isFocused && !chosen) names.choose(tab) }.semantics { selected = chosen },
+        ) { words() }
+    }
+}
+
+@Composable
+private fun NamesLine(names: dev.raven.showviews.RowNames, modifier: Modifier, name: @Composable (tab: TogetherTab, chosen: Boolean, words: @Composable () -> Unit) -> Unit) {
     val state = rememberLazyListState()
     KeepInView(state, names.tabs, names.shown)
     LazyRow(
@@ -124,29 +170,45 @@ internal fun GroupNamesOnArt(names: dev.raven.showviews.RowNames, modifier: Modi
     ) {
         itemsIndexed(names.tabs, key = { _, t -> t.id }) { _, tab ->
             val chosen = tab.id == names.shown.id
-            Row(
-                (if (chosen) Modifier.background(Color.White, MaterialTheme.shapes.small) else Modifier)
-                    .padding(horizontal = 12.dp, vertical = 5.dp).semantics(mergeDescendants = true) { selected = chosen },
-                horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(tab.name.text(), fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = if (chosen) Color.Black else Color.White.copy(alpha = 0.86f),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 240.dp))
-                if (tab.urgent) {
-                    val says = tab.status.text()
-                    Box(Modifier.size(7.dp).background(if (chosen) Color.Black else MaterialTheme.colorScheme.primary, CircleShape).semantics { contentDescription = says })
+            name(tab, chosen) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tab.name.text(), fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = if (chosen) Color.Black else Color.White.copy(alpha = 0.86f),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 240.dp))
+                    if (tab.urgent) {
+                        val says = tab.status.text()
+                        Box(Modifier.size(7.dp).background(if (chosen) Color.Black else MaterialTheme.colorScheme.primary, CircleShape).semantics { contentDescription = says })
+                    }
                 }
             }
         }
     }
 }
 
-/** The names stand alone on the picture ([GroupNames] over a row with its cards hidden): they carry their own shade. */
-internal val LocalNamesAlone = androidx.compose.runtime.compositionLocalOf { false }
-
-/** The shade behind the names, as wide as they are; none with the caption box, which keeps the picture whole. */
+/** [close]s the names over artwork once nothing has been pressed ([presses]) for a while; never while a screen reader is reading them out. */
 @Composable
-private fun Modifier.namesShade(): Modifier =
-    if (dev.raven.tv.ui.components.LocalDisplayPrefs.current.tvCaptionBox) this else wordsShade(dev.raven.tv.ui.theme.scrim())
+internal fun NamesGoByThemselves(open: Boolean, presses: Int, close: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val reader = remember { (context.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)?.isTouchExplorationEnabled == true }
+    val go by rememberUpdatedState(close)
+    LaunchedEffect(open, presses) {
+        if (!open || reader) return@LaunchedEffect
+        kotlinx.coroutines.delay(GroupNamesStayMs)
+        go()
+    }
+}
+
+/** What a caption over full-screen artwork calls its [row]: the name shown; the user's own needs the row's name too. */
+@Composable
+internal fun shownNameOf(row: dev.raven.core.rows.MediaRow, names: dev.raven.showviews.RowNames?): String {
+    val rowName = row.title.text()
+    val shown = names?.shown ?: return rowName
+    return if (shown.id == dev.raven.core.partners.WatchlistTabs.OWN) stringResource(R.string.full_art_row_of, rowName, shown.name.text()) else shown.name.text()
+}
+
+/** The line under that name: another of the [names] waiting on the user ("Horror Club · Jane invited you"); null: none is. */
+@Composable
+internal fun waitingElsewhere(names: dev.raven.showviews.RowNames?): String? =
+    names?.let { dev.raven.core.partners.TogetherTabs.elsewhere(it.tabs, it.shown) }?.let { stringResource(R.string.full_art_elsewhere, it.name.text(), it.status.text()) }
 
 /** The chosen name scrolled into sight, wherever it was chosen from. */
 @Composable
@@ -199,12 +261,6 @@ private fun GroupPeople(shown: TogetherTab, item: MediaItem?, modifier: Modifier
 private const val PeopleShown = 5
 private val NamePad = 10.dp
 private val NameGap = 6.dp
-
-/** The room the names and the people take over a picture, for a caption that goes under them. */
-internal val GroupNamesHeight = 92.dp
-
-/** How far down a picture the names begin. */
-internal val GroupNamesTop = 20.dp
 
 /** The room the one line of names takes over full-screen artwork ([GroupNamesOnArt]), with the gap to the caption. */
 internal val GroupNamesLine = 46.dp

@@ -360,7 +360,8 @@ fun RowsPage(
             }
             // The groups' names stand between their row's cards and the row above: ▲ from the cards goes to them
             // (a column's cards are moved along first), and they take their own ▼.
-            val down = !oneAtATime || rowsAcross
+            val here = rows[focusedRowIndex]
+            val down = !oneAtATime || rowsAcross || (overrides[here.key] ?: here.defaultDisplay).normalized().cardsHidden
             if (named(rows[focusedRowIndex].key)) {
                 if (onNamesOf != null && e.key == Key.DirectionDown) return@onPreviewKeyEvent false
                 if (onNamesOf == null && down && e.key == Key.DirectionUp && runCatching { namesOf(rows[focusedRowIndex].key).requestFocus() }.getOrDefault(false)) return@onPreviewKeyEvent true
@@ -649,21 +650,17 @@ fun RowsPage(
                         val shownItem = (if (display.cardsHidden) row.items.getOrNull((showcaseIndex[row.key] ?: 0).coerceIn(0, row.items.lastIndex.coerceAtLeast(0))) else null)
                             ?: focused?.takeIf { f -> row.items.any { it.cardId == f.cardId } } ?: row.items.firstOrNull()
                         // The groups' names and who is in the one shown, above whichever cards the row's look draws.
-                        val names: (@Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit)? = above?.let { n ->
-                            { m, edge ->
-                                dev.raven.tv.ui.partners.GroupNames(
-                                    n, shownItem, namesOf(row.key), edge = edge, modifier = m, customize = { customizeRow(row) },
-                                    onFocused = { if (it) onNamesOf = row.key else if (onNamesOf == row.key) onNamesOf = null },
-                                    toCards = {
-                                        rowScope.launch {
-                                            repeat(20) {
-                                                if (runCatching { entryRequester.requestFocus() }.getOrDefault(false)) return@launch
-                                                kotlinx.coroutines.delay(16)
-                                            }
-                                        }
-                                    },
-                                )
+                        val onNames: (Boolean) -> Unit = { if (it) onNamesOf = row.key else if (onNamesOf == row.key) onNamesOf = null }
+                        val toCards: () -> Unit = {
+                            rowScope.launch {
+                                repeat(20) {
+                                    if (runCatching { entryRequester.requestFocus() }.getOrDefault(false)) return@launch
+                                    kotlinx.coroutines.delay(16)
+                                }
                             }
+                        }
+                        val names: (@Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit)? = above?.let { n ->
+                            { m, edge -> dev.raven.tv.ui.partners.GroupNames(n, shownItem, namesOf(row.key), edge = edge, modifier = m, customize = { customizeRow(row) }, onFocused = onNames, toCards = toCards) }
                         }
                         if (display.cardsHidden) {
                             val active = activeShowcase == row.key
@@ -688,6 +685,9 @@ fun RowsPage(
                                 expanded = expanded,
                                 onArtwork = { cardlessArt[row.key] = it },
                                 names = names,
+                                onArt = above?.let { n ->
+                                    NamesOnArt(n, onNamesOf == row.key) { m -> dev.raven.tv.ui.partners.GroupNamesOnArtFocusable(n, onNamesOf == row.key, namesOf(row.key), onNames, toCards, { customizeRow(row) }, m) }
+                                },
                                 modifier = Modifier.alpha(if (hidden) 0f else 1f)
                                     // The screen's height (not the list's: one at a time it has a screen's room above its rows).
                                     .then(if (expanded || oneAtATime) Modifier.height(with(density) { viewport.toDp() }) else Modifier),
