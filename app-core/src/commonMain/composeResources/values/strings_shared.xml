@@ -3363,7 +3363,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="fx_dude_dudeistmas_look">string lights, cocoa and a bowling pin in a Santa hat</string>
     <string name="fx_dude_st_martys">St. Marty's Day</string>
     <string name="fx_dude_st_martys_when">The 9th of every month</string>
-    <string name="fx_dude_st_martys_look">a dancer in leaves on a small stage</string>
+    <string name="fx_dude_st_martys_look">friends in the front row at a dance in leaves</string>
     <string name="fx_occasion_detail">%1$s: %2$s</string>
     <!-- Writing: where a script lives, the transfer page, story progress, links and activity -->
     <string name="writing_fadein_none_open">Open a script in Fade In first.</string>

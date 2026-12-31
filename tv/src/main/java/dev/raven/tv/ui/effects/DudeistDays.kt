@@ -674,50 +674,126 @@ private class DudeistDay(private val p: Pen, private val t: Float, private val k
         p.slowSnow(t, some(90), 0.012f, 0.7f)
     }
 
-    /** One dancer, no more than a shape in the light, and a few well-placed leaves. */
-    private fun Pen.dancer() {
-        val dark = 0x1B0F12
-        val sway = sin(t * 0.7f)
-        val hx = sway * 12
-        val cx = sway * 26
-        val nx = sway * 36
-        shadow(0f, 4f, 60f, 0.7f, 0.2f)
-        joints(dark, 19f, hx, -98f, -26 + sway * 16, -52f, -30f, 0f); joints(dark, 19f, hx, -98f, 30 + sway * 20, -54f, 26 + sway * 4, 0f)
-        joints(dark, 42f, hx, -98f, cx, -160f)
-        val u = sin(t * 0.7f + 1)
-        val v = cos(t * 0.55f)
-        joints(dark, 13f, cx - 16, -162f, cx - 54, -178 - u * 26, cx - 78, -208 - u * 46); joints(dark, 13f, cx + 16, -162f, cx + 52, -168 + v * 24, cx + 92, -182 + v * 46)
-        oval(nx, -196f, 17f, 20f, dark); joints(dark, 13f, cx, -160f, nx, -182f)
-        joints(dark, 12f, -34f, 3f, -46f, 3f); joints(dark, 12f, 26 + sway * 4, 3f, 40 + sway * 4, 3f)
-        for (i in 0 until 26) { val a = i / 25f; oval(mix(hx, cx, a) + sin(a * 14) * 21, mix(-98f, -160f, a), 8f, 5f, if (i % 2 == 1) 0x274C26 else 0x4C7D38, turn = a * 12) }
+    /** Marty dances in his leaves, and his friends have come to watch from the front row. */
+    fun stMartys() {
+        val y = 590f
+        val x = 1062f
+        val scale = 0.41f
+        // Over rows the stage runs to the page's right edge, its curtain and light down from the top of the screen.
+        val top = if (shelf == null) -10f else 706 - shelf / (scale * grow) - 10
+        // Clear of the letters down the side of a poster wall.
+        val right = if (shelf != null && shelf < 0.25f * TALL) LAID_OUT - 96 else LAID_OUT
+        if (!rows) back { p.ground(560f, 0x0C080C, 0.9f) }
+        mid {
+            stand(LAID_OUT, 706f, scale, tx = right) {
+                for (i in 0..1) {
+                    val r = if (i == 0) 134f else 120f
+                    val a = if (i == 0) 0.17f else 0.3f
+                    fill(lin(0f, top, 0f, y, 0f to rgb(0xFFEECC, a), 1f to rgb(0xFFEECC, a * 0.35f)), blend = BlendMode.Plus) { shape(1148f, top, 1172f, top, x + r, y, x - r, y) }
+                }
+                light(x, y - 120, 210f, 0xFFE2B0, 0.28f, 1.1f)
+                for (i in 0 until 9) {
+                    val q = 1190 + i * 11.3f
+                    val s = sin(t * 0.45f + i * 0.8f) * 3
+                    fill(across(q, q + 11.3f, 0f to 0x4A0C13, 0.45f to 0xB32D31, 0.7f to 0x8C1F26, 1f to 0x36070C)) { shape(q, top, q + 12, top, q + 12 + s, y - 14, q + s, y - 14) }
+                }
+                fill(down(y - 16, y + 20, 0f to 0x9A6238, 1f to 0x6B3D20)) { shape(800f, y - 16, LAID_OUT + 60, y - 16, LAID_OUT + 60, y + 20, 770f, y + 20) }
+                box(770f, y + 20, LAID_OUT - 710, 120f, down(y + 20, 700f, 0f to 0x3A1E10, 1f to 0x160A06))
+                oval(x, y, 122f, 13f, 0xFFEEC8, 0.55f)
+                at(x, y, 0f, 0.98f) { dancer() }
+                for (i in 0 until 26) light(x + 50 + (rnd(i) - 0.5f) * 190 * rnd(i, 1), top + fr(rnd(i, 5) + t * 0.006f) * (y - top), 3.5f, 0xFFF0D2, 0.45f)
+                // Now and then they applaud.
+                val q = fr(t / 18)
+                val clap = sm(0.8f, 0.84f, q) * (1 - sm(0.95f, 0.99f, q))
+                watcher(838f, 1f, 0, clap)
+                watcher(956f, 1.08f, 1, clap)
+                watcher(1192f, 1f, 2, clap)
+            }
+        }
     }
 
-    fun stMartys() {
-        val x = 1030f
-        val y = 668f
-        if (!rows) back { p.ground(560f, 0x0E080C, 0.92f) }
-        mid {
-            stand(x, 690f, 0.56f, tx = 990f) {
-                fill(lin(0f, 0f, 0f, y, 0f to rgb(0xFFF0CD, 0.3f), 1f to rgb(0xFFF0CD, 0.1f)), blend = BlendMode.Plus) { shape(x + 96, -10f, x + 130, -10f, x + 150, y + 10, x - 150, y + 10) }
-                fill(down(y - 14, TALL, 0f to 0x7A4A28, 0.35f to 0x4A2814, 1f to 0x1D0D06)) { shape(740f, y - 20, LAID_OUT + 60, y - 20, LAID_OUT + 60, TALL, 690f, TALL) }
-                fill(0x140802, 0.35f) { for (i in 0 until 14) shape(740f + i * 40, y - 20, 741.5f + i * 40, y - 20, 692f + i * 44, TALL, 690f + i * 44, TALL) }
-                oval(x, y + 8, 150f, 22f, 0xFFEEC8, 0.55f)
-                light(x + 10, y - 150, 190f, 0xFFECC4, 0.36f, 1.2f)
-                at(x, y + 4, 0f, 1.15f) { dancer() }
-                for (i in 0 until 30) light(x + 40 + (rnd(i) - 0.5f) * 200 * rnd(i, 1), fr(rnd(i, 5) + t * 0.006f) * y, 3.5f, 0xFFF0D2, 0.5f)
-            }
-            // The curtain, all the way down to the stage (or the first row), and its valance.
-            val foot = (shelf ?: (y - 6)) - if (rows) 0f else 6f
-            val left = w - if (rows) 72 else 90
-            for (i in 0 until 12) {
-                val q = left + i * 9
-                val s = sin(t * 0.5f + i) * 3
-                p.fill(across(q, q + 11, 0f to 0x4C0D14, 0.5f to 0xB02A2E, 1f to 0x3A080E)) { shape(q, 0f, q + 11, 0f, q + 11 + s, foot, q + s, foot) }
-            }
-            var q = left - 330
-            while (q < w) {
-                p.fill(across(q, q + 40, 0f to 0x5A1018, 0.5f to 0xA9282C, 1f to 0x430A12)) { m(q, 0f); l(q + 40, 0f); l(q + 40, 26f); q(q + 20, 48f, q, 26f); close() }
-                q += 38
+    /** One of the friends in the front row, from behind: no more than a shape with the stage's light round it. */
+    private fun Pen.watcher(x: Float, scale: Float, i: Int, clap: Float) = at(x + sin(t * 0.4f + i * 2) * 2, 722f, sin(t * 0.35f + i) * 0.015f, scale) {
+        if (clap > 0.01f) for (d in intArrayOf(-1, 1)) {
+            val hx = d * (13 + 9 * abs(sin(t * 9 + i)))
+            val hy = -168f - i * 3
+            val arm = floatArrayOf(d * 50f, -60f, d * 52f, mix(-70f, -120f, clap), mix(d * 50f, hx, clap), mix(-50f, hy, clap))
+            limb(arm, 0, 2, 4, 20f, 11f, 0x1D1419)
+            oval(arm[4], arm[5] - 6, 7f, 12f, 0x3A2A2E, clap, turn = -d * 0.2f)
+        }
+        fill(down(-150f, 0f, 0f to 0x2B1F26, 1f to 0x0D090C)) { m(-68f, 0f); q(-68f, -66f, -26f, -76f); l(26f, -76f); q(68f, -66f, 68f, 0f); close() }
+        line(0xFFD6A0, 2.4f, 0.4f) { m(-60f, -40f); q(-52f, -70f, -24f, -76f); m(24f, -76f); q(52f, -70f, 60f, -40f) }
+        box(-12f, -92f, 24f, 24f, 0x1A1116)
+        if (i == 1) {
+            fill(across(-34f, 34f, 0f to 0x4A3527, 0.5f to 0x2A1D17, 1f to 0x4A3527)) { m(-31f, -62f); q(-38f, -146f, 0f, -148f); q(38f, -146f, 31f, -62f); q(0f, -52f, -31f, -62f); close() }
+            line(0xFFD6A0, 1.6f, 0.16f) { for (n in -4..4) { m(n * 3f, -144f); q(n * 9f, -110f, n * 6.6f, -60f) } }
+        } else {
+            oval(0f, -112f, 26f, 31f, 0x241920)
+            if (i == 0) fill(0x33251F) { m(-28f, -112f); q(-30f, -143f, 0f, -143f); q(30f, -143f, 28f, -112f); close() }
+            else fill(0x4C3524) { m(-29f, -104f); q(-33f, -147f, 0f, -148f); q(33f, -147f, 29f, -104f); q(0f, -92f, -29f, -104f); close() }
+        }
+        val r = if (i == 1) 34f else 31f
+        ring(0f, -115f, r, r, 0xFFDAA8, 2f, 0.5f, -PI_F * 0.82f, -PI_F * 0.18f)
+    }
+
+    /** From joint [a] through [m] to [b] of [j], narrowing from [from] to [to], rounded at both ends. */
+    private fun Pen.limb(j: FloatArray, a: Int, m: Int, b: Int, from: Float, to: Float, hex: Int) {
+        val ax = j[a]; val ay = j[a + 1]; val bx = j[b]; val by = j[b + 1]
+        // The curve passes through the middle joint.
+        val mx = 2 * j[m] - (ax + bx) / 2
+        val my = 2 * j[m + 1] - (ay + by) / 2
+        val n = 12
+        val side = FloatArray((n + 1) * 4)
+        for (i in 0..n) {
+            val u = i / n.toFloat()
+            val dx = (1 - u) * (mx - ax) + u * (bx - mx)
+            val dy = (1 - u) * (my - ay) + u * (by - my)
+            val half = mix(from, to, u) / 2 / kotlin.math.hypot(dx, dy).coerceAtLeast(0.01f)
+            val px = (1 - u) * (1 - u) * ax + 2 * u * (1 - u) * mx + u * u * bx
+            val py = (1 - u) * (1 - u) * ay + 2 * u * (1 - u) * my + u * u * by
+            side[i * 2] = px - dy * half; side[i * 2 + 1] = py + dx * half
+            val back = (2 * n + 1 - i) * 2
+            side[back] = px + dy * half; side[back + 1] = py - dx * half
+        }
+        fill(hex) { shape(*side) }
+        oval(ax, ay, from / 2, from / 2, hex)
+        oval(bx, by, to / 2, to / 2, hex)
+    }
+
+    /** One dancer, no more than a shape in the light, going slowly from pose to pose in a few well-placed leaves. */
+    private fun Pen.dancer() {
+        val dark = 0x23141A
+        val at = t / 4.5f
+        val turn = at.toInt()
+        val go = sm(0.35f, 1f, at - turn)
+        val one = POSES[turn % POSES.size]
+        val two = POSES[(turn + 1) % POSES.size]
+        val sway = sin(t * 1.1f) * 2
+        val j = FloatArray(one.size)
+        for (i in j.indices step 2) {
+            val y = mix(one[i + 1], two[i + 1], go)
+            j[i] = mix(one[i], two[i], go) - sway * y / 180
+            j[i + 1] = y - if (y < -20) sin(go * PI_F) * 5 else 0f
+        }
+        shadow(0f, 2f, 56f, 0.7f)
+        for (d in intArrayOf(-1, 1)) {
+            val knee = if (d < 0) 14 else 18
+            val foot = knee + 2
+            val hip = floatArrayOf(j[0] + d * 6, j[1], j[knee], j[knee + 1], j[foot], j[foot + 1])
+            limb(hip, 0, 2, 4, 21f, 9f, dark)
+            val a = kotlin.math.atan2(j[foot + 1] - j[knee + 1], j[foot] - j[knee]) - if (j[foot] < 0) -0.7f else 0.7f
+            joints(dark, 8f, j[foot], j[foot + 1], j[foot] + cos(a) * 12, minOf(2f, j[foot + 1] + sin(a) * 12))
+            val elbow = if (d < 0) 6 else 10
+            limb(floatArrayOf(j[2] + d * 13, j[3] - 6, j[elbow], j[elbow + 1], j[elbow + 2], j[elbow + 3]), 0, 2, 4, 14f, 6f, dark)
+        }
+        limb(floatArrayOf(j[0], j[1], (j[0] + j[2]) / 2, (j[1] + j[3]) / 2, j[2], j[3]), 0, 2, 4, 28f, 40f, dark)
+        joints(dark, 12f, j[2], j[3], j[4], j[5])
+        oval(j[4], j[5] - 6, 13.5f, 17f, dark, turn = (j[4] - j[2]) * 0.012f)
+        for (i in 0 until 24) {
+            val u = i / 23f
+            val a = u * 15
+            at(mix(j[0], j[2], u) + sin(a) * mix(13f, 19f, u), mix(j[1] + 8, j[3] - 6, u), a, 9f) {
+                fill(IVY[i % IVY.size]) { m(-1f, 0f); q(-0.3f, -0.75f, 0.3f, -0.5f); q(0.75f, -0.3f, 1.1f, 0f); q(0.75f, 0.3f, 0.3f, 0.5f); q(-0.3f, 0.75f, -1f, 0f); close() }
             }
         }
     }
@@ -745,3 +821,15 @@ private val sweeps = listOf(
     Sweep(0x17284A, 54f, 900f, 760f, 1060f, 560f, 1230f, 640f, 1320f, 430f), Sweep(0x1F8A5B, 30f, 820f, -20f, 960f, 50f, 1080f, 0f, 1320f, 130f),
 )
 private val straw = intArrayOf(0xC9AC62, 0x9C8446, 0x7D7A3A, 0xDCC37E)
+
+/**
+ * St. Marty's dancer, pose by pose: x and y, from the feet up, of the hip, chest and head, then the left
+ * elbow and hand, the right ones, the left knee and foot, and the right ones.
+ */
+private val POSES = arrayOf(
+    floatArrayOf(0f, -96f, 4f, -152f, 10f, -190f, -40f, -178f, -62f, -226f, 44f, -172f, 78f, -210f, -20f, -50f, -34f, 0f, 22f, -52f, 26f, 0f),
+    floatArrayOf(6f, -90f, 28f, -140f, 52f, -170f, -10f, -160f, -54f, -186f, 70f, -150f, 116f, -164f, -42f, -78f, -96f, -92f, 2f, -46f, 4f, 0f),
+    floatArrayOf(-2f, -74f, -10f, -128f, -22f, -164f, -58f, -146f, -74f, -194f, 36f, -132f, 74f, -158f, -44f, -48f, -34f, 0f, 40f, -46f, 42f, 0f),
+    floatArrayOf(0f, -98f, -4f, -156f, -8f, -196f, -50f, -190f, -34f, -246f, 42f, -190f, 28f, -248f, -4f, -50f, -4f, 0f, 34f, -66f, 4f, -44f),
+)
+private val IVY = intArrayOf(0x2C5A2E, 0x4C8240, 0x6FA352, 0x3B6E38, 0x8AB865)

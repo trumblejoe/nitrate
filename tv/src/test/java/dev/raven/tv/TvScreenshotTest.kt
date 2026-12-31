@@ -581,6 +581,21 @@ class TvScreenshotTest {
     @Test fun fxOverFullArt() = steadyRows("tv-fx-over-full-art", dev.raven.core.pages.DisplayPrefs(tvArrangement = dev.raven.core.pages.PageArrangement.FULL_ART, effects = always(dev.raven.core.effects.Occasion.MELLOWEEN)))
     @Test fun fxOverStackedBright() = brightHome("stacked-scene", dev.raven.core.pages.PageArrangement.STACKED, dev.raven.core.pages.CaptionCorner.TOP_LEFT) { it.copy(effects = always(dev.raven.core.effects.Occasion.EASYSTER)) }
     @Test fun fxOverLibrary() = libraryShot("tv-fx-over-library", rowsLibrary.copy(effects = always(dev.raven.core.effects.Occasion.THANKIESGIVING))) {}
+    @Test fun fxOverStackedStage() = steadyRows("tv-fx-over-stacked-stage", dev.raven.core.pages.DisplayPrefs(tvArrangement = dev.raven.core.pages.PageArrangement.STACKED, effects = always(dev.raven.core.effects.Occasion.ST_MARTYS)))
+    @Test fun fxOverFullArtStage() = steadyRows("tv-fx-over-full-art-stage", dev.raven.core.pages.DisplayPrefs(tvArrangement = dev.raven.core.pages.PageArrangement.FULL_ART, effects = always(dev.raven.core.effects.Occasion.ST_MARTYS)))
+    @Test fun fxOverGridStage() = postersFirstShot("fx-stage", rowsLibrary.copy(effects = always(dev.raven.core.effects.Occasion.ST_MARTYS)))
+    /** St. Marty's dance through its poses, and the applause. */
+    @Test fun fxStMartys() = shoot("tv-fx-st-martys") {
+        androidx.compose.foundation.layout.Column {
+            listOf(listOf(2f, 6.4f), listOf(10.8f, 15.7f)).forEach { line ->
+                androidx.compose.foundation.layout.Row(Modifier.weight(1f)) {
+                    line.forEach { at -> Box(Modifier.weight(1f).fillMaxSize().padding(2.dp).clipToBounds().background(androidx.compose.ui.graphics.Color(0xFF2C3E4A))) {
+                        dev.raven.tv.ui.effects.EffectsLayer(null, dev.raven.core.effects.Occasion.ST_MARTYS, dev.raven.core.effects.EffectsPrefs(), at = at)
+                    } }
+                }
+            }
+        }
+    }
     @Test fun fxOverGrid() = postersFirstShot("fx-dudeist", rowsLibrary.copy(effects = always(dev.raven.core.effects.Occasion.THANKIESGIVING)))
 
     /** The Dudeist holidays, over one title and over rows of cards. */
