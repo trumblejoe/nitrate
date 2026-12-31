@@ -294,6 +294,10 @@ class TvScreenshotTest {
         settleUntil("on a list: all three, and Customize") { shows("Add to watchlist") && shows("Move to another list") && shows("Remove from watchlist") && shows("Customize this row") }
     }) { c -> HomeWithLists(c) }
 
+    /** Every list in its order, first at the top. */
+    @Test fun reorderWatchlists() = shoot("tv-watchlists-reorder", setup = { c -> twoWatchlists(c); c.watchlists.create("With Kim") }, act = {
+        settleUntil("each list") { shows("1. Saturday mornings") && shows("2. Evenings") && shows("3. With Kim") }
+    }) { c -> if (c.watchlists.lists.collectAsState().value.size == 3) dev.raven.tv.ui.watchlists.ReorderWatchlistsDialog(c) {} }
 
     /** OK held on a list's name: all it offers; reordered from there, the moved list keeping focus. */
     @Test fun watchlistNameHeld() {
