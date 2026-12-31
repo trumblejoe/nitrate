@@ -151,7 +151,9 @@ class DesktopPlayerTest {
                 DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
             }
         }
-        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasText("Lyrics")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() }
+        moveMouse()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("Lyrics")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Lyrics"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("The first line of the song")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasContentDescription("More"))[0].performClick()
@@ -181,7 +183,9 @@ class DesktopPlayerTest {
                 DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
             }
         }
-        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasContentDescription("More") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() }
+        moveMouse()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasContentDescription("More") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasContentDescription("More"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Clearer dialogue")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodes(hasText("Send a report…")).fetchSemanticsNodes().isNotEmpty(), "More offers a report")
@@ -238,7 +242,9 @@ class DesktopPlayerTest {
                 DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
             }
         }
-        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasContentDescription("More") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() }
+        moveMouse()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasContentDescription("More") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasContentDescription("More"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Find subtitles…")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Find subtitles…"))[0].performScrollTo().performClick()
@@ -272,7 +278,11 @@ class DesktopPlayerTest {
             }
         }
         fun up() = onAllNodes(hasContentDescription("Pause")).fetchSemanticsNodes().isNotEmpty()
-        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && up() }
+        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() }
+        waitForIdle()
+        assertTrue(!up(), "hidden as a title starts")
+        moveMouse()
+        waitUntil(timeoutMillis = 5_000) { up() }
         val still = androidx.compose.ui.geometry.Offset(400f, 300f)
         onNodeWithTag("player").performMouseInput { moveTo(still) }
         // Windows reports "moved" to the same spot while a window over mpv's redraws: not a move.
@@ -299,7 +309,9 @@ class DesktopPlayerTest {
                 DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
             }
         }
-        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasContentDescription("Pause")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() }
+        moveMouse()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasContentDescription("Pause")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasContentDescription("Pause"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { "pause" in mpv.calls }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Play")).fetchSemanticsNodes().isNotEmpty() }
@@ -357,7 +369,9 @@ class DesktopPlayerTest {
                 }
             }
         }
-        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasContentDescription("Full screen")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() }
+        moveMouse()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasContentDescription("Full screen")).fetchSemanticsNodes().isNotEmpty() }
         save("desktop-player-small")
         session.release()
     }
@@ -377,7 +391,9 @@ class DesktopPlayerTest {
                     DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
                 }
             }
-            waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasText("Full size")).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() }
+            moveMouse()
+            waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("Full size")).fetchSemanticsNodes().isNotEmpty() }
             // Only play/pause and the way back: no timeline, no menus.
             assertTrue(onAllNodes(hasContentDescription("Timeline")).fetchSemanticsNodes().isEmpty())
             save("desktop-player-pip")

@@ -23,12 +23,14 @@ import android.content.pm.ActivityInfo
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -93,19 +95,31 @@ fun VideoSurface(
     coverUrl: String? = null,
     /** How far in from the right something lies over the picture (px, the whole chat): subtitles and the controls keep to the left of it. */
     asidePx: Int = 0,
+    /** The title failed before it played: the controls come up, with what can be done about it. */
+    couldNotStart: Boolean = false,
 ) {
     val look = rememberControlsLook()
+    val made = remember { arrayOfNulls<PlayerView>(1) }
+    LaunchedEffect(couldNotStart) {
+        if (couldNotStart) made[0]?.apply { controllerAutoShow = true; showController() }
+    }
     AndroidView(
         factory = { ctx ->
             PlayerView(ctx).apply {
+                made[0] = this
+                // Media3 brings its controls up over a title that isn't playing yet. They stay hidden until a tap instead;
+                // once it plays, Media3 shows them again as it pauses or ends.
+                controllerAutoShow = player.isPlaying
+                if (!controllerAutoShow) player.addListener(object : Player.Listener {
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        if (isPlaying) { controllerAutoShow = true; player.removeListener(this) }
+                    }
+                })
                 this.player = player
                 keepScreenOn = true
                 // Raven's own Subtitles button goes through the server when needed.
                 setShowSubtitleButton(false)
                 setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { onControlsVisible(it == android.view.View.VISIBLE) })
-                // Media3 shows its controls by itself only when the title isn't playing yet. One already playing (the next
-                // episode, started fast) would never show them nor say they hid, and the top row would stay for good.
-                showController()
                 if (gestures != null) attachGestures(this, gestures)
             }
         },

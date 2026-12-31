@@ -302,7 +302,7 @@ actual fun PlayerScreen(
     val trickplay by session.trickplay.collectAsState()
     val creditScenes by session.creditScenes.collectAsState()
     val progress by session.progress.collectAsState()
-    var controlsVisible by remember { mutableStateOf(true) }
+    var controlsVisible by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf(PlayerDialog.NONE) }
     val fillState = remember { mutableStateOf(false) }
     val scrubState = remember { mutableStateOf<Scrub?>(null) }
@@ -455,6 +455,7 @@ actual fun PlayerScreen(
         VideoSurface(
             session.player,
             onControlsVisible = { controlsVisible = it },
+            couldNotStart = error != null && plan == null,
             modifier = Modifier.fillMaxSize(),
             gestures = gestures.takeIf { !inPip && !small },
             fill = fill,

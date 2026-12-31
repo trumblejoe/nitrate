@@ -502,7 +502,7 @@ private fun androidx.compose.foundation.layout.BoxScope.MpvControls(
     // Where the picture and the timeline are, for the preview over it (the picture may share the screen with a pane).
     var area by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     var bar by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-    var shown by remember { mutableStateOf(true) }
+    var shown by remember { mutableStateOf(false) }
     var touchedAt by remember { mutableStateOf(0L) }
     var dragging by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(shown, touchedAt) {

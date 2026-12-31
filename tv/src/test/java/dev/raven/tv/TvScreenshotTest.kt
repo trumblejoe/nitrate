@@ -5477,6 +5477,7 @@ class TvScreenshotTest {
     }, act = {
         fun windows() = compose.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().size
         fun open() = compose.onAllNodes(androidx.compose.ui.test.isDialog()).fetchSemanticsNodes().isNotEmpty()
+        press("menu")
         compose.waitUntil(10_000) { settle(200); compose.onAllNodes(androidx.compose.ui.test.hasText("Audio") and androidx.compose.ui.test.isEnabled() and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         for (name in listOf("Subtitles", "Audio")) {
             repeat(6) { if (!focusedIs(name)) press(if (name == "Audio") "left" else "right") }
@@ -5522,8 +5523,22 @@ class TvScreenshotTest {
         }
     }
 
+    /** The player opens on black alone: no controls, no title; the first key brings them up, with focus on play/pause. */
+    @Test fun playerOpensWithoutControls() = shoot("tv-player-opens-without-controls", act = {
+        settle(1_500)
+        check(!shows("Subtitles") && !shows("More")) { "no controls until a key asks for them" }
+        press("ok")
+        check(shows("Subtitles")) { "OK brings them up; focused: ${focusedNodes()}" }
+        check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription("Play")).fetchSemanticsNodes().isNotEmpty()) { "focus on play/pause; focused: ${focusedNodes()}" }
+        press("menu")
+        check(!shows("Subtitles")) { "Menu hides them again" }
+    }) { c ->
+        dev.raven.tv.ui.player.PlayerScreen(c.server, c.playbackSettings, "s1e2", fromStart = true, onExit = {})
+    }
+
     /** The real player before it's ready (buttons not yet usable): where focus is still shows plainly. */
     @Test fun playerNotReadyFocus() = shoot("tv-player-not-ready-focus", act = {
+        press("menu")
         press("right", "right", "right")
         check(focusedHasText("More")) { "focus should be on More" }
     }) { c ->
@@ -5535,7 +5550,6 @@ class TvScreenshotTest {
      * controls back but leaves focus on the pop-up, so one OK skips (it used to move to play/pause).
      */
     @Test fun playerPopUpKeepsFocusAsControlsReturn() = shoot("tv-player-skip-keeps-focus", act = {
-        press("menu")
         settle(600)
         check(focusedHasText("Skip intro")) { "Skip intro takes focus with the controls hidden; focused: ${focusedNodes()}" }
         press("ok")
@@ -5584,6 +5598,7 @@ class TvScreenshotTest {
      * row (level with play/pause, after the last button); with them hidden it sits 48 dp up in the corner.
      */
     @Test fun playerActionCornerDocksInTheControls() = shoot("tv-player-action-corner-docked", act = {
+        press("menu")
         fun bounds(m: androidx.compose.ui.test.SemanticsMatcher) = compose.onAllNodes(m).fetchSemanticsNodes().first().boundsInRoot
         val skip = bounds(androidx.compose.ui.test.hasText("Skip intro"))
         val play = bounds(androidx.compose.ui.test.hasContentDescription("Play") or androidx.compose.ui.test.hasContentDescription("Pause"))
@@ -5609,7 +5624,7 @@ class TvScreenshotTest {
 
     private fun themedPlayer(theme: dev.raven.core.look.AppTheme) = shoot("tv-player-${theme.name.lowercase()}", setup = { c ->
         c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = theme))
-    }) { c ->
+    }, act = { press("menu") }) { c ->
         val withIntro = object : dev.raven.core.MediaServer by c.server {
             override suspend fun mediaSegments(itemId: String) = listOf(dev.raven.core.model.MediaSegment(dev.raven.core.model.SegmentKind.INTRO, 0, 90_000))
         }
@@ -5634,6 +5649,8 @@ class TvScreenshotTest {
      */
     @Test fun playerControlsRebuildAlone() = shoot("tv-player-controls-rebuild-alone", act = {
         settle(1_000)
+        press("menu")
+        settle(800)
         val before = dev.raven.tv.ui.player.PlayerBuilds.count
         press("menu")
         settle(800)
@@ -5681,7 +5698,7 @@ class TvScreenshotTest {
         (c.server as dev.raven.testing.FakeServer).companionFeatures += "notes"
         c.refreshCompanionForTests()
         if (easy) c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(easyMode = true))
-    }, act = act) { c ->
+    }, act = { press("menu"); act() }) { c ->
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         val chat = androidx.compose.runtime.remember { c.timelineChat(scope, live = false) }
         dev.raven.tv.ui.player.PlayerScreen(c.server, c.playbackSettings, "s1e2", fromStart = true, onExit = {}, groupChat = chat)
@@ -5795,7 +5812,7 @@ class TvScreenshotTest {
         // Played from Will's card on Home's Watching together row: the guards hand that on to the player.
         c.plugins.checkBeforePlay(c.server.getItem("s1e2"), dev.raven.core.partners.PlayOrigin.GroupCard("g1")) { dev.raven.core.plugins.GuardAction.PlayAnyway }
         if (easy) c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(easyMode = true))
-    }, act = act) { c ->
+    }, act = { press("menu"); act() }) { c ->
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         val chat = androidx.compose.runtime.remember { c.timelineChat(scope, live = false) }
         dev.raven.tv.ui.player.PlayerScreen(c.server, c.playbackSettings, "s1e2", fromStart = true, onExit = {}, watchGroups = c, groupChat = chat)
@@ -8369,6 +8386,7 @@ class TvScreenshotTest {
         fake.watchSessionState = fake.sampleSession(positionMs = 1_000)
         c.groupSessions.choose(fake.watchSessionState!!, dev.raven.core.partners.SessionChoice.FromStart)
     }, act = {
+        press("menu")
         settle(1_500)
         check(compose.onAllNodes(androidx.compose.ui.test.hasTextExactly("Will")).fetchSemanticsNodes().isNotEmpty()) { "Will is shown" }
         check(!focusedHasText("Will")) { "never focused: ${focusedNodes()}" }

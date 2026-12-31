@@ -92,6 +92,7 @@ class PlayerPageAloneTest {
         start(DisplayPrefs())
         requests.value = TvRequest.Play("s1e2")
         settle(5_000)
+        key(KeyEvent.KEYCODE_MENU)
         check(there(hasText("Subtitles"))) { "the player is open with its controls up: ${shown()}" }
         val news = builds {
             fakeServer.partnerInfo = fakeServer.partnerInfo.let { i -> i.copy(groups = i.groups.map { it.copy(resume = mapOf("s1e2" to GroupResume(77_000, 5))) }) }

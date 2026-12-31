@@ -385,7 +385,8 @@ fun PlayerScreen(
         }.getOrNull()
     }
 
-    var controlsVisible by remember { mutableStateOf(true) }
+    // Hidden until a key asks for them: from Play to the picture nothing comes up over the black.
+    var controlsVisible by remember { mutableStateOf(false) }
     val controlsTimer = remember { ControlsTimer() }
     var panel by remember { mutableStateOf(Panel.NONE) }
     val panelNow = androidx.compose.runtime.rememberUpdatedState(panel)
@@ -494,6 +495,11 @@ fun PlayerScreen(
             if (visible && openPanel == null && (rootFocused || !playerHasFocus) && creditAction == null && lowerOffer == null && !skipOffer && stutterOffer == null) controlFocus.playPause()
         }
     }
+    // The player itself has the keys from the start, so the first one brings the controls up.
+    LaunchedEffect(Unit) { if (!playerHasFocus && openPanel == null) runCatching { rootFocus.requestFocus() } }
+    // It couldn't start: what can be done about it is in the controls.
+    val couldNotStart = error != null && plan == null
+    LaunchedEffect(couldNotStart) { if (couldNotStart) touch() }
     // A pop-up closed: the controls stay up a while longer (presses in it weren't counted) and focus
     // goes back to the button that opened it, so one Back closes it and the next hides the controls.
     var panelWasOpen by remember { mutableStateOf(false) }
@@ -504,9 +510,10 @@ fun PlayerScreen(
             runCatching { rootFocus.requestFocus() }
             return@LaunchedEffect
         }
+        // As the player opens there's nothing to come back from: the controls stay hidden.
+        if (panel == Panel.NONE && !panelWasOpen) return@LaunchedEffect
         touch()
         if (panel != Panel.NONE) { panelWasOpen = true; return@LaunchedEffect }
-        if (!panelWasOpen) return@LaunchedEffect
         panelWasOpen = false
         // Once what had focus has gone.
         delay(50)

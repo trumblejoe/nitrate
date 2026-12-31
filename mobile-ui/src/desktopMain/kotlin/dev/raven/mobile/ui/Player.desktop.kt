@@ -267,9 +267,9 @@ fun DesktopPlayer(
     // Leaving the player (whatever way) leaves picture in picture.
     DisposableEffect(Unit) { onDispose { DesktopWindow.pip.value = false } }
 
-    // Controls: up while the mouse moves or something's pressed, gone a few seconds later while playing.
+    // Controls: hidden as it opens, up while the mouse moves or something's pressed, gone a few seconds later while playing.
     var shownAt by remember { mutableLongStateOf(dev.raven.android.nowMs()) }
-    var controls by remember { mutableStateOf(true) }
+    var controls by remember { mutableStateOf(false) }
     var dragging by remember { mutableStateOf(false) }
     fun touch() { controls = true; shownAt = dev.raven.android.nowMs() }
     // Where the mouse last was: Windows sends "moved" for a pointer that hasn't (as a window over
@@ -474,7 +474,8 @@ fun DesktopPlayer(
                     .onPreviewKeyEvent { keys.value(it) }
                     .onPointerEvent(PointerEventType.Move) { e ->
                         val at = e.changes.firstOrNull()?.position
-                        if (at != null && at != mouseAt) { mouseAt = at; touch() }
+                        // The first is only where the mouse was as the player opened.
+                        if (at != null && at != mouseAt) { val moved = mouseAt != null; mouseAt = at; if (moved) touch() }
                     }
                     .pointerHoverIcon(if (controls) PointerIcon.Default else HiddenCursor)
                     .pointerInput(session) {
