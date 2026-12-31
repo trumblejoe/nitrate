@@ -161,8 +161,20 @@ object Watchlists {
         return if (PlaylistRuns.playlist(run) != run) null else ShownTitle(WatchlistTitle(run, ItemKind.PLAYLIST, card.playlistName.orEmpty()), null)
     }
 
-    /** [title] on [list], at its end; as it is when it's there already. */
-    fun added(list: Watchlist, title: WatchlistTitle): Watchlist = if (list.holds(title.id)) list else list.copy(titles = list.titles + title)
+    /** [title] on [list], at its end; there already, only its time is new (started again: not watched from the list since). */
+    fun added(list: Watchlist, title: WatchlistTitle): Watchlist =
+        if (!list.holds(title.id)) list.copy(titles = list.titles + title)
+        else list.copy(titles = list.titles.map { if (it.id == title.id) it.copy(addedAtMs = title.addedAtMs) else it })
+
+    /**
+     * [cards] of one list as Home has them, each with its title and its place there: the last watched from the list first,
+     * part way or not, then those not watched from it yet, in the order they were added. Adding, moving or starting one
+     * again isn't watching it, though its place has a time from then (or from the user's own watching before).
+     */
+    fun <T> inOrder(cards: List<T>, title: (T) -> WatchlistTitle, place: (T) -> PlaylistRecord): List<T> {
+        val (watched, waiting) = cards.partition { place(it).lastAtMs > title(it).addedAtMs }
+        return watched.sortedByDescending { place(it).lastAtMs } + waiting.sortedBy { title(it).addedAtMs }
+    }
 
     fun removed(list: Watchlist, titleId: String): Watchlist = list.copy(titles = list.titles.filterNot { it.id == titleId })
 

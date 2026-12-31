@@ -144,7 +144,7 @@ class WatchlistBook(
         val to = all.firstOrNull { it.id == toId } ?: return@withLock
         if (place != null) playlists.putOnList(place.copy(playlistId = to.run(title)))
         val away = if (fromId == null) ownLastMs else all.firstOrNull { it.id == fromId }?.titles?.firstOrNull { it.id == title.id }?.awayMs
-        val with = Watchlists.added(to, title.copy(addedAtMs = nowMs(), awayMs = null))
+        val with = if (place == null && to.holds(title.id)) to else Watchlists.added(to, title.copy(addedAtMs = nowMs(), awayMs = null))
         save(if (away == null) with else Watchlists.away(with, title.id, away))
         if (fromId != null) off(fromId, title.id)
     }
