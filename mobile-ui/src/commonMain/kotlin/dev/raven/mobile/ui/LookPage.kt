@@ -433,7 +433,7 @@ internal fun LookRings(style: DetailsStyle, item: MediaItem) {
         rings.forEach { r ->
             val spoken = LookWords.ringSpoken(r).text()
             Row(Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(40.dp).ratingRing(r.share, LookColours.ring(r.kind)), Alignment.Center) {
+                Box(Modifier.size(40.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.6f)).ratingRing(r.share, LookColours.ring(r.kind)), Alignment.Center) {
                     Text(LookWords.ringValue(r).text(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color.White)
                 }
                 Text(LookWords.ringName(r.kind).text(), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.72f))

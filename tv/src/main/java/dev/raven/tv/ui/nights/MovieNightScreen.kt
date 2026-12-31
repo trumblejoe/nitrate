@@ -142,11 +142,9 @@ private fun Choices(state: NightState, onDeal: () -> Unit, onToggle: (String) ->
                 // From: the libraries the deal draws from, and guests add from (the last one stays ticked).
                 if (state.libraries.size > 1) TicksLine(stringResource(R.string.movie_night_from), state.libraries.toList(), state.from, none = "", onToggle = onLibrary)
                 ChoiceLine(stringResource(R.string.movie_night_how_long), NightTime.entries.map { it to it.label.text() }, state.time, onPick = onTime)
-                run {
-                    ChoiceLine(stringResource(R.string.movie_night_mood), Mood.entries.map { it to it.label.text() }, state.mood, onPick = onMood)
-                    // Watched before, for everyone here: one heavy watcher can't empty the deal unless it's Unwatched only.
-                    ChoiceLine(dev.raven.core.nights.WatchedBefore.heading.text(), dev.raven.core.nights.WatchedBefore.entries.map { it to it.label.text() }, state.watched, onPick = onWatched)
-                }
+                ChoiceLine(stringResource(R.string.movie_night_mood), Mood.entries.map { it to it.label.text() }, state.mood, onPick = onMood)
+                // Watched before, for everyone here: one heavy watcher can't empty the deal unless it's Unwatched only.
+                ChoiceLine(dev.raven.core.nights.WatchedBefore.heading.text(), dev.raven.core.nights.WatchedBefore.entries.map { it to it.label.text() }, state.watched, onPick = onWatched)
                 // Guests or not: the oldest age a pick may be rated for.
                 ChoiceLine(stringResource(R.string.movie_night_age), dev.raven.core.nights.AgeLimit.entries.map { it to it.label.text() }, state.age, onPick = onAge)
             }

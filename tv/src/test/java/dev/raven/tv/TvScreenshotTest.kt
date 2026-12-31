@@ -6540,10 +6540,11 @@ class TvScreenshotTest {
             c.displaySettings.savePrefs("user-1", dev.raven.core.pages.Styles.pick(DisplayPrefs(), dev.raven.core.pages.AppStyle.PAPER).copy(tvMenu = dev.raven.core.pages.TvMenuStyle.RADIAL, tvAmbientMinutes = 10))
         }, act = {
             check(focusedHasText("Customize")) { "it opens on Customize; focused: ${focusedNodes()}" }
-            check(shows("Paper (Custom)") && shows("Easy mode") && shows("Main menu") && shows("Menu stops")) { "the style in use at the side, the menu here" }
+            check(shows("Paper (Custom)") && shows("Easy mode") && shows("Text size") && shows("Main menu")) { "the style in use at the side, the menu here" }
             check(listOf("Theme", "Default layout", "What's shown", "Details pages", "Accent color").none { shows(it) }) { "what a page looks like is in Customize" }
             press("ok"); settle(200)
             check(customize) { "Customize opens" }
+            line("Menu stops")
             line("Screensaver")
             check(focusedHasText("10 min")) { "focused: ${focusedNodes()}" }
             press("down"); check(focusedHasText("Keyboard")) { "focused: ${focusedNodes()}" }
