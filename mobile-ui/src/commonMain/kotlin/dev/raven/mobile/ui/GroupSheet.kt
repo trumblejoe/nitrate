@@ -54,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -69,7 +70,6 @@ import androidx.compose.ui.unit.sp
 import dev.raven.core.companion.ChatKind
 import dev.raven.core.companion.Notes
 import dev.raven.core.companion.QuickPicks
-import dev.raven.core.companion.QuickReplies
 import dev.raven.core.companion.TimelineChat
 import dev.raven.core.model.MediaItem
 import dev.raven.core.model.formatClock
@@ -223,8 +223,11 @@ internal object ChatKeptOpen {
 @Composable
 internal fun rememberPicks(actions: AppActions, item: MediaItem?): QuickPicks {
     val container = actions.container
-    val picks by produceState(QuickReplies.forTitle(item), item?.id) {
-        if (item != null) container.quickPicksFlow(item).collect { value = it }
+    // Keyed whole, so a new title never shows the one before's.
+    val picks by key(item?.id) {
+        produceState(remember { container.quickPicksReady(item) }) {
+            if (item != null) container.quickPicksFlow(item).collect { value = it }
+        }
     }
     return picks
 }

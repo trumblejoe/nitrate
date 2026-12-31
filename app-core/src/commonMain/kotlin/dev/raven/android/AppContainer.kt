@@ -570,14 +570,26 @@ class AppContainer(
      * The chat's one-press chips for [item]: its own emojis, its main characters' names and the
      * usual phrases (core `QuickReplies`, worked out here; nothing is sent anywhere). A film has all
      * it needs already; an episode's show is fetched once per show for its cast, genres and tags.
+     * Worked out once per title, off the thread that draws, and kept until another title's are.
      */
-    suspend fun quickPicks(item: dev.raven.core.model.MediaItem): dev.raven.core.companion.QuickPicks {
+    suspend fun quickPicks(item: dev.raven.core.model.MediaItem): dev.raven.core.companion.QuickPicks = picksMaking.withLock {
+        picksMade?.takeIf { it.first == item }?.let { return@withLock it.second }
         val showId = item.seriesId?.takeIf { item.kind == dev.raven.core.model.ItemKind.EPISODE }
         val show = showId?.let { id ->
             chatShows[id] ?: runCatching { server.getItem(id) }.getOrNull()?.also { chatShows[id] = it }
         }
-        return dev.raven.core.companion.QuickReplies.forTitle(item, show)
+        val picks = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { dev.raven.core.companion.QuickReplies.forTitle(item, show) }
+        // Without its show (the server didn't answer) they're only what could be had: asked for again next time.
+        if (showId == null || show != null) picksMade = item to picks
+        picks
     }
+
+    private val picksMaking = kotlinx.coroutines.sync.Mutex()
+    @kotlin.concurrent.Volatile private var picksMade: Pair<dev.raven.core.model.MediaItem, dev.raven.core.companion.QuickPicks>? = null
+
+    /** What a screen shows for [item] before [quickPicksFlow] answers: its own when they're made already, else the usual ones. */
+    fun quickPicksReady(item: dev.raven.core.model.MediaItem?): dev.raven.core.companion.QuickPicks =
+        picksMade?.takeIf { item != null && it.first.id == item.id }?.second ?: dev.raven.core.companion.QuickPicks.PLAIN
 
     /** [quickPicks] with the user's most used replies first, kept up as they send more. */
     fun quickPicksFlow(item: dev.raven.core.model.MediaItem): kotlinx.coroutines.flow.Flow<dev.raven.core.companion.QuickPicks> = kotlinx.coroutines.flow.flow {

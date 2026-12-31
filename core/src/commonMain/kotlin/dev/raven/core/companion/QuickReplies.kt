@@ -205,7 +205,8 @@ object QuickReplies {
 
     /**
      * The chips for [item] ([show]: an episode's show, when loaded, for its cast, genres and tags;
-     * an episode often has none of its own).
+     * an episode often has none of its own). Never on the thread that draws: screens show
+     * [QuickPicks.PLAIN] until `AppContainer.quickPicksFlow` has them.
      */
     fun forTitle(item: MediaItem?, show: MediaItem? = null): QuickPicks {
         if (item == null) return QuickPicks.PLAIN
@@ -250,17 +251,21 @@ object QuickReplies {
      */
     fun characterName(role: String): String? {
         if (role.contains("uncredited", ignoreCase = true)) return null
-        val bare = role.replace(Regex("\\([^)]*\\)|\\[[^]]*]"), " ").split('/', ',', ';', '|').first().split(" and ", " & ").first().trim()
+        val bare = role.replace(IN_BRACKETS, " ").split('/', ',', ';', '|').first().split(" and ", " & ").first().trim()
         if (bare.isEmpty() || bare.any { it.isDigit() || it == '#' }) return null
         if (bare.lowercase() in SKIP_ROLES) return null
-        Regex("[\"“”‘’']([^\"“”‘’']{2,})[\"“”‘’']").find(bare)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() && ' ' !in it }?.let { return it }
-        val words = bare.split(Regex("\\s+")).map { it.trim('"', '“', '”', '\'', '’', '‘', ',', '.', ':', '-').ifEmpty { it } }.filter { it.isNotBlank() }
+        NICKNAME.find(bare)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() && ' ' !in it }?.let { return it }
+        val words = bare.split(SPACES).map { it.trim('"', '“', '”', '\'', '’', '‘', ',', '.', ':', '-').ifEmpty { it } }.filter { it.isNotBlank() }
         if (words.isEmpty() || words.first().lowercase() in setOf("self", "himself", "herself")) return null
         if (words.first().lowercase() in setOf("the", "a") ) return bare.takeIf { words.size <= 3 && bare.length <= MAX_NAME }
         val rest = words.dropWhile { it.lowercase() in TITLES || it.lowercase().trimEnd('.') in TITLES }
         val name = (rest.firstOrNull() ?: words.joinToString(" ")).trimEnd('.', ',', '!', '?')
         return name.takeIf { n -> n.length in 2..MAX_NAME && n.any { it.isLetter() } && n.lowercase() !in SKIP_ROLES }
     }
+
+    private val IN_BRACKETS by lazy { Regex("\\([^)]*\\)|\\[[^]]*]") }
+    private val NICKNAME by lazy { Regex("[\"“”‘’']([^\"“”‘’']{2,})[\"“”‘’']") }
+    private val SPACES by lazy { Regex("\\s+") }
 
     private const val MAX_NAME = 20
 
@@ -269,7 +274,21 @@ object QuickReplies {
      * a row) brings [emoji]; [genreOnly] words count only in genres and tags, never in the overview
      * ("action", "drama" are everywhere in overviews).
      */
-    internal class Entry(val emoji: String, val words: List<String>, val genreOnly: Boolean = false)
+    internal class Entry(val emoji: String, val words: List<String>, val genreOnly: Boolean = false) {
+        /** [words] ready to look for, prepared once: doing it for every title held the TV's player up. */
+        val phrases: List<Phrase> by lazy { words.map { Phrase(tokens(it)) } }
+    }
+
+    /** Words in a row, the last also as its plural. */
+    internal class Phrase(private val parts: List<String>) {
+        private val last = parts.last()
+        private val plurals = setOf(last, last + "s", last + "es")
+
+        /** Where in [words] it first appears, else null. */
+        fun firstIn(words: List<String>): Int? = (0..words.size - parts.size).firstOrNull { i ->
+            words[i + parts.lastIndex] in plurals && (0 until parts.lastIndex).all { words[i + it] == parts[it] }
+        }
+    }
 
     /** Curated: a title's words to an emoji that fits (original pairing, a few dozen). */
     internal val TABLE: List<Entry> = listOf(
@@ -335,20 +354,13 @@ object QuickReplies {
         Entry("😬", listOf("thriller", "suspense"), genreOnly = true),
     )
 
-    private fun tokens(text: String): List<String> = text.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+    private val NOT_WORDS by lazy { Regex("[^\\p{L}\\p{N}]+") }
+
+    private fun tokens(text: String): List<String> = text.lowercase().split(NOT_WORDS).filter { it.isNotEmpty() }
 
     /** Where in [words] any of [entry]'s words first appear (a word, or its plural), else null. */
     private fun firstAt(words: List<String>, entry: Entry): Int? =
-        entry.words.mapNotNull { phrase ->
-            val parts = tokens(phrase)
-            (0..words.size - parts.size).firstOrNull { i ->
-                parts.indices.all { j ->
-                    val w = words[i + j]
-                    val p = parts[j]
-                    w == p || (j == parts.lastIndex && (w == p + "s" || w == p + "es"))
-                }
-            }
-        }.minOrNull()
+        entry.phrases.mapNotNull { it.firstIn(words) }.minOrNull()
 
     /**
      * The title's own emojis (at most [MAX_TITLE_EMOJIS], none of the usual ones): from its tags

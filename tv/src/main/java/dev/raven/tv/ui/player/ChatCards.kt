@@ -61,7 +61,6 @@ import dev.raven.core.companion.ConversationLine
 import dev.raven.core.companion.Emojis
 import dev.raven.core.companion.Notes
 import dev.raven.core.companion.QuickPicks
-import dev.raven.core.companion.QuickReplies
 import dev.raven.core.companion.TimelineChat
 import dev.raven.core.model.MediaItem
 import dev.raven.core.partners.SessionPerson
@@ -121,8 +120,11 @@ internal fun BoxScope.PlayerChat(
     val colours = remember(people, history) { coloursFor(people.map { it.name } + history.map { it.userName }) }
     val today = remember { "${System.currentTimeMillis() / 86_400_000}" }
     // The title's quick replies (the usual ones until its own are worked out: an episode's show is asked for once).
-    val picks by produceState(QuickReplies.forTitle(item), item?.id, open) {
-        if (open && item != null && container != null) container.quickPicksFlow(item).collect { value = it }
+    // Keyed whole, so a new title never shows the one before's.
+    val picks by key(item?.id) {
+        produceState(remember { container?.quickPicksReady(item) ?: QuickPicks.PLAIN }, open) {
+            if (open && item != null && container != null) container.quickPicksFlow(item).collect { value = it }
+        }
     }
     var fromWhole by remember { mutableStateOf(false) }
     LaunchedEffect(open, whole) { fromWhole = open && whole }

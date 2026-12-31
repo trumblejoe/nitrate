@@ -110,6 +110,15 @@ class QuickRepliesTest {
         assertEquals(QUICK_REACTIONS.take(QuickReplies.MAX_EMOJIS - 4), picks.emojis.drop(4))
     }
 
+    @Test fun everyWordInTheTableIsFoundAnywhereAndInThePlural() {
+        for (e in QuickReplies.TABLE) for ((said, phrase) in e.words.zip(e.phrases)) {
+            val words = said.split(" ")
+            assertEquals(said, 0, phrase.firstIn(words))
+            assertEquals(said, 2, phrase.firstIn(listOf("one", "two") + words.dropLast(1) + (words.last() + "s") + "end"))
+            assertNull(said, phrase.firstIn(words.dropLast(1)))
+        }
+    }
+
     @Test fun wordsMatchWholeAndInThePluralAndGenreWordsStayOutOfOverviews() {
         fun film(overview: String, genres: List<String> = emptyList()) = MediaItem("x", "x", ItemKind.MOVIE, overview = overview, genres = genres)
         assertEquals(listOf("🧟", "🦈"), QuickReplies.emojis(film("Zombies overrun a ship far out at sea.")))
