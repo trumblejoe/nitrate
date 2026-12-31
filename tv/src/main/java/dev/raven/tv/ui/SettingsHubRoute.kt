@@ -139,7 +139,9 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.raven.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_query_analyzer)) { nav.navigate(QueryAnalyzerRoute) },
                     // Every report goes through one panel, which says what it sends (a crash line opens it too).
                     dev.raven.tv.ui.settings.SettingsLink(stringResource(R.string.send_report_open), stringResource(R.string.settings_hub_report_detail)) { reporting = true; reportingCrash = false },
-                ) + (if (crashKept) listOf(
+                ) + (if (companion?.features?.contains(dev.raven.core.diagnostics.MarksCopies.FEATURE) == true) listOf(
+                    dev.raven.tv.ui.settings.SettingsLink(stringResource(R.string.marks_title), stringResource(R.string.marks_detail)) { nav.navigate(RestoreMarksRoute) },
+                ) else emptyList()) + (if (crashKept) listOf(
                     dev.raven.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_crash), stringResource(R.string.settings_hub_crash_detail)) { reporting = true; reportingCrash = true },
                 ) else emptyList()) + (if (account?.isAdmin == true) listOf(
                     dev.raven.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_household)) { nav.navigate(HouseholdDevicesRoute) },
@@ -221,6 +223,7 @@ internal fun androidx.navigation.NavHostController.openSettingsPlace(place: dev.
         dev.raven.core.settings.SettingsPlace.SOUND_TIMING -> nav.navigate(SoundTimingRoute())
         dev.raven.core.settings.SettingsPlace.OVERVIEW -> nav.navigate(PlaybackOverviewRoute)
         dev.raven.core.settings.SettingsPlace.SPEED_CHECK -> nav.navigate(SpeedCheckRoute)
+        dev.raven.core.settings.SettingsPlace.MARKS -> nav.navigate(RestoreMarksRoute)
         dev.raven.core.settings.SettingsPlace.QUERY_ANALYZER -> nav.navigate(QueryAnalyzerRoute)
         dev.raven.core.settings.SettingsPlace.WATCH_ORDERS -> nav.navigate(WatchOrderSettingsRoute)
         dev.raven.core.settings.SettingsPlace.HOUSEHOLD -> nav.navigate(HouseholdDevicesRoute)
@@ -242,6 +245,6 @@ internal fun androidx.navigation.NavHostController.openSettingsPlace(place: dev.
         dev.raven.core.settings.SettingsPlace.CUSTOMIZE_ROWS_FINE, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_INFORMATION_FINE, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_ATMOSPHERE,
         dev.raven.core.settings.SettingsPlace.CUSTOMIZE_TITLES, dev.raven.core.settings.SettingsPlace.CUSTOMIZE_TITLES_PARTS -> Unit
         // Phone only.
-        dev.raven.core.settings.SettingsPlace.NOTIFICATIONS, dev.raven.core.settings.SettingsPlace.REMOTE, dev.raven.core.settings.SettingsPlace.PHONE_CHECK, dev.raven.core.settings.SettingsPlace.MARKS -> Unit
+        dev.raven.core.settings.SettingsPlace.NOTIFICATIONS, dev.raven.core.settings.SettingsPlace.REMOTE, dev.raven.core.settings.SettingsPlace.PHONE_CHECK -> Unit
     }
 }

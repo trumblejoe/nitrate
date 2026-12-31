@@ -1329,11 +1329,8 @@ class AppContainer(
         }
     }
 
-    /** The user's marks were restored on the server: every kept list goes, and the pages load again. */
-    suspend fun marksRestored() {
-        server.forgetAnswers()
-        pagesChanged()
-    }
+    /** "Restore my marks"; once restored, every kept list goes, and the pages load again. */
+    val marksRestoring by lazy { dev.raven.android.marks.MarksRestoring(server, saveScope) { server.forgetAnswers(); pagesChanged() } }
 
     /** The user's own watched marks log of the last [days] days as text, at most [lines] of it ([dev.raven.core.diagnostics.WatchLog]). */
     suspend fun watchLogText(days: Int = dev.raven.core.diagnostics.WatchLog.DAYS, lines: Int = dev.raven.core.diagnostics.WatchLog.LINES): String =
@@ -2920,6 +2917,7 @@ class AppContainer(
         groupSessions.clear()
         groupAsks.clear()
         movieNights.end()
+        marksRestoring.clear()
         remote.stop()
         // The music belongs to the account that's leaving (its reports, its library).
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { listening?.stop() }

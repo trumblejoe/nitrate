@@ -15,10 +15,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -30,9 +30,6 @@ import dev.raven.core.diagnostics.MarksCopy
 import dev.raven.core.diagnostics.MarksJob
 import dev.raven.mobile.platform.formatDateTime
 import dev.raven.mobile.ui.res.*
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** Settings → Tools: "Restore my marks" (Companion `markscopies`). */
@@ -53,32 +50,10 @@ internal fun RestoreMarksRow(container: AppContainer) {
  */
 @Composable
 fun RestoreMarksDialog(container: AppContainer, onDismiss: () -> Unit) {
-    var marks by remember { mutableStateOf<Result<MarksCopies>?>(null) }
-    var job by remember { mutableStateOf<MarksJob?>(null) }
-    // The server no longer knows of it (it restarted), or can't be asked.
-    var interrupted by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    fun ask(what: suspend () -> Unit) {
-        scope.launch {
-            try { what() } catch (e: CancellationException) { throw e } catch (e: Exception) { marks = Result.failure(e); job = null }
-        }
-    }
-    LaunchedEffect(Unit) {
-        marks = runCatching { container.server.marksCopies() }.onSuccess { m -> job = m.job?.takeIf { it.stage == MarksJob.Stage.RESTORING } }
-    }
-    LaunchedEffect(job?.copyId, job?.stage) {
-        val begun = job ?: return@LaunchedEffect
-        if (begun.stage == MarksJob.Stage.DONE) container.marksRestored()
-        var misses = 0
-        while (job?.working == true) {
-            delay(POLL_MS)
-            val now = runCatching { container.server.marksJob() }
-            if (now.isFailure && ++misses < MISSES) continue
-            val next = now.getOrNull()
-            if (next == null) { interrupted = true; job = null } else { misses = 0; job = next }
-        }
-    }
-    val shown = job
+    val marks = container.marksRestoring
+    val state by marks.state.collectAsState()
+    LaunchedEffect(marks) { marks.open() }
+    val shown = state.job
     val ready = shown?.takeIf { it.stage == MarksJob.Stage.READY && it.total > 0 }
     RavenDialog(
         onDismissRequest = onDismiss,
@@ -86,24 +61,24 @@ fun RestoreMarksDialog(container: AppContainer, onDismiss: () -> Unit) {
         text = {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (shown != null) {
-                    marks?.getOrNull()?.copies?.firstOrNull { it.id == shown.copyId }?.let { Text(name(it), style = MaterialTheme.typography.titleMedium) }
+                    state.copies?.getOrNull()?.copies?.firstOrNull { it.id == shown.copyId }?.let { Text(name(it), style = MaterialTheme.typography.titleMedium) }
                     JobText(shown)
                 } else {
-                    if (interrupted) Text(stringResource(Res.string.marks_interrupted), color = MaterialTheme.colorScheme.error)
-                    val m = marks
+                    if (state.interrupted) Text(stringResource(Res.string.marks_interrupted), color = MaterialTheme.colorScheme.error)
+                    val m = state.copies
                     when {
                         m == null -> Text(stringResource(Res.string.problem_reports_loading))
                         m.isFailure -> Text(m.exceptionOrNull()?.saidText() ?: stringResource(Res.string.marks_failed))
-                        else -> Copies(m.getOrThrow(), onCopy = { c -> interrupted = false; ask { job = container.server.lookAtMarks(c.id) } }, onLeft = { id -> ask { marks = Result.success(container.server.handOverMarks(id)) } })
+                        else -> Copies(m.getOrThrow(), onCopy = { marks.look(it.id) }, onLeft = { marks.handOver(it) })
                     }
                 }
             }
         },
         confirmButton = {
-            if (ready != null) TextButton(onClick = { ask { job = container.server.restoreMarks(ready.copyId) } }) { Text(stringResource(Res.string.marks_restore)) }
+            if (ready != null) TextButton(onClick = marks::restore) { Text(stringResource(Res.string.marks_restore)) }
         },
         dismissButton = {
-            if (shown != null && !shown.working && shown.stage != MarksJob.Stage.DONE) TextButton(onClick = { job = null }) { Text(stringResource(Res.string.marks_back)) }
+            if (shown != null && !shown.working && shown.stage != MarksJob.Stage.DONE) TextButton(onClick = marks::back) { Text(stringResource(Res.string.marks_back)) }
             else TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
         },
     )
@@ -164,6 +139,3 @@ private fun Changes(c: MarksChanges) {
         Res.string.marks_left_missing to c.missing,
     ).filter { it.second > 0 }.forEach { (line, n) -> Text(stringResource(line, n)) }
 }
-
-private const val POLL_MS = 1_000L
-private const val MISSES = 5

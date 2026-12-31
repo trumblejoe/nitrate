@@ -46,6 +46,7 @@ import kotlinx.serialization.Serializable
 /** Settings → Family: the parent PIN and locked titles. */
 @Serializable object FamilyRoute
 @Serializable object SpeedCheckRoute
+@Serializable object RestoreMarksRoute
 @Serializable object QueryAnalyzerRoute
 @Serializable object StatsRoute
 @Serializable object DiaryRoute
