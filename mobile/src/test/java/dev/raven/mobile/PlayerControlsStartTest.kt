@@ -39,14 +39,14 @@ class PlayerControlsStartTest {
         override fun isPlaying() = true
     }
 
-    private fun wait() = repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500)) }
+    private fun tenSeconds() = repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500)) }
 
     /** Nothing over the black or the picture until a tap, which brings them up for a few seconds. */
     private fun hiddenUntilAskedFor(player: Player) {
         val said = mutableListOf<Boolean>()
         compose.setContent { VideoSurface(player, onControlsVisible = { said += it }, modifier = Modifier.fillMaxSize()) }
         compose.waitForIdle()
-        wait()
+        tenSeconds()
         assertEquals("Not by themselves: $said", false, true in said)
         compose.runOnIdle { playerView(compose.activity.window.decorView)!!.showController() }
         compose.waitForIdle()
@@ -62,7 +62,7 @@ class PlayerControlsStartTest {
     @Test
     fun controlsOfATitleAlreadyPlayingStayHiddenAndHideAgain() {
         hiddenUntilAskedFor(Playing(ExoPlayer.Builder(compose.activity).build()))
-        wait()
+        tenSeconds()
         assertEquals("Hidden again by themselves", false, playerView(compose.activity.window.decorView)!!.isControllerFullyVisible)
     }
 
@@ -76,7 +76,7 @@ class PlayerControlsStartTest {
         assertEquals(false, true in said)
         failed.value = true
         compose.waitForIdle()
-        wait()
+        tenSeconds()
         assertEquals("Up, and staying: $said", true, said.lastOrNull())
     }
 }

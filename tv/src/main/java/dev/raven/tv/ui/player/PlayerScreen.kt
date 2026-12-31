@@ -779,7 +779,8 @@ fun PlayerScreen(
                 if (event.key == Key.Menu && openPanel == null) {
                     if (event.type == KeyEventType.KeyUp) when {
                         panel == Panel.MORE || panel == Panel.INFO || panel == Panel.CHAT || panel in LIST_PANELS -> panel = Panel.NONE
-                        controlsVisible -> { controlsVisible = false; runCatching { rootFocus.requestFocus() } }
+                        // A pop-up that has focus (Skip intro) keeps it.
+                        controlsVisible -> { controlsVisible = false; if (controlsHaveFocus) runCatching { rootFocus.requestFocus() } }
                         else -> touch()
                     }
                     return@onPreviewKeyEvent true
