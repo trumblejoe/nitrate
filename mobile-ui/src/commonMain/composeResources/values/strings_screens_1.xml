@@ -70,7 +70,6 @@
     <string name="settings_pages_open_channels">Channels</string>
     <string name="settings_pages_easy_mode">Easy mode</string>
     <string name="settings_pages_easy_mode_detail">Bigger text, fewer buttons</string>
-    <string name="settings_pages_theme">Theme</string>
     <string name="settings_theme_glass">Glass</string>
     <string name="settings_theme_marquee">Marquee</string>
     <string name="settings_theme_editorial">Editorial</string>
@@ -81,7 +80,7 @@
     <string name="settings_theme_poster_board">Poster board</string>
     <string name="settings_theme_archive">Archive</string>
     <string name="settings_theme_soft">Soft</string>
-    <string name="settings_pages_accent_colour">Accent colour</string>
+    <string name="settings_pages_accent_color">Accent color</string>
     <string name="settings_pages_true_black">True black</string>
     <string name="settings_pages_card_titles">Titles under cards</string>
     <string name="settings_pages_in_progress_labels">In-progress labels on Continue Watching</string>

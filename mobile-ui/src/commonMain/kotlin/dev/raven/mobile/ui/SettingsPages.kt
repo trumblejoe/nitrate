@@ -686,7 +686,7 @@ private fun LookCard(actions: AppActions, prefs: DisplayPrefs) {
         val name: @Composable (Modifier) -> Unit = { m ->
             Column(m, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column {
-                    Text(styleCalled(prefs.style), style = MaterialTheme.typography.titleLarge)
+                    Text(styleCalled(prefs.style, custom = changes > 0), style = MaterialTheme.typography.titleLarge)
                     if (prefs.style != null && changes > 0) Text(org.jetbrains.compose.resources.pluralStringResource(Res.plurals.customize_change_count, changes, changes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 PillButton(stringResource(Res.string.customize_title), RavenIcons.Tune, primary = true, onClick = { CustomizeAsk.open(actions, CustomizePlace.MAIN) }, modifier = Modifier.fillMaxWidth())

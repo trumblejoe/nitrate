@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -52,12 +53,11 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun styleName(style: AppStyle): String = style.label?.text() ?: stringResource(themeName(style.theme ?: AppTheme.GLASS))
 
-/** The style in use by name, and how much has been changed since: "Glass, with 4 changes". */
+/** The style in use by name, "Glass (Custom)" once anything it sets is something else. */
 @Composable
 internal fun styleNow(container: AppContainer, prefs: DisplayPrefs): String {
     val state = Styles.state(prefs, tv = true, rememberLibraryViews(container), rememberRowLooks(container).map { it.key })
-    val name = state.style?.let { styleName(it) } ?: return stringResource(R.string.style_your_own)
-    return if (state.changes.isEmpty()) name else pluralStringResource(R.plurals.style_with_changes, state.changes.size, name, state.changes.size)
+    return styleCalled(state.style, custom = state.changes.isNotEmpty())
 }
 
 /** How many of each changed, briefly: "3 settings · 2 pages · 14 rows". Never the names, so it stays short however much is set up. */
@@ -177,16 +177,55 @@ internal fun StyleChangesPanel(prefs: DisplayPrefs, libraryViews: LibraryViews, 
             }
         }
     }
-    if (confirmingStyle) ConfirmChange(
-        stringResource(R.string.style_back_question, styleName(style)), listOf(stringResource(R.string.style_back_question_detail, changesCount(state.changes))),
-        stringResource(R.string.style_back_to, styleName(style)), onConfirm = { container.backToStyle(style, state.changes) }, onDismiss = { confirmingStyle = false },
-    )
+    if (confirmingStyle) BackToStyle(container, style, state.changes) { confirmingStyle = false }
     confirming?.let { group ->
         ConfirmChange(
             stringResource(R.string.style_undo_all_question, groupCalled(container, group.page)), listOf(stringResource(R.string.style_undo_all_detail, pageCount(group.changes))),
             stringResource(R.string.style_undo_all_action), onConfirm = { undo(group.changes) }, onDismiss = { confirming = null },
         )
     }
+}
+
+/** Back to [style] as it comes, asked first: all of [changes] go. */
+@Composable
+internal fun BackToStyle(container: AppContainer, style: AppStyle, changes: List<StyleChange>, onDismiss: () -> Unit) = ConfirmChange(
+    stringResource(R.string.style_back_question, styleName(style)), listOf(stringResource(R.string.style_back_question_detail, changesCount(changes))),
+    stringResource(R.string.style_back_to, styleName(style)), onConfirm = { container.backToStyle(style, changes) }, onDismiss = onDismiss,
+)
+
+/**
+ * Before another style is used: that it takes over the whole look, and what that is here ([changes], from
+ * [Styles.replaces]), each part as it is now and as [style] has it, with what was set up on its own by name.
+ */
+@Composable
+internal fun UseStyle(container: AppContainer, prefs: DisplayPrefs, style: AppStyle, changes: List<StyleChange>, onUse: () -> Unit, onDismiss: () -> Unit) {
+    val cancel = remember { FocusRequester() }
+    val own = ownNames(container, changes)
+    dev.raven.tv.ui.lists.TvDialog(onDismiss, width = 640) {
+        Text(stringResource(R.string.style_use_question, styleName(style)), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(if (style.theme == null) R.string.style_use_detail_layouts else R.string.style_use_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Styles.byPart(changes).forEach { c ->
+                val now = dev.raven.core.words.Words.plain(settingValue(c.first, prefs))
+                val next = dev.raven.core.words.Words.plain(settingValue(c.first, style.settings))
+                Replaced(c.part.label.text(), c.says(now, next).text())
+            }
+            if (own.isNotEmpty()) Replaced(stringResource(R.string.style_use_own), own.joinToString(" · "))
+        }
+        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            dev.raven.tv.ui.theme.OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(cancel)) { Text(stringResource(R.string.cancel)) }
+            dev.raven.tv.ui.theme.Button(onClick = { onUse(); onDismiss() }) { Text(stringResource(R.string.style_use, styleName(style))) }
+        }
+        // A stray OK changes nothing.
+        TakeFocus(cancel)
+    }
+}
+
+/** One line of what a style replaces: the part, then what becomes of it. */
+@Composable
+private fun Replaced(part: String, says: String) = Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Text(part, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(170.dp))
+    Text(says, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
 }
 
 /** A group's name: the page's, or "Every page" for the settings they share. */
@@ -247,7 +286,7 @@ internal fun AppContainer.followEveryPage(changes: List<StyleChange>, view: Brow
 
 /** Everything as [style] has it: every setting it sets, and the pages, libraries and rows that have their own among [changes]. */
 internal fun AppContainer.backToStyle(style: AppStyle, changes: List<StyleChange>) {
-    changePrefs { Styles.reset(it) }
+    changePrefs { Styles.whole(it, style) }
     useLibraryView(changes.libraries(), style)
     clearRowLooks(changes.filterIsInstance<StyleChange.Row>().map { it.key }.toSet())
 }
@@ -292,18 +331,23 @@ internal fun StyleEverywhere(container: AppContainer, style: AppStyle, changes: 
     container, stringResource(R.string.style_own_title, styleName(style)), stringResource(R.string.style_own_detail), stringResource(R.string.style_own_use, styleName(style)), changes, onAnswer,
 )
 
-/** The same question about any new look: its [title], what it means and the [use] button's words. */
+/** What's set up on its own among [changes]: pages and libraries by name, rows only counted, as there may be dozens. */
 @Composable
-internal fun LookEverywhere(container: AppContainer, title: String, detail: String, use: String, changes: List<StyleChange>, onAnswer: (everywhere: Boolean) -> Unit) {
+private fun ownNames(container: AppContainer, changes: List<StyleChange>): List<String> {
     val rows = changes.count { it is StyleChange.Row }
-    val names = changes.mapNotNull { c ->
+    return changes.mapNotNull { c ->
         when (c) {
             is StyleChange.Page -> pageCalled(container, c.pageKey)
             is StyleChange.Library -> pageCalled(container, PageKeys.library(c.libraryId))
-            // Rows are counted, not named: there may be dozens.
             is StyleChange.Row, is StyleChange.Setting -> null
         }
     }.distinct() + listOfNotNull(if (rows > 0) pluralStringResource(R.plurals.style_count_rows, rows, rows) else null)
+}
+
+/** The same question about any new look: its [title], what it means and the [use] button's words. */
+@Composable
+internal fun LookEverywhere(container: AppContainer, title: String, detail: String, use: String, changes: List<StyleChange>, onAnswer: (everywhere: Boolean) -> Unit) {
+    val names = ownNames(container, changes)
     val yes = remember { FocusRequester() }
     dev.raven.tv.ui.lists.TvDialog({ onAnswer(false) }, width = 620) {
         Text(title, style = MaterialTheme.typography.headlineSmall)

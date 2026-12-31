@@ -118,6 +118,15 @@ object PageLooks {
         return change(if (everyPage) applyEverywhere(prefs, set) else prefs, owner) { target }
     }
 
+    /**
+     * The choices made in [set] for every page: only the Default Layout changes. A page with a layout of its own keeps
+     * all of it, so it looks the same afterwards (one now the same as the default is no longer its own).
+     */
+    fun chooseForEvery(prefs: DisplayPrefs, set: PageLook): DisplayPrefs {
+        val before = ownLayouts(prefs).associateWith { resolved(prefs, it) }
+        return before.entries.fold(applyEverywhere(prefs, set).copy(pageLooks = emptyMap())) { p, (page, look) -> change(p, page) { look } }
+    }
+
     private fun PageLook.with(set: PageLook) = PageLook(
         arrangement = set.arrangement ?: arrangement,
         captionCorner = set.captionCorner ?: captionCorner,

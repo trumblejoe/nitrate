@@ -63,9 +63,10 @@ import dev.raven.tv.R
 import dev.raven.tv.ui.rows.ignoreHeldSelect
 import dev.raven.tv.ui.theme.Button
 import dev.raven.tv.ui.theme.OutlinedButton
+import dev.raven.tv.ui.theme.themeName
 
 /**
- * Help me choose (`docs/features/tv-ui.md` "Help me choose"): Customize's five questions asked one at a time, each
+ * Help me choose (`docs/features/tv-ui.md` "Help me choose"): Customize's questions asked one at a time (the colors come with the style), each
  * with pictures of Home to choose from, then the page itself with all the answers. Nothing is saved before that is accepted.
  */
 internal class LookGuide(
@@ -86,7 +87,7 @@ internal class LookGuide(
     fun questions(prefs: DisplayPrefs): List<CustomizeQuestion> = lines(prefs).filter { asksStyle || it != CustomizeQuestion.STYLE }
 
     /** What the result lists: the style too, asked here or not. */
-    fun lines(prefs: DisplayPrefs): List<CustomizeQuestion> = CustomizeQuestion.entries.filter { it != CustomizeQuestion.ROWS || GuidedLook.asksRows(prefs) }
+    fun lines(prefs: DisplayPrefs): List<CustomizeQuestion> = CustomizeQuestion.entries.filter { it != CustomizeQuestion.COLORS && (it != CustomizeQuestion.ROWS || GuidedLook.asksRows(prefs)) }
 
     fun next(prefs: DisplayPrefs) {
         at = if (again) null else questions(prefs).let { q -> q.getOrNull(q.indexOf(at) + 1) }
@@ -107,14 +108,14 @@ internal class LookGuide(
     }
 }
 
-/** Back while Help me choose is open: a question back, or out of it to the five questions, with nothing changed. False: it isn't open. */
+/** Back while Help me choose is open: a question back, or out of it to the questions, with nothing changed. False: it isn't open. */
 internal fun guideBack(scope: CustomizeScope): Boolean {
     val guide = scope.nav.guide ?: return false
     if (!guide.back(guide.answers.on(scope.prefs, scope.owner))) scope.leaveGuide()
     return true
 }
 
-/** To the five questions, on the line that led here. */
+/** To the questions, on the line that led here. */
 private fun CustomizeScope.leaveGuide() { if (preview?.kept != true) untry(); nav.from = CustomizeNav.GUIDE; nav.place = CustomizePlace(); nav.guide = null }
 
 /** The page beside as it's saved. */
@@ -135,6 +136,8 @@ internal fun BoxScope.GuidedLookScreen(scope: CustomizeScope, guide: LookGuide, 
 private fun picks(scope: LookPlace, question: CustomizeQuestion, draft: DisplayPrefs): List<Pick> = when (question) {
     CustomizeQuestion.STYLE -> (GuidedLook.STYLES + (AppStyle.RECOMMENDED + AppStyle.entries - GuidedLook.STYLES.toSet()).distinct())
         .map { s -> Pick(styleName(s), s.detail.text(), SetupLook.current(draft, tv = true) == s) { it.copy(style = s) } }
+    // Not asked: they come with the style.
+    CustomizeQuestion.COLORS -> emptyList()
     CustomizeQuestion.LAYOUT -> (GuidedLook.LAYOUTS + (LayoutPreset.entries - GuidedLook.LAYOUTS.toSet()))
         .map { l -> Pick(l.label.text(), l.detail.text(), PageLooks.defaults(draft, PageKeys.HOME) == l.look) { it.copy(layout = l.look) } }
     CustomizeQuestion.ROWS -> GuidedLook.ROWS.map { r ->
@@ -151,6 +154,7 @@ private fun picks(scope: LookPlace, question: CustomizeQuestion, draft: DisplayP
 /** The answers without the one to [question]: what "Keep" goes back to. */
 private fun GuidedLook.without(question: CustomizeQuestion): GuidedLook = when (question) {
     CustomizeQuestion.STYLE -> copy(style = null)
+    CustomizeQuestion.COLORS -> this
     CustomizeQuestion.LAYOUT -> copy(layout = null)
     CustomizeQuestion.ROWS -> copy(rows = null)
     CustomizeQuestion.INFORMATION -> copy(information = null)
@@ -184,6 +188,7 @@ private fun layoutUnnamed(scope: LookPlace, prefs: DisplayPrefs): Boolean {
 @Composable
 internal fun valueOf(scope: LookPlace, question: CustomizeQuestion, prefs: DisplayPrefs): String = when (question) {
     CustomizeQuestion.STYLE -> styleCalled(SetupLook.current(prefs, tv = true))
+    CustomizeQuestion.COLORS -> stringResource(themeName(prefs.appTheme))
     CustomizeQuestion.LAYOUT -> pageLayoutName(rememberSavedLayouts(scope.container), prefs.style, PageLooks.defaults(prefs, PageKeys.HOME))
     CustomizeQuestion.ROWS -> rowsLook(prefs, !GuidedLook.asksRows(prefs))
     CustomizeQuestion.INFORMATION -> informationCalled(prefs)
@@ -192,6 +197,7 @@ internal fun valueOf(scope: LookPlace, question: CustomizeQuestion, prefs: Displ
 
 private fun words(question: CustomizeQuestion): Triple<Int, Int, Int> = when (question) {
     CustomizeQuestion.STYLE -> Triple(R.string.guide_style, R.string.guide_style_detail, R.string.customize_more_styles)
+    CustomizeQuestion.COLORS -> Triple(R.string.customize_colors, R.string.customize_colors_about, R.string.customize_more_styles)
     CustomizeQuestion.LAYOUT -> Triple(R.string.guide_layout, R.string.guide_layout_detail, R.string.guide_more_layouts)
     CustomizeQuestion.ROWS -> Triple(R.string.guide_rows, R.string.guide_rows_detail, R.string.guide_more_rows)
     CustomizeQuestion.INFORMATION -> Triple(R.string.guide_information, R.string.guide_information_detail, R.string.guide_more_rows)

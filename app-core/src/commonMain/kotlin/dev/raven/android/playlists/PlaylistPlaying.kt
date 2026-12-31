@@ -783,7 +783,7 @@ class PlaylistPlaying(
 
     /**
      * What each of [lists] carries on with, for Home's names (core `WatchlistTabs`): every title on it with something left,
-     * played or not, those part way first and the last watched before the others. Each card stands for
+     * played or not, in `Watchlists.inOrder`. Each card stands for
      * its title on that list, so playing it counts there alone. One finished stays on its list, off Home.
      */
     suspend fun listCards(lists: List<dev.raven.core.playlists.Watchlist>): List<MediaItem> = coroutineScope {
@@ -796,21 +796,22 @@ class PlaylistPlaying(
                     few.acquire()
                     try { cardOn(list, title) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } finally { few.release() }
                 }
-            }.awaitAll().filterNotNull().sortedWith(compareBy({ !dev.raven.core.rows.ContinueAndNext.started(it.first) }, { -it.second })).map { it.first }
+            }.awaitAll().filterNotNull().let { on -> dev.raven.core.playlists.Watchlists.inOrder(on, { it.second }, { it.third }) }.map { it.first }
         }
     }
 
-    private suspend fun cardOn(list: dev.raven.core.playlists.Watchlist, title: dev.raven.core.playlists.WatchlistTitle): Pair<MediaItem, Long>? {
+    private suspend fun cardOn(list: dev.raven.core.playlists.Watchlist, title: dev.raven.core.playlists.WatchlistTitle): Triple<MediaItem, dev.raven.core.playlists.WatchlistTitle, dev.raven.core.playlists.PlaylistRecord>? {
         val run = list.run(title)
         val record = onList(run) ?: return null
         val entries = dev.raven.core.playlists.PlaylistRecords.apply(rawEntries(run, fresherThanMs = STRUCTURE_MS), record)
         val next = dev.raven.core.playlists.Watchlists.next(record, entries) ?: return null
         val named = if (next.name.isNotEmpty()) next else server.getItem(next.id).copy(user = next.user)
         val one = PlaylistRuns.isTitle(run)
-        return named.copy(
+        val card = named.copy(
             playlistId = run, playlistCard = true, playlistName = title.name.takeUnless { one },
             playlistPlace = if (one) null else dev.raven.core.model.PlaylistPlaceNote(entries.indexOfFirst { it.id == next.id } + 1, entries.size),
-        ) to maxOf(record.lastAtMs, title.addedAtMs)
+        )
+        return Triple(card, title, record)
     }
 
     /** What comes next on its watchlist in [within] (a show or season in [run]); all of it watched: its first. Null when it isn't in it. */

@@ -70,17 +70,24 @@ val LocalLayoutPage = staticCompositionLocalOf<String?> { null }
 /** Where the Customize panel opens from: the page frame ([dev.raven.tv.ui.home.ThemedPage]) holds it. */
 val LocalCustomizeHost = staticCompositionLocalOf<CustomizeHost?> { null }
 
-/** What Customize asks, one line each: everything a page's look is made of is under one of them. */
-enum class CustomizeQuestion(val label: Int, val about: Int) {
-    STYLE(R.string.customize_style, R.string.customize_style_about),
+/** What Customize asks, one line each: the style, which sets them all, then each part of the look on its own. [shared]: the same on every page, title pages too. */
+enum class CustomizeQuestion(val label: Int, val about: Int, val shared: Boolean = false) {
+    STYLE(R.string.customize_style, R.string.customize_style_about, shared = true),
+    COLORS(R.string.customize_colors, R.string.customize_colors_about, shared = true),
     LAYOUT(R.string.customize_layout, R.string.customize_layout_about),
     ROWS(R.string.customize_rows, R.string.customize_rows_about),
     INFORMATION(R.string.customize_information, R.string.customize_information_about),
     ATMOSPHERE(R.string.customize_atmosphere, R.string.customize_atmosphere_about),
 }
 
-/** Where the panel is: the five questions ([question] null), one of them, or its [fine] choices; or Help me choose ([guide]). */
-data class CustomizePlace(val question: CustomizeQuestion? = null, val fine: Boolean = false, val guide: Boolean = false)
+/**
+ * Where the panel is: the questions ([question] null), one of them, or its [fine] choices; or Help me choose ([guide]).
+ * [page]: asked for the page showing alone, not for every page.
+ */
+data class CustomizePlace(val question: CustomizeQuestion? = null, val fine: Boolean = false, val guide: Boolean = false, val page: Boolean = false) {
+    /** The question's line on the first page: every page's and this page's own are two. */
+    val line: String get() = (if (page) "page/" else "") + question?.name
+}
 
 /**
  * The view of the tab showing (a library's All, Unwatched, Collections, Genres, Studios, Decades or
@@ -168,10 +175,10 @@ class CustomizeHost {
     /** On a film's, show's, season's or episode's page: which of them shows (its own parts come first in Information). */
     var titlePage by mutableStateOf<dev.raven.core.details.DetailsPageKind?>(null)
 
-    /** Holding OK on a row: Rows, on that row. */
+    /** Holding OK on a row: Rows for this page, on that row. */
     fun openRow(row: MediaRow, vm: RowsViewModel) { request = CustomizeRequest(row, vm, CustomizeQuestion.ROWS) }
 
-    /** The menu's Customize: the five questions, with the row last used for Rows. */
+    /** The menu's Customize: the questions, with the row last used for Rows. */
     fun openPage() { request = CustomizeRequest(lastRow, lastRows) }
 
     /** A title page's More: its own questions, on Layout, which is what looks different there. */
@@ -202,7 +209,7 @@ class CustomizeDoor {
             SettingsPlace.CUSTOMIZE -> PageKeys.HOME to CustomizePlace()
             SettingsPlace.CUSTOMIZE_GUIDE -> PageKeys.HOME to CustomizePlace(guide = true)
             SettingsPlace.CUSTOMIZE_STYLE -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.STYLE)
-            SettingsPlace.CUSTOMIZE_STYLE_FINE -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.STYLE, fine = true)
+            SettingsPlace.CUSTOMIZE_COLORS -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.COLORS)
             SettingsPlace.CUSTOMIZE_LAYOUT -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.LAYOUT)
             SettingsPlace.CUSTOMIZE_LAYOUT_FINE -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.LAYOUT, fine = true)
             SettingsPlace.CUSTOMIZE_ROWS -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.ROWS)
@@ -233,30 +240,29 @@ private fun OpenWhenAsked(host: CustomizeHost, pageKey: String) {
 
 /** Where an open panel is. */
 class CustomizeNav(request: CustomizeRequest) {
-    var place by mutableStateOf(CustomizePlace(request.question))
+    private val onRow = request.question == CustomizeQuestion.ROWS && request.row != null
 
-    /** The line to focus on arriving: the one just come back from (a question's name, or [FINE]); null: the page's choice in use. */
+    var place by mutableStateOf(CustomizePlace(request.question, page = onRow))
+
+    /** The line to focus on arriving: the one just come back from ([CustomizePlace.line], or [FINE]); null: the page's choice in use. */
     var from by mutableStateOf<String?>(null)
 
     /** Help me choose, while it's under way. */
     internal var guide by mutableStateOf<LookGuide?>(null)
 
-    /** Applies to: every page, or this one alone; null until chosen (a page with choices of its own starts on itself). */
-    var everyPage by mutableStateOf<Boolean?>(null)
-
-    /** Rows: the row the panel was opened with, or every row. */
-    var thisRow by mutableStateOf(request.question == CustomizeQuestion.ROWS && request.row != null)
+    /** This page's Rows: the row the panel was opened with, or all of them. */
+    var thisRow by mutableStateOf(onRow)
 
     /** Rows' Fine-tune: the look every row is to take, waiting for a yes. */
     internal val asking = mutableStateOf<dev.raven.core.rows.RowDisplay?>(null)
 
-    fun open(question: CustomizeQuestion, fine: Boolean = false) { from = null; place = CustomizePlace(question, fine) }
+    fun open(question: CustomizeQuestion, fine: Boolean = false, page: Boolean = place.page) { from = null; place = CustomizePlace(question, fine, page = page) }
 
-    /** One step back; false at the five questions, where Back closes the panel. */
+    /** One step back; false at the questions, where Back closes the panel. */
     fun back(): Boolean {
         val at = place
-        val question = at.question ?: return false
-        from = if (at.fine) FINE else question.name
+        if (at.question == null) return false
+        from = if (at.fine) FINE else at.line
         place = if (at.fine) at.copy(fine = false) else CustomizePlace()
         return true
     }
@@ -320,18 +326,19 @@ internal class CustomizeScope(
 
     fun save(change: (DisplayPrefs) -> DisplayPrefs) { container.changePrefs(change); preview?.keep() }
 
-    /** Whether a change made at [question] reaches every page. */
-    fun everyPage(question: CustomizeQuestion): Boolean = nav.everyPage ?: when (question) {
-        CustomizeQuestion.LAYOUT -> !PageLooks.hasOwn(prefs, owner)
-        CustomizeQuestion.ATMOSPHERE -> !dev.raven.core.pages.Atmosphere.hasOwn(prefs, owner)
-        else -> true
-    }
+    /** Whether a change made here reaches every page, not just the one showing. */
+    val everyPage: Boolean get() = !nav.place.page
+
+    /** Whether what's on this page (its rows, its sections) can be arranged. More from… pages are one row. */
+    val arranges get() = (vm != null && owner != PageKeys.MORE_FROM) || hasSections
+    val hasSections get() = owner == PageKeys.HOME || owner.startsWith("library/")
 }
 
 /**
  * Customize: a panel down the right with the page whole beside it, made smaller, so every change shows at once. It
- * asks five things (style, layout, rows, information, atmosphere), each a short list with everything finer under
- * Fine-tune; a change reaches every page unless Applies to says this page alone. Back goes a step back, then closes.
+ * goes from widest to narrowest: the style, then its parts for every page (colors, layout, rows, information,
+ * atmosphere), then layout, rows and atmosphere for this page alone. Each is a short list with everything finer under
+ * Fine-tune. Back goes a step back, then closes.
  */
 @Composable
 fun CustomizePanel(
@@ -396,10 +403,11 @@ fun CustomizePanel(
                 Text(whereabouts(scope), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val cardsNote = layoutNote(scope, scope.reach(rows)).orEmpty()
                 LazyColumn(Modifier.weight(1f).onFocusChanged { listFocused = it.hasFocus }, state = list) {
-                    if (scope.onTitle && place.question != null && place.question != CustomizeQuestion.STYLE) titleQuestion(scope, place, first)
+                    if (scope.onTitle && place.question?.shared == false) titleQuestion(scope, place, first)
                     else when (place.question) {
                         null -> questions(scope, rows, first)
-                        CustomizeQuestion.STYLE -> if (place.fine) styleFine(scope, first) else styleQuestion(scope, first)
+                        CustomizeQuestion.STYLE -> styleQuestion(scope, rows, first)
+                        CustomizeQuestion.COLORS -> colorsQuestion(scope, first)
                         CustomizeQuestion.LAYOUT -> if (place.fine) layoutFine(scope, first) else layoutQuestion(scope, first)
                         CustomizeQuestion.ROWS -> if (place.fine) rowsFine(scope, rows, first, cardsNote) else rowsQuestion(scope, rows, first)
                         CustomizeQuestion.INFORMATION -> if (place.fine) informationFine(scope, first) else informationQuestion(scope, first)
@@ -426,16 +434,34 @@ fun CustomizePanel(
 /** Under the title: the page, the section showing (a list with a view of its own), or the row. */
 @Composable
 private fun whereabouts(scope: CustomizeScope): String {
-    val question = scope.nav.place.question
+    val place = scope.nav.place
+    val question = place.question
     val sectionHost = dev.raven.tv.ui.home.LocalSectionHost.current
     val section = sectionHost?.let { h -> h.sections.firstOrNull { it.id == h.current }?.label?.text() } ?: scope.view?.tab
     return when {
+        scope.onTitle && question?.shared != true -> stringResource(R.string.customize_titles_where)
+        question == null -> scope.name
+        !place.page -> listOfNotNull(stringResource(R.string.customize_applies_every), keptApart(scope, question)).joinToString(" ")
         question == CustomizeQuestion.ROWS && scope.nav.thisRow -> scope.request.row?.title?.text().orEmpty()
         question == CustomizeQuestion.LAYOUT && scope.view != null -> listOfNotNull(scope.name, section).joinToString(" · ")
-        scope.onTitle && question != CustomizeQuestion.STYLE -> stringResource(R.string.customize_titles_where)
-        question == CustomizeQuestion.STYLE || question == CustomizeQuestion.INFORMATION -> stringResource(R.string.customize_applies_every)
-        else -> scope.name
+        else -> stringResource(R.string.customize_page_only, scope.name)
     }
+}
+
+/** What a change for every page won't reach: this page first, since it then stays as it is beside the panel, then the others by name. */
+@Composable
+private fun keptApart(scope: CustomizeScope, question: CustomizeQuestion): String? {
+    val has: (String) -> Boolean = when (question) {
+        CustomizeQuestion.LAYOUT -> { key -> PageLooks.hasOwn(scope.prefs, key) }
+        CustomizeQuestion.ATMOSPHERE -> { key -> dev.raven.core.pages.Atmosphere.hasOwn(scope.prefs, key) }
+        else -> return null
+    }
+    val others = rememberLayoutPages(scope.container).filter { (key, _) -> key != scope.owner && has(key) }.map { it.second }
+    val here = if (scope.owner == PageKeys.MORE_FROM) stringResource(R.string.customize_panel_this_page) else scope.name
+    return listOfNotNull(
+        if (has(scope.owner)) stringResource(if (question == CustomizeQuestion.LAYOUT) R.string.customize_own_layout_stays else R.string.customize_own_atmosphere_stays, here) else null,
+        if (others.isEmpty()) null else stringResource(R.string.customize_applies_own, others.joinToString(", ")),
+    ).joinToString(" ").ifEmpty { null }
 }
 
 internal fun pageName(context: android.content.Context, owner: String, name: String?): String = when {

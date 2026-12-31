@@ -97,6 +97,19 @@ class WatchlistsTest {
         assertEquals(listOf("own", "p"), WatchlistTabs.only(row, emptyList(), null).items.map { it.id })
     }
 
+    @Test fun aListGoesByWhatWasLastWatchedFromItThenAsAdded() {
+        fun on(id: String, added: Long, at: Long, partWay: Boolean = false) =
+            WatchlistTitle(id, ItemKind.SERIES, id, added) to PlaylistRecord(id, resume = if (partWay) mapOf("e" to 300_000L) else emptyMap(), lastAtMs = at)
+        val cards = listOf(
+            on("movedLastPartWay", added = 90, at = 5, partWay = true), on("added", added = 40, at = 40), on("watchedBefore", added = 1, at = 60, partWay = true), on("watchedLast", added = 2, at = 80),
+        )
+        assertEquals(listOf("watchedLast", "watchedBefore", "added", "movedLastPartWay"), Watchlists.inOrder(cards, { it.first }, { it.second }).map { it.first.id })
+        // Started again: not watched since, and its place in the list's own page stays.
+        val again = Watchlists.added(Watchlist("l", "L", listOf(cards[3].first.copy(awayMs = 7), cards[1].first)), cards[3].first.copy(addedAtMs = 100))
+        assertEquals(listOf("watchedLast" to 100L, "added" to 40L), again.titles.map { it.id to it.addedAtMs })
+        assertEquals(7L, again.titles.first().awayMs, "still out of Individual")
+    }
+
     @Test fun aNameSaysInProgressOrUpNextNeverTheTimeLeft() {
         val begun = card("own", null).copy(runtimeMs = 2_400_000, user = dev.raven.core.model.UserState(positionMs = 1_560_000))
         val row = MediaRow(ContinueAndNext.KEY, Words.plain("Continue"), listOf(begun, card("e2", mornings.run(show))), RowDisplay())

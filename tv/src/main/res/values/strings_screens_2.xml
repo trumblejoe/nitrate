@@ -1068,7 +1068,6 @@
     <string name="pages_grid_details">Library list layout</string>
     <string name="pages_main_menu">Main menu</string>
     <string name="pages_card_titles">Titles under cards</string>
-    <string name="pages_theme">Theme</string>
     <string name="theme_glass">Glass</string>
     <string name="theme_marquee">Marquee</string>
     <string name="theme_editorial">Editorial</string>
@@ -1079,7 +1078,7 @@
     <string name="theme_poster_board">Poster board</string>
     <string name="theme_archive">Archive</string>
     <string name="theme_soft">Soft</string>
-    <string name="pages_accent">Accent colour</string>
+    <string name="pages_accent">Accent color</string>
     <string name="pages_screensaver">Screensaver</string>
     <string name="pages_progress">Progress on cards</string>
     <string name="pages_episode_pictures">Episode pictures</string>
@@ -1137,6 +1136,13 @@
     <string name="style_undo_all_detail">These go back to how the style has them: %1$s.</string>
     <string name="style_undo_all_action">Undo all</string>
     <string name="style_back_to_more">Back to %1$s…</string>
+    <!-- A style's name once anything it sets has been changed: "Steady (Custom)" -->
+    <string name="style_custom">%1$s (Custom)</string>
+    <string name="style_use_question">Use the %1$s style?</string>
+    <string name="style_use_detail">It replaces the colors, layout, rows and menu together, with anything you have changed yourself.</string>
+    <string name="style_use_detail_layouts">It replaces the layout and rows together, with anything you have changed yourself. Your colors and menu stay as they are.</string>
+    <string name="style_use_own">Set up on their own</string>
+    <string name="style_use">Use %1$s</string>
     <string name="style_back_question">Go back to %1$s?</string>
     <string name="style_back_question_detail">Everything you changed since you picked it is undone: %1$s.</string>
     <string name="style_own_title">Use %1$s on these too?</string>

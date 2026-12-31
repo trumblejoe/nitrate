@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,6 +61,9 @@ import dev.raven.core.pages.RowEntry
 import dev.raven.core.pages.RowExtent
 import dev.raven.core.pages.RowLooks
 import dev.raven.core.pages.RowPlace
+import dev.raven.core.pages.StyleChange
+import dev.raven.core.pages.StylePart
+import dev.raven.core.pages.StyleSetting
 import dev.raven.core.pages.Styles
 import dev.raven.core.rows.MediaRow
 import dev.raven.core.rows.RowDisplay
@@ -106,24 +112,7 @@ internal fun FineTune(scope: CustomizeScope, question: CustomizeQuestion, first:
 /** The choice in use takes focus on arriving, unless a line under it was come back to. */
 internal fun CustomizeScope.start(first: FocusRequester): FocusRequester? = first.takeIf { nav.from == null }
 
-/** "Applies to": every page, or this one alone. */
-@Composable
-private fun AppliesTo(scope: CustomizeScope, question: CustomizeQuestion) {
-    val pages = rememberLayoutPages(scope.container)
-    val own = pages.filter { (key, _) -> key != scope.owner && (if (question == CustomizeQuestion.ATMOSPHERE) Atmosphere.hasOwn(scope.prefs, key) else PageLooks.hasOwn(scope.prefs, key)) }.map { it.second }
-    val reach = stringResource(R.string.customize_applies_every_detail)
-    val keep = if (own.isEmpty()) null else stringResource(R.string.customize_applies_own, own.joinToString(", "))
-    ChoiceLine(
-        stringResource(R.string.customize_applies_to),
-        listOf(
-            Choice(true, stringResource(R.string.customize_every_page), listOfNotNull(reach, keep).joinToString(" ")),
-            Choice(false, stringResource(R.string.customize_page_only, scope.name), stringResource(R.string.customize_page_only_detail)),
-        ),
-        scope.everyPage(question),
-    ) { scope.nav.everyPage = it }
-}
-
-// ---- The five questions ----
+// ---- The questions ----
 
 /** The rows as they are, for Rows: the one the panel was opened with, its entry on the page, and the rows with a look of their own. */
 internal class RowsNow(val row: MediaRow?, val display: RowDisplay?, val entry: RowEntry?, val looks: List<OwnRowLook>, val all: List<MediaRow>, val saved: Map<String, RowDisplay>)
@@ -143,42 +132,56 @@ internal fun rememberRowsNow(scope: CustomizeScope): RowsNow {
     return RowsNow(row, row?.let { (saved[it.key] ?: it.defaultDisplay).normalized() }, row?.let { r -> entries.firstOrNull { it.rowKey == r.key } }, rememberRowLooks(scope.container), all, saved)
 }
 
-/** The five lines, each saying what it's set to, with a dot where that isn't the style's; then what's changed since the style, and the rest of Display. */
+/**
+ * From widest to narrowest: the style, on its own, with what's changed since; each part of the look for every page,
+ * saying what it's set to, with a dot where that isn't the style's; then the parts this page can have to itself. Then
+ * the rest of Display.
+ */
 internal fun LazyListScope.questions(scope: CustomizeScope, rows: RowsNow, first: FocusRequester) = item(key = "questions") {
     val prefs = scope.prefs
     val nav = scope.nav
     val saved = rememberSavedLayouts(scope.container)
     val style = prefs.style
-    val look = PageLooks.resolved(prefs, scope.owner)
+    val every = PageLooks.defaults(prefs, scope.owner)
     val libraryViews = rememberLibraryViews(scope.container)
     val changes = Styles.state(prefs, tv = true, libraryViews, rows.looks.map { it.key }).changes
     var reviewing by remember { mutableStateOf(false) }
+    @Composable
+    fun place(q: CustomizeQuestion, page: Boolean = false) = if ((nav.from ?: CustomizeQuestion.STYLE.name) == CustomizePlace(q, page = page).line) Modifier.focusRequester(first) else Modifier
     Column {
-        if (!scope.onTitle) AppliesTo(scope, CustomizeQuestion.LAYOUT)
-        scope.questions.forEach { q ->
-            val value = if (scope.onTitle && q != CustomizeQuestion.STYLE) titleValue(prefs, q) else when (q) {
-                CustomizeQuestion.STYLE -> styleCalled(style)
-                CustomizeQuestion.LAYOUT -> scope.view?.takeIf { it.rows != true }?.view?.label?.text() ?: pageLayoutName(saved, style, look)
-                CustomizeQuestion.ROWS -> rowsLook(prefs, scope.fullArt)
+        // On a ground of its own: it sets everything under it.
+        Column(Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f), RoundedCornerShape(12.dp)).padding(6.dp)) {
+            Way(
+                stringResource(CustomizeQuestion.STYLE.label), place(CustomizeQuestion.STYLE), value = styleCalled(style, custom = changes.isNotEmpty()),
+                detail = stringResource(if (style != null && style.theme == null) R.string.customize_style_sets_layouts else R.string.customize_style_sets), about = stringResource(CustomizeQuestion.STYLE.about),
+            ) { nav.open(CustomizeQuestion.STYLE) }
+            if (style != null && changes.isNotEmpty()) Way(
+                pluralStringResource(R.plurals.customize_changes, changes.size, changes.size, styleName(style)),
+                about = stringResource(R.string.customize_changes_about),
+            ) { reviewing = true }
+        }
+        Heading(stringResource(if (scope.onTitle) R.string.customize_parts else R.string.customize_every_page))
+        (scope.questions - CustomizeQuestion.STYLE).forEach { q ->
+            val value = if (scope.onTitle && !q.shared) titleValue(prefs, q) else when (q) {
+                CustomizeQuestion.STYLE -> null
+                CustomizeQuestion.COLORS -> stringResource(themeName(prefs.appTheme))
+                CustomizeQuestion.LAYOUT -> pageLayoutName(saved, style, every)
+                CustomizeQuestion.ROWS -> rowsLook(prefs, every.arrangement == PageArrangement.FULL_ART)
                 CustomizeQuestion.INFORMATION -> informationCalled(prefs)
-                CustomizeQuestion.ATMOSPHERE -> dev.raven.core.pages.GuidedLook.ambience(prefs, scope.owner).label.text()
+                CustomizeQuestion.ATMOSPHERE -> dev.raven.core.pages.GuidedLook.ambience(prefs, PageKeys.EVERY).label.text()
             }
-            val changed = if (scope.onTitle) q == CustomizeQuestion.LAYOUT && titleLayoutChanged(prefs) else when (q) {
-                CustomizeQuestion.LAYOUT -> style != null && look != styleLook(style)
-                CustomizeQuestion.ROWS -> style != null && (prefs.rowLook != null || rows.looks.any { it.page == scope.owner })
+            val changed = when {
+                q == CustomizeQuestion.COLORS -> changes.any { it is StyleChange.Setting && it.setting.part == StylePart.COLORS }
+                scope.onTitle -> q == CustomizeQuestion.LAYOUT && titleLayoutChanged(prefs)
+                q == CustomizeQuestion.LAYOUT -> style != null && every != styleLook(style)
+                q == CustomizeQuestion.ROWS -> style != null && prefs.rowLook != null
                 else -> false
             }
-            Way(
-                stringResource(q.label), if ((nav.from ?: CustomizeQuestion.STYLE.name) == q.name) Modifier.focusRequester(first) else Modifier,
-                value = value, about = stringResource(if (scope.onTitle) titleAbout(q) else q.about), changed = changed,
-            ) { nav.open(q) }
+            Way(stringResource(q.label), place(q), value = value, about = stringResource(if (scope.onTitle && !q.shared) titleAbout(q) else q.about), changed = changed) { nav.open(q) }
         }
-        if (style != null && changes.isNotEmpty()) Way(
-            pluralStringResource(R.plurals.customize_changes, changes.size, changes.size, styleName(style)),
-            Modifier.padding(top = 10.dp), about = stringResource(R.string.customize_changes_about),
-        ) { reviewing = true }
+        if (!scope.onTitle) PageOnly(scope, rows, saved) { place(it, page = true) }
         if (!scope.onTitle) Way(
-            stringResource(R.string.guide), if (nav.from == CustomizeNav.GUIDE) Modifier.focusRequester(first) else Modifier,
+            stringResource(R.string.guide), (if (nav.from == CustomizeNav.GUIDE) Modifier.focusRequester(first) else Modifier).padding(top = 10.dp),
             detail = stringResource(R.string.guide_detail), about = stringResource(R.string.guide_about),
         ) { nav.guide = LookGuide() }
         val openSettings = LocalOpenSettings.current
@@ -189,9 +192,44 @@ internal fun LazyListScope.questions(scope: CustomizeScope, rows: RowsNow, first
     if (reviewing) StyleChangesPanel(prefs, libraryViews, rows.looks, scope.container, { scope.container.changePrefs(it) }) { reviewing = false }
 }
 
-/** The style by name, or "Your own". */
+/** What this page can have to itself, each saying so: the same as every page, or what it has instead. */
 @Composable
-internal fun styleCalled(style: AppStyle?): String = style?.let { styleName(it) } ?: stringResource(R.string.style_your_own)
+private fun PageOnly(scope: CustomizeScope, rows: RowsNow, saved: List<dev.raven.core.pages.SavedLayout>, place: @Composable (CustomizeQuestion) -> Modifier) {
+    val prefs = scope.prefs
+    val nav = scope.nav
+    val style = prefs.style
+    val same = stringResource(R.string.customize_same_as_every)
+    val ownLayout = PageLooks.hasOwn(prefs, scope.owner)
+    val look = PageLooks.resolved(prefs, scope.owner)
+    Heading(stringResource(R.string.customize_page_only, scope.name))
+    // A list with a view of its own says that: it's never every page's.
+    Way(
+        stringResource(R.string.customize_layout), place(CustomizeQuestion.LAYOUT),
+        value = scope.view?.takeIf { it.rows != true }?.view?.label?.text() ?: if (ownLayout) pageLayoutName(saved, style, look) else same,
+        about = stringResource(R.string.customize_layout_about), changed = ownLayout && style != null && look != styleLook(style),
+    ) { nav.open(CustomizeQuestion.LAYOUT, page = true) }
+    if (rows.all.isNotEmpty() || scope.arranges) {
+        val own = rows.looks.count { it.page == scope.owner }
+        Way(
+            stringResource(R.string.customize_rows), place(CustomizeQuestion.ROWS),
+            value = if (own == 0) same else pluralStringResource(R.plurals.customize_rows_own_count, own, own),
+            about = stringResource(R.string.customize_rows_about), changed = own > 0 && style != null,
+        ) { nav.thisRow = false; nav.open(CustomizeQuestion.ROWS, page = true) }
+    }
+    Way(
+        stringResource(R.string.customize_atmosphere), place(CustomizeQuestion.ATMOSPHERE),
+        value = if (Atmosphere.hasOwn(prefs, scope.owner)) dev.raven.core.pages.GuidedLook.ambience(prefs, scope.owner).label.text() else same,
+        about = stringResource(R.string.customize_atmosphere_about),
+    ) { nav.open(CustomizeQuestion.ATMOSPHERE, page = true) }
+}
+
+/** The style by name, "Steady (Custom)" once anything it sets is something else, or "Your own". */
+@Composable
+internal fun styleCalled(style: AppStyle?, custom: Boolean = false): String = when {
+    style == null -> stringResource(R.string.style_your_own)
+    custom -> stringResource(R.string.style_custom, styleName(style))
+    else -> styleName(style)
+}
 
 /** The level of information by name, or "Your own". */
 @Composable
@@ -218,46 +256,47 @@ internal fun pageLayoutName(saved: List<dev.raven.core.pages.SavedLayout>, style
 
 // ---- Style ----
 
-internal fun LazyListScope.styleQuestion(scope: CustomizeScope, first: FocusRequester) = item(key = "style") {
-    val current = scope.prefs.style
+/** The styles: moving through them tries each on the page beside, whole; OK asks first, saying what it would replace. */
+internal fun LazyListScope.styleQuestion(scope: CustomizeScope, rows: RowsNow, first: FocusRequester) = item(key = "style") {
+    val prefs = scope.prefs
+    val current = prefs.style
     val libraryViews = rememberLibraryViews(scope.container)
-    val looks = rememberRowLooks(scope.container)
-    var asking by remember { mutableStateOf<Pair<AppStyle, List<dev.raven.core.pages.StyleChange>>?>(null) }
-    val own = if (current == null) listOf(Choice<AppStyle?>(null, stringResource(R.string.style_your_own), stringResource(R.string.customize_style_own_detail))) else emptyList()
+    val own = rows.looks.map { it.key }
+    val changes = Styles.state(prefs, tv = true, libraryViews, own).changes
+    var asking by remember { mutableStateOf<AppStyle?>(null) }
+    val mine = if (current == null) listOf(Choice<AppStyle?>(null, stringResource(R.string.style_your_own), stringResource(R.string.customize_style_own_detail))) else emptyList()
     Column {
         ChoiceList(
-            own + AppStyle.entries.map { Choice<AppStyle?>(it, styleName(it), it.detail.text()) }, current, scope.start(first),
-            few = listOf<AppStyle?>(null) + AppStyle.RECOMMENDED, more = stringResource(R.string.customize_more_styles),
-            onTry = { s -> scope.tryOut(s?.let { { p: DisplayPrefs -> Styles.pick(p, it) } }) },
-        ) { s ->
-            if (s == null || s == current) return@ChoiceList
-            scope.save { Styles.pick(it, s) }
-            // Pages, libraries and rows set up on their own don't follow: offered, never done unasked.
-            val kept = Styles.state(Styles.pick(scope.prefs, s), tv = true, libraryViews, looks.map { it.key }).changes
-            if (kept.isNotEmpty()) asking = s to kept
-        }
-        FineTune(scope, CustomizeQuestion.STYLE, first, R.string.customize_style_fine)
+            mine + AppStyle.entries.map { Choice<AppStyle?>(it, styleCalled(it, custom = it == current && changes.isNotEmpty()), it.detail.text()) }, current, scope.start(first),
+            few = listOf<AppStyle?>(null) + AppStyle.RECOMMENDED, more = stringResource(R.string.customize_more_styles), asks = true,
+            // The one in use is the page as it is, changes and all.
+            onTry = { s -> scope.tryOut(s?.takeIf { it != current }?.let { { p: DisplayPrefs -> Styles.whole(p, it) } }) },
+        ) { s -> if (s != null && (s != current || changes.isNotEmpty())) asking = s }
     }
-    asking?.let { (style, kept) ->
-        StyleEverywhere(scope.container, style, kept) { everywhere ->
-            asking = null
-            if (everywhere) scope.container.backToStyle(style, kept)
+    asking?.let { style ->
+        if (style == current) BackToStyle(scope.container, style, changes) { asking = null }
+        else {
+            val replaced = Styles.replaces(prefs, style, tv = true, libraryViews, own)
+            UseStyle(scope.container, prefs, style, replaced, onUse = { scope.container.backToStyle(style, replaced); scope.preview?.keep() }) { asking = null }
         }
     }
 }
 
-internal fun LazyListScope.styleFine(scope: CustomizeScope, first: FocusRequester) = item(key = "style-fine") {
+// ---- Colors ----
+
+/** The theme, called Colors here (its lettering and corners come with it), then the accent and true black. */
+internal fun LazyListScope.colorsQuestion(scope: CustomizeScope, first: FocusRequester) = item(key = "colors") {
     val prefs = scope.prefs
     val style = prefs.style
     Column {
-        ChoiceLine(
-            stringResource(R.string.pages_theme), AppTheme.entries.map { Choice(it, stringResource(themeName(it))) }, prefs.appTheme, Modifier.focusRequester(first),
-            changed = style != null && style.theme != null && prefs.appTheme != style.theme,
+        ChoiceList(
+            AppTheme.entries.map { Choice(it, stringResource(themeName(it))) }, prefs.appTheme, first,
             onTry = { t -> scope.tryOut(t?.let { { p: DisplayPrefs -> p.copy(appTheme = it) } }) },
         ) { t -> scope.save { it.copy(appTheme = t) } }
+        Spacer(Modifier.height(10.dp))
         ChoiceLine(
             stringResource(R.string.pages_accent), AccentMode.entries.map { Choice(it, it.label.text()) }, prefs.accent,
-            changed = style != null && prefs.accent != AccentMode.THEME,
+            changed = style != null && style.sets(StyleSetting.ACCENT) && prefs.accent != style.settings.accent,
             onTry = { a -> scope.tryOut(a?.let { { p: DisplayPrefs -> p.copy(accent = it) } }) },
         ) { a -> scope.save { it.copy(accent = a) } }
         Switched(stringResource(R.string.pages_true_black), prefs.trueBlack, detail = stringResource(R.string.pages_true_black_detail)) { scope.save { it.copy(trueBlack = !it.trueBlack) } }
@@ -266,9 +305,9 @@ internal fun LazyListScope.styleFine(scope: CustomizeScope, first: FocusRequeste
 
 // ---- Layout ----
 
-/** A list with a view of its own (a library's All, Genres…) asks for that; pages of rows ask how the page is laid out. */
+/** How every page is laid out, or this one; a list with a view of its own (a library's All, Genres…) asks for that first. */
 internal fun LazyListScope.layoutQuestion(scope: CustomizeScope, first: FocusRequester) {
-    val view = scope.view
+    val view = scope.view.takeIf { !scope.everyPage }
     if (view != null) {
         viewItems(view, if (scope.nav.from == null) first else FocusRequester())
         if (view.wholeLibrary) item(key = "every-library") {
@@ -284,12 +323,23 @@ internal fun LazyListScope.layoutQuestion(scope: CustomizeScope, first: FocusReq
     item(key = "layout") { PageLayouts(scope, first, start = view == null) }
 }
 
+/** A page's layout chosen; [look] null: the same as every page's. */
+private data class LayoutPick(val look: PageLook?)
+
+/** [set] kept where this place in the panel reaches: for every page that has no layout of its own, or for this page alone. */
+private fun CustomizeScope.withLayout(prefs: DisplayPrefs, set: PageLook): DisplayPrefs =
+    if (everyPage) PageLooks.chooseForEvery(prefs, set) else PageLooks.choose(prefs, owner, set, everyPage = false)
+
+/** The layout this place in the panel is about. */
+private val CustomizeScope.layoutHere: PageLook get() = if (everyPage) PageLooks.defaults(prefs, owner) else PageLooks.resolved(prefs, owner)
+
 @Composable
 private fun PageLayouts(scope: CustomizeScope, first: FocusRequester, start: Boolean) {
     val prefs = scope.prefs
     val owner = scope.owner
-    val every = scope.everyPage(CustomizeQuestion.LAYOUT)
-    val look = PageLooks.resolved(prefs, owner)
+    val every = scope.everyPage
+    val own = PageLooks.hasOwn(prefs, owner)
+    val look = scope.layoutHere
     val saved = rememberSavedLayouts(scope.container)
     var asking by remember { mutableStateOf<String?>(null) }
     val style = prefs.style
@@ -297,24 +347,22 @@ private fun PageLayouts(scope: CustomizeScope, first: FocusRequester, start: Boo
     val named = listOfNotNull(
         // The style's own first, where it isn't one of those below; then this page's, once fine-tuned.
         styles?.takeIf { LayoutPreset.matching(it) == null }?.let { Choice(it, stringResource(R.string.customize_styles_own, styleName(style)), stringResource(R.string.customize_styles_own_detail)) },
-        look.takeIf { it != styles && LayoutPreset.matching(it) == null && saved.none { s -> s.look == it } }?.let { Choice(it, stringResource(R.string.customize_panel_your_own), stringResource(R.string.customize_layout_own_detail)) },
+        look.takeIf { (every || own) && it != styles && LayoutPreset.matching(it) == null && saved.none { s -> s.look == it } }?.let { Choice(it, stringResource(R.string.customize_panel_your_own), stringResource(R.string.customize_layout_own_detail)) },
     ) + LayoutPreset.entries.map { Choice(it.look, it.label.text(), it.detail.text()) }
     val yours = stringResource(R.string.layout_picker_yours)
     val mine = saved.filter { s -> named.none { it.value == s.look } }.distinctBy { it.look }.mapIndexed { i, l -> Choice(l.look, l.name, group = yours.takeIf { i == 0 }) }
+    val same = if (every) emptyList() else listOf(Choice(LayoutPick(null), stringResource(R.string.customize_same_as_every), stringResource(R.string.customize_same_as_every_layout, pageLayoutName(saved, style, PageLooks.defaults(prefs, owner)))))
+    fun picked(p: DisplayPrefs, pick: LayoutPick) = if (pick.look == null) PageLooks.reset(p, owner) else scope.withLayout(p, pick.look)
     Column {
-        AppliesTo(scope, CustomizeQuestion.LAYOUT)
         ChoiceList(
-            named + mine, look, if (start) scope.start(first) else null,
-            onTry = { l -> scope.tryOut(l?.let { { p: DisplayPrefs -> PageLooks.choose(p, owner, it, every) } }) },
-        ) { l -> scope.save { PageLooks.choose(it, owner, l, every) } }
+            same + (named + mine).map { Choice(LayoutPick(it.value), it.name, it.detail, it.group) }, LayoutPick(look.takeIf { every || own }), if (start) scope.start(first) else null,
+            onTry = { l -> scope.tryOut(l?.let { { p: DisplayPrefs -> picked(p, it) } }) },
+        ) { l -> scope.save { picked(it, l) } }
         Way(stringResource(R.string.layout_save_more), Modifier.padding(top = 8.dp), detail = dev.raven.core.pages.SavedLayouts.matching(saved, look)?.let { stringResource(R.string.layout_saved_as, it.name) }) { asking = "save" }
         if (saved.isNotEmpty()) Way(stringResource(R.string.layout_manage_more)) { asking = "manage" }
-        // From a page with its own layout: every page takes it, or it goes back to theirs. Both ask first.
-        if (PageLooks.hasOwn(prefs, owner)) {
-            Way(stringResource(R.string.customize_panel_save_default_more)) { asking = "every" }
-            Way(stringResource(R.string.customize_panel_reset_default_more)) { asking = "back" }
-        }
-        FineTune(scope, CustomizeQuestion.LAYOUT, first, R.string.customize_layout_fine)
+        // A page's own layout can become every page's, which asks first.
+        if (!every && own) Way(stringResource(R.string.customize_panel_save_default_more)) { asking = "every" }
+        FineTune(scope, CustomizeQuestion.LAYOUT, first, if (every) R.string.customize_layout_fine else R.string.customize_layout_fine_page)
     }
     when (asking) {
         "manage" -> ManageLayouts(scope.container, saved) { asking = null }
@@ -323,34 +371,24 @@ private fun PageLayouts(scope: CustomizeScope, first: FocusRequester, start: Boo
             stringResource(R.string.customize_panel_save_default_title),
             listOf(stringResource(R.string.customize_panel_save_default_body)) + defaultLayoutLines(scope.container, prefs, except = owner),
             action = stringResource(R.string.customize_panel_save_default),
-            onConfirm = { scope.nav.everyPage = null; scope.container.changePrefs { PageLooks.saveAsDefault(it, owner) } },
-            onDismiss = { asking = null },
-        )
-        "back" -> ConfirmChange(
-            stringResource(R.string.customize_panel_reset_default_title),
-            listOf(stringResource(R.string.customize_panel_reset_default_body)),
-            action = stringResource(R.string.customize_panel_reset_default),
-            onConfirm = { scope.nav.everyPage = null; scope.container.changePrefs { PageLooks.reset(it, owner) } },
+            onConfirm = { scope.container.changePrefs { PageLooks.saveAsDefault(it, owner) } },
             onDismiss = { asking = null },
         )
     }
 }
 
-/** Each part of a layout on its own, then what every page has beside its rows. */
+/** Each part of a layout on its own; for every page, then what they all have beside their rows. */
 internal fun LazyListScope.layoutFine(scope: CustomizeScope, first: FocusRequester) = item(key = "layout-fine") {
     val prefs = scope.prefs
-    val owner = scope.owner
-    val every = scope.everyPage(CustomizeQuestion.LAYOUT)
-    val look = PageLooks.resolved(prefs, owner)
+    val look = scope.layoutHere
     val styles = prefs.style?.let { styleLook(it) }
     val arrangement = look.arrangement ?: PageArrangement.ROWS
     Column {
-        AppliesTo(scope, CustomizeQuestion.LAYOUT)
         @Composable
         fun <T> part(label: Int, choices: List<Choice<T>>, read: (PageLook) -> T?, modifier: Modifier = Modifier, set: (T) -> PageLook) = ChoiceLine(
             stringResource(label), choices, read(look), modifier, changed = styles != null && read(look) != read(styles),
-            onTry = { v -> scope.tryOut(v?.let { { p: DisplayPrefs -> PageLooks.choose(p, owner, set(it), every) } }) },
-        ) { v -> scope.save { PageLooks.choose(it, owner, set(v), every) } }
+            onTry = { v -> scope.tryOut(v?.let { { p: DisplayPrefs -> scope.withLayout(p, set(it)) } }) },
+        ) { v -> scope.save { scope.withLayout(it, set(v)) } }
         part(R.string.customize_panel_arrangement, PageArrangement.entries.map { Choice(it, it.label.text(), it.note.text()) }, { it.arrangement }, Modifier.focusRequester(first)) { PageLook(arrangement = it) }
         // Stacked rows keep their summary at the top left: no corner to choose there.
         if (arrangement != PageArrangement.STACKED) part(R.string.customize_panel_caption_corner, CaptionCorner.entries.map { Choice(it, it.label.text()) }, { it.captionCorner }) { PageLook(captionCorner = it) }
@@ -367,7 +405,9 @@ internal fun LazyListScope.layoutFine(scope: CustomizeScope, first: FocusRequest
             part(R.string.customize_panel_card_corners, CardCorners.entries.map { Choice(it, it.label.text()) }, { it.cardCorners }) { PageLook(cardCorners = it) }
             part(R.string.customize_panel_card_spacing, CardSpacing.entries.map { Choice(it, it.label.text()) }, { it.cardSpacing }) { PageLook(cardSpacing = it) }
         }
-        Heading(stringResource(R.string.customize_every_page))
+        // The rest is one setting for them all.
+        if (!scope.everyPage) return@Column
+        Spacer(Modifier.height(10.dp))
         Switched(stringResource(R.string.pages_row_marker), prefs.tvRowMarker, detail = "3 / 9") { scope.save { it.copy(tvRowMarker = !it.tvRowMarker) } }
         Switched(stringResource(R.string.pages_clock), prefs.tvClock) { scope.save { it.copy(tvClock = !it.tvClock) } }
         Switched(stringResource(R.string.pages_caption_box), prefs.tvCaptionBox) { scope.save { it.copy(tvCaptionBox = !it.tvCaptionBox) } }
@@ -394,9 +434,9 @@ internal fun LazyListScope.layoutFine(scope: CustomizeScope, first: FocusRequest
 internal enum class RowsReach { ROW, PAGE, EVERY }
 
 internal fun CustomizeScope.reach(rows: RowsNow): RowsReach = when {
-    nav.thisRow && rows.row != null && vm != null -> RowsReach.ROW
     // A page whose rows aren't known (a list) has none to change alone.
-    everyPage(CustomizeQuestion.ROWS) || rows.all.isEmpty() -> RowsReach.EVERY
+    everyPage || rows.all.isEmpty() -> RowsReach.EVERY
+    nav.thisRow && rows.row != null && vm != null -> RowsReach.ROW
     else -> RowsReach.PAGE
 }
 
@@ -476,6 +516,11 @@ internal fun layoutNote(scope: CustomizeScope, reach: RowsReach): String? = when
 }
 
 internal fun LazyListScope.rowsQuestion(scope: CustomizeScope, rows: RowsNow, first: FocusRequester) = item(key = "rows") {
+    // A list has no rows whose look could be its own: only its sections to arrange.
+    if (!scope.everyPage && rows.all.isEmpty()) {
+        Column { OnThePage(scope, first) }
+        return@item
+    }
     val nav = scope.nav
     val vm = scope.vm
     val reach = scope.reach(rows)
@@ -493,8 +538,10 @@ internal fun LazyListScope.rowsQuestion(scope: CustomizeScope, rows: RowsNow, fi
         RowsReach.EVERY -> scope.prefs.rowLook == null
     }
     val picks = looks.map { RowPick.matching(it) }.distinct()
+    val fullArt = if (reach == RowsReach.EVERY) scope.prefs.tvArrangement == PageArrangement.FULL_ART else scope.fullArt
     val current = when {
-        scope.fullArt -> RowsChoice(RowPick.ONE_TITLE)
+        reach == RowsReach.PAGE && plain -> RowsChoice(null)
+        fullArt -> RowsChoice(RowPick.ONE_TITLE)
         plain -> RowsChoice(null)
         picks.size == 1 && picks[0] != null -> RowsChoice(picks[0])
         else -> RowsChoice(null, asItIs = true)
@@ -504,15 +551,14 @@ internal fun LazyListScope.rowsQuestion(scope: CustomizeScope, rows: RowsNow, fi
         current, if (looks.map { it.styleLabel }.distinct().size == 1) looks[0].styleLabel.text() else stringResource(R.string.customize_rows_mixed), stringResource(R.string.customize_rows_own_detail),
     ))
     val come = Choice(
-        RowsChoice(null), stringResource(if (reach == RowsReach.EVERY) R.string.customize_rows_as_they_come else R.string.customize_rows_as_every),
+        RowsChoice(null), stringResource(if (reach == RowsReach.EVERY) R.string.customize_rows_as_they_come else R.string.customize_same_as_every),
         stringResource(if (reach == RowsReach.EVERY) R.string.customize_rows_as_they_come_detail else R.string.customize_rows_as_every_detail),
     )
     Column {
-        if (rows.row != null && vm != null) Row(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!scope.everyPage && rows.row != null && vm != null) Row(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = !nav.thisRow, onClick = { nav.from = null; nav.thisRow = false }) { Text(stringResource(R.string.customize_every_row)) }
             FilterChip(selected = nav.thisRow, onClick = { nav.from = null; nav.thisRow = true }) { Text(rows.row.title.text(), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         }
-        if (!nav.thisRow && rows.all.isNotEmpty()) AppliesTo(scope, CustomizeQuestion.ROWS)
         ChoiceList(
             asItIs + come + RowPick.entries.map { p -> Choice(RowsChoice(p), p.label.text(), listOfNotNull(p.detail.text(), note?.takeIf { p != RowPick.ONE_TITLE }).joinToString(" ")) },
             current, scope.start(first),
@@ -547,7 +593,7 @@ internal fun LazyListScope.rowsQuestion(scope: CustomizeScope, rows: RowsNow, fi
             Way(stringResource(R.string.customize_panel_hide_row)) { vm.setHidden(entry.id, true); scope.onClose() }
             if (renaming) NameDialog(stringResource(R.string.customize_panel_rename_row), vm.titleOf(entry).text(), onDismiss = { renaming = false }) { vm.rename(entry.id, it); renaming = false }
         }
-        OnThePage(scope)
+        if (!scope.everyPage) OnThePage(scope)
         FineTune(scope, CustomizeQuestion.ROWS, first, R.string.customize_rows_fine)
     }
     asking?.let { d ->
@@ -557,19 +603,18 @@ internal fun LazyListScope.rowsQuestion(scope: CustomizeScope, rows: RowsNow, fi
 
 /** What's on the page: its rows in order, hidden and added (Edit rows), and its sections. */
 @Composable
-private fun OnThePage(scope: CustomizeScope) {
+private fun OnThePage(scope: CustomizeScope, first: FocusRequester? = null) {
     val owner = scope.owner
     val libraryId = owner.removePrefix("library/").takeIf { owner.startsWith("library/") }
-    // More from… pages are one row: nothing on them to arrange.
+    if (!scope.arranges) return
     val vm = scope.vm.takeIf { owner != PageKeys.MORE_FROM }
-    val hasSections = owner == PageKeys.HOME || libraryId != null
-    if (vm == null && !hasSections) return
+    val start = if (first != null) Modifier.focusRequester(first) else Modifier
     var open by remember { mutableStateOf<String?>(null) }
     val sectionHost = dev.raven.tv.ui.home.LocalSectionHost.current
     val section = sectionHost?.let { h -> h.sections.firstOrNull { it.id == h.current }?.label?.text() }
     Heading(stringResource(R.string.customize_on_the_page))
-    if (vm != null) Way(stringResource(R.string.customize_panel_edit_rows), detail = stringResource(R.string.customize_edit_rows_detail)) { open = "rows" }
-    if (hasSections) Way(stringResource(R.string.customize_panel_sections), detail = stringResource(R.string.customize_sections_detail)) { open = "sections" }
+    if (vm != null) Way(stringResource(R.string.customize_panel_edit_rows), start, detail = stringResource(R.string.customize_edit_rows_detail)) { open = "rows" }
+    if (scope.hasSections) Way(stringResource(R.string.customize_panel_sections), if (vm == null) start else Modifier, detail = stringResource(R.string.customize_sections_detail)) { open = "sections" }
     when (open) {
         "rows" -> vm?.let { dev.raven.tv.ui.rows.PageEditor(section ?: scope.name, it, scope.container.server, libraryId = libraryId, onDone = { open = null }) }
         // A fixed-size dialog, not TvDialog: the sections page is a lazy list, and TvDialog's scrolling column would
@@ -593,9 +638,8 @@ internal fun LazyListScope.rowsFine(scope: CustomizeScope, rows: RowsNow, first:
     item(key = "ask") {
         val d = asking.value
         if (d != null) AskEveryRow(scope, rows, d, except = null, onConfirm = { picker.useOnEvery(d) }, onDismiss = { asking.value = null; if (scope.preview?.kept != true) picker.tryOut(null) })
-        if (reach != RowsReach.ROW && rows.all.isNotEmpty()) AppliesTo(scope, CustomizeQuestion.ROWS)
     }
-    val fullArt = scope.fullArt
+    val fullArt = if (reach == RowsReach.EVERY) scope.prefs.tvArrangement == PageArrangement.FULL_ART else scope.fullArt
     rowLookItems(
         // Only one row goes back to how it comes from here: for every row that's a choice of its own.
         if (reach == RowsReach.ROW) row else row.copy(defaultDisplay = display), display, onChange = { d -> picker.save { d } }, first, fullArt = fullArt,
@@ -604,10 +648,9 @@ internal fun LazyListScope.rowsFine(scope: CustomizeScope, rows: RowsNow, first:
     )
     // This look reaching every row. Not from full art: it shows no row's cards.
     if (reach == RowsReach.ROW && !fullArt) item(key = "every-row") { EveryRow(scope, rows, row, display) }
-    item(key = "rows-everywhere") {
+    if (reach == RowsReach.EVERY) item(key = "rows-everywhere") {
         val prefs = scope.prefs
         Column {
-            Heading(stringResource(R.string.customize_every_page))
             ChoiceLine(
                 stringResource(R.string.pages_card_titles), CardTitles.entries.map { Choice(it, it.label.text()) }, prefs.cardTitles,
                 changed = prefs.style?.let { it.settings.cardTitles != prefs.cardTitles } == true,
@@ -678,17 +721,22 @@ private data class Ground(val backdrop: PageBackdrop?)
 
 internal fun LazyListScope.atmosphereQuestion(scope: CustomizeScope, first: FocusRequester) = item(key = "atmosphere") {
     val prefs = scope.prefs
-    val owner = scope.owner
-    val every = scope.everyPage(CustomizeQuestion.ATMOSPHERE)
+    val every = scope.everyPage
+    val owner = if (every) PageKeys.EVERY else scope.owner
+    val own = !every && Atmosphere.hasOwn(prefs, owner)
     // On one page, where every page has a background, "no choice" is theirs, not automatic.
     val shared = prefs.pageBackdrops[PageKeys.EVERY] != null && !every
     val automatic = Choice(
-        Ground(null), stringResource(if (shared) R.string.customize_as_every_page else R.string.page_setup_background_automatic),
+        Ground(null), stringResource(if (shared) R.string.customize_same_as_every else R.string.page_setup_background_automatic),
         stringResource(if (shared) R.string.customize_as_every_page_detail else R.string.page_setup_background_automatic_detail),
     )
-    val ground = (if (every) Atmosphere.backdrop(prefs, owner) else prefs.pageBackdrops[owner])
+    val ground = prefs.pageBackdrops[owner]
     Column {
-        AppliesTo(scope, CustomizeQuestion.ATMOSPHERE)
+        // All of it at once; each part below can then be this page's own.
+        if (!every) ChoiceList(
+            listOf(Choice(true, stringResource(R.string.customize_same_as_every), stringResource(R.string.customize_same_as_every_atmosphere))), !own, if (own) null else scope.start(first),
+            onTry = { s -> scope.tryOut(s?.let { { p: DisplayPrefs -> Atmosphere.likeEveryPage(p, owner) } }) },
+        ) { scope.save { Atmosphere.likeEveryPage(it, owner) } }
         ChoiceLine(
             stringResource(R.string.page_setup_background), listOf(automatic) + PageBackdrop.entries.map { Choice(Ground(it), it.label.text(), it.detail.text()) }, Ground(ground),
             onTry = { g -> scope.tryOut(g?.let { { p: DisplayPrefs -> Atmosphere.withBackdrop(p, owner, it.backdrop, every) } }) },
@@ -698,7 +746,7 @@ internal fun LazyListScope.atmosphereQuestion(scope: CustomizeScope, first: Focu
         }
         Heading(stringResource(R.string.customize_page_theme))
         ChoiceList(
-            PageTheme.entries.map { Choice(it, it.label.text(), it.detail.text()) }, Atmosphere.theme(prefs, owner), scope.start(first),
+            PageTheme.entries.map { Choice(it, it.label.text(), it.detail.text()) }, Atmosphere.theme(prefs, owner), if (every || own) scope.start(first) else null,
             few = PageTheme.RECOMMENDED, more = stringResource(R.string.customize_more_themes),
             onTry = { t -> scope.tryOut(t?.let { { p: DisplayPrefs -> Atmosphere.withTheme(p, owner, it, every) } }) },
         ) { t -> scope.save { Atmosphere.withTheme(it, owner, t, every) } }

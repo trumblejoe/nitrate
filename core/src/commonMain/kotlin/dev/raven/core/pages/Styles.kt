@@ -214,10 +214,44 @@ enum class StyleSetting(val label: Words, val tvOnly: Boolean = false, val mobil
         LIBRARY_VIEW -> p.libraryView.label
     }
 
+    /** Which part of the look it belongs to, as Customize divides it. */
+    val part: StylePart get() = when (this) {
+        THEME, ACCENT -> StylePart.COLORS
+        MENU, RAIL_STAYS -> StylePart.MENU
+        HOME, MOBILE_HOME, CAPTION_CORNER, CAPTION_SIZE, ROW_PLACE, ROW_EXTENT, CARD_CORNERS, CARD_SPACING, FOCUS -> StylePart.LAYOUT
+        ROW_LOOK, CARD_TITLES, PROGRESS -> StylePart.ROWS
+        DETAILS_LOOK, DETAILS_LAYOUT, SHOW_LAYOUT, SEASON_LAYOUT -> StylePart.TITLES
+        LIBRARY_VIEW -> StylePart.LIBRARIES
+    }
+
     /** Whether this app has the setting at all (phones, tablets, iPhone and Windows leave out the TV's own, the TV theirs). */
     fun on(tv: Boolean): Boolean = if (tv) !mobileOnly else !tvOnly
 
     private companion object { const val AS_THEY_COME = "" }
+}
+
+/** The parts of the look a style replaces, in the order they're listed before it does. */
+enum class StylePart(val label: Words) {
+    COLORS(words("style_part_colors")),
+    LAYOUT(words("style_part_layout")),
+    ROWS(words("style_part_rows")),
+    TITLES(words("style_part_titles")),
+    LIBRARIES(words("style_part_libraries")),
+    MENU(words("style_part_menu")),
+}
+
+/** One part of the look a style would change: the [first] setting of it that differs, and how many [more] do. */
+data class StylePartChange(val part: StylePart, val first: StyleSetting, val more: Int) {
+    /** "Dial → Side rail"; "Stacked rows → Full art, and 3 more"; "Card titles: Always → Never", where the part's name alone wouldn't say what that is. */
+    fun says(now: Words, next: Words): Words {
+        val change = if (first in PLAIN) words("style_part_change", now, next) else words("style_part_change_named", first.label, now, next)
+        return if (more == 0) change else words("style_part_more", change, more)
+    }
+
+    private companion object {
+        /** The settings their part is known by. */
+        val PLAIN = setOf(StyleSetting.THEME, StyleSetting.HOME, StyleSetting.MOBILE_HOME, StyleSetting.DETAILS_LOOK, StyleSetting.LIBRARY_VIEW, StyleSetting.MENU)
+    }
 }
 
 /** Something changed since the style was picked: a setting, a page with a layout of its own ([Page.pageKey]), a library shown in a view of its own, or a row with a look of its own ([Row.key]). */
@@ -234,6 +268,23 @@ data class StyleState(val style: AppStyle?, val changes: List<StyleChange>)
 object Styles {
     /** [prefs] with [style] picked: its settings, and pages with a layout of their own kept (listed as changes). */
     fun pick(prefs: DisplayPrefs, style: AppStyle): DisplayPrefs = style.settle(prefs).copy(style = style)
+
+    /** [prefs] with [style] picked for everything: pages with a layout of their own take it too. */
+    fun whole(prefs: DisplayPrefs, style: AppStyle): DisplayPrefs = reset(prefs.copy(style = style))
+
+    /**
+     * What picking [style] for everything would replace, said before it does: the settings it sets that are something
+     * else now, and the pages (the TV's, on every app, since they go too), libraries and rows with a look of their own.
+     */
+    fun replaces(prefs: DisplayPrefs, style: AppStyle, tv: Boolean, libraryViews: Map<String, Set<BrowseView>> = emptyMap(), rows: Collection<String> = emptyList()): List<StyleChange> {
+        val here = state(prefs.copy(style = style), tv, libraryViews, rows).changes
+        return if (tv) here else here + state(prefs.copy(style = style), tv = true).changes.filterIsInstance<StyleChange.Page>()
+    }
+
+    /** The settings among [changes], by the part of the look they belong to. */
+    fun byPart(changes: List<StyleChange>): List<StylePartChange> =
+        changes.filterIsInstance<StyleChange.Setting>().groupBy { it.setting.part }.toList().sortedBy { it.first }
+            .map { (part, of) -> StylePartChange(part, of.first().setting, of.size - 1) }
 
     /**
      * The user's style and what differs from it on this app ([tv]: the TV's own settings count too).
