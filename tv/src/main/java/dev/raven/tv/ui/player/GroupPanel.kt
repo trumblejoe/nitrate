@@ -40,12 +40,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import dev.raven.tv.R
 
-/**
- * The player's group button's words: the group's name ("Tommy & Suzy") or "Live Group Session ·
- * Tommy". Null: no group here, no button (the chat has its own Chat button).
- */
-internal fun groupButtonLabel(chip: WithChip?): dev.raven.core.words.Words? = chip?.button
-
 /** The group panel wired to the app (see [GroupPanel]). */
 @Composable
 internal fun PlayerGroupPanel(

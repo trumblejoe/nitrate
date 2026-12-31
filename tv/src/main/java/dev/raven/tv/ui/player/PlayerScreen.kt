@@ -341,9 +341,12 @@ fun PlayerScreen(
         positionMs = { player.currentPosition }, durationMs = { player.duration.coerceAtLeast(0L) },
         segments = { session.segments.value },
     )
-    val withChip = company?.chip?.collectAsState()?.value
+    // Only what's drawn of it is read here: the group's own news (where others are, a resume point) comes in
+    // while a title plays, and read whole it rebuilt the player each time.
+    val withChip = company?.chip?.collectAsState()
+    val chipFace by remember(withChip) { derivedStateOf { withChip?.value?.let(::ChipFace) } }
     // The group button (counting for, Live Group Session): only where a group is involved.
-    val groupLabel = groupButtonLabel(withChip).takeIf { !easy }
+    val groupLabel = chipFace?.button.takeIf { !easy }
     // The Chat button (its strip across the bottom), with a dot when something popped up since it was last open.
     val chatNew = (groupChat?.unread?.collectAsState()?.value ?: 0) > 0
     val chatLabel = stringResource(R.string.player_screen_chat).takeIf { chatAvailable && !easy }
@@ -917,7 +920,7 @@ fun PlayerScreen(
                     PlayerAction(stringResource(R.string.player_screen_subtitles), ready) { panel = Panel.SUBTITLES },
                     // The group button (who it counts for, Live Group Sessions); in easy mode only who it counts for, said beside the buttons.
                     // The viewing pill: the people mark and the group, or the check and Individual (one look on the page and here).
-                    groupLabel?.let { PlayerAction(it.text(), key = WITH_KEY, icon = if (withChip?.isGroup == true) dev.raven.tv.ui.partners.GroupIcon else if (withChip?.isList == true) androidx.compose.material.icons.Icons.AutoMirrored.Filled.List else androidx.compose.material.icons.Icons.Filled.Check) { toggle(Panel.GROUP) } },
+                    groupLabel?.let { PlayerAction(it.text(), key = WITH_KEY, icon = if (chipFace?.isGroup == true) dev.raven.tv.ui.partners.GroupIcon else if (chipFace?.isList == true) androidx.compose.material.icons.Icons.AutoMirrored.Filled.List else androidx.compose.material.icons.Icons.Filled.Check) { toggle(Panel.GROUP) } },
                     // The chat: the last few messages and a row to answer from, over the picture.
                     chatLabel?.let { PlayerAction(it, key = CHAT_KEY, mark = chatNew, markWords = stringResource(R.string.player_screen_new_messages)) { chatWhole = false; panel = Panel.CHAT } },
                     PlayerAction(stringResource(R.string.player_screen_more), ready) { panel = Panel.MORE }.takeIf { !easy },
@@ -941,36 +944,36 @@ fun PlayerScreen(
                 ),
                 // Down opens More (not in easy mode, which has no More).
                 onDown = { if (!easy && ready) panel = Panel.MORE },
-                note = withChip?.label?.takeIf { easy }?.text(),
+                note = chipFace?.label?.takeIf { easy }?.text(),
                 onButtonsPlaced = { buttonsRow = it },
             )
         } }
 
-        if (groupChat != null && chatAvailable) PlayerChat(
+        if (groupChat != null && chatAvailable) Reading({ withChip?.value }) { chip -> PlayerChat(
             // Over the picture: messages pass by at the top left; Chat brings them back to answer; Show all has the whole conversation.
-            watchGroups, withChip, item, groupChat,
+            watchGroups, chip, item, groupChat,
             chatTitle = groupSession?.title ?: syncGroup?.name ?: noteGroups.firstOrNull()?.title,
             open = panel == Panel.CHAT && chatLabel != null, whole = chatWhole,
             onShowAll = { chatWhole = true },
             onDone = { if (panel == Panel.CHAT) { chatFaded[0] = true; controlsVisible = false; panel = Panel.NONE } },
             onTurn = ::turnGroupChat, positionMs = { player.currentPosition }, below = notice != null,
-        )
-        if (panel == Panel.GROUP && groupLabel != null && withChip != null) {
+        ) }
+        if (panel == Panel.GROUP && groupLabel != null) Reading({ withChip?.value }) { chip ->
             // Back goes back a page, then closes it; focus returns to the group button.
-            PlayerGroupPanel(
-                watchGroups, company, withChip, item, positionMs = { player.currentPosition }, onClose = { panel = Panel.NONE },
+            if (chip != null) PlayerGroupPanel(
+                watchGroups, company, chip, item, positionMs = { player.currentPosition }, onClose = { panel = Panel.NONE },
                 modifier = Modifier.align(Alignment.TopEnd),
             )
         }
         if (groupChat != null && chatLabel != null && item != null) {
             // The chat on the user's phones' remotes too: what they send is posted here, as this TV.
             val chatPicks by remember(groupChat, watchGroups) { watchGroups?.chatPicks(groupChat) ?: groupChat.picks }.collectAsState(groupChat.picks.value)
-            ChatOnPhones(
+            Reading({ dev.raven.core.partners.WithChip.chatWho(withChip?.value, groupSession?.title ?: syncGroup?.name ?: noteGroups.firstOrNull()?.title) }) { who -> ChatOnPhones(
                 remote, repository.deviceId, item!!.id, groupChat,
-                who = dev.raven.core.partners.WithChip.chatWho(withChip, groupSession?.title ?: syncGroup?.name ?: noteGroups.firstOrNull()?.title).text(),
+                who = who.text(),
                 onSaid = { watchGroups?.replySent(it, chatPicks) },
                 picks = chatPicks, positionMs = { player.currentPosition }, onTurn = ::turnGroupChat,
-            )
+            ) }
         }
         if (showUpNext && nextUp != null) {
             // Read once (the card counts down by itself), not from the clock state, so the screen isn't rebuilt by it.
@@ -1284,6 +1287,11 @@ private fun androidx.compose.foundation.layout.BoxScope.PromptCorner(small: Modi
 /** [read] read in a scope of its own, so a value that changes often (the clock) redraws only [content]. */
 @Composable
 internal fun <T> Reading(read: () -> T, content: @Composable (T) -> Unit) = content(read())
+
+/** What the controls draw of who it's watched with ([dev.raven.core.partners.WithChip]): the same while only the group's own news changes. */
+private data class ChipFace(val button: dev.raven.core.words.Words, val isGroup: Boolean, val isList: Boolean, val label: dev.raven.core.words.Words) {
+    constructor(chip: dev.raven.core.partners.WithChip) : this(chip.button, chip.isGroup, chip.isList, chip.label)
+}
 
 /** [content] in a scope of its own: what it reads rebuilds only it, never the screen around it. */
 @Composable

@@ -150,7 +150,8 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
     }
     // The TV screens of plugins that are switched on.
     val enabledIds by container.plugins.enabledIds.collectAsState(emptySet())
-    val enabledPlugins = TV_PLUGIN_UI.filter { it.pluginId in enabledIds }
+    val enabledPlugins = remember(enabledIds) { TV_PLUGIN_UI.filter { it.pluginId in enabledIds } }
+    val playerPanels = remember(enabledPlugins) { enabledPlugins.filterIsInstance<PlayerPanel>() }
     val pluginContext = remember(container, gate) { PluginContext(container) { item, ms -> gate.play(item, startMs = ms) } }
     // Display choices belong to the signed-in user, known only after sign-in.
     val backEntry by nav.currentBackStackEntryAsState()
@@ -845,98 +846,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
         }
         rollingOnPage(rolling, container.playersOpen)
         composable<PlayerRoute>(enterTransition = playerEnters) { entry ->
-            LaunchedEffect(Unit) {
-                container.themeMusic.stop()
-                // A video takes over from the music.
-                container.listening?.pause()
-            }
-            // Leaving the player: what was watched with partners counts for them too.
-            androidx.compose.runtime.DisposableEffect(Unit) { onDispose { container.afterWatching() } }
-            // Counted while it's open, so an update never installs under it (AppContainer.busyPlaying).
-            androidx.compose.runtime.DisposableEffect(Unit) {
-                container.playersOpen.value++
-                onDispose { container.playersOpen.value-- }
-            }
-            val route = entry.toRoute<PlayerRoute>()
-            // The player's own check (test plays aside): queues, Up Next, Play on and SyncPlay all arrive here.
-            dev.raven.tv.ui.family.UnlockedOnly(
-                container.family, route.itemId,
-                load = { id -> container.server.getItem(id) },
-                onRefused = { nav.popBackStack() },
-                check = !route.test,
-                allow = { id -> container.mayPlayId(id) { container.server.getItem(it) } },
-            ) {
-            PlayerScreen(
-                repository = container.server,
-                playbackSettings = container.playbackSettings,
-                itemId = route.itemId,
-                fromStart = route.fromStart,
-                onExit = { nav.popBackStack() },
-                panels = enabledPlugins.filterIsInstance<PlayerPanel>(),
-                pluginContext = pluginContext,
-                trackMemory = container.trackMemory,
-                remote = container.remote,
-                // Back from an extra: on from where it was left.
-                startMs = entry.savedStateHandle.get<Long>(RESUME_AT) ?: route.startMs.takeIf { it >= 0 },
-                clipEndMs = route.clipEndMs.takeIf { it >= 0 },
-                // An extra plays on top; Back or its end comes back here, at the same spot.
-                onPlayExtra = if (route.clipEndMs < 0 && !route.test) { extra, at ->
-                    entry.savedStateHandle[RESUME_AT] = at
-                    nav.navigate(PlayerRoute(extra.id, fromStart = true))
-                } else null,
-                audioIndex = route.audioIndex.takeIf { it != NO_TRACK },
-                subtitleIndex = route.subtitleIndex.takeIf { it != NO_TRACK },
-                describedAudio = container::prefersDescribedAudio,
-                // Up Next (episodes, a film's collection) only outside queues and "Watch from here".
-                onPlayNext = if (route.queue.isBlank() && route.channel.isBlank() && route.clipEndMs < 0 && !route.test) { next -> rolling.play { gate.play(next, origin = container.upNextOrigin(next)) } } else null,
-                syncPlay = container.syncPlay.takeIf { !route.test },
-                stillWatching = container.stillWatching,
-                skipWatch = container.skipWatch,
-                // Every playback (queues too) says whether it's a playlist sitting; only outside queues does the playlist give Up Next.
-                playlistNext = if (route.clipEndMs < 0 && !route.test) { item -> container.playlists.contextOf(item) } else null,
-                stillWatchingRewind = container::stillWatchingRewind,
-                reports = container,
-                capabilities = container.capabilities,
-                chat = container.chat,
-                groupChat = if (route.clipEndMs < 0 && !route.test) {
-                    val chatScope = rememberCoroutineScope()
-                    remember(route.itemId) { container.timelineChat(chatScope, live = true) }
-                } else null,
-                watchGroups = container.takeIf { route.clipEndMs < 0 && !route.test },
-                // The cast pop-up's way to the full person page: the player closes first (its place is kept as on any exit).
-                onOpenPerson = if (route.clipEndMs < 0 && !route.test) { p -> nav.popBackStack(); nav.navigate(PersonRoute(p.id, p.name)) } else null,
-                testPlay = if (route.test) { result -> scope.launch { container.saveTestPlay(result) } } else null,
-                onEnded = onEnded@{
-                    // Watched live with a group: on to the channel's next program, or whichever of its titles they choose (ContinuePrompt).
-                    if (container.groupSessions.rollsOn(route.itemId)) {
-                        scope.launch { if (!container.groupSessions.next() && nav.currentBackStackEntry == entry) nav.popBackStack() }
-                        return@onEnded
-                    }
-                    // Tuned in to a channel alone: its next program, chosen now that this one is watched.
-                    if (route.channel.isNotBlank()) {
-                        scope.launch {
-                            val next = container.playlists.nextOnChannel(dev.raven.core.channels.ChannelPlaying(route.channel, route.channelStartMs, route.itemId))
-                            // Left meanwhile: nothing opens.
-                            if (nav.currentBackStackEntry != entry) return@launch
-                            nav.popBackStack()
-                            next?.let(nav::playChannel)
-                        }
-                        return@onEnded
-                    }
-                    val next = route.queue.split(',').filter(String::isNotBlank)
-                    if (route.test && next.isNotEmpty()) {
-                        // A sample test: on to the next kind of file.
-                        nav.popBackStack()
-                        nav.navigate(PlayerRoute(next.first(), queue = next.drop(1).joinToString(","), test = true))
-                    } else if (next.isEmpty()) {
-                        nav.popBackStack()
-                    } else {
-                        nav.popBackStack()
-                        nav.playQueue(next)
-                    }
-                },
-            )
-            }
+            PlayerPage(container, nav, entry, gate, rolling, playerPanels, pluginContext, scope)
         }
     }
     }
@@ -1330,3 +1240,113 @@ private const val PLAYER_SCREEN = "Player"
 internal fun screenName(route: String?): String =
     route?.substringBefore('/')?.substringBefore('?')?.substringAfterLast('.')?.removeSuffix("Route")?.ifEmpty { null } ?: "Starting"
 
+/**
+ * The player's page. Apart from [RavenNavHost], and given only what stays the same while it's open: anything the
+ * app's frame hears (a watch group's news, a display setting synced, the page changing) draws the frame again, and
+ * with the player written there it was rebuilt whole each time, a pause of its controls on a slow TV.
+ */
+@Composable
+private fun PlayerPage(
+    container: AppContainer,
+    nav: androidx.navigation.NavHostController,
+    entry: androidx.navigation.NavBackStackEntry,
+    gate: dev.raven.tv.plugins.core.PlaybackGate,
+    rolling: RollingOn,
+    panels: List<PlayerPanel>,
+    pluginContext: PluginContext,
+    /** The app's own, which outlasts the page: what's kept as it closes. */
+    scope: kotlinx.coroutines.CoroutineScope,
+) {
+    LaunchedEffect(Unit) {
+        container.themeMusic.stop()
+        // A video takes over from the music.
+        container.listening?.pause()
+    }
+    // Leaving the player: what was watched with partners counts for them too.
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { container.afterWatching() } }
+    // Counted while it's open, so an update never installs under it (AppContainer.busyPlaying).
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        container.playersOpen.value++
+        onDispose { container.playersOpen.value-- }
+    }
+    val route = entry.toRoute<PlayerRoute>()
+    // The player's own check (test plays aside): queues, Up Next, Play on and SyncPlay all arrive here.
+    dev.raven.tv.ui.family.UnlockedOnly(
+        container.family, route.itemId,
+        load = { id -> container.server.getItem(id) },
+        onRefused = { nav.popBackStack() },
+        check = !route.test,
+        allow = { id -> container.mayPlayId(id) { container.server.getItem(it) } },
+    ) {
+    PlayerScreen(
+        repository = container.server,
+        playbackSettings = container.playbackSettings,
+        itemId = route.itemId,
+        fromStart = route.fromStart,
+        onExit = { nav.popBackStack() },
+        panels = panels,
+        pluginContext = pluginContext,
+        trackMemory = container.trackMemory,
+        remote = container.remote,
+        // Back from an extra: on from where it was left.
+        startMs = entry.savedStateHandle.get<Long>(RESUME_AT) ?: route.startMs.takeIf { it >= 0 },
+        clipEndMs = route.clipEndMs.takeIf { it >= 0 },
+        // An extra plays on top; Back or its end comes back here, at the same spot.
+        onPlayExtra = if (route.clipEndMs < 0 && !route.test) { extra, at ->
+            entry.savedStateHandle[RESUME_AT] = at
+            nav.navigate(PlayerRoute(extra.id, fromStart = true))
+        } else null,
+        audioIndex = route.audioIndex.takeIf { it != NO_TRACK },
+        subtitleIndex = route.subtitleIndex.takeIf { it != NO_TRACK },
+        describedAudio = container::prefersDescribedAudio,
+        // Up Next (episodes, a film's collection) only outside queues and "Watch from here".
+        onPlayNext = if (route.queue.isBlank() && route.channel.isBlank() && route.clipEndMs < 0 && !route.test) { next -> rolling.play { gate.play(next, origin = container.upNextOrigin(next)) } } else null,
+        syncPlay = container.syncPlay.takeIf { !route.test },
+        stillWatching = container.stillWatching,
+        skipWatch = container.skipWatch,
+        // Every playback (queues too) says whether it's a playlist sitting; only outside queues does the playlist give Up Next.
+        playlistNext = if (route.clipEndMs < 0 && !route.test) { item -> container.playlists.contextOf(item) } else null,
+        stillWatchingRewind = container::stillWatchingRewind,
+        reports = container,
+        capabilities = container.capabilities,
+        chat = container.chat,
+        groupChat = if (route.clipEndMs < 0 && !route.test) {
+            val chatScope = rememberCoroutineScope()
+            remember(route.itemId) { container.timelineChat(chatScope, live = true) }
+        } else null,
+        watchGroups = container.takeIf { route.clipEndMs < 0 && !route.test },
+        // The cast pop-up's way to the full person page: the player closes first (its place is kept as on any exit).
+        onOpenPerson = if (route.clipEndMs < 0 && !route.test) { p -> nav.popBackStack(); nav.navigate(PersonRoute(p.id, p.name)) } else null,
+        testPlay = if (route.test) { result -> scope.launch { container.saveTestPlay(result) } } else null,
+        onEnded = onEnded@{
+            // Watched live with a group: on to the channel's next program, or whichever of its titles they choose (ContinuePrompt).
+            if (container.groupSessions.rollsOn(route.itemId)) {
+                scope.launch { if (!container.groupSessions.next() && nav.currentBackStackEntry == entry) nav.popBackStack() }
+                return@onEnded
+            }
+            // Tuned in to a channel alone: its next program, chosen now that this one is watched.
+            if (route.channel.isNotBlank()) {
+                scope.launch {
+                    val next = container.playlists.nextOnChannel(dev.raven.core.channels.ChannelPlaying(route.channel, route.channelStartMs, route.itemId))
+                    // Left meanwhile: nothing opens.
+                    if (nav.currentBackStackEntry != entry) return@launch
+                    nav.popBackStack()
+                    next?.let(nav::playChannel)
+                }
+                return@onEnded
+            }
+            val next = route.queue.split(',').filter(String::isNotBlank)
+            if (route.test && next.isNotEmpty()) {
+                // A sample test: on to the next kind of file.
+                nav.popBackStack()
+                nav.navigate(PlayerRoute(next.first(), queue = next.drop(1).joinToString(","), test = true))
+            } else if (next.isEmpty()) {
+                nav.popBackStack()
+            } else {
+                nav.popBackStack()
+                nav.playQueue(next)
+            }
+        },
+    )
+    }
+}
