@@ -294,7 +294,6 @@ class TvScreenshotTest {
         settleUntil("on a list: all three, and Customize") { shows("Add to watchlist") && shows("Move to another list") && shows("Remove from watchlist") && shows("Customize this row") }
     }) { c -> HomeWithLists(c) }
 
-    private fun holdOk() = compose.onRoot().performKeyInput { keyDown(androidx.compose.ui.input.key.Key.DirectionCenter); advanceEventTime(1_200); keyUp(androidx.compose.ui.input.key.Key.DirectionCenter) }
 
     /** OK held on a list's name: all it offers; reordered from there, the moved list keeping focus. */
     @Test fun watchlistNameHeld() {
