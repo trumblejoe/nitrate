@@ -1617,6 +1617,24 @@ class JellyfinLiveTest {
         assertTrue("A 10 s peak at or above the average: $peaks", ten.bps >= peaks.averageBps * 9 / 10)
     }
 
+    /** The off-site backup answers, and refuses what it can't use in words, before anything is asked of GitHub. */
+    @Test
+    fun `the off-site backup refuses what it cannot use`() = runBlocking {
+        assumeTrue("Set JELLYFIN_URL to run", url != null)
+        assumeTrue("Only on the test library", System.getenv("JELLYFIN_FIXTURE") != null)
+        val client = JellyfinClient(OkHttp.create(), ClientIdentity("Raven", "test", "raven-live-test", "Live test"), storage, { caps() }, settings)
+        client.login(url!!, System.getenv("JELLYFIN_USER") ?: "raven", System.getenv("JELLYFIN_PASSWORD").orEmpty())
+        assumeTrue("Needs the Companion plugin with the off-site backup", client.companion()?.features?.contains(dev.raven.core.admin.OffsiteStatus.FEATURE) == true)
+        assertEquals(dev.raven.core.admin.OffsiteStatus(), client.offsite())
+        suspend fun refused(what: suspend () -> Unit) = (runCatching { what() }.exceptionOrNull() as dev.raven.core.words.WordsException).words.key
+        assertEquals("srv_offsite_short", refused { client.connectOffsite("sam/backup", "token", "short") })
+        assertEquals("srv_offsite_repository_name", refused { client.connectOffsite("backup", "token", "correct horse battery") })
+        assertEquals("srv_offsite_not_set_up", refused { client.offsiteFiles() })
+        assertEquals("srv_offsite_open_first", refused { client.restoreOffsite(false) })
+        assertEquals("srv_offsite_open_first", refused { client.restartForOffsite() })
+        assertEquals(dev.raven.core.admin.OffsiteStatus(), client.discardOffsite())
+    }
+
     /** Copies of the user's own marks, and restoring one. Only on the test library: it changes every mark the account has. */
     @Test
     fun `marks go back to a copy and forward again`() = runBlocking {

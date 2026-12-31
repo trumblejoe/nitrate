@@ -218,6 +218,8 @@ public class CompanionController : ControllerBase
         features.Add("watchlog");
         // Daily copies of the caller's own marks, and restoring one (/Raven/Marks).
         features.Add("markscopies");
+        // The encrypted weekly backup in the admin's private GitHub repository (/Raven/Offsite; admins).
+        features.Add("offsite");
         // Watched/Unwatched answered at once and saved to Jellyfin a moment later (POST /Raven/Watched).
         features.Add("watchedqueue");
         // Change counters for the apps' kept rows (GET /Raven/Changes).

@@ -138,7 +138,8 @@ public sealed class DatabaseCopies
         return all;
     }
 
-    private static bool IsWhole(string path)
+    /// <summary>Whether the database at [path] can be read through.</summary>
+    internal static bool IsWhole(string path)
     {
         try
         {
