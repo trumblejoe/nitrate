@@ -25,11 +25,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,13 +55,20 @@ import dev.raven.core.model.MediaItem
 import dev.raven.core.playlists.ShownTitle
 import dev.raven.core.playlists.Watchlist
 import dev.raven.core.playlists.WatchlistAction
+import dev.raven.core.playlists.WatchlistNameAction
+import dev.raven.core.playlists.WatchlistTitle
 import dev.raven.core.playlists.WatchlistWords
 import dev.raven.core.playlists.Watchlists
 import dev.raven.tv.ui.components.TvTextField
+import dev.raven.tv.ui.lists.PanelDone
+import dev.raven.tv.ui.lists.QuietButton
 import dev.raven.tv.ui.lists.TakeFocus
 import dev.raven.tv.ui.lists.TvDialog
 import dev.raven.tv.ui.lists.TvPanel
 import dev.raven.tv.ui.pages.LocalTvContainer
+import dev.raven.tv.ui.components.LocalDisplayPrefs
+import dev.raven.tv.ui.partners.HeadedButtons
+import dev.raven.tv.ui.partners.TitlePicker
 import dev.raven.tv.ui.partners.spoilerSafe
 import dev.raven.tv.ui.theme.Button
 import dev.raven.tv.ui.theme.OutlinedButton
@@ -70,7 +80,7 @@ fun WatchlistActionDialog(shown: ShownTitle, action: WatchlistAction, onDismiss:
     val container = LocalTvContainer.current ?: return
     val lists by container.watchlists.lists.collectAsState()
     when (action) {
-        WatchlistAction.ADD -> WatchlistDialog(container, shown.title, null, onDismiss)
+        WatchlistAction.ADD -> WatchlistDialog(container, shown.title, null, onDismiss = onDismiss)
         WatchlistAction.MOVE -> MoveDialog(container, shown.title, remember { lists.firstOrNull { it.id == shown.listId } }, onDismiss)
         WatchlistAction.REMOVE -> remember { lists.firstOrNull { it.id == shown.listId } }?.let { RemoveDialog(container, shown.title, it, onDismiss) }
     }
@@ -162,12 +172,13 @@ private fun MoveDialog(container: AppContainer, title: dev.raven.core.playlists.
     }
 }
 
-/** The same; [again]: starting it again on that list. */
+/** The same; [again]: starting it again on that list; [onto]: put on that list, closing by itself once it is. */
 @Composable
-private fun WatchlistDialog(container: AppContainer, title: dev.raven.core.playlists.WatchlistTitle, again: Watchlist?, onDismiss: () -> Unit) {
+private fun WatchlistDialog(container: AppContainer, title: WatchlistTitle, again: Watchlist?, onto: Watchlist? = null, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val adding = remember(title.id) { AddingToWatchlist(title, container.watchlists, container.playlists, scope, again) }
+    val adding = remember(title.id) { AddingToWatchlist(title, container.watchlists, container.playlists, scope, again, onto) }
     val step by adding.step.collectAsState()
+    if (onto != null) LaunchedEffect(step) { if (step is WatchlistStep.Done) onDismiss() }
     val busy by adding.busy.collectAsState()
     val failed by adding.failed.collectAsState()
     // Back goes a question back, and closes from the first.
@@ -264,29 +275,161 @@ private fun NameDialog(heading: String, start: String, action: String, onDismiss
     }
 }
 
-/** You › Watchlists: the user's lists, and New watchlist. */
+/** Titles picked for [list], as for a watch group: added together, those the user is part way through asked about one by one. */
+@Composable
+fun AddTitlesToWatchlistDialog(container: AppContainer, list: Watchlist, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var picked by remember { mutableStateOf(emptyList<WatchlistTitle>()) }
+    var asking by remember { mutableStateOf(emptyList<WatchlistTitle>()) }
+    var busy by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    asking.firstOrNull()?.let { t ->
+        key(t.id) { WatchlistDialog(container, t, null, onto = list) { asking = asking.drop(1); if (asking.isEmpty()) onDismiss() } }
+        return
+    }
+    val lists by container.watchlists.lists.collectAsState()
+    val now = lists.firstOrNull { it.id == list.id } ?: list
+    val waiting = picked.filterNot { now.holds(it.id) }
+    fun add() {
+        if (busy) return
+        busy = true
+        problem = null
+        scope.launch {
+            runCatching { container.watchlists.addAll(list.id, picked) }.onSuccess { if (it.isEmpty()) onDismiss() else asking = it }.onFailure { problem = it.said() }
+            busy = false
+        }
+    }
+    val field = remember { FocusRequester() }
+    val onward = remember { FocusRequester() }
+    TvDialog(onDismiss, width = 900, header = {
+        HeadedButtons(WatchlistWords.addTitlesTo(list.name).text()) {
+            Button(onClick = ::add, enabled = waiting.isNotEmpty(), modifier = Modifier.focusRequester(onward)) { Text(WatchlistWords.addPicked.text()) }
+            QuietButton(onDismiss) { Text(WatchlistWords.cancel.text()) }
+        }
+    }) {
+        problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        TitlePicker(
+            container, { id -> now.holds(id) || picked.any { it.id == id } }, waiting.map { it.name },
+            { item -> Watchlists.titleOf(item)?.let { t -> if (!now.holds(t.id)) picked = if (picked.any { it.id == t.id }) picked.filter { it.id != t.id } else picked + t } },
+            Modifier.focusRequester(field), onward.takeIf { waiting.isNotEmpty() },
+        )
+    }
+    TakeFocus(field)
+}
+
+/** Every list in its order, first at the top, each moved up or down; opens on [on] (null: the first). A moved list keeps focus, so pressing again moves it on. */
+@Composable
+fun ReorderWatchlistsDialog(container: AppContainer, on: String? = null, onDismiss: () -> Unit) {
+    val lists by container.watchlists.lists.collectAsState()
+    val scope = rememberCoroutineScope()
+    val focus = remember { FocusRequester() }
+    val opensOn = remember { (lists.firstOrNull { it.id == on } ?: lists.firstOrNull())?.id }
+    val opensUp = remember { lists.indexOfFirst { it.id == opensOn } > 0 }
+    TvDialog(onDismiss, width = 640) {
+        Heading(WatchlistWords.reorder.text(), WatchlistWords.reorderAbout.text())
+        lists.forEachIndexed { i, l ->
+            key(l.id) {
+                val up = WatchlistWords.moveUp(l.name).text()
+                val down = WatchlistWords.moveDown(l.name).text()
+                fun first(here: Boolean) = if (here && l.id == opensOn) Modifier.focusRequester(focus) else Modifier
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${i + 1}. ${l.name}", Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // At an end they still take focus (so a list moved there keeps it), and do nothing.
+                    QuietButton({ if (i > 0) scope.launch { container.watchlists.reorder(l.id, -1) } }, first(opensUp).semantics { contentDescription = up }) { Text("▲") }
+                    QuietButton({ if (i < lists.lastIndex) scope.launch { container.watchlists.reorder(l.id, 1) } }, first(!opensUp).semantics { contentDescription = down }) { Text("▼") }
+                }
+            }
+        }
+        PanelDone(onClose = onDismiss)
+        TakeFocus(focus)
+    }
+}
+
+@Composable
+private fun RenameWatchlistDialog(container: AppContainer, list: Watchlist, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    NameDialog(WatchlistWords.rename.text(), list.name, WatchlistWords.save.text(), onDismiss) { scope.launch { container.watchlists.rename(list.id, it); onDismiss() } }
+}
+
+@Composable
+private fun NewWatchlistDialog(container: AppContainer, onDismiss: () -> Unit, onMade: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    NameDialog(WatchlistWords.new.text(), "", WatchlistWords.create.text(), onDismiss) { name ->
+        scope.launch { val made = runCatching { container.watchlists.create(name) }.getOrNull(); onDismiss(); made?.let { onMade(it.id) } }
+    }
+}
+
+/** Deleting [list], asked first. */
+@Composable
+private fun DeleteWatchlistDialog(container: AppContainer, list: Watchlist, onDismiss: () -> Unit, onGone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val keep = remember { FocusRequester() }
+    var problem by remember { mutableStateOf<String?>(null) }
+    TvDialog(onDismiss, width = 640) {
+        Heading(WatchlistWords.askDelete(list.name).text(), WatchlistWords.deleteAbout.text())
+        problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = onDismiss, modifier = Modifier.focusRequester(keep)) { Text(WatchlistWords.cancel.text()) }
+            OutlinedButton(onClick = { scope.launch { runCatching { container.watchlists.delete(list.id) }.onSuccess { onGone() }.onFailure { problem = it.said() } } }) { Text(WatchlistWords.delete.text()) }
+        }
+        TakeFocus(keep)
+    }
+}
+
+/** What a held name above Continue Watching and Next Up offers: [list]'s, or (null) Individual's. */
+@Composable
+private fun WatchlistNameDialog(container: AppContainer, list: Watchlist?, onCustomize: (() -> Unit)?, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+    var chosen by remember { mutableStateOf<WatchlistNameAction?>(null) }
+    when (chosen) {
+        WatchlistNameAction.ADD_TITLES -> list?.let { AddTitlesToWatchlistDialog(container, it, onDismiss) }
+        WatchlistNameAction.REORDER -> ReorderWatchlistsDialog(container, list?.id, onDismiss)
+        WatchlistNameAction.RENAME -> list?.let { RenameWatchlistDialog(container, it, onDismiss) }
+        WatchlistNameAction.NEW -> NewWatchlistDialog(container, onDismiss, onOpen)
+        WatchlistNameAction.DELETE -> list?.let { DeleteWatchlistDialog(container, it, onDismiss, onGone = onDismiss) }
+        WatchlistNameAction.OPEN, WatchlistNameAction.CUSTOMIZE, null -> {
+            val focus = remember { FocusRequester() }
+            val lists by container.watchlists.lists.collectAsState()
+            TvDialog(onDismiss) {
+                Heading(list?.name ?: WatchlistWords.individual.text(), if (list == null) WatchlistWords.individualAbout.text() else WatchlistWords.count(list.titles.size).text())
+                Watchlists.nameActions(list != null, lists.size, onCustomize != null).forEachIndexed { i, a ->
+                    Choice(a.label.text(), null, if (i == 0) Modifier.focusRequester(focus) else Modifier) {
+                        when (a) {
+                            WatchlistNameAction.OPEN -> { onDismiss(); list?.let { onOpen(it.id) } }
+                            WatchlistNameAction.CUSTOMIZE -> { onDismiss(); onCustomize?.invoke() }
+                            else -> chosen = a
+                        }
+                    }
+                }
+                TakeFocus(focus)
+            }
+        }
+    }
+}
+
+/** You › Watchlists: the user's lists in their order, New watchlist and Reorder watchlists. */
 @Composable
 fun WatchlistsScreen(container: AppContainer, onOpen: (String) -> Unit) {
     val lists by container.watchlists.lists.collectAsState()
-    val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
     var naming by remember { mutableStateOf(false) }
+    var reordering by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { container.settingsSync.syncNow() } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item(key = "top") {
             Column(Modifier.padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(WatchlistWords.watchlists.text(), style = MaterialTheme.typography.headlineMedium)
                 Text(if (lists.isEmpty()) WatchlistWords.none.text() + " " + WatchlistWords.about.text() else WatchlistWords.about.text(), Modifier.width(720.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { naming = true }, modifier = if (lists.isEmpty()) Modifier.focusRequester(first) else Modifier) { Text(WatchlistWords.new.text()) }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(onClick = { naming = true }, modifier = if (lists.isEmpty()) Modifier.focusRequester(first) else Modifier) { Text(WatchlistWords.new.text()) }
+                    if (lists.size > 1) OutlinedButton(onClick = { reordering = true }) { Text(WatchlistWords.reorder.text()) }
+                }
             }
         }
         items(lists, key = { it.id }) { l -> Choice(l.name, listOf(WatchlistWords.count(l.titles.size).text(), l.titles.take(3).joinToString { it.name }).filter { it.isNotEmpty() }.joinToString("  ·  "), if (l.id == lists.first().id) Modifier.focusRequester(first) else Modifier) { onOpen(l.id) } }
     }
     TakeFocus(first)
-    if (naming) NameDialog(WatchlistWords.new.text(), "", WatchlistWords.create.text(), { naming = false }) { name ->
-        naming = false
-        scope.launch { runCatching { container.watchlists.create(name) }.getOrNull()?.let { onOpen(it.id) } }
-    }
+    if (naming) NewWatchlistDialog(container, { naming = false }, onOpen)
+    if (reordering) ReorderWatchlistsDialog(container) { reordering = false }
 }
 
 /** One watchlist: what's on it, where the user is in each, and what can be done with it (OK on a title: play, its page, start again, remove). */
@@ -304,6 +447,7 @@ fun WatchlistScreen(container: AppContainer, listId: String, onPlay: (MediaItem)
     var moving by remember { mutableStateOf<WatchlistLine?>(null) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item(key = "top") {
@@ -311,7 +455,8 @@ fun WatchlistScreen(container: AppContainer, listId: String, onPlay: (MediaItem)
                 Text(list.name, style = MaterialTheme.typography.headlineMedium)
                 Text(if (list.titles.isEmpty()) WatchlistWords.empty.text() else WatchlistWords.count(list.titles.size).text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = { renaming = true }, modifier = if (list.titles.isEmpty()) Modifier.focusRequester(first) else Modifier) { Text(WatchlistWords.rename.text()) }
+                    Button(onClick = { adding = true }, modifier = if (list.titles.isEmpty()) Modifier.focusRequester(first) else Modifier) { Text(WatchlistWords.addTitles.text()) }
+                    OutlinedButton(onClick = { renaming = true }) { Text(WatchlistWords.rename.text()) }
                     OutlinedButton(onClick = { deleting = true }) { Text(WatchlistWords.delete.text()) }
                 }
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -350,21 +495,9 @@ fun WatchlistScreen(container: AppContainer, listId: String, onPlay: (MediaItem)
     }
     restarting?.let { line -> WatchlistDialog(container, line.title, list) { restarting = null } }
     moving?.let { line -> MoveDialog(container, line.title, list) { moving = null } }
-    if (renaming) NameDialog(WatchlistWords.rename.text(), list.name, WatchlistWords.save.text(), { renaming = false }) { renaming = false; scope.launch { container.watchlists.rename(listId, it) } }
-    if (deleting) {
-        val keep = remember { FocusRequester() }
-        TvDialog({ deleting = false }, width = 640) {
-            Heading(WatchlistWords.askDelete(list.name).text(), WatchlistWords.deleteAbout.text())
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { deleting = false }, modifier = Modifier.focusRequester(keep)) { Text(WatchlistWords.cancel.text()) }
-                OutlinedButton(onClick = {
-                    deleting = false
-                    scope.launch { runCatching { container.watchlists.delete(listId) }.onSuccess { onGone() }.onFailure { problem = it.said() } }
-                }) { Text(WatchlistWords.delete.text()) }
-            }
-            TakeFocus(keep)
-        }
-    }
+    if (adding) AddTitlesToWatchlistDialog(container, list) { adding = false }
+    if (renaming) RenameWatchlistDialog(container, list) { renaming = false }
+    if (deleting) DeleteWatchlistDialog(container, list, { deleting = false }, onGone)
 }
 
 /** Gives Home the user's watchlists' names ([dev.raven.showviews.LocalWatchlistNames]); [onOpen] opens a list's page. */
@@ -373,9 +506,15 @@ fun ProvideWatchlistNames(container: AppContainer, onOpen: (String) -> Unit, con
     val lists by container.watchlists.lists.collectAsState()
     val chosen by container.watchlists.chosen.collectAsState()
     var held by remember { mutableStateOf<Pair<ShownTitle, (() -> Unit)?>?>(null) }
+    var heldName by remember { mutableStateOf<HeldName?>(null) }
     val names = remember(lists, chosen) {
-        dev.raven.showviews.WatchlistNames(lists, chosen, container.watchlists::choose, hold = { item, customize -> Watchlists.shownOn(item, lists)?.let { held = it to customize } ?: customize?.invoke() }, open = onOpen)
+        dev.raven.showviews.WatchlistNames(lists, chosen, container.watchlists::choose, hold = { item, customize -> Watchlists.shownOn(item, lists)?.let { held = it to customize } ?: customize?.invoke() },
+            holdName = { id, customize -> lists.firstOrNull { it.id == id }.let { if (it != null || id == null) heldName = HeldName(it, customize) } }, open = onOpen)
     }
     androidx.compose.runtime.CompositionLocalProvider(dev.raven.showviews.LocalWatchlistNames provides names) { content() }
     held?.let { (shown, customize) -> WatchlistActionsDialog(shown, customize) { held = null } }
+    heldName?.let { WatchlistNameDialog(container, it.list, it.customize, onOpen) { heldName = null } }
 }
+
+/** A name held: [list]'s, or (null) Individual's, with the row's own Customize. */
+private class HeldName(val list: Watchlist?, val customize: (() -> Unit)?)

@@ -47,9 +47,11 @@ class AddingToWatchlist(
     private val scope: CoroutineScope,
     /** Started again on this list, straight away; null: which list is asked. */
     again: Watchlist? = null,
+    /** Put on this list, chosen before the title was; null: which list is asked. */
+    onto: Watchlist? = null,
 ) {
     /** Where it opens: Back from here closes it. */
-    private val opensAt = if (again != null) WatchlistStep.Reading else WatchlistStep.Lists
+    private val opensAt = if (again != null || onto != null) WatchlistStep.Reading else WatchlistStep.Lists
     private val steps = MutableStateFlow<WatchlistStep>(opensAt)
     val step: StateFlow<WatchlistStep> = steps
     private val working = MutableStateFlow(false)
@@ -71,7 +73,7 @@ class AddingToWatchlist(
         }
     }
 
-    init { if (again != null) again(again) }
+    init { if (again != null) again(again) else if (onto != null) doing { offer(onto, always = false) } }
 
     fun show(step: WatchlistStep) { problem.value = null; steps.value = step }
 

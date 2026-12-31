@@ -13,7 +13,14 @@ import kotlinx.serialization.Serializable
  * nothing watched from a list touches the user's own Watched marks or resume points.
  */
 @Serializable
-data class Watchlist(val id: String, val name: String, val titles: List<WatchlistTitle> = emptyList(), val createdAtMs: Long = 0) {
+data class Watchlist(
+    val id: String,
+    val name: String,
+    val titles: List<WatchlistTitle> = emptyList(),
+    val createdAtMs: Long = 0,
+    /** Where it stands among the user's lists once they've put them in an order ([Watchlists.ordered]); null: after those, the oldest first. */
+    val position: Int? = null,
+) {
     fun holds(titleId: String?): Boolean = titleId != null && titles.any { it.id == titleId }
 
     /** What the user's place in [title] on this list is kept under. */
@@ -52,6 +59,17 @@ enum class WatchlistStart {
         MY_PLACE -> words("watchlist_start_my_place")
         CHOOSE -> if (kind == ItemKind.SERIES) words("watchlist_start_choose") else words("watchlist_start_choose_title")
     }
+}
+
+/** What a list's name above Continue Watching and Next Up offers, held, in this order ([Watchlists.nameActions]). */
+enum class WatchlistNameAction(val label: Words) {
+    OPEN(words("watchlist_open_list")),
+    ADD_TITLES(words("watchlist_add_titles")),
+    REORDER(words("watchlist_reorder")),
+    RENAME(words("watchlist_rename")),
+    NEW(words("watchlist_new")),
+    CUSTOMIZE(words("watchlist_customize")),
+    DELETE(words("watchlist_delete")),
 }
 
 /** What a title's page or card can do with the watchlists, in this order. */
@@ -95,6 +113,13 @@ object WatchlistWords {
     val close = words("watchlist_close")
     val loading = words("watchlist_loading")
     val back = words("watchlist_back")
+    val addTitles = words("watchlist_add_titles")
+    fun addTitlesTo(list: String): Words = words("watchlist_add_titles_to", list)
+    val addPicked = words("watchlist_add_picked")
+    val reorder = words("watchlist_reorder")
+    val reorderAbout = words("watchlist_reorder_about")
+    fun moveUp(list: String): Words = words("watchlist_move_up", list)
+    fun moveDown(list: String): Words = words("watchlist_move_down", list)
 
     fun whereOn(list: String): Words = words("watchlist_where", list)
     fun added(title: String, list: String): Words = words("watchlist_added", title, list)
@@ -176,6 +201,31 @@ object Watchlists {
         val (partWay, rest) = cards.partition(started)
         val (watched, waiting) = rest.partition { place(it).lastAtMs > title(it).addedAtMs }
         return partWay.sortedByDescending { place(it).lastAtMs } + watched.sortedByDescending { place(it).lastAtMs } + waiting.sortedBy { title(it).addedAtMs }
+    }
+
+    // ---- The lists themselves: their order, and what a name offers ----
+
+    /** [lists] as every screen has them: in the user's own order, then those not put in it yet, the oldest first. */
+    fun ordered(lists: List<Watchlist>): List<Watchlist> = lists.sortedWith(compareBy({ it.position ?: Int.MAX_VALUE }, { it.createdAtMs }, { it.id }))
+
+    /** List [id] [by] places down (up: negative) among [lists]: all of them, each with its place. */
+    fun moved(lists: List<Watchlist>, id: String, by: Int): List<Watchlist> {
+        val now = ordered(lists).toMutableList()
+        val at = now.indexOfFirst { it.id == id }
+        if (at < 0) return now
+        val list = now.removeAt(at)
+        now.add((at + by).coerceIn(0, now.size), list)
+        return now.mapIndexed { i, l -> l.copy(position = i) }
+    }
+
+    /** What holding a name offers: a list's ([ofList]) or Individual's, with [lists] lists in all; [customize]: the row can be customized from there. */
+    fun nameActions(ofList: Boolean, lists: Int, customize: Boolean): List<WatchlistNameAction> = WatchlistNameAction.entries.filter {
+        when (it) {
+            WatchlistNameAction.NEW -> true
+            WatchlistNameAction.CUSTOMIZE -> customize
+            WatchlistNameAction.REORDER -> ofList && lists > 1
+            else -> ofList
+        }
     }
 
     fun removed(list: Watchlist, titleId: String): Watchlist = list.copy(titles = list.titles.filterNot { it.id == titleId })

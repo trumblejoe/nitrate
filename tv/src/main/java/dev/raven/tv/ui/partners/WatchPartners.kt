@@ -113,10 +113,11 @@ fun rowNames(rows: List<dev.raven.core.rows.MediaRow>): Map<String, dev.raven.sh
         val shown = dev.raven.core.partners.TogetherTabs.shown(tabs, cards?.choice?.id) ?: return@let null
         row.key to dev.raven.showviews.RowNames(
             tabs, shown, choose = { cards?.choice?.choose(it.id) }, use = { cards?.choice?.choose(shown.id) },
-            open = { tab -> cards?.openGroup?.let { it(tab); true } ?: false }, hold = cards?.holdGroup,
+            open = { tab -> cards?.openGroup?.let { it(tab); true } ?: false }, hold = cards?.holdGroup?.let { hold -> { tab, _ -> hold(tab) } },
         )
     }
-    return listOfNotNull(groups, dev.raven.showviews.rememberWatchlistNames(rows)).toMap()
+    val lists = dev.raven.showviews.rememberWatchlistNames(rows)
+    return listOfNotNull(groups, lists).toMap()
 }
 
 val LocalTogetherCards = staticCompositionLocalOf<TogetherCards?> { null }
@@ -1269,7 +1270,7 @@ fun GroupSetupDialog(container: AppContainer, start: dev.raven.core.partners.Gro
 
 /** A panel's title with its buttons at the end of the same line, for a panel whose contents scroll under them. */
 @Composable
-private fun HeadedButtons(title: String, buttons: @Composable () -> Unit) {
+internal fun HeadedButtons(title: String, buttons: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
         buttons()

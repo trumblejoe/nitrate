@@ -431,7 +431,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     val listNames = dev.raven.showviews.rememberWatchlistNames(listOf(row))?.second
     val shownName = groupShown?.id ?: listNames?.shown?.id
     val groupNames: (@Composable () -> Unit)? = groupShown?.takeIf { groupCards != null }?.let { g -> { GroupNames(groupTabs, g, onChoose = { groupChoice?.choose(it.id) }, onOpen = { groupCards?.openGroup?.invoke(it) }, onHold = { groupCards?.holdGroup?.invoke(it) }) } }
-        ?: listNames?.let { n -> { GroupNames(n.tabs, n.shown, onChoose = n.choose, onOpen = { n.open(it) }, onHold = null) } }
+        ?: listNames?.let { n -> { GroupNames(n.tabs, n.shown, onChoose = n.choose, onOpen = { n.open(it) }, onHold = n.hold?.let { hold -> { hold(it, null) } }) } }
     @Suppress("NAME_SHADOWING") val row = spoilerSafeRows(listOf(row)).first()
     // What's watched together sits in Continue Watching: invites answer a tap themselves, a long press
     // on a shared title offers its choices, and those cards say whose turn it is. Others are as anywhere.
