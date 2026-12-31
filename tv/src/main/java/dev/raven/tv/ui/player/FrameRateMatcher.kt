@@ -10,9 +10,7 @@ import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.DisposableEffect
@@ -294,22 +292,19 @@ private object ModeHold {
 }
 
 /**
- * What shows while the TV changes its refresh rate: dark, the title and a quiet line, instead of a
+ * What shows while the TV changes its refresh rate: dark with one quiet line, instead of a
  * frozen first frame before the black.
  */
 @Composable
-fun MatchingRefreshRate(title: String?) {
+fun MatchingRefreshRate() {
     androidx.compose.foundation.layout.Box(
         androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
-        androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-            title?.let { androidx.tv.material3.Text(it, style = androidx.tv.material3.MaterialTheme.typography.headlineSmall, color = androidx.compose.ui.graphics.Color.White) }
-            androidx.tv.material3.Text(
-                stringResource(R.string.frame_rate_matcher_matching), style = androidx.tv.material3.MaterialTheme.typography.bodyMedium,
-                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f), modifier = androidx.compose.ui.Modifier.padding(top = 8.dp),
-            )
-        }
+        androidx.tv.material3.Text(
+            stringResource(R.string.frame_rate_matcher_matching), style = androidx.tv.material3.MaterialTheme.typography.bodyMedium,
+            color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f),
+        )
     }
 }
 

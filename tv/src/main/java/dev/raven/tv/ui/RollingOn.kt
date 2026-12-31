@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,13 +15,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
@@ -30,8 +28,6 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.compose.composable
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
 import dev.raven.core.model.MediaItem
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -53,7 +49,7 @@ class RollingOn(
     private var work: Job? = null
     private var givenUp: () -> Unit = onGivenUp
 
-    /** What is opening, named on the dark page; null: not known yet. */
+    /** What is opening, for a screen reader only (the dark page shows no words); null: not known yet. */
     internal var title by mutableStateOf<String?>(null)
         private set
     private var onScreen: CompletableDeferred<Unit>? = null
@@ -147,8 +143,7 @@ internal fun NavGraphBuilder.rollingOnPage(rolling: RollingOn, playersOpen: Muta
         // Holds focus, so the remote's keys reach nothing else.
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-        Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(focus).focusable(), contentAlignment = Alignment.Center) {
-            rolling.title?.let { Text(it, style = MaterialTheme.typography.headlineSmall, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 48.dp)) }
-        }
+        // Black alone: the player follows so soon that words here would only flash by.
+        Box(Modifier.fillMaxSize().background(Color.Black).semantics { rolling.title?.let { contentDescription = it } }.focusRequester(focus).focusable())
     }
 }

@@ -3,6 +3,7 @@ package dev.raven.tv.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -126,10 +127,11 @@ class RollingOnTest {
         assertEquals("player, page drawn: true", built.first())
     }
 
-    /** What was pressed is named while it opens. */
-    @Test fun thePageSaysWhatIsOpening() {
+    /** The page is black alone; only a screen reader hears what is opening. */
+    @Test fun thePageShowsNoWords() {
         press()
-        compose.onNodeWithText("The Long Night").assertExists()
+        compose.onNodeWithText("The Long Night").assertDoesNotExist()
+        compose.onNodeWithContentDescription("The Long Night").assertExists()
     }
 
     @Test fun aPressTurnedDownGoesBack() {

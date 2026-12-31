@@ -876,7 +876,7 @@ fun PlayerScreen(
         lyrics?.takeIf { showLyrics && shownPanel == null }?.let { l -> val at = Modifier.align(Alignment.CenterEnd); Reading({ position }) { LyricsView(l, it, at) } }
 
         // The TV changing its refresh rate: a quiet screen rather than a frozen frame before the black.
-        if (matchingRate) MatchingRefreshRate(item?.displayTitle)
+        if (matchingRate) MatchingRefreshRate()
 
         val p = plan
         // The More panel takes the controls' place while it's open.

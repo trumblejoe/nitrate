@@ -55,7 +55,7 @@ class PlaybackGate(
     private val episodeOf: suspend (MediaItem) -> MediaItem? = { dev.raven.core.playback.PlayTargets.episodeFor(registry.host.server, it) },
     /** For the on-screen words of the "could not start" question. */
     private val context: android.content.Context? = null,
-    /** Shows at once that a video is about to play, while the checks run (`RollingOn.open`), naming the title; its second argument is run when Back gives the play up. */
+    /** Shows at once that a video is about to play, while the checks run (`RollingOn.open`); its second argument is run when Back gives the play up. */
     private val cover: (item: MediaItem, onGivenUp: () -> Unit, play: () -> Job?) -> Job? = { _, _, play -> play() },
     /** Waits until [cover]'s page is on screen (`RollingOn.shown`), so quick checks never replace it unseen. */
     private val covered: suspend () -> Unit = {},
