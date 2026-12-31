@@ -1329,6 +1329,12 @@ class AppContainer(
         }
     }
 
+    /** The user's marks were restored on the server: every kept list goes, and the pages load again. */
+    suspend fun marksRestored() {
+        server.forgetAnswers()
+        pagesChanged()
+    }
+
     /** The user's own watched marks log of the last [days] days as text, at most [lines] of it ([dev.raven.core.diagnostics.WatchLog]). */
     suspend fun watchLogText(days: Int = dev.raven.core.diagnostics.WatchLog.DAYS, lines: Int = dev.raven.core.diagnostics.WatchLog.LINES): String =
         dev.raven.core.diagnostics.WatchLog.render(server.watchLog(days, lines), platform.utcOffsetMs(), days)

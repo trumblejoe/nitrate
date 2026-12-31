@@ -285,6 +285,11 @@ public static class LogicServices
             sp.GetRequiredService<Raven.Companion.Trusted.TrustedDevices>(), sp.GetRequiredService<ChannelHub>(),
             sp.GetRequiredService<Raven.Companion.Metadata.MetadataEditorStore>(), sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddHostedService<Raven.Companion.Accounts.AccountKeeping>();
+        // A daily copy of everyone's own marks in Jellyfin, to restore from.
+        serviceCollection.AddSingleton<Raven.Companion.Marks.IMarksShelf, Raven.Companion.Marks.JellyfinMarksShelf>();
+        serviceCollection.AddSingleton<Raven.Companion.Marks.MarksKeeper>();
+        serviceCollection.AddSingleton<Raven.Companion.Marks.MarksKeeping>();
+        serviceCollection.AddHostedService(sp => sp.GetRequiredService<Raven.Companion.Marks.MarksKeeping>());
         // Subtitle readings for track kinds, and the household's ways of watching.
         serviceCollection.AddSingleton(sp => new Raven.Companion.Tracks.TrackFactsStore(sp.GetRequiredService<Raven.Companion.Storage.CompanionDb>()));
         // Theme songs kept beside the database, so details pages' music never wakes a media disk.

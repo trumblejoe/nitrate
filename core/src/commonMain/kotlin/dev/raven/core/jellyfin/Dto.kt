@@ -647,6 +647,26 @@ internal data class SessionChatDto(val chatId: String? = null, val along: String
 @Serializable internal data class TimedSaveDto(val at: Long = 0, val title: String = "", val reason: String = "", val listenersMs: Double = 0.0, val listeners: List<ListenerTimeDto> = emptyList())
 @Serializable internal data class ListenerSummaryDto(val name: String = "", val saves: Int = 0, val medianMs: Double = 0.0, val maxMs: Double = 0.0)
 
+/** The Companion's copies of the user's own marks (/Raven/Marks). */
+@Serializable internal data class MarksDto(val copies: List<MarksCopyDto> = emptyList(), val job: MarksJobDto? = null, val left: List<MarksLeftDto> = emptyList()) {
+    fun toModel() = dev.raven.core.diagnostics.MarksCopies(
+        copies.map { dev.raven.core.diagnostics.MarksCopy(it.id, it.at, it.beforeRestore, it.watched, it.resuming, it.favorites) },
+        job?.toModel(),
+        left.map { dev.raven.core.diagnostics.MarksLeft(normalizeId(it.account), it.name, it.newestAt) },
+    )
+}
+@Serializable internal data class MarksCopyDto(val id: String, val at: Long = 0, val beforeRestore: Boolean = false, val watched: Int = 0, val resuming: Int = 0, val favorites: Int = 0)
+@Serializable internal data class MarksLeftDto(val account: String, val name: String = "", val newestAt: Long = 0)
+@Serializable internal data class MarksChangesDto(
+    val watched: Int = 0, val unwatched: Int = 0, val resume: Int = 0, val favorites: Int = 0, val other: Int = 0, val played: Int = 0, val missing: Int = 0,
+)
+@Serializable internal data class MarksJobDto(val id: String, val stage: String = "", val total: Int = 0, val done: Int = 0, val changes: MarksChangesDto? = null, val failed: Int = 0) {
+    fun toModel() = dev.raven.core.diagnostics.MarksJob(
+        id, dev.raven.core.diagnostics.MarksJob.Stage.entries.firstOrNull { it.name.equals(stage, ignoreCase = true) } ?: dev.raven.core.diagnostics.MarksJob.Stage.FAILED, total, done,
+        changes?.let { dev.raven.core.diagnostics.MarksChanges(it.watched, it.unwatched, it.resume, it.favorites, it.other, it.played, it.missing) }, failed,
+    )
+}
+
 /** The Companion's watch-change timing (GET/POST /Raven/WatchTiming). */
 @Serializable internal data class WatchLogLineDto(val entry: WatchLogEntryDto, val title: String? = null, val groups: List<String?>? = null, val playlist: String? = null) {
     fun toEntry() = dev.raven.core.diagnostics.WatchLogEntry(

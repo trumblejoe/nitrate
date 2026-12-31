@@ -48,7 +48,7 @@ object WatchLog {
             val d = AirDates.civil(local).let { "${it.year}-${two(it.month)}-${two(it.day)}" }
             if (d != day) { appendLine(); appendLine(d); day = d }
             val s = local.mod(86_400_000L) / 1000
-            appendLine("${two((s / 3600).toInt())}:${two((s / 60 % 60).toInt())}:${two((s % 60).toInt())}  ${e.title ?: "(no longer in the library) ${e.itemId}"} · ${line(e)}")
+            appendLine("${two((s / 3600).toInt())}:${two((s / 60 % 60).toInt())}:${two((s % 60).toInt())}  ${e.title ?: if (e.kind == "restored") "Every title" else "(no longer in the library) ${e.itemId}"} · ${line(e)}")
             flag(e.flag)?.let { appendLine("          CHECK: $it") }
         }
     }.trimEnd()
@@ -63,6 +63,7 @@ object WatchLog {
             "said" -> "The app said this is ${whose(e)}" + (e.before?.let { "; own state before: ${state(it)}" } ?: "")
             "goeson" -> "The app is only restarting the stream"
             "changed" -> "Own state $change (${reason(e.reason)})"
+            "restored" -> "Marks restored from the copy of ${e.reason}"
             "putback" -> "Own state put back: $change"
             "groupmarked" -> "Marked watched ${whose(e)} (${e.reason})"
             "groupunmarked" -> "Marked unwatched ${whose(e)} (${e.reason})"

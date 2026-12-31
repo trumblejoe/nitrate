@@ -385,6 +385,15 @@ class FakeServer : MediaServer {
     var watchLogLines: List<dev.raven.core.diagnostics.WatchLogEntry> = emptyList()
     override suspend fun watchLog(days: Int, limit: Int) = watchLogLines.takeLast(limit)
 
+    /** The copies of the user's marks (feature `markscopies`); a look or a restore is answered as [marksWork] has it. */
+    var marks = dev.raven.core.diagnostics.MarksCopies(emptyList())
+    var marksWork: (dev.raven.core.diagnostics.MarksJob) -> dev.raven.core.diagnostics.MarksJob = { it }
+    override suspend fun marksCopies() = marks
+    override suspend fun marksJob() = marks.job
+    override suspend fun lookAtMarks(copyId: String) = marksWork(dev.raven.core.diagnostics.MarksJob(copyId, dev.raven.core.diagnostics.MarksJob.Stage.LOOKING)).also { marks = marks.copy(job = it) }
+    override suspend fun restoreMarks(copyId: String) = marksWork(dev.raven.core.diagnostics.MarksJob(copyId, dev.raven.core.diagnostics.MarksJob.Stage.RESTORING)).also { marks = marks.copy(job = it) }
+    override suspend fun handOverMarks(accountId: String) = marks.copy(left = marks.left.filter { it.accountId != accountId }).also { marks = it }
+
     override suspend fun watchTimingReport() = watchTiming
     override suspend fun startWatchTiming(minutes: Int) =
         dev.raven.core.diagnostics.WatchTimingReport(true, true, 1, emptyList(), emptyList(), emptyList()).also { watchTiming = it }
