@@ -60,7 +60,7 @@ import dev.raven.tv.ui.components.wordsShade
  * The names above a row (Watching together's groups; the user's watchlists), each with its one status, and who is
  * in the group shown. Moving along the names shows that one's cards below as it goes; ▼ goes to them ([toCards]),
  * past the people, who are only there to read. OK opens the group's or list's page, holding a group's offers the
- * group's own choices.
+ * group's own choices, a list's its own.
  */
 @Composable
 internal fun GroupNames(
@@ -71,6 +71,8 @@ internal fun GroupNames(
     requester: FocusRequester,
     onFocused: (Boolean) -> Unit,
     toCards: () -> Unit,
+    /** The row's own Customize, offered with a held list's choices. */
+    customize: () -> Unit,
     modifier: Modifier = Modifier,
     /** Room at each end of the line, which runs to the screen's edge. */
     edge: Dp,
@@ -92,7 +94,7 @@ internal fun GroupNames(
                 val chosen = tab.id == shown.id
                 Surface(
                     onClick = { if (!names.open(tab)) toCards() },
-                    onLongClick = names.hold?.let { hold -> { hold(tab) } },
+                    onLongClick = names.hold?.let { hold -> { hold(tab, customize) } },
                     shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.small),
                     colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White, focusedContainerColor = LookColours.ButtonGlass, focusedContentColor = Color.White),
                     border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = MaterialTheme.shapes.small)),

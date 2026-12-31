@@ -56,7 +56,7 @@ class WatchlistBook(
 
     private val kept: Flow<List<Watchlist>> = account.distinctUntilChanged().flatMapLatest { if (it == null) flowOf(emptyList()) else stored(it.userId) }.distinctUntilChanged()
 
-    /** The user's lists, the oldest first; none while signed out. */
+    /** The user's lists, in their order ([Watchlists.ordered]); none while signed out. */
     val lists: StateFlow<List<Watchlist>> = kept.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** The name Home shows on this device (`WatchlistTabs`: a list's id, or their own), as last used; null: never chosen. */
@@ -64,7 +64,8 @@ class WatchlistBook(
         .stateIn(scope, SharingStarted.Eagerly, null)
 
     init {
-        scope.launch { kept.drop(1).collect { onChanged() } }
+        // Their order alone changes nothing in the rows: the names follow [lists] by themselves.
+        scope.launch { kept.map { all -> all.map { it.copy(position = null) }.sortedBy { it.id } }.distinctUntilChanged().drop(1).collect { onChanged() } }
     }
 
     private fun choiceKey(account: String) = stringPreferencesKey("home_list/$account")
@@ -72,7 +73,7 @@ class WatchlistBook(
     private fun stored(user: String? = server.userId): Flow<List<Watchlist>> {
         if (user == null) return flowOf(emptyList())
         return settings.entriesStartingWith(user, DisplayProfiles.WATCHLIST).map { entries ->
-            entries.values.mapNotNull { runCatching { json.decodeFromString(Watchlist.serializer(), it) }.getOrNull() }.sortedWith(compareBy({ it.createdAtMs }, { it.id }))
+            entries.values.mapNotNull { runCatching { json.decodeFromString(Watchlist.serializer(), it) }.getOrNull() }.let(Watchlists::ordered)
         }
     }
 
@@ -108,6 +109,26 @@ class WatchlistBook(
     suspend fun rename(id: String, name: String) = lock.withLock {
         list(id)?.let { l -> Watchlists.named(name)?.let { save(l.copy(name = it)) } }
         Unit
+    }
+
+    /** List [id] [by] places down among the lists (up: negative), on all the user's devices. */
+    suspend fun reorder(id: String, by: Int) = lock.withLock {
+        val all = stored().first()
+        val before = all.associateBy { it.id }
+        Watchlists.moved(all, id, by).forEach { if (it != before[it.id]) save(it) }
+    }
+
+    /**
+     * [titles] picked for list [id]: each is put on it from the beginning, but those the user is part way through on
+     * their own, which are handed back to be asked about ([AddingToWatchlist] with `onto`). Throws when one can't be saved.
+     */
+    suspend fun addAll(id: String, titles: List<WatchlistTitle>): List<WatchlistTitle> {
+        val ask = mutableListOf<WatchlistTitle>()
+        for (t in titles) {
+            if (list(id)?.holds(t.id) != false) continue
+            if (Watchlists.asksWhere(playlists.ownEntries(t))) ask += t else add(id, t)
+        }
+        return ask
     }
 
     /**
