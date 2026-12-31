@@ -150,7 +150,15 @@ class PlayStartTest {
                     ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.MILLISECONDS); Thread.sleep(5)
                 }
                 assertEquals(session.eventLog().joinToString("\n"), androidx.media3.common.Player.STATE_READY, session.player.playbackState)
-                return session.player.currentPosition.also { session.release() }
+                val at = session.player.currentPosition
+                // A skip to between two full frames says how far back the one before is, once it plays again.
+                session.skipTo(9_000, dev.raven.core.playback.SkipBy.SKIP_BUTTON)
+                fun told() = session.eventLog().firstOrNull { "Playing again" in it }
+                while (told() == null && System.currentTimeMillis() < end) { ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.MILLISECONDS); Thread.sleep(5) }
+                println("SKIPTOLD ${told()}")
+                assert(told()?.contains("the full frame before it is 4.0 s back") == true) { session.eventLog().joinToString("\n") }
+                session.release()
+                return at
             }
             assertEquals(8_000.0, startsAt(8_000).toDouble(), 900.0)
             assertEquals(5_000.0, startsAt(null).toDouble(), 900.0)
