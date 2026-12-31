@@ -195,7 +195,7 @@ class PlaybackSession(
     private val _lowerQualityOffer = MutableStateFlow<Int?>(null)
 
     /**
-     * It kept buffering ([dev.raven.core.playback.StallCounter]) and the quality can go lower: the
+     * It kept buffering ([dev.raven.core.playback.PauseWatch]) and the quality can go lower: the
      * limit (bps) one press on "Lower the quality" would play at ([lowerQuality]); null otherwise.
      */
     val lowerQualityOffer: StateFlow<Int?> = _lowerQualityOffer
@@ -231,7 +231,7 @@ class PlaybackSession(
 
     /** This title plays repackaged on the server so it can be skipped through ([repackageForSkipping]). */
     @Volatile private var repackaged = false
-    private val stallCounter = dev.raven.core.playback.StallCounter()
+    private val pauseWatch = dev.raven.core.playback.PauseWatch()
 
     /** The item [quality] was decided for: a track change or a fix keeps it (and any lowering); the next title decides afresh. */
     @Volatile private var qualityItem: String? = null
@@ -1350,6 +1350,7 @@ class PlaybackSession(
         scope.launch {
             soundOutput.collect { o ->
                 log("Sound output: ${o?.key ?: "unknown"}${o?.maxChannels?.let { " (up to $it channels)" } ?: ""}")
+                pauseWatch.soundRestarted(System.currentTimeMillis())
                 logHdmiReport(o)
                 recheckUpmix("output changed")
             }
@@ -1581,6 +1582,7 @@ class PlaybackSession(
 
             override fun onAudioSinkError(e: AnalyticsListener.EventTime, audioSinkError: Exception) {
                 log("Audio output error: ${audioSinkError::class.simpleName}: ${audioSinkError.message}")
+                pauseWatch.soundRestarted(System.currentTimeMillis())
                 // The sound's time leaped far away: [lookForLeap] sees to it, with nothing to offer.
                 val far = (audioSinkError as? androidx.media3.exoplayer.audio.AudioSink.UnexpectedDiscontinuityException)
                     ?.let { kotlin.math.abs(it.actualPresentationTimeUs - it.expectedPresentationTimeUs) / 1000 > dev.raven.core.playback.LeapWatch.LEAP_MS } == true
@@ -2295,12 +2297,19 @@ class PlaybackSession(
     }
 
     /**
-     * A stall while playing: the second within a minute offers "Lower the quality", or lowers it at
+     * A stall while playing: the second within a minute for want of data (`PauseWatch`: not the sound starting again) offers "Lower the quality", or lowers it at
      * once with the user's "Lower the quality automatically". Not for files on the device.
      */
     private fun onStall(now: Long) {
         val p = _plan.value ?: return
-        if (localProgress != null || p.url.startsWith("/") || !stallCounter.stall(now)) return
+        if (localProgress != null || p.url.startsWith("/")) return
+        val ahead = exo.totalBufferedDuration
+        when (pauseWatch.paused(now, ahead)) {
+            dev.raven.core.playback.PauseWatch.Pause.SOUND_RESTARTED -> return log("Paused as the sound output restarted, not for the connection ($ahead ms loaded ahead)")
+            dev.raven.core.playback.PauseWatch.Pause.ENOUGH_LOADED -> return log("Paused with $ahead ms loaded ahead: not for the connection")
+            dev.raven.core.playback.PauseWatch.Pause.RAN_OUT -> return
+            dev.raven.core.playback.PauseWatch.Pause.KEEPS_RUNNING_OUT -> Unit
+        }
         val next = nextLowerQuality(p) ?: run { log("Kept buffering; the quality is as low as it goes"); return }
         scope.launch {
             if (runCatching { settings.current().autoLowerQuality }.getOrDefault(false)) {
@@ -2371,7 +2380,7 @@ class PlaybackSession(
         val p = _plan.value ?: return
         val to = bps ?: _lowerQualityOffer.value ?: nextLowerQuality(p) ?: return
         _lowerQualityOffer.value = null
-        stallCounter.reset()
+        pauseWatch.reset()
         val before = _quality.value ?: dev.raven.core.playback.QualityDecision(dev.raven.core.playback.NetworkPlace.HOME, dev.raven.core.playback.PlaybackSettings.NO_LIMIT)
         _quality.value = before.copy(limitBps = to, lowered = true)
         val why = _lowerQualityWhy.value?.headline
@@ -2566,7 +2575,7 @@ class PlaybackSession(
             // Repackaging was for that title.
             repackaged = false
             _skipOffer.value = false
-            stallCounter.reset()
+            pauseWatch.reset()
             _quality.value = if (quality != null) quality.await() else askQuality()
             _quality.value?.let { q -> log(q.describe()) { "Quality: $it" } }
         }

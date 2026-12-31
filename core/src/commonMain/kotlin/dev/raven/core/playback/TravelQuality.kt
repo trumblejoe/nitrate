@@ -132,6 +132,47 @@ class StallCounter {
 }
 
 /**
+ * Why a player paused by itself while playing, so only a slow connection leads to a lower quality:
+ * a player also stops for a moment when its sound starts again (a receiver or TV dropping the HDMI
+ * link, the output changing), and there a lower quality helps nothing. Feed it from one thread.
+ */
+class PauseWatch {
+    enum class Pause {
+        /** The sound output failed or changed just before. */
+        SOUND_RESTARTED,
+        /** Enough was loaded to play on: whatever it waited for wasn't the connection. */
+        ENOUGH_LOADED,
+        /** It ran out of what to play. */
+        RAN_OUT,
+        /** It ran out, often enough to lower the quality ([StallCounter]). */
+        KEEPS_RUNNING_OUT,
+    }
+
+    private val counter = StallCounter()
+    private var soundAt: Long? = null
+
+    /** The sound output failed, or sound goes somewhere else now. */
+    fun soundRestarted(atMs: Long) { soundAt = atMs }
+
+    /** Playback paused by itself at [atMs] with [aheadMs] loaded beyond where it is. */
+    fun paused(atMs: Long, aheadMs: Long): Pause = when {
+        soundAt?.let { atMs - it <= SOUND_SETTLES_MS } == true -> Pause.SOUND_RESTARTED
+        aheadMs >= ENOUGH_MS -> Pause.ENOUGH_LOADED
+        counter.stall(atMs) -> Pause.KEEPS_RUNNING_OUT
+        else -> Pause.RAN_OUT
+    }
+
+    fun reset() = counter.reset()
+
+    companion object {
+        /** The sound's own restart can empty what was loaded too, so this goes by time. */
+        const val SOUND_SETTLES_MS = 5_000L
+        /** Run dry, a player has well under a second left (what its decoders already hold). */
+        const val ENOUGH_MS = 2_000L
+    }
+}
+
+/**
  * Buffering as a player reports it (mpv's paused-for-cache, Apple's player's stalls), turned into
  * stalls that count: not before it first played, nor within [SEEK_GRACE_MS] of a seek ([seeked]).
  */
