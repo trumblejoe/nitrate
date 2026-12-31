@@ -45,10 +45,12 @@ import dev.raven.android.AppContainer
 import dev.raven.core.effects.Day
 import dev.raven.core.effects.EffectsPrefs
 import dev.raven.core.effects.Occasion
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import dev.raven.core.effects.Occasions
 import dev.raven.core.effects.OccasionDates
+import dev.raven.core.effects.OccasionGroup
 import dev.raven.core.effects.MonthDay
 import dev.raven.core.effects.PageTheme
 import dev.raven.core.pages.DisplayPrefs
@@ -118,29 +120,35 @@ fun EffectsSettingsScreen(container: AppContainer) {
                 trailingContent = { Text("${fx.intensity.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
             )
         }
-        item {
-            Text(stringResource(R.string.effects_settings_occasions), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
-        }
         item { Toggle(stringResource(R.string.effects_settings_seasonal), null, fx.seasonal, enabled = fx.on) { update { it.copy(seasonal = !it.seasonal) } } }
-        items(Occasion.entries, key = { it.name }) { o ->
-            val dates = fx.datesOf(o)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ListItem(
-                    selected = false, enabled = fx.on && fx.seasonal,
-                    onClick = { update { it.with(o, !it.isOn(o)) } },
-                    headlineContent = { Text(o.label.text()) },
-                    // The dates it falls on (the user's own, when set) and what it shows.
-                    supportingContent = {
-                        Text(
-                            if (dates == null) "${o.detail.text()} · ${whenNext(o, today, dates)}"
-                            else stringResource(R.string.effects_settings_your_dates_line, spanText(Occasions.current(o, today, dates)), o.look, whenNext(o, today, dates)),
-                        )
-                    },
-                    trailingContent = { dev.raven.tv.ui.theme.ThemedSwitch(checked = fx.isOn(o), onCheckedChange = null) },
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedButton(onClick = { editingDates = o }) { Text(stringResource(R.string.effects_settings_dates)) }
-                OutlinedButton(onClick = { previewing = null to o }) { Text(stringResource(R.string.effects_settings_preview)) }
+        OccasionGroup.entries.forEach { group ->
+            val groupOn = fx.on && fx.seasonal && group !in fx.groupsOff
+            item(key = "group-" + group.name) {
+                Text(group.label.text(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp).semantics { heading() })
+            }
+            item(key = "group-all-" + group.name) {
+                Toggle(stringResource(R.string.effects_settings_group_all, group.label.text()), null, group !in fx.groupsOff, enabled = fx.on && fx.seasonal) { update { it.with(group, group in it.groupsOff) } }
+            }
+            items(group.occasions, key = { it.name }) { o ->
+                val dates = fx.datesOf(o)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ListItem(
+                        selected = false, enabled = groupOn,
+                        onClick = { update { it.with(o, !it.isOn(o)) } },
+                        headlineContent = { Text(o.label.text()) },
+                        // The dates it falls on (the user's own, when set) and what it shows.
+                        supportingContent = {
+                            Text(
+                                if (dates == null) "${o.detail.text()} · ${whenNext(o, today, dates)}"
+                                else stringResource(R.string.effects_settings_your_dates_line, spanText(Occasions.current(o, today, dates)), o.look.text(), whenNext(o, today, dates)),
+                            )
+                        },
+                        trailingContent = { dev.raven.tv.ui.theme.ThemedSwitch(checked = fx.isOn(o), onCheckedChange = null) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedButton(onClick = { editingDates = o }) { Text(stringResource(R.string.effects_settings_dates)) }
+                    OutlinedButton(onClick = { previewing = null to o }) { Text(stringResource(R.string.effects_settings_preview)) }
+                }
             }
         }
         item {

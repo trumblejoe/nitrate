@@ -406,7 +406,14 @@ fun RowsPage(
             cutoutOwner = focused?.takeIf { artKey == null && it.kind in dev.raven.core.themes.TitleThemes.WITH_ART }?.let { dev.raven.core.themes.themeOwnerId(it) },
             cutoutAtStart = steadyEnd == true, cutoutBottom = if (oneAtATime) 1f else RowsCutoutBottom,
             // A row with its cards hidden has the whole screen for its picture, as ever.
-            steadyEnd = steadyEnd.takeIf { artKey == null })
+            steadyEnd = steadyEnd.takeIf { artKey == null },
+            // A holiday's scene stands where the cards begin; with none along its corner it has the page's foot.
+            shelf = when {
+                artKey != null || activeShowcase != null || rows.isEmpty() -> null
+                !oneAtATime -> StackedShelf
+                LocalDisplayPrefs.current.tvRowPlace == dev.raven.core.pages.RowPlace.BOTTOM -> OneRowShelf
+                else -> null
+            })
         if (!oneAtATime && activeShowcase == null) dev.raven.tv.ui.components.StackedRowsShade()
         // One at a time: the shade behind the caption of the row in use, over the whole page (drawn with the row
         // it began under the page's label, with a hard edge across the picture there). From the caption's side
@@ -937,3 +944,7 @@ private val RowLastSaver = androidx.compose.runtime.saveable.Saver<androidx.comp
 
 /** Stacked rows: the cutout's feet stand where the rows begin, so it never sits behind them. */
 private const val RowsCutoutBottom = 0.6f
+
+/** Where the cards begin, a share of the page's height: stacked rows under the summary, and one row along the bottom. */
+private const val StackedShelf = 0.34f
+private const val OneRowShelf = 0.68f

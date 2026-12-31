@@ -104,7 +104,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Atmosphere** | What's behind a page and moves over it: background, animated scene, character art, holiday effects | | `Atmosphere` |
 | **Animated scene** | A moving scene over a page's background, such as Deep space | Page theme | `PageTheme` |
 | **Character art** | The title's ClearArt standing in a page's picture | Title theme | `TitleThemes` |
-| **Holiday effects** | Effects on their days: snow, fireworks | Seasonal effects, Occasions (for the switch) | `Occasion`, `EffectsPrefs.seasonal` |
+| **Holiday effects** | Effects on their days: snow, fireworks; grouped as Traditional, Military Service, Non-Traditional and Dudeism | Seasonal effects, Occasions (for the switch) | `Occasion`, `OccasionGroup`, `EffectsPrefs.seasonal` |
 | **Customize** | Changing how one page looks, from the page (the only place: no Settings page for it) | Page setup | `CustomizePanel` (TV), `CustomizeStage` (phone) |
 | **Section switcher** | The page's name and section at its top left, which changes the section (TV: ▲ to it, ◀▶ step, OK lists them; with the Top bar it's the page's stop, "Movies · All ⌄"; phone: "Movies ⌄") | Tabs, Section label | `SectionSwitcher`, phone `SectionTitle` |
 | **Edit rows** | The row editor: order, hide, rename, add | Edit page, Edit Home, Edit this page, Rows: order, hide, add | `PageEditor` |

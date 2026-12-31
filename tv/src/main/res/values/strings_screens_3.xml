@@ -428,8 +428,9 @@
     <string name="effects_settings_effects">Effects</string>
     <string name="effects_settings_reduce_motion">Reduce motion</string>
     <string name="effects_settings_amount">Amount</string>
-    <string name="effects_settings_occasions">Occasions</string>
     <string name="effects_settings_seasonal">Holiday effects</string>
+    <string name="effects_settings_group_all">%1$s: all holidays</string>
+    <string name="effects_closed_sign">Closed</string>
     <string name="effects_settings_your_dates_line">Your dates: %1$s: %2$s · %3$s</string>
     <string name="effects_settings_dates">Dates</string>
     <string name="effects_settings_preview">Preview</string>

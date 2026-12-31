@@ -74,29 +74,63 @@ enum class EffectIntensity(val label: Words, val scale: Float) {
     FULL(words("fx_full"), 1.6f),
 }
 
+/** The kinds of holiday, as Settings lists them; each can be switched off whole. */
+@Serializable
+enum class OccasionGroup(val label: Words) {
+    TRADITIONAL(words("fx_group_traditional")),
+    MILITARY(words("fx_group_military")),
+    NON_TRADITIONAL(words("fx_group_non_traditional")),
+    DUDEISM(words("fx_group_dudeism")),
+    ;
+
+    /** Its holidays as they come round in the year, those with no one day of the year (every month's, a season's) last. */
+    val occasions: List<Occasion> get() = Occasion.entries.filter { it.group == this }
+        .sortedBy { o -> Occasions.usualSpan(o, 2027).let { if (o == Occasion.WINTER || it.size > 2) Long.MAX_VALUE else it.first().first } }
+}
+
 /**
- * Days and seasons with an effect of their own, most specific first (that one wins when two fall
- * together: Festivus over Christmas, Christmas over winter). [onByDefault]: whether it plays until
- * switched off.
+ * Days and seasons with an effect of their own. Holidays that share a day take turns ([Occasions.today]);
+ * [onByDefault]: whether it plays until switched off.
  */
 @Serializable
-enum class Occasion(val label: Words, val usual: Words, val look: Words, val onByDefault: Boolean = true) {
-    FESTIVUS(words("fx_festivus"), words("fx_december_bare_pole_airing_when"), words("fx_december_bare_pole_airing_look")),
+enum class Occasion(val label: Words, val usual: Words, val look: Words, val group: OccasionGroup = OccasionGroup.TRADITIONAL, val onByDefault: Boolean = true) {
+    FESTIVUS(words("fx_festivus"), words("fx_december_bare_pole_airing_when"), words("fx_december_bare_pole_airing_look"), OccasionGroup.NON_TRADITIONAL),
     NEW_YEAR(words("fx_new_year"), words("fx_december_january_confetti_countdown_when"), words("fx_december_january_confetti_countdown_look")),
     VALENTINES(words("fx_valentine_s_day"), words("fx_february_drifting_hearts_when"), words("fx_february_drifting_hearts_look")),
     ST_PATRICKS(words("fx_st_patrick_s_day"), words("fx_march_shamrocks_when"), words("fx_march_shamrocks_look")),
-    ARMY_BIRTHDAY(words("fx_army_birthday"), words("fx_june_tanks_rolling_past_when"), words("fx_june_tanks_rolling_past_look")),
+    ARMY_BIRTHDAY(words("fx_army_birthday"), words("fx_june_tanks_rolling_past_when"), words("fx_june_tanks_rolling_past_look"), OccasionGroup.MILITARY),
     INDEPENDENCE_DAY(words("fx_independence_day"), words("fx_july_fireworks_over_stars_when"), words("fx_july_fireworks_over_stars_look")),
-    AIR_FORCE_BIRTHDAY(words("fx_air_force_birthday"), words("fx_september_bombers_crossing_bombs_when"), words("fx_september_bombers_crossing_bombs_look")),
-    NAVY_BIRTHDAY(words("fx_navy_birthday"), words("fx_october_battleships_cannon_smoke_when"), words("fx_october_battleships_cannon_smoke_look")),
-    MARINE_CORPS_BIRTHDAY(words("fx_marine_corps_birthday"), words("fx_november_down_range_view_when"), words("fx_november_down_range_view_look")),
-    VETERANS_DAY(words("fx_veterans_day"), words("fx_november_waving_flags_stars_when"), words("fx_november_waving_flags_stars_look")),
+    AIR_FORCE_BIRTHDAY(words("fx_air_force_birthday"), words("fx_september_bombers_crossing_bombs_when"), words("fx_september_bombers_crossing_bombs_look"), OccasionGroup.MILITARY),
+    NAVY_BIRTHDAY(words("fx_navy_birthday"), words("fx_october_battleships_cannon_smoke_when"), words("fx_october_battleships_cannon_smoke_look"), OccasionGroup.MILITARY),
+    MARINE_CORPS_BIRTHDAY(words("fx_marine_corps_birthday"), words("fx_november_down_range_view_when"), words("fx_november_down_range_view_look"), OccasionGroup.MILITARY),
+    VETERANS_DAY(words("fx_veterans_day"), words("fx_november_waving_flags_stars_when"), words("fx_november_waving_flags_stars_look"), OccasionGroup.MILITARY),
     THANKSGIVING(words("fx_thanksgiving"), words("fx_fourth_thursday_november_day_when"), words("fx_fourth_thursday_november_day_look")),
     LABOR_DAY(words("fx_labor_day"), words("fx_first_monday_september_weekend_when"), words("fx_first_monday_september_weekend_look")),
     EASTER(words("fx_easter"), words("fx_good_friday_easter_monday_when"), words("fx_good_friday_easter_monday_look")),
     HALLOWEEN(words("fx_halloween"), words("fx_october_bats_pumpkins_fog_when"), words("fx_october_bats_pumpkins_fog_look")),
     CHRISTMAS(words("fx_christmas"), words("fx_december_snow_lights_sleigh_when"), words("fx_december_snow_lights_sleigh_look")),
-    WINTER(words("fx_winter_snow"), words("fx_december_february_falling_snow_when"), words("fx_december_february_falling_snow_look")),
+    // The Dudeist year (dudeism.com/holidays).
+    DUDE_YEAR(words("fx_dude_dude_year"), words("fx_dude_dude_year_when"), words("fx_dude_dude_year_look"), OccasionGroup.DUDEISM),
+    PAL_O_MINE(words("fx_dude_pal_o_mine"), words("fx_dude_pal_o_mine_when"), words("fx_dude_pal_o_mine_look"), OccasionGroup.DUDEISM),
+    MAJOR_DUDER(words("fx_dude_major_duder"), words("fx_dude_major_duder_when"), words("fx_dude_major_duder_look"), OccasionGroup.DUDEISM),
+    HANGOVER(words("fx_dude_hangover"), words("fx_dude_hangover_when"), words("fx_dude_hangover_look"), OccasionGroup.DUDEISM),
+    DAY_OF_THE_DUDE(words("fx_dude_day_of_the_dude"), words("fx_dude_day_of_the_dude_when"), words("fx_dude_day_of_the_dude_look"), OccasionGroup.DUDEISM),
+    EASYSTER(words("fx_dude_easyster"), words("fx_dude_easyster_when"), words("fx_dude_easyster_look"), OccasionGroup.DUDEISM),
+    APRIL_DUDE(words("fx_dude_april_dude"), words("fx_dude_april_dude_when"), words("fx_dude_april_dude_look"), OccasionGroup.DUDEISM),
+    LIMBER_DAY(words("fx_dude_limber_day"), words("fx_dude_limber_day_when"), words("fx_dude_limber_day_look"), OccasionGroup.DUDEISM),
+    SUMMER_SHABBOS(words("fx_dude_summer_shabbos"), words("fx_dude_summer_shabbos_when"), words("fx_dude_summer_shabbos_look"), OccasionGroup.DUDEISM),
+    SUMMER_SLOWSTICE(words("fx_dude_summer_slowstice"), words("fx_dude_summer_slowstice_when"), words("fx_dude_summer_slowstice_look"), OccasionGroup.DUDEISM),
+    INDUDEPENDENCE_DAY(words("fx_dude_indudependence_day"), words("fx_dude_indudependence_day_when"), words("fx_dude_indudependence_day_look"), OccasionGroup.DUDEISM),
+    CUSH_HOSANNA(words("fx_dude_cush_hosanna"), words("fx_dude_cush_hosanna_when"), words("fx_dude_cush_hosanna_look"), OccasionGroup.DUDEISM),
+    MELLOWEEN(words("fx_dude_melloween"), words("fx_dude_melloween_when"), words("fx_dude_melloween_look"), OccasionGroup.DUDEISM),
+    THANKIESGIVING(words("fx_dude_thankiesgiving"), words("fx_dude_thankiesgiving_when"), words("fx_dude_thankiesgiving_look"), OccasionGroup.DUDEISM),
+    MAUDERS_DAY(words("fx_dude_mauders_day"), words("fx_dude_mauders_day_when"), words("fx_dude_mauders_day_look"), OccasionGroup.DUDEISM),
+    SLACKERNALIA(words("fx_dude_slackernalia"), words("fx_dude_slackernalia_when"), words("fx_dude_slackernalia_look"), OccasionGroup.DUDEISM),
+    KERABOTSMAS(words("fx_dude_kerabotsmas"), words("fx_dude_kerabotsmas_when"), words("fx_dude_kerabotsmas_look"), OccasionGroup.DUDEISM),
+    WINTER_SLOWSTICE(words("fx_dude_winter_slowstice"), words("fx_dude_winter_slowstice_when"), words("fx_dude_winter_slowstice_look"), OccasionGroup.DUDEISM),
+    DUDEISTMAS(words("fx_dude_dudeistmas"), words("fx_dude_dudeistmas_when"), words("fx_dude_dudeistmas_look"), OccasionGroup.DUDEISM),
+    ST_MARTYS(words("fx_dude_st_martys"), words("fx_dude_st_martys_when"), words("fx_dude_st_martys_look"), OccasionGroup.DUDEISM),
+    WINTER(words("fx_winter_snow"), words("fx_december_february_falling_snow_when"), words("fx_december_february_falling_snow_look"), OccasionGroup.NON_TRADITIONAL),
     ;
 
     /** When it usually falls and what it shows ("18–26 December: snow, lights and a sleigh"). */
@@ -153,6 +187,8 @@ data class EffectsPrefs(
     /** Occasions switched against their default. */
     val occasionsOff: Set<Occasion> = emptySet(),
     val occasionsOn: Set<Occasion> = emptySet(),
+    /** Whole kinds of holiday switched off; what each holiday in them is set to is kept. */
+    val groupsOff: Set<OccasionGroup> = emptySet(),
     /** Occasions on dates of the user's own (missing: the usual dates). */
     val occasionDates: Map<Occasion, OccasionDates> = emptyMap(),
 ) {
@@ -163,6 +199,11 @@ data class EffectsPrefs(
         copy(occasionDates = if (dates == null || dates.usual) occasionDates - o else occasionDates + (o to dates))
 
     fun isOn(o: Occasion) = if (o.onByDefault) o !in occasionsOff else o in occasionsOn
+
+    /** Whether [o] plays on its days: switched on, and its kind too. */
+    fun plays(o: Occasion) = o.group !in groupsOff && isOn(o)
+
+    fun with(group: OccasionGroup, on: Boolean) = copy(groupsOff = if (on) groupsOff - group else groupsOff + group)
 
     fun with(o: Occasion, on: Boolean) = if (o.onByDefault) {
         copy(occasionsOff = if (on) occasionsOff - o else occasionsOff + o)
@@ -238,6 +279,46 @@ object Occasions {
         return Day(year, month, day)
     }
 
+    /**
+     * The first day of Rosh Hashanah in [year]: 1 Tishri by the Hebrew calendar's arithmetic (the mean new
+     * moon in parts of a day, 1080 to the hour, put off where the calendar's rules ask).
+     */
+    fun roshHashanah(year: Int): Day {
+        fun elapsed(hebrew: Int): Long {
+            val months = (235L * hebrew - 234) / 19
+            val parts = 12084 + 13753 * months
+            val day = 29 * months + parts / 25920
+            return if (3 * (day + 1) % 7 < 3) day + 1 else day
+        }
+        val hebrew = year + 3761
+        val (before, now, after) = listOf(elapsed(hebrew - 1), elapsed(hebrew), elapsed(hebrew + 1))
+        val late = if (after - now == 356L) 2 else if (now - before == 382L) 1 else 0
+        // The Hebrew calendar's day 0 is 2,092,590 days before 1970.
+        return Day.fromEpochDay(now + late - 2_092_590)
+    }
+
+    /**
+     * Magha Puja in [year], as Thailand keeps it: the full moon of its third lunar month, the one that falls
+     * from about February 9 to March 10. Worked out from the mean moon with its largest correction, so now and
+     * then a day from the calendar printed there.
+     */
+    fun majorDuder(year: Int): Day {
+        val from = Day(year, 2, 9).epochDay
+        return generateSequence(0) { it + 1 }.map { fullMoon(year, it) }.first { it.epochDay >= from }
+    }
+
+    /** The [n]th full moon counted from the start of [year], by the day in Thailand. */
+    private fun fullMoon(year: Int, n: Int): Day {
+        // Lunations since the new moon of 2000-01-06 (Julian day 2451550.09766); half on for the full moon.
+        val k = kotlin.math.floor((year - 2000) * 12.3685) + n + 0.5
+        val rad = kotlin.math.PI / 180
+        val sun = (2.5534 + 29.10535670 * k) * rad
+        val moon = (201.5643 + 385.81693528 * k) * rad
+        val node = (160.7108 + 390.67050284 * k) * rad
+        val jd = 2451550.09766 + 29.530588861 * k - 0.40614 * kotlin.math.sin(moon) + 0.17302 * kotlin.math.sin(sun) + 0.01614 * kotlin.math.sin(2 * moon) + 0.01043 * kotlin.math.sin(2 * node)
+        return Day.fromEpochDay(kotlin.math.floor(jd - 2440587.5 + 7.0 / 24).toLong())
+    }
+
     /** The [n]th (1-based) [weekday] (1 = Monday) of a month. */
     fun nthWeekday(year: Int, month: Int, weekday: Int, n: Int): Day {
         val first = Day(year, month, 1)
@@ -279,16 +360,43 @@ object Occasions {
         Occasion.EASTER -> easter(year).let { listOf(range(it.plus(-2), it.plus(1))) }
         Occasion.HALLOWEEN -> listOf(range(Day(year, 10, 25), Day(year, 10, 31)))
         Occasion.CHRISTMAS -> listOf(range(Day(year, 12, 18), Day(year, 12, 26)))
+        Occasion.DUDE_YEAR -> listOf(range(Day(year, 1, 1), Day(year, 1, 1)))
+        Occasion.PAL_O_MINE -> listOf(range(Day(year, 2, 13), Day(year, 2, 13)))
+        Occasion.MAJOR_DUDER -> majorDuder(year).let { listOf(range(it, it)) }
+        Occasion.HANGOVER -> listOf(range(Day(year, 2, 27), Day(year, 3, 5)))
+        Occasion.DAY_OF_THE_DUDE -> listOf(range(Day(year, 3, 6), Day(year, 3, 6)))
+        Occasion.EASYSTER -> easter(year).let { listOf(range(it, it)) }
+        Occasion.APRIL_DUDE -> listOf(range(Day(year, 4, 1), Day(year, 4, 1)))
+        Occasion.LIMBER_DAY -> listOf(range(Day(year, 4, 20), Day(year, 4, 20)))
+        Occasion.SUMMER_SHABBOS -> listOf(range(Day(year, 6, 20), Day(year, 6, 20)))
+        Occasion.SUMMER_SLOWSTICE -> listOf(range(Day(year, 6, 21), Day(year, 6, 21)))
+        Occasion.INDUDEPENDENCE_DAY -> listOf(range(Day(year, 7, 4), Day(year, 7, 4)))
+        Occasion.CUSH_HOSANNA -> roshHashanah(year).let { listOf(range(it, it)) }
+        Occasion.MELLOWEEN -> listOf(range(Day(year, 10, 31), Day(year, 10, 31)))
+        Occasion.THANKIESGIVING -> nthWeekday(year, 11, 4, 4).let { listOf(range(it, it)) }
+        Occasion.MAUDERS_DAY -> listOf(range(Day(year, 12, 3), Day(year, 12, 3)))
+        Occasion.SLACKERNALIA -> listOf(range(Day(year, 12, 4), Day(year, 12, 4)))
+        Occasion.KERABOTSMAS -> listOf(range(Day(year, 12, 13), Day(year, 12, 13)))
+        Occasion.WINTER_SLOWSTICE -> listOf(range(Day(year, 12, 21), Day(year, 12, 21)))
+        Occasion.DUDEISTMAS -> listOf(range(Day(year, 12, 25), Day(year, 12, 25)))
+        Occasion.ST_MARTYS -> (1..12).map { range(Day(year, it, 9), Day(year, it, 9)) }
         Occasion.WINTER -> listOf(range(Day(year, 1, 1), Day(year, 3, 1).plus(-1)), range(Day(year, 12, 1), Day(year, 12, 31)))
     }
 
     private fun range(from: Day, to: Day) = from.epochDay..to.epochDay
 
-    /** The occasion showing on [today] given [prefs] (the most specific one switched on), if any. */
-    fun active(today: Day, prefs: EffectsPrefs): Occasion? {
-        if (!prefs.on || !prefs.seasonal) return null
-        return Occasion.entries.firstOrNull { o -> prefs.isOn(o) && on(o, today, prefs.datesOf(o)) }
+    /**
+     * The holidays that take turns on [today] given [prefs]: every one that's on, except that Festivus has
+     * its day to itself. Winter snow is a season, not a holiday: only on days with none.
+     */
+    fun today(today: Day, prefs: EffectsPrefs): List<Occasion> {
+        if (!prefs.on || !prefs.seasonal) return emptyList()
+        val all = Occasion.entries.filter { o -> prefs.plays(o) && on(o, today, prefs.datesOf(o)) }
+        return if (Occasion.FESTIVUS in all) listOf(Occasion.FESTIVUS) else (all - Occasion.WINTER).ifEmpty { all }
     }
+
+    /** The one showing on [today] on the [turn]th page opened, if any: those sharing the day follow one another. */
+    fun active(today: Day, prefs: EffectsPrefs, turn: Int = 0): Occasion? = today(today, prefs).let { if (it.isEmpty()) null else it[turn.mod(it.size)] }
 
     /** Whether [o] is on [today] (a span started last year can still be running). */
     fun on(o: Occasion, today: Day, dates: OccasionDates? = null): Boolean =

@@ -103,7 +103,9 @@ class ThemeDrawTest {
 
     @Test fun everyThemeDraws() {
         val failures = PageTheme.entries.flatMap { theme -> drawAll(theme.name) { t, k -> drawThemeForTest(theme, t, k) } } +
-            Occasion.entries.flatMap { o -> drawAll(o.name) { t, k -> drawOccasionForTest(o, t, k) } }
+            Occasion.entries.flatMap { o -> drawAll(o.name) { t, k -> drawOccasionForTest(o, t, k) } } +
+            // Standing on a page's rows: a poster wall's, stacked rows' and one row's along the bottom.
+            listOf(0.2f, 0.34f, 0.68f).flatMap { shelf -> dev.raven.core.effects.OccasionGroup.DUDEISM.occasions.flatMap { o -> drawAll("${o.name} on $shelf") { t, k -> drawOccasionForTest(o, t, k, shelf = shelf) } } }
         check(failures.isEmpty()) { failures.joinToString("\n") }
     }
 }

@@ -223,14 +223,42 @@ private val WordsPool = listOf(0f to 0.6f, 0.5f to 0.55f, 0.72f to 0.36f, 0.88f 
 
 /**
  * The shade over the picture behind rows stacked down the page ([ArtCaptionShade] is for one caption): the summary's
- * at the top as ever, then an even one, as every row below has its own heading and names to read.
+ * at the top as ever, then an even one, as every row below has its own heading and names to read. Lighter over the
+ * top right while a holiday's scene stands there, where the page has no words.
  */
 @Composable
 fun StackedRowsShade() {
     if (LocalDisplayPrefs.current.tvCaptionBox) return
     val stops = StackedShade.map { (at, alpha) -> at to dev.raven.tv.ui.theme.scrim(alpha) }.toTypedArray()
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(*stops)))
+    if (dev.raven.tv.ui.effects.LocalThemeBehind.current?.scene != true) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(*stops)))
+        return
+    }
+    val color = dev.raven.tv.ui.theme.scrim()
+    // Small and stretched: cheaper on a slow TV than cutting it out of a layer the size of the screen.
+    val shade = androidx.compose.runtime.remember(color) { sceneShade(color) }
+    Box(Modifier.fillMaxSize().drawBehind {
+        drawImage(shade, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
+    })
 }
+
+/** [StackedShade] with a soft opening at the top right. */
+private fun sceneShade(color: Color): androidx.compose.ui.graphics.ImageBitmap {
+    val image = androidx.compose.ui.graphics.ImageBitmap(ShadeWide, ShadeTall)
+    val area = Size(ShadeWide.toFloat(), ShadeTall.toFloat())
+    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(androidx.compose.ui.unit.Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(image), area) {
+        drawRect(Brush.verticalGradient(*StackedShade.map { (at, alpha) -> at to color.copy(alpha = alpha) }.toTypedArray()))
+        withTransform({ scale(1f, 0.62f, Offset(area.width * 0.81f, 0f)) }) {
+            drawCircle(
+                Brush.radialGradient(0f to Color.Black.copy(alpha = 0.8f), 0.55f to Color.Black.copy(alpha = 0.72f), 1f to Color.Transparent, center = Offset(area.width * 0.81f, area.height * 0.2f), radius = area.width * 0.28f),
+                radius = area.width * 0.28f, center = Offset(area.width * 0.81f, area.height * 0.2f), blendMode = androidx.compose.ui.graphics.BlendMode.DstOut,
+            )
+        }
+    }
+    return image
+}
+private const val ShadeWide = 320
+private const val ShadeTall = 180
 
 private val StackedShade = listOf(0f to 0.75f, 0.3f to 0.62f, 0.5f to 0.56f, 1f to 0.68f)
 

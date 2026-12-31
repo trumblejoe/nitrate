@@ -49,6 +49,10 @@ class ThemeBehind {
     /** Where the page leaves room for it: the start side (the caption is at the end), and how far down its feet stand (a share of the page's height). */
     var cutoutAtStart by mutableStateOf(false)
     var cutoutBottom by mutableStateOf(1f)
+    /** How far down the page its rows of cards begin (a share of its height), so a holiday's scene stands above them; null: a page showing one title. */
+    var shelf by mutableStateOf<Float?>(null)
+    /** Whether the day's holiday has a scene standing on [shelf], in the page's top right. */
+    var scene by mutableStateOf(false)
 }
 
 val LocalThemeBehind = staticCompositionLocalOf<ThemeBehind?> { null }
@@ -72,6 +76,8 @@ fun PageBackdropSlot(
     plain: Boolean = false,
     /** The picture in the Steady frame, the words on the right (true) or left (false); null: across the page. */
     steadyEnd: Boolean? = null,
+    /** How far down the page its rows of cards begin, a share of its height; null without rows. */
+    shelf: Float? = null,
 ) {
     val behind = LocalThemeBehind.current
     if (behind == null) {
@@ -82,11 +88,12 @@ fun PageBackdropSlot(
     }
     DisposableEffect(behind) {
         behind.titles++
-        onDispose { behind.titles--; if (behind.titles == 0) { behind.artwork = null; behind.cutout = null; behind.cutoutOwner = null; behind.plain = false } }
+        onDispose { behind.titles--; if (behind.titles == 0) { behind.artwork = null; behind.cutout = null; behind.cutoutOwner = null; behind.plain = false; behind.shelf = null } }
     }
     SideEffect {
         behind.artwork = url; behind.clean = clean; behind.plain = plain; behind.steadyEnd = steadyEnd
         behind.cutout = cutout; behind.cutoutOwner = cutoutOwner; behind.cutoutAtStart = cutoutAtStart; behind.cutoutBottom = cutoutBottom
+        behind.shelf = shelf
     }
 }
 
@@ -134,3 +141,6 @@ fun rememberArtColor(url: String?): Color? {
 
 /** Pages of posters (a library's grids): a title theme's cutout stands in the top half, above the posters. */
 internal const val GridCutoutBottom = 0.5f
+
+/** Where a grid's posters begin, for a holiday's scene to stand on: under the focused title's details, else under the page's one line. */
+internal fun gridShelf(details: Boolean) = if (details) 0.38f else 0.2f

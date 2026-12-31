@@ -146,7 +146,7 @@ internal fun TitleGrid(
     Box(Modifier.fillMaxSize()) {
         dev.raven.tv.ui.effects.PageBackdropSlot(backdropUrl, clean = true,
             cutout = shown?.takeIf { details }?.let(repository::clearArtUrl), cutoutOwner = shown?.takeIf { it.kind in dev.raven.core.themes.TitleThemes.WITH_ART }?.let { dev.raven.core.themes.themeOwnerId(it) },
-            cutoutBottom = dev.raven.tv.ui.effects.GridCutoutBottom, plain = !details)
+            cutoutBottom = dev.raven.tv.ui.effects.GridCutoutBottom, plain = !details, shelf = if (steady) null else dev.raven.tv.ui.effects.gridShelf(details))
         val backdropChoice = dev.raven.tv.ui.pages.LocalLayoutPage.current?.let { dev.raven.core.pages.Atmosphere.backdrop(prefs, it) } ?: dev.raven.core.effects.PageBackdrop.ARTWORK.takeIf { details }
         val wholeArtwork = backdropChoice?.kind == dev.raven.core.effects.PageBackdrop.Kind.ARTWORK && backdropUrl != null
         if (wholeArtwork) GridShade(details)

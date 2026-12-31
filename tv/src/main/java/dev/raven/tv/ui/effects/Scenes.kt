@@ -42,10 +42,12 @@ import kotlin.math.sin
 /**
  * A page's theme and the day's occasion, drawn over the page without taking focus or touches:
  * everything is a function of time (no stored particles), so it's cheap, and it's original
- * linework drawn in code. ~30 frames a second; with "Reduce motion" a still frame.
+ * linework drawn in code. ~30 frames a second; with "Reduce motion" a still frame. [shelf]: how far
+ * down the page its rows of cards begin (a share of the height; null for a page showing one title),
+ * so a holiday can stand where they don't cover it.
  */
 @Composable
-fun EffectsLayer(theme: PageTheme?, occasion: Occasion?, prefs: EffectsPrefs, modifier: Modifier = Modifier, at: Float? = null, depths: Set<Depth>? = null) {
+fun EffectsLayer(theme: PageTheme?, occasion: Occasion?, prefs: EffectsPrefs, modifier: Modifier = Modifier, at: Float? = null, depths: Set<Depth>? = null, shelf: Float? = null) {
     if (!prefs.on || (theme == null || theme == PageTheme.NONE) && occasion == null) return
     // Film and photos are the scene's back: only in the pass that draws it.
     val backPass = depths == null || Depth.BACK in depths
@@ -65,12 +67,13 @@ fun EffectsLayer(theme: PageTheme?, occasion: Occasion?, prefs: EffectsPrefs, mo
         val drawOccasion = occasion != null && occasionClip == null
         // Words some occasions show (from the strings file, read here since the scene draws without one).
         val festivus = androidx.compose.ui.res.stringArrayResource(dev.raven.tv.R.array.effects_festivus_words).toList()
+        val closed = androidx.compose.ui.res.stringResource(dev.raven.tv.R.string.effects_closed_sign)
         if (drawTheme || drawOccasion) {
             val width = if (drawTheme && theme in FINE_THEMES) FINE_WIDTH else RENDER_WIDTH
-            DrawnScene(Triple(theme, occasion, depths), at = at, still = prefs.reduceMotion, renderWidth = width) { t ->
+            DrawnScene(listOf(theme, occasion, depths), at = at, still = prefs.reduceMotion, renderWidth = width) { t ->
                 Pass.with(depths) {
                     if (drawTheme) drawTheme(theme!!, t, k)
-                    if (drawOccasion) drawOccasion(occasion!!, t, k, festivus)
+                    if (drawOccasion) drawOccasion(occasion!!, t, k, festivus, closed, shelf)
                 }
             }
         }
@@ -136,13 +139,27 @@ private const val FINE_WIDTH = 1280f
 private val FINE_THEMES = setOf(PageTheme.THUNDERSTORM, PageTheme.NIGHT_WATCH, PageTheme.NEON_ARCADE, PageTheme.LIGHTNING_RUN)
 private const val FRAME_MS = 33L
 
-/** Today's occasion (in the device's time zone), checked again every hour. */
+/**
+ * Today's occasion (in the device's time zone), checked again every hour. Holidays sharing the day take
+ * turns, the next one each time a page ([page]) is opened; coming back to it from a title or the player
+ * finds the one it had.
+ */
 @Composable
-fun rememberOccasion(prefs: EffectsPrefs): Occasion? {
+fun rememberOccasion(prefs: EffectsPrefs, page: String?): Occasion? {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val turn = androidx.compose.runtime.saveable.rememberSaveable(page) { OccasionTurns.next(context) }
     val today by produceState(todayDay()) {
         while (true) { delay(3_600_000); value = todayDay() }
     }
-    return dev.raven.core.effects.Occasions.active(today, prefs)
+    return dev.raven.core.effects.Occasions.active(today, prefs, turn)
+}
+
+/** Which page opening this is, counted on across restarts of the app so its first page isn't always given the same holiday. */
+private object OccasionTurns {
+    fun next(context: android.content.Context): Int {
+        val kept = context.applicationContext.getSharedPreferences("effects", android.content.Context.MODE_PRIVATE)
+        return (kept.getInt("occasion_turn", -1) + 1).also { kept.edit().putInt("occasion_turn", it).apply() }
+    }
 }
 
 internal fun todayDay(): dev.raven.core.effects.Day =
@@ -272,7 +289,8 @@ private fun DrawScope.drawTheme(theme: PageTheme, t: Float, k: Float) {
 
 // ---- Occasions ----
 
-private fun DrawScope.drawOccasion(o: Occasion, t: Float, k: Float, festivus: List<String>) {
+private fun DrawScope.drawOccasion(o: Occasion, t: Float, k: Float, festivus: List<String>, closed: String, shelf: Float?) {
+    if (drawDudeist(o, t, k, shelf, closed)) return
     val w = size.width
     val h = size.height
     when (o) {
@@ -379,6 +397,7 @@ private fun DrawScope.drawOccasion(o: Occasion, t: Float, k: Float, festivus: Li
             }
         }
         Occasion.HALLOWEEN -> halloween(t, k)
+        else -> Unit // the Dudeist ones, drawn above
     }
 }
 
@@ -660,4 +679,4 @@ private fun DrawScope.pumpkin(c: Offset, s: Float, t: Float) {
 
 
 internal fun DrawScope.drawThemeForTest(theme: PageTheme, t: Float, k: Float, depths: Set<Depth>? = null) = Pass.with(depths) { drawTheme(theme, t, k) }
-internal fun DrawScope.drawOccasionForTest(o: Occasion, t: Float, k: Float, depths: Set<Depth>? = null, festivus: List<String> = emptyList()) = Pass.with(depths) { drawOccasion(o, t, k, festivus) }
+internal fun DrawScope.drawOccasionForTest(o: Occasion, t: Float, k: Float, depths: Set<Depth>? = null, festivus: List<String> = emptyList(), shelf: Float? = null) = Pass.with(depths) { drawOccasion(o, t, k, festivus, "Closed", shelf) } // English on purpose: only tests draw it

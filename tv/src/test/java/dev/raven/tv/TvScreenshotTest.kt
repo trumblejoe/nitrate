@@ -567,6 +567,45 @@ class TvScreenshotTest {
             }
         }
     }
+    /** Only [o], every day of the year. */
+    private fun always(o: dev.raven.core.effects.Occasion) = dev.raven.core.effects.EffectsPrefs(
+        groupsOff = dev.raven.core.effects.OccasionGroup.entries.toSet() - o.group,
+        occasionsOff = o.group.occasions.toSet() - o,
+    ).withDates(o, dev.raven.core.effects.OccasionDates(dev.raven.core.effects.MonthDay(1, 1), dev.raven.core.effects.MonthDay(12, 31)))
+
+    /** A holiday's scene on real pages: above stacked rows and a row along the bottom, over a grid and full art. */
+    @Test fun fxOverStacked() = steadyRows("tv-fx-over-stacked", dev.raven.core.pages.DisplayPrefs(tvArrangement = dev.raven.core.pages.PageArrangement.STACKED, effects = always(dev.raven.core.effects.Occasion.PAL_O_MINE)))
+    @Test fun fxOverStackedSun() = steadyRows("tv-fx-over-stacked-sun", dev.raven.core.pages.DisplayPrefs(tvArrangement = dev.raven.core.pages.PageArrangement.STACKED, effects = always(dev.raven.core.effects.Occasion.SUMMER_SLOWSTICE)))
+    @Test fun fxOverRows() = steadyRows("tv-fx-over-rows", dev.raven.core.pages.DisplayPrefs(tvArrangement = dev.raven.core.pages.PageArrangement.ROWS, effects = always(dev.raven.core.effects.Occasion.ST_MARTYS)))
+    @Test fun fxOverSteady() = steadyRows("tv-fx-over-steady", steadyHome.copy(effects = always(dev.raven.core.effects.Occasion.CUSH_HOSANNA)))
+    @Test fun fxOverFullArt() = steadyRows("tv-fx-over-full-art", dev.raven.core.pages.DisplayPrefs(tvArrangement = dev.raven.core.pages.PageArrangement.FULL_ART, effects = always(dev.raven.core.effects.Occasion.MELLOWEEN)))
+    @Test fun fxOverStackedBright() = brightHome("stacked-scene", dev.raven.core.pages.PageArrangement.STACKED, dev.raven.core.pages.CaptionCorner.TOP_LEFT) { it.copy(effects = always(dev.raven.core.effects.Occasion.EASYSTER)) }
+    @Test fun fxOverLibrary() = libraryShot("tv-fx-over-library", rowsLibrary.copy(effects = always(dev.raven.core.effects.Occasion.THANKIESGIVING))) {}
+    @Test fun fxOverGrid() = postersFirstShot("fx-dudeist", rowsLibrary.copy(effects = always(dev.raven.core.effects.Occasion.THANKIESGIVING)))
+
+    /** The Dudeist holidays, over one title and over rows of cards. */
+    private fun dudeist(name: String, shelf: Float?, which: List<dev.raven.core.effects.Occasion>) = shoot(name) {
+        androidx.compose.foundation.layout.Column {
+            which.chunked(2).forEach { line ->
+                androidx.compose.foundation.layout.Row(Modifier.weight(1f)) {
+                    line.forEach { o ->
+                        Box(Modifier.weight(1f).fillMaxSize().padding(2.dp).clipToBounds().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF1C2A3A), androidx.compose.ui.graphics.Color(0xFF46555C), androidx.compose.ui.graphics.Color(0xFF101A20))))) {
+                            dev.raven.tv.ui.effects.EffectsLayer(null, o, dev.raven.core.effects.EffectsPrefs(), at = 9.2f, shelf = shelf)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    private val dudeist = dev.raven.core.effects.OccasionGroup.DUDEISM.occasions
+    @Test fun fxDudeist1() = dudeist("tv-fx-dudeist-1", null, dudeist.take(6))
+    @Test fun fxDudeist2() = dudeist("tv-fx-dudeist-2", null, dudeist.subList(6, 12))
+    @Test fun fxDudeist3() = dudeist("tv-fx-dudeist-3", null, dudeist.subList(12, 18))
+    @Test fun fxDudeist4() = dudeist("tv-fx-dudeist-4", null, dudeist.drop(18))
+    @Test fun fxDudeistRows1() = dudeist("tv-fx-dudeist-rows-1", 0.33f, dudeist.take(6))
+    @Test fun fxDudeistRows2() = dudeist("tv-fx-dudeist-rows-2", 0.33f, dudeist.subList(6, 12))
+    @Test fun fxDudeistRows3() = dudeist("tv-fx-dudeist-rows-3", 0.33f, dudeist.subList(12, 18))
+    @Test fun fxDudeistRows4() = dudeist("tv-fx-dudeist-rows-4", 0.33f, dudeist.drop(18))
     @Test fun fxLaborDay() = effectShot("tv-fx-labor-day", occasion = dev.raven.core.effects.Occasion.LABOR_DAY)
     @Test fun fxMarines() = effectShot("tv-fx-marine-corps", occasion = dev.raven.core.effects.Occasion.MARINE_CORPS_BIRTHDAY)
     @Test fun fxAirForce() = effectShot("tv-fx-air-force", occasion = dev.raven.core.effects.Occasion.AIR_FORCE_BIRTHDAY, at = 3.6f)
@@ -795,6 +834,15 @@ class TvScreenshotTest {
     }
 
     @Test fun fxEffectsSettings() = shoot("tv-fx-settings") { c -> dev.raven.tv.ui.effects.EffectsSettingsScreen(c) }
+
+    /** Holidays by group, each with a switch for all of it. */
+    @Test fun fxEffectsGroups() = shoot("tv-fx-settings-groups", act = {
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Indudependence Day"))
+        settle(500)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-fx-settings-dudeist-later.png")
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Dudeism: all holidays"))
+        settle(500)
+    }) { c -> dev.raven.tv.ui.effects.EffectsSettingsScreen(c) }
 
     /** An occasion's dates: the usual ones stretched, shown as the days it'll cover. */
     @Test fun occasionDates() = shoot("tv-occasion-dates") {
