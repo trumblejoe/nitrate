@@ -247,7 +247,7 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
         throw dev.raven.core.words.WordsException(why ?: dev.raven.core.words.words("server_refused_request", e.response.status.value))
     }
 
-    private suspend inline fun <reified T> HttpResponse.decode(): T = JellyfinJson.decodeFromString(bodyAsText())
+    private suspend inline fun <reified T> HttpResponse.decode(): T = unpacked()
 
     /** What's the whole group's goes by its own id ([dev.raven.core.partners.GroupIds]). */
     private fun whole(groupId: String) = dev.raven.core.partners.GroupIds.whole(groupId)

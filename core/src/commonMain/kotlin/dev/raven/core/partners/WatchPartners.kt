@@ -18,6 +18,9 @@ import dev.raven.core.plugins.GuardDecision
 import dev.raven.core.plugins.PlaybackGuard
 import dev.raven.core.plugins.PluginHost
 import dev.raven.core.writing.UserRef
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.update
 
 /**
@@ -1230,14 +1233,40 @@ class WatchPartnersPlugin : PlaybackGuard {
         val each = runCatching { host.server.partners() }.getOrNull()?.each(groupId).orEmpty()
         // Out in one of the group's titles that holds it is enough, when it wasn't said which it's for.
         var why: Words? = null
+        val orders = holding(each.flatMap { g -> g.titles.map { it.id } }.distinct(), item, host)
         for (g in each) for (title in g.titles.map { it.id }.distinct()) {
-            val items = runCatching { host.server.titleItems(title) }.getOrNull() ?: continue
-            val order = WatchPartners.countable(items).map { it.id }
-            if (item.id !in order) continue
+            val order = orders[title] ?: continue
             if (!g.locked || g.schedule?.limits != true || !g.locks(item.id, order)) return null
             why = why ?: refused(item, g, order).message
         }
         return why
+    }
+
+    /**
+     * Those of [titles] that hold [item], in the order given, each with its parts in watching order.
+     * Play waits for this, and most of a group's titles have nothing to do with what's played: another
+     * show or film is ruled out by what it is, a playlist or collection by what it lists, and only one
+     * that holds [item] is read whole (every show in it). All side by side, never one after another.
+     */
+    private suspend fun holding(titles: List<String>, item: MediaItem, host: PluginHost): Map<String, List<String>> = coroutineScope {
+        val own = setOfNotNull(item.id, item.seriesId)
+        val unsure = titles.filter { it !in own }
+        // One question for them all; one that doesn't come back is read whole, as if it could hold it.
+        val known = if (unsure.isEmpty()) emptyMap() else runCatching { host.server.cardsFor(unsure) }.getOrDefault(emptyList()).associateBy { it.id }
+        titles.map { id ->
+            async {
+                val title = known[id]
+                val may = when (title?.kind) {
+                    null -> true
+                    ItemKind.PLAYLIST, ItemKind.BOX_SET -> runCatching { host.server.titleEntries(title) }.getOrNull().orEmpty().any { it.id in own }
+                    // An episode that doesn't say which show it's of could be any show's.
+                    ItemKind.SERIES -> item.kind == ItemKind.EPISODE && item.seriesId == null
+                    else -> false
+                }
+                val items = if (may) runCatching { host.server.titleItems(id) }.getOrNull() else null
+                id to items?.let { WatchPartners.countable(it).map { part -> part.id } }?.takeIf { item.id in it }
+            }
+        }.awaitAll().mapNotNull { (id, order) -> order?.let { id to it } }.toMap()
     }
 
     /** How strict one group is about a playback, strictest last. */
@@ -1283,10 +1312,7 @@ class WatchPartnersPlugin : PlaybackGuard {
         val together = host.together
         val present = together?.participants().orEmpty().map { it.lowercase() }.toSet()
         val session = runCatching { together?.sessionId() }.getOrNull()
-        for (title in asking.flatMap { g -> g.titles.map { it.id } }.distinct()) {
-            val items = runCatching { host.server.titleItems(title) }.getOrNull() ?: continue
-            val order = WatchPartners.countable(items).map { it.id }
-            if (item.id !in order) continue
+        for ((title, order) in holding(asking.flatMap { g -> g.titles.map { it.id } }.distinct(), item, host)) {
             val room = roomOn(host, title)
             val verdicts = asking.filter { it.asksAbout(title, card) }.mapNotNull { g ->
                 // With someone from the group, in a live session or the same room (or a session started for it): that's watching together.

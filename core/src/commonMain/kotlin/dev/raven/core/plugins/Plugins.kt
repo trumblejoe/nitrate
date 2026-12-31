@@ -132,6 +132,12 @@ suspend inline fun <reified T> PluginStorage.current(pluginId: String, default: 
 suspend inline fun <reified T> PluginStorage.update(pluginId: String, default: T, transform: (T) -> T) =
     saveRaw(pluginId, pluginJson.encodeToString(transform(current(pluginId, default))))
 
+/** Runs [block] and tells [took] how long it was, under [what]. */
+inline fun <T> timing(what: String, took: (String, Long) -> Unit, block: () -> T): T {
+    val from = kotlin.time.TimeSource.Monotonic.markNow()
+    return block().also { took(what, from.elapsedNow().inWholeMilliseconds) }
+}
+
 /** Every plugin in the app, and which are switched on. */
 class PluginRegistry(val all: List<RavenPlugin>, val host: PluginHost) {
     init {
@@ -157,15 +163,17 @@ class PluginRegistry(val all: List<RavenPlugin>, val host: PluginHost) {
         item: MediaItem,
         /** Where the playback started (a watch group's card, elsewhere); null: not said. */
         origin: dev.raven.core.partners.PlayOrigin? = null,
+        /** Hears how long each guard looked (by its id) and how long the user took to answer, for the playback log. */
+        took: (what: String, ms: Long) -> Unit = { _, _ -> },
         ask: suspend (GuardDecision.Ask) -> GuardAction,
     ): GuardAction {
         val guards = enabledNow().filterIsInstance<PlaybackGuard>()
         guards.forEach { g -> runCatching { g.noteOrigin(item, host, origin) } }
         val question = coroutineScope {
-            val looking = guards.map { g -> async { runCatching { g.beforePlay(item, host, origin) }.getOrDefault(GuardDecision.Allow) } }
+            val looking = guards.map { g -> async { timing(g.id, took) { runCatching { g.beforePlay(item, host, origin) }.getOrDefault(GuardDecision.Allow) } } }
             looking.firstNotNullOfOrNull { it.await() as? GuardDecision.Ask }.also { looking.forEach { l -> l.cancel() } }
         } ?: return GuardAction.PlayAnyway
-        return ask(question).also { if (it == GuardAction.Cancel) guards.forEach { g -> g.cancelled(item, host) } }
+        return timing("the question's answer", took) { ask(question) }.also { if (it == GuardAction.Cancel) guards.forEach { g -> g.cancelled(item, host) } }
     }
 
     /** The guards' say on a playlist or collection about to be shuffled: what to queue, or null for nothing. A failing guard never blocks playback. */
@@ -189,7 +197,7 @@ class PluginRegistry(val all: List<RavenPlugin>, val host: PluginHost) {
         ask: suspend (GuardDecision.Ask) -> GuardAction,
         origin: dev.raven.core.partners.PlayOrigin? = null,
         markWatched: suspend (String) -> Unit,
-    ): MediaItem? = when (val action = checkBeforePlay(item, origin, ask)) {
+    ): MediaItem? = when (val action = checkBeforePlay(item, origin, ask = ask)) {
         GuardAction.PlayAnyway -> item
         GuardAction.Cancel -> null
         is GuardAction.PlayInstead -> action.item

@@ -1,5 +1,9 @@
 package dev.raven.core.jellyfin
 
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.json.Json
@@ -21,6 +25,13 @@ internal val JellyfinJson = Json {
     coerceInputValues = true
     namingStrategy = PascalCase
 }
+
+/**
+ * The answer read into [T], away from the thread that asked: that is the one the app draws on, and on
+ * a TV stick a long show's episodes held it up long enough to see (the player's first picture waited for it).
+ */
+internal suspend inline fun <reified T> HttpResponse.unpacked(): T =
+    withContext(Dispatchers.Default) { JellyfinJson.decodeFromString<T>(bodyAsText()) }
 
 @Serializable
 internal data class QueryResultDto<T>(val items: List<T> = emptyList(), val totalRecordCount: Int = 0)

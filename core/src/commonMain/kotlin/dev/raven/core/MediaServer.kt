@@ -1568,6 +1568,10 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
         }
     }
 
+    /** What playlist or collection [title] lists, a show in it as itself: one question, where [titleItems] asks for every show's episodes too. */
+    suspend fun titleEntries(title: MediaItem): List<MediaItem> =
+        if (title.kind == dev.raven.core.model.ItemKind.PLAYLIST) playlistItems(title.id) else collectionItems(title.id)
+
     /** Titles of [kinds] whose name matches [term], from the whole library (not the quick hints, which mix in episodes). */
     suspend fun findTitles(term: String, kinds: List<dev.raven.core.model.ItemKind>, limit: Int = 40): List<MediaItem> =
         search(term).let { r -> (r.shows + r.movies + r.collections).filter { it.kind in kinds } }

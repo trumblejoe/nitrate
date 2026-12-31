@@ -372,7 +372,7 @@ fun DesktopPlayer(
         upNext = when {
             current.kind == ItemKind.MOVIE -> runCatching { actions.server.nextInCollection(current) }.getOrNull()
             local -> container.downloads.nextDownloaded(current)
-            current.isEpisode -> current.seriesId?.let { s -> runCatching { dev.raven.core.episodes.UpNext.after(current, actions.server.allEpisodes(s)) }.getOrNull() }
+            current.isEpisode -> current.seriesId?.let { s -> runCatching { dev.raven.core.episodes.UpNext.after(current, actions.server.episodesForPlay(s)) }.getOrNull() }
             else -> null
         }
     }

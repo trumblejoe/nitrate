@@ -111,7 +111,7 @@ internal class JellyfinWatchOrders(private val c: JellyfinClient) : WatchOrderSe
         throw runCatching { CompanionSaid.said(e.response.bodyAsText()) }.getOrNull()?.let { WordsException(it) } ?: e
     }
 
-    private suspend inline fun <reified T> HttpResponse.decode(): T = JellyfinJson.decodeFromString(bodyAsText())
+    private suspend inline fun <reified T> HttpResponse.decode(): T = unpacked()
 
     private fun cover(id: String, has: Boolean) = if (has) c.url("Raven", "WatchOrders", "Cover", query = mapOf("id" to id)) else null
 

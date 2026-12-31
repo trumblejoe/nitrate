@@ -71,7 +71,7 @@ internal class JellyfinFamily(private val client: JellyfinClient) {
             setBody(ChildGivePostDto(day, minutes))
         }.decode<ChildDayDto>().model()
 
-    private suspend inline fun <reified T> io.ktor.client.statement.HttpResponse.decode(): T = JellyfinJson.decodeFromString(bodyAsText())
+    private suspend inline fun <reified T> io.ktor.client.statement.HttpResponse.decode(): T = unpacked()
 
     private fun ChildDayDto.model() = FamilyDay(watchedMs, extraMs, freeUntilMorning, usedOneMore, devices)
 }

@@ -1534,7 +1534,9 @@ class PlaybackSession(
                     // Where the wait went, for finding what's worth making faster.
                     if (answeredAt >= askedAt && fileAt >= answeredAt) log(
                         "First picture ${now - askedAt} ms after opening: the server's answers ${answeredAt - askedAt}, the TV's refresh rate and setting up ${fileAt - answeredAt}, " +
-                            "opening the file ${(decoderAt.takeIf { it >= fileAt } ?: now) - fileAt}, decoding and buffering ${now - (decoderAt.takeIf { it >= fileAt } ?: now)}",
+                            "opening the file ${(decoderAt.takeIf { it >= fileAt } ?: now) - fileAt}, decoding and buffering ${now - (decoderAt.takeIf { it >= fileAt } ?: now)}" +
+                            // Drawn by the decoder that long before the app, busy with something else, got to showing it.
+                            (android.os.SystemClock.elapsedRealtime() - renderTimeMs).let { late -> if (late in SHOWN_LATE_MS..60_000) ", of which ready but not shown $late" else "" },
                     )
                 }
                 _firstFrameShown.value = true
@@ -1662,6 +1664,23 @@ class PlaybackSession(
         }
     }
 
+    private var holdUpJob: Job? = null
+
+    /** While the player opens, notes each time the app's main thread was too busy to answer: nothing is drawn, nor a ready picture shown, meanwhile. */
+    private fun watchForHoldUps() {
+        holdUpJob?.cancel()
+        holdUpJob = scope.launch {
+            val until = android.os.SystemClock.elapsedRealtime() + HOLD_UP_WATCH_MS
+            while (true) {
+                val asked = android.os.SystemClock.elapsedRealtime()
+                if (asked >= until) break
+                delay(HOLD_UP_LOOK_MS)
+                val late = android.os.SystemClock.elapsedRealtime() - asked - HOLD_UP_LOOK_MS
+                if (late >= HOLD_UP_MS) log("The app was held up for $late ms just before this") // English on purpose: the playback log
+            }
+        }
+    }
+
     private fun load(itemId: String, fromStart: Boolean, startMs: Long?, nextPart: Boolean) {
         dvLayers = null
         isProfile7 = false
@@ -1675,11 +1694,12 @@ class PlaybackSession(
             return
         }
         forgetItemState()
+        watchForHoldUps()
         startJob?.cancel()
         startJob = scope.launch {
             // Asked alongside the title: nothing about it is needed for this.
             val quality = if (qualityItem != itemId) async { askQuality() } else null
-            playAhead?.sincePressed(itemId)?.let { log("Play was pressed $it ms before this") }
+            playAhead?.sincePressed(itemId)?.let(::log)
             runCatching { playAhead?.title(itemId) ?: server.itemToPlay(itemId) }
                 .onSuccess { (it, file) ->
                     _item.value = it
@@ -3273,6 +3293,14 @@ class PlaybackSession(
         private val secondMemory = java.util.concurrent.ConcurrentHashMap<String, Pair<String?, String?>>()
 
         const val PROGRESS_INTERVAL_MS = 10_000L
+
+        /** Later than this from decoded to shown, the first picture's log line says so. */
+        const val SHOWN_LATE_MS = 100L
+
+        /** How long after opening the app being held up is watched for ([watchForHoldUps]), how often it looks, and the shortest worth a line. */
+        const val HOLD_UP_WATCH_MS = 8_000L
+        const val HOLD_UP_LOOK_MS = 50L
+        const val HOLD_UP_MS = 200L
 
         /** How long "Lower the quality" stays offered without an answer. */
         const val OFFER_SHOWN_MS = 30_000L

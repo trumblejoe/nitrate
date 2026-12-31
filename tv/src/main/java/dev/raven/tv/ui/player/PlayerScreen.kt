@@ -376,7 +376,7 @@ fun PlayerScreen(
         }
         upNext = runCatching {
             when {
-                current.isEpisode -> current.seriesId?.let { dev.raven.core.episodes.UpNext.after(current, repository.allEpisodes(it)) }
+                current.isEpisode -> current.seriesId?.let { dev.raven.core.episodes.UpNext.after(current, repository.episodesForPlay(it)) }
                 else -> repository.nextInCollection(current)
             }
         }.getOrNull()

@@ -31,6 +31,8 @@ class PlayAhead(
         var title: Deferred<Pair<MediaItem, MediaSource?>?>? = null
         var tracks: Deferred<TrackSetup?>? = null
         var how: Deferred<Pair<HowAsked, PlaybackPlan>?>? = null
+        /** What the play waited for before the player, with how long each took. */
+        val steps = mutableListOf<Pair<String, Long>>()
     }
 
     /** Everything the server's answer to how a title plays depends on, beside the device itself. */
@@ -94,8 +96,17 @@ class PlayAhead(
         return plan.takeIf { asked == ask || (it.method == PlayMethod.DIRECT_PLAY && asked.copy(startMs = ask.startMs) == ask) }
     }
 
-    /** How long ago Play was pressed for [itemId], for the playback log; null when it wasn't (a queue, another device). */
-    fun sincePressed(itemId: String): Long? = askedFor(itemId)?.let { clock() - it.pressedMs }
+    /** The play of [itemId] waited [ms] for [what] (a check, the look for something to catch up on), for the playback log. */
+    fun waited(itemId: String, what: String, ms: Long) { askedFor(itemId)?.steps?.add(what to ms) }
+
+    /**
+     * How long ago Play was pressed for [itemId] and what it waited for since, for the playback log; null
+     * when it wasn't (a queue, another device). The checks run side by side, so their times overlap.
+     */
+    fun sincePressed(itemId: String): String? = askedFor(itemId)?.let { a ->
+        "Play was pressed ${clock() - a.pressedMs} ms before this: " + // English on purpose: the playback log
+            (listOf("page and title" to a.atMs - a.pressedMs) + a.steps).joinToString(", ") { (what, ms) -> "$what $ms" }
+    }
 
     private companion object {
         /** Longer than this (a question left open): the resume point or the file may have changed since. */

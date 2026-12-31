@@ -51,6 +51,34 @@ class ScheduleLockTest {
             }
         } as dev.raven.core.MediaServer
 
+    /** Play waits for this check: what can't hold the title is never read, and a list that doesn't hold it isn't read whole. */
+    @Test fun onlyTitlesThatHoldWhatPlaysAreRead() = runBlocking {
+        val read = mutableListOf<String>()
+        fun title(id: String, kind: ItemKind) = MediaItem(id, id, kind)
+        val cards = listOf(title("bear", ItemKind.SERIES), title("alien", ItemKind.MOVIE), title("trip", ItemKind.PLAYLIST), title("mine", ItemKind.PLAYLIST), title("saga", ItemKind.BOX_SET))
+        val g = WatchGroup("g1", "bear", "Bear", listOf(sam), 0, GroupSchedule(together = true), titleList = (cards.map { it.id } + "gone").map { GroupTitle(it, it, togetherFromId = "e1-3") })
+        val other = MediaItem("got-1", "Winter", ItemKind.EPISODE, seriesId = "got", seasonNumber = 1, indexNumber = 1)
+        val server = java.lang.reflect.Proxy.newProxyInstance(dev.raven.core.MediaServer::class.java.classLoader, arrayOf(dev.raven.core.MediaServer::class.java)) { _, m, args ->
+            when (m.name) {
+                "companionOffers" -> true
+                "partners" -> PartnersInfo(listOf(g), emptyList(), emptyList())
+                "cardsFor" -> cards.filter { it.id in args[0] as List<*> }
+                "titleEntries" -> if ((args[0] as MediaItem).id == "mine") listOf(title("bear", ItemKind.SERIES)) else listOf(title("dune", ItemKind.MOVIE), title("loki", ItemKind.SERIES))
+                "titleItems" -> { synchronized(read) { read += args[0] as String }; eps }
+                "getUserId" -> "me"
+                else -> throw UnsupportedOperationException(m.name)
+            }
+        } as dev.raven.core.MediaServer
+        val host = PluginHost(server, noStore)
+        // Nothing holds it: only the title the server didn't tell of is looked into.
+        assertEquals(GuardDecision.Allow, WatchPartnersPlugin().beforePlay(other, host, null))
+        assertEquals(listOf("gone"), read)
+        read.clear()
+        // The show itself and the playlist listing it are read, and the group still asks.
+        assertTrue(WatchPartnersPlugin().beforePlay(eps[2], host, null) is GuardDecision.Ask)
+        assertEquals(listOf("bear", "gone", "mine"), read.sorted())
+    }
+
     private class Session(var names: List<String>, var id: String? = null) : dev.raven.core.plugins.TogetherSession {
         override fun participants() = names
         override fun sessionId() = id

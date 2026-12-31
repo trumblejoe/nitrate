@@ -342,7 +342,7 @@ actual fun PlayerScreen(
             return@LaunchedEffect
         }
         if (!current.isEpisode) return@LaunchedEffect
-        upNext = (if (local) null else current.seriesId?.let { series -> runCatching { UpNext.after(current, actions.server.allEpisodes(series)) }.getOrNull() })
+        upNext = (if (local) null else current.seriesId?.let { series -> runCatching { UpNext.after(current, actions.server.episodesForPlay(series)) }.getOrNull() })
             ?: downloads.nextDownloaded(current)
     }
     // Gesture feedback fades shortly after the last change.

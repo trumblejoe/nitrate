@@ -507,7 +507,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     plays = item
                     // What the player needs first is asked for while the checks run (a download has it on the device).
                     if (here && !playerRoute(item.id, fromStart).local) container.playAhead.begin(item.id, pressed, startMs ?: 0L.takeIf { fromStart })
-                    val action = container.plugins.checkBeforePlay(item, from) { ask ->
+                    val action = container.plugins.checkBeforePlay(item, from, took = { what, ms -> container.playAhead.waited(item.id, what, ms) }) { ask ->
                         val answer = CompletableDeferred<GuardAction>()
                         pending = ask to answer
                         answer.await().also { pending = null }
