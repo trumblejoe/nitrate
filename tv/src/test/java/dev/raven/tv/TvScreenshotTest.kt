@@ -5471,7 +5471,10 @@ class TvScreenshotTest {
      * The player's lists stand in its own window, never one of their own (which blinked over Raven's decoder on a Fire TV):
      * they open beside their button on the track in use, focus stays inside, and one Back closes them, focus back on the button.
      */
-    @Test fun playerListsInItsOwnWindow() = shoot("tv-player-lists-own-window", act = {
+    @Test fun playerListsInItsOwnWindow() = shoot("tv-player-lists-own-window", server = FakeServer().apply {
+        val file = runBlocking { mediaSource("s1e2") }
+        playbackPlanFor = { id, _, _ -> dev.raven.core.model.PlaybackPlan(id, "http://127.0.0.1:1/x.mkv", dev.raven.core.model.PlayMethod.DIRECT_PLAY, "p", file, false, 1, 3, emptyList(), emptyList()) }
+    }, act = {
         fun windows() = compose.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().size
         fun open() = compose.onAllNodes(androidx.compose.ui.test.isDialog()).fetchSemanticsNodes().isNotEmpty()
         compose.waitUntil(10_000) { settle(200); compose.onAllNodes(androidx.compose.ui.test.hasText("Audio") and androidx.compose.ui.test.isEnabled() and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
