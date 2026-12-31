@@ -315,10 +315,6 @@
         <item quantity="other">%1$d invitations are waiting.</item>
     </plurals>
     <string name="watch_groups_manage">Invites and privacy</string>
-    <plurals name="style_with_changes">
-        <item quantity="one">%1$s, with %2$d change</item>
-        <item quantity="other">%1$s, with %2$d changes</item>
-    </plurals>
     <!-- Coming up (You): what airs in the next four weeks, and the watch groups' plans -->
     <string name="coming_up_title">Coming up</string>
     <string name="coming_up_yours">Shows you follow</string>

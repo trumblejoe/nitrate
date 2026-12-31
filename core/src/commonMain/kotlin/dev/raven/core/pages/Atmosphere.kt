@@ -29,8 +29,19 @@ object Atmosphere {
         return prefs.copy(pageBackdrops = rest + listOfNotNull(shared?.let { PageKeys.EVERY to it }, backdrop?.takeIf { it != shared }?.let { pageKey to it }))
     }
 
-    fun withTitleThemes(prefs: DisplayPrefs, pageKey: String, on: Boolean, everyPage: Boolean): DisplayPrefs =
-        if (everyPage) TitleThemes.set(prefs.copy(titleThemes = prefs.titleThemes - pageKey), PageKeys.EVERY, on) else TitleThemes.set(prefs, pageKey, on)
+    /** Title themes [on] or off likewise: a page given what every page has follows it again. */
+    fun withTitleThemes(prefs: DisplayPrefs, pageKey: String, on: Boolean, everyPage: Boolean): DisplayPrefs {
+        val rest = prefs.copy(titleThemes = prefs.titleThemes - pageKey)
+        return when {
+            everyPage -> TitleThemes.set(rest, PageKeys.EVERY, on)
+            TitleThemes.on(rest, pageKey) == on -> rest
+            else -> TitleThemes.set(prefs, pageKey, on)
+        }
+    }
+
+    /** The page gives up its own theme, background and title themes for every page's. */
+    fun likeEveryPage(prefs: DisplayPrefs, pageKey: String): DisplayPrefs =
+        prefs.copy(pageThemes = prefs.pageThemes - pageKey, pageBackdrops = prefs.pageBackdrops - pageKey, titleThemes = prefs.titleThemes - pageKey)
 
     /** Whether the page has a theme, background or title themes of its own. */
     fun hasOwn(prefs: DisplayPrefs, pageKey: String): Boolean = pageKey in prefs.pageThemes || pageKey in prefs.pageBackdrops || pageKey in prefs.titleThemes
