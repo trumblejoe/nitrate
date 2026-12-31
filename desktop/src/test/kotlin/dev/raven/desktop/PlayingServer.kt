@@ -16,15 +16,17 @@ class PlayingServer(
 ) : MediaServer by fake {
     val resolved = mutableListOf<Boolean>()
     val repackaged = mutableListOf<Boolean>()
+    val limits = mutableListOf<Pair<Int?, Int?>>()
     val reports = mutableListOf<String>()
 
     override fun authorizationHeader() = "MediaBrowser Client=\"Raven\", Token=\"secret\""
 
     override suspend fun resolvePlayback(
         itemId: String, isAudio: Boolean, startMs: Long, forceTranscode: Boolean, audioIndex: Int?, subtitleIndex: Int?,
-        mediaSourceId: String?, deviceCaps: dev.raven.core.playback.DeviceCapabilities?, convert: Set<String>, maxBitrate: Int?, repackage: Boolean,
+        mediaSourceId: String?, deviceCaps: dev.raven.core.playback.DeviceCapabilities?, convert: Set<String>, maxBitrate: Int?, maxHeight: Int?, repackage: Boolean,
     ): PlaybackPlan {
         resolved += forceTranscode
+        limits += maxBitrate to maxHeight
         repackaged += repackage
         val source = fake.mediaSource(itemId)
         return PlaybackPlan(

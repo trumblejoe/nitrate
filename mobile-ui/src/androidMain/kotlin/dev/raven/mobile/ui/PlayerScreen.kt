@@ -653,6 +653,7 @@ actual fun PlayerScreen(
             onPictureInPicture = { dialog = PlayerDialog.NONE; pip.enterNow(aspect) },
             onPlayedElsewhere = { dialog = PlayerDialog.NONE; onExit() },
             onDismiss = { dialog = PlayerDialog.NONE },
+            choosesQuality = testPlay == null,
             tools = {
                 PlayerTools(
                     onInfo = { dialog = PlayerDialog.INFO },

@@ -657,6 +657,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="doctor_kept_buffering_quality_was">it kept buffering, so the quality was lowered to %1$s for this title</string>
     <string name="doctor_device_s_limit">%1$s, this device's limit is %2$s</string>
     <string name="doctor_device_s_limit_auto">%1$s, this device's limit is Auto: %2$s</string>
+    <string name="doctor_quality_chosen">A smaller size is chosen</string>
+    <string name="doctor_quality_chosen_detail">%1$s was chosen in the player, so the server converts the file to it. Choose Original under More, Quality, to play the file as it is.</string>
     <string name="doctor_quality_mobile_data">Quality on mobile data</string>
     <string name="doctor_quality_away_from_home">Quality away from home</string>
     <string name="doctor_file_bigger_than_limit">The file is bigger than the limit</string>
@@ -2086,6 +2088,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="place_mobile_lower">on mobile data</string>
     <string name="quality_measured">measured %1$s</string>
     <string name="quality_limit">limit %1$s</string>
+    <string name="quality_limit_chosen">chosen in the player: %1$s</string>
     <string name="quality_limit_auto">limit Auto → %1$s</string>
     <string name="quality_limit_lowered">limit %1$s (lowered: it kept buffering)</string>
     <string name="quality_limit_auto_lowered">limit Auto → %1$s (lowered: it kept buffering)</string>

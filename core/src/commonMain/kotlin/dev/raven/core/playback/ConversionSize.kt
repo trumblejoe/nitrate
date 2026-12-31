@@ -49,12 +49,13 @@ object ConversionSize {
 
     /**
      * The box (width, height) a conversion should fit on a [screenWidth]×[screenHeight] screen with
-     * [choice]: the screen's own size held landscape, or the chosen height at 16:9 when smaller.
+     * [choice]: the screen's own size held landscape, or the chosen height at 16:9 when smaller; no taller
+     * than [maxHeight] either (a size chosen in the player).
      */
-    fun box(screenWidth: Int, screenHeight: Int, choice: ConvertSize): Pair<Int, Int> {
+    fun box(screenWidth: Int, screenHeight: Int, choice: ConvertSize, maxHeight: Int? = null): Pair<Int, Int> {
         val w = max(screenWidth, screenHeight).takeIf { it > 0 } ?: 1920
         val h = min(screenWidth, screenHeight).takeIf { it > 0 } ?: 1080
-        val capH = choice.height ?: return w to h
+        val capH = listOfNotNull(choice.height, maxHeight).minOrNull() ?: return w to h
         return min(w, capH * 16 / 9) to min(h, capH)
     }
 
@@ -62,9 +63,10 @@ object ConversionSize {
      * The conversion's stream address [url] for a [sourceWidth]×[sourceHeight] picture of
      * [sourceBps], fitted into [box]: MaxWidth/MaxHeight no larger than the box (or than the
      * server's own, when smaller) and VideoBitrate scaled to the smaller picture. Unchanged when the
-     * picture already fits, its size isn't known, or [reencoded] is false.
+     * picture already fits, its size isn't known, or [reencoded] is false. [keepRate]: the rate goes
+     * with the size already.
      */
-    fun fit(url: String, sourceWidth: Int?, sourceHeight: Int?, sourceBps: Long?, box: Pair<Int, Int>, reencoded: Boolean): String {
+    fun fit(url: String, sourceWidth: Int?, sourceHeight: Int?, sourceBps: Long?, box: Pair<Int, Int>, reencoded: Boolean, keepRate: Boolean = false): String {
         if (!reencoded || url.contains("static=true", ignoreCase = true)) return url
         val w = sourceWidth?.takeIf { it > 0 } ?: return url
         val h = sourceHeight?.takeIf { it > 0 } ?: return url
@@ -74,7 +76,7 @@ object ConversionSize {
         val scale = min(boxW.toDouble() / w, boxH.toDouble() / h)
         var out = withParam(withParam(url, "MaxWidth", boxW.toString()), "MaxHeight", boxH.toString())
         val rate = param(url, "VideoBitrate")?.toLongOrNull() ?: sourceBps
-        if (rate != null && rate > 0) {
+        if (!keepRate && rate != null && rate > 0) {
             val scaled = max((rate * scale * scale * HEADROOM).roundToLong(), MIN_BPS)
             if (scaled < rate) out = withParam(out, "VideoBitrate", scaled.toString())
         }

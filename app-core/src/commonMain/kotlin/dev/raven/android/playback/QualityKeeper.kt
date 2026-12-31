@@ -46,7 +46,16 @@ class QualityKeeper(
             _quality.value = runCatching { decide() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
         }
         watch.restart()
-        return _quality.value?.takeIf { it.place != NetworkPlace.HOME || it.lowered }?.limitBps
+        return _quality.value?.askBps
+    }
+
+    /** The tallest picture to ask for with it (a size chosen in the player). */
+    val maxHeight: Int? get() = _quality.value?.askHeight
+
+    /** Another quality was chosen in the player: decided afresh (the caller restarts the stream from where it is). */
+    suspend fun chosen() {
+        dismiss()
+        _quality.value = runCatching { decide() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
     }
 
     /** A download plays: nothing to limit. */

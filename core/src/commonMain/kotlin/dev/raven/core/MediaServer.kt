@@ -496,6 +496,8 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
         convert: Set<String> = emptySet(),
         /** The quality limit for this playback (away, mobile data, lowered); null: the home limit from the settings. */
         maxBitrate: Int? = null,
+        /** The tallest picture when the server converts it, at the rate [maxBitrate] allows (a size chosen in the player); null: the screen's. */
+        maxHeight: Int? = null,
         /**
          * Repackaged on the server rather than played as it is (direct play off): the same picture
          * and sound in a stream players can skip through, for a file without an index to seek with.

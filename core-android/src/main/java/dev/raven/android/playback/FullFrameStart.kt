@@ -18,11 +18,26 @@ import androidx.media3.exoplayer.upstream.Allocator
  * a full frame, and films often have one only every ten seconds: starting between two, the player
  * decodes everything from the one before without showing it, which on a slow TV box takes seconds.
  * Starting on it shows a picture at once, a few seconds (at most [MOST_BACK_US]) earlier. Only the
- * start: seeking afterwards is exact.
+ * start: seeking afterwards is exact, and [skips] is told what each skip has to load and decode.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-internal class FullFrameStart(source: MediaSource, private val onEarlier: (fromMs: Long, askedMs: Long) -> Unit) : WrappingMediaSource(source) {
-    private var started = false
+internal class FullFrameStart(
+    source: MediaSource,
+    /** Resumed where it was left; false: starts exactly where asked. */
+    resuming: Boolean,
+    private val skips: Skips,
+    private val onEarlier: (fromMs: Long, askedMs: Long) -> Unit,
+) : WrappingMediaSource(source) {
+    private var started = !resuming
+
+    /** Told on the player's own thread, often: both must be quick. */
+    interface Skips {
+        /** Moves to [toMs]; the file is entered at the full frame at [frameMs], null when that isn't known. */
+        fun began(toMs: Long, frameMs: Long?)
+
+        /** What's loaded reaches past the place moved to; said once for each. */
+        fun loadedToPlace()
+    }
 
     override fun onChildSourceInfoRefreshed(newTimeline: Timeline) = refreshSourceInfo(newTimeline)
 
@@ -34,6 +49,7 @@ internal class FullFrameStart(source: MediaSource, private val onEarlier: (fromM
     /** Every call handed on (Kotlin's `by` would leave out the interface's own default ones), but for where the first tracks start. */
     private inner class Period(val inner: MediaPeriod) : MediaPeriod, MediaPeriod.Callback {
         private var callback: MediaPeriod.Callback? = null
+        private var skippedToUs = C.TIME_UNSET
 
         override fun selectTracks(
             selections: Array<ExoTrackSelection?>, mayRetainStreamFlags: BooleanArray, streams: Array<SampleStream?>, streamResetFlags: BooleanArray, positionUs: Long,
@@ -60,9 +76,23 @@ internal class FullFrameStart(source: MediaSource, private val onEarlier: (fromM
         override fun discardBuffer(positionUs: Long, toKeyframe: Boolean) = inner.discardBuffer(positionUs, toKeyframe)
         override fun readDiscontinuity(): Long = inner.readDiscontinuity()
         override fun setUsesStreamPrerollFlags() = inner.setUsesStreamPrerollFlags()
-        override fun seekToUs(positionUs: Long): Long = inner.seekToUs(positionUs)
+        override fun seekToUs(positionUs: Long): Long {
+            val frame = inner.getAdjustedSeekPositionUs(positionUs, SeekParameters.PREVIOUS_SYNC)
+            // 0 is also what a file that can't be sought in answers.
+            skips.began(positionUs / 1000, (frame / 1000).takeIf { frame in 1..positionUs || positionUs <= MOST_BACK_US })
+            skippedToUs = positionUs
+            return inner.seekToUs(positionUs)
+        }
         override fun getAdjustedSeekPositionUs(positionUs: Long, seekParameters: SeekParameters): Long = inner.getAdjustedSeekPositionUs(positionUs, seekParameters)
-        override fun getBufferedPositionUs(): Long = inner.bufferedPositionUs
+        override fun getBufferedPositionUs(): Long {
+            val loaded = inner.bufferedPositionUs
+            // Exactly the place itself is also what's answered while nothing has come yet.
+            if (skippedToUs != C.TIME_UNSET && (loaded > skippedToUs || loaded == C.TIME_END_OF_SOURCE)) {
+                skippedToUs = C.TIME_UNSET
+                skips.loadedToPlace()
+            }
+            return loaded
+        }
         override fun getNextLoadPositionUs(): Long = inner.nextLoadPositionUs
         override fun continueLoading(loadingInfo: LoadingInfo): Boolean = inner.continueLoading(loadingInfo)
         override fun isLoading(): Boolean = inner.isLoading

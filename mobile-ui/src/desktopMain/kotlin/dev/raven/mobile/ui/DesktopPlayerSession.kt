@@ -38,7 +38,7 @@ import dev.raven.mobile.ui.res.desktop_refresh_switched
 import dev.raven.mobile.ui.res.desktop_player_session_download_gone
 import dev.raven.mobile.ui.res.desktop_player_session_fix_failed
 import dev.raven.mobile.ui.res.desktop_player_session_graphics_card
-import dev.raven.mobile.ui.res.desktop_player_session_lower_failed
+import dev.raven.mobile.ui.res.player_quality_failed
 import dev.raven.mobile.ui.res.desktop_player_session_lowered
 import dev.raven.mobile.ui.res.desktop_player_session_no_response
 import dev.raven.mobile.ui.res.desktop_player_session_play_failed
@@ -64,7 +64,7 @@ class DesktopPlayerSession(
     /** Keeps this playback's log for details' "Send the last playback's log" (not for a device check's test play). */
     private val keepsLog: Boolean = true,
     /** A test play: the file as it is, whatever stalls (no lower quality offered or taken). */
-    private val testPlay: Boolean = false,
+    internal val testPlay: Boolean = false,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
 ) : RemotePlayer {
     private val server = container.server
@@ -420,11 +420,11 @@ class DesktopPlayerSession(
         // Answered already, when it was asked as Play was pressed and nothing about it is different.
         val limit = travel.maxBitrateFor(itemId)
         val ahead = if (!forceTranscode && converted.isEmpty() && !repackaged)
-            container.playAhead.how(dev.raven.android.playback.PlayAhead.HowAsked(itemId, startMs, audioIndex, subtitleIndex, limit, version)) else null
+            container.playAhead.how(dev.raven.android.playback.PlayAhead.HowAsked(itemId, startMs, audioIndex, subtitleIndex, limit, version, maxHeight = travel.maxHeight)) else null
         val p = ahead ?: server.resolvePlayback(
             itemId, isAudio = false, startMs = startMs, forceTranscode = forceTranscode,
             audioIndex = audioIndex, subtitleIndex = subtitleIndex, mediaSourceId = version, convert = converted,
-            maxBitrate = limit, repackage = repackaged,
+            maxBitrate = limit, maxHeight = travel.maxHeight, repackage = repackaged,
         )
         matchRefresh(p)
         player.load(media(p, startMs, authHeaders()).copy(resuming = resuming && startMs > 0 && p.method == dev.raven.core.model.PlayMethod.DIRECT_PLAY && container.syncPlay.group.value == null))
@@ -527,11 +527,19 @@ class DesktopPlayerSession(
         scope.launch { restartLower(bps) }
     }
 
+    /** Another quality was chosen in More (`AppContainer.playerQuality`): plays on from here with it. */
+    fun qualityChosen() {
+        scope.launch {
+            travel.chosen()
+            restartLower(0)
+        }
+    }
+
     private suspend fun restartLower(bps: Int) {
         val p = _plan.value ?: return
         val item = _item.value ?: return
         runCatching { play(item.id, currentMs(), p.audioIndex, p.subtitleIndex, forceTranscode = convertedAfterFailure) }
-            .onFailure { _error.value = getString(Res.string.desktop_player_session_lower_failed, it.said().toString()) }
+            .onFailure { _error.value = getString(Res.string.player_quality_failed, it.said().toString()) }
     }
 
     /** Refresh-rate matching: the display switched to suit the film before it starts, put back on leaving ([DesktopRefresh]). */

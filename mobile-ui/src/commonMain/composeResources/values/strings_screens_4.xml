@@ -453,6 +453,9 @@
     <string name="player_overlays_fill">Fill screen</string>
     <string name="player_overlays_fit">Fit picture</string>
     <string name="player_overlays_buffering">It keeps buffering</string>
+    <string name="player_quality_title">Quality: %1$s</string>
+    <string name="player_quality_automatic">Automatic</string>
+    <string name="player_quality_failed">Could not change the quality: %1$s</string>
     <string name="player_overlays_lower_to">Lower to %1$s</string>
     <string name="player_overlays_not_now">Not now</string>
     <string name="player_overlays_cannot_skip">Cannot skip in this file</string>

@@ -3439,6 +3439,29 @@ class ScreenshotTest {
         }
     }
 
+    /** The player's More: what plays now, and the downloads' sizes that are smaller than the file, 720p chosen. */
+    @Test
+    fun playerMoreQuality() = shoot("phone-player-more-quality", act = {
+        settleUntil("the quality line") { compose.onAllNodes(androidx.compose.ui.test.hasText("720p · 4 Mbps")).fetchSemanticsNodes().isNotEmpty() }
+    }, server = FakeServer().apply {
+        playbackPlanFor = { id, _, _ ->
+            dev.raven.core.model.PlaybackPlan(
+                itemId = id, url = "http://127.0.0.1:9/master.m3u8?VideoBitrate=4000000", method = dev.raven.core.model.PlayMethod.TRANSCODE, playSessionId = "p1",
+                source = kotlinx.coroutines.runBlocking { mediaSource(id) }, isHls = true, audioIndex = 1, subtitleIndex = -1, externalSubtitles = emptyList(),
+                transcodeReasons = listOf("ContainerBitrateExceedsLimit"),
+            )
+        }
+    }) { actions ->
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val c = actions.container
+        val session = androidx.compose.runtime.remember {
+            c.playersOpen.value = 1
+            c.choosePlayerQuality(dev.raven.core.downloads.DownloadQuality.MEDIUM)
+            dev.raven.android.playback.PlaybackSession(context, c.server, c.playbackSettings, deviceNoun = "This device", onEnded = {}, trackMemory = c.trackMemory).also { it.load("m1", fromStart = true) }
+        }
+        dev.raven.mobile.ui.PlayerMoreSheet(actions, session, sleepAt = null, sleepAtEnd = false, onSleep = { _, _ -> }, onPictureInPicture = {}, onPlayedElsewhere = {}, onDismiss = {})
+    }
+
     /** The player's More sheet: speed, sleep timer, night mode, subtitle timing. */
     @Test
     fun playerMore() = shoot("phone-player-more") { actions ->

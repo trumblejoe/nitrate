@@ -491,6 +491,11 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
         }
         composable<PrerollRoute> { entry ->
             val route = entry.toRoute<PrerollRoute>()
+            // Part of the watching: an update waits, and a quality chosen for this sitting stays through it.
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                container.playersOpen.value++
+                onDispose { container.playersOpen.value-- }
+            }
             dev.raven.tv.ui.preroll.PrerollScreen(dev.raven.tv.ui.preroll.PrerollPlan.steps, dev.raven.tv.ui.components.LocalDisplayPrefs.current.prerolls) { videos ->
                 nav.popBackStack()
                 // The intros and own videos play in the player, then the title.
