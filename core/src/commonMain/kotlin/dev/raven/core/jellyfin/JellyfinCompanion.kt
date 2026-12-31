@@ -475,6 +475,47 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         }
     }
 
+    // ---- The encrypted off-site backup (feature `offsite`, admins) ----
+
+    suspend fun offsite(): dev.raven.core.admin.OffsiteStatus = status { client.get("Raven", "Offsite") }
+
+    /** Asks GitHub before it answers. */
+    suspend fun connectOffsite(repository: String, token: String, passphrase: String): dev.raven.core.admin.OffsiteStatus = status {
+        client.http.post(client.url("Raven", "Offsite", "Connect")) {
+            json(OffsiteConnectDto(repository, token, passphrase))
+            timeout { requestTimeoutMillis = SPACE_WAIT_MS }
+        }
+    }
+
+    /** One with nothing to say with it: Disconnect, BackUp, Discard, Restart. */
+    suspend fun changeOffsite(what: String): dev.raven.core.admin.OffsiteStatus = status { client.http.post(client.url("Raven", "Offsite", what)) { with(client) { auth() } } }
+
+    suspend fun offsiteFiles(): List<dev.raven.core.admin.OffsiteFile> =
+        JellyfinJson.decodeFromString<List<OffsiteFileDto>>(orSaid { client.get("Raven", "Offsite", "Files") }.bodyAsText()).map { it.toModel() }
+
+    suspend fun openOffsite(id: Long, passphrase: String): dev.raven.core.admin.OffsiteStatus = status {
+        client.http.post(client.url("Raven", "Offsite", "Files", id.toString(), "Open")) { json(OffsiteOpenDto(passphrase)) }
+    }
+
+    suspend fun restoreOffsite(settings: Boolean): dev.raven.core.admin.OffsiteStatus = status {
+        client.http.post(client.url("Raven", "Offsite", "Restore")) {
+            json(OffsiteRestoreDto(settings))
+            timeout { requestTimeoutMillis = SPACE_WAIT_MS }
+        }
+    }
+
+    private suspend fun status(block: suspend () -> io.ktor.client.statement.HttpResponse) =
+        JellyfinJson.decodeFromString<OffsiteStatusDto>(orSaid(block).bodyAsText()).toModel()
+
+    /** A 409 is the Companion's reason, in words. */
+    private suspend fun orSaid(block: suspend () -> io.ktor.client.statement.HttpResponse): io.ktor.client.statement.HttpResponse = try {
+        block()
+    } catch (e: ClientRequestException) {
+        if (e.response.status != HttpStatusCode.Conflict) throw e
+        val why = runCatching { dev.raven.core.companion.CompanionSaid.said(e.response.bodyAsText()) }.getOrNull()
+        throw dev.raven.core.words.WordsException(why ?: dev.raven.core.words.words("server_refused_request", e.response.status.value))
+    }
+
     // ---- Unwanted tracks (feature `unwantedtracks`, admins): the rules, what the scheduled tasks may do, and what they found and changed ----
 
     suspend fun trackRules(): dev.raven.core.admin.TrackRules = call { client.get("Raven", "UnwantedTracks", "Rules") }.decode()
@@ -1199,7 +1240,34 @@ internal data class PlaybackStatsDto(
 @Serializable
 internal data class SpaceTitleDto(val id: String, val name: String = "", val kind: String = "", val year: Int? = null, val bytes: Long = 0, val files: Int = 0, val addedAt: Long? = null, val watched: Boolean = false, val watchedAt: Long? = null, val deletable: Boolean = false)
 
-@Serializable
+@kotlinx.serialization.Serializable internal data class OffsiteConnectDto(val repository: String, val token: String, val passphrase: String)
+@kotlinx.serialization.Serializable internal data class OffsiteOpenDto(val passphrase: String)
+@kotlinx.serialization.Serializable internal data class OffsiteRestoreDto(val settings: Boolean)
+@kotlinx.serialization.Serializable internal data class OffsiteFileDto(val id: Long, val at: Long = 0, val bytes: Long = 0) {
+    fun toModel() = dev.raven.core.admin.OffsiteFile(id, at, bytes)
+}
+@kotlinx.serialization.Serializable internal data class BackedUpPersonDto(val name: String, val here: String = "")
+@kotlinx.serialization.Serializable internal data class OpenedBackupDto(val at: Long = 0, val people: List<BackedUpPersonDto> = emptyList())
+
+/** Where the off-site backup stands (/Raven/Offsite). */
+@kotlinx.serialization.Serializable internal data class OffsiteStatusDto(
+    val repository: String? = null, val last: OffsiteFileDto? = null, val nextAt: Long? = null, val failedAt: Long? = null,
+    val problem: dev.raven.core.companion.SaidDto? = null, val working: String? = null, val opened: OpenedBackupDto? = null,
+    val openProblem: dev.raven.core.companion.SaidDto? = null, val restartNeeded: Boolean = false,
+) {
+    fun toModel() = dev.raven.core.admin.OffsiteStatus(
+        repository, last?.toModel(), nextAt, failedAt, problem?.words(),
+        when (working) { "backup" -> dev.raven.core.admin.OffsiteStatus.Work.BACKUP; "open" -> dev.raven.core.admin.OffsiteStatus.Work.OPEN; else -> null },
+        opened?.let { o ->
+            dev.raven.core.admin.OpenedBackup(o.at, o.people.map { p ->
+                dev.raven.core.admin.BackedUpPerson(p.name, dev.raven.core.admin.BackedUpPerson.Here.entries.firstOrNull { it.name.equals(p.here, ignoreCase = true) } ?: dev.raven.core.admin.BackedUpPerson.Here.MISSING)
+            })
+        },
+        openProblem?.words(), restartNeeded,
+    )
+}
+
+@kotlinx.serialization.Serializable
 internal data class SpaceOverviewDto(val bytes: Long = 0, val items: Int = 0, val freeBytes: Long = 0, val freeItems: Int = 0, val kept: Int = 0, val titles: List<SpaceTitleDto> = emptyList()) {
     fun toModel() = dev.raven.core.admin.SpaceOverview(
         bytes, items, freeBytes, freeItems, kept,

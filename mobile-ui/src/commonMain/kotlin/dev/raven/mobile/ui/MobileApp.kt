@@ -139,6 +139,7 @@ import org.jetbrains.compose.resources.stringResource
 @Serializable object DevicePlaysRoute
 @Serializable object ImagesOverviewRoute
 @Serializable object FreeSpaceRoute
+@Serializable object OffsiteRoute
 @Serializable object ScheduledTasksRoute
 @Serializable data class ScheduledTaskRoute(val id: String)
 @Serializable object ServerStatsRoute
@@ -699,6 +700,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             }
             screen<ImagesOverviewRoute> { ImagesOverviewScreen(actions) }
             screen<ServerStatsRoute> { ServerStatsScreen(actions) }
+            screen<OffsiteRoute> { OffsiteScreen(actions) }
             screen<FreeSpaceRoute> { FreeSpaceScreen(actions) }
             screen<ScheduledTasksRoute> { ScheduledTasksScreen(actions) }
             screen<ScheduledTaskRoute> { e -> ScheduledTaskScreen(actions, e.toRoute<ScheduledTaskRoute>().id) }
@@ -740,7 +742,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<YouRoute> { YouScreen(actions) }
             screen<CustomPageRoute> { entry ->
                 val route = entry.toRoute<CustomPageRoute>()
-                CustomPageScreen(actions, route.pageId, route.editNow)
+                PageFacts(dev.raven.core.pages.PageKeys.custom(route.pageId)) { CustomPageScreen(actions, route.pageId, route.editNow) }
             }
             screen<PersonRoute> { entry ->
                 val route = entry.toRoute<PersonRoute>()

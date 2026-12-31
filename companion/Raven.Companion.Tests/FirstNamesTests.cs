@@ -176,7 +176,7 @@ public sealed class FirstNamesTests : IDisposable
     }
 
     /// <summary>Jellyfin's own database, empty, in memory.</summary>
-    private sealed class Server : IDbContextFactory<JellyfinDbContext>, IDisposable
+    internal sealed class Server : IDbContextFactory<JellyfinDbContext>, IDisposable
     {
         private readonly SqliteConnection _connection = new("Data Source=:memory:;Foreign Keys=False");
 

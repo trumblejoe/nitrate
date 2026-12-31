@@ -1636,6 +1636,33 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
     /** The user's own watched marks log (Companion `watchlog`) of the last [days] days, oldest first: the newest [limit] lines. */
     suspend fun watchLog(days: Int, limit: Int): List<dev.raven.core.diagnostics.WatchLogEntry> = unsupported()
 
+    /** Where the encrypted off-site backup stands (Companion `offsite`, admins; the calls below too, each answering with it). */
+    suspend fun offsite(): dev.raven.core.admin.OffsiteStatus = unsupported()
+
+    /** Sets it up: a private GitHub repository, a token for it, and the passphrase backups are encrypted with. */
+    suspend fun connectOffsite(repository: String, token: String, passphrase: String): dev.raven.core.admin.OffsiteStatus = unsupported()
+
+    /** Turns it off; the backups on GitHub stay. */
+    suspend fun disconnectOffsite(): dev.raven.core.admin.OffsiteStatus = unsupported()
+
+    /** Has the server make a backup now. */
+    suspend fun backUpOffsite(): dev.raven.core.admin.OffsiteStatus = unsupported()
+
+    /** The backups on GitHub, newest first. */
+    suspend fun offsiteFiles(): List<dev.raven.core.admin.OffsiteFile> = unsupported()
+
+    /** Has the server download, open and check the backup [id] ([dev.raven.core.admin.OffsiteStatus.opened] says when it's ready). */
+    suspend fun openOffsite(id: Long, passphrase: String): dev.raven.core.admin.OffsiteStatus = unsupported()
+
+    /** Restores the opened backup as the server next restarts; with [settings], everyone's watchlists and settings now. */
+    suspend fun restoreOffsite(settings: Boolean): dev.raven.core.admin.OffsiteStatus = unsupported()
+
+    /** Lets go of the opened backup, or of a restore waiting for the restart. */
+    suspend fun discardOffsite(): dev.raven.core.admin.OffsiteStatus = unsupported()
+
+    /** Restarts the server for a restore waiting for it. */
+    suspend fun restartForOffsite(): dev.raven.core.admin.OffsiteStatus = unsupported()
+
     /** The daily copies of the user's own marks (Companion `markscopies`), and how far the last look or restore is. */
     suspend fun marksCopies(): dev.raven.core.diagnostics.MarksCopies = unsupported()
 

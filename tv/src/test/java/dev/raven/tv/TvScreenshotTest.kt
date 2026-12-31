@@ -898,9 +898,10 @@ class TvScreenshotTest {
     /** From Customize's first page into one of its lines, by its name: every page's, or ([page]) this page's own, under it. */
     private fun question(name: String, page: Boolean = false) {
         if (page) {
-            repeat(12) { if (!focusedHasText("Information")) { press("down"); settle(150) } }
-            repeat(12) { if (!focusedHasText("Information")) { press("up"); settle(150) } }
-            press("down"); settle(150); press("down"); settle(150)
+            // Up to Style, then past every page's lines: Colors is only there.
+            repeat(16) { if (!focusedHasText("Colors")) { press("up"); settle(150) } }
+            repeat(3) { if (!focusedHasText("Colors")) { press("down"); settle(150) } }
+            repeat(5) { press("down"); settle(150) }
         }
         repeat(9) { if (!focusedHasText(name)) { press("down"); settle(150) } }
         check(focusedHasText(name)) { "$name should be one of the five; focused: ${focusedNodes()}" }
@@ -2867,6 +2868,27 @@ class TvScreenshotTest {
             wholeScreen("tv-customize-page-rows")
             line("Edit rows")
             press("back"); settle(700)
+
+            // Information: Home alone says less; every page stays as it was, and Fine-tune adds one fact back.
+            question("Information", page = true)
+            check(focusedHasText("Same as every page")) { "focused: ${focusedNodes()}" }
+            line("Minimal"); press("ok")
+            fun home2() = dev.raven.core.pages.PageInformation.forPage(prefs(), PageKeys.HOME)
+            settleUntil("no description on Home alone") { !home2().overview && prefs().overview }
+            settle(1200); wholeScreen("tv-customize-page-information")
+            line("Fine-tune"); press("ok"); settle(900)
+            check(!shows("Taglines")) { "what only title pages show isn't here" }
+            line("Genres"); press("ok")
+            settleUntil("genres back on Home alone") { home2().genres && !home2().overview }
+            press("back"); settle(600); press("back"); settle(700)
+            check(focusedHasText("Information") && focusedHasText("Your own")) { "focused: ${focusedNodes()}" }
+            line("Atmosphere", "up"); line("Information", "up"); press("ok"); settle(900)
+            check(shows("Home has its own information, so it won't change.")) { "it says why nothing moves" }
+            press("back"); settle(700)
+            question("Information", page = true)
+            line("Same as every page", "up"); press("ok")
+            settleUntil("Home follows again") { prefs().pageInformation.isEmpty() }
+            settle(600); press("back"); settle(700)
 
             question("Atmosphere", page = true)
             check(focusedHasText("Same as every page")) { "focused: ${focusedNodes()}" }

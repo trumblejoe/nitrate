@@ -796,7 +796,7 @@ class PlaylistPlaying(
                     few.acquire()
                     try { cardOn(list, title) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } finally { few.release() }
                 }
-            }.awaitAll().filterNotNull().let { on -> dev.raven.core.playlists.Watchlists.inOrder(on, { it.second }, { it.third }) }.map { it.first }
+            }.awaitAll().filterNotNull().let { on -> dev.raven.core.playlists.Watchlists.inOrder(on, { dev.raven.core.rows.ContinueAndNext.started(it.first) }, { it.second }, { it.third }) }.map { it.first }
         }
     }
 

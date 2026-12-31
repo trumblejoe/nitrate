@@ -78,6 +78,9 @@
         <item quantity="other">%1$d rows with a look of their own take this one instead.</item>
     </plurals>
     <string name="customize_every_row_use">Use on every row</string>
+    <string name="customize_page_information_about">How much is written about titles on this page. Their own pages stay as they are.</string>
+    <string name="customize_same_as_every_information">Nothing of its own. Every page is now set to: %1$s.</string>
+    <string name="customize_own_information_stays">%1$s has its own information, so it won't change.</string>
     <string name="customize_information_own_detail">The facts you chose, one by one.</string>
     <string name="customize_information_fine">Each fact on or off</string>
     <string name="customize_titles">Film, show and episode pages</string>

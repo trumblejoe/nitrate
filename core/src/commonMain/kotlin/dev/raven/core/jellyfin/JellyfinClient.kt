@@ -2527,6 +2527,15 @@ class JellyfinClient(
     override suspend fun deleteRemovedTracks() = companionApi.deleteRemovedTracks()
     override suspend fun undoTrackRemoval(id: String) = companionApi.undoTrackRemoval(id)
 
+    override suspend fun offsite() = companionApi.offsite()
+    override suspend fun connectOffsite(repository: String, token: String, passphrase: String) = companionApi.connectOffsite(repository, token, passphrase)
+    override suspend fun disconnectOffsite() = companionApi.changeOffsite("Disconnect")
+    override suspend fun backUpOffsite() = companionApi.changeOffsite("BackUp")
+    override suspend fun offsiteFiles() = companionApi.offsiteFiles()
+    override suspend fun openOffsite(id: Long, passphrase: String) = companionApi.openOffsite(id, passphrase)
+    override suspend fun restoreOffsite(settings: Boolean) = companionApi.restoreOffsite(settings)
+    override suspend fun discardOffsite() = companionApi.changeOffsite("Discard")
+    override suspend fun restartForOffsite() = companionApi.changeOffsite("Restart")
     override suspend fun spaceOverview(ask: dev.raven.core.admin.SpaceAsk) = companionApi.spaceOverview(ask)
 
     override suspend fun deleteForSpace(itemId: String, age: dev.raven.core.admin.SpaceAge) {

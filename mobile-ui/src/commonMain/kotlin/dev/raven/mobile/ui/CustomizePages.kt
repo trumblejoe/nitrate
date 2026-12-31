@@ -88,6 +88,7 @@ import dev.raven.core.pages.InformationLevel
 import dev.raven.core.pages.MobileHome
 import dev.raven.core.pages.OwnRowLook
 import dev.raven.core.pages.PageChanges
+import dev.raven.core.pages.PageInformation
 import dev.raven.core.pages.PageKeys
 import dev.raven.core.pages.PageLooks
 import dev.raven.core.pages.RowLooks
@@ -161,6 +162,10 @@ internal fun CustomizePages(state: CustomizeState, request: CustomizeRequest, ac
                     CustomizePlace.ROWS_FINE -> rowsFine(scope)
                     CustomizePlace.INFORMATION -> information(scope)
                     CustomizePlace.INFORMATION_FINE -> informationFine(scope)
+                    CustomizePlace.PAGE_INFORMATION -> request.owner?.let { pageInformation(scope, it) }
+                    CustomizePlace.PAGE_INFORMATION_FINE -> request.owner?.let { owner ->
+                        shownSettings(PageInformation.forPage(scope.prefs, owner), titlePages = false) { name, change -> scope.switch(name) { PageInformation.change(it, owner, change) } }
+                    }
                     CustomizePlace.ATMOSPHERE -> atmosphere(scope)
                     CustomizePlace.CHANGES -> changes(scope)
                     CustomizePlace.PAGE_ROWS -> Unit
@@ -182,9 +187,9 @@ private fun placeTitle(scope: Scope): String = when (scope.state.place) {
     CustomizePlace.COLORS -> stringResource(Res.string.customize_colors)
     CustomizePlace.LAYOUT -> stringResource(Res.string.customize_layout)
     CustomizePlace.ROWS -> stringResource(Res.string.customize_rows)
-    CustomizePlace.INFORMATION -> stringResource(Res.string.customize_information)
+    CustomizePlace.INFORMATION, CustomizePlace.PAGE_INFORMATION -> stringResource(Res.string.customize_information)
     CustomizePlace.ATMOSPHERE -> stringResource(Res.string.customize_atmosphere)
-    CustomizePlace.ROWS_FINE, CustomizePlace.INFORMATION_FINE, CustomizePlace.TITLE_FINE -> stringResource(Res.string.customize_fine_tune)
+    CustomizePlace.ROWS_FINE, CustomizePlace.INFORMATION_FINE, CustomizePlace.PAGE_INFORMATION_FINE, CustomizePlace.TITLE_FINE -> stringResource(Res.string.customize_fine_tune)
     CustomizePlace.GUIDE -> stringResource(Res.string.guide_result)
     CustomizePlace.TITLE -> stringResource(if (scope.request.titlePage != null) Res.string.library_screens_customize else Res.string.customize_titles)
     CustomizePlace.CHANGES -> scope.prefs.style?.let { pluralStringResource(Res.plurals.customize_changes, scope.changes.size, scope.changes.size, styleName(it)) }.orEmpty()
@@ -213,6 +218,8 @@ internal fun placeWords(state: CustomizeState, request: CustomizeRequest): Tripl
         CustomizePlace.COLORS -> words(stringResource(Res.string.customize_colors), stringResource(Res.string.customize_colors_about))
         CustomizePlace.ROWS_FINE -> Triple(stringResource(Res.string.customize_rows), stringResource(Res.string.customize_fine_tune), stringResource(Res.string.customize_fine_about))
         CustomizePlace.INFORMATION_FINE -> Triple(stringResource(Res.string.customize_information), stringResource(Res.string.customize_fine_tune), stringResource(Res.string.customize_fine_facts_about))
+        CustomizePlace.PAGE_INFORMATION, CustomizePlace.PAGE_INFORMATION_FINE ->
+            Triple(stringResource(Res.string.customize_page_only, here), stringResource(Res.string.customize_information), stringResource(Res.string.customize_page_information_about))
         CustomizePlace.PAGE_ROWS -> words(stringResource(Res.string.customize_page_rows), stringResource(Res.string.customize_page_rows_about))
         CustomizePlace.TITLE, CustomizePlace.TITLE_FINE -> {
             val look = DetailsLook.matching(LocalDisplayPrefs.current.detailsStyle)
@@ -304,8 +311,8 @@ private fun LazyListScope.main(scope: Scope) {
         val shown by list.vm.state.collectAsStateWithLifecycle()
         Way(stringResource(Res.string.customize_sheet_view), shown.options.view.let { if (it.tvOnly) BrowseView.GRID else it }.label.text(), stringResource(Res.string.customize_list_detail)) { state.go(CustomizePlace.LIST) }
     }
-    if (panel != null) {
-        val owner = PageLooks.ownerOf(panel.vm.pageKey)
+    val owner = scope.request.owner
+    if (panel != null && owner != null) {
         if (owner == PageKeys.HOME) item(key = "home-opens") { Way(stringResource(Res.string.customize_home_opens), prefs.mobileHome.label.text()) { state.go(CustomizePlace.HOME_OPENS) } }
         item(key = "page-rows") {
             val own = scope.rowLooks.count { it.page == owner }
@@ -314,6 +321,14 @@ private fun LazyListScope.main(scope: Scope) {
                 stringResource(Res.string.customize_page_rows_detail),
             ) { state.go(CustomizePlace.PAGE_ROWS) }
         }
+    }
+    if (owner != null) item(key = "page-information") {
+        Way(
+            stringResource(Res.string.customize_information),
+            if (!PageInformation.hasOwn(prefs, owner)) stringResource(Res.string.customize_same_as_every) else PageInformation.level(prefs, owner)?.label?.text() ?: stringResource(Res.string.style_your_own),
+        ) { state.go(CustomizePlace.PAGE_INFORMATION) }
+    }
+    if (panel != null && owner != null) {
         item(key = "title-themes") {
             val name = stringResource(Res.string.customize_title_themes)
             val detail = stringResource(if (owner in prefs.titleThemes) Res.string.customize_title_themes_detail else Res.string.customize_same_as_every)
@@ -611,15 +626,36 @@ private fun LazyListScope.information(scope: Scope) {
             InformationLevel.entries.forEach { l ->
                 val name = l.label.text()
                 val detail = l.detail.text()
-                OneOf(name, detail, l == now) { scope.save(name, detail) { l.apply(it) } }
+                OneOf(name, detail, l == now) { scope.save(name, detail) { PageInformation.changeEvery(it, l::apply) } }
             }
+            val owner = scope.request.owner
+            if (owner != null && PageInformation.hasOwn(scope.prefs, owner)) Note(stringResource(Res.string.customize_own_information_stays, scope.request.title))
             Way(stringResource(Res.string.customize_fine_tune), detail = stringResource(Res.string.customize_information_fine)) { scope.state.go(CustomizePlace.INFORMATION_FINE) }
             Way(stringResource(Res.string.customize_titles), detail = stringResource(Res.string.customize_titles_detail)) { scope.state.close(); CustomizeAsk.openTitle(scope.actions, CustomizePlace.TITLE) }
         }
     }
 }
 
-private fun LazyListScope.informationFine(scope: Scope) = shownSettings(scope.prefs) { name, change -> scope.switch(name, change) }
+private fun LazyListScope.informationFine(scope: Scope) = shownSettings(scope.prefs) { name, change -> scope.switch(name) { PageInformation.changeEvery(it, change) } }
+
+/** The same for the page [owner] alone, its first choice following every page's. */
+private fun LazyListScope.pageInformation(scope: Scope, owner: String) = item(key = "page-levels") {
+    val own = PageInformation.hasOwn(scope.prefs, owner)
+    val now = PageInformation.level(scope.prefs, owner).takeIf { own }
+    val same = stringResource(Res.string.customize_same_as_every)
+    val every = InformationLevel.matching(scope.prefs)?.label?.text() ?: stringResource(Res.string.style_your_own)
+    val sameDetail = stringResource(Res.string.customize_same_as_every_information, every)
+    Column {
+        OneOf(same, sameDetail, !own) { scope.save(same, sameDetail) { PageInformation.likeEveryPage(it, owner) } }
+        if (own && now == null) OneOf(stringResource(Res.string.style_your_own), stringResource(Res.string.customize_information_own_detail), chosen = true) {}
+        InformationLevel.entries.forEach { l ->
+            val name = l.label.text()
+            val detail = l.detail.text()
+            OneOf(name, detail, l == now) { scope.save(name, detail) { PageInformation.change(it, owner, l::apply) } }
+        }
+        Way(stringResource(Res.string.customize_fine_tune), detail = stringResource(Res.string.customize_information_fine)) { scope.state.go(CustomizePlace.PAGE_INFORMATION_FINE) }
+    }
+}
 
 // ---- Film, show, season and episode pages ----
 

@@ -2155,6 +2155,21 @@ class ScreenshotTest {
         compose.onNodeWithText("You changed").assertExists()
     }
 
+    /** Home's own information: less is written there and nowhere else, until it's the same as every page again. */
+    @Test fun customizePageInformation() {
+        fun open() { inSheet("Home only"); compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Title themes")); compose.onAllNodes(androidx.compose.ui.test.hasText("Information") and androidx.compose.ui.test.hasText("Same as every page")).onFirst().performClick(); compose.waitForIdle(); settle(700) }
+        shoot("phone-customize-page-information", act = { openCustomize(); open(); tapInSheet("Minimal"); settle(1_000) }) { MainScreen(it) {} }
+        fun home() = dev.raven.core.pages.PageInformation.forPage(prefsNow(), PageKeys.HOME)
+        settleUntil("Home alone says less") { !home().genres && prefsNow().genres }
+        tapInSheet("Fine-tune")
+        compose.onAllNodesWithText("Taglines").assertCountEquals(0)
+        tapInSheet("Genres")
+        settleUntil("genres back on Home alone") { home().genres && !home().overview && prefsNow().overview }
+        compose.onNodeWithContentDescription("Back").performClick(); settle(700)
+        tapInSheet("Same as every page")
+        settleUntil("the same as every page") { prefsNow().pageInformation.isEmpty() }
+    }
+
     @Test fun customizeAtmosphere() = shoot("phone-customize-atmosphere", act = { openCustomize(); tapInSheet("Atmosphere"); tapInSheet("True black") }) { MainScreen(it) {} }
 
     /** What's changed since the style, by page: Home's rows fold out of one line, each with Undo; Back to Glass asks first. */
@@ -4447,6 +4462,63 @@ class ScreenshotTest {
         compose.onNodeWithText("Save to a file").assertExists()
         val report = kotlinx.coroutines.runBlocking { container.problemReport(note = "", crash = false) }
         check("for Movie Night" in container.problemReportText(report)) { "the report takes the log along" }
+    }
+
+    /** The off-site backup set up: nothing is sent until everything is filled in and the passphrases match. */
+    @Test fun offsiteSetUp() {
+        lateinit var server: dev.raven.testing.FakeServer
+        shoot("phone-offsite-set-up", setup = { c -> server = c.server as dev.raven.testing.FakeServer }) { dev.raven.mobile.ui.OffsiteScreen(it) }
+        fun type(field: String, text: String) { compose.onNodeWithText(field).performScrollTo().performTextReplacement(text); settle(200) }
+        type("Repository (owner/name)", "sam/raven-backup")
+        type("Token", "github_pat_1")
+        type("Passphrase", "correct horse battery")
+        type("Repeat the passphrase", "correct horse")
+        compose.onNodeWithText("The passphrases do not match.").assertExists()
+        compose.onNodeWithText("Start backing up").assertIsNotEnabled()
+        type("Repeat the passphrase", "correct horse battery")
+        server.offsiteAnswer = { dev.raven.core.admin.OffsiteStatus("sam/raven-backup", failedAtMs = 1_798_510_000_000, problem = dev.raven.core.words.Words.plain("This repository is public.")) }
+        compose.onNodeWithText("Start backing up").performScrollTo().performClick()
+        settle(500)
+        check(server.offsiteAsked == listOf("connect sam/raven-backup github_pat_1 correct horse battery")) { server.offsiteAsked }
+        compose.onNodeWithText("This repository is public.").assertExists()
+    }
+
+    /** A backup restored: opened with its passphrase, what's in it shown, then restored and the server restarted. */
+    @Test fun offsiteRestore() {
+        lateinit var server: dev.raven.testing.FakeServer
+        val file = dev.raven.core.admin.OffsiteFile(4, 1_798_510_000_000, 3_400_000)
+        val on = dev.raven.core.admin.OffsiteStatus("sam/raven-backup", last = file, nextAtMs = 1_799_110_000_000)
+        shoot("phone-offsite-opened", setup = { c ->
+            server = c.server as dev.raven.testing.FakeServer
+            server.offsiteStatus = on
+            server.offsiteOnGitHub = listOf(file)
+            server.offsiteAnswer = { what ->
+                when {
+                    what.startsWith("open") -> on.copy(opened = dev.raven.core.admin.OpenedBackup(file.atMs, listOf(
+                        dev.raven.core.admin.BackedUpPerson("Sam", dev.raven.core.admin.BackedUpPerson.Here.RENAMED),
+                        dev.raven.core.admin.BackedUpPerson("Kim", dev.raven.core.admin.BackedUpPerson.Here.MISSING),
+                    )))
+                    what.startsWith("restore") -> on.copy(restartNeeded = true)
+                    else -> on
+                }
+            }
+        }, act = {
+            compose.onNode(androidx.compose.ui.test.isRoot()).captureRoboImage("build/outputs/roborazzi/phone-offsite.png")
+            compose.onNodeWithText("Restore…").performScrollTo().performClick()
+            settle(500)
+            compose.onNodeWithText("Passphrase").performTextReplacement("correct horse battery")
+            settle(200)
+            compose.onNodeWithText("Open").performClick()
+            settle(500)
+        }) { dev.raven.mobile.ui.OffsiteScreen(it) }
+        compose.onNodeWithText("New accounts of the same name, which take over the data: Sam").assertExists()
+        compose.onNodeWithText("Restore").performScrollTo().performClick()
+        settle(500)
+        compose.onNodeWithText("Restart now").performScrollTo().performClick()
+        settle(500)
+        compose.onNodeWithText("The server is restarting. This takes a minute or two.").assertExists()
+        // Accounts are new here: watchlists and settings come along unless switched off.
+        check(server.offsiteAsked == listOf("open 4 correct horse battery", "restore true", "restart")) { server.offsiteAsked }
     }
 
     /** Restore my marks: the copies, then what one would change, then restored. */

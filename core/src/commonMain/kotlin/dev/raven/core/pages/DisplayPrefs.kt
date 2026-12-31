@@ -175,6 +175,8 @@ data class DisplayPrefs(
     val tvCaptionBox: Boolean = false,
     /** Pages with a layout of their own (by top-level page key, [PageLooks.ownerOf]); the rest use the fields above. */
     val pageLooks: Map<String, PageLook> = emptyMap(),
+    /** Pages with information of their own (likewise by key, [PageInformation]); the rest use the fields above. */
+    val pageInformation: Map<String, PageInformation> = emptyMap(),
     /** The menu's stops in order (rail and bars), as [MenuStops] ids; null until arranged. */
     val tvMenuStops: List<String>? = null,
     /** The dial's spots, `ring * 4 + spoke` (up, right, down, left), null for an empty spot. */
