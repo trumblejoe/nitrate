@@ -354,7 +354,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             // Watching the show again, on the user's own page (never a group's).
             val underWay = actions.container.playlists.rewatchIn(actions.container.playlists.recordsNow.collectAsState().value, showId) != null
             val rewatches = if (LocalViewing.current?.groupId != null || dev.raven.core.playlists.PlaylistRuns.isListed(rewatch?.playlistId)) emptyList()
-                else dev.raven.core.playlists.Rewatches.choices(item, season, if (season != null) seasonEpisodes else state.allEpisodes, underWay, prefs.easyMode)
+                else dev.raven.core.playlists.Rewatches.choices(item, season, if (season != null) seasonEpisodes else state.allEpisodes, underWay)
             val rewatchControl = rememberRewatchControl(actions, showId, (season ?: item).id, underWay)
             RoundAction(Icons.Default.MoreVert, stringResource(Res.string.details_screen_more), iconOnly = true, onClick = { more = true })
             // Manage: admins, and metadata editors for titles in their libraries (the Companion says).
@@ -1152,7 +1152,7 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
     // The show's own title theme (its ClearArt drawn one way, or a different way each visit), where the page has one.
     val prefs = LocalDisplayPrefs.current
     val themeOwner = dev.raven.core.themes.themeOwnerId(item)
-    val themeOn = !prefs.easyMode && dev.raven.core.themes.TitleThemes.on(prefs, dev.raven.core.pages.PageKeys.DETAILS) && item.kind in dev.raven.core.themes.TitleThemes.WITH_ART && actions.server.clearArtUrl(item) != null
+    val themeOn = dev.raven.core.themes.TitleThemes.on(prefs, dev.raven.core.pages.PageKeys.DETAILS) && item.kind in dev.raven.core.themes.TitleThemes.WITH_ART && actions.server.clearArtUrl(item) != null
     val themeChoice by remember(themeOwner) { container.titleThemes.choice(themeOwner) }.collectAsState(dev.raven.core.themes.TitleThemeChoice())
     val themeChoiceLabel = themeChoice.label.text()
     val inUse = dev.raven.core.words.words("ttheme_in_use").text()
@@ -1186,15 +1186,15 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
             year?.let { val fromYear = stringResource(Res.string.details_screen_from_year, it); add(dev.raven.core.details.MoreEntry.MORE_FROM_YEAR to SheetChoice(Icons.Default.DateRange, stringResource(Res.string.details_screen_more_from, it)) { onDismiss(); actions.nav.navigate(PersonRoute("", fromYear, year = it)) }) }
             if (canManage) add(dev.raven.core.details.MoreEntry.MANAGE to SheetChoice(Icons.Default.Settings, stringResource(Res.string.details_screen_manage)) { onDismiss(); actions.nav.navigate(ManageItemRoute(item.id)) })
             // Admins with the Companion's track fixes: a signs and songs or foreign-language lines track from a full one.
-            if (video && item.kind != ItemKind.SERIES && container.account.value?.isAdmin == true && container.companionOffers(dev.raven.core.diagnostics.TrackFixes.FEATURE) && !prefs.easyMode) {
+            if (video && item.kind != ItemKind.SERIES && container.account.value?.isAdmin == true && container.companionOffers(dev.raven.core.diagnostics.TrackFixes.FEATURE)) {
                 add(dev.raven.core.details.MoreEntry.MAKE_TRACKS to SheetChoice(Icons.Default.Build, stringResource(Res.string.make_track_entry)) { open = "maketrack" })
             }
-            if ((item.kind == ItemKind.MOVIE || item.kind == ItemKind.EPISODE || item.kind == ItemKind.SEASON) && container.account.value?.isAdmin == true && container.companionOffers(dev.raven.core.admin.TrackDryRun.FEATURE) && !prefs.easyMode) {
+            if ((item.kind == ItemKind.MOVIE || item.kind == ItemKind.EPISODE || item.kind == ItemKind.SEASON) && container.account.value?.isAdmin == true && container.companionOffers(dev.raven.core.admin.TrackDryRun.FEATURE)) {
                 add(dev.raven.core.details.MoreEntry.UNWANTED_TRACKS to SheetChoice(Icons.Default.Search, stringResource(Res.string.unwanted_preview_entry)) { open = "unwanted" })
             }
             // The same for every episode of a show or season, made on the server.
             if ((item.kind == ItemKind.SERIES || item.kind == ItemKind.SEASON) && container.account.value?.isAdmin == true &&
-                container.companionOffers(dev.raven.core.diagnostics.TrackFixes.BATCH_FEATURE) && !prefs.easyMode) {
+                container.companionOffers(dev.raven.core.diagnostics.TrackFixes.BATCH_FEATURE)) {
                 add(dev.raven.core.details.MoreEntry.MAKE_TRACKS to SheetChoice(Icons.Default.Build, stringResource(if (item.kind == ItemKind.SEASON) Res.string.make_tracks_entry_season else Res.string.make_tracks_entry_show)) { open = "maketracks" })
             }
         }

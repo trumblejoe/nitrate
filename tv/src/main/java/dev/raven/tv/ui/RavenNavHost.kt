@@ -119,7 +119,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
     }
     // To the player, by way of the user's pre-rolls when it starts from the top.
     suspend fun toPlayer(item: dev.raven.core.model.MediaItem, fromStart: Boolean) {
-        val steps = if (displayPrefs.easyMode) emptyList() else timing("pre-rolls", { what, ms -> container.playAhead.waited(item.id, what, ms) }) {
+        val steps = timing("pre-rolls", { what, ms -> container.playAhead.waited(item.id, what, ms) }) {
             dev.raven.tv.ui.preroll.planPrerolls(container, context, item, displayPrefs.prerolls, fromStart)
         }
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -460,7 +460,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
                 checkPlayback = { item -> container.checkPlayback(item.id, item.mediaKind == dev.raven.core.model.MediaKind.AUDIO, item) },
                 trackSetup = { item -> container.trackSetup(item) },
                 pickTrack = { item, setup, kind, index -> container.pickTrack(item, setup, kind, index) },
-                removeMadeTrack = if (account?.isAdmin == true && companion?.features?.contains(dev.raven.core.diagnostics.TrackFixes.FEATURE) == true && !displayPrefs.easyMode) ({ item, setup, choice -> container.removeMadeTrack(item, setup, choice) }) else null,
+                removeMadeTrack = if (account?.isAdmin == true && companion?.features?.contains(dev.raven.core.diagnostics.TrackFixes.FEATURE) == true) ({ item, setup, choice -> container.removeMadeTrack(item, setup, choice) }) else null,
                 onArtColor = container::noteShowAccent,
                 applyPlaybackFix = { item, fix -> container.applyPlaybackFix(item.id, fix) },
                 watchPartners = partnersOn,
@@ -761,7 +761,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
         }
         composable<MovieNightRoute> {
             dev.raven.tv.ui.home.MainMenu(dev.raven.core.pages.MenuStops.TONIGHT, overlay = false) {
-                dev.raven.tv.ui.nights.MovieNightScreen(container, displayPrefs.easyMode, onPlay = { item -> gate.play(item) }, onDetails = { item -> nav.openItem(item) })
+                dev.raven.tv.ui.nights.MovieNightScreen(container, onPlay = { item -> gate.play(item) }, onDetails = { item -> nav.openItem(item) })
             }
         }
         menuPage<ChannelEditorRoute>(nav) { entry ->
@@ -889,12 +889,12 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
     if (companion?.features?.contains("party") == true) {
         val inPlayer = nav.currentBackStackEntryAsState().value?.destination?.isPlayer() == true
         // Starting the party from inside a player: it closes (its place kept) for the party's part.
-        dev.raven.tv.ui.partners.WatchPartyPrompt(container, inPlayer, displayPrefs.easyMode) { item -> rolling.play { gate.play(item) } }
+        dev.raven.tv.ui.partners.WatchPartyPrompt(container, inPlayer) { item -> rolling.play { gate.play(item) } }
     }
     // Live Group Sessions someone in a group started ("Tommy started a Live Group Session · Join"); in the player only a quiet note.
     if (companion?.features?.contains(dev.raven.core.partners.GroupWatchSession.FEATURE) == true) {
         val inPlayer = nav.currentBackStackEntryAsState().value?.destination?.isPlayer() == true
-        dev.raven.tv.ui.partners.SessionJoinPrompt(container, inPlayer, displayPrefs.easyMode)
+        dev.raven.tv.ui.partners.SessionJoinPrompt(container, inPlayer)
         dev.raven.tv.ui.partners.ContinuePrompt(container)
         // Asks to watch together: over the player too, taking focus; "Start it" hosts it here (in place of a player open).
         dev.raven.tv.ui.partners.WatchAskPrompt(container) { item -> rolling.play { gate.play(item) } }

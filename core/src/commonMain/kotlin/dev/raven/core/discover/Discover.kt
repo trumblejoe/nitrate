@@ -16,8 +16,8 @@ object Discover {
     /** How many pictures [title] shows, from the [backdrops] it has (always one, its artwork or the stand-in). */
     fun pictures(backdrops: Int): Int = backdrops.coerceIn(1, PICTURES_PER_TITLE)
 
-    /** Whether the pictures drift slowly closer while they show: not in Easy mode, with effects off or with Reduce motion. */
-    fun moves(prefs: dev.raven.core.pages.DisplayPrefs): Boolean = !prefs.easyMode && prefs.effects.on && !prefs.effects.reduceMotion
+    /** Whether the pictures drift slowly closer while they show: not with effects off or with Reduce motion. */
+    fun moves(prefs: dev.raven.core.pages.DisplayPrefs): Boolean = prefs.effects.on && !prefs.effects.reduceMotion
 
     /** How far a picture has drifted closer by the time the next one comes. */
     const val DRIFT = 0.06f

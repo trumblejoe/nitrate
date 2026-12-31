@@ -783,7 +783,7 @@ fun TogetherChoicesSheet(actions: AppActions, item: MediaItem, onStart: () -> Un
 @Composable
 fun GroupMenuSheet(actions: AppActions, group: dev.raven.core.partners.WatchGroup, onDismiss: () -> Unit) {
     val about = listOfNotNull(group.label.takeIf { group.name.isNotBlank() }, Words.plain(groupLine(group, withNames = false)))
-    ChoicesSheet(actions, group.called.text(), about, dev.raven.core.partners.TogetherRow.groupChoices(group, dev.raven.android.nowMs(), LocalDisplayPrefs.current.easyMode), onDismiss = onDismiss)
+    ChoicesSheet(actions, group.called.text(), about, dev.raven.core.partners.TogetherRow.groupChoices(group, dev.raven.android.nowMs()), onDismiss = onDismiss)
 }
 
 /** Watch groups' [choices] in a sheet, with what each of them opens. */
@@ -953,14 +953,12 @@ fun groupLine(g: dev.raven.core.partners.WatchGroup, withNames: Boolean = true):
  * or browsed (core `partners/TitleBrowse`): the user's libraries in the Library page's order,
  * Playlists and Collections; one opened shows its posters A–Z (a letter jumps there) or Recently
  * added, more loading as the last row scrolls into view. "Recently watched" opens a sheet. A
- * poster toggles its title; what's picked shows above. Nothing loads until opened. Easy mode: no
- * order, letters or hints.
+ * poster toggles its title; what's picked shows above. Nothing loads until opened.
  */
 @Composable
 fun TitlePicker(actions: AppActions, isPicked: (String) -> Boolean, picked: List<String>, onToggle: (MediaItem) -> Unit) {
     val container = actions.container
     val prefs = LocalDisplayPrefs.current
-    val easy = prefs.easyMode
     var query by remember { mutableStateOf("") }
     val found by produceState(emptyList<MediaItem>(), query) {
         if (query.isBlank()) { value = emptyList(); return@produceState }
@@ -1009,13 +1007,13 @@ fun TitlePicker(actions: AppActions, isPicked: (String) -> Boolean, picked: List
             if (places.isNotEmpty()) ChoiceLine(stringResource(Res.string.watch_partners_library), places.map { it.id to it.name.text() }, place?.id, none = stringResource(Res.string.watch_party_none)) { id ->
                 if (place?.id != id) { place = places.first { it.id == id }; letter = null }
             }
-            if (place != null && !easy) ChoiceLine(stringResource(Res.string.watch_partners_order), dev.raven.core.partners.TitleBrowse.Order.entries.map { it to it.label.text() }, order) { if (order != it) { order = it; letter = null } }
+            if (place != null) ChoiceLine(stringResource(Res.string.watch_partners_order), dev.raven.core.partners.TitleBrowse.Order.entries.map { it to it.label.text() }, order) { if (order != it) { order = it; letter = null } }
             PlainLine(stringResource(Res.string.watch_partners_recently_watched), null) { recentOpen = true }
         }
         if (place == null) {
-            if (!easy) Text(stringResource(Res.string.watch_partners_choose_library), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.watch_partners_choose_library), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            if (!easy && order == dev.raven.core.partners.TitleBrowse.Order.NAME) LetterJump(letter ?: "#") { letter = it }
+            if (order == dev.raven.core.partners.TitleBrowse.Order.NAME) LetterJump(letter ?: "#") { letter = it }
             PosterPicks(actions, spoilerSafe(pages.items), isPicked, onToggle, onLastRowSeen = ::more)
             when {
                 loading -> Text(stringResource(Res.string.watch_partners_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1106,11 +1104,10 @@ private fun RecentlyWatchedSheet(actions: AppActions, isPicked: (String) -> Bool
 /** [RecentlyWatchedSheet]'s contents (also shot on their own in the screenshot tests). */
 @Composable
 fun RecentlyWatchedPicks(actions: AppActions, isPicked: (String) -> Boolean, onToggle: (MediaItem) -> Unit) {
-    val easy = LocalDisplayPrefs.current.easyMode
     val shows by produceState<List<MediaItem>?>(null) { value = actions.container.togetherShows("") }
     Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(Res.string.watch_partners_recently_watched), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        if (!easy) Text(stringResource(Res.string.watch_partners_pick_many), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.watch_partners_pick_many), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
             shows == null -> Text(stringResource(Res.string.watch_partners_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
             shows!!.isEmpty() -> Text(stringResource(Res.string.watch_partners_nothing_recent), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1123,7 +1120,7 @@ fun RecentlyWatchedPicks(actions: AppActions, isPicked: (String) -> Boolean, onT
  * "Watch something with someone", step by step ([dev.raven.core.partners.GroupSetup]), as a
  * full-screen sheet: what (one or more titles), who, the release schedule, the Live Group Session
  * (optional), Together on or off, the group's name (optional); then the invite is sent. Back steps back a page (from the first,
- * closes). Easy mode: the same steps, without the explanations.
+ * closes).
  */
 @Composable
 fun GroupSetupSheet(actions: AppActions, start: dev.raven.core.partners.GroupSetup = dev.raven.core.partners.GroupSetup(), onDismiss: () -> Unit) {

@@ -109,7 +109,8 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Section switcher** | The page's name and section at its top left, which changes the section (TV: ▲ to it, ◀▶ step, OK lists them; with the Top bar it's the page's stop, "Movies · All ⌄"; phone: "Movies ⌄") | Tabs, Section label | `SectionSwitcher`, phone `SectionTitle` |
 | **Edit rows** | The row editor: order, hide, rename, add | Edit page, Edit Home, Edit this page, Rows: order, hide, add | `PageEditor` |
 | **Menu stops** | The places in the TV menu | | `MenuStops` |
-| **Easy mode** | Bigger text, fewer menus | | `easyMode` |
+| **Easy mode** | A shorter menu and a simpler player, with large text | | `easyMode` |
+| **Text size** | How large words are: Standard, Large or Larger | | `textSize` |
 | **Packing for a trip** | Downloads planned for days away | | `trips` |
 | **You** | The user's own page: Coming up, Your year, Watch diary, Packing for a trip, Watchlists, Watch groups (phone: Downloads) | Your watching (for the page) | `YouScreen` |
 | **Coming up** | The next four weeks, or any month ahead: episodes airing, broadcast schedules and watch groups' plans | Calendar, Upcoming | `ComingUpScreen`, `ComingUp` |

@@ -161,8 +161,7 @@ internal fun PlaylistsPage(actions: AppActions, library: MediaItem, options: Boo
     LaunchedEffect(state.sort) { vm.loadAll() }
     val changes by actions.container.playlists.changes.collectAsState()
     LaunchedEffect(changes) { vm.changed(changes) }
-    val easy = LocalDisplayPrefs.current.easyMode
-    val orders = rememberWatchOrders(actions.server, actions.container.playlists, on = !easy)
+    val orders = rememberWatchOrders(actions.server, actions.container.playlists)
     val view = playlistsView(actions, library.id)
     val stacks = playlistStacks(actions, library.id, state, view)
     val pauses = followPauses(actions.container.playlists)

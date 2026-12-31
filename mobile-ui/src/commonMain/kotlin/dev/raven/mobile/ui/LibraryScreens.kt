@@ -503,7 +503,7 @@ private fun PlaylistPage(actions: AppActions, openedAs: String, at: String? = nu
     var resetting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     // Made by following a watch order: stopped here, and the others found.
-    val kept = reader.kept(playlistId) && !LocalDisplayPrefs.current.easyMode
+    val kept = reader.kept(playlistId)
     val orders = dev.raven.android.playlists.rememberWatchOrders(server, actions.container.playlists, on = kept)
     val order = orders.orders?.firstOrNull { it.following && it.playlistId == dev.raven.core.playlists.PlaylistRuns.playlist(playlistId) }
     fun change(block: suspend () -> Unit) {

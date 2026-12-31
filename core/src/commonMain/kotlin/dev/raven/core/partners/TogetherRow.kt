@@ -374,16 +374,15 @@ object TogetherRow {
 
     /**
      * What holding OK on a group's name in Home's row (a long press on the phone) offers, all of it
-     * the whole group's: what waits for the user, its page, its schedule, titles and people. [easy]
-     * (Easy mode): without changing its titles or leaving.
+     * the whole group's: what waits for the user, its page, its schedule, titles and people.
      */
-    fun groupChoices(group: WatchGroup, nowMs: Long, easy: Boolean = false): List<TogetherChoice> = buildList {
+    fun groupChoices(group: WatchGroup, nowMs: Long): List<TogetherChoice> = buildList {
         addAll(pressing(group, nowMs))
         add(TogetherChoice.GroupPage(group.id, null, words("partners_choice_group_page")))
         add(TogetherChoice.Schedule(group))
-        if (!easy) add(TogetherChoice.AddTitle(group))
+        add(TogetherChoice.AddTitle(group))
         add(TogetherChoice.Invite(group.id, group.label))
-        if (!easy) add(TogetherChoice.Leave(group))
+        add(TogetherChoice.Leave(group))
     }
 
     /** Some of a panel's choices, under their heading (null: none). */

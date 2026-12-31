@@ -1299,14 +1299,6 @@ class ScreenshotTest {
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(20.dp)) { dev.raven.mobile.ui.MixPanel(actions.server, film) }
     }
 
-    /** Easy mode keeps the way of watching and drops the per-episode track pills. */
-    @Test fun detailsTrackLineEasy() = shoot("phone-details-track-line-easy", setup = { c ->
-        ways(c); c.refreshCompanionForTests()
-        c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(easyMode = true))
-    }) { actions ->
-        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(20.dp)) { dev.raven.mobile.ui.TrackLine(actions, anime) }
-    }
-
     private var waySetup: dev.raven.core.playback.TrackSetup? = null
 
     /** The subtitle list: each track's labels as pills (kind from what it holds), its own title underneath. */
@@ -1529,7 +1521,7 @@ class ScreenshotTest {
         compose.onAllNodesWithText("Mood").onFirst().performScrollTo().performClick(); settle(800)
     }) { dev.raven.mobile.ui.MovieNightScreen(it) }
 
-    /** A watch party's reminder as the in-app sheet shows it, and simply in easy mode. */
+    /** A watch party's reminder as the in-app sheet shows it. */
     @Test fun watchParty() = shoot("phone-watch-party") { actions ->
         Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
             dev.raven.mobile.ui.WatchPartyChoices((actions.server as dev.raven.testing.FakeServer).samplePartyPrompt(), onDismiss = {}, onChoose = {})
@@ -1546,12 +1538,6 @@ class ScreenshotTest {
     @Test fun sessionParts() = shoot("phone-session-parts") { actions ->
         Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
             dev.raven.mobile.ui.SessionPartChoices(actions, (actions.server as dev.raven.testing.FakeServer).sampleParts(), onChoose = {})
-        }
-    }
-
-    @Test fun watchPartyEasy() = shoot("phone-watch-party-easy") { actions ->
-        Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
-            dev.raven.mobile.ui.WatchPartyChoices((actions.server as dev.raven.testing.FakeServer).samplePartyPrompt(easy = true), onDismiss = {}, onChoose = {})
         }
     }
 
@@ -1885,11 +1871,6 @@ class ScreenshotTest {
         tapSaid("Follow The Booth Machete")
         check(server.followed == listOf("booth-machete" to true)) { "followed: ${server.followed}" }
     }
-
-    /** Easy mode leaves the button out. */
-    @Test fun watchOrdersEasy() = shoot("phone-watch-orders-easy", server = dev.raven.testing.WatchOrdersServer(dev.raven.testing.CollectionsServer()), setup = { c ->
-        c.displaySettings.savePrefs("user-1", dev.raven.core.pages.DisplayPrefs(easyMode = true))
-    }, act = { settle(1_500); check(!saysAny("Watch orders")) { "no extra button in Easy mode" } }) { DetailsScreen(it, "c-booth", null) }
 
     /** Your watch orders: followed, followed before with its place kept, and how other apps' playlists begin. */
     @Test fun watchOrdersYours() {
@@ -3358,6 +3339,13 @@ class ScreenshotTest {
     @Test fun easyMode() = shoot("phone-easy-mode", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(easyMode = true)) }) { actions ->
         dev.raven.mobile.ui.MainScreen(actions, startOnLibrary = true, onSignedOut = {})
     }
+
+    /** The largest text size, apart from Easy mode: every tab is still there, and nothing is cut off. */
+    @Test fun textLarger() = shoot("phone-text-larger", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(textSize = dev.raven.core.pages.TextSize.LARGER)) }) { actions ->
+        dev.raven.mobile.ui.MainScreen(actions, onSignedOut = {})
+    }
+
+    @Test fun textLargerDetails() = shoot("phone-text-larger-details", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(textSize = dev.raven.core.pages.TextSize.LARGER)) }) { DetailsScreen(it, "m1", null) }
 
     /** "Your year": totals, month by month, top shows, genres, rewatches and artists. */
     @Test

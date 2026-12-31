@@ -155,6 +155,7 @@ object SettingsSearch {
         SettingEntry(words("ssearch_style"), SettingsPlace.CUSTOMIZE_STYLE, words("ssearch_style_find")),
         SettingEntry(words("ssearch_colors"), SettingsPlace.CUSTOMIZE_COLORS, words("ssearch_colors_find")),
         SettingEntry(words("ssearch_easy_mode"), SettingsPlace.DISPLAY, words("ssearch_easy_mode_find")),
+        SettingEntry(words("ssearch_text_size"), SettingsPlace.DISPLAY, words("ssearch_text_size_find")),
         SettingEntry(words("ssearch_true_black"), SettingsPlace.CUSTOMIZE_COLORS, words("ssearch_true_black_find")),
         SettingEntry(words("ssearch_atmosphere"), SettingsPlace.CUSTOMIZE_ATMOSPHERE, words("ssearch_atmosphere_find")),
         SettingEntry(words("ssearch_screensaver"), SettingsPlace.DISPLAY, words("ssearch_screensaver_find"), T),

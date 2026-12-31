@@ -221,7 +221,7 @@ fun CustomPageScreen(
     }
 }
 
-/** Settings pages over the display profile: Display (Customize, Easy mode, the menu and this TV), While watching. */
+/** Settings pages over the display profile: Display (Customize, Easy mode, text size, the menu and this TV), While watching. */
 enum class DisplayPage { LOOK, WATCHING }
 
 internal typealias PrefToggle = Triple<String, (DisplayPrefs) -> Boolean, (DisplayPrefs, Boolean) -> DisplayPrefs>
@@ -301,6 +301,14 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         if (dev.raven.core.pages.StyleSuggestion.due(prefs, after)) suggestEasyStyle = true
                         update { it.withEasyMode(!it.easyMode) }
                     }
+                }
+                item(key = "textsize") {
+                    ListItem(
+                        selected = false,
+                        onClick = { update { it.copy(textSize = it.textShown.next()) } },
+                        headlineContent = { Text(stringResource(R.string.pages_text_size)) },
+                        trailingContent = { Text("${prefs.textShown.label.text()}  ›", color = dev.raven.tv.ui.theme.accentText()) },
+                    )
                 }
                 // The menu: its kind, side, fading, sections, black, and its stops (only here: Customize links to this page).
                 item { Heading(stringResource(R.string.pages_main_menu)) }

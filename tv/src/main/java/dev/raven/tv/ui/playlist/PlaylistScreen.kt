@@ -312,7 +312,7 @@ fun PlaylistScreen(
     // One the plugin keeps is watched in its order: playing from the start and Shuffle are in More.
     val tucked = video && reader.kept(id)
     // Made by following a watch order: stopped in More, and the others found there.
-    val ofOrder = reader.kept(id) && !dev.raven.tv.ui.components.LocalDisplayPrefs.current.easyMode
+    val ofOrder = reader.kept(id)
     val orders = dev.raven.android.playlists.rememberWatchOrders(repository, playlists, on = ofOrder)
     val order = orders.orders?.firstOrNull { it.following && it.playlistId == dev.raven.core.playlists.PlaylistRuns.playlist(id) }
     val tvContainer = dev.raven.tv.ui.pages.LocalTvContainer.current

@@ -73,19 +73,18 @@ private fun DaysAndTime(time: PartyTime, schedule: GroupSchedule, releases: Bool
 /**
  * What the Companion says about the user's groups' watch parties as it happens (the reminder,
  * postponements, requests to agree to, the start-without question), or tonight's party opened by
- * hand: an in-app sheet. Join starts the watch party when the user is first (through the guards);
- * easy mode keeps Join and Not tonight. Over the player too ([inPlayer]): it plays on meanwhile, and
+ * hand: an in-app sheet. Join starts the watch party when the user is first (through the guards).
+ * Over the player too ([inPlayer]): it plays on meanwhile, and
  * starting the party closes it (its place kept) for the party's part.
  */
 @Composable
 fun WatchPartyPrompt(actions: AppActions, inPlayer: Boolean) {
     val container = actions.container
     val news by container.parties.asking.collectAsState()
-    val easy = LocalDisplayPrefs.current.easyMode
     val platform = dev.raven.mobile.platform.rememberPlatformActions()
     val scope = rememberCoroutineScope()
     val n = news ?: return
-    val prompt = container.parties.prompt(n, easy) ?: return
+    val prompt = container.parties.prompt(n) ?: return
     val options by container.parties.options.collectAsState()
     options?.let { found ->
         SessionPartSheet(actions, found, onBack = { container.parties.keepChoice() }) { o -> scope.launch { container.parties.pick(o)?.let(platform.toast) } }

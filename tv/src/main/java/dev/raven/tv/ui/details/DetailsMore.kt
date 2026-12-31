@@ -142,7 +142,7 @@ internal fun MorePanel(
     // The show's own title theme (its ClearArt drawn one way, or a different way each visit), where the page has one.
     val prefs = dev.raven.tv.ui.components.LocalDisplayPrefs.current
     val themeOwner = dev.raven.core.themes.themeOwnerId(item)
-    val themeChoices = container?.titleThemes?.takeIf { !easyMode && dev.raven.core.themes.TitleThemes.on(prefs, dev.raven.core.pages.PageKeys.DETAILS) && item.kind in dev.raven.core.themes.TitleThemes.WITH_ART && repository.clearArtUrl(item) != null }
+    val themeChoices = container?.titleThemes?.takeIf { dev.raven.core.themes.TitleThemes.on(prefs, dev.raven.core.pages.PageKeys.DETAILS) && item.kind in dev.raven.core.themes.TitleThemes.WITH_ART && repository.clearArtUrl(item) != null }
     val themeChoice = themeChoices?.let { remember(it, themeOwner) { it.choice(themeOwner) }.collectAsState(dev.raven.core.themes.TitleThemeChoice()).value }
     val themeChoiceLabel = themeChoice?.label?.text()
     val customize = dev.raven.tv.ui.pages.LocalCustomizeHost.current
@@ -185,14 +185,14 @@ internal fun MorePanel(
                 // Comic details (the Companion's ComicInfo editing) stays with admins; metadata editors get Manage only.
                 if (onManage != null && item.kind == ItemKind.BOOK && container?.account?.value?.isAdmin == true) add(MoreChoice(dev.raven.core.details.MoreEntry.COMIC_DETAILS, Icons.Filled.Edit, stringResource(R.string.details_more_comic_details), null, { open = "comic" }))
                 // Admins with the Companion's track fixes: a signs and songs or foreign-language lines track from a full one.
-                if (video && item.kind != ItemKind.SERIES && container?.account?.value?.isAdmin == true && dev.raven.core.diagnostics.TrackFixes.FEATURE in features && !easyMode) {
+                if (video && item.kind != ItemKind.SERIES && container?.account?.value?.isAdmin == true && dev.raven.core.diagnostics.TrackFixes.FEATURE in features) {
                     add(MoreChoice(dev.raven.core.details.MoreEntry.MAKE_TRACKS, Icons.Filled.Build, makeTrackLabel, null, { open = "maketrack" }))
                 }
-                if ((item.kind == ItemKind.MOVIE || item.kind == ItemKind.EPISODE || item.kind == ItemKind.SEASON) && container?.account?.value?.isAdmin == true && dev.raven.core.admin.TrackDryRun.FEATURE in features && !easyMode) {
+                if ((item.kind == ItemKind.MOVIE || item.kind == ItemKind.EPISODE || item.kind == ItemKind.SEASON) && container?.account?.value?.isAdmin == true && dev.raven.core.admin.TrackDryRun.FEATURE in features) {
                     add(MoreChoice(dev.raven.core.details.MoreEntry.UNWANTED_TRACKS, Icons.Filled.Search, stringResource(R.string.unwanted_preview_entry), null, { open = "unwanted" }))
                 }
                 // The same for every episode of a show or season, made on the server.
-                if (makesTracksFor(item) && container?.account?.value?.isAdmin == true && dev.raven.core.diagnostics.TrackFixes.BATCH_FEATURE in features && !easyMode) {
+                if (makesTracksFor(item) && container?.account?.value?.isAdmin == true && dev.raven.core.diagnostics.TrackFixes.BATCH_FEATURE in features) {
                     add(MoreChoice(dev.raven.core.details.MoreEntry.MAKE_TRACKS, Icons.Filled.Build, makeTracksLabel, null, { open = "maketracks" }))
                 }
             }

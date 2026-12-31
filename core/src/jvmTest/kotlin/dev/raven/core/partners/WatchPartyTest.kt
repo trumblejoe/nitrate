@@ -94,7 +94,6 @@ class WatchPartyTest {
         val reminder = PartyPrompt.of(news(PartyNews.REMINDER, p))!!
         assertEquals("Watch live with Tommy & Suzy · 8:00 PM · S1:E4", reminder.text?.english())
         assertEquals(listOf("Join", "+15 min", "+30 min", "+60 min", "Not tonight", "Cannot make it"), reminder.choices.map { it.label }?.english())
-        assertEquals(listOf("Join", "Not tonight"), PartyPrompt.of(news(PartyNews.REMINDER, p), easy = true)!!.choices.map { it.label }?.english())
         // +15 used: not offered again.
         assertFalse(PartyPrompt.of(news(PartyNews.REMINDER, p.copy(canPushBack = false)))!!.choices.contains(PartyChoice.Later(15)))
         // Not going: no reminder.
@@ -154,7 +153,6 @@ class WatchPartyTest {
         assertEquals("Your live session is ready to start", ready.title.english())
         assertEquals("Watch live with Tommy & Suzy · 8:00 PM · Dune\nYou have already watched this. Not yet watched by Suzy.", ready.text.english())
         assertEquals(listOf(PartyChoice.Start, PartyChoice.Another, PartyChoice.CantMake), ready.choices)
-        assertEquals(listOf<PartyChoice>(PartyChoice.Start), PartyPrompt.of(news(PartyNews.START, p), easy = true, canChoose = true)!!.choices)
         assertNull(PartyPrompt.of(news(PartyNews.START, p.copy(started = true))))
         assertNull(PartyPrompt.of(news(PartyNews.START, p.copy(iCantMake = true))))
         // Opened by hand once its time has come: the same.

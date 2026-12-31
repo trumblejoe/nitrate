@@ -19,8 +19,7 @@ class ThemeVideosTest {
     }
 
     @Test
-    fun neverInEasyModeOrWithReduceMotion() {
-        assertFalse(ThemeVideos.wanted(DisplayPrefs(themeVideos = true, easyMode = true), film))
+    fun neverWithReduceMotion() {
         assertFalse(ThemeVideos.wanted(DisplayPrefs(themeVideos = true, effects = EffectsPrefs(reduceMotion = true)), film))
     }
 

@@ -98,7 +98,7 @@ import kotlinx.coroutines.launch
  * A watch group's page on TV (titles first): the group's title over its art with Play for the
  * group's next part, where everyone is, the group's titles, and the conversation beside them (the
  * latest, what's new, what's further on counted, a message box writing between parts, and the
- * whole conversation in a side panel). Easy mode leaves out the conversation.
+ * whole conversation in a side panel).
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -129,7 +129,6 @@ fun GroupScreen(
         )
         return
     }
-    val easy = LocalDisplayPrefs.current.easyMode
     val partners by container.partners.collectAsState()
     var whole by remember { mutableStateOf(false) }
     var replying by remember { mutableStateOf<TimelineNote?>(null) }
@@ -196,7 +195,7 @@ fun GroupScreen(
                 }
             }
             }
-            if (!easy && state.chatOn) ConversationPanel(
+            if (state.chatOn) ConversationPanel(
                 state, Modifier.width(330.dp), replying, problem,
                 onStopReplying = { replying = null },
                 onSend = { text -> page.send(text, replying).also { if (it == null) replying = null } },
@@ -211,12 +210,12 @@ fun GroupScreen(
         Text(stringResource(R.string.group_page_options), style = MaterialTheme.typography.headlineSmall)
         val choices = listOfNotNull(
             stringResource(R.string.watch_partners_invite_someone) to { inviting = true },
-            if (!easy) stringResource(R.string.group_page_add_title) to { adding = true } else null,
+            stringResource(R.string.group_page_add_title) to { adding = true },
             // The title shown, while the group has another to keep.
-            group.titles.firstOrNull()?.takeIf { !easy && state.each.size > 1 }?.let { t ->
+            group.titles.firstOrNull()?.takeIf { state.each.size > 1 }?.let { t ->
                 dev.raven.core.partners.TogetherChoice.RemoveTitle(group, t.id, groupTitleName(group)).let { c -> c.label.text() to { removing = c } }
             },
-            if (!easy && companion?.features?.contains(dev.raven.core.stats.GroupStats.FEATURE) == true) stringResource(R.string.group_stats_open) to { stats = true } else null,
+            if (companion?.features?.contains(dev.raven.core.stats.GroupStats.FEATURE) == true) stringResource(R.string.group_stats_open) to { stats = true } else null,
             if (companion?.features?.contains(dev.raven.core.partners.WatchPartners.NAMES_FEATURE) == true)
                 stringResource(if (group.name.isBlank()) R.string.group_name_add else R.string.group_name_change) to { naming = true } else null,
             onManage?.let { manage -> stringResource(R.string.watch_groups_manage) to { manage() } },

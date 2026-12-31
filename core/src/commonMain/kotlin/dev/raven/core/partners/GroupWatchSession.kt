@@ -392,7 +392,7 @@ data class SessionPrompt(val sessionId: String, val title: Words, val text: Word
          * The prompt for [s] at the server's [serverNowMs]; null when the user is in it already or it's over.
          * [onMyOwn]: asked by pressing the group's card, which can still be played alone.
          */
-        fun of(s: GroupWatchSession, serverNowMs: Long, easy: Boolean = false, onMyOwn: Boolean = false): SessionPrompt? {
+        fun of(s: GroupWatchSession, serverNowMs: Long, onMyOwn: Boolean = false): SessionPrompt? {
             if (!s.live || s.joined) return null
             val not = listOfNotNull(SessionChoice.OnMyOwn.takeIf { onMyOwn }, SessionChoice.NotNow)
             val started = if (s.startedByMe) words("partners_session_you_started", s.what) else words("partners_session_started", s.startedBy, s.what)
@@ -404,7 +404,7 @@ data class SessionPrompt(val sessionId: String, val title: Words, val text: Word
                 SessionPrompt(
                     s.id, TITLE, words("partners_session_they_are_at", started, SessionSync.clock(at)),
                     // A channel is watched live: never from the beginning.
-                    if (easy || s.channelId != null) listOf(join) + not
+                    if (s.channelId != null) listOf(join) + not
                     else listOf(join, SessionChoice.FromStart) + not,
                 )
             }

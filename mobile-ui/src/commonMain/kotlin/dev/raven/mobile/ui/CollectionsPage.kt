@@ -282,9 +282,9 @@ private fun CollectionsOptions(shelf: CollectionShelf, view: CollectionsView, se
 
 /** A collection's titles on its page: what there is to choose, those behind the user folded into one line, then each. */
 internal fun LazyListScope.collectionTitles(
-    actions: AppActions, collection: MediaItem, page: CollectionPageState, titles: List<MediaItem>, easy: Boolean, editing: Boolean, unfolded: Boolean, onUnfold: (Boolean) -> Unit, vm: DetailsViewModel,
+    actions: AppActions, collection: MediaItem, page: CollectionPageState, titles: List<MediaItem>, editing: Boolean, unfolded: Boolean, onUnfold: (Boolean) -> Unit, vm: DetailsViewModel,
 ) {
-    if (page.choices.isNotEmpty() && !easy) item(key = "choices") { CollectionChoicesBar(page.choices, page.pick) }
+    if (page.choices.isNotEmpty()) item(key = "choices") { CollectionChoicesBar(page.choices, page.pick) }
     val behind = if (editing) 0 else page.view.behind.coerceAtMost(titles.size)
     if (behind > 0) item(key = "behind") {
         val run = titles.take(behind)

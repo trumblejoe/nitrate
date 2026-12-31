@@ -94,11 +94,10 @@ private fun DaysAndTime(time: PartyTime, schedule: GroupSchedule, releases: Bool
  * What the Companion says about the user's groups' watch parties, as it happens (reminders,
  * postponements, requests to agree to, the start-without question), or tonight's party opened by
  * hand: a dialog (Join first, focused), in the player too ([inPlayer]), which plays on meanwhile;
- * starting the party there closes it (its place kept) for the party's part. Easy mode keeps Join
- * and Not tonight.
+ * starting the party there closes it (its place kept) for the party's part.
  */
 @Composable
-fun WatchPartyPrompt(container: AppContainer, inPlayer: Boolean, easy: Boolean, onPlay: (MediaItem) -> Unit) {
+fun WatchPartyPrompt(container: AppContainer, inPlayer: Boolean, onPlay: (MediaItem) -> Unit) {
     val news by container.parties.asking.collectAsState()
     val scope = rememberCoroutineScope()
     var note by remember { mutableStateOf<String?>(null) }
@@ -113,7 +112,7 @@ fun WatchPartyPrompt(container: AppContainer, inPlayer: Boolean, easy: Boolean, 
     }
     val n = news ?: return
     // Over the player too ([inPlayer]), taking focus: it plays on meanwhile, and closing the prompt gives focus back to the player.
-    val prompt = container.parties.prompt(n, easy) ?: return
+    val prompt = container.parties.prompt(n) ?: return
     val options by container.parties.options.collectAsState()
     options?.let { found ->
         var problem by remember { mutableStateOf<String?>(null) }
@@ -254,13 +253,13 @@ fun ScheduleAskDialog(prompt: dev.raven.core.partners.SchedulePrompt, error: Str
  * on; Join there closes it (its place kept) for the session's part.
  */
 @Composable
-fun SessionJoinPrompt(container: AppContainer, inPlayer: Boolean, easy: Boolean) {
+fun SessionJoinPrompt(container: AppContainer, inPlayer: Boolean) {
     val asking by container.groupSessions.asking.collectAsState()
     val scope = rememberCoroutineScope()
     var problem by remember { mutableStateOf<String?>(null) }
     val s = asking ?: return
     // Over the player too, taking focus: it plays on meanwhile; Join closes it (its place kept) for the session's part.
-    val prompt = dev.raven.core.partners.SessionPrompt.of(s, container.groupSessions.serverNow(), easy, onMyOwn = container.groupSessions.offersOwnWay) ?: return
+    val prompt = dev.raven.core.partners.SessionPrompt.of(s, container.groupSessions.serverNow(), onMyOwn = container.groupSessions.offersOwnWay) ?: return
     SessionJoinDialog(prompt, problem, onDismiss = { container.groupSessions.dismiss() }) { c ->
         scope.launch { problem = container.groupSessions.choose(s, c) }
     }

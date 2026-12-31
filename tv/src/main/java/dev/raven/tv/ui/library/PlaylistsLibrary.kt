@@ -136,7 +136,7 @@ fun PlaylistsLibrary(
     val state by vm.state.collectAsStateWithLifecycle()
     // One followed, left or deleted since: listed again.
     if (playlists != null) { val changes by playlists.changes.collectAsState(); LaunchedEffect(changes) { vm.changed(changes) } }
-    val watchOrders = if (playlists == null) null else dev.raven.android.playlists.rememberWatchOrders(repository, playlists, on = !dev.raven.tv.ui.components.LocalDisplayPrefs.current.easyMode)
+    val watchOrders = if (playlists == null) null else dev.raven.android.playlists.rememberWatchOrders(repository, playlists)
     val openOrders = dev.raven.tv.ui.playlist.LocalOpenWatchOrders.current.takeIf { !watchOrders?.orders.isNullOrEmpty() }
     // Stacking and grouping need every playlist, not just the first page.
     LaunchedEffect(Unit) { vm.loadAll() }

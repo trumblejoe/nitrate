@@ -324,7 +324,7 @@ data class PartyNews(
  * What to ask the user about a group's watch party, and the buttons: the reminder ("Watch
  * live with Tommy & Suzy · 8:00 · S1:E4": Join, +15/+30/+60 min, Not tonight, Can't make it), a
  * postponement to agree to, its time having come ("Start", or something else to watch), the
- * start-without question, or news to acknowledge. Easy mode keeps only Join and Not tonight.
+ * start-without question, or news to acknowledge.
  */
 data class PartyPrompt(val groupId: String, val title: Words, val text: Words, val choices: List<PartyChoice>, val party: WatchParty) {
     companion object {
@@ -336,18 +336,18 @@ data class PartyPrompt(val groupId: String, val title: Words, val text: Words, v
          * a change that only updates what's shown). [canChoose]: the server lets members choose
          * what it plays (Companion feature [SessionTitles.PARTS]).
          */
-        fun of(news: PartyNews, easy: Boolean = false, nowMs: Long = 0L, canChoose: Boolean = false): PartyPrompt? {
+        fun of(news: PartyNews, nowMs: Long = 0L, canChoose: Boolean = false): PartyPrompt? {
             val p = news.party ?: return null
             val with = names(news.others)
             val by: Any = news.byName ?: words("partners_party_someone")
             val series = Words.plain(news.seriesName)
             return when (news.kind) {
-                PartyNews.REMINDER -> if (!p.going) null else reminder(news.groupId, with, series, p, easy, canChoose)
-                PartyNews.START -> if (!p.going || p.started) null else start(news.groupId, with, p, easy, canChoose)
+                PartyNews.REMINDER -> if (!p.going) null else reminder(news.groupId, with, series, p, canChoose)
+                PartyNews.START -> if (!p.going || p.started) null else start(news.groupId, with, p, canChoose)
                 PartyNews.OPEN -> if (p.skipped) PartyPrompt(
                     news.groupId, series, words("partners_party_off_this_time", with, news.seriesName),
                     listOf(PartyChoice.Ok), p,
-                ) else if (p.ready(nowMs)) start(news.groupId, with, p, easy, canChoose) else reminder(news.groupId, with, series, p, easy, canChoose)
+                ) else if (p.ready(nowMs)) start(news.groupId, with, p, canChoose) else reminder(news.groupId, with, series, p, canChoose)
                 PartyNews.PUSHED -> if (news.byMe) null else PartyPrompt(
                     news.groupId, words("partners_party_moved"), words("partners_party_moved_by", by, news.minutes, p.clock),
                     listOf(PartyChoice.Ok), p,
@@ -370,7 +370,7 @@ data class PartyPrompt(val groupId: String, val title: Words, val text: Words, v
                     PartyPrompt(
                         news.groupId, words("partners_party_with", with),
                         if (p.cantMake.size == 1) words("partners_party_without_one", missing) else words("partners_party_without_all", missing),
-                        listOfNotNull(PartyChoice.Join.takeIf { p.partId != null || !canChoose }, PartyChoice.Another.takeIf { canChoose && (!easy || p.partId == null) }, PartyChoice.NotTonight), p,
+                        listOfNotNull(PartyChoice.Join.takeIf { p.partId != null || !canChoose }, PartyChoice.Another.takeIf { canChoose }, PartyChoice.NotTonight), p,
                     )
                 }
                 else -> null
@@ -378,20 +378,18 @@ data class PartyPrompt(val groupId: String, val title: Words, val text: Words, v
         }
 
         /** The reminder (also what opening tonight's party from a card or Settings shows). */
-        fun reminder(groupId: String, with: Words, title: Words, p: WatchParty, easy: Boolean = false, canChoose: Boolean = false): PartyPrompt {
+        fun reminder(groupId: String, with: Words, title: Words, p: WatchParty, canChoose: Boolean = false): PartyPrompt {
             val choices = buildList {
                 if (p.partId != null || !canChoose) add(PartyChoice.Join)
-                if (canChoose && !p.started && (!easy || p.partId == null)) add(PartyChoice.Another)
-                if (!easy) {
-                    if (p.canPushBack) add(PartyChoice.Later(15))
-                    if (p.ask == null || p.ask.mine) {
-                        add(PartyChoice.Later(30))
-                        add(PartyChoice.Later(60))
-                    }
+                if (canChoose && !p.started) add(PartyChoice.Another)
+                if (p.canPushBack) add(PartyChoice.Later(15))
+                if (p.ask == null || p.ask.mine) {
+                    add(PartyChoice.Later(30))
+                    add(PartyChoice.Later(60))
                 }
                 if (p.ask == null || p.ask.mine) add(PartyChoice.NotTonight)
-                if (!easy && !p.iCantMake) add(PartyChoice.CantMake)
-                p.ask?.takeIf { !it.voted && !it.mine && !easy }?.let { add(PartyChoice.Vote(it.id, true)); add(PartyChoice.Vote(it.id, false)) }
+                if (!p.iCantMake) add(PartyChoice.CantMake)
+                p.ask?.takeIf { !it.voted && !it.mine }?.let { add(PartyChoice.Vote(it.id, true)); add(PartyChoice.Vote(it.id, false)) }
             }
             val note = (about(with, p, canChoose) + listOfNotNull(
                 p.ask?.takeIf { !it.mine }?.let { words("partners_party_sentence", it.text) },
@@ -401,13 +399,12 @@ data class PartyPrompt(val groupId: String, val title: Words, val text: Words, v
         }
 
         /** Its time has come: start it (the user's first), or choose something else for it to play. */
-        private fun start(groupId: String, with: Words, p: WatchParty, easy: Boolean, canChoose: Boolean) = PartyPrompt(
+        private fun start(groupId: String, with: Words, p: WatchParty, canChoose: Boolean) = PartyPrompt(
             groupId, if (p.partId == null) words("partners_party_choose_title") else words("partners_party_ready_title"), about(with, p, canChoose).joined(words("words_newline")),
             buildList {
                 if (p.partId != null) add(PartyChoice.Start)
-                if (canChoose && (!easy || p.partId == null)) add(PartyChoice.Another)
-                if (!easy) add(PartyChoice.CantMake)
-                if (isEmpty()) add(PartyChoice.Ok)
+                if (canChoose) add(PartyChoice.Another)
+                add(PartyChoice.CantMake)
             }, p,
         )
 

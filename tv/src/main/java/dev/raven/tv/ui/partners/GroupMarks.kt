@@ -127,8 +127,8 @@ fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier, onSchedule: Bool
     // The user's watchlists it's on, each its own way to watch it.
     val held = viewing?.container?.watchlists?.lists?.collectAsState()?.value.orEmpty().let { dev.raven.core.playlists.Watchlists.holding(it, item) }
     val listed = viewing?.rewatch?.playlistId?.takeIf(dev.raven.core.playlists.PlaylistRuns::isListed)
-    // Offered where the user has seen it all, on their own page (Easy mode: under More).
-    val starts = finished && again == null && current == null && listed == null && viewing != null && !dev.raven.tv.ui.components.LocalDisplayPrefs.current.easyMode
+    // Offered where the user has seen it all, on their own page.
+    val starts = finished && again == null && current == null && listed == null && viewing != null
     val ways = dev.raven.core.partners.Viewing.choices(groups, scheduled = onSchedule != null, rewatch = again != null, lists = held.map { (l, run) -> run to l.name })
     val now = dev.raven.core.partners.Viewing.current(ways, current, onSchedule == true, rewatch = dev.raven.core.playlists.PlaylistRuns.isRewatch(viewing?.rewatch?.playlistId), list = listed)
     val schedules = onSetSchedule != null && current == null && listed == null

@@ -123,8 +123,7 @@ private fun CollectionPageHere(
     val status = page.view.status
     val next = page.continues
     val canContinue = page.view.canContinue
-    // Easy mode has fewer choices: the page as it is.
-    val choices = if (prefs.easyMode) emptyList() else page.choices
+    val choices = page.choices
     val choosing = remember { FocusRequester() }
     var focused by remember { mutableStateOf<MediaItem?>(null) }
     var hint by remember { mutableStateOf<String?>(null) }

@@ -172,12 +172,11 @@ class WatchPartnersTest {
         assertEquals(listOf(false, true), by.options.map { it.on })
         assertFalse(by.own)
         assertEquals("Bows & Blasters", TogetherRow.panelLines(eps[2].copy(watchGroupId = "g2"), named, mapOf("bear" to k)).first().english().substringBefore(" · "))
-        // A group's name held: the whole group's own; Easy mode changes neither its titles nor who is in it.
+        // A group's name held: the whole group's own.
         assertEquals(
             listOf("Open the group page", "Schedule", "Add a title to the group", "Invite someone to watch with Kim", "Leave the group with Kim"),
             TogetherRow.groupChoices(named.groups[0], 0).map { it.label.english() },
         )
-        assertEquals(listOf("Open the group page", "Schedule", "Invite someone to watch with Kim"), TogetherRow.groupChoices(named.groups[0], 0, easy = true).map { it.label.english() })
         assertEquals(1, TogetherRow.sections(TogetherRow.groupChoices(named.groups[0], 0)).size)
         // Sam ahead by one: catch up first; without invites on the server, no "now".
         val samGroup = group.copy(id = "g1", others = listOf(dev.raven.core.writing.UserRef("sam", "Sam")), schedule = GroupSchedule(together = true))

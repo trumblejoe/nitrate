@@ -853,14 +853,14 @@ class FakeServer : MediaServer {
 
     fun sampleSchedulePrompt(done: Boolean = false) = dev.raven.core.partners.SchedulePrompt.of(sampleScheduleNews(done))!!
 
-    fun samplePartyPrompt(easy: Boolean = false): dev.raven.core.partners.PartyPrompt {
+    fun samplePartyPrompt(): dev.raven.core.partners.PartyPrompt {
         val at = java.time.Instant.parse("2026-11-19T20:00:00Z").toEpochMilli()
         val party = dev.raven.core.partners.WatchParty(
             "g2", at, at + 15 * 60_000, partLabel = "S1:E4", canPushBack = true,
             delays = listOf(dev.raven.core.partners.PartyDelay("Suzy", 15, false)),
         )
         val news = dev.raven.core.partners.PartyNews(dev.raven.core.partners.PartyNews.REMINDER, "g2", "The Night Reel", listOf("Tommy", "Suzy"), null, false, 0, party)
-        return dev.raven.core.partners.PartyPrompt.of(news, easy)!!
+        return dev.raven.core.partners.PartyPrompt.of(news)!!
     }
     /** Its time has come: the user has watched what it plays, Will hasn't. */
     fun sampleStartPrompt(): dev.raven.core.partners.PartyPrompt {

@@ -526,6 +526,13 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 item(key = "customize") { LookCard(actions, prefs) }
                 item { Link(stringResource(Res.string.guide), stringResource(Res.string.guide_detail)) { CustomizeAsk.open(actions, CustomizePlace.GUIDE) } }
                 easyMode(prefs, updatePrefs)
+                item(key = "textsize") {
+                    Box(Modifier.padding(horizontal = 16.dp)) {
+                        SettingLines {
+                            ChoiceLine(stringResource(Res.string.settings_pages_text_size), dev.raven.core.pages.TextSize.entries.map { it to it.label.text() }, prefs.textShown) { s -> updatePrefs { it.copy(textSize = s) } }
+                        }
+                    }
+                }
                 item { DisplayProfileRow(actions) }
                 item { Link(stringResource(Res.string.customize_titles), dev.raven.core.details.DetailsLook.matching(prefs.detailsStyle)?.label?.text() ?: stringResource(Res.string.style_your_own)) { CustomizeAsk.openTitle(actions, CustomizePlace.TITLE) } }
                 heading(headingServerAccount, dev.raven.core.settings.SettingScope.EVERYWHERE)

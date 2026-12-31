@@ -71,11 +71,11 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
     var done by remember { mutableStateOf(setOf<String>()) }
     var confirmMerge by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
-    // Fixing tags and making tracks (admins with the Companion's track fixes; not in easy mode).
+    // Fixing tags and making tracks (admins with the Companion's track fixes).
     val context = LocalContext.current
     val readFailed = stringResource(R.string.library_health_read_failed)
     val companion by container.companion.collectAsState()
-    val fixesFiles = admin && companion?.features?.contains(TrackFixes.FEATURE) == true && !dev.raven.tv.ui.components.LocalDisplayPrefs.current.easyMode
+    val fixesFiles = admin && companion?.features?.contains(TrackFixes.FEATURE) == true
     var confirmTags by remember { mutableStateOf<List<HealthFinding>?>(null) }
     var confirmSigns by remember { mutableStateOf<HealthFinding?>(null) }
     var working by remember { mutableStateOf(false) }

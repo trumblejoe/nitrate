@@ -750,7 +750,7 @@ fun TogetherChoicesDialog(
 fun GroupMenuDialog(container: AppContainer, group: dev.raven.core.partners.WatchGroup, onOpenGroup: (groupId: String, titleId: String?) -> Unit, onDismiss: () -> Unit) {
     val about = listOfNotNull(group.label.takeIf { group.name.isNotBlank() }, dev.raven.core.words.Words.plain(groupLine(group, withNames = false)))
     ChoicesPanel(
-        container, group.called.text(), about, dev.raven.core.partners.TogetherRow.groupChoices(group, System.currentTimeMillis(), LocalDisplayPrefs.current.easyMode),
+        container, group.called.text(), about, dev.raven.core.partners.TogetherRow.groupChoices(group, System.currentTimeMillis()),
         onOpenGroup = onOpenGroup, onDismiss = onDismiss,
     )
 }
@@ -924,14 +924,13 @@ fun groupLine(g: dev.raven.core.partners.WatchGroup, withNames: Boolean = true):
  * or browsed (core `partners/TitleBrowse`): the user's libraries in their menu's order, Playlists and
  * Collections; one opened shows its posters A–Z (a letter jumps there) or Recently added, more
  * loading as focus reaches the last row. "Recently watched" opens its own side panel over the
- * picker. A poster toggles its title; what's picked shows above. Nothing loads until opened. Easy
- * mode: no order, letters or hints. [onward] is the page's own button above the posters: ▶ from the
+ * picker. A poster toggles its title; what's picked shows above. Nothing loads until opened.
+ * [onward] is the page's own button above the posters: ▶ from the
  * end of any row of them goes straight to it.
  */
 @Composable
 fun TitlePicker(container: AppContainer, isPicked: (String) -> Boolean, picked: List<String>, onToggle: (MediaItem) -> Unit, field: Modifier = Modifier, onward: FocusRequester? = null) {
     val prefs = LocalDisplayPrefs.current
-    val easy = prefs.easyMode
     var query by remember { mutableStateOf("") }
     val found by produceState(emptyList<MediaItem>(), query) {
         if (query.isBlank()) { value = emptyList(); return@produceState }
@@ -983,18 +982,16 @@ fun TitlePicker(container: AppContainer, isPicked: (String) -> Boolean, picked: 
             if (places.isNotEmpty()) ChoiceLine(
                 stringResource(R.string.watch_partners_library), places.map { it.id to it.name.text() }, place?.id, width = 300.dp, below = true, none = stringResource(R.string.watch_party_none),
             ) { id -> if (place?.id != id) { place = places.first { it.id == id }; letter = null } }
-            if (place != null && !easy) ChoiceLine(
+            if (place != null) ChoiceLine(
                 stringResource(R.string.watch_partners_order), dev.raven.core.partners.TitleBrowse.Order.entries.map { it to it.label.text() }, order, width = 250.dp, below = true,
             ) { if (order != it) { order = it; letter = null } }
             PlainLine(stringResource(R.string.watch_partners_recently_watched), null, { recentOpen = true }, Modifier.focusRequester(recentButton).onFocusChanged { recentButtonFocused = it.isFocused }, width = 230.dp)
         }
         val open = place
         if (open == null) {
-            if (!easy) Text(stringResource(R.string.watch_partners_choose_library), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.watch_partners_choose_library), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            if (!easy) {
-                if (order == dev.raven.core.partners.TitleBrowse.Order.NAME) LetterJump(letter ?: "#") { letter = it }
-            }
+            if (order == dev.raven.core.partners.TitleBrowse.Order.NAME) LetterJump(letter ?: "#") { letter = it }
             PosterPicks(container, spoilerSafe(pages.items), 7, isPicked, onToggle, onLastRow = ::more, onward = onward)
             when {
                 loading -> Text(stringResource(R.string.watch_partners_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1121,7 +1118,6 @@ private fun PosterPick(container: AppContainer, item: MediaItem, square: Boolean
  */
 @Composable
 private fun RecentlyWatchedPanel(container: AppContainer, isPicked: (String) -> Boolean, onToggle: (MediaItem) -> Unit, onDismiss: () -> Unit) {
-    val easy = LocalDisplayPrefs.current.easyMode
     val shows by produceState<List<MediaItem>?>(null) { value = container.togetherShows("") }
     val first = remember { FocusRequester() }
     val done = remember { FocusRequester() }
@@ -1145,7 +1141,7 @@ private fun RecentlyWatchedPanel(container: AppContainer, isPicked: (String) -> 
                 OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(done)) { Text(stringResource(R.string.watch_partners_done)) }
             }
             Column(Modifier.weight(1f).fillMaxWidth().focusGroup().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!easy) Text(stringResource(R.string.watch_partners_pick_many), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.watch_partners_pick_many), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when {
                     shows == null -> Text(stringResource(R.string.watch_partners_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     shows!!.isEmpty() -> Text(stringResource(R.string.watch_partners_nothing_recent), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1170,12 +1166,11 @@ private fun RecentlyWatchedPanel(container: AppContainer, isPicked: (String) -> 
  * "Watch something with someone", step by step ([dev.raven.core.partners.GroupSetup]): what
  * (one or more titles), who, the release schedule, the Live Group Session (optional), Together on
  * or off, the group's name (optional); then the invite is sent. A side panel: focus on each page's first choice, Back steps
- * back a page (from the first, closes). Easy mode: the same steps, without the explanations.
+ * back a page (from the first, closes).
  */
 @Composable
 fun GroupSetupDialog(container: AppContainer, start: dev.raven.core.partners.GroupSetup = dev.raven.core.partners.GroupSetup(), onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val easy = LocalDisplayPrefs.current.easyMode
     val info by container.partners.collectAsState()
     val people by produceState(emptyList<dev.raven.core.writing.UserRef>()) { value = runCatching { container.server.partnerPeople() }.getOrDefault(emptyList()) }
     // Several people into one group when the server can (feature `invitebatch`), else one as before.

@@ -31,7 +31,7 @@ sealed interface PartyOutcome {
 /**
  * The apps' side of watch parties (Companion feature `party`): what the Companion sends the
  * open apps ([heard], from the server's own live connection; nothing is polled), the prompt to show
- * now ([asking]: each app shows it as a dialog or sheet, simplified in easy mode), and carrying out
+ * now ([asking]: each app shows it as a dialog or sheet), and carrying out
  * its choices. Tonight's party can also be opened by hand ([open]) from a title's group choices or
  * Settings → Watch groups, so nothing depends on catching the reminder.
  */
@@ -49,7 +49,7 @@ class WatchParties(
 ) {
     private val askingState = MutableStateFlow<PartyNews?>(null)
 
-    /** What to ask about now ([PartyPrompt.of] makes the prompt, with the user's easy mode). */
+    /** What to ask about now ([PartyPrompt.of] makes the prompt). */
     val asking: StateFlow<PartyNews?> = askingState
 
     private val optionsState = MutableStateFlow<List<PartyOption>?>(null)
@@ -61,7 +61,7 @@ class WatchParties(
     private val asked = MutableStateFlow<Set<String>>(emptySet())
 
     /** The prompt for [news] as things stand (null: nothing to ask). */
-    fun prompt(news: PartyNews, easy: Boolean = false): PartyPrompt? = PartyPrompt.of(news, easy, now(), canChoose())
+    fun prompt(news: PartyNews): PartyPrompt? = PartyPrompt.of(news, now(), canChoose())
 
     private fun stage(p: WatchParty) = "${p.groupId}@${p.startsAtMs}@${now() >= p.startsAtMs}"
 

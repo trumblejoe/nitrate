@@ -25,7 +25,7 @@ enum class TitleTreatment(val label: Words) {
     RIM_LIGHT(words("ttheme_rim_light")),
     /** Lines drawn behind, out from the picture. */
     SPEED_LINES(words("ttheme_speed_lines")),
-    /** Embers rising round it (still in Easy mode). */
+    /** Embers rising round it (still with Reduce motion). */
     PARTICLES(words("ttheme_particles")),
 }
 

@@ -139,8 +139,8 @@ fun FullArtPage(
     // The row's effects at the screen's scale: sparks over the whole picture, the click on the caption.
     val prefs = dev.raven.tv.ui.components.LocalDisplayPrefs.current
     // Held, a card of the user's own watching adds to a watchlist, moves or comes off one (its page's More has them too).
-    val ownNames = dev.raven.showviews.LocalWatchlistNames.current.takeUnless { prefs.easyMode }
-    val fx = dev.raven.tv.ui.effects.rememberCardFx(overrides[row.key] ?: row.defaultDisplay, prefs.effects, prefs.easyMode)
+    val ownNames = dev.raven.showviews.LocalWatchlistNames.current
+    val fx = dev.raven.tv.ui.effects.rememberCardFx(overrides[row.key] ?: row.defaultDisplay, prefs.effects)
     val plainActions = remember(onOpen, onPlay) { dev.raven.tv.ui.rows.RowActions(onFocus = {}, onOpen = onOpen, onPlay = onPlay, onEditRow = {}) }
     val open = (fx?.wrap(plainActions) ?: plainActions).onOpen
     // Home's Watching together row: an invite or the start card answers OK itself, and holding OK on

@@ -448,7 +448,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     val display = shownAs.normalized()
     // A held card of the user's own watching: add it to a watchlist, move it, take it off (its page's More has them too).
     val ownNames = dev.raven.showviews.LocalWatchlistNames.current
-    val holdOwn: ((MediaItem) -> Unit)? = if (ownNames == null || LocalDisplayPrefs.current.easyMode || row.key != dev.raven.core.rows.ContinueAndNext.KEY && !row.mixesNext) null else { item -> ownNames.hold(item, null) }
+    val holdOwn: ((MediaItem) -> Unit)? = if (ownNames == null || row.key != dev.raven.core.rows.ContinueAndNext.KEY && !row.mixesNext) null else { item -> ownNames.hold(item, null) }
     // Poster and Artwork rows: the next cards' pictures load before they scroll in (the other styles do their own).
     // Another group's cards start from their first.
     val cardState = androidx.compose.runtime.key(shownName) { rememberLazyListState() }

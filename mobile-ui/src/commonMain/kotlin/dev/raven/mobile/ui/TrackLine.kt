@@ -96,7 +96,6 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
     if (s == null && chatFor == null) return
     var picking by remember { mutableStateOf<StreamKind?>(null) }
     var choosingChat by remember { mutableStateOf(false) }
-    val easy = LocalDisplayPrefs.current.easyMode
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(if (quiet) 20.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (quiet) 0.dp else 8.dp)) {
         if (s != null) {
             TrackPill(stringResource(Res.string.track_line_audio), s.audioName.text(), quiet) { picking = StreamKind.AUDIO }
@@ -105,7 +104,7 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
         if (chatFor != null) TrackPill(stringResource(Res.string.track_line_chat), ChatPick.label(chatPick, threads?.groups.orEmpty(), threads?.solo.orEmpty(), offsetAt).text(), quiet) { choosingChat = true }
     }
     val canRemove = actions.container.account.collectAsState().value?.isAdmin == true &&
-        actions.container.companionOffers(dev.raven.core.diagnostics.TrackFixes.FEATURE) && !LocalDisplayPrefs.current.easyMode
+        actions.container.companionOffers(dev.raven.core.diagnostics.TrackFixes.FEATURE)
     if (s != null) picking?.let { kind ->
         val audio = kind == StreamKind.AUDIO
         TrackPicker(
@@ -116,7 +115,7 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
                 picking = null
                 scope.launch { setup = actions.container.pickTrack(item, s, kind, index) }
             },
-            // Admins (not in easy mode) can remove a track Raven made from here.
+            // Admins can remove a track Raven made from here.
             onRemove = if (audio || !canRemove) null else ({ choice ->
                 picking = null
                 scope.launch { setup = runCatching { actions.container.removeMadeTrack(item, s, choice) }.getOrNull() ?: s }
@@ -126,7 +125,7 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
     if (choosingChat && chatFor != null && chat != null) {
         LaunchedEffect(chatFor.id) { if (threads == null) threads = chat.threads(chatFor) }
         ChatPicker(
-            chatPick, threads, offsetAt, chat, easy = LocalDisplayPrefs.current.easyMode,
+            chatPick, threads, offsetAt, chat,
             reload = { threads = chat.threads(chatFor) },
             onPick = { p -> ChatChoices.choose(chatFor.id, p); choosingChat = false },
             onFavourite = { t -> scope.launch { runCatching { chat.favourite(chatFor, t.id, !t.favourite) }.onSuccess { threads = chat.threads(chatFor) } } },
@@ -139,8 +138,7 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
 /**
  * The details page's Chat choice: Off, On, or an older thread replayed too (each with a heart; null:
  * still looking for them), the group's creator's Start a new thread (asked first), and with
- * Individual chat the user's own threads (the check; Share…, Stop sharing, Delete; no Share in easy
- * mode) and those shared with them ("Will's chat · 2026/11/28", to replay).
+ * Individual chat the user's own threads (the check; Share…, Stop sharing, Delete) and those shared with them ("Will's chat · 2026/11/28", to replay).
  */
 @Composable
 private fun ChatPicker(
@@ -148,7 +146,6 @@ private fun ChatPicker(
     lists: dev.raven.core.companion.ChatLists?,
     offsetAt: (Long) -> Int,
     chat: dev.raven.android.playback.DetailsChat,
-    easy: Boolean,
     reload: suspend () -> Unit,
     onPick: (ChatPick) -> Unit,
     onFavourite: (dev.raven.core.companion.ChatThread) -> Unit,
@@ -243,14 +240,14 @@ private fun ChatPicker(
         confirmButton = { androidx.compose.material3.TextButton(onClick = { askingSolo = false; onStartSolo() }) { Text(stringResource(Res.string.track_line_start)) } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = { askingSolo = false }) { Text(stringResource(Res.string.cancel)) } },
     )
-    // The user's own Individual chat's choices: Share… (not in easy mode), Stop sharing (when shared), Delete.
+    // The user's own Individual chat's choices: Share…, Stop sharing (when shared), Delete.
     choicesFor?.let { t ->
         RavenDialog(
             onDismissRequest = { choicesFor = null },
             title = { Text(dev.raven.core.companion.Threads.listed(t, offsetAt).text()) },
             text = {
                 Column {
-                    if (!easy) androidx.compose.material3.TextButton(onClick = { choicesFor = null; sharing = t }) { Text(stringResource(Res.string.track_line_share_more)) }
+                    androidx.compose.material3.TextButton(onClick = { choicesFor = null; sharing = t }) { Text(stringResource(Res.string.track_line_share_more)) }
                     if (t.sharedWith.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { choicesFor = null; unsharing = t }) { Text(stringResource(Res.string.track_line_stop_sharing)) }
                     androidx.compose.material3.TextButton(onClick = { choicesFor = null; deleting = t }) { Text(stringResource(Res.string.track_line_delete)) }
                 }

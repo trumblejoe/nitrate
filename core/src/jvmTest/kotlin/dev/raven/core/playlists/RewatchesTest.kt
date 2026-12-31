@@ -67,9 +67,8 @@ class RewatchesTest {
     fun whatIsOffered() {
         val show = MediaItem("show", "Show", ItemKind.SERIES)
         val season = MediaItem("season-1", "Season 1", ItemKind.SEASON, seriesId = "show")
-        fun offered(item: MediaItem, season: MediaItem? = null, list: List<MediaItem> = episodes, underWay: Boolean = false, easy: Boolean = false) = Rewatches.choices(item, season, list, underWay, easy)
+        fun offered(item: MediaItem, season: MediaItem? = null, list: List<MediaItem> = episodes, underWay: Boolean = false) = Rewatches.choices(item, season, list, underWay)
         assertEquals(listOf(RewatchChoice.START), offered(show))
-        assertEquals(listOf(RewatchChoice.START), offered(show, easy = true))
         assertEquals(listOf(RewatchChoice.AGAIN), offered(show, underWay = true))
         assertEquals(listOf(RewatchChoice.FROM_HERE), offered(show, season))
         assertEquals(listOf(RewatchChoice.FROM_HERE), offered(ep(1, 2)))

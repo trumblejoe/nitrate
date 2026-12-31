@@ -92,7 +92,7 @@ title, which only they can read until they share it.
 - Chat line: "Chat · Individual" while writing Individual; "Replaying Will's chat · 28 Nov".
 - TV and phone: the thread list shows the people mark for group threads and the check for
   Individual ones (the same marks as everywhere); Share…/Stop sharing/Delete on the owner's.
-- Easy mode: chat is off in the player already; the thread list on the page shows no Share.
+- Easy mode: chat is off in the player; the thread list on the page is as anywhere else.
 
 ### Not in this
 

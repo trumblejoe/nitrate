@@ -164,7 +164,7 @@ internal fun CollectionPage(actions: AppActions, collection: MediaItem, contents
                     collection.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
-            collectionTitles(actions, collection, page, safeList, prefs.easyMode, editing, unfolded, { unfolded = it }, vm)
+            collectionTitles(actions, collection, page, safeList, editing, unfolded, { unfolded = it }, vm)
         }
     }
 }
@@ -204,7 +204,6 @@ private fun CollectionLook(
             LookBackdrop(look, art, server, tint) {
         var unfolded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
                 val safeList = spoilerSafe(ordered)
-                val easy = LocalDisplayPrefs.current.easyMode
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset(24.dp))) {
                     item(key = "header") {
                         val title: @Composable () -> Unit = { LookTitle(collection, collection.name, look.title, server.logoUrl(collection).takeIf { LocalDisplayPrefs.current.logos }, null, null, centred = letterbox) }
@@ -256,7 +255,7 @@ private fun CollectionLook(
                         )
                     }
                     item(key = "gap") { Spacer(Modifier.height(12.dp)) }
-                    collectionTitles(actions, collection, page, safeList, easy, editing, unfolded, { unfolded = it }, vm)
+                    collectionTitles(actions, collection, page, safeList, editing, unfolded, { unfolded = it }, vm)
                 }
                 LookBack(actions)
             }

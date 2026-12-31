@@ -6554,6 +6554,22 @@ class TvScreenshotTest {
         }) { c -> DisplaySettingsScreen(c, onCustomize = { customize = true }, onProfile = { profile = true }) }
     }
 
+    /** Text size, under Easy mode: OK steps Standard, Large, Larger; Easy mode alone shows Large. */
+    @Test fun textSizeSetting() = shoot("tv-text-size", act = {
+        fun size() = kotlinx.coroutines.runBlocking { made.last().displaySettings.prefs("user-1").first() }.textSize
+        press("down", "down")
+        check(focusedHasText("Text size") && focusedHasText("Standard")) { "focused: ${focusedNodes()}" }
+        press("ok"); settle(400)
+        check(focusedHasText("Large") && size() == dev.raven.core.pages.TextSize.LARGE) { "focused: ${focusedNodes()}" }
+        press("ok"); settle(400)
+        check(focusedHasText("Larger") && size() == dev.raven.core.pages.TextSize.LARGER) { "focused: ${focusedNodes()}" }
+    }) { c -> DisplaySettingsScreen(c) }
+
+    /** The largest text on the pages most used. */
+    @Test fun textLargerHome() = steadyRows("tv-text-larger-home", steadyHome.copy(textSize = dev.raven.core.pages.TextSize.LARGER))
+    @Test fun textLargerLibrary() = steadyList("-text-larger", rowsLibrary.copy(textSize = dev.raven.core.pages.TextSize.LARGER))
+    @Test fun textLargerDetails() = sidePanel("tv-text-larger-details", "s1e2", prefs = { it.copy(textSize = dev.raven.core.pages.TextSize.LARGER) })
+
     // ---- Styles (docs/features/styles.md) ----
 
     /** Paper with two changes since (the menu, a page of its own): one line in Customize, opening the panel with an Undo for each. */
@@ -8065,7 +8081,7 @@ class TvScreenshotTest {
             dev.raven.tv.ui.partners.TogetherHost(c, true, onPlay = { onPlay(it.id) }, onOpenShow = { _, _ -> }) {
                 dev.raven.tv.ui.rows.RowsPage(listOf(row), emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> }, startOnRows = true)
             }
-            dev.raven.tv.ui.partners.SessionJoinPrompt(c, inPlayer = false, easy = false)
+            dev.raven.tv.ui.partners.SessionJoinPrompt(c, inPlayer = false)
         }
     }
 
@@ -8088,7 +8104,7 @@ class TvScreenshotTest {
     }) { c ->
         androidx.compose.runtime.LaunchedEffect(Unit) { c.groupSessions.offer((c.server as FakeServer).sampleSession()) }
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
-            dev.raven.tv.ui.partners.SessionJoinPrompt(c, inPlayer = true, easy = false)
+            dev.raven.tv.ui.partners.SessionJoinPrompt(c, inPlayer = true)
         }
     }
 
@@ -8468,7 +8484,7 @@ class TvScreenshotTest {
         check(shows("All night")) { "its choices" }
         press("back"); settle(600)
         check(!shows("All night") && focusedHasText("How long")) { "closed, back on the line: ${focusedNodes()}" }
-    }) { c -> dev.raven.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
+    }) { c -> dev.raven.tv.ui.nights.MovieNightScreen(c, onPlay = {}) }
 
     /**
      * Browse more on Tonight's picks, on a film: why it's here, its backdrop, the facts line and two
@@ -8485,12 +8501,6 @@ class TvScreenshotTest {
             check(compose.onAllNodes(androidx.compose.ui.test.hasText(words, substring = true)).fetchSemanticsNodes().isNotEmpty()) { words }
         }
     }) { c -> dev.raven.tv.ui.discover.DiscoverScreen(c, onPlay = {}, onDetails = {}) }
-
-    /** Easy mode: no mood step. */
-    @Test fun movieNightEasy() = shoot("tv-movie-night-easy", setup = { c -> c.movieNights.showForTests(nightState()) }, act = {
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Mood")).fetchSemanticsNodes().isEmpty()) { "no mood in easy mode" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Age")).fetchSemanticsNodes().isNotEmpty()) { "the age limit stays in easy mode" }
-    }) { c -> dev.raven.tv.ui.nights.MovieNightScreen(c, easy = true, onPlay = {}) }
 
     /**
      * Tonight's three: a film, a group's next part (Group · Will, spoiler-safe: never the unwatched
@@ -8510,7 +8520,7 @@ class TvScreenshotTest {
                 ?: error("no $name button: ${compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().map { it.config }}")
             check(b.height > 60f && b.bottom <= root.bottom && b.right <= root.right) { "$name is whole and on screen: $b in $root" }
         }
-    }) { c -> dev.raven.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
+    }) { c -> dev.raven.tv.ui.nights.MovieNightScreen(c, onPlay = {}) }
 
     /** Down from the picks reaches the buttons under them (Play the winner first), not something above. */
     @Test fun movieNightPicksDownToButtons() = shoot("tv-movie-night-picks-buttons", setup = { c -> picksNight(c) }, act = {
@@ -8519,7 +8529,7 @@ class TvScreenshotTest {
         check(focusedIs("Play the winner")) { "down from the first pick: ${focusedNodes()}" }
         press("right")
         check(focusedIs("Show plots")) { "right along the buttons: ${focusedNodes()}" }
-    }) { c -> dev.raven.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
+    }) { c -> dev.raven.tv.ui.nights.MovieNightScreen(c, onPlay = {}) }
 
     /** Show plots: the picks' plot overviews in a panel, focus on the pick last focused, OK playing it. */
     @Test fun movieNightPlots() = shoot("tv-movie-night-plots", setup = { c -> picksNight(c) }, act = {
@@ -8536,7 +8546,7 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasText("The Night Reel", substring = true) and androidx.compose.ui.test.hasText("The projectionist", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "starts on the pick last focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("A linguist", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "every pick's plot is there" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("The Secret Door", substring = true)).fetchSemanticsNodes().isEmpty()) { "no unwatched episode's name" }
-    }) { c -> dev.raven.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
+    }) { c -> dev.raven.tv.ui.nights.MovieNightScreen(c, onPlay = {}) }
 
     private suspend fun picksNight(c: AppContainer) {
         c.refreshCompanionForTests()
@@ -8576,7 +8586,7 @@ class TvScreenshotTest {
         check(focusedHasText("Joe (you)")) { "the first person is focused; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Adding from Movies, Shows · 13+ · 2 guests of 12")).fetchSemanticsNodes().isNotEmpty()) { "the rules in words" }
         check(shows("Movies and Shows") && shows("Guests can join")) { "where from, and whether guests may join" }
-    }) { c -> dev.raven.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
+    }) { c -> dev.raven.tv.ui.nights.MovieNightScreen(c, onPlay = {}) }
 
     /** Tonight's queue: most-voted first, Play focused on the first, Remove each, the guests each removable. */
     @Test fun movieNightQueue() = shoot("tv-movie-night-queue", setup = { c ->
@@ -8588,7 +8598,7 @@ class TvScreenshotTest {
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Play") } }
         check(focusedHasText("Play")) { "the first title's Play is focused; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Remove Priya")).fetchSemanticsNodes().isNotEmpty()) { "guests can be removed" }
-    }) { c -> dev.raven.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
+    }) { c -> dev.raven.tv.ui.nights.MovieNightScreen(c, onPlay = {}) }
 
     @Test fun serverSettings() = shoot("tv-server-settings") { c -> dev.raven.tv.ui.settings.ServerSettingsScreen(c) }
 

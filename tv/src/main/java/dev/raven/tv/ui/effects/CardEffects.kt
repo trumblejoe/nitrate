@@ -87,12 +87,12 @@ class CardFx internal constructor(
 val LocalCardFx = staticCompositionLocalOf<CardFx?> { null }
 
 /**
- * A row's effects, or null when it has none or effects are off (switched off, easy mode). Reduce
+ * A row's effects, or null when it has none or effects are off (switched off). Reduce
  * motion leaves out clicks and sparks alike: both are movement nobody asked for.
  */
 @Composable
-fun rememberCardFx(display: RowDisplay, prefs: EffectsPrefs, easyMode: Boolean): CardFx? {
-    val off = !prefs.on || prefs.reduceMotion || easyMode
+fun rememberCardFx(display: RowDisplay, prefs: EffectsPrefs): CardFx? {
+    val off = !prefs.on || prefs.reduceMotion
     val click = if (off) ClickEffect.NONE else display.clickEffect
     val spark = if (off) CardSpark.NONE else display.cardSpark
     if (click == ClickEffect.NONE && spark == CardSpark.NONE) return null

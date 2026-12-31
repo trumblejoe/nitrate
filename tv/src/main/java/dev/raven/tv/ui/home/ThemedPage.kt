@@ -117,11 +117,10 @@ fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.ra
     val prefs = dev.raven.core.pages.PageLooks.forPage(customize.preview.on(stored), pageKey)
     val theme = pageKey?.let { dev.raven.core.pages.Atmosphere.theme(prefs, it) }
     val occasion = dev.raven.tv.ui.effects.rememberOccasion(prefs.effects, pageKey)
-    val themed = !prefs.easyMode
     val cornerRoom = LocalCornerRoom.current
     val clear = Modifier.padding(start = insets.start, top = insets.top, end = insets.end, bottom = insets.bottom)
     val behind = remember { dev.raven.tv.ui.effects.ThemeBehind() }
-    val scene = themed && prefs.effects.on && occasion?.group == dev.raven.core.effects.OccasionGroup.DUDEISM
+    val scene = prefs.effects.on && occasion?.group == dev.raven.core.effects.OccasionGroup.DUDEISM
     androidx.compose.runtime.SideEffect { behind.scene = scene }
     val chosenBackdrop = pageKey?.let { dev.raven.core.pages.Atmosphere.backdrop(prefs, it) }
     val backdrop = chosenBackdrop ?: dev.raven.core.effects.PageBackdrop.ARTWORK
@@ -140,11 +139,11 @@ fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.ra
             val settled = rememberSettledCutout(behind).takeIf { pageKey != null && dev.raven.core.themes.TitleThemes.on(prefs, dev.raven.core.pages.PageLooks.ownerOf(pageKey)) }
             // Its ClearArt; nothing for a title without one.
             val cutout = settled?.let { (art, owner) -> art?.let { it to owner } }
-            if (themed) dev.raven.tv.ui.effects.EffectsLayer(theme, occasion, prefs.effects, clear, shelf = behind.shelf, depths = if (cutout != null) setOf(dev.raven.tv.ui.effects.Depth.BACK) else dev.raven.tv.ui.effects.BEHIND)
+            dev.raven.tv.ui.effects.EffectsLayer(theme, occasion, prefs.effects, clear, shelf = behind.shelf, depths = if (cutout != null) setOf(dev.raven.tv.ui.effects.Depth.BACK) else dev.raven.tv.ui.effects.BEHIND)
             if (cutout != null) {
-                val pageThemeShowing = themed && prefs.effects.on && (theme != null && theme != dev.raven.core.effects.PageTheme.NONE || occasion != null)
+                val pageThemeShowing = prefs.effects.on && (theme != null && theme != dev.raven.core.effects.PageTheme.NONE || occasion != null)
                 CutoutLayer(cutout, behind, pageThemeShowing, dev.raven.core.themes.TitleThemes.still(prefs), clear)
-                if (themed) dev.raven.tv.ui.effects.EffectsLayer(theme, occasion, prefs.effects, clear, shelf = behind.shelf, depths = setOf(dev.raven.tv.ui.effects.Depth.MID))
+                dev.raven.tv.ui.effects.EffectsLayer(theme, occasion, prefs.effects, clear, shelf = behind.shelf, depths = setOf(dev.raven.tv.ui.effects.Depth.MID))
             }
             androidx.compose.runtime.CompositionLocalProvider(
                 dev.raven.tv.ui.pages.LocalLayoutPage provides pageKey,
@@ -154,7 +153,7 @@ fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.ra
             ) { content() }
             // The clock, top end, clear of the menu; the page keeps that corner free (LocalClockRoom).
             if (prefs.tvClock) dev.raven.tv.ui.components.PageClock(Modifier.align(androidx.compose.ui.Alignment.TopEnd).then(clear).padding(top = 20.dp, end = 28.dp + cornerRoom))
-            if (themed) dev.raven.tv.ui.effects.EffectsLayer(theme, occasion, prefs.effects, clear, shelf = behind.shelf, depths = dev.raven.tv.ui.effects.INFRONT)
+            dev.raven.tv.ui.effects.EffectsLayer(theme, occasion, prefs.effects, clear, shelf = behind.shelf, depths = dev.raven.tv.ui.effects.INFRONT)
         } }
     } }
 }

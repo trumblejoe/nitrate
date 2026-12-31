@@ -193,7 +193,7 @@ private fun Reacted(r: SessionReaction, pictureOf: (SessionPerson) -> String?, s
 
 /**
  * The reactions that fill the screen, each in its own way for a moment. Without [moves] (Reduce
- * motion, effects off, Easy mode) nothing moves: the reaction beside the name is larger instead.
+ * motion, effects off) nothing moves: the reaction beside the name is larger instead.
  */
 @Composable
 fun SessionBursts(scene: SessionScene, moves: Boolean, modifier: Modifier = Modifier) {

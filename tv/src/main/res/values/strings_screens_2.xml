@@ -958,6 +958,7 @@
     <string name="pages_your_own">Your own</string>
     <string name="pages_minutes">%1$d min</string>
     <string name="pages_easy_mode">Easy mode</string>
+    <string name="pages_text_size">Text size</string>
     <string name="pages_customize_detail">Style, layout, rows, information and atmosphere</string>
     <string name="pages_customize_where">Customize opens on Home, with the page beside your choices. You can also open it from the menu on any page, or from More on a film\'s or show\'s page.</string>
     <string name="pages_easy_mode_detail">Bigger text · fewer buttons</string>
@@ -983,7 +984,7 @@
     <string name="backdrop_test_decoder">Decoder: %1$s</string>
     <string name="backdrop_test_format">Video: %1$s</string>
     <string name="backdrop_test_close">Close</string>
-    <string name="pages_theme_videos_detail">A title\'s theme video plays silently behind its details page, in place of its artwork. Not in Easy mode or with Reduce motion.</string>
+    <string name="pages_theme_videos_detail">A title\'s theme video plays silently behind its details page, in place of its artwork. Not with Reduce motion.</string>
     <string name="pages_title_themes">Character art on details pages</string>
     <string name="pages_title_themes_detail">The title\'s ClearArt stands beside its name, drawn a different way each visit.</string>
     <string name="details_more_title_theme">Character art</string>

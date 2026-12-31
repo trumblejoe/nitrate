@@ -7,7 +7,7 @@ import dev.raven.core.pages.DisplayPrefs
 /**
  * Theme videos (the title's own, from its folder, or its series'): played silently and looping
  * behind its details page, in place of the still artwork, faded in once the first frame is drawn.
- * Off unless chosen (Settings: "Theme videos"), never in Easy mode or with Reduce motion; nothing is
+ * Off unless chosen (Settings: "Theme videos"), never with Reduce motion; nothing is
  * asked of the server while it's off. Stops as the page goes (so while anything plays).
  */
 object ThemeVideos {
@@ -16,7 +16,7 @@ object ThemeVideos {
 
     /** Whether [item]'s details page plays its theme video behind it. */
     fun wanted(prefs: DisplayPrefs, item: MediaItem): Boolean =
-        prefs.themeVideos && !prefs.easyMode && !prefs.effects.reduceMotion && item.kind in KINDS
+        prefs.themeVideos && !prefs.effects.reduceMotion && item.kind in KINDS
 
     /** Which of the title's [videos] plays: the first the server lists (Jellyfin lists them by name). */
     fun pick(videos: List<MediaItem>): MediaItem? = videos.firstOrNull { !it.isMissing }

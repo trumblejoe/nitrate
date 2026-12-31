@@ -69,6 +69,7 @@
     <string name="settings_pages_watch_groups">Watch group invites and privacy</string>
     <string name="settings_pages_open_channels">Channels</string>
     <string name="settings_pages_easy_mode">Easy mode</string>
+    <string name="settings_pages_text_size">Text size</string>
     <string name="settings_pages_easy_mode_detail">Bigger text, fewer buttons</string>
     <string name="settings_theme_glass">Glass</string>
     <string name="settings_theme_marquee">Marquee</string>
@@ -96,7 +97,7 @@
     <string name="settings_pages_audio_description">Audio description</string>
     <string name="settings_pages_theme_music">Theme music</string>
     <string name="settings_pages_theme_videos">Theme videos</string>
-    <string name="settings_pages_theme_videos_detail">A title's theme video plays silently behind its details page, in place of its artwork. Not in Easy mode or with Reduce motion.</string>
+    <string name="settings_pages_theme_videos_detail">A title's theme video plays silently behind its details page, in place of its artwork. Not with Reduce motion.</string>
     <string name="settings_pages_on_details_pages">On details pages</string>
     <string name="settings_pages_title_themes">Character art on details pages</string>
     <string name="settings_pages_title_themes_detail">The title's ClearArt stands beside its name, drawn a different way each visit.</string>

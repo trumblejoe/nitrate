@@ -246,7 +246,6 @@ private fun AllCollections(
     repository: MediaServer, shelf: CollectionShelf, view: CollectionsView, state: CollectionsViewModel.State, name: String,
     set: ((CollectionsView) -> CollectionsView) -> Unit, onOpen: (MediaItem) -> Unit, onPlay: (MediaItem) -> Unit, onUp: (() -> Unit)?,
 ) {
-    val easy = LocalDisplayPrefs.current.easyMode
     val sections = shelf.sections
     val section = view.section?.takeIf { s -> sections.any { it.first == s } }
     val list = remember(shelf, section, view.sort) { shelf.shown(section, view.sort) }
@@ -275,7 +274,7 @@ private fun AllCollections(
                 item { SectionTab(stringResource(R.string.collections_library_everything), shelf.collections.size, section == null, if (section == null) Modifier.focusRequester(tabs) else Modifier) { pick { it.copy(section = null) } } }
                 itemsIndexed(sections) { _, (s, n) -> SectionTab(s.label.text(), n, s == section, if (s == section) Modifier.focusRequester(tabs) else Modifier) { pick { it.copy(section = s) } } }
             }
-            if (!easy) QuietChoice(
+            QuietChoice(
                 stringResource(R.string.collections_library_sort), view.sort.label.text(),
                 CollectionSort.entries.filter { shelf.detailed || it == CollectionSort.NAME || it == view.sort }.map { Triple(it, it.label.text(), it == view.sort) },
                 modifier = if (sections.isEmpty()) Modifier.focusRequester(tabs) else Modifier,

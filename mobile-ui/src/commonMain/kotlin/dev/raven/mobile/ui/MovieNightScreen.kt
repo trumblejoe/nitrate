@@ -96,10 +96,10 @@ import dev.raven.mobile.ui.res.movie_night_your_vote
 
 /**
  * Tonight on phones, tablets and desktop (docs/features/partners.md "Movie night"):
- * who's here, how long, the mood (not in easy mode), Deal; then the three picks, each played with
+ * who's here, how long, the mood, Deal; then the three picks, each played with
  * a tap through the guards ([AppActions.play]: to the TV when choosing for one). A group's part plays
  * in the room with the group (Group), anything else Individual. With the Companion's movie nights:
- * the guests' link (Copy), whether guests can join, and tonight's queue (not in easy mode), and votes from
+ * the guests' link (Copy), whether guests can join, and tonight's queue, and votes from
  * everyone's phones. Back from the picks returns to the choices. On the picks, Browse more opens the rest
  * of what fits as a slideshow of artwork ([DiscoverScreen]).
  */
@@ -111,7 +111,6 @@ fun MovieNightScreen(actions: AppActions) {
     LaunchedEffect(Unit) { nights.open() }
     val state by nights.state.collectAsState()
     val partners by container.partners.collectAsState()
-    val easy = LocalDisplayPrefs.current.easyMode
     val scope = rememberCoroutineScope()
     val platform = dev.raven.mobile.platform.rememberPlatformActions()
     var error by remember { mutableStateOf<String?>(null) }
@@ -153,7 +152,7 @@ fun MovieNightScreen(actions: AppActions) {
                         // From: the libraries the deal draws from, and guests add from (the last one stays ticked).
                         if (state.libraries.size > 1) TicksLine(stringResource(Res.string.movie_night_from), state.libraries.toList(), state.from, none = "", onToggle = nights::toggleLibrary)
                         ChoiceLine(stringResource(Res.string.movie_night_how_long), NightTime.entries.map { it to it.label.text() }, state.time, onPick = nights::setTime)
-                        if (!easy) {
+                        run {
                             ChoiceLine(stringResource(Res.string.movie_night_mood), Mood.entries.map { it to it.label.text() }, state.mood, onPick = nights::setMood)
                             // Watched before, for everyone here: one heavy watcher can't empty the deal unless it's Unwatched only.
                             ChoiceLine(dev.raven.core.nights.WatchedBefore.heading.text(), dev.raven.core.nights.WatchedBefore.entries.map { it to it.label.text() }, state.watched, onPick = nights::setWatched)
@@ -166,7 +165,7 @@ fun MovieNightScreen(actions: AppActions) {
                 }
             }
             val url = state.guestUrl
-            if (!easy && night != null && url != null) item {
+            if (night != null && url != null) item {
                 Column(
                     Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)).padding(16.dp),
                     verticalArrangement = gap,
@@ -200,12 +199,12 @@ fun MovieNightScreen(actions: AppActions) {
                     OutlinedButton(onClick = nights::deal, enabled = !state.dealing) { Text(if (state.dealing) stringResource(Res.string.movie_night_dealing) else stringResource(Res.string.movie_night_deal_again)) }
                     // The rest of what fits, as a slideshow of artwork.
                     if (state.more.isNotEmpty()) OutlinedButton(onClick = { container.discover.open(state.more); actions.nav.navigate(DiscoverRoute) }) { Text(stringResource(Res.string.movie_night_browse_more)) }
-                    if (!easy) OutlinedButton(onClick = nights::change) { Text(stringResource(Res.string.movie_night_change)) }
+                    OutlinedButton(onClick = nights::change) { Text(stringResource(Res.string.movie_night_change)) }
                 }
             }
         }
         val queue = night?.queue.orEmpty()
-        if (!easy && night != null) {
+        if (night != null) {
             item { Text(stringResource(Res.string.movie_night_queue), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
             if (queue.isEmpty()) item { Text(stringResource(Res.string.movie_night_queue_empty), style = MaterialTheme.typography.bodySmall) }
             queue.forEach { q ->

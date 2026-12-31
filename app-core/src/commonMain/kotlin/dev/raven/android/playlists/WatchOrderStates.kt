@@ -51,7 +51,7 @@ class WatchOrdersState(private val server: MediaServer, private val playlists: P
         }
     }
 
-    /** Nothing to show (Easy mode came on). */
+    /** Nothing to show ([rememberWatchOrders] with nothing asked). */
     fun clear() { orders = null }
 
     /** Follows [order] or stops; [then] once its playlist is there, or gone. */
@@ -96,7 +96,7 @@ class WatchOrdersState(private val server: MediaServer, private val playlists: P
     }
 }
 
-/** [collectionId]: only those of its titles. [on] false: nothing is asked (Easy mode, a page with no use for them). */
+/** [collectionId]: only those of its titles. [on] false: nothing is asked (a page with no use for them). */
 @Composable
 fun rememberWatchOrders(server: MediaServer, playlists: PlaylistPlaying?, collectionId: String? = null, on: Boolean = true): WatchOrdersState {
     val scope = rememberCoroutineScope()

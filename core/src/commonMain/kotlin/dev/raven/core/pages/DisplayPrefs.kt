@@ -67,10 +67,13 @@ data class DisplayPrefs(
     /** TV: minutes with nothing pressed (outside the player) before the ambient screensaver (0: never). */
     val tvAmbientMinutes: Int = dev.raven.core.ambient.Ambient.DEFAULT_MINUTES,
     /**
-     * Easy mode: bigger text and touch targets, only the essential menu stops and player
-     * controls, and a confirmation before anything is deleted or signed out.
+     * Easy mode: only the essential menu stops and player controls, no Customize, and a confirmation
+     * before signing out or removing something; larger text unless [textSize] is chosen. Read in
+     * those places only (docs/features/settings.md "Easy mode").
      */
     val easyMode: Boolean = false,
+    /** How large words are ([textShown]); null: not chosen, so Standard, or Large in Easy mode. */
+    val textSize: TextSize? = null,
     /** The Catch up page comes before playing a show after this many days away; 0: never. */
     val recapAfterDays: Int = 14,
     /** The same for video playlists, set separately; 0: never. */
@@ -221,6 +224,9 @@ data class DisplayPrefs(
     /** How progress shows on cards (from the old [progressBars] switch until a style is chosen). */
     val progress: ProgressStyle get() = progressStyle ?: if (progressBars) ProgressStyle.BAR else ProgressStyle.NONE
 
+    /** The text size in use: the one chosen, else Large in Easy mode and Standard otherwise. */
+    val textShown: TextSize get() = textSize ?: if (easyMode) TextSize.LARGE else TextSize.STANDARD
+
     /** Progress shown as [style]; None also turns the bars off everywhere else (details pages, the player). */
     fun withProgress(style: ProgressStyle): DisplayPrefs = copy(progressStyle = style, progressBars = style != ProgressStyle.NONE)
 
@@ -336,6 +342,21 @@ enum class GridLayout(val label: Words, val phoneDetail: Words) {
 /** The gap between cards in a row on TV, in dp. */
 @Serializable
 enum class CardSpacing(val label: Words, val dp: Int) { TIGHT(words("dp_tight"), 8), NORMAL(words("dp_normal"), 18), ROOMY(words("dp_roomy"), 30) }
+
+/**
+ * How large words are on every screen, on top of the device's own text size. On the phone everything
+ * grows a little with them ([phoneScale]: touch targets, spacing) and words more so ([phoneText]);
+ * TV screens are laid out for a fixed width, so only their words grow ([tvText]).
+ */
+@Serializable
+enum class TextSize(val label: Words, val tvText: Float, val phoneScale: Float, val phoneText: Float) {
+    STANDARD(words("dp_text_standard"), 1f, 1f, 1f),
+    LARGE(words("dp_text_large"), 1.2f, 1.1f, 1.15f),
+    LARGER(words("dp_text_larger"), 1.35f, 1.15f, 1.3f);
+
+    /** The next one, back to the first after the last (the TV's line steps through them). */
+    fun next(): TextSize = entries[(ordinal + 1) % entries.size]
+}
 
 /** How far into something you are, on cards. */
 @Serializable

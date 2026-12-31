@@ -513,7 +513,6 @@ internal fun StartsWithLine(
             // The user's own Individual thread whose choices are open (Share…, Stop sharing, Delete), and the page open on it.
             var choicesFor by remember { mutableStateOf<dev.raven.core.companion.ChatThread?>(null) }
             var threadPage by remember { mutableStateOf<String?>(null) }
-            val easy = dev.raven.tv.ui.components.LocalDisplayPrefs.current.easyMode
             suspend fun reload() { threads = chat.threads(chatFor) }
             LaunchedEffect(chatFor.id) { if (threads == null) reload() }
             val first = remember { FocusRequester() }
@@ -624,7 +623,7 @@ internal fun StartsWithLine(
             }
             choicesFor?.let { t ->
                 IndividualChatChoices(
-                    t, chat, easy, offsetAt, page = threadPage, onPage = { threadPage = it },
+                    t, chat, offsetAt, page = threadPage, onPage = { threadPage = it },
                     onDone = { changed -> choicesFor = null; threadPage = null; if (changed) scope.launch { runCatching { reload() } } },
                 )
             }
@@ -676,7 +675,7 @@ private fun ChatHeading(group: Boolean, text: String) {
 }
 
 /**
- * The user's own Individual chat's choices: Share… (not in easy mode), Stop sharing (when shared),
+ * The user's own Individual chat's choices: Share…, Stop sharing (when shared),
  * Delete (asked first). Share… lists their groups on the title and the people they can see (never
  * private accounts) as switches, and a typed name; the answer always reads "Shared". A live link:
  * what they write in it later shows too. [page]: "share", "unshare", "delete" or null (the
@@ -686,7 +685,6 @@ private fun ChatHeading(group: Boolean, text: String) {
 private fun IndividualChatChoices(
     t: dev.raven.core.companion.ChatThread,
     chat: dev.raven.android.playback.DetailsChat,
-    easy: Boolean,
     offsetAt: (Long) -> Int,
     page: String?,
     onPage: (String?) -> Unit,
@@ -700,7 +698,7 @@ private fun IndividualChatChoices(
                 Text(dev.raven.core.companion.Threads.listed(t, offsetAt).text(), style = MaterialTheme.typography.headlineSmall)
                 var firstUsed = false
                 fun firstOne(): Modifier = if (firstUsed) Modifier else Modifier.focusRequester(first).also { firstUsed = true }
-                if (!easy) ListItem(selected = false, onClick = { onPage("share") }, headlineContent = { Text(stringResource(R.string.details_header_share_more)) }, modifier = firstOne())
+                ListItem(selected = false, onClick = { onPage("share") }, headlineContent = { Text(stringResource(R.string.details_header_share_more)) }, modifier = firstOne())
                 if (t.sharedWith.isNotEmpty()) ListItem(selected = false, onClick = { onPage("unshare") }, headlineContent = { Text(stringResource(R.string.details_header_stop_sharing)) }, supportingContent = { Text(dev.raven.core.companion.Threads.sharing(t).text()) }, modifier = firstOne())
                 ListItem(selected = false, onClick = { onPage("delete") }, headlineContent = { Text(stringResource(R.string.details_header_delete)) }, modifier = firstOne())
             }

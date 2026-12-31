@@ -62,11 +62,11 @@ internal fun AppActions.openOrder(order: WatchOrder) {
 
 /**
  * On a franchise's page: "Watch orders", which opens the orders its titles can be watched in, each with
- * Follow. Not there when it has none, nor in Easy mode.
+ * Follow. Not there when it has none.
  */
 @Composable
 internal fun WatchOrdersButton(actions: AppActions, collectionId: String) {
-    val state = rememberWatchOrders(actions.server, actions.container.playlists, collectionId, on = !LocalDisplayPrefs.current.easyMode)
+    val state = rememberWatchOrders(actions.server, actions.container.playlists, collectionId)
     if (state.orders.isNullOrEmpty()) return
     var open by remember { mutableStateOf(false) }
     RoundAction(RavenIcons.Ordered, stringResource(Res.string.orders_title), onClick = { open = true })

@@ -49,9 +49,9 @@ fun groupStanding(item: dev.raven.core.model.MediaItem, inTogetherRow: Boolean =
 fun ProvideDisplayPrefs(container: AppContainer, userId: String?, content: @Composable () -> Unit) {
     val flow = remember(userId) { userId?.let { container.displaySettings.prefs(it) } ?: flowOf(DisplayPrefs()) }
     val prefs by flow.collectAsState(DisplayPrefs())
-    // Easy mode: bigger text (layouts keep their size; TV screens are laid out for a fixed width).
+    // Text size: larger words (layouts keep their size; TV screens are laid out for a fixed width).
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val scaled = if (prefs.easyMode) androidx.compose.ui.unit.Density(density.density, density.fontScale * 1.2f) else density
+    val scaled = if (prefs.textShown.tvText != 1f) androidx.compose.ui.unit.Density(density.density, density.fontScale * prefs.textShown.tvText) else density
     val standings by container.groupStandings.collectAsState()
     val partners by container.partners.collectAsState()
     // Which keyboard: this device's choice, signed in or not.

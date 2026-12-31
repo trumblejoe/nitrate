@@ -133,7 +133,7 @@ import dev.raven.showviews.look.sprockets
 internal fun lookGround(style: DetailsStyle, tint: Color?): Color =
     dev.raven.showviews.look.lookGround(style, tint, MaterialTheme.colorScheme.background)
 
-/** Whether the look moves (Moving artwork, unless Easy mode or reduced motion holds pages still). */
+/** Whether the look moves (Moving artwork, unless reduced motion holds pages still). */
 @Composable
 internal fun moving(style: DetailsStyle): Boolean =
     style.has(DetailsTouch.MOTION) && !dev.raven.core.themes.TitleThemes.still(LocalDisplayPrefs.current)

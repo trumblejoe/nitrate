@@ -2371,6 +2371,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_style_find">look appearance layout preset glass marquee editorial paper signal drench velvet archive poster board soft steady</string>
     <string name="ssearch_easy_mode">Easy mode</string>
     <string name="ssearch_easy_mode_find">simple bigger text accessibility elderly</string>
+    <string name="ssearch_text_size">Text size</string>
+    <string name="ssearch_text_size_find">bigger larger smaller words font letters accessibility</string>
     <string name="ssearch_colors">Colors</string>
     <string name="ssearch_colors_find">theme accent color colour palette lettering glass marquee editorial paper signal drench velvet archive poster board soft</string>
     <string name="ssearch_true_black">True black</string>
@@ -2858,6 +2860,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dp_tabs_bar_scroll_away">The bar goes away as you scroll down, and comes back at the top</string>
     <string name="dp_tight">Tight</string>
     <string name="dp_roomy">Roomy</string>
+    <string name="dp_text_standard">Standard</string>
+    <string name="dp_text_large">Large</string>
+    <string name="dp_text_larger">Larger</string>
     <string name="dp_bar">Bar</string>
     <string name="dp_circle">Circle</string>
     <string name="dp_none">None</string>

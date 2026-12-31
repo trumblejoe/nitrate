@@ -835,7 +835,7 @@
     <string name="customize_applies_own">These keep their own: %1$s.</string>
     <string name="customize_changes_about">A dot marks what differs from the style. This line lists every change, each with Undo.</string>
     <string name="customize_more_settings">More display settings</string>
-    <string name="customize_more_settings_detail">Easy mode, menu and screensaver</string>
+    <string name="customize_more_settings_detail">Easy mode, text size, menu and screensaver</string>
     <string name="customize_styles_own">%1$s\'s own</string>
     <string name="customize_styles_own_detail">The layout this style comes with.</string>
     <string name="customize_style_own_detail">The look you have now, which began from none of the styles. Choosing a style replaces it.</string>

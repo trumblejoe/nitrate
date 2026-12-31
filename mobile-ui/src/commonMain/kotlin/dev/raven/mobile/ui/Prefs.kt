@@ -22,9 +22,10 @@ val LocalDisplayPrefs = compositionLocalOf { DisplayPrefs() }
 fun ProvideDisplayPrefs(container: AppContainer, userId: String?, content: @Composable () -> Unit) {
     val flow = remember(userId) { userId?.let { container.displaySettings.prefs(it) } ?: flowOf(DisplayPrefs()) }
     val prefs by flow.collectAsState(DisplayPrefs())
-    // Easy mode: everything a little bigger (touch targets too), text more so.
+    // Text size: everything a little bigger (touch targets too), text more so.
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val scaled = if (prefs.easyMode) androidx.compose.ui.unit.Density(density.density * EASY_SCALE, density.fontScale * EASY_TEXT) else density
+    val size = prefs.textShown
+    val scaled = if (size == dev.raven.core.pages.TextSize.STANDARD) density else androidx.compose.ui.unit.Density(density.density * size.phoneScale, density.fontScale * size.phoneText)
     // Watch groups and where the user stands: what a group's schedule locks is shown spoiler-free.
     val standings by container.groupStandings.collectAsState()
     val partners by container.partners.collectAsState()
@@ -44,10 +45,6 @@ val DisplayPrefs.fixedAccent: Color? get() = accent.argb?.let { Color(it) }
 
 /** True when [AccentMode] follows artwork. */
 val DisplayPrefs.tintFromArtwork: Boolean get() = accent == AccentMode.ARTWORK
-
-/** Easy mode's sizes: everything ×1.1, text ×1.15 on top. */
-private const val EASY_SCALE = 1.1f
-private const val EASY_TEXT = 1.15f
 
 /**
  * The facts line about [item] as What's shown has it (core `DisplayPrefs.facts`): every screen's, the

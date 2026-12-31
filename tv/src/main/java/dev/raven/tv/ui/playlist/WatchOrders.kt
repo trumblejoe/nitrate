@@ -84,12 +84,12 @@ internal fun WatchOrder.playlist(): MediaItem? = playlistId?.let { MediaItem(it,
 
 /**
  * On a franchise's page: "Watch orders", which opens the orders its titles can be watched in beside the
- * button; OK on one follows it and opens its playlist. Not there when it has none, nor in Easy mode.
+ * button; OK on one follows it and opens its playlist. Not there when it has none.
  */
 @Composable
 internal fun WatchOrdersButton(collectionId: String, glass: Boolean, onOpen: (MediaItem) -> Unit) {
     val container = dev.raven.tv.ui.pages.LocalTvContainer.current ?: return
-    val state = rememberWatchOrders(container.server, container.playlists, collectionId, on = !LocalDisplayPrefs.current.easyMode)
+    val state = rememberWatchOrders(container.server, container.playlists, collectionId)
     if (state.orders.isNullOrEmpty()) return
     var open by remember { mutableStateOf(false) }
     var closed by remember { mutableIntStateOf(0) }

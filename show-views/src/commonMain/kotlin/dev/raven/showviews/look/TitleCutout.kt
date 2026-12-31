@@ -58,7 +58,7 @@ import kotlin.math.sin
  * rising round it. The cutout and its
  * treatment are drawn into a layer of their own, so they're drawn once, not every frame, with no
  * blur (which older Android TVs don't have); only the embers move, in their own layer, and [still]
- * (Easy mode, Reduce motion) holds them where they are. Nothing shows until the picture has loaded,
+ * (Reduce motion) holds them where they are. Nothing shows until the picture has loaded,
  * then it fades in; a picture that fails to load shows nothing. Decoration only: screen readers skip it.
  */
 @Composable

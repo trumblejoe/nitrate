@@ -63,7 +63,7 @@ page by `StylesTest` (Glass is exactly the defaults, every style differs, pages 
 ## What a style leaves alone
 
 What each page shows (ratings, genres, descriptions, each details-page part, Cast & crew, More like this),
-spoiler hiding, Easy mode, chat, theme music and videos, effects and seasonal effects, reduced motion, menu
+spoiler hiding, Easy mode, text size, chat, theme music and videos, effects and seasonal effects, reduced motion, menu
 stops and their order, libraries chosen for Home and the menu, and each library's own view once chosen there.
 Those are about what you want to see, not how it looks.
 

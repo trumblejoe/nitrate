@@ -93,7 +93,7 @@ internal fun rewatchChoices(item: dev.raven.core.model.MediaItem, season: dev.ra
     val underWay = viewing.container.playlists.rewatchIn(records, show) != null
     val control = rememberRewatchControl(viewing, show, (season ?: item).id, underWay)
     val episodes = if (season != null) state.episodes.filter { it.seasonId == null || it.seasonId == season.id } else state.allEpisodes
-    return dev.raven.core.playlists.Rewatches.choices(item, season, episodes, underWay, dev.raven.tv.ui.components.LocalDisplayPrefs.current.easyMode) to control::choose
+    return dev.raven.core.playlists.Rewatches.choices(item, season, episodes, underWay) to control::choose
 }
 
 /** The page's Watched check: the rewatch's or the watchlist's while the page shows it, else the user's own (a [season]'s page marks that season). */

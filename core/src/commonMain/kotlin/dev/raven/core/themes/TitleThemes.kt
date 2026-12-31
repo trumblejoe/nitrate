@@ -34,8 +34,8 @@ object TitleThemes {
     fun detailsWanted(prefs: DisplayPrefs, showLayout: ShowLayout, item: MediaItem): Boolean =
         on(prefs, PageKeys.DETAILS) && detailsRoom(prefs, showLayout) && item.kind in WITH_ART
 
-    /** Whether a title theme holds still (embers where they are): Easy mode, or Reduce motion. */
-    fun still(prefs: DisplayPrefs): Boolean = prefs.easyMode || prefs.effects.reduceMotion
+    /** Whether a title theme holds still (embers where they are): with Reduce motion. */
+    fun still(prefs: DisplayPrefs): Boolean = prefs.effects.reduceMotion
 
     /** The kinds of title with a title theme: films, shows and episodes (by their show). */
     val WITH_ART = setOf(

@@ -60,8 +60,8 @@ import dev.raven.tv.R
 
 /**
  * Tonight (docs/features/partners.md "Movie night"): who's here, how long, the
- * mood (not in easy mode), then three picks. With the Companion's movie nights, a QR code for guests
- * (beside the choices, not focusable; Guests can join and Tonight's queue beside it; not in easy mode),
+ * mood, then three picks. With the Companion's movie nights, a QR code for guests
+ * (beside the choices, not focusable; Guests can join and Tonight's queue beside it),
  * votes from everyone's phones on the picks, and Play the winner. Focus starts on the first choice of
  * each page; Back on the picks or the queue returns to the page before, then leaves. A pick plays
  * through the guards ([onPlay]); a group's part plays in the room with the group (Group), anything else Individual.
@@ -69,7 +69,7 @@ import dev.raven.tv.R
  * (`discover/DiscoverScreen`; Back returns to the picks), its Details through [onDetails].
  */
 @Composable
-fun MovieNightScreen(container: AppContainer, easy: Boolean, onPlay: (MediaItem) -> Unit, onDetails: (MediaItem) -> Unit = {}) {
+fun MovieNightScreen(container: AppContainer, onPlay: (MediaItem) -> Unit, onDetails: (MediaItem) -> Unit = {}) {
     val nights = container.movieNights
     LaunchedEffect(Unit) { nights.open() }
     val state by nights.state.collectAsState()
@@ -81,11 +81,11 @@ fun MovieNightScreen(container: AppContainer, easy: Boolean, onPlay: (MediaItem)
             dev.raven.tv.ui.discover.DiscoverScreen(container, onPlay = { pick -> playPick(container, pick, onPlay, scope) {} }, onDetails = onDetails)
         }
         page == Page.QUEUE -> Queue(state, onBack = { page = Page.CHOICES }, onPlay = { id -> scope.launch { nights.playable(id)?.let(onPlay) } }, onRemove = nights::removeQueued, onRemoveGuest = nights::removeGuest)
-        state.dealt || state.note != null -> Picks(container, state, easy, onPlay, onQueue = { page = Page.QUEUE }, onMore = {
+        state.dealt || state.note != null -> Picks(container, state, onPlay, onQueue = { page = Page.QUEUE }, onMore = {
             container.discover.open(state.more)
             page = Page.DISCOVER
         })
-        else -> Choices(state, easy, onDeal = nights::deal, onToggle = nights::toggle, onTime = nights::setTime, onMood = nights::setMood, onAge = nights::setAge, onWatched = nights::setWatched, onLibrary = nights::toggleLibrary, onGuestsOpen = nights::setGuestsOpen, onQueue = { page = Page.QUEUE })
+        else -> Choices(state, onDeal = nights::deal, onToggle = nights::toggle, onTime = nights::setTime, onMood = nights::setMood, onAge = nights::setAge, onWatched = nights::setWatched, onLibrary = nights::toggleLibrary, onGuestsOpen = nights::setGuestsOpen, onQueue = { page = Page.QUEUE })
     }
 }
 
@@ -115,7 +115,7 @@ private fun label(p: NightPerson, first: Boolean) = when {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onToggle: (String) -> Unit, onTime: (NightTime) -> Unit, onMood: (Mood) -> Unit, onAge: (dev.raven.core.nights.AgeLimit) -> Unit, onWatched: (dev.raven.core.nights.WatchedBefore) -> Unit, onLibrary: (String) -> Unit, onGuestsOpen: (Boolean) -> Unit, onQueue: () -> Unit) {
+private fun Choices(state: NightState, onDeal: () -> Unit, onToggle: (String) -> Unit, onTime: (NightTime) -> Unit, onMood: (Mood) -> Unit, onAge: (dev.raven.core.nights.AgeLimit) -> Unit, onWatched: (dev.raven.core.nights.WatchedBefore) -> Unit, onLibrary: (String) -> Unit, onGuestsOpen: (Boolean) -> Unit, onQueue: () -> Unit) {
     val first = remember { FocusRequester() }
     var landed by remember { mutableStateOf(false) }
     LaunchedEffect(state.people.isNotEmpty()) {
@@ -142,7 +142,7 @@ private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onTogg
                 // From: the libraries the deal draws from, and guests add from (the last one stays ticked).
                 if (state.libraries.size > 1) TicksLine(stringResource(R.string.movie_night_from), state.libraries.toList(), state.from, none = "", onToggle = onLibrary)
                 ChoiceLine(stringResource(R.string.movie_night_how_long), NightTime.entries.map { it to it.label.text() }, state.time, onPick = onTime)
-                if (!easy) {
+                run {
                     ChoiceLine(stringResource(R.string.movie_night_mood), Mood.entries.map { it to it.label.text() }, state.mood, onPick = onMood)
                     // Watched before, for everyone here: one heavy watcher can't empty the deal unless it's Unwatched only.
                     ChoiceLine(dev.raven.core.nights.WatchedBefore.heading.text(), dev.raven.core.nights.WatchedBefore.entries.map { it to it.label.text() }, state.watched, onPick = onWatched)
@@ -155,7 +155,7 @@ private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onTogg
         }
         val url = state.guestUrl
         val night = state.night
-        if (!easy && url != null && night != null) {
+        if (url != null && night != null) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.movie_night_guests_scan), style = MaterialTheme.typography.titleMedium)
                 val codeDescription = stringResource(R.string.movie_night_code_description)
@@ -171,7 +171,7 @@ private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onTogg
 }
 
 @Composable
-private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onPlay: (MediaItem) -> Unit, onQueue: () -> Unit, onMore: () -> Unit) {
+private fun Picks(container: AppContainer, state: NightState, onPlay: (MediaItem) -> Unit, onQueue: () -> Unit, onMore: () -> Unit) {
     val nights = container.movieNights
     val scope = rememberCoroutineScope()
     val partners by container.partners.collectAsState()
@@ -238,8 +238,8 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
             OutlinedButton(onClick = nights::deal, enabled = !state.dealing, modifier = Modifier.focusRequester(dealAgain).onFocusChanged { if (it.isFocused) landed = true }) { Text(if (state.dealing) stringResource(R.string.movie_night_dealing) else stringResource(R.string.movie_night_deal_again)) }
             // The rest of what fits, as a slideshow of artwork.
             if (state.more.isNotEmpty()) OutlinedButton(onClick = onMore) { Text(stringResource(R.string.movie_night_browse_more)) }
-            state.night?.let { n -> if (!easy) OutlinedButton(onClick = onQueue) { Text(stringResource(R.string.movie_night_queue_count, n.queue.size)) } }
-            if (!easy) OutlinedButton(onClick = nights::change) { Text(stringResource(R.string.movie_night_change)) }
+            state.night?.let { n -> OutlinedButton(onClick = onQueue) { Text(stringResource(R.string.movie_night_queue_count, n.queue.size)) } }
+            OutlinedButton(onClick = nights::change) { Text(stringResource(R.string.movie_night_change)) }
         }
     }
 }

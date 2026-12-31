@@ -125,7 +125,7 @@ fun DetailsScreen(
     /** The tracks a title will start with, and picking others (remembered like a pick in the player). */
     trackSetup: (suspend (MediaItem) -> dev.raven.core.playback.TrackSetup)? = null,
     pickTrack: suspend (MediaItem, dev.raven.core.playback.TrackSetup, dev.raven.core.model.StreamKind, Int) -> dev.raven.core.playback.TrackSetup = { _, s, _, _ -> s },
-    /** Admins (not in easy mode): removes a subtitle track Raven made (`AppContainer.removeMadeTrack`). */
+    /** Admins: removes a subtitle track Raven made (`AppContainer.removeMadeTrack`). */
     removeMadeTrack: (suspend (MediaItem, dev.raven.core.playback.TrackSetup, dev.raven.core.playback.TrackChoice) -> dev.raven.core.playback.TrackSetup)? = null,
     /** Notes the title's artwork colour (ARGB) for its show's smart subtitle look (`AppContainer.noteShowAccent`). */
     onArtColor: (MediaItem, Int) -> Unit = { _, _ -> },

@@ -154,7 +154,7 @@ import org.jetbrains.compose.resources.stringResource
  * A watch group's page (phone, tablet, iPhone, Windows): the group's title over its art, Play for
  * the group's next part, the group's business (Watch together, Schedule, Invite, Add titles, Leave),
  * the latest of the group's conversation (opening [GroupConversationScreen]), where everyone is,
- * and the group's titles. Easy mode leaves out the conversation (no chat there).
+ * and the group's titles.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -175,7 +175,6 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
         )
         return
     }
-    val easy = LocalDisplayPrefs.current.easyMode
     var together by remember { mutableStateOf(false) }
     var schedule by remember { mutableStateOf(false) }
     var inviting by remember { mutableStateOf(false) }
@@ -220,11 +219,11 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     PillButton(stringResource(Res.string.group_page_schedule), null, primary = false, onClick = { schedule = true }, modifier = Modifier.weight(1f))
                     PillButton(stringResource(Res.string.group_page_invite), null, primary = false, onClick = { inviting = true }, modifier = Modifier.weight(1f))
-                    if (!easy) PillButton(stringResource(Res.string.group_page_add_titles), null, primary = false, onClick = { adding = true }, modifier = Modifier.weight(1f))
+                    PillButton(stringResource(Res.string.group_page_add_titles), null, primary = false, onClick = { adding = true }, modifier = Modifier.weight(1f))
                 }
             }
         }
-        if (!easy && state.chatOn) item("conversation") {
+        if (state.chatOn) item("conversation") {
             ConversationCard(state, Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
                 state.titleId?.let { actions.nav.navigate(GroupChatRoute(group.id, it)) }
             }
@@ -259,16 +258,16 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
                     }
                 }
                 FlowRow(Modifier.padding(horizontal = 4.dp)) {
-                    if (!easy && companion?.features?.contains(GroupStats.FEATURE) == true) TextButton(onClick = { stats = true }) { Text(stringResource(Res.string.group_stats_open)) }
+                    if (companion?.features?.contains(GroupStats.FEATURE) == true) TextButton(onClick = { stats = true }) { Text(stringResource(Res.string.group_stats_open)) }
                     if (companion?.features?.contains(dev.raven.core.partners.WatchPartners.NAMES_FEATURE) == true) TextButton(onClick = { naming = true }) {
                         Text(stringResource(if (group.name.isBlank()) Res.string.group_name_add else Res.string.group_name_change))
                     }
                     // The title shown, while the group has another to keep.
-                    group.titles.firstOrNull()?.takeIf { !easy && state.each.size > 1 }?.let { t ->
+                    group.titles.firstOrNull()?.takeIf { state.each.size > 1 }?.let { t ->
                         val remove = dev.raven.core.partners.TogetherChoice.RemoveTitle(group, t.id, groupTitleName(group))
                         TextButton(onClick = { removing = remove }) { Text(remove.label.text(), color = MaterialTheme.colorScheme.error) }
                     }
-                    if (!easy) TextButton(onClick = { leaving = true }) {
+                    TextButton(onClick = { leaving = true }) {
                         Text(stringResource(Res.string.group_page_leave), color = MaterialTheme.colorScheme.error)
                     }
                     TextButton(onClick = { actions.nav.navigate(WatchPartnersRoute) }) { Text(stringResource(Res.string.watch_groups_manage)) }

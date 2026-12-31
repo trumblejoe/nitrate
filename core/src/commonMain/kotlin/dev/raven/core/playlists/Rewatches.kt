@@ -67,14 +67,13 @@ object Rewatches {
 
     /**
      * What More offers about watching again on the page of [item] (on a season's page its show, with that [season]
-     * and its [episodes]; on a show's its [episodes]): [underWay] once there is a rewatch. Easy mode ([easy]) only starts one.
+     * and its [episodes]; on a show's its [episodes]): [underWay] once there is a rewatch.
      */
-    fun choices(item: MediaItem, season: MediaItem?, episodes: List<MediaItem>, underWay: Boolean, easy: Boolean): List<RewatchChoice> {
+    fun choices(item: MediaItem, season: MediaItem?, episodes: List<MediaItem>, underWay: Boolean): List<RewatchChoice> {
         fun seen(e: MediaItem) = e.user.played || e.user.seen
         return when {
             season == null && item.kind == ItemKind.SERIES ->
-                if (underWay) listOf(RewatchChoice.AGAIN).filterNot { easy } else listOf(RewatchChoice.START).filter { seen(item) || episodes.any(::seen) }
-            easy -> emptyList()
+                if (underWay) listOf(RewatchChoice.AGAIN) else listOf(RewatchChoice.START).filter { seen(item) || episodes.any(::seen) }
             season != null -> listOf(RewatchChoice.FROM_HERE).filter { underWay || episodes.any(::seen) }
             item.kind == ItemKind.EPISODE && item.seriesId != null -> listOf(RewatchChoice.FROM_HERE).filter { underWay || seen(item) }
             else -> emptyList()

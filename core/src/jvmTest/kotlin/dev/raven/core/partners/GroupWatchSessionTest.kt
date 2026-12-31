@@ -135,11 +135,9 @@ class GroupWatchSessionTest {
         val late = session(position = 750_000, serverTime = t0 + 750_000, joined = false)
         val q = assertNotNull(SessionPrompt.of(late, t0 + 750_000))
         assertEquals(listOf("Join at 12:30", "Start from the beginning", "Not now"), q.choices.map { it.label }?.english())
-        assertEquals(listOf("Join at 12:30", "Not now"), SessionPrompt.of(late, t0 + 750_000, easy = true)!!.choices.map { it.label }?.english())
 
         // Asked by pressing the group's card: playing it alone is still one press away.
         assertEquals(listOf("Join at 12:30", "Start from the beginning", "Watch on my own", "Not now"), SessionPrompt.of(late, t0 + 750_000, onMyOwn = true)!!.choices.map { it.label }?.english())
-        assertEquals(listOf("Join at 12:30", "Watch on my own", "Not now"), SessionPrompt.of(late, t0 + 750_000, easy = true, onMyOwn = true)!!.choices.map { it.label }?.english())
 
         // Nothing once in it, or once it's over.
         assertNull(SessionPrompt.of(late.copy(joined = true), t0))
