@@ -2678,15 +2678,22 @@ class TvScreenshotTest {
         }
     }
 
-    /** Customize → Atmosphere: a page theme chosen is saved for every page, focus staying on it. */
+    /** Customize → Atmosphere: an animated scene chosen is saved for every page; the rest come under More scenes, focus going to the first of them. */
     @Test fun customizeThemeSticks() {
         lateinit var container: AppContainer
         shoot("tv-customize-theme", setup = { c -> container = c; c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
             settle(800)
             question("Atmosphere")
-            check(focusedHasText("None")) { "it opens on the theme in use; focused: ${focusedNodes()}" }
-            press("down")
-            settle(300)
+            check(focusedHasText("Background") && focusedHasText("Automatic")) { "it opens on the background; focused: ${focusedNodes()}" }
+            press("ok"); settle(600)
+            check(listOf("From the title", "Gradients", "Flat colors").all { shows(it) }) { "the backgrounds are in groups" }
+            wholeScreen("tv-customize-backgrounds")
+            press("back"); settle(400)
+            line("Animated scene"); press("ok"); settle(600)
+            check(focusedHasText("None") && !shows("Haunted")) { "focused: ${focusedNodes()}" }
+            line("More scenes"); press("ok"); settle(600)
+            check(focusedHasText("Wild safari")) { "the first of the rest; focused: ${focusedNodes()}" }
+            line("Haunted")
             press("ok")
             var stored = runBlocking { container.displaySettings.prefs("user-1").first() }
             repeat(50) {
@@ -2694,7 +2701,7 @@ class TvScreenshotTest {
                 settle(200); Thread.sleep(50)
                 stored = runBlocking { container.displaySettings.prefs("user-1").first() }
             }
-            check(stored.pageThemes[PageKeys.EVERY] != null) { "the picked theme should be saved: ${stored.pageThemes}" }
+            check(stored.pageThemes == mapOf(PageKeys.EVERY to dev.raven.core.effects.PageTheme.HAUNTED)) { "the picked scene should be saved: ${stored.pageThemes}" }
         }) { c ->
             WithMenu(c) {
                 HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {})
@@ -2791,7 +2798,9 @@ class TvScreenshotTest {
             press("back"); settle(400); press("back"); settle(600)
 
             question("Atmosphere")
-            press("down"); settle(1500)
+            line("Animated scene"); press("ok"); settle(400); press("down"); settle(1500)
+            wholeScreen("tv-customize-atmosphere-trying")
+            press("back"); settle(400); settle(600)
             wholeScreen("tv-customize-atmosphere")
             press("back"); settle(600)
             check(prefs().pageThemes.isEmpty()) { "tried only" }
@@ -2880,11 +2889,11 @@ class TvScreenshotTest {
             settle(600); press("back"); settle(700)
 
             question("Atmosphere", page = true)
-            check(focusedHasText("Same as every page")) { "focused: ${focusedNodes()}" }
-            line("Title themes"); press("ok")
+            check(focusedHasText("Background") && focusedHasText("Same as every page") && !shows("Holiday effects")) { "focused: ${focusedNodes()}" }
+            line("Character art"); press("ok"); settle(400); line("On"); press("ok")
             settleUntil("title themes on Home alone") { prefs().titleThemes == mapOf(PageKeys.HOME to true) }
             settle(600); wholeScreen("tv-customize-page-atmosphere")
-            line("Same as every page", "up"); press("ok")
+            press("ok"); settle(400); line("Same as every page", "up"); press("ok")
             settleUntil("Home follows again") { prefs().titleThemes.isEmpty() }
             settle(600); press("back"); settle(700)
             check(focusedHasText("Atmosphere") && focusedHasText("Same as every page")) { "focused: ${focusedNodes()}" }
@@ -9899,7 +9908,7 @@ class TvScreenshotTest {
             settleUntil("chapters back") { prefs().shows(dev.raven.core.details.DetailsPart.CHAPTERS) }
             press("back"); settle(700); press("back"); settle(700)
             question("Atmosphere")
-            check(focusedHasText("Theme music") && shows("Theme videos") && shows("Title themes")) { "focused: ${focusedNodes()}" }
+            check(focusedHasText("Theme music") && shows("Theme videos") && shows("Character art")) { "focused: ${focusedNodes()}" }
             wholeScreen("tv-customize-film-atmosphere")
             press("back"); settle(600); press("back"); settle(1500)
             check(!shows("Atmosphere") && somethingFocused()) { "closed, and the page has focus; focused: ${focusedNodes()}" }

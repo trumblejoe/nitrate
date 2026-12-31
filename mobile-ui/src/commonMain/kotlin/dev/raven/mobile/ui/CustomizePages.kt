@@ -107,7 +107,7 @@ import org.jetbrains.compose.resources.stringResource
 /** What each page's lines need: Customize itself, the page it's open on, the settings as they are and the looks of its own rows and libraries. */
 private class Scope(
     val state: CustomizeState, val request: CustomizeRequest, val actions: AppActions, val prefs: DisplayPrefs,
-    val libraryViews: Map<String, Set<BrowseView>>, val rowLooks: List<OwnRowLook>, val lightPages: Boolean,
+    val libraryViews: Map<String, Set<BrowseView>>, val rowLooks: List<OwnRowLook>,
 ) {
     /** What's changed since the style, as this app has it. */
     val changes = Styles.state(prefs, tv = false, libraryViews, rowLooks.map { it.key }).changes
@@ -120,14 +120,14 @@ private class Scope(
 
 /** The Customize sheet: a heading with Back and Done, then the page of it that's showing. */
 @Composable
-internal fun CustomizePages(state: CustomizeState, request: CustomizeRequest, actions: AppActions, lightPages: Boolean, covers: Boolean, top: Dp) {
+internal fun CustomizePages(state: CustomizeState, request: CustomizeRequest, actions: AppActions, covers: Boolean, top: Dp) {
     val store = actions.container.displaySettings
     val user = actions.server.userId
     val none = remember { kotlinx.coroutines.flow.flowOf(emptyMap<String, Set<BrowseView>>()) }
     val noLooks = remember { kotlinx.coroutines.flow.flowOf(emptyList<OwnRowLook>()) }
     val libraryViews by remember(user) { user?.let(store::libraryViews) ?: none }.collectAsState(emptyMap())
     val rowLooks by remember(user) { user?.let(store::rowLooks) ?: noLooks }.collectAsState(emptyList())
-    val scope = Scope(state, request, actions, LocalDisplayPrefs.current, libraryViews, rowLooks, lightPages)
+    val scope = Scope(state, request, actions, LocalDisplayPrefs.current, libraryViews, rowLooks)
     val place = state.place
     Column(Modifier.fillMaxSize().padding(top = top)) {
         Row(Modifier.fillMaxWidth().padding(start = if (state.path.size == 1 && state.guide == null) 20.dp else 4.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -302,7 +302,7 @@ private fun LazyListScope.main(scope: Scope) {
     item(key = "layout") { Way(stringResource(Res.string.customize_layout), libraryView(prefs).label.text(), stringResource(Res.string.customize_libraries_open)) { state.go(CustomizePlace.LAYOUT) } }
     item(key = "rows") { Way(stringResource(Res.string.customize_rows), rowsCalled(prefs)) { state.go(CustomizePlace.ROWS) } }
     item(key = "information") { Way(stringResource(Res.string.customize_information), InformationLevel.matching(prefs)?.label?.text() ?: stringResource(Res.string.style_your_own)) { state.go(CustomizePlace.INFORMATION) } }
-    item(key = "atmosphere") { Way(stringResource(Res.string.customize_atmosphere), groundCalled(scope)) { state.go(CustomizePlace.ATMOSPHERE) } }
+    item(key = "atmosphere") { Way(stringResource(Res.string.customize_atmosphere), atmosphereCalled(prefs)) { state.go(CustomizePlace.ATMOSPHERE) } }
     // What this page can have to itself.
     val list = scope.request.list
     val panel = scope.request.panel
@@ -332,7 +332,7 @@ private fun LazyListScope.main(scope: Scope) {
         item(key = "title-themes") {
             val name = stringResource(Res.string.customize_title_themes)
             val detail = stringResource(if (owner in prefs.titleThemes) Res.string.customize_title_themes_detail else Res.string.customize_same_as_every)
-            Toggle(name, detail, TitleThemes.on(prefs, owner)) { on -> scope.switch(name) { Atmosphere.withTitleThemes(it, owner, on, everyPage = false) } }
+            Toggle(name, detail, TitleThemes.on(prefs, owner)) { on -> scope.switch(name) { Atmosphere.switchTitleThemes(it, owner, on) } }
         }
     }
     item(key = "guide") { Way(stringResource(Res.string.guide), detail = stringResource(Res.string.guide_detail)) { state.go(CustomizePlace.GUIDE) } }
@@ -351,11 +351,16 @@ internal fun styleCalled(style: AppStyle?, custom: Boolean = false): String = wh
 internal fun rowsCalled(prefs: DisplayPrefs): String =
     prefs.rowLook?.let { RowPick.matching(it)?.label?.text() ?: it.normalized().styleLabel.text() } ?: stringResource(Res.string.customize_rows_as_they_come)
 
-/** What's behind the pages: Raven's near-black, true black, or a light theme's paper. */
+/** What the artwork adds to the pages, by name: character art, and what title pages do with it. */
 @Composable
-private fun groundCalled(scope: Scope): String = stringResource(
-    if (scope.lightPages) Res.string.customize_ground_light else if (scope.prefs.trueBlack) Res.string.customize_ground_black else Res.string.customize_ground_near_black,
-)
+private fun atmosphereCalled(prefs: DisplayPrefs): String {
+    val on = listOfNotNull(stringResource(Res.string.customize_title_themes).takeIf { TitleThemes.on(prefs, PageKeys.EVERY) }) +
+        if (prefs.detailsStyle.classic) emptyList() else TITLE_TOUCHES.filter { prefs.detailsStyle.has(it) }.map { it.label.text() }
+    return if (on.isEmpty()) stringResource(Res.string.customize_atmosphere_plain) else on.joinToString()
+}
+
+/** The touches of title pages that are part of the atmosphere. */
+private val TITLE_TOUCHES = listOf(DetailsTouch.DRENCH, DetailsTouch.MOTION)
 
 // ---- Help me choose: what the answers came to ----
 
@@ -493,6 +498,10 @@ private fun LazyListScope.colors(scope: Scope) {
     item(key = "accent") {
         Head(stringResource(Res.string.settings_pages_accent_color))
         AccentChips(scope.prefs) { a, name -> scope.save(name) { it.copy(accent = a) } }
+    }
+    item(key = "ground") {
+        val name = stringResource(Res.string.settings_pages_true_black)
+        Toggle(name, stringResource(Res.string.customize_true_black_detail), scope.prefs.trueBlack) { v -> scope.switch(name) { it.copy(trueBlack = v) } }
     }
 }
 
@@ -745,10 +754,6 @@ private fun LazyListScope.titlePagesFine(scope: Scope) {
 
 private fun LazyListScope.atmosphere(scope: Scope) {
     val prefs = scope.prefs
-    item(key = "ground") {
-        val name = stringResource(Res.string.settings_pages_true_black)
-        Toggle(name, stringResource(Res.string.customize_true_black_detail), prefs.trueBlack) { v -> scope.switch(name) { it.copy(trueBlack = v) } }
-    }
     item(key = "title-themes") {
         val name = stringResource(Res.string.customize_title_themes)
         Toggle(name, stringResource(Res.string.customize_title_themes_detail), TitleThemes.on(prefs, PageKeys.HOME)) { on ->
@@ -758,7 +763,7 @@ private fun LazyListScope.atmosphere(scope: Scope) {
     // The classic pages have neither.
     if (!prefs.detailsStyle.classic) item(key = "title-pages") {
         Head(stringResource(Res.string.customize_titles))
-        listOf(DetailsTouch.DRENCH, DetailsTouch.MOTION).forEach { t ->
+        TITLE_TOUCHES.forEach { t ->
             val name = t.label.text()
             Toggle(name, t.detail.text(), prefs.detailsStyle.has(t)) { scope.switch(name) { it.copy(detailsStyle = it.detailsStyle.toggled(t)) } }
         }

@@ -110,7 +110,7 @@ between groups, never the same gap everywhere.
 
 - Panels, sheets and dialogs are dark glass (core `look/DarkGlass`), tinted with the title's colour
   where there is one (`LocalDialogTint`, TV's `LocalTint`).
-- The title's colour can drench the page (Colour from the artwork); it tints, it never replaces the
+- The title's colour can drench the page (Color from the artwork); it tints, it never replaces the
   artwork.
 - Motion is slow and optional: drifting artwork, fades. Nothing moves when effects are off or reduced
   motion is on (`TitleThemes.still`), and nothing that only moves carries information.

@@ -11,6 +11,8 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 enum class PageBackdrop(val label: Words, val detail: Words, val kind: Kind, val colors: List<Long> = emptyList()) {
+    /** The title's picture, plain behind lists laid out posters first: kept only where a page has it instead of every page's. */
+    AUTOMATIC(words("bd_automatic"), words("bd_automatic_detail"), Kind.ARTWORK),
     ARTWORK(words("bd_title_s_picture"), words("bd_focused_title_s_artwork"), Kind.ARTWORK),
     SMART_GRADIENT(words("bd_smart_gradient"), words("bd_gradient_focused_title_s"), Kind.SMART_GRADIENT),
     SMART_COLOUR(words("bd_smart_colour"), words("bd_flat_colour_taken_from"), Kind.SMART_COLOUR),

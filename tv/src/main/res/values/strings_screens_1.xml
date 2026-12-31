@@ -814,7 +814,7 @@
     <string name="customize_layout_about">How a page is arranged: one title filling the screen, or rows down the page, and where the title and description sit.</string>
     <string name="customize_rows_about">How the cards in each row look, and which rows and sections a page has.</string>
     <string name="customize_information_about">How much is written about each title: ratings, genres, descriptions, end times and quality.</string>
-    <string name="customize_atmosphere_about">What is behind the page: the title\'s artwork, a background of its own, or an animated theme.</string>
+    <string name="customize_atmosphere_about">What is behind the page and what moves over it: the background, an animated scene, character art and holiday effects.</string>
     <string name="customize_fine_title">Fine-tune: %1$s</string>
     <string name="customize_fine_tune">Fine-tune</string>
     <string name="customize_changed">Changed from the style</string>
@@ -824,7 +824,6 @@
     <!-- The first choice for one page alone, and what its line says while it has none of its own -->
     <string name="customize_same_as_every">Same as every page</string>
     <string name="customize_same_as_every_layout">No layout of its own. The layout of every page is now: %1$s.</string>
-    <string name="customize_same_as_every_atmosphere">Nothing of its own: the background, title themes and page theme of every page.</string>
     <string name="customize_same_as_every_information">Nothing of its own. Every page is now set to: %1$s.</string>
     <string name="customize_own_information_stays">%1$s has its own information, so it won\'t change.</string>
     <string name="customize_own_layout_stays">%1$s has its own layout, so it won\'t change.</string>
@@ -868,12 +867,18 @@
     <string name="customize_sections_detail">Order, hide and add sections</string>
     <string name="customize_information_own_detail">The facts you chose, one by one.</string>
     <string name="customize_information_fine">Each fact on or off</string>
-    <string name="customize_title_themes">Title themes</string>
+    <string name="customize_title_themes">Character art</string>
     <string name="customize_title_themes_detail">The focused title\'s character art and colors</string>
-    <string name="customize_page_theme">Page theme</string>
-    <string name="customize_more_themes">More themes</string>
-    <string name="customize_as_every_page_detail">No background of its own: the same as every page.</string>
-    <string name="customize_atmosphere_fine">Effects, occasions and reduced motion</string>
+    <string name="customize_page_theme">Animated scene</string>
+    <string name="customize_more_themes">More scenes</string>
+    <string name="customize_as_every_page_detail">Nothing of its own here: what every page has.</string>
+    <string name="customize_holiday_effects">Holiday effects</string>
+    <string name="customize_holiday_effects_detail">Snow, fireworks and more on their days, on every page</string>
+    <string name="customize_background_title">From the title</string>
+    <string name="customize_background_gradients">Gradients</string>
+    <string name="customize_background_flat">Flat colors</string>
+    <string name="customize_atmosphere_settings">Effects settings</string>
+    <string name="customize_atmosphere_fine">Which holidays, effect strength and reduced motion</string>
     <string name="customize_titles">Film, show and episode pages</string>
     <string name="customize_titles_where">Every film, show, season and episode page</string>
     <string name="customize_titles_about">The pages that open from a title have a layout and information of their own. Opens on one of them, with these choices beside it.</string>

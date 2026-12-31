@@ -2157,7 +2157,7 @@ class ScreenshotTest {
 
     /** Home's own information: less is written there and nowhere else, until it's the same as every page again. */
     @Test fun customizePageInformation() {
-        fun open() { inSheet("Home only"); compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Title themes")); compose.onAllNodes(androidx.compose.ui.test.hasText("Information") and androidx.compose.ui.test.hasText("Same as every page")).onFirst().performClick(); compose.waitForIdle(); settle(700) }
+        fun open() { inSheet("Home only"); compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Character art")); compose.onAllNodes(androidx.compose.ui.test.hasText("Information") and androidx.compose.ui.test.hasText("Same as every page")).onFirst().performClick(); compose.waitForIdle(); settle(700) }
         shoot("phone-customize-page-information", act = { openCustomize(); open(); tapInSheet("Minimal"); settle(1_000) }) { MainScreen(it) {} }
         fun home() = dev.raven.core.pages.PageInformation.forPage(prefsNow(), PageKeys.HOME)
         settleUntil("Home alone says less") { !home().genres && prefsNow().genres }
@@ -2170,7 +2170,13 @@ class ScreenshotTest {
         settleUntil("the same as every page") { prefsNow().pageInformation.isEmpty() }
     }
 
-    @Test fun customizeAtmosphere() = shoot("phone-customize-atmosphere", act = { openCustomize(); tapInSheet("Atmosphere"); tapInSheet("True black") }) { MainScreen(it) {} }
+    @Test fun customizeAtmosphere() = shoot("phone-customize-atmosphere", act = { openCustomize(); tapInSheet("Atmosphere") }) { MainScreen(it) {} }
+
+    /** True black is one of the Colors, as on the TV. */
+    @Test fun customizeTrueBlack() {
+        shoot("phone-customize-true-black", act = { openCustomize(); tapInSheet("Colors"); tapInSheet("True black") }) { MainScreen(it) {} }
+        settleUntil("true black wasn't saved") { prefsNow().trueBlack }
+    }
 
     /** What's changed since the style, by page: Home's rows fold out of one line, each with Undo; Back to Glass asks first. */
     @Test fun customizeChanges() {

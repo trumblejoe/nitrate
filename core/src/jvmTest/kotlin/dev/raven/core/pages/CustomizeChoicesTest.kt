@@ -1,5 +1,7 @@
 package dev.raven.core.pages
 
+import dev.raven.core.words.joinedAll
+import dev.raven.core.words.words
 import dev.raven.core.effects.PageBackdrop
 import dev.raven.core.effects.PageTheme
 import dev.raven.core.rows.RowDisplay
@@ -56,7 +58,9 @@ class CustomizeChoicesTest {
         assertEquals(PageTheme.UNDERWATER, Atmosphere.theme(plain, PageKeys.HOME))
         assertTrue(Atmosphere.hasOwn(plain, movies) && !Atmosphere.hasOwn(plain, PageKeys.HOME))
         // The same as every page's is no longer its own, and none anywhere leaves nothing stored.
-        assertEquals(every, Atmosphere.withTheme(plain, movies, PageTheme.UNDERWATER, everyPage = false))
+        assertEquals(every, Atmosphere.withTheme(plain, movies, null, everyPage = false))
+        // One chosen for the page is its own, though every page has it too.
+        assertTrue(Atmosphere.hasOwn(Atmosphere.withTheme(every, movies, PageTheme.UNDERWATER, everyPage = false), movies))
         assertEquals(DisplayPrefs(), Atmosphere.withTheme(every, PageKeys.HOME, PageTheme.NONE, everyPage = true))
     }
 
@@ -121,12 +125,33 @@ class CustomizeChoicesTest {
         assertFalse(PageLooks.hasOwn(PageLooks.chooseForEvery(after, looked), PageKeys.HOME))
     }
 
+    @Test fun `a page can be automatic where every page has a background`() {
+        val every = Atmosphere.withBackdrop(DisplayPrefs(), PageKeys.HOME, PageBackdrop.OCEAN, everyPage = true)
+        val own = Atmosphere.withBackdrop(every, movies, PageBackdrop.AUTOMATIC, everyPage = false)
+        assertTrue(Atmosphere.hasOwn(own, movies))
+        assertEquals(null, Atmosphere.backdrop(own, movies))
+        assertEquals(PageBackdrop.OCEAN, Atmosphere.backdrop(own, PageKeys.HOME))
+        assertEquals(DisplayPrefs(), Atmosphere.withBackdrop(every, PageKeys.HOME, PageBackdrop.AUTOMATIC, everyPage = true))
+    }
+
+    @Test fun `the atmosphere names everything that's on`() {
+        fun called(p: DisplayPrefs) = Atmosphere.called(p, PageKeys.HOME)
+        assertEquals(PageBackdrop.AUTOMATIC.label, called(DisplayPrefs()))
+        val both = Atmosphere.withTheme(Atmosphere.withBackdrop(DisplayPrefs(), PageKeys.HOME, PageBackdrop.MIDNIGHT, true), PageKeys.HOME, PageTheme.DEEP_SPACE, true)
+        assertEquals(listOf(PageBackdrop.MIDNIGHT.label, PageTheme.DEEP_SPACE.label).joinedAll(words("words_comma")), called(both))
+        // With effects off no scene shows; holiday effects need them on.
+        assertEquals(PageBackdrop.MIDNIGHT.label, called(both.copy(effects = both.effects.copy(on = false))))
+        assertTrue(Atmosphere.withHolidays(both.copy(effects = both.effects.copy(on = false)), true).effects.on)
+        assertFalse(Atmosphere.holidays(Atmosphere.withHolidays(both, false)))
+    }
+
     @Test fun `a page follows every page's atmosphere again`() {
         val own = Atmosphere.withTitleThemes(Atmosphere.withBackdrop(Atmosphere.withTheme(DisplayPrefs(), movies, PageTheme.FLOWERS, false), movies, PageBackdrop.BLACK, false), movies, true, false)
         assertTrue(Atmosphere.hasOwn(own, movies))
-        assertFalse(Atmosphere.hasOwn(Atmosphere.likeEveryPage(own, movies), movies))
+        val back = Atmosphere.withTitleThemes(Atmosphere.withBackdrop(Atmosphere.withTheme(own, movies, null, false), movies, null, false), movies, null, false)
+        assertFalse(Atmosphere.hasOwn(back, movies))
         // Given what every page has, title themes are no longer its own; a kind of page with its own switch keeps its answer.
-        assertFalse(Atmosphere.hasOwn(Atmosphere.withTitleThemes(DisplayPrefs(titleThemes = mapOf(movies to true)), movies, false, false), movies))
+        assertFalse(Atmosphere.hasOwn(Atmosphere.switchTitleThemes(DisplayPrefs(titleThemes = mapOf(movies to true)), movies, false), movies))
     }
 
     @Test fun `a page's own information is all of it, and stays when every page's changes`() {

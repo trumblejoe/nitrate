@@ -2393,8 +2393,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_playlists_in_the_menu_find">pin playlist home tab menu stop unpin</string>
     <string name="ssearch_pages">Pages</string>
     <string name="ssearch_pages_find">home rows library tabs page themes backgrounds custom pages edit</string>
-    <string name="ssearch_page_themes_and_backgrounds">Page themes and backgrounds</string>
-    <string name="ssearch_page_themes_and_backgrounds_find">theme scene background gradient colour roses poetry</string>
+    <string name="ssearch_page_themes_and_backgrounds">Animated scenes and backgrounds</string>
+    <string name="ssearch_page_themes_and_backgrounds_find">page theme scene background gradient color colour roses poetry</string>
     <string name="ssearch_looks_layout_presets">Layout</string>
     <string name="ssearch_looks_layout_presets_find">looks preset one title fills the screen one row at a time stacked rows steady cinematic classic save my own named layout</string>
     <string name="ssearch_default_layout">Default layout</string>
@@ -2497,8 +2497,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_theme_music_find">theme songs details pages</string>
     <string name="ssearch_theme_videos">Theme videos</string>
     <string name="ssearch_theme_videos_find">moving backdrop video details pages</string>
-    <string name="ssearch_title_themes">Title themes</string>
-    <string name="ssearch_title_themes_find">clearart clear art logo artwork character details pages home playlists collections duotone halftone</string>
+    <string name="ssearch_atmosphere">Atmosphere</string>
+    <string name="ssearch_atmosphere_find">character art title themes artwork color motion drench customize every page</string>
+    <string name="ssearch_title_themes">Character art</string>
+    <string name="ssearch_title_themes_find">title themes clearart clear art logo artwork character details pages home playlists collections duotone halftone</string>
     <!-- Title themes (core themes/TitleTreatment): how a title's ClearArt is drawn -->
     <string name="ttheme_each_visit">Changes each visit</string>
     <string name="ttheme_in_use">In use</string>
@@ -3178,7 +3180,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="fx_rarely">Rarely</string>
     <string name="fx_sometimes">Sometimes</string>
     <string name="fx_often">Often</string>
-    <string name="fx_no_theme">No theme</string>
+    <string name="fx_no_theme">No animated scene</string>
     <string name="fx_thunderstorm">Thunderstorm</string>
     <string name="fx_rain_rolling_clouds_lightning">Rain, rolling clouds and lightning</string>
     <string name="fx_wild_safari">Wild safari</string>
@@ -3272,12 +3274,15 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="bd_title_s_picture">Title's picture</string>
     <string name="bd_focused_title_s_artwork">The focused title's artwork across the page</string>
     <string name="bd_smart_gradient">Smart gradient</string>
-    <string name="bd_gradient_focused_title_s">A gradient in the focused title's own colour</string>
-    <string name="bd_smart_colour">Smart colour</string>
-    <string name="bd_flat_colour_taken_from">A flat colour taken from the focused title</string>
+    <string name="bd_gradient_focused_title_s">A gradient in the focused title's own color</string>
+    <string name="bd_smart_colour">Smart color</string>
+    <string name="bd_flat_colour_taken_from">A flat color taken from the focused title</string>
     <string name="bd_midnight">Midnight</string>
     <string name="bd_deep_blue_into_black">Deep blue into black</string>
     <string name="bd_sunset">Sunset</string>
+    <string name="atmosphere_character_art">Character art</string>
+    <string name="bd_automatic">Automatic</string>
+    <string name="bd_automatic_detail">The title's picture; plain behind library lists that show posters first</string>
     <string name="bd_amber_rose_violet">Amber, rose and violet</string>
     <string name="bd_ocean">Ocean</string>
     <string name="bd_teal_into_navy">Teal into navy</string>
@@ -3288,7 +3293,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="bd_aurora">Aurora</string>
     <string name="bd_green_violet_light">Green and violet light</string>
     <string name="bd_charcoal">Charcoal</string>
-    <string name="bd_flat_dark_grey">Flat dark grey</string>
+    <string name="bd_flat_dark_grey">Flat dark gray</string>
     <string name="bd_navy">Navy</string>
     <string name="bd_flat_dark_blue">Flat dark blue</string>
     <string name="bd_plum">Plum</string>
@@ -5730,8 +5735,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dlook_resume_frame_detail">Resume is the picture of the chapter you stopped in.</string>
     <string name="dlook_touch_motion">Moving artwork</string>
     <string name="dlook_touch_motion_detail">The artwork drifts slowly while the page is open.</string>
-    <string name="dlook_touch_drench">Colour from the artwork</string>
-    <string name="dlook_touch_drench_detail">The whole page takes the colour of the title's artwork.</string>
+    <string name="dlook_touch_drench">Color from the artwork</string>
+    <string name="dlook_touch_drench_detail">The whole page takes the color of the title's artwork.</string>
     <string name="dlook_touch_rings">Ratings as rings</string>
     <string name="dlook_touch_rings_detail">The community and critic ratings drawn as rings.</string>
     <string name="dlook_touch_faces">Cast as faces</string>

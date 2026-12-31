@@ -99,7 +99,11 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Report** | What a device sends to the server's admin: "Send a report…" everywhere, one panel that says what it sends | Device report, Log (on screen) | core `ProblemReport` |
 | **Help me choose** | Customize's questions asked one at a time, with pictures to choose from | Wizard, guide | `CustomizeGuide`, `GuidedLook`, `PhoneGuide` |
 | **Style** | A complete look in one choice: colors, layout, rows and menu; "Steady (Custom)" once anything it sets is changed | Look, Preset, Theme | `AppStyle` |
-| **Colors** | The app's colors, with the lettering and corners that go with them (one part of a style) | Theme (still the name of page themes, title themes and theme music) | `AppTheme` |
+| **Colors** | The app's colors, with the lettering and corners that go with them (one part of a style) | Theme (still the name of theme music and theme videos) | `AppTheme` |
+| **Atmosphere** | What's behind a page and moves over it: background, animated scene, character art, holiday effects | | `Atmosphere` |
+| **Animated scene** | A moving scene over a page's background, such as Deep space | Page theme | `PageTheme` |
+| **Character art** | The title's ClearArt standing in a page's picture | Title theme | `TitleThemes` |
+| **Holiday effects** | Effects on their days: snow, fireworks | Seasonal effects, Occasions (for the switch) | `Occasion`, `EffectsPrefs.seasonal` |
 | **Customize** | Changing how one page looks, from the page (the only place: no Settings page for it) | Page setup | `CustomizePanel` (TV), `CustomizeStage` (phone) |
 | **Section switcher** | The page's name and section at its top left, which changes the section (TV: ▲ to it, ◀▶ step, OK lists them; with the Top bar it's the page's stop, "Movies · All ⌄"; phone: "Movies ⌄") | Tabs, Section label | `SectionSwitcher`, phone `SectionTitle` |
 | **Edit rows** | The row editor: order, hide, rename, add | Edit page, Edit Home, Edit this page, Rows: order, hide, add | `PageEditor` |

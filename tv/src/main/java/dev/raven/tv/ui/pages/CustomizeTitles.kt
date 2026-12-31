@@ -201,7 +201,6 @@ private fun TitleAtmosphere(scope: CustomizeScope, first: FocusRequester) {
         Switched(stringResource(R.string.customize_title_themes), TitleThemes.on(prefs, PageKeys.DETAILS), detail = stringResource(R.string.customize_titles_themes_detail)) {
             scope.save { TitleThemes.set(it, PageKeys.DETAILS, !TitleThemes.on(it, PageKeys.DETAILS)) }
         }
-        val openSettings = LocalOpenSettings.current
-        if (openSettings != null) Way(stringResource(R.string.customize_fine_tune), detail = stringResource(R.string.customize_atmosphere_fine)) { scope.onClose(); openSettings(SettingsPlace.DISPLAY_EFFECTS) }
+        EffectsWay(scope)
     }
 }

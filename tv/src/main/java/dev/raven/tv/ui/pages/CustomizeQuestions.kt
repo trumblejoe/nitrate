@@ -168,7 +168,7 @@ internal fun LazyListScope.questions(scope: CustomizeScope, rows: RowsNow, first
                 CustomizeQuestion.LAYOUT -> pageLayoutName(saved, style, every)
                 CustomizeQuestion.ROWS -> rowsLook(prefs)
                 CustomizeQuestion.INFORMATION -> informationCalled(prefs)
-                CustomizeQuestion.ATMOSPHERE -> dev.raven.core.pages.GuidedLook.ambience(prefs, PageKeys.EVERY).label.text()
+                CustomizeQuestion.ATMOSPHERE -> Atmosphere.called(prefs, PageKeys.EVERY).text()
             }
             val changed = when {
                 q == CustomizeQuestion.COLORS -> changes.any { it is StyleChange.Setting && it.setting.part == StylePart.COLORS }
@@ -229,7 +229,7 @@ private fun PageOnly(scope: CustomizeScope, rows: RowsNow, saved: List<dev.raven
     ) { nav.open(CustomizeQuestion.INFORMATION, page = true) }
     Way(
         stringResource(R.string.customize_atmosphere), place(CustomizeQuestion.ATMOSPHERE),
-        value = if (Atmosphere.hasOwn(prefs, scope.owner)) dev.raven.core.pages.GuidedLook.ambience(prefs, scope.owner).label.text() else same,
+        value = if (Atmosphere.hasOwn(prefs, scope.owner)) Atmosphere.called(prefs, scope.owner).text() else same,
         about = stringResource(R.string.customize_atmosphere_about),
     ) { nav.open(CustomizeQuestion.ATMOSPHERE, page = true) }
 }
@@ -760,40 +760,66 @@ internal fun LazyListScope.informationFine(scope: CustomizeScope, first: FocusRe
 
 // ---- Atmosphere ----
 
-private data class Ground(val backdrop: PageBackdrop?)
+/** A choice for the page; null: the same as every page. */
+private data class Own<T : Any>(val value: T?)
+
+/**
+ * One part of the atmosphere: a line saying what it's set to, opening into its choices. On one page the first is
+ * "Same as every page"; [own] is what the page has instead, or, on every page, what's in use.
+ */
+@Composable
+private fun <T : Any> AtmosphereLine(
+    scope: CustomizeScope, label: String, choices: List<Choice<T>>, own: T?, modifier: Modifier = Modifier,
+    few: List<T>? = null, more: String = "", change: (DisplayPrefs, T?) -> DisplayPrefs,
+) {
+    val same = if (scope.everyPage) emptyList()
+    else listOf(Choice(Own<T>(null), stringResource(R.string.customize_same_as_every), stringResource(R.string.customize_as_every_page_detail)))
+    ChoiceLine(
+        label, same + choices.map { Choice(Own<T>(it.value), it.name, it.detail, it.group) }, Own(own), modifier,
+        few = few?.let { listOf(Own<T>(null)) + it.map { v -> Own<T>(v) } }, more = more,
+        onTry = { c -> scope.tryOut(c?.let { { p: DisplayPrefs -> change(p, it.value) } }) },
+    ) { c -> scope.save { change(it, c.value) } }
+}
 
 internal fun LazyListScope.atmosphereQuestion(scope: CustomizeScope, first: FocusRequester) = item(key = "atmosphere") {
     val prefs = scope.prefs
     val every = scope.everyPage
     val owner = if (every) PageKeys.EVERY else scope.owner
-    val own = !every && Atmosphere.hasOwn(prefs, owner)
-    // On one page, where every page has a background, "no choice" is theirs, not automatic.
-    val shared = prefs.pageBackdrops[PageKeys.EVERY] != null && !every
-    val automatic = Choice(
-        Ground(null), stringResource(if (shared) R.string.customize_same_as_every else R.string.page_setup_background_automatic),
-        stringResource(if (shared) R.string.customize_as_every_page_detail else R.string.page_setup_background_automatic_detail),
+    val groups = mapOf(
+        PageBackdrop.ARTWORK to stringResource(R.string.customize_background_title),
+        PageBackdrop.MIDNIGHT to stringResource(R.string.customize_background_gradients),
+        PageBackdrop.CHARCOAL to stringResource(R.string.customize_background_flat),
     )
-    val ground = prefs.pageBackdrops[owner]
     Column {
-        // All of it at once; each part below can then be this page's own.
-        if (!every) ChoiceList(
-            listOf(Choice(true, stringResource(R.string.customize_same_as_every), stringResource(R.string.customize_same_as_every_atmosphere))), !own, if (own) null else scope.start(first),
-            onTry = { s -> scope.tryOut(s?.let { { p: DisplayPrefs -> Atmosphere.likeEveryPage(p, owner) } }) },
-        ) { scope.save { Atmosphere.likeEveryPage(it, owner) } }
-        ChoiceLine(
-            stringResource(R.string.page_setup_background), listOf(automatic) + PageBackdrop.entries.map { Choice(Ground(it), it.label.text(), it.detail.text()) }, Ground(ground),
-            onTry = { g -> scope.tryOut(g?.let { { p: DisplayPrefs -> Atmosphere.withBackdrop(p, owner, it.backdrop, every) } }) },
-        ) { g -> scope.save { Atmosphere.withBackdrop(it, owner, g.backdrop, every) } }
-        Switched(stringResource(R.string.customize_title_themes), TitleThemes.on(prefs, owner), detail = stringResource(R.string.customize_title_themes_detail)) {
-            scope.save { Atmosphere.withTitleThemes(it, owner, !TitleThemes.on(it, owner), every) }
-        }
-        Heading(stringResource(R.string.customize_page_theme))
-        ChoiceList(
-            PageTheme.entries.map { Choice(it, it.label.text(), it.detail.text()) }, Atmosphere.theme(prefs, owner), if (every || own) scope.start(first) else null,
+        AtmosphereLine(
+            scope, stringResource(R.string.page_setup_background), PageBackdrop.entries.map { Choice(it, it.label.text(), it.detail.text(), groups[it]) },
+            prefs.pageBackdrops[owner] ?: PageBackdrop.AUTOMATIC.takeIf { every }, scope.start(first)?.let { Modifier.focusRequester(it) } ?: Modifier,
+        ) { p, b -> Atmosphere.withBackdrop(p, owner, b, every) }
+        AtmosphereLine(
+            scope, stringResource(R.string.customize_page_theme), PageTheme.entries.map { Choice(it, it.label.text(), it.detail.text()) },
+            // With effects off no scene shows, whichever was chosen.
+            if (every) Atmosphere.theme(prefs, owner).takeIf { prefs.effects.on } ?: PageTheme.NONE else prefs.pageThemes[owner],
             few = PageTheme.RECOMMENDED, more = stringResource(R.string.customize_more_themes),
-            onTry = { t -> scope.tryOut(t?.let { { p: DisplayPrefs -> Atmosphere.withTheme(p, owner, it, every) } }) },
-        ) { t -> scope.save { Atmosphere.withTheme(it, owner, t, every) } }
-        val openSettings = LocalOpenSettings.current
-        if (openSettings != null) Way(stringResource(R.string.customize_fine_tune), detail = stringResource(R.string.customize_atmosphere_fine)) { scope.onClose(); openSettings(SettingsPlace.DISPLAY_EFFECTS) }
+        ) { p, t -> Atmosphere.withTheme(p, owner, t, every) }
+        val art = stringResource(R.string.customize_title_themes)
+        val artDetail = stringResource(R.string.customize_title_themes_detail)
+        if (every) Switched(art, TitleThemes.on(prefs, owner), detail = artDetail) {
+            scope.save { Atmosphere.withTitleThemes(it, owner, !TitleThemes.on(it, owner), everyPage = true) }
+        } else AtmosphereLine(
+            scope, art, listOf(Choice(true, stringResource(R.string.pages_on), artDetail), Choice(false, stringResource(R.string.pages_off))), prefs.titleThemes[owner],
+        ) { p, on -> Atmosphere.withTitleThemes(p, owner, on, every) }
+        if (every) {
+            Switched(stringResource(R.string.customize_holiday_effects), Atmosphere.holidays(prefs), detail = stringResource(R.string.customize_holiday_effects_detail)) {
+                scope.save { Atmosphere.withHolidays(it, !Atmosphere.holidays(it)) }
+            }
+            EffectsWay(scope)
+        }
     }
+}
+
+/** The rest of the effects, in Settings: which holidays, how strong, and reduced motion. */
+@Composable
+internal fun EffectsWay(scope: CustomizeScope) {
+    val openSettings = LocalOpenSettings.current ?: return
+    Way(stringResource(R.string.customize_atmosphere_settings), detail = stringResource(R.string.customize_atmosphere_fine)) { scope.onClose(); openSettings(SettingsPlace.DISPLAY_EFFECTS) }
 }

@@ -40,7 +40,7 @@
     <string name="customize_layout_about">How your libraries list what is in them.</string>
     <string name="customize_rows_about">How the cards in each row look, on every page.</string>
     <string name="customize_information_about">How much is written about each title.</string>
-    <string name="customize_atmosphere_about">What is behind the pages, and what the title's artwork does to them.</string>
+    <string name="customize_atmosphere_about">What the title's artwork adds to the pages.</string>
     <string name="customize_fine_about">For one detail you would like different. It is listed under your changes.</string>
     <string name="customize_fine_facts_about">Each fact on its own, on every page.</string>
     <string name="customize_page_rows">Rows on this page</string>
@@ -88,10 +88,10 @@
     <string name="customize_true_black_detail">Pure black behind every page, for OLED screens</string>
     <string name="customize_ground_near_black">Near-black</string>
     <string name="customize_ground_black">True black</string>
-    <string name="customize_ground_light">Light</string>
-    <string name="customize_title_themes">Title themes</string>
+    <string name="customize_title_themes">Character art</string>
     <string name="customize_title_themes_detail">The title's character art stands in its picture</string>
-    <string name="customize_atmosphere_note">Moving scenes and backgrounds are chosen on the TV.</string>
+    <string name="customize_atmosphere_plain">Plain</string>
+    <string name="customize_atmosphere_note">Animated scenes, backgrounds and holiday effects are chosen on the TV.</string>
     <plurals name="customize_changes">
         <item quantity="one">%1$d change from %2$s</item>
         <item quantity="other">%1$d changes from %2$s</item>

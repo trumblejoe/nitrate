@@ -95,6 +95,7 @@ internal fun Modifier.saysChanged(changed: Boolean): Modifier {
  * A setting with several choices: a line saying the one in use, which opens under itself into the list of them.
  * Moving through the list tries each ([onTry], shown on the page beside); OK chooses ([onPick]); Back, or moving off
  * the list, leaves the setting as it was ([onTry] with null). [current] null: none of them is in use, [shown] says what is.
+ * [few]: those listed first, the rest (but the one in use, which always shows) coming under [more].
  */
 @Composable
 internal fun <T> ChoiceLine(
@@ -105,6 +106,8 @@ internal fun <T> ChoiceLine(
     shown: String? = null,
     /** Not as the style has it: marked with a dot, and said. */
     changed: Boolean = false,
+    few: List<T>? = null,
+    more: String = "",
     onTry: (T?) -> Unit = {},
     onPick: (T) -> Unit,
 ) {
@@ -147,8 +150,15 @@ internal fun <T> ChoiceLine(
                         else { if (e.type == KeyEventType.KeyUp) line.requestFocus(); true }
                     },
             ) {
-                val at = choices.indexOfFirst { it.value == current }.coerceAtLeast(0)
-                choices.forEachIndexed { i, c ->
+                // As the list opened: choosing one never moves the lines.
+                val rest = remember { if (few == null) emptyList() else choices.filter { it.value !in few && it.value != current }.map { it.value } }
+                var everything by remember { mutableStateOf(false) }
+                // What More adds takes the focus it had; More goes only once that has moved.
+                var adding by remember { mutableStateOf(false) }
+                val added = remember { FocusRequester() }
+                val listed = choices.filter { it.value !in rest } + if (everything) choices.filter { it.value in rest } else emptyList()
+                val at = listed.indexOfFirst { it.value == current }.coerceAtLeast(0)
+                listed.forEachIndexed { i, c -> androidx.compose.runtime.key(c.value) {
                     c.group?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 2.dp)) }
                     val inUse = c.value == current
                     DenseListItem(
@@ -157,8 +167,24 @@ internal fun <T> ChoiceLine(
                         headlineContent = { Text(c.name) },
                         trailingContent = if (inUse) ({ Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }) else null,
                         modifier = Modifier.then(if (i == at) Modifier.focusRequester(start) else Modifier)
+                            .then(if (adding && c.value == rest.firstOrNull()) Modifier.focusRequester(added) else Modifier)
                             .onFocusChanged { if (it.isFocused) { note?.value = ChoiceNote(c.name, c.detail); tried(c.value) } },
                     )
+                } }
+                if (rest.isNotEmpty() && (!everything || adding)) DenseListItem(
+                    selected = false,
+                    onClick = { everything = true; adding = true },
+                    headlineContent = { Text(more) },
+                    trailingContent = { Text("${rest.size}  ›", color = dev.raven.tv.ui.theme.accentText()) },
+                    modifier = Modifier.onFocusChanged { if (it.isFocused) { note?.value = null; tried(null) } },
+                )
+                LaunchedEffect(adding) {
+                    if (!adding) return@LaunchedEffect
+                    repeat(20) {
+                        androidx.compose.runtime.withFrameNanos { }
+                        if (runCatching { added.requestFocus() }.getOrDefault(false)) { adding = false; return@LaunchedEffect }
+                    }
+                    adding = false
                 }
             }
             LaunchedEffect(Unit) {

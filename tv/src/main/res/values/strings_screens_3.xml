@@ -429,11 +429,11 @@
     <string name="effects_settings_reduce_motion">Reduce motion</string>
     <string name="effects_settings_amount">Amount</string>
     <string name="effects_settings_occasions">Occasions</string>
-    <string name="effects_settings_seasonal">Seasonal effects</string>
+    <string name="effects_settings_seasonal">Holiday effects</string>
     <string name="effects_settings_your_dates_line">Your dates: %1$s: %2$s · %3$s</string>
     <string name="effects_settings_dates">Dates</string>
     <string name="effects_settings_preview">Preview</string>
-    <string name="effects_settings_page_themes">Page themes</string>
+    <string name="effects_settings_page_themes">Animated scenes</string>
     <string name="effects_settings_preview_more">Preview\u0020 ›</string>
     <string name="effects_settings_dates_title">%1$s: dates</string>
     <string name="effects_settings_usually">Usually %1$s</string>

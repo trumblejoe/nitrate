@@ -38,7 +38,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -251,8 +250,6 @@ fun CustomizeStage(actions: AppActions, content: @Composable () -> Unit) {
     val window = windowSizeDp()
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val places = remember(window, statusBar) { StagePlaces(window, statusBar) }
-    // The sheet is always dark: whether the pages are is said before it.
-    val lightPages = MaterialTheme.colorScheme.background.luminance() >= 0.5f
     val picture = stringResource(Res.string.customize_page_picture)
     val saved = LocalDisplayPrefs.current
     LaunchedEffect(saved, state.settling) {
@@ -305,7 +302,7 @@ fun CustomizeStage(actions: AppActions, content: @Composable () -> Unit) {
                         .graphicsLayer { if (places.side) translationX = size.width * (1f - open) else translationY = size.height * (1f - open) }
                         .then(if (places.side) Modifier else Modifier.fillMaxSize())
                         .darkGlass(shape, solid = true),
-                ) { OnGlass { CompositionLocalProvider(LocalContentColor provides GlassTitle) { CustomizePages(state, showing, actions, lightPages, covers = !places.side && state.place in COVERING, if (places.side) statusBar else 0.dp) } } }
+                ) { OnGlass { CompositionLocalProvider(LocalContentColor provides GlassTitle) { CustomizePages(state, showing, actions, covers = !places.side && state.place in COVERING, if (places.side) statusBar else 0.dp) } } }
                 if (asking) state.guide?.let { guide -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = open }.background(BEHIND)) { AlwaysDark { GuideQuestion(guide, rememberHomeSample(actions, showing.panel?.vm), actions, saved) { state.back() } } } }
             }
         }
