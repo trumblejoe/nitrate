@@ -574,6 +574,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
         menuPage<LicensesRoute>(nav) { dev.raven.tv.ui.settings.LicensesScreen() }
         menuPage<PrivacyRoute>(nav) { dev.raven.tv.ui.settings.PrivacyScreen() }
         menuPage<SpeedCheckRoute>(nav) { dev.raven.tv.ui.settings.SpeedCheckScreen(container) }
+        menuPage<RestoreMarksRoute>(nav) { dev.raven.tv.ui.settings.RestoreMarksScreen(container) }
         menuPage<QueryAnalyzerRoute>(nav) { dev.raven.tv.ui.settings.QueryAnalyzerScreen(container) }
         menuPage<StatsRoute>(nav) {
             val groups by container.partners.collectAsState()

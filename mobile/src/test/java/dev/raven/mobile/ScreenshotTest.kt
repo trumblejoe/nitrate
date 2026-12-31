@@ -4449,6 +4449,34 @@ class ScreenshotTest {
         check("for Movie Night" in container.problemReportText(report)) { "the report takes the log along" }
     }
 
+    /** Restore my marks: the copies, then what one would change, then restored. */
+    @Test fun restoreMarks() {
+        lateinit var server: dev.raven.testing.FakeServer
+        shoot("phone-restore-marks", setup = { c ->
+            server = c.server as dev.raven.testing.FakeServer
+            server.marks = dev.raven.core.diagnostics.MarksCopies(
+                listOf(
+                    dev.raven.core.diagnostics.MarksCopy("2", 1_798_600_000_000, true, 1_640, 3, 31),
+                    dev.raven.core.diagnostics.MarksCopy("1", 1_798_510_000_000, false, 1_204, 12, 30),
+                ),
+                left = listOf(dev.raven.core.diagnostics.MarksLeft("old", "Sam", 1_798_400_000_000)),
+            )
+            server.marksWork = { job ->
+                if (job.stage == dev.raven.core.diagnostics.MarksJob.Stage.LOOKING) job.copy(stage = dev.raven.core.diagnostics.MarksJob.Stage.READY, total = 440, changes = dev.raven.core.diagnostics.MarksChanges(watched = 2, unwatched = 436, resume = 2, played = 3))
+                else job.copy(stage = dev.raven.core.diagnostics.MarksJob.Stage.DONE, total = 440, done = 440)
+            }
+        }) { a -> dev.raven.mobile.ui.RestoreMarksDialog(a.container) {} }
+        compose.onNodeWithText("Restore").assertDoesNotExist()
+        compose.onNodeWithText("1204 watched · 12 part-way · 30 favourites").performClick()
+        settle(500)
+        compose.onNodeWithText("Marked unwatched again: 436").assertExists()
+        compose.onNodeWithText("Left as they are, played since: 3").assertExists()
+        compose.onNodeWithText("Restore").performClick()
+        settle(500)
+        compose.onNodeWithText("Your marks are restored.").assertExists()
+        check(server.marks.job?.copyId == "1")
+    }
+
     /** "Why is Watched slow?": the plugin that holds every save up, named. */
     @Test fun watchTiming() {
         shoot("phone-watch-timing", setup = { c ->

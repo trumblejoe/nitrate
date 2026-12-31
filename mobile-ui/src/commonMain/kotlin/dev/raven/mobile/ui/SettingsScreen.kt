@@ -182,6 +182,8 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
     val easy = LocalDisplayPrefs.current.easyMode
     // Two-pane Settings (wide windows) shows the page beside the list instead.
     val pane = LocalSettingsPane.current
+    var restoringMarks by remember { mutableStateOf(false) }
+    if (restoringMarks) RestoreMarksDialog(c) { restoringMarks = false }
     fun open(page: SettingsPage) = pane?.invoke(page) ?: actions.nav.navigate(SettingsPageRoute(page.name))
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialQuery) }
     val groupAccount = stringResource(Res.string.settings_screen_group_account)
@@ -202,8 +204,9 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         }
         if (query.isNotBlank()) {
             val found = dev.raven.core.settings.SettingsSearch.find(query, tv = false, admin = account?.isAdmin == true, say = say)
+                .filter { it.place != dev.raven.core.settings.SettingsPlace.MARKS || companion?.features?.contains(dev.raven.core.diagnostics.MarksCopies.FEATURE) == true }
             if (found.isEmpty()) item { Text(stringResource(Res.string.settings_screen_no_match, query), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
-            found.forEach { e -> item(key = "found/${e.place}/${e.title.key}") { Link(e.title.text(), e.place.path.text()) { openPlace(actions, e.place, ::open) } } }
+            found.forEach { e -> item(key = "found/${e.place}/${e.title.key}") { Link(e.title.text(), e.place.path.text()) { if (e.place == dev.raven.core.settings.SettingsPlace.MARKS) restoringMarks = true else openPlace(actions, e.place, ::open) } } }
             return@LazyColumn
         }
         companionUpdates?.takeIf { it.restartNeeded }?.let { u ->
@@ -256,6 +259,7 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         item { Link(stringResource(Res.string.settings_screen_query_analyzer), stringResource(Res.string.settings_screen_query_analyzer_detail)) { actions.nav.navigate(QueryAnalyzerRoute) } }
         item { SendReportRow(c) }
         if (companion?.features?.contains(dev.raven.core.diagnostics.WatchLog.FEATURE) == true) item { WatchLogRow(c) }
+        if (companion?.features?.contains(dev.raven.core.diagnostics.MarksCopies.FEATURE) == true) item { RestoreMarksRow(c) }
         item { LastCrashRow(actions) }
         if (account?.isAdmin == true) {
             item { Link(stringResource(Res.string.settings_screen_household_devices), null) { actions.nav.navigate(HouseholdDevicesRoute) } }
@@ -358,6 +362,8 @@ internal fun openPlace(actions: AppActions, place: dev.raven.core.settings.Setti
         dev.raven.core.settings.SettingsPlace.SKIP_MARKS -> actions.nav.navigate(SkipMarksRoute)
         dev.raven.core.settings.SettingsPlace.MANAGE_SERVER -> actions.nav.navigate(ServerAdminRoute)
         dev.raven.core.settings.SettingsPlace.LICENCES -> actions.nav.navigate(LicensesRoute)
+        // A dialog, which the Settings page itself opens.
+        dev.raven.core.settings.SettingsPlace.MARKS -> Unit
         // The phone's Display page holds what the TV splits into several.
         else -> page(SettingsPage.DISPLAY)
     }

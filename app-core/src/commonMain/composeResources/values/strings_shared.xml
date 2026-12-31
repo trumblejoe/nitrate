@@ -2261,6 +2261,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_phone_check">Tools › Checkup › Check with your phone</string>
     <string name="splace_overview">Tools › Checkup › Library playback overview</string>
     <string name="splace_speed_check">Tools › Server speed check</string>
+    <string name="splace_marks">Tools › Restore my marks</string>
     <string name="splace_query_analyzer">Tools › Query analyzer</string>
     <string name="splace_household">Tools › Household devices</string>
     <string name="splace_watch_orders">Tools › Watch orders</string>
@@ -2562,6 +2563,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_library_playback_overview_find">converted transcoded titles test play</string>
     <string name="ssearch_server_speed_check">Server speed check</string>
     <string name="ssearch_server_speed_check_find">slow network latency watched unwatched plugins</string>
+    <string name="ssearch_marks">Restore my marks</string>
+    <string name="ssearch_marks_find">backup copy undo watched unwatched resume points favourites favorites mistake</string>
     <string name="ssearch_query_analyzer">Query analyzer</string>
     <string name="ssearch_query_analyzer_find">requests slow server load</string>
     <string name="ssearch_watch_orders">Watch orders</string>

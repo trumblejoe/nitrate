@@ -10448,6 +10448,43 @@ class TvScreenshotTest {
 
     @Test fun speedCheck() = shoot("tv-speed-check") { c -> dev.raven.tv.ui.settings.SpeedCheckScreen(c, startNow = true) }
 
+    /** Restore my marks with the remote: a second OK never restores, and a restore left alone is followed to its end. */
+    @Test fun restoreMarks() {
+        lateinit var c: AppContainer
+        lateinit var server: dev.raven.testing.FakeServer
+        shoot("tv-restore-marks", setup = {
+            c = it
+            server = it.server as dev.raven.testing.FakeServer
+            server.marks = dev.raven.core.diagnostics.MarksCopies(listOf(
+                dev.raven.core.diagnostics.MarksCopy("2", 1_798_600_000_000, true, 1_640, 3, 31),
+                dev.raven.core.diagnostics.MarksCopy("1", 1_798_510_000_000, false, 1_204, 12, 30),
+            ))
+            server.marksWork = { job ->
+                if (job.stage == dev.raven.core.diagnostics.MarksJob.Stage.LOOKING) job.copy(stage = dev.raven.core.diagnostics.MarksJob.Stage.READY, total = 440, changes = dev.raven.core.diagnostics.MarksChanges(watched = 2, unwatched = 436, resume = 2, played = 3))
+                else job.copy(total = 440, done = 12)
+            }
+        }, act = {
+            check(focusedHasText("1640 watched · 3 part-way · 31 favourites")) { "the newest copy has focus" }
+            press("down", "ok")
+            compose.onNodeWithText("Marked unwatched again: 436").assertExists()
+            check(focusedHasText("Cancel")) { "the panel opens on Cancel" }
+            press("ok")
+            check(server.marks.job?.stage == dev.raven.core.diagnostics.MarksJob.Stage.READY) { "nothing restored" }
+            check(focusedHasText("1204 watched · 12 part-way · 30 favourites")) { "back on the copy it was opened from; focused: ${focusedNodes()}" }
+            press("ok")
+            check(server.marks.job?.copyId == "1")
+        }) { dev.raven.tv.ui.settings.RestoreMarksScreen(it) }
+        press("right", "ok")
+        compose.onNodeWithText("Restoring 12 of 440…").assertExists()
+        check(focusedHasText("Close")) { "the same button keeps focus" }
+        press("ok")
+        compose.onNodeWithText("Restoring 12 of 440…").assertDoesNotExist()
+        server.marks = server.marks.copy(job = server.marks.job!!.copy(stage = dev.raven.core.diagnostics.MarksJob.Stage.DONE, done = 440))
+        // The app's own clock, not the page's: it's the app that follows it.
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
+        check(c.marksRestoring.state.value.job?.stage == dev.raven.core.diagnostics.MarksJob.Stage.DONE) { "followed with the panel closed" }
+    }
+
     /** Admins with the Companion: "Why is Watched slow?" names the plugin that holds every save up, reachable with the D-pad. */
     @Test fun watchTiming() = shoot("tv-watch-timing", { c ->
         val s = c.server as dev.raven.testing.FakeServer

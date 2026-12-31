@@ -1632,6 +1632,21 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
     /** The user's own watched marks log (Companion `watchlog`) of the last [days] days, oldest first: the newest [limit] lines. */
     suspend fun watchLog(days: Int, limit: Int): List<dev.raven.core.diagnostics.WatchLogEntry> = unsupported()
 
+    /** The daily copies of the user's own marks (Companion `markscopies`), and how far the last look or restore is. */
+    suspend fun marksCopies(): dev.raven.core.diagnostics.MarksCopies = unsupported()
+
+    /** How far the last look at a copy, or its restoring, is; null: none since the server started. */
+    suspend fun marksJob(): dev.raven.core.diagnostics.MarksJob? = null
+
+    /** Has the server work out what restoring [copyId] would change ([marksJob] says it when it's ready). */
+    suspend fun lookAtMarks(copyId: String): dev.raven.core.diagnostics.MarksJob = unsupported()
+
+    /** Has the server restore [copyId], after copying the marks as they are ([marksJob] says how far it is). */
+    suspend fun restoreMarks(copyId: String): dev.raven.core.diagnostics.MarksJob = unsupported()
+
+    /** Gives the copies of [accountId], no longer on the server, to the account of the same name (admins). */
+    suspend fun handOverMarks(accountId: String): dev.raven.core.diagnostics.MarksCopies = unsupported()
+
     /** The admin's last watch-change timing, as it stands (null: none). */
     suspend fun watchTimingReport(): dev.raven.core.diagnostics.WatchTimingReport? = null
 
