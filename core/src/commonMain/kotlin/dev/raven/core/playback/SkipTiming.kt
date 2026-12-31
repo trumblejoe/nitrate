@@ -15,6 +15,23 @@ class SkipTiming {
     private var bytes = 0L
     private var loaded: Long? = null
     private var bytesToPlace = 0L
+    /** Where the skip about to begin lands, and the log's words on it ([landed]); then those of the one under way. */
+    private var landing: Pair<Long, String>? = null
+    private var landingSaid: String? = null
+
+    /** The Skip button asked for [askedMs], between full frames at [beforeMs] and [afterMs] (null: none known), and lands at [landsMs] ([SkipLanding]); [began] follows. */
+    fun landed(askedMs: Long, beforeMs: Long?, afterMs: Long?, landsMs: Long) {
+        val around = listOfNotNull(
+            beforeMs?.let { "${seconds(askedMs - it)} after a full frame" }, // English on purpose: the playback log
+            afterMs?.let { "${seconds(it - askedMs)} before the next" }, // English on purpose: the playback log
+        ).joinToString(" and ").ifEmpty { "with no full frame known near it" } // English on purpose: the playback log
+        val went = when {
+            landsMs < askedMs -> "so it went back to that one" // English on purpose: the playback log
+            landsMs > askedMs -> "so it went on to that one" // English on purpose: the playback log
+            else -> "and it went exactly there" // English on purpose: the playback log
+        }
+        landing = landsMs to "the skipped part ends $around, $went" // English on purpose: the playback log
+    }
 
     /** Goes up with each skip, so that what an earlier one still reads isn't counted for this one ([read]). */
     var number = 0
@@ -32,6 +49,8 @@ class SkipTiming {
         bytes = 0
         loaded = null
         bytesToPlace = 0
+        landingSaid = landing?.takeIf { it.first == toMs }?.second
+        landing = null
     }
 
     /** [count] bytes of the file came, through a request made since skip [number]. */
@@ -55,6 +74,7 @@ class SkipTiming {
         fun since(ms: Long) = seconds(ms - start)
         // English on purpose, all of it: the playback log.
         return buildList {
+            landingSaid?.let(::add)
             frameMs?.let { add(if (toMs - it < 50) "it's on a full frame" else "the full frame before it is ${seconds(toMs - it)} back") } // English on purpose: the playback log
             val first = firstBytes
             val there = loaded

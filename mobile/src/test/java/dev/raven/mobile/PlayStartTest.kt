@@ -151,12 +151,23 @@ class PlayStartTest {
                 }
                 assertEquals(session.eventLog().joinToString("\n"), androidx.media3.common.Player.STATE_READY, session.player.playbackState)
                 val at = session.player.currentPosition
-                // A skip to between two full frames says how far back the one before is, once it plays again.
-                session.skipTo(9_000, dev.raven.core.playback.SkipBy.SKIP_BUTTON)
-                fun told() = session.eventLog().firstOrNull { "Playing again" in it }
-                while (told() == null && System.currentTimeMillis() < end) { ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.MILLISECONDS); Thread.sleep(5) }
-                println("SKIPTOLD ${told()}")
-                assert(told()?.contains("the full frame before it is 4.0 s back") == true) { session.eventLog().joinToString("\n") }
+                // Skips say how far the full frames were, once it plays again. The controls go exactly where asked; the Skip
+                // button to the one before when it's near, else on to the next when that is, else exactly there too.
+                var skips = 0
+                fun skip(to: Long, by: dev.raven.core.playback.SkipBy, lands: Long, says: String) {
+                    fun told() = session.eventLog().filter { "Playing again" in it }
+                    val by20s = System.currentTimeMillis() + 20_000
+                    session.player.pause()
+                    session.skipTo(to, by)
+                    while (told().size == skips && System.currentTimeMillis() < by20s) { ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.MILLISECONDS); Thread.sleep(5) }
+                    assert(told().size == ++skips && says in told().last()) { "$to by $by: " + session.eventLog().joinToString("\n") }
+                    assertEquals("$to by $by", lands.toDouble(), session.player.currentPosition.toDouble(), 100.0)
+                }
+                skip(9_000, dev.raven.core.playback.SkipBy.CONTROLS, 9_000, "the full frame before it is 4.0 s back")
+                skip(11_400, dev.raven.core.playback.SkipBy.SKIP_BUTTON, 10_000, "1.4 s after a full frame and 3.6 s before the next, so it went back to that one; it's on a full frame")
+                skip(19_300, dev.raven.core.playback.SkipBy.SKIP_BUTTON, 20_000, "4.3 s after a full frame and 0.7 s before the next, so it went on to that one; it's on a full frame")
+                skip(12_500, dev.raven.core.playback.SkipBy.SKIP_BUTTON, 12_500, "2.5 s after a full frame and 2.5 s before the next, and it went exactly there")
+                skip(11_400, dev.raven.core.playback.SkipBy.CONTROLS, 11_400, "the full frame before it is 1.4 s back")
                 session.release()
                 return at
             }
