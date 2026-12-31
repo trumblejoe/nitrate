@@ -740,7 +740,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<YouRoute> { YouScreen(actions) }
             screen<CustomPageRoute> { entry ->
                 val route = entry.toRoute<CustomPageRoute>()
-                CustomPageScreen(actions, route.pageId, route.editNow)
+                PageFacts(dev.raven.core.pages.PageKeys.custom(route.pageId)) { CustomPageScreen(actions, route.pageId, route.editNow) }
             }
             screen<PersonRoute> { entry ->
                 val route = entry.toRoute<PersonRoute>()

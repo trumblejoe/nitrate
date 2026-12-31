@@ -2155,6 +2155,21 @@ class ScreenshotTest {
         compose.onNodeWithText("You changed").assertExists()
     }
 
+    /** Home's own information: less is written there and nowhere else, until it's the same as every page again. */
+    @Test fun customizePageInformation() {
+        fun open() { inSheet("Home only"); compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Title themes")); compose.onAllNodes(androidx.compose.ui.test.hasText("Information") and androidx.compose.ui.test.hasText("Same as every page")).onFirst().performClick(); compose.waitForIdle(); settle(700) }
+        shoot("phone-customize-page-information", act = { openCustomize(); open(); tapInSheet("Minimal"); settle(1_000) }) { MainScreen(it) {} }
+        fun home() = dev.raven.core.pages.PageInformation.forPage(prefsNow(), PageKeys.HOME)
+        settleUntil("Home alone says less") { !home().genres && prefsNow().genres }
+        tapInSheet("Fine-tune")
+        compose.onAllNodesWithText("Taglines").assertCountEquals(0)
+        tapInSheet("Genres")
+        settleUntil("genres back on Home alone") { home().genres && !home().overview && prefsNow().overview }
+        compose.onNodeWithContentDescription("Back").performClick(); settle(700)
+        tapInSheet("Same as every page")
+        settleUntil("the same as every page") { prefsNow().pageInformation.isEmpty() }
+    }
+
     @Test fun customizeAtmosphere() = shoot("phone-customize-atmosphere", act = { openCustomize(); tapInSheet("Atmosphere"); tapInSheet("True black") }) { MainScreen(it) {} }
 
     /** What's changed since the style, by page: Home's rows fold out of one line, each with Undo; Back to Glass asks first. */

@@ -32,7 +32,7 @@ data class GuidedLook(
         layout?.let { p = PageLooks.choose(p, pageKey, it, everyPage = true) }
         // A layout of one title at a time has no cards: an answer about them given before it was chosen waits.
         if (rows != null && asksRows(p)) p = p.copy(rowLook = rows.pick?.apply(p.rowLook ?: RowDisplay())?.normalized())
-        information?.let { p = it.apply(p) }
+        information?.let { p = PageInformation.likeEveryPage(PageInformation.changeEvery(p, it::apply), pageKey) }
         ambience?.let {
             p = Atmosphere.withBackdrop(p, pageKey, it.backdrop, everyPage = true)
             p = Atmosphere.withTheme(p, pageKey, it.theme, everyPage = true)

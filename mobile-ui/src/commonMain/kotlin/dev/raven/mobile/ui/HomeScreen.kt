@@ -147,9 +147,17 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
     // A pinned page: its rows in Home's place, Back to Home itself.
     section.customPageId?.let { pageId ->
         dev.raven.mobile.platform.PlatformBackHandler(enabled = true) { sectionId = null }
-        androidx.compose.runtime.key(pageId) { HomePinnedPage(actions, pageId, section.label.text(), modifier, onSearch, homeTitle) }
+        androidx.compose.runtime.key(pageId) { PageFacts(PageKeys.custom(pageId)) { HomePinnedPage(actions, pageId, section.label.text(), modifier, onSearch, homeTitle) } }
         return
     }
+    PageFacts(PageKeys.HOME) { HomePage(actions, modifier, onSearch, homeName, homeTitle, asked) }
+}
+
+/** Home itself: its rows, under the title to carry on with where it opens on that. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun HomePage(actions: AppActions, modifier: Modifier, onSearch: () -> Unit, homeName: String, homeTitle: (@Composable () -> Unit)?, asked: CustomizePlace?) {
+    val container = actions.container
     // How Home opens decides its rows' looks until the user picks one for a row.
     val user = container.server.userId
     val vm = viewModel(key = "home") {

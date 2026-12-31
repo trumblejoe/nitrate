@@ -45,6 +45,7 @@ import dev.raven.android.AppContainer
 import dev.raven.android.viewmodel.RowsViewModel
 import dev.raven.core.pages.DisplayPrefs
 import dev.raven.core.pages.PageKeys
+import dev.raven.core.pages.PageInformation
 import dev.raven.core.pages.PageLooks
 import dev.raven.core.pages.PageArrangement
 import dev.raven.core.rows.MediaRow
@@ -337,7 +338,7 @@ internal class CustomizeScope(
 /**
  * Customize: a panel down the right with the page whole beside it, made smaller, so every change shows at once. It
  * goes from widest to narrowest: the style, then its parts for every page (colors, layout, rows, information,
- * atmosphere), then layout, rows and atmosphere for this page alone. Each is a short list with everything finer under
+ * atmosphere), then all but the colors for this page alone. Each is a short list with everything finer under
  * Fine-tune. Back goes a step back, then closes.
  */
 @Composable
@@ -454,12 +455,18 @@ private fun keptApart(scope: CustomizeScope, question: CustomizeQuestion): Strin
     val has: (String) -> Boolean = when (question) {
         CustomizeQuestion.LAYOUT -> { key -> PageLooks.hasOwn(scope.prefs, key) }
         CustomizeQuestion.ATMOSPHERE -> { key -> dev.raven.core.pages.Atmosphere.hasOwn(scope.prefs, key) }
+        CustomizeQuestion.INFORMATION -> { key -> PageInformation.hasOwn(scope.prefs, key) }
         else -> return null
+    }
+    val stays = when (question) {
+        CustomizeQuestion.LAYOUT -> R.string.customize_own_layout_stays
+        CustomizeQuestion.INFORMATION -> R.string.customize_own_information_stays
+        else -> R.string.customize_own_atmosphere_stays
     }
     val others = rememberLayoutPages(scope.container).filter { (key, _) -> key != scope.owner && has(key) }.map { it.second }
     val here = if (scope.owner == PageKeys.MORE_FROM) stringResource(R.string.customize_panel_this_page) else scope.name
     return listOfNotNull(
-        if (has(scope.owner)) stringResource(if (question == CustomizeQuestion.LAYOUT) R.string.customize_own_layout_stays else R.string.customize_own_atmosphere_stays, here) else null,
+        if (has(scope.owner)) stringResource(stays, here) else null,
         if (others.isEmpty()) null else stringResource(R.string.customize_applies_own, others.joinToString(", ")),
     ).joinToString(" ").ifEmpty { null }
 }

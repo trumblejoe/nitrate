@@ -53,6 +53,7 @@ import dev.raven.core.pages.LayoutPreset
 import dev.raven.core.pages.LetterBarPlace
 import dev.raven.core.pages.OwnRowLook
 import dev.raven.core.pages.PageArrangement
+import dev.raven.core.pages.PageInformation
 import dev.raven.core.pages.PageKeys
 import dev.raven.core.pages.PageLook
 import dev.raven.core.pages.PageLooks
@@ -216,6 +217,11 @@ private fun PageOnly(scope: CustomizeScope, rows: RowsNow, saved: List<dev.raven
             about = stringResource(R.string.customize_rows_about), changed = own > 0 && style != null,
         ) { nav.thisRow = false; nav.open(CustomizeQuestion.ROWS, page = true) }
     }
+    Way(
+        stringResource(R.string.customize_information), place(CustomizeQuestion.INFORMATION),
+        value = if (PageInformation.hasOwn(prefs, scope.owner)) PageInformation.level(prefs, scope.owner)?.label?.text() ?: stringResource(R.string.customize_panel_your_own) else same,
+        about = stringResource(R.string.customize_information_about),
+    ) { nav.open(CustomizeQuestion.INFORMATION, page = true) }
     Way(
         stringResource(R.string.customize_atmosphere), place(CustomizeQuestion.ATMOSPHERE),
         value = if (Atmosphere.hasOwn(prefs, scope.owner)) dev.raven.core.pages.GuidedLook.ambience(prefs, scope.owner).label.text() else same,
@@ -685,33 +691,50 @@ private fun EveryRow(scope: CustomizeScope, rows: RowsNow, row: MediaRow, displa
 
 // ---- Information ----
 
+/** How much is written: a [level], the user's own mix (null), or for one page the [same] as every page. */
+private data class InformationPick(val level: InformationLevel?, val same: Boolean = false)
+
+/** [change] kept where this place in the panel reaches: for every page that has no information of its own, or for this page alone. */
+private fun CustomizeScope.withInformation(prefs: DisplayPrefs, change: (DisplayPrefs) -> DisplayPrefs): DisplayPrefs =
+    if (everyPage) PageInformation.changeEvery(prefs, change) else PageInformation.change(prefs, owner, change)
+
 internal fun LazyListScope.informationQuestion(scope: CustomizeScope, first: FocusRequester) = item(key = "information") {
-    val current = InformationLevel.matching(scope.prefs)
-    val own = if (current == null) listOf(Choice<InformationLevel?>(null, stringResource(R.string.customize_panel_your_own), stringResource(R.string.customize_information_own_detail))) else emptyList()
+    val prefs = scope.prefs
+    val every = scope.everyPage
+    val same = InformationPick(null, same = true)
+    val current = when {
+        every -> InformationPick(InformationLevel.matching(prefs))
+        !PageInformation.hasOwn(prefs, scope.owner) -> same
+        else -> InformationPick(PageInformation.level(prefs, scope.owner))
+    }
+    val likeEvery = if (every) emptyList() else listOf(Choice(same, stringResource(R.string.customize_same_as_every), stringResource(R.string.customize_same_as_every_information, informationCalled(prefs))))
+    val own = if (current == InformationPick(null)) listOf(Choice(current, stringResource(R.string.customize_panel_your_own), stringResource(R.string.customize_information_own_detail))) else emptyList()
+    fun picked(p: DisplayPrefs, pick: InformationPick): DisplayPrefs =
+        if (pick.same) PageInformation.likeEveryPage(p, scope.owner) else pick.level?.let { l -> scope.withInformation(p, l::apply) } ?: p
     Column {
         ChoiceList(
-            own + InformationLevel.entries.map { Choice<InformationLevel?>(it, it.label.text(), it.detail.text()) }, current, scope.start(first),
-            onTry = { l -> scope.tryOut(l?.let { { p: DisplayPrefs -> it.apply(p) } }) },
-        ) { l -> if (l != null) scope.save { l.apply(it) } }
+            likeEvery + own + InformationLevel.entries.map { Choice(InformationPick(it), it.label.text(), it.detail.text()) }, current, scope.start(first),
+            onTry = { l -> scope.tryOut(l?.let { { p: DisplayPrefs -> picked(p, it) } }) },
+        ) { l -> scope.save { picked(it, l) } }
         FineTune(scope, CustomizeQuestion.INFORMATION, first, R.string.customize_information_fine)
     }
 }
 
 internal fun LazyListScope.informationFine(scope: CustomizeScope, first: FocusRequester) = item(key = "information-fine") {
-    val prefs = scope.prefs
+    val prefs = if (scope.everyPage) scope.prefs else PageInformation.forPage(scope.prefs, scope.owner)
     Column {
-        shownToggles().forEachIndexed { i, (label, get, set) ->
-            Switched(label, get(prefs), if (i == 0) Modifier.focusRequester(first) else Modifier) { scope.save { set(it, !get(it)) } }
+        shownToggles(titlePages = scope.everyPage).forEachIndexed { i, (label, get, set) ->
+            Switched(label, get(prefs), if (i == 0) Modifier.focusRequester(first) else Modifier) { scope.save { scope.withInformation(it) { p -> set(p, !get(p)) } } }
         }
         ChoiceLine(
             stringResource(R.string.pages_progress), ProgressStyle.entries.map { Choice(it, it.label.text()) }, prefs.progress,
             changed = prefs.style?.let { it.settings.progress != prefs.progress } == true,
-            onTry = { s -> scope.tryOut(s?.let { { p: DisplayPrefs -> p.withProgress(it) } }) },
-        ) { s -> scope.save { it.withProgress(s) } }
+            onTry = { s -> scope.tryOut(s?.let { { p: DisplayPrefs -> scope.withInformation(p) { i -> i.withProgress(it) } } }) },
+        ) { s -> scope.save { scope.withInformation(it) { p -> p.withProgress(s) } } }
         ChoiceLine(
             stringResource(R.string.pages_episode_pictures), EpisodePictures.entries.map { Choice(it, it.label.text(), stringResource(R.string.pages_episode_pictures_detail)) }, prefs.episodePictures,
-            onTry = { e -> scope.tryOut(e?.let { { p: DisplayPrefs -> p.copy(episodePictures = it) } }) },
-        ) { e -> scope.save { it.copy(episodePictures = e) } }
+            onTry = { e -> scope.tryOut(e?.let { { p: DisplayPrefs -> scope.withInformation(p) { i -> i.copy(episodePictures = it) } } }) },
+        ) { e -> scope.save { scope.withInformation(it) { p -> p.copy(episodePictures = e) } } }
     }
 }
 
