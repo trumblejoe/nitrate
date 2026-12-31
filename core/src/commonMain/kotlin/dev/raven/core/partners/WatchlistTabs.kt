@@ -1,7 +1,6 @@
 package dev.raven.core.partners
 
 import dev.raven.core.model.MediaItem
-import dev.raven.core.model.formatRuntime
 import dev.raven.core.playlists.PlaylistRuns
 import dev.raven.core.playlists.Watchlist
 import dev.raven.core.rows.ContinueAndNext
@@ -34,10 +33,10 @@ object WatchlistTabs {
         if (row.key != ContinueAndNext.KEY && !row.mixesNext) row
         else dev.raven.core.playlists.Watchlists.withoutAway(row.items, dev.raven.core.playlists.Watchlists.away(lists).keys).let { if (it.size == row.items.size) row else row.copy(items = it) }
 
+    /** Under the name: whether its first card is part way or next, never how long is left of it. */
     private fun tab(id: String, name: Words, cards: List<MediaItem>, opens: String?): TogetherTab {
-        val first = cards.first()
-        val left = first.takeIf(ContinueAndNext::started)?.let { c -> c.runtimeMs?.let { it - c.user.positionMs }?.takeIf { it >= 60_000 }?.let { words("partners_tab_left", formatRuntime(it)) } ?: ContinueAndNext.IN_PROGRESS }
-        return TogetherTab(id, name, left ?: words("partners_tab_next"), bright = false, people = emptyList(), cards = cards.map { it.cardId }, opens = opens)
+        val status = if (ContinueAndNext.started(cards.first())) ContinueAndNext.IN_PROGRESS else words("partners_tab_next")
+        return TogetherTab(id, name, status, bright = false, people = emptyList(), cards = cards.map { it.cardId }, opens = opens)
     }
 
     /** [row] with only the shown name's cards; without names, only the user's own (a list just deleted is still in the row until it's made again). */
