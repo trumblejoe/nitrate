@@ -17,6 +17,7 @@ import dev.raven.core.plugins.GuardChoice
 import dev.raven.core.plugins.GuardDecision
 import dev.raven.core.plugins.PlaybackGuard
 import dev.raven.core.plugins.PluginHost
+import dev.raven.core.plugins.step
 import dev.raven.core.writing.UserRef
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -775,6 +776,9 @@ object WatchPartners {
     /** Groups can be named, by any member (`renameGroup`, [WatchGroup.name]). */
     const val NAMES_FEATURE = "groupnames"
 
+    /** The Companion says what the groups have to say about one title (`partnersPlaying`). */
+    const val PLAYING_FEATURE = "groupplaying"
+
     /** The longest name a group can have, as the server keeps it. */
     const val NAME_LENGTH = 40
 
@@ -1230,10 +1234,12 @@ class WatchPartnersPlugin : PlaybackGuard {
     suspend fun refusedInSession(host: PluginHost, groupId: String, item: MediaItem): Words? {
         if (item.user.played) return null
         if (!host.server.companionOffers(WatchPartners.FEATURE)) return null
-        val each = runCatching { host.server.partners() }.getOrNull()?.each(groupId).orEmpty()
+        val playing = groupsPlaying(item, host)
+        val each = playing?.filter { it.id == groupId || (GroupIds.title(groupId) == null && GroupIds.same(it.id, groupId)) }
+            ?: runCatching { host.server.partners() }.getOrNull()?.each(groupId).orEmpty()
         // Out in one of the group's titles that holds it is enough, when it wasn't said which it's for.
         var why: Words? = null
-        val orders = holding(each.flatMap { g -> g.titles.map { it.id } }.distinct(), item, host)
+        val orders = if (playing != null) ordersOf(each) else holding(each.flatMap { g -> g.titles.map { it.id } }.distinct(), item, host)
         for (g in each) for (title in g.titles.map { it.id }.distinct()) {
             val order = orders[title] ?: continue
             if (!g.locked || g.schedule?.limits != true || !g.locks(item.id, order)) return null
@@ -1242,8 +1248,15 @@ class WatchPartnersPlugin : PlaybackGuard {
         return why
     }
 
+    /** The groups with something to say about [item], as the Companion tells them in one light answer; null: it can't, or didn't (every group is read instead). */
+    private suspend fun groupsPlaying(item: MediaItem, host: PluginHost): List<WatchGroup>? = runCatching { host.server.partnersPlaying(item.id) }.getOrNull()
+
+    /** The titles of [groups] ([groupsPlaying]), each with its parts in watching order; its own before a broadcast schedule's ([GroupTitle.order] goes first there anyway). */
+    private fun ordersOf(groups: List<WatchGroup>): Map<String, List<String>> =
+        groups.flatMap { it.titles }.sortedBy { it.broadcastYear != null }.distinctBy { it.id }.associate { it.id to it.order.orEmpty() }
+
     /**
-     * Those of [titles] that hold [item], in the order given, each with its parts in watching order.
+     * For a Companion that can't tell the groups playing [item] itself: those of [titles] that hold [item], in the order given, each with its parts in watching order.
      * Play waits for this, and most of a group's titles have nothing to do with what's played: another
      * show or film is ruled out by what it is, a playlist or collection by what it lists, and only one
      * that holds [item] is read whole (every show in it). All side by side, never one after another.
@@ -1294,12 +1307,13 @@ class WatchPartnersPlugin : PlaybackGuard {
         if (origin != null) answer(host, item, origin) else cancelled(item, host)
         if (!item.isPlayable) return GuardDecision.Allow
         if (!host.server.companionOffers(WatchPartners.FEATURE)) return GuardDecision.Allow
-        val info = runCatching { host.server.partners() }.getOrNull() ?: return GuardDecision.Allow
+        val playing = step("its groups") { groupsPlaying(item, host) }
+        val groups = playing ?: step("all groups") { runCatching { host.server.partners() }.getOrNull() }?.groups ?: return GuardDecision.Allow
         val card = (origin as? PlayOrigin.GroupCard)?.groupId
         val mine = origin == PlayOrigin.ForMyself
         fun held(g: WatchGroup) = g.schedule?.limits == true && g.titles.any { it.lockedFromId != null && g.asksAbout(it.id, card) }
         fun unseen(g: WatchGroup) = g.together && g.titles.any { it.togetherFromId != null && g.asksAbout(it.id, card) }
-        val asking = info.groups.filter { g ->
+        val asking = groups.filter { g ->
             when {
                 !held(g) && !unseen(g) -> false
                 g.locked -> true
@@ -1312,7 +1326,8 @@ class WatchPartnersPlugin : PlaybackGuard {
         val together = host.together
         val present = together?.participants().orEmpty().map { it.lowercase() }.toSet()
         val session = runCatching { together?.sessionId() }.getOrNull()
-        for ((title, order) in holding(asking.flatMap { g -> g.titles.map { it.id } }.distinct(), item, host)) {
+        val orders = if (playing != null) ordersOf(asking) else step("their titles") { holding(asking.flatMap { g -> g.titles.map { it.id } }.distinct(), item, host) }
+        for ((title, order) in orders) {
             val room = roomOn(host, title)
             val verdicts = asking.filter { it.asksAbout(title, card) }.mapNotNull { g ->
                 // With someone from the group, in a live session or the same room (or a session started for it): that's watching together.

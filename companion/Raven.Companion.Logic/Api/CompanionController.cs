@@ -95,6 +95,8 @@ public class CompanionController : ControllerBase
         features.Add("groupwatch");
         // A group's own name, changed by any member (PUT /Raven/Partners/Groups/{id}/Name, GroupView.Name, IncomingView.GroupName).
         features.Add("groupnames");
+        // What the caller's groups say about one title as it is about to play (GET /Raven/Partners/Playing/{itemId}).
+        features.Add("groupplaying");
         features.Add("invitebatch");
         // A new group's name, sent with its invites (PartnerRequestPost.Name).
         features.Add("invitename");

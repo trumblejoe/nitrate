@@ -138,6 +138,17 @@ inline fun <T> timing(what: String, took: (String, Long) -> Unit, block: () -> T
     return block().also { took(what, from.elapsedNow().inWholeMilliseconds) }
 }
 
+/** Hears how long the steps inside one check took ([step]), for the playback log. */
+internal class CheckSteps(val took: (what: String, ms: Long) -> Unit) : kotlin.coroutines.AbstractCoroutineContextElement(CheckSteps) {
+    companion object Key : kotlin.coroutines.CoroutineContext.Key<CheckSteps>
+}
+
+/** Runs [block], one step of a check, telling [PluginRegistry.checkBeforePlay]'s caller how long it took (outside a check: just runs it). */
+internal suspend inline fun <T> step(what: String, block: () -> T): T {
+    val steps = kotlin.coroutines.coroutineContext[CheckSteps] ?: return block()
+    return timing(what, steps.took, block)
+}
+
 /** Every plugin in the app, and which are switched on. */
 class PluginRegistry(val all: List<RavenPlugin>, val host: PluginHost) {
     init {
@@ -170,7 +181,7 @@ class PluginRegistry(val all: List<RavenPlugin>, val host: PluginHost) {
         val guards = enabledNow().filterIsInstance<PlaybackGuard>()
         guards.forEach { g -> runCatching { g.noteOrigin(item, host, origin) } }
         val question = coroutineScope {
-            val looking = guards.map { g -> async { timing(g.id, took) { runCatching { g.beforePlay(item, host, origin) }.getOrDefault(GuardDecision.Allow) } } }
+            val looking = guards.map { g -> async(CheckSteps { what, ms -> took("${g.id} ($what)", ms) }) { timing(g.id, took) { runCatching { g.beforePlay(item, host, origin) }.getOrDefault(GuardDecision.Allow) } } }
             looking.firstNotNullOfOrNull { it.await() as? GuardDecision.Ask }.also { looking.forEach { l -> l.cancel() } }
         } ?: return GuardAction.PlayAnyway
         return timing("the question's answer", took) { ask(question) }.also { if (it == GuardAction.Cancel) guards.forEach { g -> g.cancelled(item, host) } }

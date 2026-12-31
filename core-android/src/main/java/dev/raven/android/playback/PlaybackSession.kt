@@ -1670,14 +1670,22 @@ class PlaybackSession(
     private fun watchForHoldUps() {
         holdUpJob?.cancel()
         holdUpJob = scope.launch {
-            val until = android.os.SystemClock.elapsedRealtime() + HOLD_UP_WATCH_MS
-            while (true) {
-                val asked = android.os.SystemClock.elapsedRealtime()
-                if (asked >= until) break
-                delay(HOLD_UP_LOOK_MS)
-                val late = android.os.SystemClock.elapsedRealtime() - asked - HOLD_UP_LOOK_MS
-                if (late >= HOLD_UP_MS) log("The app was held up for $late ms just before this") // English on purpose: the playback log
-            }
+            val watch = HeldUpBy()
+            try {
+                val until = android.os.SystemClock.elapsedRealtime() + HOLD_UP_WATCH_MS
+                while (true) {
+                    val asked = android.os.SystemClock.elapsedRealtime()
+                    if (asked >= until) break
+                    watch.answered()
+                    delay(HOLD_UP_LOOK_MS)
+                    val late = android.os.SystemClock.elapsedRealtime() - asked - HOLD_UP_LOOK_MS
+                    val by = watch.taken()
+                    if (late >= HOLD_UP_MS) {
+                        log("The app was held up for $late ms just before this") // English on purpose: the playback log
+                        by.forEach { log("  busy with: $it") } // English on purpose: the playback log
+                    }
+                }
+            } finally { watch.stop() }
         }
     }
 

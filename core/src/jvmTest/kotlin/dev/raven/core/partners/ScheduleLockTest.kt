@@ -79,6 +79,26 @@ class ScheduleLockTest {
         assertEquals(listOf("bear", "gone", "mine"), read.sorted())
     }
 
+    /** A Companion that says what the groups have to say about one title is asked just that. */
+    @Test fun theGroupsAreNotReadWhereTheCompanionTellsOfOneTitle() = runBlocking {
+        val asked = mutableListOf<String>()
+        val g = WatchGroup("g1", "bear", "Bear", listOf(sam), 0, GroupSchedule(together = true), titleList = listOf(GroupTitle("bear", "Bear", togetherFromId = eps[1].id, order = eps.map { it.id })))
+        val server = java.lang.reflect.Proxy.newProxyInstance(dev.raven.core.MediaServer::class.java.classLoader, arrayOf(dev.raven.core.MediaServer::class.java)) { _, m, args ->
+            asked += m.name
+            when (m.name) {
+                "companionOffers" -> true
+                "partnersPlaying" -> if (args[0] == "elsewhere") emptyList<WatchGroup>() else listOf(g)
+                "getUserId" -> "me"
+                else -> throw UnsupportedOperationException(m.name)
+            }
+        } as dev.raven.core.MediaServer
+        val host = PluginHost(server, noStore)
+        assertEquals(GuardDecision.Allow, WatchPartnersPlugin().beforePlay(MediaItem("elsewhere", "Dune", ItemKind.MOVIE), host, null))
+        assertEquals(GuardDecision.Allow, WatchPartnersPlugin().beforePlay(eps[0], host, null))
+        assertTrue(WatchPartnersPlugin().beforePlay(eps[2], host, null) is GuardDecision.Ask)
+        assertTrue("$asked", asked.none { it == "partners" || it == "cardsFor" || it == "titleItems" })
+    }
+
     private class Session(var names: List<String>, var id: String? = null) : dev.raven.core.plugins.TogetherSession {
         override fun participants() = names
         override fun sessionId() = id

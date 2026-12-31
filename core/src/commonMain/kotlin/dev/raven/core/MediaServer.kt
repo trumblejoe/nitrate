@@ -1056,6 +1056,13 @@ interface MediaServer : dev.raven.core.playlists.WatchOrderServer {
     suspend fun partners(): dev.raven.core.partners.PartnersInfo = unsupported()
 
     /**
+     * The user's groups whose schedule could ask about [itemId] as it plays, each with only the titles
+     * that hold it, their parts in [dev.raven.core.partners.GroupTitle.order]: play waits for it, and
+     * [partners] reads every title of every group. Null: this server can't say.
+     */
+    suspend fun partnersPlaying(itemId: String): List<dev.raven.core.partners.WatchGroup>? = null
+
+    /**
      * Tells [listener] each time [partners] is read, by anyone (Home's Watching together row reads
      * it as it loads), so what a card tap checks against (an invite?) is never older than the row.
      */

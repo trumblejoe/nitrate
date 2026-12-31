@@ -166,6 +166,31 @@ public class JellyfinWatchState : IWatchState
     }
 
     /// <inheritdoc />
+    public bool MayHold(Guid titleId, Guid itemId, Guid userId)
+    {
+        if (titleId == itemId)
+        {
+            return true;
+        }
+
+        if (_users.GetUserById(userId) is not { } user || _library.GetItemById(titleId) is not { } title)
+        {
+            return false;
+        }
+
+        var show = (_library.GetItemById(itemId) as Episode)?.SeriesId;
+        return title switch
+        {
+            Series => titleId == show,
+            MediaBrowser.Controller.Playlists.Playlist p => Lists(p.GetChildren(user, true, new InternalItemsQuery(user))),
+            Folder f => Lists(f.GetChildren(user, true, new InternalItemsQuery(user))),
+            _ => false,
+        };
+
+        bool Lists(IEnumerable<BaseItem> items) => items.Any(i => i.Id == itemId || i.Id == show);
+    }
+
+    /// <inheritdoc />
     public string? Label(Guid itemId) => _library.GetItemById(itemId) is { } item ? Label(item) : null;
 
     /// <inheritdoc />

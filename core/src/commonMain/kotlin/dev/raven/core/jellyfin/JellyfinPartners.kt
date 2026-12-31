@@ -102,6 +102,9 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
         )
     }
 
+    suspend fun playing(itemId: String): List<WatchGroup> =
+        call { client.get("Raven", "Partners", "Playing", itemId) }.decode<List<GroupDto>>().flatMap { it.toModels() }
+
     suspend fun ask(
         toUserId: String?, toName: String?, seriesId: String, seriesName: String, groupId: String?,
         schedule: dev.raven.core.partners.GroupSchedule? = null, titles: List<dev.raven.core.partners.GroupTitle>? = null, batch: String? = null, name: String? = null,

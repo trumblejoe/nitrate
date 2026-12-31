@@ -154,6 +154,13 @@ jobs:
       - name: Android accepts all of the app's code
         if: needs.plan.outputs.mobile == 'true'
         run: tools/verify-apps.sh mobile/build/outputs/apk/release/mobile-release.apk
+      # Gives a report's "busy with" lines their names back (R8's retrace; docs/ci.md).
+      - uses: actions/upload-artifact@v4
+        if: needs.plan.outputs.mobile == 'true'
+        with:
+          name: mobile-mapping
+          path: mobile/build/outputs/mapping/release/mapping.txt
+          retention-days: 90
 
       # Build (build.yml) tests every push to main. Its results are read once the release is built
       # (by then Build has usually finished; otherwise this waits, up to 30 minutes): when its
@@ -430,6 +437,12 @@ jobs:
           name: tv-apk
           path: tv/build/outputs/apk/release/tv-release.apk
           retention-days: 3
+      # Gives a report's "busy with" lines their names back (R8's retrace; docs/ci.md).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-mapping
+          path: tv/build/outputs/mapping/release/mapping.txt
+          retention-days: 90
 
   # The iPhone/iPad app is its own workflow (ios-release.yml): its Mac build takes 30+ minutes, and
   # here it held up every later release (releases queue one at a time). Started once the release

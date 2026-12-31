@@ -282,6 +282,12 @@ public interface IWatchState
     /// <summary>Whether <paramref name="itemId"/> is part of the title (an episode of the show, an item of the list, the film itself).</summary>
     bool Belongs(Guid titleId, Guid itemId, Guid userId);
 
+    /// <summary>
+    /// Whether <paramref name="itemId"/> could be part of the title, told without reading any show's
+    /// episodes: an episode's show, or that show in a list, is enough (<see cref="Order"/> says for sure).
+    /// </summary>
+    bool MayHold(Guid titleId, Guid itemId, Guid userId) => titleId == itemId || Belongs(titleId, itemId, userId);
+
     /// <summary>What the title holds, in watching order (one library read, no watched state).</summary>
     IReadOnlyList<Guid> Order(Guid titleId, Guid userId) => Progress(userId, titleId).Order ?? Array.Empty<Guid>();
 

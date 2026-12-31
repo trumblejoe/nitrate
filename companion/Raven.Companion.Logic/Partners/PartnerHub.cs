@@ -1427,9 +1427,10 @@ public partial class PartnerHub
 
     /// <summary>
     /// The group as [user] sees it; [orders] (each title's parts in order, null: not read) gives
-    /// each title what its schedule holds back now, by the group's record.
+    /// each title what its schedule holds back now, by the group's record. With [only], just those of
+    /// its titles, each with its order and without who can't open it.
     /// </summary>
-    private GroupView View(WatchGroup g, Guid user, IReadOnlyList<GroupWatch> whole, IReadOnlyDictionary<GroupTitle, IReadOnlyList<Guid>>? orders)
+    private GroupView View(WatchGroup g, Guid user, IReadOnlyList<GroupWatch> whole, IReadOnlyDictionary<GroupTitle, IReadOnlyList<Guid>>? orders, IReadOnlySet<GroupTitle>? only = null)
     {
         string Name(Guid m) => _directory.NameOf(m) ?? "Former account";
         var pending = g.Pending is { } p
@@ -1438,10 +1439,11 @@ public partial class PartnerHub
         // Sequential: the titles go one after another, the pace counting across them (what holds
         // each one back is worked out over the whole run, below).
         var run = SequentialLocks(g, whole, orders);
-        var titles = g.Titles.Select(t =>
+        var titles = (only is null ? g.Titles : g.Titles.Where(only.Contains)).Select(t =>
         {
             var record = RecordOf(t, whole);
-            return WithReach(g, user, t.Id, TitleOf(t, record)) with
+            var title = TitleOf(t, record);
+            return (only is null ? WithReach(g, user, t.Id, title) : title with { Order = orders?.GetValueOrDefault(t) }) with
             {
                 RunId = RefOf(g, t),
                 BroadcastYear = t.Broadcast ? g.Schedule?.StartYear(t.Id) : null,
@@ -1477,7 +1479,7 @@ public partial class PartnerHub
                 return new TitleView(
                     t.Id, t.Name, next?.Id, next is null ? null : _broadcasts.Opens(next.Day), null, unwatched,
                     next is null ? null : next.Day.DayNumber - new DateOnly(1970, 1, 1).DayNumber,
-                    order.SequenceEqual(_watch.Order(t.Id, user)) ? null : order);
+                    only is not null || order.SequenceEqual(_watch.Order(t.Id, user)) ? null : order);
             }
 
             var l = ScheduleRules.Of(g.Schedule, order, frontier, at, _time.GetUtcNow());

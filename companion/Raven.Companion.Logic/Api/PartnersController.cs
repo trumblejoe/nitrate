@@ -137,6 +137,10 @@ public class PartnersController : ControllerBase
     [HttpGet("Partners")]
     public ActionResult<PartnersOut> List() => Run(me => new PartnersOut(_partners.Groups(me), _partners.Incoming(me), _partners.Outgoing(me)));
 
+    /// <summary>The caller's groups whose schedule could ask about a title as it is about to play, with only their titles that hold it.</summary>
+    [HttpGet("Partners/Playing/{itemId}")]
+    public ActionResult<IReadOnlyList<GroupView>> Playing([FromRoute] Guid itemId) => Run(me => _partners.GroupsPlaying(me, itemId));
+
     /// <summary>Invites someone to watch a show together. Always answers "sent".</summary>
     [HttpPost("Partners/Requests")]
     public ActionResult<OutgoingView> Ask([FromBody] PartnerRequestPost body) =>

@@ -779,6 +779,32 @@ public class PartnerTests
     }
 
     [Fact]
+    public void WhatPlaysIsAskedOfTheTitlesHoldingItOnly()
+    {
+        var hub = Hub();
+        hub.Request(Joe, Sam, null, Bear, "The Bear");
+        var gid = hub.Accept(Sam, hub.Incoming(Sam).Single().Id).Id;
+        hub.AddTitle(Joe, gid, Sev, "Severance");
+        // A group that only keeps track has nothing to ask.
+        Assert.Empty(hub.GroupsPlaying(Joe, Ep2));
+        hub.ProposeSchedule(Joe, gid, new GroupSchedule { Together = true });
+        hub.Vote(Sam, gid, hub.Groups(Sam).Single().Pending!.Id, yes: true);
+
+        _watch.Reads = 0;
+        var title = hub.GroupsPlaying(Joe, Ep2).Single().Titles!.Single();
+        Assert.Equal(1, _watch.Reads);
+        Assert.Equal((Bear, Ep1), (title.Id, title.TogetherFromId));
+        Assert.Equal(new[] { Ep1, Ep2, Ep3 }, title.Order);
+        // The same as the whole list says of it.
+        Assert.Equal(hub.Groups(Joe).Single().Titles!.Single(t => t.Id == Bear).TogetherFromId, title.TogetherFromId);
+        // Something in none of them, and someone in no group.
+        _watch.Reads = 0;
+        Assert.Empty(hub.GroupsPlaying(Joe, Guid.NewGuid()));
+        Assert.Empty(hub.GroupsPlaying(Kid, Ep2));
+        Assert.Equal(0, _watch.Reads);
+    }
+
+    [Fact]
     public void SchedulesStoredBeforeItReadAsSeparately()
     {
         var old = System.Text.Json.JsonSerializer.Deserialize<GroupSchedule>("{\"Cadence\":\"weekly\",\"Day\":4,\"Hour\":19,\"Minute\":0,\"SoftLock\":false}")!;

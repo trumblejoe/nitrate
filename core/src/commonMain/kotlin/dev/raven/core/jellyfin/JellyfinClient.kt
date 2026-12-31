@@ -2267,6 +2267,9 @@ class JellyfinClient(
     override suspend fun privacy() = partnersApi.privacy()
     override suspend fun setPrivacy(private: Boolean) = partnersApi.setPrivacy(private)
     override suspend fun partnerPeople() = partnersApi.people()
+    override suspend fun partnersPlaying(itemId: String) =
+        if (companionHas(dev.raven.core.partners.WatchPartners.PLAYING_FEATURE)) partnersApi.playing(itemId) else null
+
     override suspend fun partners() = partnersApi.list().also { info ->
         // The groups changed (someone joined, left, or moved on): each show's group progress is asked afresh.
         if (lastPartners?.let { it.first == accountKey && it.second == info } != true) {

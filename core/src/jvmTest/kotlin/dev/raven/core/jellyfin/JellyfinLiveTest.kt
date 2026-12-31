@@ -1133,6 +1133,20 @@ class JellyfinLiveTest {
             val came = answer.cards.associateBy { it.id }
             cards.values.forEach { c -> assertTrue("${c.item.name} came along", c.item.id in came) }
             assertEquals(me.cardsFor(listOf(episodes[1].id)).single().let { it.name to it.images }, came.getValue(episodes[1].id).let { it.name to it.images })
+
+            // As one of them is about to play: only the titles holding it, held back as the whole list says.
+            assertEquals("nothing to ask without a schedule", emptyList<dev.raven.core.partners.WatchGroup>(), me.partnersPlaying(episodes[2].id))
+            me.proposeSchedule(groups.of(show.id), dev.raven.core.partners.GroupSchedule(together = true))
+            theirs.partners().groups.of(show.id).let { id -> theirs.voteSchedule(id, theirs.partners().groups.first { it.id == id }.pending!!.id, true) }
+            val whole = me.partners().groups.filter { it.others.any { o -> o.id == other.id } }.flatMap { it.titles }.associateBy { it.id }
+            for ((plays, holding) in listOf(episodes[2].id to setOf(show.id, list), films[0].id to setOf(list, set), films[2].id to setOf(films[2].id))) {
+                val told = me.partnersPlaying(plays)!!.flatMap { it.titles }.associateBy { it.id }
+                assertEquals(holding, told.keys)
+                for ((id, title) in told) {
+                    assertEquals(standings.getValue(id).order, title.order)
+                    assertEquals(whole.getValue(id).togetherFromId, title.togetherFromId)
+                }
+            }
         } finally {
             me.setPlayed(mine.id, false)
             runCatching { me.partners().groups.filter { g -> g.others.any { it.id == other.id } }.map { it.wholeId }.distinct().forEach { me.leaveGroup(it) } }
