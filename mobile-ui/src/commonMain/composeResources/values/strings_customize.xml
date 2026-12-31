@@ -17,7 +17,27 @@
     <string name="customize_information">Information</string>
     <string name="customize_atmosphere">Atmosphere</string>
     <string name="customize_fine_tune">Fine-tune</string>
-    <string name="customize_style_about">The whole look in one choice: colors, lettering, layout and rows. The other four adjust it.</string>
+    <string name="customize_style_about">The whole look in one choice. Another style replaces the colors, layout and rows together, and asks first.</string>
+    <string name="customize_style_sets">Sets colors, layout and rows</string>
+    <string name="customize_style_sets_layouts">Sets layout and rows</string>
+    <string name="customize_parts">Each part on its own</string>
+    <string name="customize_colors">Colors</string>
+    <string name="customize_colors_about">The colors on every page, with the lettering and corners that go with them. Nothing else changes.</string>
+    <!-- A style's name once anything it sets has been changed: "Steady (Custom)" -->
+    <string name="style_custom">%1$s (Custom)</string>
+    <string name="style_use_question">Use the %1$s style?</string>
+    <string name="style_use_detail">It replaces the colors, layout and rows together, with anything you have changed yourself. A TV on the same display profile takes it too, with its menu.</string>
+    <string name="style_use_detail_layouts">It replaces the layout and rows together, with anything you have changed yourself. Your colors stay as they are. A TV on the same display profile takes it too.</string>
+    <string name="style_use_own">Set up on their own</string>
+    <string name="style_use">Use %1$s</string>
+    <plurals name="customize_tv_page_count">
+        <item quantity="one">%1$d page on the TV</item>
+        <item quantity="other">%1$d pages on the TV</item>
+    </plurals>
+    <plurals name="customize_library_count">
+        <item quantity="one">%1$d library</item>
+        <item quantity="other">%1$d libraries</item>
+    </plurals>
     <string name="customize_layout_about">How Home opens, and how your libraries list what is in them.</string>
     <string name="customize_rows_about">How the cards in each row look, on every page.</string>
     <string name="customize_information_about">How much is written about each title.</string>
@@ -36,18 +56,13 @@
     <string name="customize_moved">%1$s, moved</string>
     <string name="customize_hidden">%1$s, hidden</string>
     <string name="customize_look">Look</string>
-    <string name="customize_page_note">Style and Information are the same on every page.</string>
+    <string name="customize_page_note">Style, Colors and Information are the same on every page.</string>
     <string name="customize_home_opens">Home opens on</string>
     <string name="customize_libraries_open">Libraries open as</string>
     <string name="customize_libraries_about">Libraries with a view of their own keep it.</string>
     <string name="customize_more_views">More views</string>
     <string name="customize_more_styles">More styles</string>
-    <string name="customize_style_fine">Theme and accent color</string>
     <string name="customize_style_own_detail">The look you have now, which began from none of the styles. Choosing a style replaces it.</string>
-    <string name="customize_style_everywhere">Use %1$s everywhere</string>
-    <string name="customize_style_everywhere_detail">Rows and libraries you set up yourself keep their own look</string>
-    <string name="customize_style_everywhere_question">Use %1$s everywhere?</string>
-    <string name="customize_style_everywhere_body">Rows and libraries you set up yourself take this style's look as well.</string>
     <string name="customize_every_row">Every row</string>
     <string name="customize_rows_as_they_come">Each its own</string>
     <string name="customize_rows_as_they_come_detail">Every row has the look that suits what is in it, such as posters for films and wide pictures for episodes.</string>

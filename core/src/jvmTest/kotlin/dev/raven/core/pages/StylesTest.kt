@@ -125,4 +125,26 @@ class StylesTest {
         val json = kotlinx.serialization.json.Json { encodeDefaults = false; ignoreUnknownKeys = true }
         assertEquals(picked, json.decodeFromString(DisplayPrefs.serializer(), json.encodeToString(DisplayPrefs.serializer(), picked)))
     }
+
+    @Test fun `a style says what it would replace before it does, and then replaces all of it`() {
+        val mine = Styles.pick(DisplayPrefs(), AppStyle.GLASS).copy(tvMenu = TvMenuStyle.TOP, pageLooks = mapOf("home" to PageLook(arrangement = PageArrangement.STACKED)))
+        val views = mapOf("films" to setOf(BrowseView.LIST))
+        val replaced = Styles.replaces(mine, AppStyle.SIGNAL, tv = true, views, listOf("home/next_up"))
+        assertTrue(StyleChange.Page("home") in replaced && StyleChange.Library("films") in replaced && StyleChange.Row("home/next_up") in replaced)
+        val parts = Styles.byPart(replaced)
+        assertEquals(StylePart.COLORS, parts.first().part)
+        assertEquals(StylePartChange(StylePart.MENU, StyleSetting.MENU, 0), parts.last())
+        // Every setting listed is one that differs, and none differs once it's used.
+        val used = Styles.whole(mine, AppStyle.SIGNAL)
+        assertTrue(Styles.replaces(used, AppStyle.SIGNAL, tv = true).isEmpty() && used.pageLooks.isEmpty())
+        // The phone lists the TV's pages, which go too, but not the TV's settings it doesn't have.
+        val phone = Styles.replaces(mine, AppStyle.SIGNAL, tv = false)
+        assertTrue(StyleChange.Page("home") in phone && StyleChange.Setting(StyleSetting.MENU) !in phone)
+    }
+
+    @Test fun `Steady never says it replaces the colors or the menu`() {
+        val mine = Styles.pick(DisplayPrefs(), AppStyle.PAPER).copy(tvMenu = TvMenuStyle.RADIAL)
+        val parts = Styles.byPart(Styles.replaces(mine, AppStyle.STEADY, tv = true)).map { it.part }
+        assertTrue(StylePart.COLORS !in parts && StylePart.MENU !in parts && StylePart.LAYOUT in parts)
+    }
 }

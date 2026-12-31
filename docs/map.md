@@ -108,6 +108,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Your equipment** (connection, TV, speakers, receiver) | Picture & Sound → "Your equipment"; Checkup's "Speakers" | The same two |
 | **Advanced playback** | Picture & Sound → "Advanced"; What this device plays → a format | The same two |
 | **Speakers** | The start-up prompt; Picture & Sound → Your equipment; the player's More → Speakers; Checkup "Speakers" | The prompt; Picture & Sound → Your equipment; Checkup |
+| **Colors** (the theme, its accent; true black) | Customize → Colors | Customize → Colors; true black in Customize → Atmosphere |
 | **Style** (the whole look) | Customize → Style; first-run setup "Choose your look" | Customize → Style (also from Settings → Display); first-run setup "Choose your look" |
 | **Film, show, season and episode pages** (their look, parts, theme music) | More → "Customize this page" on one; Customize → "Film, show and episode pages"; Settings search | More → "Customize this page" on one; Customize → Information → "Film, show and episode pages"; Settings → Display; Settings search |
 | **Subtitle look** | Settings → Subtitles (everything); first-run setup "Subtitles"; player More → "Subtitle look for this show" | The same |

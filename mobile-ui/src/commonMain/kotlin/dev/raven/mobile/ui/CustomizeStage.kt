@@ -69,7 +69,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Each page of the Customize sheet; [under] is where Back goes. */
 enum class CustomizePlace {
-    MAIN, STYLE, STYLE_FINE, LAYOUT, ROWS, ROWS_FINE, INFORMATION, INFORMATION_FINE, ATMOSPHERE, CHANGES, PAGE_ROWS, ROW,
+    MAIN, STYLE, COLORS, LAYOUT, ROWS, ROWS_FINE, INFORMATION, INFORMATION_FINE, ATMOSPHERE, CHANGES, PAGE_ROWS, ROW,
     /** On a film's, show's, season's or episode's page. */
     TITLE, TITLE_FINE,
     /** Help me choose: the questions one at a time over everything, then the look they make. */
@@ -79,7 +79,6 @@ enum class CustomizePlace {
         MAIN, TITLE -> null
         TITLE_FINE -> TITLE
         ROW -> PAGE_ROWS
-        STYLE_FINE -> STYLE
         ROWS_FINE -> ROWS
         INFORMATION_FINE -> INFORMATION
         else -> MAIN

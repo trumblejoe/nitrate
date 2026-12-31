@@ -401,22 +401,20 @@ class TvScreenshotTest {
         WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
-    /** The theme, in Customize → Style → Fine-tune: the page beside is drawn in the one in focus, and OK keeps it. */
+    /** The theme, in Customize → Colors: the page beside is drawn in the one in focus, and OK keeps it. */
     @Test fun themeSetting() {
         lateinit var container: AppContainer
         fun theme() = runBlocking { container.displaySettings.prefs("user-1").first() }.appTheme
         shoot("tv-customize-theme-poster-board", { c -> container = c; c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.raven.core.look.AppTheme.SOFT)) }, act = {
             openCustomize()
-            question("Style")
-            line("Fine-tune"); press("ok"); settle(900)
-            check(focusedHasText("Theme") && focusedHasText("Soft")) { "it opens on the theme; focused: ${focusedNodes()}" }
-            press("ok"); settle(500)
+            question("Colors")
+            check(focusedHasText("Soft") && shows("Accent color") && shows("Applies to every page")) { "it opens on the colors in use; focused: ${focusedNodes()}" }
             line("Poster board", "up"); settle(500)
             check(theme() == dev.raven.core.look.AppTheme.SOFT) { "trying saves nothing" }
             press("ok")
             settleUntil("the theme is kept") { theme() == dev.raven.core.look.AppTheme.POSTER_BOARD }
             settle(600)
-            check(focusedHasText("Theme") && focusedHasText("Poster board")) { "focused: ${focusedNodes()}" }
+            check(focusedHasText("Poster board")) { "focused: ${focusedNodes()}" }
         }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
     }
 
@@ -2741,7 +2739,7 @@ class TvScreenshotTest {
         }, act = {
             settle(800)
             openCustomize()
-            check(focusedHasText("Style") && focusedHasText("Glass") && listOf("Applies to", "Layout", "Rows", "Information", "Atmosphere").all { shows(it) } && !shows("changes from Glass")) { "the five, each saying what it is; focused: ${focusedNodes()}" }
+            check(focusedHasText("Style") && focusedHasText("Glass") && listOf("Each part on its own", "Applies to", "Colors", "Layout", "Rows", "Information", "Atmosphere").all { shows(it) } && !shows("changes from Glass") && !shows("(Custom)")) { "the style, then its parts, each saying what it is; focused: ${focusedNodes()}" }
             wholeScreen("tv-customize-main")
 
             // Style: moving tries it, whole; leaving puts it back; OK keeps it, focus staying.
@@ -2752,6 +2750,12 @@ class TvScreenshotTest {
             press("down"); settle(800)
             check(focusedHasText("Marquee") && prefs() == start) { "trying saves nothing; focused: ${focusedNodes()}" }
             wholeScreen("tv-customize-style-try")
+            // OK asks, saying what it would replace; Cancel leaves everything as it was.
+            press("ok"); settle(800)
+            check(shows("Use the Marquee style?") && shows("Glass → Marquee") && focusedHasText("Cancel")) { "it asks first; focused: ${focusedNodes()}" }
+            wholeScreen("tv-customize-style-ask")
+            press("ok"); settle(800)
+            check(focusedHasText("Marquee") && prefs() == start) { "Cancel saves nothing; focused: ${focusedNodes()}" }
             line("More styles"); press("ok"); settle(600)
             check(focusedHasText("Archive") || focusedHasText("Poster board") || focusedHasText("Soft")) { "the first added has focus; focused: ${focusedNodes()}" }
             press("back"); settle(600)
@@ -2801,7 +2805,8 @@ class TvScreenshotTest {
             check(prefs().pageThemes.isEmpty()) { "tried only" }
 
             // Everything changed since the style, each with Undo; then closed, step by step.
-            line("from Glass")
+            check(shows("Glass (Custom)")) { "the style says it's been changed" }
+            line("from Glass", "up")
             wholeScreen("tv-customize-main-changed")
             press("ok"); settle(800)
             check(shows("Changed since you picked Glass")) { "every change is listed" }
@@ -6404,8 +6409,8 @@ class TvScreenshotTest {
             c.displaySettings.savePrefs("user-1", dev.raven.core.pages.Styles.pick(DisplayPrefs(), dev.raven.core.pages.AppStyle.PAPER).copy(tvMenu = dev.raven.core.pages.TvMenuStyle.RADIAL, tvAmbientMinutes = 10))
         }, act = {
             check(focusedHasText("Customize")) { "it opens on Customize; focused: ${focusedNodes()}" }
-            check(shows("Paper, with 1 change") && shows("Easy mode") && shows("Main menu") && shows("Menu stops")) { "the style in use at the side, the menu here" }
-            check(listOf("Theme", "Default layout", "What's shown", "Details pages", "Accent colour").none { shows(it) }) { "what a page looks like is in Customize" }
+            check(shows("Paper (Custom)") && shows("Easy mode") && shows("Main menu") && shows("Menu stops")) { "the style in use at the side, the menu here" }
+            check(listOf("Theme", "Default layout", "What's shown", "Details pages", "Accent color").none { shows(it) }) { "what a page looks like is in Customize" }
             press("ok"); settle(200)
             check(customize) { "Customize opens" }
             line("Screensaver")
@@ -6449,7 +6454,7 @@ class TvScreenshotTest {
         movies?.let { dev.raven.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, it, header = {}, onOpen = {}, onPlay = {}) }
     }
 
-    /** Steady from Customize → Style: Home and a library set up on their own are asked about; saying yes gives them it, keeping the theme, the menu and the library's sort. */
+    /** Steady from Customize → Style: it asks first, naming Home and a library set up on their own, which take it too; the colors, the menu and the library's sort stay. */
     @Test fun stylePickSteadyEverywhere() {
         lateinit var c0: AppContainer
         shoot("tv-style-steady-ask", { c ->
@@ -6461,20 +6466,27 @@ class TvScreenshotTest {
             openCustomize()
             question("Style")
             line("Steady"); settle(400)
-            check(shows("Your theme and menu stay as they are")) { "and says what it keeps" }
+            check(shows("Your colors and menu stay as they are")) { "and says what it keeps" }
             compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst().captureRoboImage("build/outputs/roborazzi/tv-style-picker-steady.png")
             press("ok"); settle(800)
-            check(shows("Use Steady on these too?") && shows("Home · Movies")) { "Home and Movies are asked about" }
+            check(shows("Use the Steady style?") && shows("Home · Movies") && !shows("Paper →")) { "Home and Movies are named, the colors not" }
             compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { it[it.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-style-steady-question.png")
-            check(focusedHasText("Use Steady everywhere")) { "focused: ${focusedNodes()}" }
-            press("ok")
+            check(focusedHasText("Cancel")) { "focused: ${focusedNodes()}" }
+            press("right"); press("ok")
             fun now() = runBlocking { c0.displaySettings.prefs("user-1").first() to c0.displaySettings.view("user-1", "browse/lib-movies", dev.raven.core.pages.BrowseOptions()).first() }
             waitFor { now().let { (p, v) -> p.pageLooks.isEmpty() && v.view == dev.raven.core.pages.BrowseView.STEADY } }
             val (p, v) = now()
             check(p.style == dev.raven.core.pages.AppStyle.STEADY && p.appTheme == dev.raven.core.look.AppTheme.PAPER && p.tvMenu == dev.raven.core.pages.TvMenuStyle.LEFT) { "theme and menu kept: $p" }
             check(v.sort == dev.raven.core.pages.QuerySort.DATE_ADDED) { "the library keeps its sort" }
             settle(400)
-            check(focusedHasText("Steady") && !shows("from Steady")) { "Steady keeps focus and nothing is listed as changed; focused: ${focusedNodes()}" }
+            check(focusedHasText("Steady") && !shows("(Custom)")) { "Steady keeps focus and nothing is listed as changed; focused: ${focusedNodes()}" }
+            // Changed since, it says so, and OK on it offers it back as it comes.
+            runBlocking { c0.displaySettings.savePrefs("user-1", now().first.copy(cardTitles = dev.raven.core.pages.CardTitles.NEVER)) }
+            settleUntil("it says it's changed") { shows("Steady (Custom)") }
+            press("ok"); settle(800)
+            check(shows("Go back to Steady?") && focusedHasText("Cancel")) { "focused: ${focusedNodes()}" }
+            press("right"); press("ok")
+            settleUntil("as it comes") { now().first.cardTitles == dev.raven.core.pages.AppStyle.STEADY.settings.cardTitles }
         }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
     }
 

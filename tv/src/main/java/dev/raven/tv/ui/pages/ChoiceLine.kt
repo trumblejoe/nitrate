@@ -186,6 +186,8 @@ internal fun <T> ChoiceList(
     focus: FocusRequester?,
     few: List<T>? = null,
     more: String = "",
+    /** [onPick] asks before it saves: until then the choice is still only tried, and is put back as focus leaves. */
+    asks: Boolean = false,
     onTry: (T?) -> Unit = {},
     onPick: (T) -> Unit,
 ) {
@@ -218,7 +220,7 @@ internal fun <T> ChoiceList(
             val inUse = c.value == current
             DenseListItem(
                 selected = inUse,
-                onClick = { picked[0] = true; onPick(c.value) },
+                onClick = { picked[0] = !asks; onPick(c.value) },
                 headlineContent = { Text(c.name) },
                 trailingContent = if (inUse) ({ Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }) else null,
                 modifier = Modifier.then(if (i == at && focus != null) Modifier.focusRequester(focus) else Modifier)

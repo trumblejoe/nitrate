@@ -7,19 +7,25 @@ with it, so the pages look the way the theme was designed. Today a theme sets on
 corners (core `look/AppTheme`); about a dozen separate layout settings decide the rest, and they win over the
 theme. A style sets them together.
 
-- TV: Customize → Style tries the style in focus on the page itself. The phone's does the same: a tap uses the style, shown on the page drawn small, with Undo. In first-run setup and for a new display profile they are pictures of the user's own Home (`settings.md` "Choosing a look").
-- Any setting a style sets can still be changed afterwards. Settings → Display then says how many; the changes are listed ("Changed since you picked Glass": each setting with what it is now, each with its own
-  Undo), and "Back to Glass" undoes them all. On TV they are one line at the foot of Customize, "19 changes from Glass", however much is set up; it opens `StyleChangesPanel`: "Back to
+- In the apps the theme is called **Colors** (its lettering and corners come with it): a line of its own in Customize, with the accent (and, on TV, true black).
+- Style is at the top of Customize, set apart from the parts it sets ("Each part on its own": Colors, Layout, Rows, Information, Atmosphere). It says the style's name, and
+  "Steady (Custom)" once anything it sets is something else, there and in Settings → Display (`styleCalled`, from `Styles.state`'s changes).
+- Choosing another style always asks first (TV `UseStyle`, phone `UseStyle` in `CustomizePages`): that it replaces the whole look, then each part it changes here as it is now and as the
+  style has it ("Colors: Glass → Marquee", core `Styles.replaces`/`byPart`), and the pages, libraries and rows set up on their own, which take it too (`Styles.whole`). Cancel has focus and changes nothing.
+  Choosing the style in use, once it's custom, offers it back as it comes.
+- TV: Customize → Style tries the style in focus on the page itself. On the phone it's shown on the page drawn small once used, with Undo. In first-run setup and for a new display profile they are pictures of the user's own Home (`settings.md` "Choosing a look").
+- Any setting a style sets can still be changed afterwards. The changes are listed ("Changed since you picked Glass": each setting with what it is now, each with its own
+  Undo), and "Back to Glass" undoes them all. On TV they are one line under Style in Customize, "19 changes from Glass", however much is set up; it opens `StyleChangesPanel`: "Back to
   Glass…", then a line for each page (core `RowLooks.byPage`: "Every page" for the shared settings, Home, the
   libraries, the user's own pages) saying how much changed on it, "Its own layout · 8 rows". OK unfolds one into its
   changes, with "Undo all 9…" where there are several; that and Back to the style ask first. The phone's are the same, in Customize's sheet (`phone-ui.md` "Customize"). It counts and undoes only the settings it has
   (the TV's own layouts are set on the TV).
 - Pages with a layout of their own (TV Customize, `DisplayPrefs.pageLooks`) and libraries with a view of their own
-  keep them when a style is picked, and are listed among the changes ("Home has its own layout", "Movies has its own
-  view", each with Undo); Back to the style clears them too. So are rows with a look of their own (`StyleChange.Row`,
+  are named before a style is used, and take it with everything else; set up since, they're listed among the changes ("Home has its own layout", "Movies has its own
+  view", each with Undo), and Back to the style clears them too. So are rows with a look of their own (`StyleChange.Row`,
   "Next up", Film strip, named by what's kept with the look; `DisplaySettingsStore.rowLooks`/`clearRowLooks`, on
-  the TV) and one look used on every row (`StyleSetting.ROW_LOOK`, `DisplayPrefs.rowLook`; every app). On TV, picking a style names them (rows only counted) and asks at once: Use
-  the style everywhere, or Keep them as they are (`StyleEverywhere`).
+  the TV) and one look used on every row (`StyleSetting.ROW_LOOK`, `DisplayPrefs.rowLook`; every app). The first-run setup and Help me choose, where a style is an
+  answer rather than a change, ask about them on their own: use the style everywhere, or keep them as they are (TV `StyleEverywhere`).
 - A library's first view is set by the style (`DisplayPrefs.libraryView`, read by `BrowseViewModel` until the library
   has saved options of its own; `DisplaySettingsStore.libraryViews`/`useLibraryView` for those that have, their sort,
   filters and columns kept).
@@ -32,7 +38,7 @@ theme. A style sets them together.
   "look", a style's name).
 
 Code: core `pages/Styles` (`AppStyle`: each style's settings on the defaults; `StyleSetting`: what a style
-sets, read, written back and worded; `Styles.pick`/`state`/`undo`/`reset`; `StyleSuggestion`), held to this
+sets, read, written back and worded; `Styles.pick`/`whole`/`replaces`/`state`/`undo`/`reset`; `StyleSuggestion`), held to this
 page by `StylesTest` (Glass is exactly the defaults, every style differs, pages kept, undo, suggestion). TV
 `ui/pages/StyleSettings.kt`, phone mobile-ui `StyleSettings.kt`; screenshot tests TV `styleChanges`,
 `stylePickSteadyEverywhere`, `styleChangesRows`, `easyModeSuggestsSoft`, `styleLibraryView`, phone `styleChanges`; in the setup, `setupLook` on both and TV `setupLookMore`, `setupLookOwn`.
@@ -41,7 +47,7 @@ page by `StylesTest` (Glass is exactly the defaults, every style differs, pages 
 
 | Setting | TV | Phone, tablet, iPhone, Windows |
 | --- | --- | --- |
-| Theme (and its accent: the theme's own) | yes | yes |
+| Colors: the theme (and its accent: the theme's own) | yes | yes |
 | Home arrangement: Full art, Rows one at a time or Stacked rows | yes | no (its own, below) |
 | How Home opens: Large title or Artwork rows | no | yes: Artwork rows in Signal and Drench, Large title in the rest |
 | Home captions: corner and size | yes | no |
@@ -121,7 +127,7 @@ exactly today's defaults: nobody who never changed anything sees a difference.
 
 ## Decided
 
-1. Pages customised by hand keep their own layout when a style is picked, listed as changes, unless the user says otherwise when asked.
-2. A style sets a library's first view; one chosen there stays unless the user says otherwise when asked.
+1. A style chosen in Customize replaces everything, pages, libraries and rows set up by hand included, and says so before it does.
+2. A style sets a library's first view; one chosen there takes the style's when another is chosen in Customize.
 3. The pairings above, as drafted.
 4. Easy mode suggests Soft, once; it never switches by itself.

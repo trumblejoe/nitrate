@@ -70,16 +70,17 @@ val LocalLayoutPage = staticCompositionLocalOf<String?> { null }
 /** Where the Customize panel opens from: the page frame ([dev.raven.tv.ui.home.ThemedPage]) holds it. */
 val LocalCustomizeHost = staticCompositionLocalOf<CustomizeHost?> { null }
 
-/** What Customize asks, one line each: everything a page's look is made of is under one of them. */
-enum class CustomizeQuestion(val label: Int, val about: Int) {
-    STYLE(R.string.customize_style, R.string.customize_style_about),
+/** What Customize asks, one line each: the style, which sets them all, then each part of the look on its own. [shared]: the same on every page, title pages too. */
+enum class CustomizeQuestion(val label: Int, val about: Int, val shared: Boolean = false) {
+    STYLE(R.string.customize_style, R.string.customize_style_about, shared = true),
+    COLORS(R.string.customize_colors, R.string.customize_colors_about, shared = true),
     LAYOUT(R.string.customize_layout, R.string.customize_layout_about),
     ROWS(R.string.customize_rows, R.string.customize_rows_about),
     INFORMATION(R.string.customize_information, R.string.customize_information_about),
     ATMOSPHERE(R.string.customize_atmosphere, R.string.customize_atmosphere_about),
 }
 
-/** Where the panel is: the five questions ([question] null), one of them, or its [fine] choices; or Help me choose ([guide]). */
+/** Where the panel is: the questions ([question] null), one of them, or its [fine] choices; or Help me choose ([guide]). */
 data class CustomizePlace(val question: CustomizeQuestion? = null, val fine: Boolean = false, val guide: Boolean = false)
 
 /**
@@ -171,7 +172,7 @@ class CustomizeHost {
     /** Holding OK on a row: Rows, on that row. */
     fun openRow(row: MediaRow, vm: RowsViewModel) { request = CustomizeRequest(row, vm, CustomizeQuestion.ROWS) }
 
-    /** The menu's Customize: the five questions, with the row last used for Rows. */
+    /** The menu's Customize: the questions, with the row last used for Rows. */
     fun openPage() { request = CustomizeRequest(lastRow, lastRows) }
 
     /** A title page's More: its own questions, on Layout, which is what looks different there. */
@@ -202,7 +203,7 @@ class CustomizeDoor {
             SettingsPlace.CUSTOMIZE -> PageKeys.HOME to CustomizePlace()
             SettingsPlace.CUSTOMIZE_GUIDE -> PageKeys.HOME to CustomizePlace(guide = true)
             SettingsPlace.CUSTOMIZE_STYLE -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.STYLE)
-            SettingsPlace.CUSTOMIZE_STYLE_FINE -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.STYLE, fine = true)
+            SettingsPlace.CUSTOMIZE_COLORS -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.COLORS)
             SettingsPlace.CUSTOMIZE_LAYOUT -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.LAYOUT)
             SettingsPlace.CUSTOMIZE_LAYOUT_FINE -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.LAYOUT, fine = true)
             SettingsPlace.CUSTOMIZE_ROWS -> PageKeys.HOME to CustomizePlace(CustomizeQuestion.ROWS)
@@ -252,7 +253,7 @@ class CustomizeNav(request: CustomizeRequest) {
 
     fun open(question: CustomizeQuestion, fine: Boolean = false) { from = null; place = CustomizePlace(question, fine) }
 
-    /** One step back; false at the five questions, where Back closes the panel. */
+    /** One step back; false at the questions, where Back closes the panel. */
     fun back(): Boolean {
         val at = place
         val question = at.question ?: return false
@@ -330,7 +331,7 @@ internal class CustomizeScope(
 
 /**
  * Customize: a panel down the right with the page whole beside it, made smaller, so every change shows at once. It
- * asks five things (style, layout, rows, information, atmosphere), each a short list with everything finer under
+ * asks for the style, then its parts (colors, layout, rows, information, atmosphere), each a short list with everything finer under
  * Fine-tune; a change reaches every page unless Applies to says this page alone. Back goes a step back, then closes.
  */
 @Composable
@@ -396,10 +397,11 @@ fun CustomizePanel(
                 Text(whereabouts(scope), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val cardsNote = layoutNote(scope, scope.reach(rows)).orEmpty()
                 LazyColumn(Modifier.weight(1f).onFocusChanged { listFocused = it.hasFocus }, state = list) {
-                    if (scope.onTitle && place.question != null && place.question != CustomizeQuestion.STYLE) titleQuestion(scope, place, first)
+                    if (scope.onTitle && place.question?.shared == false) titleQuestion(scope, place, first)
                     else when (place.question) {
                         null -> questions(scope, rows, first)
-                        CustomizeQuestion.STYLE -> if (place.fine) styleFine(scope, first) else styleQuestion(scope, first)
+                        CustomizeQuestion.STYLE -> styleQuestion(scope, rows, first)
+                        CustomizeQuestion.COLORS -> colorsQuestion(scope, first)
                         CustomizeQuestion.LAYOUT -> if (place.fine) layoutFine(scope, first) else layoutQuestion(scope, first)
                         CustomizeQuestion.ROWS -> if (place.fine) rowsFine(scope, rows, first, cardsNote) else rowsQuestion(scope, rows, first)
                         CustomizeQuestion.INFORMATION -> if (place.fine) informationFine(scope, first) else informationQuestion(scope, first)
@@ -432,8 +434,8 @@ private fun whereabouts(scope: CustomizeScope): String {
     return when {
         question == CustomizeQuestion.ROWS && scope.nav.thisRow -> scope.request.row?.title?.text().orEmpty()
         question == CustomizeQuestion.LAYOUT && scope.view != null -> listOfNotNull(scope.name, section).joinToString(" · ")
-        scope.onTitle && question != CustomizeQuestion.STYLE -> stringResource(R.string.customize_titles_where)
-        question == CustomizeQuestion.STYLE || question == CustomizeQuestion.INFORMATION -> stringResource(R.string.customize_applies_every)
+        scope.onTitle && question?.shared != true -> stringResource(R.string.customize_titles_where)
+        question?.shared == true || question == CustomizeQuestion.INFORMATION -> stringResource(R.string.customize_applies_every)
         else -> scope.name
     }
 }

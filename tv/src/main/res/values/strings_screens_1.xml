@@ -805,7 +805,12 @@
     <string name="customize_rows">Rows</string>
     <string name="customize_information">Information</string>
     <string name="customize_atmosphere">Atmosphere</string>
-    <string name="customize_style_about">The whole look in one choice: colors, layout, rows and menu. Stop here, or adjust any of the four below.</string>
+    <string name="customize_style_about">The whole look in one choice. Another style replaces the colors, layout, rows and menu together, and asks first.</string>
+    <string name="customize_style_sets">Sets colors, layout, rows and menu</string>
+    <string name="customize_style_sets_layouts">Sets layout and rows</string>
+    <string name="customize_parts">Each part on its own</string>
+    <string name="customize_colors">Colors</string>
+    <string name="customize_colors_about">The colors on every page, with the lettering and corners that go with them. Nothing else changes.</string>
     <string name="customize_layout_about">How a page is arranged: one title filling the screen, or rows down the page, and where the title and description sit.</string>
     <string name="customize_rows_about">How the cards in each row look, and which rows and sections a page has.</string>
     <string name="customize_information_about">How much is written about each title: ratings, genres, descriptions, end times and quality.</string>
@@ -827,7 +832,6 @@
     <string name="customize_styles_own_detail">The layout this style comes with.</string>
     <string name="customize_style_own_detail">The look you have now, which began from none of the styles. Choosing a style replaces it.</string>
     <string name="customize_more_styles">More styles</string>
-    <string name="customize_style_fine">Theme, accent and true black</string>
     <string name="customize_view_everywhere">Use this view in every library</string>
     <string name="customize_view_everywhere_now">Every library uses this view</string>
     <string name="customize_view_everywhere_detail">Libraries with a view of their own keep it</string>
