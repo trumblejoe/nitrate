@@ -26,6 +26,8 @@ data class TogetherTab(
     val cards: List<String>,
     /** The group as its most pressing card has it (its progress in that card's title): what its page opens on; null: an invite. */
     val opens: String? = null,
+    /** Waiting on the user this moment (an invite, a session live now): said even while another name is the one shown. */
+    val urgent: Boolean = false,
 )
 
 /**
@@ -59,14 +61,14 @@ object TogetherTabs {
                 TogetherTab(
                     INVITE + r.id, Words.plain(if (named) r.groupName else r.fromName),
                     if (named) words("partners_tab_invited_by", r.fromName) else words("partners_tab_invited"), bright = true,
-                    people = r.willSee.ifEmpty { listOf(r.fromName) }.map { UserRef(if (it == r.fromName) r.fromId else "", it) }, cards = cards,
+                    people = r.willSee.ifEmpty { listOf(r.fromName) }.map { UserRef(if (it == r.fromName) r.fromId else "", it) }, cards = cards, urgent = true,
                 )
             }
         val groups = row.items.filter { it.watchGroupId != null }.groupBy { GroupIds.whole(it.watchGroupId!!) }.mapNotNull { (id, items) ->
             val group = info.wholeGroup(id) ?: return@mapNotNull null
             val said = items.map { it to says(it, info, standings, nowMs) }.sortedWith(compareBy(pressing) { it.second })
             val first = said.first().second
-            Triple(group, first, TogetherTab(group.id, group.called, first.status, first.bright, group.others, said.map { it.first.cardId }, opens = said.first().first.watchGroupId))
+            Triple(group, first, TogetherTab(group.id, group.called, first.status, first.bright, group.others, said.map { it.first.cardId }, opens = said.first().first.watchGroupId, urgent = first.need == Need.LIVE))
         }.sortedWith(compareBy(pressing) { it.second })
         if (invites.size + groups.size < 2) return emptyList()
         // Two groups of the same people, neither named: each with its first title, or nothing would tell them apart.
@@ -77,6 +79,9 @@ object TogetherTabs {
 
     /** The one of [tabs] shown: the [chosen] one while it's there, else the most pressing. */
     fun shown(tabs: List<TogetherTab>, chosen: String?): TogetherTab? = tabs.firstOrNull { it.id == chosen } ?: tabs.firstOrNull()
+
+    /** Of the names not [shown], the one to mention beside it: the most pressing that's [TogetherTab.urgent]; null: none is. */
+    fun elsewhere(tabs: List<TogetherTab>, shown: TogetherTab?): TogetherTab? = tabs.firstOrNull { it.urgent && it.id != shown?.id }
 
     /** [row] with only the shown group's cards ([of], [shown]) and the start card; as it is with nothing to choose between. */
     fun only(row: MediaRow, tabs: List<TogetherTab>, chosen: String?): MediaRow {

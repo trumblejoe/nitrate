@@ -34,6 +34,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -107,26 +108,33 @@ internal fun GroupNames(
 }
 
 /**
- * [GroupNames] over full-screen artwork, where the page itself takes the keys: only drawn, with [lit]
- * while the page's keys move along the names.
+ * The names over full-screen artwork, there only while one is being chosen: one line on dark glass where the
+ * caption's label was, the shown one bright. Only drawn: the page itself takes the keys. A name waiting on the user
+ * (an invite, a session live now) has a dot.
  */
 @Composable
-internal fun GroupNamesOnArt(names: dev.raven.showviews.RowNames, item: MediaItem?, lit: Boolean, modifier: Modifier = Modifier) {
-    val tabs = names.tabs
-    val shown = names.shown
-    Column(modifier.fillMaxWidth()) {
-        val state = rememberLazyListState()
-        KeepInView(state, tabs, shown)
-        LazyRow(state = state, modifier = Modifier.namesShade(), userScrollEnabled = false, horizontalArrangement = Arrangement.spacedBy(NameGap), contentPadding = PaddingValues(vertical = 2.dp)) {
-            itemsIndexed(tabs, key = { _, t -> t.id }) { _, tab ->
-                val chosen = tab.id == shown.id
-                Box(
-                    (if (lit && chosen) Modifier.background(LookColours.ButtonGlass, MaterialTheme.shapes.small).border(2.dp, Color.White, MaterialTheme.shapes.small) else Modifier)
-                        .semantics { selected = chosen },
-                ) { NameWords(tab, chosen) }
+internal fun GroupNamesOnArt(names: dev.raven.showviews.RowNames, modifier: Modifier = Modifier) {
+    val state = rememberLazyListState()
+    KeepInView(state, names.tabs, names.shown)
+    LazyRow(
+        state = state, userScrollEnabled = false, horizontalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(3.dp),
+        modifier = modifier.background(LookColours.ButtonGlass, MaterialTheme.shapes.small),
+    ) {
+        itemsIndexed(names.tabs, key = { _, t -> t.id }) { _, tab ->
+            val chosen = tab.id == names.shown.id
+            Row(
+                (if (chosen) Modifier.background(Color.White, MaterialTheme.shapes.small) else Modifier)
+                    .padding(horizontal = 12.dp, vertical = 5.dp).semantics(mergeDescendants = true) { selected = chosen },
+                horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(tab.name.text(), fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = if (chosen) Color.Black else Color.White.copy(alpha = 0.86f),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 240.dp))
+                if (tab.urgent) {
+                    val says = tab.status.text()
+                    Box(Modifier.size(7.dp).background(if (chosen) Color.Black else MaterialTheme.colorScheme.primary, CircleShape).semantics { contentDescription = says })
+                }
             }
         }
-        if (names.hasPeople) GroupPeople(shown, item, Modifier.padding(start = NamePad, top = 6.dp))
     }
 }
 
@@ -190,9 +198,14 @@ private const val PeopleShown = 5
 private val NamePad = 10.dp
 private val NameGap = 6.dp
 
-/** The room the names and the people take over full-screen artwork, for a caption that goes under them. */
+/** The room the names and the people take over a picture, for a caption that goes under them. */
 internal val GroupNamesHeight = 92.dp
 
-/** How far down full-screen artwork the names begin: near its top edge, else close under the page's own label where one is drawn. */
+/** How far down a picture the names begin. */
 internal val GroupNamesTop = 20.dp
-internal val GroupNamesUnderLabel = 56.dp
+
+/** The room the one line of names takes over full-screen artwork ([GroupNamesOnArt]), with the gap to the caption. */
+internal val GroupNamesLine = 46.dp
+
+/** With nothing pressed for this long, the names over full-screen artwork go and the caption's label is back. */
+internal const val GroupNamesStayMs = 6_000L
