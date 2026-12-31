@@ -137,8 +137,7 @@ fun PlaybackTestScreen(
                 // The tap hears decoded sound unchanged on its way out; "decoded here" clips are never passed through.
                 override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
                     dev.raven.android.playback.ChoosingAudioSink(
-                        androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(tap))
-                            .setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build(),
+                        dev.raven.android.playback.ProcessingSink.create(context, listOf(tap), enableFloatOutput, enableAudioTrackPlaybackParams),
                         decode = { f -> decodeNow.get() && f.sampleMimeType != androidx.media3.common.MimeTypes.AUDIO_RAW },
                         coreOnly = { false },
                     )

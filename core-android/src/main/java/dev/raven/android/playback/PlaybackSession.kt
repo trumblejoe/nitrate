@@ -25,7 +25,6 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.audio.DefaultAudioSink
 import dev.raven.core.model.ExternalSubtitle
 import dev.raven.core.playback.SubtitleShift
 import dev.raven.core.playback.trackName
@@ -950,8 +949,8 @@ class PlaybackSession(
             }
 
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink {
-                val sink = DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(upmix, nightMode, channelMeters)).setEnableFloatOutput(enableFloatOutput)
-                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
+                // Never handed to Media3's own sink, which skips them for float sound (ProcessingSink).
+                val sink = ProcessingSink.create(context, listOf(upmix, nightMode, channelMeters), enableFloatOutput, enableAudioTrackPlaybackParams)
                 // Audio sync: the player follows the audio clock, so moving the clock moves the
                 // picture against the sound (decoded or passed through to a receiver alike).
                 // Night mode only works on decoded sound: while it's on, encoded formats this
@@ -999,8 +998,8 @@ class PlaybackSession(
         }.setEnableDecoderFallback(true)
             // Decoded sound as float where the decoder gives it (Raven's decoder, and device decoders
             // that take the request): 24-bit masters (DTS-HD MA, TrueHD, FLAC) keep their resolution
-            // through the sound processing and out, instead of being cut to 16-bit first. Media3 runs
-            // the processors on float as well (Upmix, NightMode both take it).
+            // through the sound processing and out, instead of being cut to 16-bit first. Media3 skips
+            // the processors on float, so ProcessingSink runs them.
             .setEnableAudioFloatOutput(true)
             // FFmpeg (ffmpeg-decoder) only for audio the device has no decoder for.
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
