@@ -12,13 +12,15 @@ import androidx.media3.exoplayer.source.TrackGroupArray
 import androidx.media3.exoplayer.source.WrappingMediaSource
 import androidx.media3.exoplayer.trackselection.ExoTrackSelection
 import androidx.media3.exoplayer.upstream.Allocator
+import dev.raven.core.playback.SkipLanding
 
 /**
  * [source], resumed from the last full frame before the place asked for. A decoder can only begin at
  * a full frame, and films often have one only every ten seconds: starting between two, the player
  * decodes everything from the one before without showing it, which on a slow TV box takes seconds.
  * Starting on it shows a picture at once, a few seconds (at most [MOST_BACK_US]) earlier. Only the
- * start: seeking afterwards is exact, and [skips] is told what each skip has to load and decode.
+ * start: seeking afterwards is exact, but for the Skip button, which lands on a full frame near where
+ * it's asked to go ([LANDING], core [SkipLanding]); and [skips] is told what each skip has to load and decode.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class FullFrameStart(
@@ -32,6 +34,9 @@ internal class FullFrameStart(
 
     /** Told on the player's own thread, often: both must be quick. */
     interface Skips {
+        /** The Skip button asked for [askedMs], between the full frames at [beforeMs] and [afterMs] (null: none known), and goes to [landsMs]: [began] follows. */
+        fun landed(askedMs: Long, beforeMs: Long?, afterMs: Long?, landsMs: Long)
+
         /** Moves to [toMs]; the file is entered at the full frame at [frameMs], null when that isn't known. */
         fun began(toMs: Long, frameMs: Long?)
 
@@ -83,7 +88,22 @@ internal class FullFrameStart(
             skippedToUs = positionUs
             return inner.seekToUs(positionUs)
         }
-        override fun getAdjustedSeekPositionUs(positionUs: Long, seekParameters: SeekParameters): Long = inner.getAdjustedSeekPositionUs(positionUs, seekParameters)
+        override fun getAdjustedSeekPositionUs(positionUs: Long, seekParameters: SeekParameters): Long {
+            if (seekParameters != LANDING) return inner.getAdjustedSeekPositionUs(positionUs, seekParameters)
+            // 0 is also what a file that can't be sought in answers, and the place itself what's answered with no full frame on that side.
+            val before = inner.getAdjustedSeekPositionUs(positionUs, SeekParameters.PREVIOUS_SYNC).takeIf { it in 1..positionUs }
+            val after = inner.getAdjustedSeekPositionUs(positionUs, SeekParameters.NEXT_SYNC).takeIf { it > positionUs }
+            val asked = positionUs / 1000
+            val lands = SkipLanding.of(asked, before?.let { it / 1000 }, after?.let { it / 1000 })
+            // The frame's own time, to the microsecond: a millisecond's rounding would be just before it.
+            val to = when {
+                before != null && lands == before / 1000 -> before
+                after != null && lands == after / 1000 -> after
+                else -> positionUs
+            }
+            skips.landed(asked, before?.let { it / 1000 }, after?.let { it / 1000 }, to / 1000)
+            return to
+        }
         override fun getBufferedPositionUs(): Long {
             val loaded = inner.bufferedPositionUs
             // Exactly the place itself is also what's answered while nothing has come yet.
@@ -101,6 +121,12 @@ internal class FullFrameStart(
     }
 
     companion object {
+        /**
+         * Set on the player for the Skip button's seek alone, and only with this source playing: any other
+         * would take it as Media3 does, whose rule with no full frame within reach isn't the place asked for.
+         */
+        val LANDING = SeekParameters(SkipLanding.MOST_BACK_MS * 1000, SkipLanding.MOST_ON_MS * 1000)
+
         /** Full frames further apart than this: the exact place is worth the wait. */
         const val MOST_BACK_US = 12 * C.MICROS_PER_SECOND
     }
