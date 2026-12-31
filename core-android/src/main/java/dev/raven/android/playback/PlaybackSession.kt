@@ -819,7 +819,6 @@ class PlaybackSession(
     /** Where the wait after a skip goes, for the log; used by the player's threads too, locked on itself. */
     private val skipTiming = dev.raven.core.playback.SkipTiming()
     private val skipTold = object : FullFrameStart.Skips {
-        override fun landed(askedMs: Long, beforeMs: Long?, afterMs: Long?, landsMs: Long) = synchronized(skipTiming) { skipTiming.landed(askedMs, beforeMs, afterMs, landsMs) }
         override fun began(toMs: Long, frameMs: Long?) = synchronized(skipTiming) {
             skipTiming.began(toMs, frameMs, pictures.decoded.get(), pictures.decodeNs.get() / 1_000_000, android.os.SystemClock.elapsedRealtime())
         }
@@ -842,19 +841,8 @@ class PlaybackSession(
         try { return block() } finally { skipBy = outer }
     }
 
-    /** What plays came through [FullFrameStart], which knows its full frames. */
-    private var framesKnown = false
-
-    /**
-     * To [positionMs], for [by] (the log says who). The Skip button lands on a full frame near it, so it
-     * plays at once ([FullFrameStart.LANDING]); not in a group, where everyone goes to the same place.
-     */
-    fun skipTo(positionMs: Long, by: dev.raven.core.playback.SkipBy) = skipping(by) {
-        val landing = by == dev.raven.core.playback.SkipBy.SKIP_BUTTON && framesKnown && !inGroup
-        // The player takes these in turn, so only this seek is made that way.
-        if (landing) exo.setSeekParameters(FullFrameStart.LANDING)
-        try { seekTo(positionMs) } finally { if (landing) exo.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT) }
-    }
+    /** To [positionMs], for [by] (the log says who). */
+    fun skipTo(positionMs: Long, by: dev.raven.core.playback.SkipBy) = skipping(by) { seekTo(positionMs) }
 
     /** Whether positions in what's playing can be judged: a channel's move with its window, and a file without an index starts over by itself. */
     private fun leapsCount() = _plan.value != null && exo.isCurrentMediaItemSeekable && !exo.isCurrentMediaItemLive
@@ -1957,8 +1945,7 @@ class PlaybackSession(
         leapWatch.moved(startMs, android.os.SystemClock.elapsedRealtime())
         pieces.skipped()
         // Files played as they are: resumed on a full frame, and their skips timed.
-        framesKnown = p.method == PlayMethod.DIRECT_PLAY && !p.isHls && _item.value?.kind != dev.raven.core.model.ItemKind.TV_CHANNEL
-        if (framesKnown) exo.setMediaSource(
+        if (p.method == PlayMethod.DIRECT_PLAY && !p.isHls && _item.value?.kind != dev.raven.core.model.ItemKind.TV_CHANNEL) exo.setMediaSource(
             FullFrameStart(mediaSources.createMediaSource(media), resuming && startMs > 0 && !inGroup, skipTold) { from, asked -> log("Resumes from the full frame at ${from}ms, ${asked - from} ms before where it was left") }, startMs,
         ) else exo.setMediaItem(media, startMs)
         resuming = false
