@@ -30,6 +30,9 @@ public class ChangeCounters
     /// <summary>Gets this run's epoch.</summary>
     public string Epoch { get; } = Guid.NewGuid().ToString("N");
 
+    /// <summary>Gets what the library held as of now: the same again means no title, library or playlist has changed since.</summary>
+    public (long Library, long Views, long Playlists) Held => (Interlocked.Read(ref _library), Interlocked.Read(ref _views), Interlocked.Read(ref _playlists));
+
     /// <summary>What an item's change counts as.</summary>
     public enum Kind
     {

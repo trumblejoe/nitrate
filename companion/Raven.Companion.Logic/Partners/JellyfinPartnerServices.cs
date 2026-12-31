@@ -45,10 +45,13 @@ public class JellyfinWatchState : IWatchState
     private readonly ILibraryManager _library;
     private readonly IUserManager _users;
     private readonly IUserDataManager _userData;
+    private readonly Changes.ChangeCounters _changes;
+    private readonly KeptOrders _orders = new();
 
     /// <summary>Initializes a new instance of the <see cref="JellyfinWatchState"/> class.</summary>
-    public JellyfinWatchState(ILibraryManager library, IUserManager users, IUserDataManager userData)
+    public JellyfinWatchState(ILibraryManager library, IUserManager users, IUserDataManager userData, Changes.ChangeCounters changes)
     {
+        _changes = changes;
         _library = library;
         _users = users;
         _userData = userData;
@@ -81,7 +84,7 @@ public class JellyfinWatchState : IWatchState
             return null;
         }
 
-        var theirs = TitleItems(titleId, user).Count;
+        var theirs = Order(titleId, userId).Count;
         return theirs >= parts ? null : theirs;
     }
 
@@ -178,6 +181,12 @@ public class JellyfinWatchState : IWatchState
             return false;
         }
 
+        // Worked out already, and nothing has changed since: a big playlist needn't be opened.
+        if (_orders.Find(titleId, userId, Stamp(user)) is { } order)
+        {
+            return order.Contains(itemId);
+        }
+
         var show = (_library.GetItemById(itemId) as Episode)?.SeriesId;
         return title switch
         {
@@ -216,32 +225,54 @@ public class JellyfinWatchState : IWatchState
             case Series:
                 return Episodes(titleId);
             case MediaBrowser.Controller.Playlists.Playlist playlist:
-                return playlist.GetChildren(user, true, new InternalItemsQuery(user)).SelectMany(Expand).ToList();
+                return Expand(playlist.GetChildren(user, true, new InternalItemsQuery(user)));
             case Folder folder:
-                return folder.GetChildren(user, true, new InternalItemsQuery(user))
-                    .OrderBy(i => i.PremiereDate ?? DateTime.MaxValue).ThenBy(i => i.ProductionYear ?? int.MaxValue)
-                    .SelectMany(Expand).ToList();
+                return Expand(folder.GetChildren(user, true, new InternalItemsQuery(user))
+                    .OrderBy(i => i.PremiereDate ?? DateTime.MaxValue).ThenBy(i => i.ProductionYear ?? int.MaxValue));
             default:
                 return new[] { title };
         }
     }
 
-    private IEnumerable<BaseItem> Expand(BaseItem item) => item is Series ? Episodes(item.Id) : item.IsFolder ? Array.Empty<BaseItem>() : new[] { item };
-
-    private List<BaseItem> Episodes(Guid seriesId) => EpisodeOrder.Viewing(
-        _library.GetItemList(new InternalItemsQuery
+    /// <summary>A list's items with its shows as their episodes, all of them read in one question however many shows it has.</summary>
+    private List<BaseItem> Expand(IEnumerable<BaseItem> listed)
+    {
+        var items = listed.ToList();
+        var shows = items.OfType<Series>().Select(s => s.Id).Distinct().ToArray();
+        if (shows.Length < 2)
         {
-            AncestorIds = new[] { seriesId },
-            IncludeItemTypes = new[] { BaseItemKind.Episode },
-            Recursive = true,
-            IsVirtualItem = false,
-        }).OfType<Episode>(),
-        EpisodeOrder.Of).Cast<BaseItem>().ToList();
+            return items.SelectMany(i => i is Series ? Episodes(i.Id) : i.IsFolder ? new List<BaseItem>() : new List<BaseItem> { i }).ToList();
+        }
+
+        var of = Read(shows).ToLookup(e => shows.Contains(e.SeriesId) ? e.SeriesId : e.FindSeriesId());
+        var ordered = shows.ToDictionary(s => s, s => EpisodeOrder.Viewing(of[s], EpisodeOrder.Of).Cast<BaseItem>().ToList());
+        return items.SelectMany(i => i is Series ? ordered[i.Id] : i.IsFolder ? new List<BaseItem>() : new List<BaseItem> { i }).ToList();
+    }
+
+    private List<BaseItem> Episodes(Guid seriesId) =>
+        EpisodeOrder.Viewing(Read(new[] { seriesId }), EpisodeOrder.Of).Cast<BaseItem>().ToList();
+
+    private IEnumerable<Episode> Read(Guid[] shows) => _library.GetItemList(new InternalItemsQuery
+    {
+        AncestorIds = shows,
+        IncludeItemTypes = new[] { BaseItemKind.Episode },
+        Recursive = true,
+        IsVirtualItem = false,
+    }).OfType<Episode>();
+
+    /// <summary>What a kept order goes by: the library and playlists as they are, and what the account may see of them.</summary>
+    private object Stamp(Jellyfin.Database.Implementations.Entities.User user) => (
+        _changes.Held,
+        user.MaxParentalRatingScore,
+        user.MaxParentalRatingSubScore,
+        user.HasPermission(PermissionKind.EnableAllFolders),
+        string.Join('\n', new[] { PreferenceKind.EnabledFolders, PreferenceKind.BlockedMediaFolders, PreferenceKind.BlockedTags, PreferenceKind.AllowedTags, PreferenceKind.BlockUnratedItems }
+            .Select(k => string.Join('\t', user.GetPreference(k)))));
 
     /// <inheritdoc />
     public IReadOnlyList<Guid> Order(Guid titleId, Guid userId)
     {
         var user = _users.GetUserById(userId);
-        return user is null ? Array.Empty<Guid>() : TitleItems(titleId, user).Select(i => i.Id).ToList();
+        return user is null ? Array.Empty<Guid>() : _orders.Get(titleId, userId, Stamp(user), () => TitleItems(titleId, user).Select(i => i.Id).ToList());
     }
 }

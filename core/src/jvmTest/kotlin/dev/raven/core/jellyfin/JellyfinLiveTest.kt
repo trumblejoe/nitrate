@@ -1084,11 +1084,12 @@ class JellyfinLiveTest {
         val me = device("raven-live-row").also { it.login(url!!, user, System.getenv("JELLYFIN_PASSWORD").orEmpty()) }
         assertTrue(me.companion()!!.features.contains(dev.raven.core.partners.WatchPartners.STANDINGS_FEATURE))
         fun titles(kind: dev.raven.core.model.ItemKind) = dev.raven.core.pages.ItemQuery(types = listOf(kind))
-        val show = me.queryItems(titles(dev.raven.core.model.ItemKind.SERIES)).first()
+        val shows = me.queryItems(titles(dev.raven.core.model.ItemKind.SERIES))
+        val show = shows.first { it.name == "Test Show" }
         val films = me.queryItems(titles(dev.raven.core.model.ItemKind.MOVIE))
         val episodes = me.titleItems(show.id)
         assertTrue("a placed special and two seasons", episodes.any { it.seasonNumber == 0 } && episodes.size >= 3)
-        val list = me.createPlaylist("Raven groups list", listOf(films[1].id, show.id, films[0].id))
+        val list = me.createPlaylist("Raven groups list", listOf(films[1].id) + shows.map { it.id } + films[0].id)
         val set = me.createCollection("Raven groups set", films.take(2).map { it.id })
         val other = me.createUser("raven-live-row-other", "pw-123")
         // The user's own mark on the second part: never taken for the group's.

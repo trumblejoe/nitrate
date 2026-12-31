@@ -3,7 +3,7 @@
 # (two in the collection "Test Saga", released 2020 and 2022; "Test Film" sorts first; the third
 # carries a PGS picture subtitle), a show with
 # two seasons, a special placed before season 2 (airs before S2:E1), an episode dated 2030 (still to
-# air), an episode with two sound tracks and two subtitle files, chapters, NFO credits, an English
+# air), a second show ("Zenith Show", two episodes), an episode with two sound tracks and two subtitle files, chapters, NFO credits, an English
 # subtitle file on the film, and a music album of two songs, one with timed lyrics (.lrc).
 # Thirty-second test-pattern files made with ffmpeg (long enough for the watch-together test's 0:15).
 # Usage: tools/live-library.sh <dir>
@@ -120,6 +120,20 @@ episode "Season 01/S01E02" "The Booth" 1 2 2021-01-10 ""
 episode "Season 02/S02E01" "Return" 2 1 2022-01-02 ""
 episode "Season 02/S02E02" "Still to Come" 2 2 2030-01-06 ""
 episode "Specials/S00E01" "The Lost Reel" 0 1 2021-12-25 "<airsbefore_season>2</airsbefore_season><airsbefore_episode>1</airsbefore_episode>"
+# A second show (sorted last, so tests that take the first are unchanged): a playlist of several reads them together.
+second="$dir/shows/Zenith Show"
+mkdir -p "$second/Season 01"
+cat > "$second/tvshow.nfo" <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<tvshow><title>Zenith Show</title><status>Ended</status><premiered>2019-03-01</premiered></tvshow>
+EOF
+for n in 1 2; do
+  cp "$show/Season 01/S01E01.mkv" "$second/Season 01/S01E0$n.mkv"
+  cat > "$second/Season 01/S01E0$n.nfo" <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<episodedetails><title>Zenith Part $n</title><season>1</season><episode>$n</episode><aired>2019-03-0$n</aired></episodedetails>
+EOF
+done
 cat > "$show/Season 01/S01E02.en.srt" <<'EOF'
 1
 00:00:01,000 --> 00:00:04,000

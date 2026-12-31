@@ -102,7 +102,8 @@ public static class LogicServices
         serviceCollection.AddSingleton<ChannelKeeper>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<ChannelKeeper>());
         serviceCollection.AddSingleton<IWatchState>(sp => new JellyfinWatchState(
-            sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>(), sp.GetRequiredService<IUserDataManager>()));
+            sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>(), sp.GetRequiredService<IUserDataManager>(),
+            sp.GetRequiredService<Raven.Companion.Changes.ChangeCounters>()));
         // Playlists' and shows' broadcast dates, worked out as asked for; who follows one is in their record or their group's schedule.
         serviceCollection.AddSingleton(sp => new Raven.Companion.Playlists.BroadcastSchedules(
             new JellyfinChannelLibrary(sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>()), sp.GetRequiredService<IWatchState>(), sp.GetRequiredService<TimeProvider>()));
