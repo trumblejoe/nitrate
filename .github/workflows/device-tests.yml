@@ -115,15 +115,22 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # The same TV image and hardware as baseline-profiles.yml (which says why).
+      # The same TV image and hardware as baseline-profiles.yml (which says why), but drawn through ANGLE (swangle), as the
+      # phone's below: with SwiftShader the whole emulator went away on Home, each time, from 31 December 2026.
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           target: android-tv
           arch: x86
           profile: tv_1080p
-          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swangle_indirect -no-boot-anim -camera-back none
           script: pwsh -NoProfile -File tools/device-tests/rehearse.ps1
+      - name: What the machine says about the emulator
+        if: always()
+        run: |
+          mkdir -p rehearsal
+          { sudo dmesg -T | tail -200; echo; find /tmp/android-runner -path '*emu-crash*' -type f -ls; } > rehearsal/kernel.txt 2>&1 || true
+          grep -iE "out of memory|oom-kill|killed process|segfault|general protection" rehearsal/kernel.txt || echo "Nothing in the kernel's log about a process killed or crashed."
       - uses: actions/upload-artifact@v4
         if: always()
         with:
