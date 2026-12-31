@@ -79,6 +79,37 @@ class TravelQualityTest {
     }
 }
 
+class PauseWatchTest {
+    private val second = 1_000L
+
+    @Test
+    fun soundStartingAgainIsNoReasonToLowerTheQuality() {
+        // A Fire TV's HDMI link gone for two seconds (times from its report): two pauses, a good connection.
+        val w = PauseWatch()
+        w.soundRestarted(6_445) // the output failed
+        w.soundRestarted(6_488) // to the device's own speaker
+        assertEquals(PauseWatch.Pause.SOUND_RESTARTED, w.paused(7_160, aheadMs = 0))
+        w.soundRestarted(8_766) // back to HDMI
+        assertEquals(PauseWatch.Pause.SOUND_RESTARTED, w.paused(8_986, aheadMs = 0))
+        // Neither counts towards a later one.
+        assertEquals(PauseWatch.Pause.RAN_OUT, w.paused(20 * second, aheadMs = 0))
+    }
+
+    @Test
+    fun plentyLoadedIsNoReasonEither() {
+        val w = PauseWatch()
+        repeat(3) { assertEquals(PauseWatch.Pause.ENOUGH_LOADED, w.paused(it * 10 * second, aheadMs = 30 * second)) }
+    }
+
+    @Test
+    fun aSlowConnectionStillIs() {
+        val w = PauseWatch()
+        w.soundRestarted(0)
+        assertEquals(PauseWatch.Pause.RAN_OUT, w.paused(10 * second, aheadMs = 300))
+        assertEquals(PauseWatch.Pause.KEEPS_RUNNING_OUT, w.paused(40 * second, aheadMs = 0))
+    }
+}
+
 class BufferingWatchTest {
     @Test
     fun theStartAndSeeksDontCount() {
