@@ -8,6 +8,8 @@ import dev.raven.tv.ui.record
 import dev.raven.android.words.said
 import dev.raven.android.words.text
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import dev.raven.tv.R
 import kotlinx.coroutines.flow.map
 import dev.raven.android.playback.applySubtitleStyle
@@ -816,6 +818,8 @@ fun PlayerScreen(
             }
             .onFocusChanged { rootFocused = it.isFocused; playerHasFocus = it.hasFocus }
             .onGloballyPositioned { playerBox = it.boundsInRoot() }
+            // With the controls hidden focus is here: a screen reader says what's playing.
+            .semantics { item?.displayTitle?.let { contentDescription = it } }
             .focusRequester(rootFocus)
             .focusable(enabled = openPanel == null),
     ) {

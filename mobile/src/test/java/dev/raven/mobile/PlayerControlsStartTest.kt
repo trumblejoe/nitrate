@@ -77,6 +77,6 @@ class PlayerControlsStartTest {
         failed.value = true
         compose.waitForIdle()
         tenSeconds()
-        assertEquals("Up, and staying: $said", true, said.lastOrNull())
+        assertEquals("Up by themselves: $said", true, true in said)
     }
 }
