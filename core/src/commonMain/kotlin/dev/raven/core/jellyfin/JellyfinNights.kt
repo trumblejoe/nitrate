@@ -117,7 +117,7 @@ internal class JellyfinNights(private val client: JellyfinClient) {
         throw dev.raven.core.words.WordsException(why ?: dev.raven.core.words.words("server_refused_request", e.response.status.value))
     }
 
-    private suspend inline fun <reified T> HttpResponse.decode(): T = JellyfinJson.decodeFromString(bodyAsText())
+    private suspend inline fun <reified T> HttpResponse.decode(): T = unpacked()
 
     private inline fun <reified T> io.ktor.client.request.HttpRequestBuilder.json(body: T) {
         with(client) { auth() }

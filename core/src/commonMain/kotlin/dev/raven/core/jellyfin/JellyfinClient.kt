@@ -120,6 +120,7 @@ import kotlinx.coroutines.flow.onEach
 import io.ktor.client.call.save
 import io.ktor.client.plugins.plugin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -351,7 +352,7 @@ class JellyfinClient(
             }
         }
 
-    internal suspend inline fun <reified T> HttpResponse.decode(): T = JellyfinJson.decodeFromString(bodyAsText())
+    internal suspend inline fun <reified T> HttpResponse.decode(): T = unpacked()
 
     // ---- Session ----
 
@@ -975,7 +976,8 @@ class JellyfinClient(
         @Suppress("NAME_SHADOWING")
         val query = listQuery(segments, query)
         return shared(kind ?: answerKind(segments), segments, query) {
-            get(*segments, query = query).decode<QueryResultDto<ItemDto>>().items.withoutCopies(query).map { it.toMediaItem() }
+            val answer = get(*segments, query = query)
+            withContext(Dispatchers.Default) { answer.decode<QueryResultDto<ItemDto>>().items.withoutCopies(query).map { it.toMediaItem() } }
         }.shown()
     }
 
@@ -1613,7 +1615,8 @@ class JellyfinClient(
         }
         val all = get(*path, query = ALL_EPISODES).decode<QueryResultDto<ItemDto>>().items
         // Placeholder "missing" episodes are excluded even if the server creates them.
-        (all + specials.await()).distinctBy { it.id }.filter { it.locationType != "Virtual" }.map { it.toMediaItem() }
+        val both = all + specials.await()
+        withContext(Dispatchers.Default) { both.distinctBy { it.id }.filter { it.locationType != "Virtual" }.map { it.toMediaItem() } }
     }
 
     // Kept half a minute at most, and let go as soon as anything watched changes.
@@ -1671,6 +1674,10 @@ class JellyfinClient(
         if (title.kind != ItemKind.PLAYLIST) return super.titleItems(titleId)
         return playlistEntries(titleId, "PrimaryImageAspectRatio").flatMap { if (it.kind == ItemKind.SERIES) dev.raven.core.episodes.UpNext.inOrder(allEpisodes(it.id)) else listOf(it) }
     }
+
+    /** The same request [titleItems] makes, so its answer is shared. */
+    override suspend fun titleEntries(title: MediaItem): List<MediaItem> =
+        if (title.kind == ItemKind.PLAYLIST) playlistEntries(title.id, "PrimaryImageAspectRatio") else super.titleEntries(title)
 
     private suspend fun playlistEntries(playlistId: String, fields: String): List<MediaItem> {
         if (refused("playlist", playlistId)) throw dev.raven.core.ItemUnavailable(playlistId)

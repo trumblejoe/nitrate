@@ -55,6 +55,7 @@ import dev.raven.tv.plugins.core.PluginContext
 import dev.raven.tv.plugins.writing.TV_PLUGIN_UI
 import dev.raven.tv.plugins.core.PlayerPanel
 import dev.raven.tv.plugins.core.ScreenPlugin
+import dev.raven.core.plugins.timing
 import dev.raven.tv.plugins.core.rememberPlaybackGate
 import androidx.compose.runtime.collectAsState
 import dev.raven.tv.ui.settings.PlaybackSettingsScreen
@@ -118,7 +119,9 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
     }
     // To the player, by way of the user's pre-rolls when it starts from the top.
     suspend fun toPlayer(item: dev.raven.core.model.MediaItem, fromStart: Boolean) {
-        val steps = if (displayPrefs.easyMode) emptyList() else dev.raven.tv.ui.preroll.planPrerolls(container, context, item, displayPrefs.prerolls, fromStart)
+        val steps = if (displayPrefs.easyMode) emptyList() else timing("pre-rolls", { what, ms -> container.playAhead.waited(item.id, what, ms) }) {
+            dev.raven.tv.ui.preroll.planPrerolls(container, context, item, displayPrefs.prerolls, fromStart)
+        }
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
         if (steps.isEmpty()) nav.navigate(PlayerRoute(item.id, fromStart), RollingOn.inPlace)
         else { dev.raven.tv.ui.preroll.PrerollPlan.steps = steps; nav.navigate(PrerollRoute(item.id, fromStart), RollingOn.inPlace) }
@@ -126,7 +129,8 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
     // To the player at once as Play is pressed, and on from one to the next, never by way of the page underneath.
     val rolling = remember(nav) { RollingOn(nav, onGivenUp = { container.groupSessions.leave() }) }
     val gate = rememberPlaybackGate(container.plugins, container::playStartMs, container::playTurnedDown, unlock = { container.mayPlay(it) }, episodeOf = { container.episodeToPlay(it) },
-        cover = rolling::open, covered = rolling::shown, ahead = { item, pressed, from -> container.playAhead.begin(item.id, pressed, from) }) { item, fromStart, startMs ->
+        cover = rolling::open, covered = rolling::shown, ahead = { item, pressed, from -> container.playAhead.begin(item.id, pressed, from) },
+        waited = { item, what, ms -> container.playAhead.waited(item.id, what, ms) }) { item, fromStart, startMs ->
         // A book opens in the reader, from wherever Play was pressed.
         if (item.kind == dev.raven.core.model.ItemKind.BOOK) nav.navigate(ComicRoute(item.id), RollingOn.inPlace)
         // A book carries on where it was left in the listening player.
@@ -141,7 +145,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
         }
         else if (startMs != null) nav.navigate(PlayerRoute(item.id, fromStart = false, startMs = startMs), RollingOn.inPlace)
         // After a break, the Catch up page first.
-        else if (!fromStart && container.catchUpDue(item)) nav.navigate(CatchUpRoute, RollingOn.inPlace)
+        else if (!fromStart && timing("catch up", { what, ms -> container.playAhead.waited(item.id, what, ms) }) { container.catchUpDue(item) }) nav.navigate(CatchUpRoute, RollingOn.inPlace)
         else toPlayer(item, fromStart)
     }
     // The TV screens of plugins that are switched on.

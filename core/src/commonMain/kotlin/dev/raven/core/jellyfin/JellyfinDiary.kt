@@ -117,5 +117,5 @@ internal class JellyfinDiary(private val client: JellyfinClient) {
         throw dev.raven.core.words.WordsException(why ?: dev.raven.core.words.words("server_refused_request", e.response.status.value))
     }
 
-    private suspend inline fun <reified T> HttpResponse.decode(): T = JellyfinJson.decodeFromString(bodyAsText())
+    private suspend inline fun <reified T> HttpResponse.decode(): T = unpacked()
 }

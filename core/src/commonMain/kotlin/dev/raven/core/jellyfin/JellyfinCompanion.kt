@@ -244,7 +244,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
     suspend fun bitratePeaks(itemId: String): dev.raven.core.playback.BitratePeaks? {
         val response = client.get("Raven", "Timing", itemId, "Peaks")
         if (response.status.value != 200) return null
-        return JellyfinJson.decodeFromString(dev.raven.core.playback.BitratePeaks.serializer(), response.bodyAsText())
+        return response.unpacked<dev.raven.core.playback.BitratePeaks>()
     }
 
     // ---- Track fixes (feature `trackfixes`, admins) ----
@@ -880,7 +880,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         setBody(body)
     }
 
-    private suspend inline fun <reified T> io.ktor.client.statement.HttpResponse.decode(): T = JellyfinJson.decodeFromString(bodyAsText())
+    private suspend inline fun <reified T> io.ktor.client.statement.HttpResponse.decode(): T = unpacked()
 
     /** Turns the plugin's refusals into what they mean. */
     private suspend fun call(block: suspend () -> io.ktor.client.statement.HttpResponse): io.ktor.client.statement.HttpResponse = try {

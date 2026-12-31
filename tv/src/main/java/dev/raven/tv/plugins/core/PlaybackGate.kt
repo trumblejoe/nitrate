@@ -61,6 +61,8 @@ class PlaybackGate(
     private val covered: suspend () -> Unit = {},
     /** What will play, unless a check objects, when Play was pressed, and where from (null: its resume point): what the player needs is asked for now (`PlayAhead.begin`). */
     private val ahead: (MediaItem, Long, Long?) -> Unit = { _, _, _ -> },
+    /** How long the play waited for each check, for the playback log (`PlayAhead.waited`). */
+    private val waited: (item: MediaItem, what: String, ms: Long) -> Unit = { _, _, _ -> },
 ) {
     internal var pending by mutableStateOf<Pair<GuardDecision.Ask, CompletableDeferred<GuardAction>>?>(null)
         private set
@@ -94,7 +96,7 @@ class PlaybackGate(
             // Locked here: the parent PIN first, before any guard asks anything.
             if (!runCatching { unlock(item) }.getOrDefault(false)) { turnedDown(item); return@launch }
             plays?.let { it(item); ahead(item, pressed, startMs ?: 0L.takeIf { fromStart }) }
-            val action = registry.checkBeforePlay(item, from) { ask ->
+            val action = registry.checkBeforePlay(item, from, took = { what, ms -> waited(item, what, ms) }) { ask ->
                 val answer = CompletableDeferred<GuardAction>()
                 pending = ask to answer
                 answer.await().also { pending = null }
@@ -165,11 +167,12 @@ fun rememberPlaybackGate(
     cover: (item: MediaItem, onGivenUp: () -> Unit, play: () -> Job?) -> Job? = { _, _, play -> play() },
     covered: suspend () -> Unit = {},
     ahead: (MediaItem, Long, Long?) -> Unit = { _, _, _ -> },
+    waited: (MediaItem, String, Long) -> Unit = { _, _, _ -> },
     start: suspend (MediaItem, Boolean, Long?) -> Unit,
 ): PlaybackGate {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    return remember(registry) { PlaybackGate(registry, scope, start, groupStart, turnedDown, unlock, episodeOf, context, cover, covered, ahead) }
+    return remember(registry) { PlaybackGate(registry, scope, start, groupStart, turnedDown, unlock, episodeOf, context, cover, covered, ahead, waited) }
 }
 
 /** Shows a guard's question when there is one. Place once, near the root. */
