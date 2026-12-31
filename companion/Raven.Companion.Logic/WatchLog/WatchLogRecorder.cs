@@ -95,6 +95,12 @@ public class WatchLogRecorder : IHostedService
         _known[(user, itemId)] = after;
         // Every few seconds while it plays, and as it starts: only a mark it sets matters.
         var playing = reason is UserDataSaveReason.PlaybackProgress or UserDataSaveReason.PlaybackStart;
+        // Thousands at once: said in one line (MarksKeeper), else they'd push everything else out.
+        if (WatchLogBook.Cause == WatchLogBook.Restored)
+        {
+            return;
+        }
+
         if (playing ? before is null || before.Played == after.Played : before == after || reason == UserDataSaveReason.UpdateUserRating)
         {
             return;

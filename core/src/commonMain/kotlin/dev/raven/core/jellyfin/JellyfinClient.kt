@@ -3409,6 +3409,20 @@ class JellyfinClient(
     override suspend fun watchLog(days: Int, limit: Int): List<dev.raven.core.diagnostics.WatchLogEntry> =
         get("Raven", "WatchLog", query = mapOf("days" to days, "limit" to limit)).decode<List<WatchLogLineDto>>().map { it.toEntry() }
 
+    override suspend fun marksCopies(): dev.raven.core.diagnostics.MarksCopies = get("Raven", "Marks").decode<MarksDto>().toModel()
+
+    override suspend fun marksJob(): dev.raven.core.diagnostics.MarksJob? =
+        get("Raven", "Marks", "Job").bodyAsText().takeIf { it.isNotBlank() }?.let { JellyfinJson.decodeFromString<MarksJobDto>(it).toModel() }
+
+    override suspend fun lookAtMarks(copyId: String): dev.raven.core.diagnostics.MarksJob =
+        post<Unit>("Raven", "Marks", copyId, "Look").decode<MarksJobDto>().toModel()
+
+    override suspend fun restoreMarks(copyId: String): dev.raven.core.diagnostics.MarksJob =
+        post<Unit>("Raven", "Marks", copyId, "Restore").decode<MarksJobDto>().toModel()
+
+    override suspend fun handOverMarks(accountId: String): dev.raven.core.diagnostics.MarksCopies =
+        post<Unit>("Raven", "Marks", "Left", accountId.replace("-", ""), "HandOver").decode<MarksDto>().toModel()
+
     override suspend fun watchTimingReport(): dev.raven.core.diagnostics.WatchTimingReport? = try {
         if (!companionHas(dev.raven.core.diagnostics.WatchTiming.FEATURE)) null
         else get("Raven", "WatchTiming").decode<WatchTimingDto>().toReport()

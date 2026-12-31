@@ -49,6 +49,9 @@ public class WatchLogBook
     /// <summary>Their own state was put back after a playback counted apart.</summary>
     public const string PutBack = "putback";
 
+    /// <summary>Their marks were restored from a copy (one line for all of them, naming no title).</summary>
+    public const string Restored = "restored";
+
     /// <summary>Marked watched in a group's record.</summary>
     public const string GroupMarked = "groupmarked";
 

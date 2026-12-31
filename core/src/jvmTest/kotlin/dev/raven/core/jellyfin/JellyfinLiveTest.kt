@@ -1617,6 +1617,54 @@ class JellyfinLiveTest {
         assertTrue("A 10 s peak at or above the average: $peaks", ten.bps >= peaks.averageBps * 9 / 10)
     }
 
+    /** Copies of the user's own marks, and restoring one. Only on the test library: it changes every mark the account has. */
+    @Test
+    fun `marks go back to a copy and forward again`() = runBlocking {
+        assumeTrue("Set JELLYFIN_URL to run", url != null)
+        assumeTrue("Only on the test library", System.getenv("JELLYFIN_FIXTURE") != null)
+        val client = JellyfinClient(OkHttp.create(), ClientIdentity("Raven", "test", "raven-live-test", "Live test"), storage, { caps() }, settings)
+        client.login(url!!, System.getenv("JELLYFIN_USER") ?: "raven", System.getenv("JELLYFIN_PASSWORD").orEmpty())
+        assumeTrue("Needs the Companion plugin with marks copies", client.companion()?.features?.contains(dev.raven.core.diagnostics.MarksCopies.FEATURE) == true)
+        suspend fun settled(): dev.raven.core.diagnostics.MarksJob {
+            repeat(60) {
+                client.marksJob()?.takeIf { !it.working }?.let { return it }
+                kotlinx.coroutines.delay(500)
+            }
+            error("The job never ended: ${client.marksJob()}")
+        }
+        suspend fun restore(copy: String): dev.raven.core.diagnostics.MarksJob {
+            client.restoreMarks(copy)
+            return settled().also { assertEquals("$it", listOf(dev.raven.core.diagnostics.MarksJob.Stage.DONE, 0, it.total), listOf(it.stage, it.failed, it.done)) }
+        }
+        val film = client.search("Third Film").movies.first().id
+        suspend fun played(): Boolean { client.forgetAnswers(); return client.getItem(film).user.played }
+        // Something to copy, if the server hasn't already.
+        client.setFavorite(film, true)
+        val copy = client.marksCopies().copies.last()
+        restore(copy.id)
+        val then = played()
+        client.setPlayed(film, !then)
+        assertEquals(!then, played())
+        client.lookAtMarks(copy.id)
+        val look = settled()
+        println("Restoring would change: $look")
+        assertEquals(dev.raven.core.diagnostics.MarksJob.Stage.READY, look.stage)
+        assertEquals(1, look.changes!!.let { if (then) it.watched else it.unwatched })
+        assertEquals("only looked", !then, played())
+        restore(copy.id)
+        assertEquals("back as it was copied", then, played())
+        // And undone, by the copy made just before.
+        val before = client.marksCopies().copies.first()
+        assertTrue("$before", before.beforeRestore)
+        restore(before.id)
+        assertEquals(!then, played())
+        restore(copy.id)
+        assertTrue("a favourite added since stays", client.getItem(film).user.isFavorite)
+        client.lookAtMarks(copy.id)
+        assertEquals("nothing left to change", 0, settled().total)
+        client.setFavorite(film, false)
+    }
+
     @Test
     fun `skip marks overview from the Companion plugin`() = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)
