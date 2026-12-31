@@ -495,7 +495,7 @@
     <string name="auth_screens_checking">Checking…</string>
 
     <!-- CustomizeSheet.kt: Customize -->
-    <string name="customize_sheet_ink_colour">Ink colour: %1$s</string>
+    <string name="customize_sheet_ink_colour">Ink color: %1$s</string>
 
     <!-- CustomizeSheet.kt: Customize, labels -->
     <string name="collection_page_behind">%1$s to %2$s</string>

@@ -102,8 +102,8 @@ class PlaybackSummary(
         val notDolbyVision = dolbyVisionLost(v)?.let { " ($it)" }.orEmpty()
         return when {
             received == "SDR" && converted -> "became SDR on the server" + serverToneMapping(v) + ", because ${serverWhy(v)}"
-            received == "SDR" -> "the server left the picture untouched, but it arrived without its HDR marking, so it is shown as SDR and its colours may look washed out"
-            raven -> "became SDR in Raven's decoder, because it gives only 8-bit SDR pictures and does not tone-map; the colours may look washed out$notDolbyVision"
+            received == "SDR" -> "the server left the picture untouched, but it arrived without its HDR marking, so it is shown as SDR and its colors may look washed out"
+            raven -> "became SDR in Raven's decoder, because it gives only 8-bit SDR pictures and does not tone-map; the colors may look washed out$notDolbyVision"
             v.toneMapped == true -> "became SDR in this device's decoder, which tone-mapped it, because ${notShown() ?: "HDR to SDR is set to this device"}$notDolbyVision"
             caps.engine != PlayerEngine.MEDIA3 -> when (sent) {
                 null -> "reached the player as $received; the player shows HDR on an HDR display and tone-maps it on others, and does not say which"
@@ -119,7 +119,7 @@ class PlaybackSummary(
     private suspend fun serverToneMapping(v: VideoPath): String {
         val report = v.serverReport ?: return ""
         report.toneMapPlace?.let { return ", tone-mapped on ${say(it)}" }
-        return if (report.parts != null) " without tone mapping (its colours may look washed out)" else ""
+        return if (report.parts != null) " without tone mapping (its colors may look washed out)" else ""
     }
 
     private suspend fun serverWhy(v: VideoPath): String {

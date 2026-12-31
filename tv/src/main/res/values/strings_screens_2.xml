@@ -312,7 +312,7 @@
     <string name="row_settings_dialog_ink_smart">Smart (from each picture)</string>
     <string name="row_settings_dialog_ink_accent">Accent</string>
     <string name="row_settings_dialog_ink_custom">Custom</string>
-    <string name="row_settings_dialog_ink_colour">Ink colour</string>
+    <string name="row_settings_dialog_ink_colour">Ink color</string>
     <string name="row_settings_dialog_cards">Cards</string>
     <string name="row_settings_dialog_shown">Shown</string>
     <string name="row_settings_dialog_hidden">Hidden</string>
@@ -888,7 +888,7 @@
     <string name="playback_settings_extra_no">%1$s: no</string>
     <string name="playback_settings_lossless">Lossless and object audio</string>
     <string name="playback_settings_sub_size">Size</string>
-    <string name="playback_settings_sub_colour">Colour</string>
+    <string name="playback_settings_sub_colour">Color</string>
     <string name="playback_settings_sub_custom">Custom</string>
     <string name="playback_settings_sub_background">Background</string>
     <string name="playback_settings_sub_edges">Edges</string>

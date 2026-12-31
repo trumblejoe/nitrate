@@ -32,7 +32,7 @@ object OpenSource {
         ),
         OpenSourceComponent(
             "libass", "ISC License", "ISC-libass.txt", "https://github.com/libass/libass",
-            note = "Draws styled (ASS/SSA) subtitles with their own fonts, colours and positions, in a layer over the " +
+            note = "Draws styled (ASS/SSA) subtitles with their own fonts, colors and positions, in a layer over the " +
                 "picture. libass 0.17.3 in a separate library (libassJNI.so) with FreeType, HarfBuzz and FriBidi; " +
                 "build script and options: tools/build-libass.sh in https://github.com/trumblejoe/raven.",
         ),
@@ -184,7 +184,7 @@ object OpenSource {
         OpenSourceComponent("dav1d (Windows app)", "BSD 2-Clause License", "BSD-2-dav1d.txt", "https://code.videolan.org/videolan/dav1d",
             note = "AV1 decoding for FFmpeg on PCs without AV1 hardware."),
         OpenSourceComponent("Little CMS (Windows app)", "MIT License", "MIT-lcms2.txt", "https://www.littlecms.com",
-            note = "Colour management for mpv's renderer."),
+            note = "Color management for mpv's renderer."),
         OpenSourceComponent("zlib (Windows app)", "zlib License", "Zlib.txt", "https://zlib.net"),
         OpenSourceComponent(
             "shaderc, SPIRV-Cross and the Vulkan loader (Windows app)", APACHE, "Apache-2.0.txt", "https://github.com/KhronosGroup",

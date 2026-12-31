@@ -57,7 +57,7 @@ public static class TestClipCatalog
     [
         ("hdr10.mp4", Said.It("clip_hdr10", "HDR10 · 4K"), TestClipKind.Picture, "HDR10", Said.It("clip_hdr10_look", "The TV shows HDR (or HDR10), or switches to its HDR picture mode.")),
         ("dolby_vision_81.mp4", Said.It("clip_dolby_vision_81", "Dolby Vision 8.1 · 4K"), TestClipKind.Picture, "DOVI", Said.It("clip_dolby_vision_81_look", "A Dolby Vision TV shows Dolby Vision; other HDR TVs show HDR10.")),
-        ("dolby_vision_5.mp4", Said.It("clip_dolby_vision_5", "Dolby Vision 5 · 4K"), TestClipKind.Picture, "DOVI", Said.It("clip_dolby_vision_5_look", "Dolby Vision with normal colours. Green or purple colours mean it is not processed as Dolby Vision.")),
+        ("dolby_vision_5.mp4", Said.It("clip_dolby_vision_5", "Dolby Vision 5 · 4K"), TestClipKind.Picture, "DOVI", Said.It("clip_dolby_vision_5_look", "Dolby Vision with normal colors. Green or purple colors mean it is not processed as Dolby Vision.")),
         ("hlg.mp4", Said.It("clip_hlg", "HLG · 4K"), TestClipKind.Picture, "HLG", Said.It("clip_hlg_look", "The TV shows HLG (or HDR), or switches to its HDR picture mode.")),
         ("hdr10plus.mkv", Said.It("clip_hdr10plus", "HDR10+ · 4K"), TestClipKind.Picture, "HDR10Plus", Said.It("clip_hdr10plus_look", "The TV shows HDR10+ (in its badge or picture info). HDR10 alone means the HDR10+ data did not reach it.")),
         ("dolby_digital_51.mkv", Said.It("clip_dolby_digital_51", "Dolby Digital 5.1"), TestClipKind.Sound, "ac3", Said.It("clip_dolby_digital_51_look", "The receiver shows Dolby Digital, and each speaker plays when it is named.")),

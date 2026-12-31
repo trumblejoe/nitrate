@@ -650,8 +650,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="doctor_device_does_not_report">This device does not report 10-bit %1$s, so the server converts the picture to 8-bit.</string>
     <string name="doctor_video_bit_more_than">The video is %1$s-bit, more than this device's decoder supports, so the server converts it.</string>
     <string name="doctor_bit_video">10-bit video</string>
-    <string name="doctor_video_dolby_vision_no">This video is Dolby Vision with no HDR10 layer to fall back on, and this display does not support Dolby Vision, so the server converts its colours to SDR.</string>
-    <string name="doctor_display_does_not_show">This display does not show %1$s, so the server converts the colours to SDR (tone mapping). Colours may look flatter than intended.</string>
+    <string name="doctor_video_dolby_vision_no">This video is Dolby Vision with no HDR10 layer to fall back on, and this display does not support Dolby Vision, so the server converts its colors to SDR.</string>
+    <string name="doctor_display_does_not_show">This display does not show %1$s, so the server converts the colors to SDR (tone mapping). Colors may look flatter than intended.</string>
     <string name="doctor_not_shown_display">%1$s is not shown on this display</string>
     <string name="doctor_hardware_tone_mapping_server">Hardware tone mapping on the server keeps this smooth; an SDR or HDR10 version would play directly.</string>
     <string name="doctor_kept_buffering_quality_was">it kept buffering, so the quality was lowered to %1$s for this title</string>
@@ -852,7 +852,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="testplay_set_back_automatic">Set %1$s back to Automatic</string>
     <string name="testplay_your_tv_showed_hdr">Your TV showed HDR, but Android does not report %1$s on this display.</string>
     <string name="testplay_set_always">Set %1$s to Always</string>
-    <string name="testplay_tv_did_not_switch">The TV did not switch to HDR, and Android reports no HDR here: the HDMI chain is not passing it. Check the receiver's 4K signal setting (Enhanced on Denon), the TV's enhanced/deep-colour mode for that input, and an 18 Gbps cable.</string>
+    <string name="testplay_tv_did_not_switch">The TV did not switch to HDR, and Android reports no HDR here: the HDMI chain is not passing it. Check the receiver's 4K signal setting (Enhanced on Denon), the TV's enhanced/deep-color mode for that input, and an 18 Gbps cable.</string>
     <string name="testplay_tv_did_not_switch_2">The TV did not switch to HDR, though the display reports it: check the TV's HDR setting for that input, and the device's own display settings (Dynamic range: Adaptive).</string>
     <string name="testplay_receiver_did_not_show">The receiver did not show what was sent. Check that its input's decode mode is Auto, and the device's surround setting (Fire TV: Display &amp; Sounds → Audio → Surround Sound: Best available).</string>
     <string name="testplay_server_converts_too_slowly">The server converts too slowly to keep up: use hardware acceleration (an admin can see it in Server-side settings → Converting on the server).</string>
@@ -903,13 +903,13 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="tvcheck_kind_raven">Raven's decoder</string>
     <string name="tvcheck_kind_software">software decoder</string>
     <string name="tvcheck_kind_hardware">hardware decoder</string>
-    <string name="tvcheck_no_hdr_at_all">The TV showed no HDR at all. Check the receiver's 4K signal setting (Enhanced on Denon), the TV's enhanced/deep-colour mode for that input, an 18 Gbps cable, and the device's display settings (Dynamic range: Adaptive).</string>
-    <string name="tvcheck_no_hdr_at_all_phone">The TV showed no HDR at all (measured by your phone). Check the receiver's 4K signal setting (Enhanced on Denon), the TV's enhanced/deep-colour mode for that input, an 18 Gbps cable, and the device's display settings (Dynamic range: Adaptive).</string>
+    <string name="tvcheck_no_hdr_at_all">The TV showed no HDR at all. Check the receiver's 4K signal setting (Enhanced on Denon), the TV's enhanced/deep-color mode for that input, an 18 Gbps cable, and the device's display settings (Dynamic range: Adaptive).</string>
+    <string name="tvcheck_no_hdr_at_all_phone">The TV showed no HDR at all (measured by your phone). Check the receiver's 4K signal setting (Enhanced on Denon), the TV's enhanced/deep-color mode for that input, an 18 Gbps cable, and the device's display settings (Dynamic range: Adaptive).</string>
     <string name="tvcheck_went_out_untouched_but">%1$s went out untouched, but %2$s: check the receiver's input decode mode (Auto) and that it is the receiver, not the TV, playing the audio.</string>
     <string name="tvcheck_or_decode_here">Or decode it here and send it on as PCM.</string>
     <string name="tvcheck_or_server_converts">Or have the server convert it.</string>
-    <string name="tvcheck_black_level_wrong">The black level looked wrong: the box and the TV disagree about the colour range. Set the box's colour range to Auto or Limited, and the TV's HDMI black level to Auto (Low on some TVs).</string>
-    <string name="tvcheck_black_level_wrong_phone">The black level looked wrong. Your phone measured: %1$s. The box and the TV disagree about the colour range. Set the box's colour range to Auto or Limited, and the TV's HDMI black level to Auto (Low on some TVs).</string>
+    <string name="tvcheck_black_level_wrong">The black level looked wrong: the box and the TV disagree about the color range. Set the box's color range to Auto or Limited, and the TV's HDMI black level to Auto (Low on some TVs).</string>
+    <string name="tvcheck_black_level_wrong_phone">The black level looked wrong. Your phone measured: %1$s. The box and the TV disagree about the color range. Set the box's color range to Auto or Limited, and the TV's HDMI black level to Auto (Low on some TVs).</string>
     <string name="tvcheck_set_both_by_hand">The TV does not follow the box's choice by itself: set both by hand.</string>
     <string name="tvcheck_grain_not_drawn">AV1's film grain is not drawn here: AV1 films look smoother than they were made. The server can convert AV1 instead (with the grain in the picture), at the cost of converting.</string>
     <string name="tvcheck_grain_not_drawn_by">AV1's film grain is not drawn here (%1$s): AV1 films look smoother than they were made. The server can convert AV1 instead (with the grain in the picture), at the cost of converting.</string>
@@ -991,7 +991,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="devsum_problem_not_smooth">%1$s: did not play smoothly here</string>
     <string name="devsum_problem_grain">%1$s: grain not drawn</string>
     <string name="devsum_problem_judders">%1$s: judders (the display did not match the film's frame rate)</string>
-    <string name="devsum_problem_colour_range">%1$s: looked wrong (colour range)</string>
+    <string name="devsum_problem_colour_range">%1$s: looked wrong (color range)</string>
     <string name="devsum_problem_not_seen">%1$s: not seen at the TV or receiver</string>
     <string name="devsum_problem_checkup">Checkup · %1$s: %2$s</string>
     <string name="devsum_problem_formats">Formats · %1$s: %2$s</string>
@@ -1065,7 +1065,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="predict_untouched">%1$s untouched</string>
     <string name="predict_decoded">%1$s decoded</string>
     <string name="predict_converted">%1$s, converted to %2$s</string>
-    <string name="predict_sdr_server_untoned">SDR: the server converts it to %1$s with its tone mapping off, so colours come out washed out</string>
+    <string name="predict_sdr_server_untoned">SDR: the server converts it to %1$s with its tone mapping off, so colors come out washed out</string>
     <string name="predict_dialogue_boost">dialogue boost</string>
     <string name="predict_fuller_dialogue">fuller dialogue</string>
     <string name="predict_night_mode">night mode</string>
@@ -1098,7 +1098,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="encoders_read_on_encoded_on">Read on %1$s, encoded to %2$s on %3$s</string>
     <string name="encoders_tonemap_on">on %1$s</string>
     <string name="encoders_tonemap_processor">on the processor (slow at 4K)</string>
-    <string name="encoders_tonemap_off">with the server's tone mapping off: colours come out washed out</string>
+    <string name="encoders_tonemap_off">with the server's tone mapping off: colors come out washed out</string>
     <!-- Playback prediction, whole sentences (playback/PlaybackPrediction) -->
     <string name="predict_delivery_because">%1$s: %2$s</string>
     <string name="predict_decoder_named">%1$s (%2$s)</string>
@@ -1211,7 +1211,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="videopath_base">%1$s (its base layer)</string>
     <string name="videopath_base_kind">%1$s (%2$s, its base layer)</string>
     <string name="videopath_named">%1$s (%2$s)</string>
-    <string name="videopath_raven_sdr">shown as SDR without tone mapping: Raven's decoder does not output HDR, so colours may look washed out</string>
+    <string name="videopath_raven_sdr">shown as SDR without tone mapping: Raven's decoder does not output HDR, so colors may look washed out</string>
     <string name="videopath_tone_mapped_here">tone-mapped to SDR here</string>
     <string name="videopath_sent_hdr_no_tonemap">sent as HDR (this device's decoder does not tone-map; Server converts in Formats has the server do it)</string>
     <string name="videopath_sent_hdr_because">sent as HDR (%1$s)</string>
@@ -1439,8 +1439,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="setup_screen_no_24">The screen lists no 24 Hz mode · nothing to fix</string>
     <string name="setup_blacks_right">Blacks look right</string>
     <string name="setup_every_bar_showed">Every bar above black showed, and nothing below it</string>
-    <string name="setup_blacks_wrong">Blacks look wrong · the colour range</string>
-    <string name="setup_set_colour_range">set the box's colour range to Auto or Limited, and the TV's HDMI black level to Auto (Low on some TVs)</string>
+    <string name="setup_blacks_wrong">Blacks look wrong · the color range</string>
+    <string name="setup_set_colour_range">set the box's color range to Auto or Limited, and the TV's HDMI black level to Auto (Low on some TVs)</string>
     <string name="setup_receiver_lists_not_set">The receiver lists %1$s · not set here</string>
     <string name="setup_from_hdmi_report">From its HDMI report: %1$s</string>
     <string name="setup_as_receiver_lists">%1$s, as the receiver lists</string>
@@ -1658,7 +1658,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="backup_default">Default</string>
     <string name="backup_plugin_setting">%1$s: %2$s</string>
     <string name="backup_sub_size">Size</string>
-    <string name="backup_sub_colour">Colour</string>
+    <string name="backup_sub_colour">Color</string>
     <string name="backup_sub_background">Background</string>
     <string name="backup_sub_edge">Edge</string>
     <string name="backup_sub_height">Height from the bottom</string>
@@ -1941,12 +1941,12 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="wguide_for_receiver_input">for the input the receiver is in</string>
     <string name="wguide_for_box_input">for the input the box is in</string>
     <string name="wguide_tv_input">The TV's input takes 4K HDR</string>
-    <string name="wguide_tv_lg">Settings → General → Devices → HDMI Settings → HDMI Deep Colour → 4K</string>
+    <string name="wguide_tv_lg">Settings → General → Devices → HDMI Settings → HDMI Deep Color → 4K</string>
     <string name="wguide_tv_samsung">Settings → Connection → External Device Manager → Input Signal Plus → on</string>
     <string name="wguide_tv_sony">Settings → Channels &amp; Inputs → External inputs → HDMI signal format → Enhanced format</string>
     <string name="wguide_tv_fire">While on that input: Settings → Picture Settings → Advanced Settings → HDMI Input Mode → Mode 2 (2.0), on models that have it · older ones (2018 and before) may take no HDR on any input at all, only in their own apps</string>
     <string name="wguide_tv_hisense_tcl">Settings → Picture or Inputs → HDMI 2.0 format (or HDMI mode) → Enhanced</string>
-    <string name="wguide_tv_other">Its picture or input settings: enhanced HDMI, HDMI 2.0 format or deep colour → on</string>
+    <string name="wguide_tv_other">Its picture or input settings: enhanced HDMI, HDMI 2.0 format or deep color → on</string>
     <string name="wguide_cable">A cable for 4K HDR</string>
     <string name="wguide_cable_detail">Premium High Speed (18 Gbps) or Ultra High Speed</string>
     <string name="wguide_restart">The box reads it again</string>
@@ -2035,7 +2035,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="subs_styled_file">As the file styles them</string>
     <string name="subs_styled_file_detail">Exactly as styled, with the file's fonts, outlines, karaoke and effects, drawn on this device (libass)</string>
     <string name="subs_styled_simple">Simpler</string>
-    <string name="subs_styled_simple_detail">Colours, sizes and positions only, no file fonts or effects; lighter for slower devices</string>
+    <string name="subs_styled_simple_detail">Colors, sizes and positions only, no file fonts or effects; lighter for slower devices</string>
     <string name="subs_styled_exact">Drawn into the picture by the server</string>
     <string name="subs_styled_exact_detail">Exactly as styled, but the server converts the video while they are on</string>
     <string name="subs_styled_mine">In my subtitle style</string>
@@ -2349,8 +2349,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_subtitles_find">captions cc</string>
     <string name="ssearch_subtitle_size">Subtitle size</string>
     <string name="ssearch_subtitle_size_find">text size bigger smaller captions</string>
-    <string name="ssearch_subtitle_colour">Subtitle colour</string>
-    <string name="ssearch_subtitle_colour_find">color yellow white captions</string>
+    <string name="ssearch_subtitle_colour">Subtitle color</string>
+    <string name="ssearch_subtitle_colour_find">colour color yellow white captions</string>
     <string name="ssearch_subtitle_background">Subtitle background</string>
     <string name="ssearch_subtitle_background_find">box shadow captions</string>
     <string name="ssearch_subtitle_edges">Subtitle edges</string>
@@ -2867,7 +2867,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dp_focus_as_theme_shows_it">As the theme shows focus: a glow, a frame, a fill or a jump</string>
     <string name="dp_white_frame_nothing_moves">A white frame, nothing moves</string>
     <string name="dp_glow">Glow</string>
-    <string name="dp_soft_glow_accent_colour">A soft glow in the accent colour, nothing moves</string>
+    <string name="dp_soft_glow_accent_colour">A soft glow in the accent color, nothing moves</string>
     <string name="dp_lift">Lift</string>
     <string name="dp_rises_slightly_shadow_under">Rises slightly with a shadow under it</string>
     <string name="dp_full_art">One title fills the screen</string>
@@ -3113,7 +3113,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="guide_picture_clips_watch_tv">Picture clips: watch for the TV's HDR or Dolby Vision badge, or its picture mode changing to an HDR one (open the TV's picture settings while it plays to check).</string>
     <string name="guide_sound_clips_watch_receiver">Sound clips: watch the receiver's display for the format, and listen: each speaker plays in turn as it is named on screen.</string>
     <string name="guide_say_what_you_saw">Say what you saw. Your answers are kept for this device and shown in How it plays, and What to do suggests any setting to change.</string>
-    <string name="guide_dolby_vision_clip_shows">The Dolby Vision 5 clip shows green or purple colours when Dolby Vision is not being processed: that is the clip working, not a fault in the clip.</string>
+    <string name="guide_dolby_vision_clip_shows">The Dolby Vision 5 clip shows green or purple colors when Dolby Vision is not being processed: that is the clip working, not a fault in the clip.</string>
     <string name="guide_audio_sync_check_your">Audio sync check with your phone</string>
     <string name="guide_phone_android_iphone_settings">On a phone (Android or iPhone), Settings → Tools → Checkup → Check with your phone times your TV's sound against its picture. Raven on the TV plays short clips of white flashes and beeps: in each way its sound can go out (decoded in stereo, 5.1 and 7.1, and each surround format sent untouched), at 60 and 50 Hz as well as a film's 24, and in HDR10, HLG, HDR10+, Dolby Vision and dual-layer Dolby Vision (profile 7, played as this TV plays it). The phone's camera sees the flashes and its microphone hears the beeps, and the gap between them is your TV's and receiver's own delay.</string>
     <string name="guide_open_raven_tv_sit">Open Raven on the TV, sit where you watch, and point the phone's camera at the screen.</string>
@@ -3141,7 +3141,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="guide_tv_never_shows_hdr">The TV never shows HDR</string>
     <string name="guide_device_only_sends_hdr">The device only sends HDR when the TV, and any receiver or soundbar in between, tell it they can take it.</string>
     <string name="guide_receiver_turn_enhanced_k">On the receiver, turn on its enhanced 4K or HDR signal setting for that input (Denon: Video → 4K Signal Format → Enhanced).</string>
-    <string name="guide_tv_turn_enhanced_deep">On the TV, turn on the enhanced or deep colour mode for that HDMI input (Samsung: Input Signal Plus; LG: HDMI Deep Colour; Sony: Enhanced format).</string>
+    <string name="guide_tv_turn_enhanced_deep">On the TV, turn on the enhanced or deep color mode for that HDMI input (Samsung: Input Signal Plus; LG: HDMI Deep Color; Sony: Enhanced format).</string>
     <string name="guide_use_hdmi_cable_rated">Use an HDMI cable rated 18 Gbps or more between the receiver and the TV.</string>
     <string name="guide_device_set_display_s">On the device, set the display's dynamic range to Adaptive (Fire TV: Display &amp; Sounds → Display).</string>
     <string name="guide_turn_tv_receiver_then">Turn the TV, the receiver and then the device off and on again, then run the TV &amp; receiver check.</string>
@@ -3453,13 +3453,13 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ss_hevc10_off">Check: off means every HDR film (10-bit HEVC) is decoded on the processor.</string>
     <string name="ss_hw_encoding">Hardware encoding</string>
     <string name="ss_tone_mapping">Tone mapping</string>
-    <string name="ss_tone_mapping_off">Check: off means HDR films sent to screens without HDR come out washed out, with grey, muted colours. Turn it on.</string>
+    <string name="ss_tone_mapping_off">Check: off means HDR films sent to screens without HDR come out washed out, with grey, muted colors. Turn it on.</string>
     <string name="ss_tone_mapping_processor">Without hardware acceleration Jellyfin tone-maps on the processor, which is slow at 4K.</string>
     <string name="ss_tone_mapping_on">HDR films sent to screens without HDR are converted to look right in SDR.</string>
     <string name="ss_vpp">Intel VPP tone mapping</string>
     <string name="ss_vpp_note">Faster, but it only handles HDR10 and usually looks flatter than Jellyfin's own tone mapping. Try it off if converted HDR looks dull.</string>
     <string name="ss_algorithm">Tone-mapping algorithm</string>
-    <string name="ss_algorithm_bt2390">Recommended: the most natural brightness and colour.</string>
+    <string name="ss_algorithm_bt2390">Recommended: the most natural brightness and color.</string>
     <string name="ss_algorithm_poor">Check: this one crushes highlights or flattens the picture. BT.2390 is the recommended choice.</string>
     <string name="ss_algorithm_other">BT.2390 usually looks most natural.</string>
     <string name="ss_tone_mode_range">Tone-mapping mode / range</string>
@@ -3468,7 +3468,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ss_mode_range">%1$s / %2$s</string>
     <string name="ss_tone_mode_range_note">Leave both on Auto unless something looks wrong.</string>
     <string name="ss_desaturation">Desaturation</string>
-    <string name="ss_desaturation_high">Check: high values wash colours out in bright scenes. A value of 0 keeps them.</string>
+    <string name="ss_desaturation_high">Check: high values wash colors out in bright scenes. A value of 0 keeps them.</string>
     <string name="ss_peak">Target peak (nits)</string>
     <string name="ss_peak_note">100 suits most SDR screens.</string>
     <string name="ss_hevc_encoding">HEVC encoding allowed</string>
@@ -4674,7 +4674,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="comicinfo_field_month">Month</string>
     <string name="comicinfo_field_writer">Writer</string>
     <string name="comicinfo_field_penciller">Artist</string>
-    <string name="comicinfo_field_colorist">Colourist</string>
+    <string name="comicinfo_field_colorist">Colorist</string>
     <string name="comicinfo_field_cover_artist">Cover artist</string>
     <string name="comicinfo_field_publisher">Publisher</string>
     <string name="comicinfo_field_genre">Genre</string>
@@ -5000,7 +5000,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="mpvinfo_hardware_decoding">Hardware decoding</string>
     <string name="mpvinfo_video_output">Video output</string>
     <string name="mpvinfo_picture">Picture</string>
-    <string name="mpvinfo_colour">Colour</string>
+    <string name="mpvinfo_colour">Color</string>
     <string name="mpvinfo_frame_rate">Frame rate</string>
     <string name="mpvinfo_dropped_frames">Dropped frames</string>
     <string name="mpvinfo_audio_decoder">Audio decoder</string>
@@ -5028,7 +5028,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ptd_played_to_end">Played to the end</string>
     <string name="ptd_no_frames">No frames shown</string>
     <string name="ptd_dropped_frames">Dropped %1$d of %2$d frames</string>
-    <string name="ptd_dv_wrong_colours">Decoded without Dolby Vision, so the colours are wrong</string>
+    <string name="ptd_dv_wrong_colours">Decoded without Dolby Vision, so the colors are wrong</string>
     <string name="ptd_dv_base_layer">No Dolby Vision decoder used; showed the HDR10 base layer</string>
     <string name="ptd_showed_frames">Showed %1$d frames</string>
     <string name="ptd_showed_frames_dropped">Showed %1$d frames, dropped %2$d</string>
@@ -5264,7 +5264,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_clip_dolby_truehd_51">Dolby TrueHD 5.1</string>
     <string name="srv_clip_dolby_truehd_51_look">The receiver shows Dolby TrueHD, and each speaker plays when it is named.</string>
     <string name="srv_clip_dolby_vision_5">Dolby Vision 5 · 4K</string>
-    <string name="srv_clip_dolby_vision_5_look">Dolby Vision with normal colours. Green or purple colours mean it is not processed as Dolby Vision.</string>
+    <string name="srv_clip_dolby_vision_5_look">Dolby Vision with normal colors. Green or purple colors mean it is not processed as Dolby Vision.</string>
     <string name="srv_clip_dolby_vision_7_fel_heavy">Dolby Vision 7 FEL · 4K, disc-like</string>
     <string name="srv_clip_dolby_vision_7_fel_heavy_look">Played by Raven's playback test: dual-layer Dolby Vision at disc-like bitrate, converted and as its base layer.</string>
     <string name="srv_clip_dolby_vision_81">Dolby Vision 8.1 · 4K</string>
@@ -5694,7 +5694,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dlook_moments">Moments</string>
     <string name="dlook_moments_detail">Moving artwork, a title card, Resume as the frame where you stopped and the chapters as a filmstrip.</string>
     <string name="dlook_poster">Drenched poster</string>
-    <string name="dlook_poster_detail">The page in the poster's colour, the poster large with the title, ratings as rings and the cast as faces.</string>
+    <string name="dlook_poster_detail">The page in the poster's color, the poster large with the title, ratings as rings and the cast as faces.</string>
     <string name="dlook_credits">Opening credits</string>
     <string name="dlook_credits_detail">The trailer or theme video playing silently in a letterbox, with a billing block underneath.</string>
     <string name="dlook_full_frame">Full frame</string>
@@ -5704,7 +5704,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dlook_top_steady">Steady</string>
     <string name="dlook_top_steady_detail">The words and buttons always in the same place, where Home's Steady arrangement has them, with the artwork fading in beside them. On a phone, the same as Artwork.</string>
     <string name="dlook_side_panel">Side panel</string>
-    <string name="dlook_side_panel_detail">The title, description and every button in a panel down the left in the title's own colour, with the whole artwork beside it and the season's episodes, or the cast, underneath.</string>
+    <string name="dlook_side_panel_detail">The title, description and every button in a panel down the left in the title's own color, with the whole artwork beside it and the season's episodes, or the cast, underneath.</string>
     <string name="dlook_top_side_panel">Side panel</string>
     <string name="dlook_top_side_panel_detail">The words and buttons in a panel down the left, with nothing over the artwork beside it. Collections, playlists and phones use Artwork instead.</string>
     <string name="dlook_top_full_frame">Full screen</string>
@@ -5778,7 +5778,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="style_editorial_detail">A film magazine. Every row on one page, square cards with room around them, shows set like a magazine spread.</string>
     <string name="style_paper_detail">A printed programme. One row at a time with plenty of space, the poster beside the title.</string>
     <string name="style_signal_detail">Modern and bold. Large artwork everywhere, progress as circles and the Dial menu.</string>
-    <string name="style_drench_detail">The title's own colours. Pages drenched in them, and cards without titles so the colour leads.</string>
+    <string name="style_drench_detail">The title's own colors. Pages drenched in them, and cards without titles so the color leads.</string>
     <string name="style_velvet_detail">An old picture palace. The letterbox opening, centred captions and roomy cards.</string>
     <string name="style_archive_detail">A catalogue for people who care about files. Dense rows, technical details on every film, the menu always in view and libraries as lists.</string>
     <string name="style_poster_board_detail">Pasted-up posters. Large square posters with space around them and titles in condensed capitals.</string>

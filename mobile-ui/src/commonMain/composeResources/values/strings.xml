@@ -165,11 +165,11 @@
     <string name="subtitle_look_file_detail">Exactly as the file styles them</string>
     <string name="subtitle_look_mine">My style only</string>
     <string name="subtitle_look_mine_detail">Every line the same, in my subtitle style</string>
-    <string name="subtitle_look_smart_mine">Smart styling, my colours</string>
-    <string name="subtitle_look_smart_mine_detail">Each line styled by what it is, in my colours and font</string>
+    <string name="subtitle_look_smart_mine">Smart styling, my colors</string>
+    <string name="subtitle_look_smart_mine_detail">Each line styled by what it is, in my colors and font</string>
     <string name="subtitle_look_note">Applies to every episode of this show, on all your devices.</string>
-    <string name="subtitle_accent_title">Colour for this show</string>
-    <string name="subtitle_accent_note">Foreign-language lines and songs take this colour in Smart styling, on every episode and all your devices.</string>
+    <string name="subtitle_accent_title">Color for this show</string>
+    <string name="subtitle_accent_note">Foreign-language lines and songs take this color in Smart styling, on every episode and all your devices.</string>
     <string name="subtitle_accent_auto">From the artwork</string>
     <string name="subtitle_accent_amber">Amber</string>
     <string name="subtitle_accent_ember">Ember</string>
@@ -190,7 +190,7 @@
     <string name="subtitle_settings_text">Text</string>
     <string name="subtitle_settings_position">Position</string>
     <string name="subtitle_settings_sample_note">A sample at the size it has on a widescreen film.</string>
-    <string name="subtitle_settings_styled_note">For files that carry their own fonts and colours, such as fansubs.</string>
+    <string name="subtitle_settings_styled_note">For files that carry their own fonts and colors, such as fansubs.</string>
     <string name="subtitle_settings_styled_covered">My style only covers these files too. This applies to shows with another look chosen in the player.</string>
     <string name="subtitle_settings_sounds">Sound descriptions</string>
     <string name="subtitle_sounds_auto">Hidden, dimmed on hearing-impaired tracks</string>

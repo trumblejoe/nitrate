@@ -1010,7 +1010,7 @@
     <string name="settings_hub_picture_sound">Picture &amp; Sound</string>
     <string name="settings_hub_picture_sound_detail">Sound · speakers · frame rate · formats</string>
     <string name="settings_hub_subtitles">Subtitles</string>
-    <string name="settings_hub_subtitles_detail">Size · colour · background</string>
+    <string name="settings_hub_subtitles_detail">Size · color · background</string>
     <string name="settings_hub_display">Display</string>
     <string name="settings_hub_display_detail">Customize · menu · screensaver</string>
     <string name="settings_hub_while_watching">While watching</string>

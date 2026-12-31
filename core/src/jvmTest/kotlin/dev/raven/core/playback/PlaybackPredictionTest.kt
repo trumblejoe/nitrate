@@ -121,7 +121,7 @@ class PlaybackPredictionTest {
         assertTrue(kept.picture!!.endsWith("converted to HEVC SDR"), kept.picture)
         // The server's tone mapping off: the colours aren't adjusted, and it says so.
         val untoned = ProfileCheck.predict(small, PlaybackSettings(), film(), encoders = ServerEncoders(toneMapping = "off"))
-        assertEquals("SDR: the server converts it to HEVC with its tone mapping off, so colours come out washed out", untoned.hdr)
+        assertEquals("SDR: the server converts it to HEVC with its tone mapping off, so colors come out washed out", untoned.hdr)
         // Only H.264 here: H.264 carries no HDR, so the server tone-maps.
         val h264 = tv.copy(video = mapOf("h264" to video("h264", maxHeight = 1080)))
         val sdr = ProfileCheck.predict(h264, PlaybackSettings(), film())

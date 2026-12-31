@@ -89,7 +89,7 @@ class DeviceBackupsTest {
                 "Playback | Maximum bitrate | No limit → 20 Mbps",
                 "Playback | Sound | Normal → Night",
                 "Subtitles | Size | 100% → 150%",
-                "Subtitles | Colour | White → Yellow",
+                "Subtitles | Color | White → Yellow",
                 "Plugins | Writing pane | Off → On",
                 "Plugins | Writing pane: Backup to server | Default → Off",
             ),

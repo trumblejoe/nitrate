@@ -2986,7 +2986,7 @@ class PlaybackSession(
     fun chooseSubtitleAccent(argb: Long?) {
         val item = _item.value ?: return
         _subtitleAccent.value = argb
-        log("Subtitle colour for this show: ${argb?.let { "#" + (it and 0xFFFFFF).toString(16).padStart(6, '0') } ?: "from the artwork"}")
+        log("Subtitle color for this show: ${argb?.let { "#" + (it and 0xFFFFFF).toString(16).padStart(6, '0') } ?: "from the artwork"}")
         scope.launch {
             runCatching { trackDecider?.setSubtitleAccent(item, argb) }
             refreshLook(item)

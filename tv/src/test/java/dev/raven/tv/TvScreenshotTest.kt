@@ -6439,7 +6439,7 @@ class TvScreenshotTest {
         fun links(vararg l: Pair<String, String>) = l.map { (label, detail) -> dev.raven.tv.ui.settings.SettingsLink(label, detail) {} }
         dev.raven.tv.ui.settings.SettingsHubScreen(
             listOf(
-                dev.raven.tv.ui.settings.SettingsSection(null, links("Picture & Sound" to "Sound · speakers · frame rate · formats", "Subtitles" to "Size · colour · background", "Display" to "Home · menu · colours · screensaver", "While watching" to "Recaps · credits · spoilers · theme music")),
+                dev.raven.tv.ui.settings.SettingsSection(null, links("Picture & Sound" to "Sound · speakers · frame rate · formats", "Subtitles" to "Size · color · background", "Display" to "Home · menu · colors · screensaver", "While watching" to "Recaps · credits · spoilers · theme music")),
                 dev.raven.tv.ui.settings.SettingsSection("Account & servers", links("Switch user" to "Other users, servers and PINs", "Sign out" to "http://jellyfin.local:8096")),
                 dev.raven.tv.ui.settings.SettingsSection("About", links("Updates" to "Raven 0.0.0-dev.18")),
             ),
@@ -6864,7 +6864,7 @@ class TvScreenshotTest {
         check(shows("Films judder (measured by your phone)")) { "the measurement outranks the screen's modes" }
         check(shows("Pictures held 33 and 50 ms in turn: 3:2 judder")) { "the phone's words as the evidence" }
         check(shows("Set Match frame rate to Always")) { "offered, not set" }
-        check(shows("Blacks look wrong · the colour range")) { "the black level from the phone's black steps" }
+        check(shows("Blacks look wrong · the color range")) { "the black level from the phone's black steps" }
         check(shows("measured by your phone")) { "the black level's line ends in where it came from" }
         check(shows("read from the TV")) { "the picture's line ends in where it came from" }
         check(focusedNodes().isNotBlank()) { "focus lands on the first verdict" }

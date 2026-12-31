@@ -236,7 +236,7 @@ class PhoneSourcedAnswersTest {
     @Test fun blackLevelFromThePhone() {
         val crushed = "The darkest step did not show: blacks crushed"
         val advice = TvCheck.advice(mapOf(blackLevel(Answer.NO, crushed)), dtsCaps(), PlaybackSettings()).single()
-        assertTrue(advice.text.startsWith("The black level looked wrong. Your phone measured: The darkest step did not show: blacks crushed. The box and the TV disagree about the colour range"), advice.text)
+        assertTrue(advice.text.startsWith("The black level looked wrong. Your phone measured: The darkest step did not show: blacks crushed. The box and the TV disagree about the color range"), advice.text)
         assertTrue(TvCheck.advice(mapOf(blackLevel(Answer.NO, null)), dtsCaps(), PlaybackSettings()).single().text.startsWith("The black level looked wrong: "))
         val v = YourSetup.blackLevel(settings(blackLevel(Answer.NO, crushed)))!!
         assertEquals(YourSetup.State.FIX, v.state)
@@ -251,7 +251,7 @@ class PhoneSourcedAnswersTest {
         // The phone's black steps kept under their own id count for the black level too.
         val standIn = settings(PhoneWatch.BLACK_STEPS_CLIP to SeenClip(Answer.NO, TvCheck.BLACK_STEPS, "Black steps", 1, phone = Words.plain(crushed)))
         assertEquals(YourSetup.State.FIX, YourSetup.blackLevel(standIn)!!.state)
-        assertTrue(TvCheck.advice(standIn.deviceCheck!!.seen, dtsCaps(), standIn).any { "colour range" in it.text })
+        assertTrue(TvCheck.advice(standIn.deviceCheck!!.seen, dtsCaps(), standIn).any { "color range" in it.text })
     }
 
     // ---- Film motion ----
