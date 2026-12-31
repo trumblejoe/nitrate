@@ -3607,6 +3607,44 @@ class ScreenshotTest {
         settleUntil("its own cards") { compose.onAllNodes(androidx.compose.ui.test.hasText("Evenings") and androidx.compose.ui.test.isSelected()).fetchSemanticsNodes().size == 1 }
     }) { MainScreen(it) {} }
 
+    /** A list's name held: all it offers, and its place among the lists changed from there. */
+    @Test fun watchlistNameHeld() {
+        lateinit var used: AppContainer
+        shoot("phone-watchlist-name-held", wholeScreen = true, setup = { c ->
+            used = c
+            c.displaySettings.savePrefs("user-1", DisplayPrefs(mobileHome = dev.raven.core.pages.MobileHome.ARTWORK_ROWS)); twoWatchlists(c)
+        }, act = {
+            settleUntil("the names are there") { shows("Saturday mornings") && shows("Evenings") }
+            compose.onAllNodesWithText("Evenings").onFirst().performTouchInput { longClick() }
+            settleUntil("the list's choices") { listOf("Open watchlist", "Add titles", "Reorder watchlists", "Rename", "New watchlist", "Delete watchlist").all { shows(it) } && !shows("Customize this row") }
+        }) { MainScreen(it) {} }
+        tapInSheet("Reorder watchlists")
+        settleUntil("each list") { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Move Evenings up")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Move Evenings up")).performClick()
+        settleUntil("the first now") { used.watchlists.lists.value.map { it.name } == listOf("Evenings", "Saturday mornings") }
+    }
+
+    @Test fun reorderWatchlists() = shoot("phone-watchlists-reorder", wholeScreen = true, setup = { c -> twoWatchlists(c); c.watchlists.create("With Kim") }, act = {
+        settleUntil("each list") { shows("1. Saturday mornings") && shows("2. Evenings") && shows("3. With Kim") }
+    }) { a -> dev.raven.mobile.ui.ReorderWatchlistsSheet(a) {} }
+
+    /** Titles picked for a list, from the search. */
+    @Test fun addTitlesToWatchlist() {
+        lateinit var used: AppContainer
+        var left: List<dev.raven.core.playlists.WatchlistTitle>? = null
+        shoot("phone-watchlist-add-titles", setup = { c -> used = c; c.watchlists.create("With Kim") }, act = { settleUntil("the picker") { shows("Add titles to With Kim") } }) { a ->
+            val lists by a.container.watchlists.lists.collectAsState()
+            lists.firstOrNull()?.let { dev.raven.mobile.ui.AddTitlesToWatchlistPage(a, it, {}) { l -> left = l } }
+        }
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("Night")
+        val poster = androidx.compose.ui.test.hasClickAction() and (androidx.compose.ui.test.hasText("The Night Reel", substring = true) or androidx.compose.ui.test.hasContentDescription("The Night Reel", substring = true))
+        settleUntil("found") { compose.onAllNodes(poster).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(poster).onFirst().performScrollTo().performClick(); settle(300)
+        compose.onNode(androidx.compose.ui.test.hasText("Add") and androidx.compose.ui.test.hasClickAction()).performClick()
+        settleUntil("part way through it on their own: asked about") { left?.map { it.id } == listOf("series-1") }
+        check(used.watchlists.lists.value.single().titles.isEmpty()) { "not on it before it's answered" }
+    }
+
     /** A show the user is part way through, put on a list: where it starts is asked, then said. */
     @Test fun addToWatchlist() {
         lateinit var used: AppContainer

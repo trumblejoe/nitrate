@@ -43,7 +43,7 @@ import dev.raven.showviews.personColour
 /**
  * The Watching together row's groups by name, each with its one status, and who is in the one shown: a
  * tap shows that group's cards under them, a tap on the one shown opens its page, and a long press (a
- * right-click) offers the group's own choices. Its people are only there to read (each card says where they are).
+ * right-click) offers the group's (or watchlist's) own choices. Its people are only there to read (each card says where they are).
  */
 @Composable
 internal fun GroupNames(tabs: List<TogetherTab>, shown: TogetherTab, onChoose: (TogetherTab) -> Unit, onOpen: (TogetherTab) -> Unit, onHold: ((TogetherTab) -> Unit)?, modifier: Modifier = Modifier) {

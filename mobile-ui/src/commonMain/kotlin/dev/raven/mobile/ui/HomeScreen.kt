@@ -429,9 +429,10 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     val groupShown = dev.raven.core.partners.TogetherTabs.shown(groupTabs, groupChoice?.id)
     // The user's watchlists stand the same way above Continue Watching and Next Up.
     val listNames = dev.raven.showviews.rememberWatchlistNames(listOf(row))?.second
+    val easy = LocalDisplayPrefs.current.easyMode
     val shownName = groupShown?.id ?: listNames?.shown?.id
     val groupNames: (@Composable () -> Unit)? = groupShown?.takeIf { groupCards != null }?.let { g -> { GroupNames(groupTabs, g, onChoose = { groupChoice?.choose(it.id) }, onOpen = { groupCards?.openGroup?.invoke(it) }, onHold = { groupCards?.holdGroup?.invoke(it) }) } }
-        ?: listNames?.let { n -> { GroupNames(n.tabs, n.shown, onChoose = n.choose, onOpen = { n.open(it) }, onHold = null) } }
+        ?: listNames?.let { n -> { GroupNames(n.tabs, n.shown, onChoose = n.choose, onOpen = { n.open(it) }, onHold = n.hold?.takeUnless { easy }?.let { hold -> { hold(it, null) } }) } }
     @Suppress("NAME_SHADOWING") val row = spoilerSafeRows(listOf(row)).first()
     // What's watched together sits in Continue Watching: invites answer a tap themselves, a long press
     // on a shared title offers its choices, and those cards say whose turn it is. Others are as anywhere.
@@ -448,7 +449,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     val display = shownAs.normalized()
     // A held card of the user's own watching: add it to a watchlist, move it, take it off (its page's More has them too).
     val ownNames = dev.raven.showviews.LocalWatchlistNames.current
-    val holdOwn: ((MediaItem) -> Unit)? = if (ownNames == null || LocalDisplayPrefs.current.easyMode || row.key != dev.raven.core.rows.ContinueAndNext.KEY && !row.mixesNext) null else { item -> ownNames.hold(item, null) }
+    val holdOwn: ((MediaItem) -> Unit)? = if (ownNames == null || easy || row.key != dev.raven.core.rows.ContinueAndNext.KEY && !row.mixesNext) null else { item -> ownNames.hold(item, null) }
     // Poster and Artwork rows: the next cards' pictures load before they scroll in (the other styles do their own).
     // Another group's cards start from their first.
     val cardState = androidx.compose.runtime.key(shownName) { rememberLazyListState() }
