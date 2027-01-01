@@ -2055,7 +2055,8 @@ class JellyfinClient(
                 val reencoded = !isAudio && how == PlayMethod.TRANSCODE &&
                     dev.raven.core.playback.ConversionSize.reencoded(transcodeReasons(transcodingUrl), forceTranscode || !directStream, burnIn)
                 val box = dev.raven.core.playback.ConversionSize.box(caps.displayWidth, caps.displayHeight, settings.convertSize, maxHeight)
-                val address = dev.raven.core.playback.ConversionSize.keepPicture(absoluteUrl(transcodingUrl), video?.bitrate, source.bitrate, settings.maxBitrate, reencoded || video == null)
+                val kept = dev.raven.core.playback.ConversionSize.keepPicture(absoluteUrl(transcodingUrl), video?.bitrate, source.bitrate, settings.maxBitrate, reencoded || video == null)
+                val address = dev.raven.core.playback.ConversionSize.neverCopied(kept, video?.rangeType, reencoded)
                 dev.raven.core.playback.ConversionSize.fit(address, video?.width, video?.height, source.bitrate?.toLong(), box, reencoded, keepRate = maxHeight != null) to how
             }
             else -> throw dev.raven.core.words.WordsException(dev.raven.core.words.words("play_no_way"))

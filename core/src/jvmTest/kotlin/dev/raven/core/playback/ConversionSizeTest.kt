@@ -44,6 +44,23 @@ class ConversionSizeTest {
         assertEquals(url, ConversionSize.keepPicture(url, null, 20_000_000, 60_000_000, reencoded = true))
     }
 
+    /** Jellyfin 12.4 offers Dolby Vision over HDR10 as it is beside the conversion, though no HDR was asked for. */
+    @Test fun hdrForAScreenWithoutItIsNeverCopied() {
+        val sdr = "$url&h264-rangetype=SDR,DOVIWithSDR&hevc-rangetype=SDR,DOVIWithSDR"
+        assertEquals("false", param(ConversionSize.neverCopied(sdr, "DOVIWithHDR10", reencoded = true), "AllowVideoStreamCopy"))
+        assertEquals("false", param(ConversionSize.neverCopied(sdr.replace(",", "%2C"), "DOVIWithHDR10", reencoded = true), "AllowVideoStreamCopy"))
+        // Told already: once, not twice.
+        val told = ConversionSize.neverCopied("$sdr&AllowVideoStreamCopy=true", "DOVIWithHDR10", reencoded = true)
+        assertEquals("$sdr&AllowVideoStreamCopy=false", told)
+        // Only the sound converted, a picture in SDR, or nothing said about ranges: as it was.
+        assertEquals(sdr, ConversionSize.neverCopied(sdr, "DOVIWithHDR10", reencoded = false))
+        assertEquals(sdr, ConversionSize.neverCopied(sdr, "SDR", reencoded = true))
+        assertEquals(url, ConversionSize.neverCopied(url, "DOVIWithHDR10", reencoded = true))
+        // An HDR10 screen: the server takes only the Dolby Vision out and copies the HDR10.
+        val hdr10 = "$url&hevc-rangetype=SDR,HDR10,DOVIWithHDR10"
+        assertEquals(hdr10, ConversionSize.neverCopied(hdr10, "DOVIWithEL", reencoded = true))
+    }
+
     @Test fun phonesAreHeldLandscapeAndMissingParamsAreAdded() {
         assertEquals(2400 to 1080, ConversionSize.box(1080, 2400, ConvertSize.SCREEN))
         val bare = "http://s/videos/1/master.m3u8?VideoCodec=h264"

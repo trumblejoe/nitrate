@@ -1044,6 +1044,7 @@ class PlaybackSession(
             .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setTargetBufferBytes(readAhead).setPrioritizeTimeOverSizeThresholds(false).build())
             .setRenderersFactory(renderers)
             .setMediaSourceFactory(mediaSources)
+            .setTrackSelector(androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context, OneStream { _plan.value.let { it != null && it.isHls && it.method != PlayMethod.DIRECT_PLAY } }))
             .build()
     }
 

@@ -35,6 +35,9 @@ class LeapTest {
     /** What to answer for piece [n] of stream s: the piece whose bytes are sent. */
     private var answer: (stream: String, n: Int) -> Int = { _, n -> n }
 
+    /** Every address asked for. */
+    private val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
+
     private fun bytes(n: Int) = javaClass.classLoader!!.getResourceAsStream("pieces/$n.ts")!!.readBytes()
 
     @Before fun start() {
@@ -45,9 +48,15 @@ class LeapTest {
         http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         http.createContext("/") { exchange ->
             val path = exchange.requestURI.path
-            val body = if (path.endsWith(".m3u8")) (
-                "#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:3\n#EXT-X-MEDIA-SEQUENCE:0\n" +
-                    (0 until PIECES).joinToString("") { "#EXTINF:2.0,\nhls1/main/$it.ts?runtimeTicks=${it * 20_000_000L}\n" } + "#EXT-X-ENDLIST\n"
+            asked += path
+            // The same pieces listed twice, the second time as twice as long (Jellyfin's copy and conversion of an HDR picture).
+            val seconds = if ("/longer/" in path) 4 else 2
+            val body = if (path.endsWith("/master.m3u8")) (
+                "#EXTM3U\n" + listOf("main.m3u8", "longer/main.m3u8").joinToString("") { "#EXT-X-STREAM-INF:BANDWIDTH=$LISTED_BPS,AVERAGE-BANDWIDTH=$LISTED_BPS,CODECS=\"mp4a.40.2\"\n$it\n" }
+                ).toByteArray()
+            else if (path.endsWith(".m3u8")) (
+                "#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:0\n" +
+                    (0 until PIECES).joinToString("") { "#EXTINF:$seconds.0,\nhls1/main/$it.ts?runtimeTicks=${it * seconds * 10_000_000L}\n" } + "#EXT-X-ENDLIST\n"
                 ).toByteArray()
             else bytes(answer(path.split('/')[1], path.substringAfterLast('/').removeSuffix(".ts").toInt()))
             exchange.sendResponseHeaders(200, body.size.toLong())
@@ -59,7 +68,7 @@ class LeapTest {
     @After fun stop() = http.stop(0)
 
     /** Plays to [untilMs] and gives the log, the places it gave on the way, and how often the server was asked how to play. */
-    private fun play(untilMs: Long): Triple<List<String>, List<Long>, Int> {
+    private fun play(untilMs: Long, playlist: String = "main.m3u8"): Triple<List<String>, List<Long>, Int> {
         var streams = 0
         val places = mutableListOf<Long>()
         var log = emptyList<String>()
@@ -67,7 +76,7 @@ class LeapTest {
             playbackPlanFor = { _, _, _ ->
                 streams++
                 PlaybackPlan(
-                    itemId = "m1", url = "http://127.0.0.1:${http.address.port}/s$streams/main.m3u8", method = PlayMethod.TRANSCODE, playSessionId = "p$streams",
+                    itemId = "m1", url = "http://127.0.0.1:${http.address.port}/s$streams/$playlist", method = PlayMethod.TRANSCODE, playSessionId = "p$streams",
                     source = MediaSource("s1", "mkv", null, emptyList()), isHls = true, audioIndex = null, subtitleIndex = -1,
                     externalSubtitles = emptyList(), transcodeReasons = emptyList(),
                 )
@@ -108,5 +117,18 @@ class LeapTest {
         assertEquals(2, streams)
     }
 
-    private companion object { const val PIECES = 20 }
+    /** Two streams listed over the same pieces: kept to the first, so what's loaded is never counted twice. */
+    @Test fun aConversionListedTwiceIsPlayedFromOneList() {
+        val (log, places, streams) = play(30_000, "master.m3u8")
+        assertTrue(places.max().toString(), places.max() >= 30_000)
+        assertEquals(emptyList<String>(), asked.filter { "/longer/" in it })
+        assertTrue(log.none { "of the film" in it || "out of turn" in it })
+        assertEquals(1, streams)
+    }
+
+    private companion object {
+        const val PIECES = 20
+        /** More than any connection is first taken for, as with no limit set: Media3 then begins with the last listed. */
+        const val LISTED_BPS = 1_000_000_000
+    }
 }

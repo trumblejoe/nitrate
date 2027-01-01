@@ -41,6 +41,22 @@ object ConversionSize {
         return url.replace(Regex("&VideoBitrate=[^&]*", RegexOption.IGNORE_CASE), "")
     }
 
+    /**
+     * The conversion's stream address [url] with copying the picture ruled out, for a picture in HDR
+     * ([videoRange], Jellyfin's `VideoRangeType`) when no HDR is asked for. Jellyfin 12.4 decides to convert
+     * Dolby Vision over HDR10 or HLG there, then finds as it streams that it could copy it after all, and
+     * lists both: HDR sent as it is, and the conversion, in pieces of different lengths kept under the same
+     * names. Unchanged when some HDR is asked for: the server may then copy the picture without its
+     * Dolby Vision, which is better than converting it.
+     */
+    fun neverCopied(url: String, videoRange: String?, reencoded: Boolean): String {
+        if (!reencoded || videoRange == null || videoRange in CapabilityRules.SDR_RANGES) return url
+        val asked = Regex("[?&][^=&]*-rangetype=([^&]*)", RegexOption.IGNORE_CASE).findAll(url)
+            .flatMap { it.groupValues[1].replace("%2C", ",", ignoreCase = true).replace("%7C", ",", ignoreCase = true).split(',', '|') }.toList()
+        if (asked.isEmpty() || asked.any { it !in CapabilityRules.SDR_RANGES }) return url
+        return withParam(url, "AllowVideoStreamCopy", "false")
+    }
+
     /** Below this the rate isn't lowered further (a 720p picture still needs room). */
     const val MIN_BPS = 4_000_000L
 
