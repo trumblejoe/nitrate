@@ -8040,7 +8040,7 @@ class TvScreenshotTest {
 
     /** A part out on a date next year, in each caption width: the date never breaks; who's where goes under it whole. */
     @Test fun togetherCaptionDate() {
-        val day = System.currentTimeMillis() / 86_400_000L + 317
+        val day = java.time.LocalDate.of(java.time.LocalDate.now().year + 1, 11, 14).toEpochDay()
         val group = dev.raven.core.partners.WatchGroup("g1", "series-1", "The Night Reel", listOf(dev.raven.core.writing.UserRef("u-1", "joey")), 0,
             dev.raven.core.partners.GroupSchedule(broadcasts = mapOf("series-1" to 2027)),
             titleList = listOf(dev.raven.core.partners.GroupTitle("series-1", "The Night Reel", lockedFromId = "s1e1", opensOn = day, broadcastYear = 2027)))
