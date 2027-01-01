@@ -126,6 +126,7 @@ class StoreScreenshotsTest {
                 audio = listOf("aac", "mp3", "flac", "opus", "ac3", "eac3").associateWith { AudioCodecCaps(it, "c2.amazon.$it", passthrough = it.endsWith("ac3")) },
                 hdr = setOf("HDR10", "HLG", "HDR10Plus", "DOVI"), displayWidth = 3840, displayHeight = 2160, model = "AFTKM",
             )
+            override fun capabilitiesNow(probed: DeviceCapabilities) = probed
         }, "Raven", "0")
         runBlocking {
             container.server.login(url!!, System.getenv("RAVEN_STORE_USER") ?: "demo", System.getenv("RAVEN_STORE_PASSWORD").orEmpty())

@@ -95,11 +95,14 @@ class AppContainer(
     }
     val listening: dev.raven.core.music.Listening? by listeningLazy
 
-    /** Probed once: decoder lists don't change while the app runs. */
     /** Signing the TV in to Fade In Access from the phone. */
     val fadeInSignIn: dev.raven.android.writing.FadeInSignIn by lazy { dev.raven.android.writing.FadeInSignIn(server, platform.secretStore()) }
 
-    val capabilities: DeviceCapabilities by lazy { platform.probeCapabilities() }
+    /** Probed once: decoder lists don't change while the app runs. */
+    private val probed: DeviceCapabilities by lazy { platform.probeCapabilities() }
+
+    /** What this device plays, with the display and sound output as they are now (Fire TV's Dynamic Range setting can change under a running app). */
+    val capabilities: DeviceCapabilities get() = platform.capabilitiesNow(probed)
 
     /** Each page's rows as last loaded, so pages open with them while fresh ones load. */
     val dataCache: dev.raven.android.storage.DataCache by lazy { dev.raven.android.storage.DataCache(platform.cacheDir, version = platform.identity.version) }

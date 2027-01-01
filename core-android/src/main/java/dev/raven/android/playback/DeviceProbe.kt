@@ -87,10 +87,78 @@ object DeviceProbe {
     @OptIn(UnstableApi::class)
     private fun softwareVideo(mime: String): Boolean = runCatching { dev.raven.ffmpeg.FfmpegVideoDecoder.supports(mime) }.getOrDefault(false)
 
-    @Volatile private var probed: DeviceCapabilities? = null
+    /** What was probed, with the reading of the display and sound output it goes by. */
+    @Volatile private var probed: Pair<DeviceCapabilities, OutputReading>? = null
 
-    /** [probe], once per app run (the decoders and display don't change while it runs). */
-    fun cached(context: Context): DeviceCapabilities = probed ?: probe(context.applicationContext).also { probed = it }
+    /**
+     * [probe], with the decoders read once per app run (they don't change, and take long to list) and
+     * the display and sound output as they are now: asked each time, which is cheap.
+     */
+    fun current(context: Context): DeviceCapabilities {
+        val app = context.applicationContext
+        val (caps, last) = probed ?: synchronized(this) { probed ?: (probe(app) to readOutput(app)).also { probed = it } }
+        val now = readOutput(app).after(last, box = app.packageName.contains(".tv"))
+        if (now == last) return caps
+        return synchronized(this) {
+            // Another thread may have brought it up to date meanwhile.
+            val (latest, at) = probed ?: (caps to last)
+            now.applyTo(latest, at) { withSound(it, app) }.also { probed = it to now }
+        }
+    }
+
+    private fun readOutput(context: Context): OutputReading {
+        val display = display(context)
+        val mode = display?.mode
+        return OutputReading(
+            hdr = hdrOf(display),
+            modes = display?.supportedModes?.map { "${it.physicalWidth}x${it.physicalHeight}@${it.refreshRate}" }.orEmpty().toSet(),
+            width = mode?.physicalWidth ?: 1920,
+            height = mode?.physicalHeight ?: 1080,
+            sound = SoundOutputs.current(context).value,
+        )
+    }
+
+    private fun display(context: Context): Display? = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+
+    private fun hdrOf(display: Display?): Set<String> {
+        // Android 14 moved HDR types onto the display mode; older ones only have the capabilities.
+        @Suppress("DEPRECATION")
+        val types = display?.hdrCapabilities?.supportedHdrTypes?.toList().orEmpty() +
+            (if (Build.VERSION.SDK_INT >= 34) display?.mode?.supportedHdrTypes?.toList().orEmpty() else emptyList())
+        return types.mapNotNull {
+            when (it) {
+                Display.HdrCapabilities.HDR_TYPE_HDR10 -> "HDR10"
+                Display.HdrCapabilities.HDR_TYPE_HLG -> "HLG"
+                Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION -> "DOVI"
+                4 /* HDR_TYPE_HDR10_PLUS, API 29 */ -> "HDR10Plus"
+                else -> null
+            }
+        }.toSet()
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun passthrough(context: Context): AudioCapabilities? =
+        runCatching { AudioCapabilities.getCapabilities(context, AudioAttributes.DEFAULT, null) }.getOrNull()
+
+    @OptIn(UnstableApi::class)
+    private fun takes(passthrough: AudioCapabilities?, codec: String): Boolean =
+        PASSTHROUGH[codec]?.let { passthrough?.supportsEncoding(it) } == true
+
+    @OptIn(UnstableApi::class)
+    private fun extras(passthrough: AudioCapabilities?): Set<String> = buildSet {
+        if (passthrough?.supportsEncoding(C.ENCODING_DTS_HD) == true) add(DeviceCapabilities.DTS_HD)
+        if (passthrough?.supportsEncoding(C.ENCODING_DTS_UHD_P2) == true) add(DeviceCapabilities.DTS_X_P2)
+        if (passthrough?.supportsEncoding(C.ENCODING_E_AC3_JOC) == true) add(DeviceCapabilities.ATMOS_EAC3)
+    }
+
+    /** [caps] with what the sound output takes untouched read again. */
+    private fun withSound(caps: DeviceCapabilities, context: Context): DeviceCapabilities {
+        val passthrough = passthrough(context) ?: return caps
+        return caps.copy(
+            audio = caps.audio.mapValues { (codec, c) -> c.copy(passthrough = takes(passthrough, codec)) },
+            passthroughExtras = extras(passthrough),
+        )
+    }
 
     private val RATES = listOf(120, 60, 50, 30, 25, 24)
 
@@ -156,36 +224,17 @@ object DeviceProbe {
                     maxWidth = 1920, maxHeight = 1080, tenBit = codec == "h264") else null
         }.associateBy { it.codec }
 
-        val passthrough = runCatching {
-            AudioCapabilities.getCapabilities(context, AudioAttributes.DEFAULT, null)
-        }.getOrNull()
+        val passthrough = passthrough(context)
         val audio = DeviceCapabilities.AUDIO_CODECS.map { (codec, mime) ->
-            val encoding = PASSTHROUGH[codec]
             // The device's own decoder, else Raven's FFmpeg one (DTS, TrueHD, Dolby, ALAC) when built in;
             // Opus with more than two channels goes to FFmpeg first when it has Opus (MultichannelOpusRenderer).
             val own = decoders.firstOrNull { info -> info.supportedTypes.any { it.equals(mime, true) } }?.name
             val decoder = if (codec == "opus" && own != null && ffmpegDecodes(mime)) "$own for stereo; $SOFTWARE_AUDIO_DECODER for 5.1 and 7.1"
                 else own ?: SOFTWARE_AUDIO_DECODER.takeIf { ffmpegDecodes(mime) }
-            codec to AudioCodecCaps(codec, decoder, encoding != null && passthrough?.supportsEncoding(encoding) == true)
+            codec to AudioCodecCaps(codec, decoder, takes(passthrough, codec))
         }.toMap()
 
-        val display = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
-        // Android 14 moved HDR types onto the display mode; older ones only have the capabilities.
-        @Suppress("DEPRECATION")
-        val hdrTypes = (
-            display?.hdrCapabilities?.supportedHdrTypes?.toList().orEmpty() +
-                (if (Build.VERSION.SDK_INT >= 34) display?.mode?.supportedHdrTypes?.toList().orEmpty() else emptyList())
-            ).distinct()
-        val hdr = hdrTypes.mapNotNull {
-            when (it) {
-                Display.HdrCapabilities.HDR_TYPE_HDR10 -> "HDR10"
-                Display.HdrCapabilities.HDR_TYPE_HLG -> "HLG"
-                Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION -> "DOVI"
-                4 /* HDR_TYPE_HDR10_PLUS, API 29 */ -> "HDR10Plus"
-                else -> null
-            }
-        }.toSet()
-
+        val display = display(context)
         val dolbyVision = decoders.flatMap { info ->
             info.supportedTypes.filter { it.equals(DeviceCapabilities.DOLBY_VISION_MIME, true) }.flatMap { type ->
                 runCatching { info.getCapabilitiesForType(type).profileLevels.mapNotNull { DV_PROFILE_NUMBERS[it.profile] } }.getOrDefault(emptyList())
@@ -199,17 +248,13 @@ object DeviceProbe {
                 DeviceCapabilities.AUDIO_CODECS.filter { (id, mime) -> id in dev.raven.core.playback.RavenDecoder.AUDIO && ffmpegDecodes(mime) }.keys,
             video = video,
             audio = audio,
-            hdr = hdr,
+            hdr = hdrOf(display),
             displayWidth = mode?.physicalWidth ?: 1920,
             displayHeight = mode?.physicalHeight ?: 1080,
             model = "${Build.MANUFACTURER} ${Build.MODEL}",
             dolbyVisionProfiles = dolbyVision,
             dolbyVisionConverter = dev.raven.dovi.RpuConverter.isAvailable,
-            passthroughExtras = buildSet {
-                if (passthrough?.supportsEncoding(C.ENCODING_DTS_HD) == true) add(DeviceCapabilities.DTS_HD)
-                if (passthrough?.supportsEncoding(C.ENCODING_DTS_UHD_P2) == true) add(DeviceCapabilities.DTS_X_P2)
-                if (passthrough?.supportsEncoding(C.ENCODING_E_AC3_JOC) == true) add(DeviceCapabilities.ATMOS_EAC3)
-            },
+            passthroughExtras = extras(passthrough),
             sdrRequest = Build.VERSION.SDK_INT >= 31,
         )
     }

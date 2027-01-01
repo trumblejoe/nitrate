@@ -54,6 +54,9 @@ interface AppPlatform {
 
     /** What this device plays (probed once per run). */
     fun probeCapabilities(): DeviceCapabilities
+
+    /** [probed], with the display and sound output as they are now where they can change while the app runs (Android). */
+    fun capabilitiesNow(probed: DeviceCapabilities): DeviceCapabilities = probed
     fun themeMusic(server: MediaServer): ThemeMusic
     fun newEpisodes(server: MediaServer): NewEpisodeNotifier
     fun updater(): AppUpdater

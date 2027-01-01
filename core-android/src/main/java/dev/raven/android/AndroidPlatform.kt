@@ -102,7 +102,8 @@ class AndroidPlatform(context: Context, clientName: String, private val version:
 
     override fun downloadEngine() = OkHttp.create()
     override fun downloadScheduler() = WorkManagerScheduler(appContext)
-    override fun probeCapabilities() = DeviceProbe.cached(appContext)
+    override fun probeCapabilities() = DeviceProbe.current(appContext)
+    override fun capabilitiesNow(probed: dev.raven.core.playback.DeviceCapabilities) = DeviceProbe.current(appContext)
     override fun themeMusic(server: MediaServer) = AndroidThemeMusic(appContext, server)
     override fun fadeInPages(): dev.raven.android.writing.FadeInPages = dev.raven.android.writing.AndroidFadeInPages(appContext)
     override fun speech(): dev.raven.android.writing.Speech = dev.raven.android.writing.AndroidSpeech(appContext)

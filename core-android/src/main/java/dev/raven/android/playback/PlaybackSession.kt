@@ -85,7 +85,7 @@ class PlaybackSession(
     /** Chooses each title's tracks by the order of choice and takes picks (`AppContainer.trackDecider`); null: the older memory above. */
     private val trackDecider: dev.raven.core.playback.TrackDecider? = null,
     /** What this device reports it can play (probed once per app run). */
-    private val capabilities: () -> dev.raven.core.playback.DeviceCapabilities = { DeviceProbe.cached(context) },
+    private val capabilities: () -> dev.raven.core.playback.DeviceCapabilities = { DeviceProbe.current(context) },
     /** Remembers a profile 7 file's kind (MEL or FEL) once seen, for How it plays (`AppContainer.rememberDvLayers`). */
     private val onDvLayers: (itemId: String, dev.raven.core.playback.DolbyVisionLayers) -> Unit = { _, _ -> },
     /** A file's profile 7 kind as found when it played here before (`AppContainer.dvLayersOf`): with the playback test, it decides how profile 7 plays. */

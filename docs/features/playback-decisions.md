@@ -42,7 +42,7 @@ Every answer the player waits for in turn is a trip to the server the viewer sit
 
 ## Stage 1: what the device reports
 
-`DeviceProbe.probe` (Android) reads `MediaCodecList` once per app run and builds `DeviceCapabilities`. For each video codec (`VideoCodecCaps`) it records:
+`DeviceProbe.probe` (Android) reads `MediaCodecList` once per app run and builds `DeviceCapabilities`. The display's HDR kinds, its size and what the sound output takes untouched are checked each time they're asked for (`DeviceProbe.current`, `OutputReading`), so Fire TV's Dynamic Range setting or another receiver counts from the next play, without restarting Raven; while HDMI drops for a refresh rate change, the last reading stands, and a mode Raven switched to never counts as the display's size. For each video codec (`VideoCodecCaps`) it records:
 
 - the decoder's name, and whether it is hardware;
 - the largest picture it takes;
