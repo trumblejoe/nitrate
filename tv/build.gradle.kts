@@ -150,6 +150,9 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
+    // StoreScreenshotsTest stands between the app and a real server.
+    testImplementation(libs.ktor.client.okhttp)
+    testImplementation(libs.media3.test.utils.robolectric)
     // The shared code's words (Compose resources) are read through an Android context, which the tests set.
     testImplementation("org.jetbrains.compose.components:components-resources:${libs.versions.compose.multiplatform.get()}")
     testImplementation(libs.roborazzi.compose)
