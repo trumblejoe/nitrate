@@ -6,9 +6,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import dev.raven.android.AppContainer
+import dev.raven.android.nowMs
+import dev.raven.android.storage.CachedPage
+import dev.raven.android.storage.DataCache
+import dev.raven.android.storage.keepLibraryCount
+import dev.raven.android.storage.libraryCount
+import dev.raven.core.MediaServer
 import dev.raven.core.model.CollectionKind
 import dev.raven.core.model.MediaItem
 import dev.raven.core.pages.CustomPage
+import dev.raven.core.pages.LibraryCount
 import dev.raven.core.pages.LibraryTabKind
 import dev.raven.core.pages.LibraryTabs
 import dev.raven.core.pages.MenuPreview
@@ -120,10 +127,16 @@ fun rememberMenuSections(
             }.toMap()
         }
     }
+    // Each library's number of titles as last counted (its whole list loading, or the menu's own fetch).
+    val counts by produceState<Map<String, Int>>(emptyMap(), withSections, account, kept) {
+        value = withContext(Dispatchers.IO) {
+            withSections.mapNotNull { lib -> container.dataCache.libraryCount(account, lib.id)?.let { lib.id to it.titles } }.toMap()
+        }
+    }
     val res = androidx.compose.ui.platform.LocalContext.current.resources
     // Titles moved to a watchlist are out of these as they are on the pages.
     val moved by container.watchlists.lists.collectAsState()
-    return remember(base, cached, moved, libraries, playlistPreviews, listPreviews, fetched, res) {
+    return remember(base, cached, moved, libraries, playlistPreviews, listPreviews, fetched, counts, res) {
         base.mapValues { (stop, v) ->
             val (libraryId, sections) = v
             val lib = libraries.firstOrNull { it.id == libraryId }
@@ -144,7 +157,14 @@ fun rememberMenuSections(
                 sections = sections,
                 art = lib?.let { server.backdropUrl(it) ?: server.imageUrl(it) },
                 readout = listOfNotNull(
-                    lib?.childCount?.takeIf { it > 0 }?.let { res.getQuantityString(dev.raven.tv.R.plurals.menu_popup_titles, it, it) },
+                    lib?.let { counts[it.id] }?.takeIf { it > 0 }?.let { n ->
+                        val noun = when (lib.collection) {
+                            CollectionKind.MUSIC -> dev.raven.tv.R.plurals.menu_popup_albums
+                            CollectionKind.BOX_SETS -> dev.raven.tv.R.plurals.menu_popup_collections
+                            else -> dev.raven.tv.R.plurals.menu_popup_titles
+                        }
+                        res.getQuantityString(noun, n, n)
+                    },
                     inProgress.takeIf { it > 0 }?.let { res.getString(dev.raven.tv.R.string.menu_popup_in_progress_count, it) },
                 ).joinToString(" · ").ifEmpty { null },
                 details = details,
@@ -178,28 +198,55 @@ fun menuPreviewKey(libraryId: String): String = "menu-preview/$libraryId"
 const val MENU_PREVIEW_FETCHED = 12
 
 /**
- * Fetches a library's newest titles (a Playlists library's newest playlists) for the menu's pop-up, once, when the pop-up shows a library
- * with nothing kept on the device (its page never opened here). One small request, made only when
- * the user lands on that stop and never awaited (the row appears when it arrives), kept with the
- * device's rows so it is asked for once; opening the library's page replaces it with the page's own.
+ * Fetches what the menu's pop-up lacks for the library it shows ([fetchForMenu]). Made only when the
+ * user lands on that stop and never awaited (the count and the row appear when they arrive).
  */
 @Composable
-fun rememberMenuPreviewFetch(container: AppContainer, libraries: List<MediaItem>): (String) -> Unit {
+fun rememberMenuPreviewFetch(container: AppContainer, libraries: List<MediaItem>): (String, Boolean) -> Unit {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val asked = remember { mutableSetOf<String>() }
+    val asking = remember { mutableSetOf<String>() }
+    // Libraries whose titles were asked for this run: one that has none isn't asked again at every stop.
+    val titlesAsked = remember { mutableSetOf<String>() }
     return remember(container, libraries) {
-        { stopId ->
+        { stopId, noTitles ->
             val lib = libraries.firstOrNull { MenuStops.library(it.id) == stopId && (hasSections(it) || it.collection == CollectionKind.PLAYLISTS) }
-            if (lib != null && asked.add(lib.id)) scope.launch(Dispatchers.IO) {
-                val server = container.server
-                val account = server.currentAccountKey ?: "${server.serverUrl}|${server.userId}"
-                if (container.dataCache.read(account, menuPreviewKey(lib.id)) != null) return@launch
-                val items = runCatching { server.libraryPage(lib, dev.raven.core.LibrarySort.DATE_ADDED, 0, MENU_PREVIEW_FETCHED).first }
-                    .getOrElse { asked.remove(lib.id); return@launch }
-                if (items.isEmpty()) return@launch
-                val row = dev.raven.core.rows.MediaRow("library/${lib.id}/recently_added", dev.raven.core.words.Words.plain(lib.name.orEmpty()), items, dev.raven.core.rows.RowDisplay())
-                runCatching { container.dataCache.write(account, menuPreviewKey(lib.id), dev.raven.android.storage.CachedPage(listOf(row))) }
+            if (lib != null && asking.add(lib.id)) scope.launch {
+                try {
+                    val server = container.server
+                    val account = server.currentAccountKey ?: "${server.serverUrl}|${server.userId}"
+                    val titles = noTitles && lib.id !in titlesAsked
+                    if (withContext(Dispatchers.IO) { fetchForMenu(server, container.dataCache, account, lib, titles, nowMs()) } && titles) titlesAsked.add(lib.id)
+                } finally {
+                    asking.remove(lib.id)
+                }
             }
         }
     }
+}
+
+/**
+ * At most one small request for [lib], kept with the device's rows so it isn't made each time the menu
+ * opens. With [noTitles] (its page never opened here) and none fetched before, its newest titles (a
+ * Playlists library's newest playlists), whose answer also says how many the library holds; opening the
+ * library's page replaces them with the page's own. Otherwise, when the count was never had or is old,
+ * only the count. False when the server didn't answer: asked again the next time the menu stops there.
+ */
+internal suspend fun fetchForMenu(server: MediaServer, cache: DataCache, account: String, lib: MediaItem, noTitles: Boolean, nowMs: Long): Boolean {
+    val counted = LibraryCount.query(lib)
+    val wantTitles = noTitles && cache.read(account, menuPreviewKey(lib.id)) == null
+    val wantCount = counted != null && cache.libraryCount(account, lib.id)?.old(nowMs) != false
+    if (!wantTitles && !wantCount) return true
+    val (items, total) = try {
+        if (counted != null) server.queryPage(counted, 0, if (wantTitles) MENU_PREVIEW_FETCHED else 0)
+        else server.libraryPage(lib, dev.raven.core.LibrarySort.DATE_ADDED, 0, MENU_PREVIEW_FETCHED)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        return false
+    }
+    if (counted != null && total >= 0) cache.keepLibraryCount(account, lib.id, total, nowMs)
+    if (!wantTitles || items.isEmpty()) return true
+    val row = dev.raven.core.rows.MediaRow("library/${lib.id}/recently_added", dev.raven.core.words.Words.plain(lib.name), items, dev.raven.core.rows.RowDisplay())
+    cache.write(account, menuPreviewKey(lib.id), CachedPage(listOf(row)))
+    return true
 }

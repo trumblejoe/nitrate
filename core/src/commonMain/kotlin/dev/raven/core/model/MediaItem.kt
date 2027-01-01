@@ -42,7 +42,7 @@ data class MediaItem(
     val indexNumber: Int? = null,
     /** Last episode in a multi-episode file (S01E01-E02). */
     val indexNumberEnd: Int? = null,
-    /** How many items it holds (a season's episodes), when the server said. */
+    /** How many items it holds (a season's episodes), when the server said. Never a library's titles: Jellyfin counts its top folders there (core `LibraryCount`). */
     val childCount: Int? = null,
     val airsBeforeSeason: Int? = null,
     val airsBeforeEpisode: Int? = null,

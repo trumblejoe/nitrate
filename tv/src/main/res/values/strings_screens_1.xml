@@ -112,6 +112,14 @@
         <item quantity="one">%1$d title</item>
         <item quantity="other">%1$d titles</item>
     </plurals>
+    <plurals name="menu_popup_albums">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <plurals name="menu_popup_collections">
+        <item quantity="one">%1$d collection</item>
+        <item quantity="other">%1$d collections</item>
+    </plurals>
     <string name="menu_popup_in_progress_count">%1$d in progress</string>
     <plurals name="menu_popup_playlists">
         <item quantity="one">%1$d playlist</item>

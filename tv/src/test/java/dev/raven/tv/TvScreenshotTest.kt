@@ -1154,6 +1154,47 @@ class TvScreenshotTest {
     }
     }
 
+    /**
+     * A film library kept in subfolders (Jellyfin's own count of it, 2, is its top folders): the pop-up
+     * says how many films it holds, asked for once as the menu settles on it, and never the 2.
+     */
+    @Test fun menuPopupCountsTitlesNotFolders() {
+        val lib = dev.raven.core.model.MediaItem("lib-folders", "Films", dev.raven.core.model.ItemKind.LIBRARY, collection = dev.raven.core.model.CollectionKind.MOVIES, childCount = 2)
+        var asked = 0
+        val fake = FakeServer()
+        val server = object : dev.raven.core.MediaServer by fake {
+            override suspend fun views() = listOf(lib)
+            override suspend fun queryPage(query: dev.raven.core.pages.ItemQuery, startIndex: Int, limit: Int): Pair<List<dev.raven.core.model.MediaItem>, Int> {
+                if (query.libraryId == lib.id) asked++
+                return fake.queryPage(query, startIndex, limit).first to 11
+            }
+        }
+        shoot("tv-menu-popup-count", server = server, setup = { c -> c.displaySettings.savePrefs("user-1", rowsLibrary) }, act = {
+            press("menu")
+            check(!shows("2 titles")) { "the library's top folders are not its titles" }
+            settle(1_500)
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText("11 titles", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the pop-up should say how many films the library holds" }
+            press("menu")
+            settle(500)
+            press("menu")
+            settle(1_500)
+            check(asked == 1) { "asked once, not each time the menu opens; asked $asked times" }
+        }) { c ->
+            val libraries = listOf(lib)
+            val stop = dev.raven.core.pages.MenuStops.library(lib.id)
+            val sections = dev.raven.tv.ui.home.rememberMenuSections(c, libraries, emptyList(), emptyMap())
+            val fetch = dev.raven.tv.ui.home.rememberMenuPreviewFetch(c, libraries)
+            val catalog = dev.raven.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, libraries, emptyList(), dev.raven.tv.ui.home.MenuActions(onPreviewWanted = fetch), current = stop, say = dev.raven.testing.sayEnglish, sections = sections)
+            androidx.compose.runtime.CompositionLocalProvider(dev.raven.tv.ui.home.LocalMenuCatalog provides catalog, dev.raven.tv.ui.pages.LocalTvContainer provides c) {
+                dev.raven.tv.ui.home.MainMenu(stop, overlay = false) {
+                    val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                    androidx.tv.material3.Button(onClick = {}, modifier = Modifier.padding(200.dp).focusRequester(focus)) { androidx.tv.material3.Text("Films page") }
+                    androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                }
+            }
+        }
+    }
+
     /** A Collections library (one list, no rows): the pop-up shows a random handful of its collections, kept as its list loaded. */
     @Test fun collectionsLibraryPopupPreview() {
         val boxSets = dev.raven.core.model.MediaItem("lib-boxsets", "Collections", dev.raven.core.model.ItemKind.LIBRARY, collection = dev.raven.core.model.CollectionKind.BOX_SETS)

@@ -116,8 +116,8 @@ internal fun MenuPopup(
     openTitle: ((dev.raven.core.model.MediaItem) -> Unit)? = null,
     /** Plays a title from the preview row with the remote's Play key (null: Play does nothing there). */
     playTitle: ((dev.raven.core.model.MediaItem) -> Unit)? = null,
-    /** Asks for titles for a stop shown with none kept (its page never opened on this device). */
-    wantPreview: ((String) -> Unit)? = null,
+    /** Asks for what a stop shown lacks: its count, and titles (true) when it has none kept (its page never opened on this device). */
+    wantPreview: ((String, Boolean) -> Unit)? = null,
 ) {
     val black = dev.raven.tv.ui.components.LocalDisplayPrefs.current.tvMenuBlack
     // More is one line like any other, its stops shown on the right as a group's are (a group kept in
@@ -139,13 +139,14 @@ internal fun MenuPopup(
     // The stop in focus on the left: the right side shows it.
     var paneId by remember { mutableStateOf(current?.id ?: all.firstOrNull()?.id) }
     val pane = all.firstOrNull { it.id == paneId }
-    // A library shown with no titles kept asks for a few, once the stop is settled on (not while
-    // scrolling past it); they appear when they arrive. A group asks for its pages'.
+    // A library shown with no titles kept asks for a few, and for its count where that isn't known or is
+    // old, once the stop is settled on (not while scrolling past it); they appear when they arrive. A
+    // group asks for its pages'.
     LaunchedEffect(paneId) {
         val want = wantPreview ?: return@LaunchedEffect
         val p = pane ?: return@LaunchedEffect
         kotlinx.coroutines.delay(300)
-        (listOf(p) + p.children).filter { it.preview.isEmpty }.forEach { want(it.id) }
+        (listOf(p) + p.children).forEach { want(it.id, it.preview.isEmpty) }
     }
     // The section (or group member) in focus on the right: the preview row shows its titles.
     var tileId by remember { mutableStateOf(startTile) }

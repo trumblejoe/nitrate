@@ -87,6 +87,7 @@ import dev.raven.android.viewmodel.BrowseViewModel
 import dev.raven.core.MediaServer
 import dev.raven.core.model.ImageKind
 import dev.raven.core.model.MediaItem
+import dev.raven.android.storage.keepLibraryCount
 import dev.raven.core.pages.Browse
 import dev.raven.core.pages.BrowseOptions
 import dev.raven.core.pages.BrowseView
@@ -144,6 +145,13 @@ fun BrowseLibrary(
         val account = repository.currentAccountKey ?: "${repository.serverUrl}|${repository.userId}"
         val row = dev.raven.core.rows.MediaRow(libraryListPreviewKey(library.id), dev.raven.core.words.Words.plain(library.name.orEmpty()), state.items.shuffled().take(LIST_PREVIEW_KEPT), dev.raven.core.rows.RowDisplay(dev.raven.core.rows.RowStyle.POSTER))
         runCatching { cache.write(account, libraryListPreviewKey(library.id), dev.raven.android.storage.CachedPage(listOf(row))) }
+    }
+    // And how many titles it holds, which the pop-up says beside its name.
+    val wholeTotal = state.total.takeIf { viewKey == null && state.options.filterCount == 0 && it >= 0 && dev.raven.core.pages.LibraryCount.query(library) != null }
+    LaunchedEffect(library.id, wholeTotal) {
+        val cache = keeper?.dataCache ?: return@LaunchedEffect
+        val account = repository.currentAccountKey ?: "${repository.serverUrl}|${repository.userId}"
+        if (wholeTotal != null) runCatching { cache.keepLibraryCount(account, library.id, wholeTotal, dev.raven.android.nowMs()) }
     }
     val genres by vm.genres.collectAsStateWithLifecycle()
     val libraryFilters by vm.filters.collectAsStateWithLifecycle()

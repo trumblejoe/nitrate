@@ -286,8 +286,8 @@ fun TvMenu(
     openTitle: ((MediaItem) -> Unit)? = null,
     /** The overlay: plays a title from its preview row with the remote's Play key. */
     playTitle: ((MediaItem) -> Unit)? = null,
-    /** The overlay: asks for titles for a stop it shows with none kept. */
-    wantPreview: ((String) -> Unit)? = null,
+    /** The overlay: asks for what a stop it shows lacks (its count, and titles when it has none kept). */
+    wantPreview: ((String, Boolean) -> Unit)? = null,
     /** Up off the page's top: the page's own top first (its section switcher); says whether it went there. */
     toPageTop: () -> Boolean = { false },
     /** Whether the Top bar is on screen (one that fades in, or over full-screen art, comes and goes). */

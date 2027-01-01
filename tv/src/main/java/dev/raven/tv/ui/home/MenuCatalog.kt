@@ -133,8 +133,8 @@ class MenuActions(
     val onTitle: ((MediaItem) -> Unit)? = null,
     /** A title from the pop-up's preview row with the remote's Play key: plays it (through the guards). */
     val onPlayTitle: ((MediaItem) -> Unit)? = null,
-    /** The pop-up showing a stop (by id) that has no titles kept: fetch a few for it (rememberMenuPreviewFetch). */
-    val onPreviewWanted: ((String) -> Unit)? = null,
+    /** The pop-up showing a stop (by id, and whether it has no titles kept): fetch what it lacks (rememberMenuPreviewFetch). */
+    val onPreviewWanted: ((String, Boolean) -> Unit)? = null,
 )
 
 /**
@@ -154,8 +154,8 @@ class MenuCatalog(
     val openTitle: ((MediaItem) -> Unit)? = null,
     /** Playing a title from the pop-up's preview row with the remote's Play key (null: Play does nothing there). */
     val playTitle: ((MediaItem) -> Unit)? = null,
-    /** Asks for titles for a stop the pop-up shows with none kept (null: it never asks). */
-    val wantPreview: ((String) -> Unit)? = null,
+    /** Asks for what a stop the pop-up shows lacks: its count, and titles when it has none kept (null: it never asks). */
+    val wantPreview: ((String, Boolean) -> Unit)? = null,
 ) {
     /** The same stops with [id] underlined as the page you're on. */
     fun current(id: String) = MenuCatalog(entries.mapValues { (k, e) -> e.copy(selected = k == id) }, defaults, nowPlaying, moreDefaults, signOut, you, openTitle, playTitle, wantPreview)
