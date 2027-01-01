@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import dev.raven.android.storage.PlaybackSettingsStore
+import dev.raven.core.playback.FormatChanger
 import dev.raven.android.storage.PluginStore
 import dev.raven.android.storage.Repair
 import dev.raven.core.MediaServer
@@ -215,7 +216,7 @@ class DeviceBackupManager(
     suspend fun apply(preview: RestorePreview) {
         // The user's own choice of backup: nothing is left to fetch for a file that was damaged.
         repairs.settle(repairs.waiting(), Repair.SERVER)
-        playback.update { preview.next.playback }
+        playback.restore(FormatChanger.BACKUP) { preview.next.playback }
         preview.next.pluginsEnabled.forEach { (id, on) -> if (preview.current.pluginsEnabled[id] != on) plugins.setEnabled(id, on) }
         preview.next.pluginSettings.forEach { (id, raw) -> if (preview.current.pluginSettings[id] != raw) plugins.saveRaw(id, raw) }
         val user = server.userId
@@ -281,7 +282,7 @@ class DeviceBackupManager(
             val user = server.userId ?: return@withLock false
             val backup = runCatching { cloud.load(deviceId) }.getOrElse { return@withLock false }?.settings
             if (backup != null) {
-                if (SettingsRepairs.Part.PLAYBACK in waiting) playback.update { backup.playback }
+                if (SettingsRepairs.Part.PLAYBACK in waiting) playback.restore(FormatChanger.REPAIR) { backup.playback }
                 if (SettingsRepairs.Part.PLUGINS in waiting) {
                     backup.pluginsEnabled.forEach { (id, on) -> plugins.setEnabled(id, on) }
                     backup.pluginSettings.forEach { (id, raw) -> plugins.saveRaw(id, raw) }

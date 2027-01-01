@@ -6,6 +6,8 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferencesSerializer
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +49,18 @@ internal enum class Repair {
 
 internal val REPAIRED = stringPreferencesKey("raven_repaired")
 
+/** When the file was last found damaged, and whether its copy took its place: kept after the user has been told, for the playback report. */
+private val DAMAGED_AT = longPreferencesKey("raven_damaged_at")
+private val DAMAGE_COPIED = booleanPreferencesKey("raven_damage_copied")
+
+internal fun Preferences.damage(): dev.raven.core.playback.SettingsDamage? =
+    this[DAMAGED_AT]?.let { dev.raven.core.playback.SettingsDamage(it, this[DAMAGE_COPIED] == true) }
+
+private fun Preferences.damagedNow(fromCopy: Boolean): Preferences = toMutablePreferences().apply {
+    this[DAMAGED_AT] = dev.raven.android.nowMs()
+    this[DAMAGE_COPIED] = fromCopy
+}
+
 internal fun Preferences.repair(): Repair? = this[REPAIRED]?.let { stored -> Repair.entries.find { it.name == stored } }
 
 /**
@@ -80,9 +94,9 @@ private class CopyCheck(private val copy: SettingsCopy) : DataMigration<Preferen
     }
 
     override suspend fun migrate(currentData: Preferences): Preferences {
-        val kept = copy.usable() ?: return preferencesOf(REPAIRED to Repair.EMPTY.name)
+        val kept = copy.usable() ?: return preferencesOf(REPAIRED to Repair.EMPTY.name).damagedNow(fromCopy = false)
         // A copy made while its file still waited for the server goes on waiting.
-        return if (kept.repair() == Repair.EMPTY) kept else kept.toMutablePreferences().apply { this[REPAIRED] = Repair.COPY.name }
+        return if (kept.repair() == Repair.EMPTY) kept else kept.toMutablePreferences().apply { this[REPAIRED] = Repair.COPY.name }.damagedNow(fromCopy = true)
     }
 
     override suspend fun cleanUp() = Unit

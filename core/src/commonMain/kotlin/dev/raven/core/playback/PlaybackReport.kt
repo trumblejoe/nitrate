@@ -36,6 +36,8 @@ data class PlaybackReport(
     /** Raven asked the server to convert it all, or these formats, for this play. */
     val forcedConversion: Boolean = false,
     val convertedParts: Set<String> = emptySet(),
+    /** What changed each format's choice, and when ([FormatHistory.lines]). */
+    val formatHistory: List<String> = emptyList(),
 ) {
     /** The report as text, [say] reading shared text ([Words]) in English (app-core's `Words.string()`). */
     suspend fun render(say: suspend (Words) -> String): String = buildString {
@@ -140,6 +142,12 @@ data class PlaybackReport(
         if (settings.eightBitOnly.isNotEmpty()) line("8-bit only: ${settings.eightBitOnly.joinToString(", ")}")
         if (settings.tenBitAllowed.isNotEmpty()) line("10-bit allowed by test: ${settings.tenBitAllowed.joinToString(", ")}")
         line()
+
+        if (formatHistory.isNotEmpty()) {
+            section("Changes to format choices")
+            formatHistory.forEach { line(it) }
+            line()
+        }
 
         error?.let {
             section("Error")

@@ -105,7 +105,7 @@ class SettingsFileTest {
     @Test fun withNoCopyTheServersBackupComesBack() {
         val fake = FakeServer()
         run {
-            playback.update { it.copy(audioDelayMs = 40) }
+            playback.update { it.copy(audioDelayMs = 40, overrides = mapOf("vc1" to dev.raven.core.playback.Override.NEVER)) }
             backups(fake).backUpNow().getOrThrow()
         }
         val saved = fake.customPrefs.toMap()
@@ -128,6 +128,23 @@ class SettingsFileTest {
             backups(server).onSignedIn()
             assertEquals(listOf("repair_no_copy", "repair_playback_restored"), said())
             assertEquals(40, playback.current().audioDelayMs)
+            repairs.dismiss()
+            val history = playback.formatHistory(0)
+            assertEquals(history.toString(), 2, history.size)
+            assertTrue(history[0], "started it again empty" in history[0])
+            assertTrue(history[1], "vc1: Automatic -> NEVER (Raven restored this device's backup" in history[1])
+        }
+    }
+
+    /** The report goes on saying the copy was used after the notice is dismissed. */
+    @Test fun aCopyPutBackIsInTheFormatHistory() {
+        run { playback.update { it.copy(overrides = mapOf("vc1" to dev.raven.core.playback.Override.NEVER)) } }
+        file("playback").writeBytes(garbage)
+        run {
+            repairs.dismiss()
+            val history = playback.formatHistory(0)
+            assertEquals(history.toString(), 2, history.size)
+            assertTrue(history[1], "put back the copy" in history[1])
         }
     }
 

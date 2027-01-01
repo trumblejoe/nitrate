@@ -67,6 +67,18 @@ class SettingsKeptTest {
         assertTrue(store.data.first()[key]!!.contains("\"audioDelayMs\":50"))
     }
 
+    /** Every way a format's choice can change is in the report's history, which an Undo never takes away. */
+    @Test fun formatChangesAreKeptThroughAnUndo() = runBlocking {
+        val settings = PlaybackSettingsStore(data("history"))
+        settings.beforeCheck("tv", dev.raven.android.nowMs())
+        settings.updateBy(dev.raven.core.playback.SetBySource.TV_CHECK) { it.copy(overrides = mapOf("range:HDR10" to dev.raven.core.playback.Override.ALWAYS)) }
+        settings.undoChecks()
+        val lines = settings.formatHistory(0)
+        assertEquals(lines.toString(), 2, lines.size)
+        assertTrue(lines[0], lines[0].endsWith("range:HDR10: Automatic -> ALWAYS (a button in the TV and receiver check)"))
+        assertTrue(lines[1], lines[1].endsWith("range:HDR10: ALWAYS -> Automatic (Checkup's Undo)"))
+    }
+
     /** Saving keeps what a newer version stored beside it. */
     @Test fun savingKeepsWhatANewerVersionStored() = runBlocking {
         val store = data("newer")

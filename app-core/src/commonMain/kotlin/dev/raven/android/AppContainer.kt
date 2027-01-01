@@ -1679,6 +1679,7 @@ class AppContainer(
             video = player?.video,
             forcedConversion = player?.forcedConversion == true,
             convertedParts = player?.convertedParts.orEmpty(),
+            formatHistory = playbackSettings.formatHistory(platform.utcOffsetMs()),
         ).render { it.string() }
 
     // ---- Ways of watching: which audio and subtitles each title starts with ----
