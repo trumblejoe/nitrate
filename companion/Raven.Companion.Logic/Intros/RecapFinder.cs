@@ -30,10 +30,21 @@ public static class RecapFinder
     /// <summary>An earlier episode: its whole sound's fingerprint, and its intro if known (not counted).</summary>
     public record Earlier(uint[] Print, Intro? Intro);
 
-    /// <summary>[recap] as it stands beside [intro] found since: it stops where the intro starts, and is none if too little is left.</summary>
+    /// <summary>
+    /// Whether [recap] can be one: as long as a recap is at least (less the millisecond rounding may take).
+    /// Earlier finds could end where an intro at the very start begins, before they started themselves.
+    /// </summary>
+    public static bool Possible(Intro recap) => recap.EndMs - recap.StartMs >= MinMs - 1;
+
+    /// <summary>[recap] as it stands beside [intro] found since: it stops where the intro starts, and is none if too little is left or it never could be one.</summary>
     public static Intro? Beside(Intro? recap, Intro? intro)
     {
-        if (recap == null || intro == null || intro.StartMs >= recap.EndMs || intro.EndMs <= recap.StartMs)
+        if (recap == null || !Possible(recap))
+        {
+            return null;
+        }
+
+        if (intro == null || intro.StartMs >= recap.EndMs || intro.EndMs <= recap.StartMs)
         {
             return recap;
         }
@@ -48,7 +59,8 @@ public static class RecapFinder
     public static Intro? Find(uint[] opening, Intro? intro, IReadOnlyList<Earlier> earlier)
     {
         var frameMs = AudioPrint.FrameMs;
-        var endMs = intro is { StartMs: > 10_000 } ? intro.StartMs : SearchMs;
+        // Only what comes before the intro: one that starts with the episode leaves no room for a recap.
+        var endMs = intro?.StartMs ?? SearchMs;
         var regionFrames = Math.Min(opening.Length, (int)(endMs / frameMs));
         if (regionFrames * frameMs < MinMs || earlier.Count == 0)
         {
@@ -111,7 +123,6 @@ public static class RecapFinder
 
         // "Previously on…" is said before the first clip: a start this close counts from the top.
         var startMs = first * frameMs < 5_000 ? 0 : (long)(first * frameMs);
-        var stopMs = (long)((last + 1) * frameMs);
-        return new Intro(startMs, intro is { } known ? Math.Min(stopMs, known.StartMs) : stopMs);
+        return new Intro(startMs, (long)((last + 1) * frameMs));
     }
 }

@@ -201,6 +201,31 @@ public class IntroTests
         // The theme alone (heard in every earlier episode) is no recap; nor is a new cold open.
         Assert.Null(RecapFinder.Find(AudioPrint.Of(Episode(4, 1, Theme, Sound(304, 120))), null, earlier));
         Assert.Null(RecapFinder.Find(AudioPrint.Of(Episode(5, 1, Sound(305, 40), Theme, Sound(306, 60))), new Intro(40_000, 70_000), earlier));
+
+        // An intro that starts with the episode leaves no room for a recap before it, whatever is heard after.
+        var late = AudioPrint.Of(Episode(6, 1, new[] { Sound(307, 9) }.Concat(recap).Append(Sound(308, 120)).ToArray()));
+        Assert.NotNull(RecapFinder.Find(late, null, earlier));
+        Assert.Null(RecapFinder.Find(late, new Intro(0, 9_000), earlier));
+        Assert.Null(RecapFinder.Find(late, new Intro(6_000, 15_000), earlier));
+    }
+
+    [Fact]
+    public void ARecapKeptEndingBeforeItStartsIsComparedAgainAndDropped()
+    {
+        var intro = new Intro(0, 9_000);
+        var backwards = new Intro(8_800, 0);
+        Assert.Null(RecapFinder.Beside(backwards, intro));
+        Assert.Null(RecapFinder.Beside(backwards, null));
+        Assert.Null(RecapFinder.Beside(new Intro(0, 6_000), new Intro(6_000, 15_000)));
+
+        var store = new IntroStore(null);
+        var id = Guid.NewGuid();
+        store.Put(id, new IntroResult("v", intro, DateTimeOffset.UtcNow, backwards, Rules: IntroFinder.Rules));
+        Assert.True(store.Outdated(id));
+        store.Put(id, new IntroResult("v", intro, DateTimeOffset.UtcNow, Rules: IntroFinder.Rules));
+        Assert.False(store.Outdated(id));
+        store.Put(id, new IntroResult("v", new Intro(20_000, 50_000), DateTimeOffset.UtcNow, new Intro(0, 20_000), Rules: IntroFinder.Rules));
+        Assert.False(store.Outdated(id));
     }
 
     [Fact]

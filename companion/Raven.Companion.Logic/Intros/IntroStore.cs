@@ -47,8 +47,8 @@ public class IntroStore
     /// <summary>Whether [item] needs reading (never read, or read as another version).</summary>
     public bool Needs(Guid item, string version) => Get(item)?.Version != version;
 
-    /// <summary>Whether [item]'s season is to be compared again though its file is unchanged: found by older rules, or a logo learned since is in it.</summary>
-    public bool Outdated(Guid item) => Get(item) is { } r && r.Rules != IntroFinder.Rules;
+    /// <summary>Whether [item]'s season is to be compared again though its file is unchanged: found by older rules, a logo learned since is in it, or its recap can't be one (<see cref="RecapFinder.Possible"/>).</summary>
+    public bool Outdated(Guid item) => Get(item) is { } r && (r.Rules != IntroFinder.Rules || (r.Recap is { } recap && !RecapFinder.Possible(recap)));
 
     /// <summary>Has [item]'s season compared again (<see cref="Outdated"/>).</summary>
     public void CompareAgain(Guid item)

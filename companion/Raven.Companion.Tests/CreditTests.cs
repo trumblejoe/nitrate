@@ -456,6 +456,13 @@ public class CreditTests
             segments.Select(s => $"{s.Type} {s.StartTicks / TimeSpan.TicksPerMillisecond}-{s.EndTicks / TimeSpan.TicksPerMillisecond}"));
         Assert.All(segments, s => Assert.Equal(id, s.ItemId));
         Assert.Empty(Raven.Companion.Segments.CompanionSegmentProvider.For(id, null, null));
+
+        // One that ends before it starts is left out, so Jellyfin still takes the rest.
+        var rest = Raven.Companion.Segments.CompanionSegmentProvider.For(
+            id,
+            new Raven.Companion.Intros.IntroResult("v", new Raven.Companion.Intros.Intro(0, 9_000), DateTimeOffset.UtcNow, new Raven.Companion.Intros.Intro(8_800, 0)),
+            null);
+        Assert.Equal("Intro", Assert.Single(rest).Type.ToString());
     }
 
     [Fact]

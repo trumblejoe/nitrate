@@ -50,13 +50,14 @@ public class CompanionSegmentProvider : IMediaSegmentProvider
             EndTicks = endMs * TimeSpan.TicksPerMillisecond,
         };
 
+        // Jellyfin refuses one that ends before it starts, and every segment after it with it.
         var segments = new List<MediaSegmentDto>();
-        if (intros?.Recap is { } recap)
+        if (intros?.Recap is { } recap && recap.EndMs > recap.StartMs)
         {
             segments.Add(Segment(MediaSegmentType.Recap, recap.StartMs, recap.EndMs));
         }
 
-        if (intros?.Intro is { } intro)
+        if (intros?.Intro is { } intro && intro.EndMs > intro.StartMs)
         {
             segments.Add(Segment(MediaSegmentType.Intro, intro.StartMs, intro.EndMs));
         }
