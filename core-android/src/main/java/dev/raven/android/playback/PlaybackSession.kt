@@ -382,6 +382,10 @@ class PlaybackSession(
     @Volatile private var soundTunneled = false
     /** This file is dual-layer Dolby Vision (profile 7), as opened ([DolbyVisionProfile7]). */
     @Volatile private var isProfile7 = false
+    /** What the picture's decoder was opened as (a MIME type): plain HEVC for a Dolby Vision file means the picture underneath it. */
+    @Volatile private var videoCodecMime: String? = null
+    private val baseLayer: Boolean
+        get() = videoFormat?.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION && videoCodecMime.let { it != null && it != MimeTypes.VIDEO_DOLBY_VISION }
     /** The measured audio sync for how the sound goes out and the picture shows now, added to the user's own. */
     @Volatile private var outputDelayUs = 0L
 
@@ -401,7 +405,7 @@ class PlaybackSession(
         // Profile 7, HDR10+ and HLG use their own measurements where the phone made them, else what
         // they play as here (Dolby Vision or HDR10).
         val hdr10Plus = _plan.value?.source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }?.rangeType?.equals("HDR10Plus", ignoreCase = true) == true
-        val range = dev.raven.core.playback.AvSync.rangeFor(ClipPlayers.rangeOf(videoFormat), isProfile7, hdr10Plus, m)
+        val range = dev.raven.core.playback.AvSync.rangeFor(ClipPlayers.rangeOf(videoFormat, baseLayer), isProfile7, hdr10Plus, m)
         // 4K pictures by their own measurement where the phone made one (TVs process them apart).
         val size = dev.raven.core.playback.AvSync.sizeKey(videoFormat?.height?.takeIf { it > 0 })
         // 1080i played as it is (the server deinterlaces when it converts).
@@ -483,7 +487,7 @@ class PlaybackSession(
         val codec = stream.codec?.lowercase() ?: return null
         val format = videoFormat
         val height = format?.height?.takeIf { it > 0 } ?: stream.height ?: return null
-        val range = ClipPlayers.rangeOf(format) ?: stream.rangeType?.lowercase()?.takeIf { it != "sdr" }
+        val range = ClipPlayers.rangeOf(format, baseLayer) ?: stream.rangeType?.lowercase()?.takeIf { it != "sdr" }
         val decoder = _videoDecoder.value?.let(dev.raven.core.playback.Decoders::tierOf) ?: dev.raven.core.playback.DecoderTier.HARDWARE
         return dev.raven.core.playback.PlayTrouble.pictureKey(codec, stream.bitDepth, range, height, decoder, stream.profile)
     }
@@ -557,9 +561,10 @@ class PlaybackSession(
         val p = _plan.value
         val stream = p?.source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }
         val f = videoFormat
+        val base = baseLayer
         val shownRange = when {
             f == null -> null
-            f.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> "Dolby Vision"
+            f.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION && !base -> "Dolby Vision"
             f.colorInfo?.colorTransfer == C.COLOR_TRANSFER_ST2084 -> "HDR10"
             f.colorInfo?.colorTransfer == C.COLOR_TRANSFER_HLG -> "HLG"
             else -> "SDR"
@@ -603,6 +608,8 @@ class PlaybackSession(
             convertingTo = p?.takeIf { it.method == PlayMethod.TRANSCODE }?.let { dev.raven.core.playback.VideoPath.convertingTo(it.url) },
             serverReport = serverReport.takeIf { p != null && p.method != PlayMethod.DIRECT_PLAY },
             toneMapped = toneMappedHere,
+            baseLayer = base,
+            baseLayerWhy = if (base) dev.raven.core.jellyfin.ProfileCheck.whyNotDolbyVision(capabilities(), measuredIn ?: dev.raven.core.playback.PlaybackSettings()) else null,
             level = stream?.let { s -> levelLine(s) },
             decoderWhy = p?.takeIf { it.method != PlayMethod.TRANSCODE }?.let { plan ->
                 val codec = stream?.codec?.lowercase()
@@ -933,6 +940,11 @@ class PlaybackSession(
                     onToneMapped = { done ->
                         toneMappedHere = done
                         log(if (done) "HDR on a screen without it: the decoder tone-maps it to SDR" else "HDR on a screen without it: the decoder ignored the request for SDR")
+                    },
+                    dolbyVision = { dev.raven.core.playback.CapabilityRules.dolbyVisionAllowed(capabilities(), measuredIn ?: dev.raven.core.playback.PlaybackSettings()) },
+                    onCodec = { mime ->
+                        videoCodecMime = mime
+                        log("Video decoder opened for $mime")
                     },
                 )
                 out += dev.raven.ffmpeg.FfmpegVideoRenderer(context, allowedVideoJoiningTimeMs, eventHandler, eventListener, 50, pictures)

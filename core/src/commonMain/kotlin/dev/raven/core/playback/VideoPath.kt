@@ -68,6 +68,10 @@ data class VideoPath(
     val outRange: String? = null,
     /** How well Raven's decoder keeps up, where it decodes. */
     val pace: PicturePace? = null,
+    /** A Dolby Vision file decoded as the picture underneath it (HDR10, HLG or SDR), not as Dolby Vision. */
+    val baseLayer: Boolean = false,
+    /** Why it isn't played as Dolby Vision, where [baseLayer]. */
+    val baseLayerWhy: Words? = null,
 ) {
     /** Every row, in the order the picture travels: [serverRows], [deviceRows], [screenRows]. */
     fun rows(): List<Pair<Words, Words>> = serverRows() + deviceRows() + screenRows()
@@ -83,6 +87,7 @@ data class VideoPath(
         val shown = listOfNotNull(inCodec?.let(::codecLabel), size(inWidth, inHeight), inFps?.takeIf { it > 0 }?.let { words("videopath_fps", fps(it)) }, inRange)
         if (shown.isNotEmpty()) add(RECEIVES to shown.joinedAll())
         hdrPath()?.let { add(words("videopath_hdr") to it) }
+        baseLayerWhy?.takeIf { baseLayer }?.let { add(words("videopath_why_not_dv") to it) }
         level?.let { add(words("videopath_level") to it) }
         decoderWhy?.let { add(words("videopath_why_this_decoder") to it) }
         if (tunneled) add(words("videopath_decoding") to words("videopath_tunnelled"))
@@ -114,7 +119,7 @@ data class VideoPath(
         if (range == "SDR" && fileRange == null) return null
         val name: Any = fileRange?.takeIf { it != range }?.let { words("videopath_from_to", it, range) } ?: range
         val kind = dvLayers?.short
-        val how = when (profile7) {
+        val how = when (if (baseLayer) Profile7Playback.BASE_LAYER else profile7) {
             Profile7Playback.AS_PROFILE_8 -> kind?.let { words("videopath_p8_kind", name, it) } ?: words("videopath_p8", name)
             Profile7Playback.BASE_LAYER -> kind?.let { words("videopath_base_kind", name, it) } ?: words("videopath_base", name)
             Profile7Playback.DOLBY_VISION -> kind?.let { words("videopath_named", name, it) } ?: Words.of(name)

@@ -208,6 +208,11 @@ object ProfileCheck {
         return causes.takeIf { it.isNotEmpty() }?.joined(words("words_semicolon"))
     }
 
+    /** Why a Dolby Vision file plays as the picture underneath it here: [rangeCauses], and the display not reporting it even where Formats says This device. */
+    fun whyNotDolbyVision(caps: DeviceCapabilities, settings: PlaybackSettings): Words? =
+        rangeCauses("DOVI", caps, settings)
+            ?: rangeCauses("DOVI", caps, settings.copy(overrides = settings.overrides - PlaybackSettings.hdrId("DOVI")))
+
     /** Reasons that say the server draws the subtitles into the picture, or tone-maps HDR (for the prediction's own lines). */
     const val SUBTITLES_BURNED = "verdict_subtitles_burned"
     const val SUBTITLES_CANT_TRAVEL = "verdict_subtitles_cant_travel"

@@ -359,7 +359,7 @@ fun PlaybackPlan.infoSections(
         add(words("info_container") to Words.plain(source.container ?: "?"))
         source.bitrate?.let { add(words("info_bitrate") to words("videopath_mbps", formatOneDecimal(it / 1_000_000.0))) }
         fileVideo?.let {
-            add(words("info_video") to listOfNotNull<Any>(it.codec?.uppercase(), it.profile, "${it.width}×${it.height}", it.rangeType, it.bitDepth?.let { b -> words("audiopath_bits", b) }).joinedAll())
+            add(words("info_video") to listOfNotNull<Any>(it.codec?.uppercase(), it.profile, "${it.width}×${it.height}", FileRange.describe(it.rangeType, it.dvProfile), it.bitDepth?.let { b -> words("audiopath_bits", b) }).joinedAll())
         }
         fileAudio?.let { add(words("info_audio") to listOfNotNull(it.codec?.uppercase(), it.channelLayout, it.language).joinedAll()) }
     }

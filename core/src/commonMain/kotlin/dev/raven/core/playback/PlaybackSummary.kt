@@ -140,7 +140,7 @@ class PlaybackSummary(
     /** Dolby Vision that went on as HDR10 or HLG, and why. */
     private suspend fun dolbyVisionLost(v: VideoPath): String? {
         if (range?.startsWith("DOVI") != true || received == "Dolby Vision" || received == "SDR" || caps.engine != PlayerEngine.MEDIA3) return null
-        val why = ProfileCheck.rangeCauses("DOVI", caps, settings)?.let { say(it) }
+        val why = ProfileCheck.whyNotDolbyVision(caps, settings)?.let { say(it) }
             ?: "profile 7 played as its base layer".takeIf { v.profile7 == Profile7Playback.BASE_LAYER }
         return "Dolby Vision went on as $received" + (why?.let { ", because $it" } ?: "")
     }

@@ -239,7 +239,7 @@ object PlaybackPredictor {
         if (range == "SDR" || range == "Unknown") return null
         if (tonemapped(verdict)) return encoders?.toneMapPlace?.let { words("predict_sdr_server_at_see_above", it) } ?: words("predict_sdr_server_see_above")
         val allowed = CapabilityRules.allowedRangeTypes(caps, settings).toSet()
-        val dv = CapabilityRules.hdrFormats(caps, settings).any { it.id == PlaybackSettings.hdrId("DOVI") && it.allowed }
+        val dv = CapabilityRules.dolbyVisionAllowed(caps, settings) && !CapabilityRules.playsBaseLayer(range, caps, settings)
         // A screen without this HDR, whose decoder turns it into SDR here (ToneMapping).
         ToneMapping.transferOf(range)?.takeIf { range in ToneMapping.ranges(caps, settings) && !(range.startsWith("DOVI") && dv) }?.let {
             return words("predict_tone_mapped_sdr_device")

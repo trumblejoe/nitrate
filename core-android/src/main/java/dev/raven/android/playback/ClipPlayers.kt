@@ -105,11 +105,11 @@ object ClipPlayers {
         display?.refreshRate?.takeIf { it > 0 }?.let { dev.raven.core.playback.AvSync.rateKey(it) }
     }.getOrNull()
 
-    /** A video format's range as a key: "dovi" for Dolby Vision, "hdr10" for PQ, "hlg", null for SDR (or not known yet). */
+    /** A video format's range as a key: "dovi" for Dolby Vision, "hdr10" for PQ, "hlg", null for SDR (or not known yet). [baseLayer]: Dolby Vision decoded as the picture underneath it. */
     @OptIn(UnstableApi::class)
-    fun rangeOf(format: androidx.media3.common.Format?): String? = when {
+    fun rangeOf(format: androidx.media3.common.Format?, baseLayer: Boolean = false): String? = when {
         format == null -> null
-        format.sampleMimeType == androidx.media3.common.MimeTypes.VIDEO_DOLBY_VISION -> "dovi"
+        !baseLayer && format.sampleMimeType == androidx.media3.common.MimeTypes.VIDEO_DOLBY_VISION -> "dovi"
         format.colorInfo?.colorTransfer == androidx.media3.common.C.COLOR_TRANSFER_ST2084 -> "hdr10"
         format.colorInfo?.colorTransfer == androidx.media3.common.C.COLOR_TRANSFER_HLG -> "hlg"
         else -> null

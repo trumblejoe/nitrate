@@ -51,6 +51,19 @@ object CapabilityRules {
         }.distinct()
     }
 
+    /** Whether Dolby Vision is shown here as Dolby Vision: reported by the display, or chosen in Formats. */
+    fun dolbyVisionAllowed(caps: DeviceCapabilities, settings: PlaybackSettings): Boolean =
+        hdrFormats(caps, settings).any { it.id == PlaybackSettings.hdrId("DOVI") && it.allowed }
+
+    /**
+     * Whether a Dolby Vision file with a picture of its own underneath (HDR10, HLG or SDR) plays as
+     * that picture: Dolby Vision is off in Formats, or (Media3, whatever Formats says) the display
+     * doesn't report it. Dolby Vision alone ("DOVI", profile 5) has nothing underneath.
+     */
+    fun playsBaseLayer(rangeType: String?, caps: DeviceCapabilities, settings: PlaybackSettings): Boolean =
+        rangeType?.startsWith("DOVIWith") == true &&
+            (!dolbyVisionAllowed(caps, settings) || (caps.engine == PlayerEngine.MEDIA3 && "DOVI" !in caps.hdr))
+
     /**
      * How dual-layer Dolby Vision (profile 7) plays here: as itself where a decoder takes profile 7,
      * else rewritten as profile 8.1 where a decoder takes profile 8 (and the setting allows), else
@@ -61,7 +74,7 @@ object CapabilityRules {
 
     /** [profile7] with why, when the playback test changed it. */
     fun profile7Choice(caps: DeviceCapabilities, settings: PlaybackSettings, layers: DolbyVisionLayers? = null): Profile7Choice {
-        val dolbyVision = hdrFormats(caps, settings).any { it.id == PlaybackSettings.hdrId("DOVI") && it.allowed }
+        val dolbyVision = dolbyVisionAllowed(caps, settings)
         val canConvert = dolbyVision && 8 in caps.dolbyVisionProfiles && caps.dolbyVisionConverter && settings.convertProfile7
         val way = when {
             dolbyVision && 7 in caps.dolbyVisionProfiles -> Profile7Playback.DOLBY_VISION

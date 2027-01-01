@@ -1193,6 +1193,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="videopath_fps">%1$s fps</string>
     <string name="videopath_hz">%1$s Hz</string>
     <string name="videopath_hdr">HDR</string>
+    <string name="videopath_why_not_dv">Why not Dolby Vision</string>
+    <string name="range_dv_profile">Dolby Vision (profile %1$s)</string>
+    <string name="range_also">%1$s, also plays as %2$s</string>
+    <string name="range_also_two">%1$s, also plays as %2$s or %3$s</string>
+    <string name="range_dv_only">%1$s, with no HDR10 version</string>
     <string name="videopath_level">Level</string>
     <string name="videopath_why_this_decoder">Why this decoder</string>
     <string name="videopath_decoding">Decoding</string>
