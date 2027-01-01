@@ -23,7 +23,9 @@ Raven's TV app in Amazon's Appstore: people install it from a link or by searchi
 | Privacy policy | https://github.com/trumblejoe/raven/blob/main/docs/privacy.md |
 | Apply Amazon DRM | No |
 | Devices | Fire TV only, no tablets |
-| App icon | `docs/appstore/icon-1280x720.png` |
+| App icon (Fire TV) | `docs/appstore/icon-1280x720.png` |
+| Large and small icons (tablet page, also used on Amazon's website) | `docs/appstore/icon-512x512.png`, `docs/appstore/icon-114x114.png` |
+| Tablet screenshots, where the console asks for them | The same nine as for Fire TV (1920 × 1080 is one of the sizes Amazon takes) |
 | Background image | `docs/appstore/background-1920x1080.png` |
 | Screenshots | The nine in `docs/appstore/screenshots/`, in their numbered order (Amazon takes 3 to 10, 1920 × 1080, JPG or PNG) |
 | Content rating | The owner answers. Raven has chat between people on the same server (user-to-user communication), accounts on the user's own server, no advertising, no gambling and no location |

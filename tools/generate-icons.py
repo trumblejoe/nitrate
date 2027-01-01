@@ -233,6 +233,9 @@ def main():
     store.mkdir(parents=True, exist_ok=True)
     image(banner_svg(2560, fit="translate(14.2 16.6) scale(0.83)")).convert("RGB").resize((1280, 720), Image.LANCZOS).save(store / "icon-1280x720.png", optimize=True)
     image(banner_svg(1920, name=False)).convert("RGB").transpose(Image.Transpose.FLIP_LEFT_RIGHT).save(store / "background-1920x1080.png", optimize=True)
+    # The square icons, for Amazon's website and the listing's tablet page: to the edges, no rounded corners.
+    for size in (512, 114):
+        image(icon_svg(1024)).convert("RGBA").resize((size, size), Image.LANCZOS).save(store / f"icon-{size}x{size}.png", optimize=True)
 
     # Corners rounded like Windows 11's app icons.
     pc = image(icon_svg(1024, corner=0.18))
