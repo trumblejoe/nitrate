@@ -1224,8 +1224,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="videopath_network_note">The network is slower than this video needs: expect pauses to load. A lower quality (or a wired connection) would help.</string>
     <string name="videopath_reports_no_hdr">no HDR</string>
     <string name="videopath_reports_only">only %1$s</string>
-    <string name="videopath_tip_fire_tv">if the picture looks dim, try setting Fire TV to Always HDR</string>
-    <string name="videopath_tip_device">if the picture looks dim, try setting this device to always send HDR</string>
+    <string name="videopath_tip_fire_tv">if the picture looks dim, try Fire TV with Always HDR and with HDR turned off, and keep whichever looks better</string>
+    <string name="videopath_tip_device">if the picture looks dim, try this device with HDR always on and with HDR turned off, and keep whichever looks better</string>
     <string name="videopath_unreported">Sent as HDR. Android reports %1$s on this display (%2$s).</string>
     <string name="videopath_unreported_lower">sent as HDR. Android reports %1$s on this display (%2$s).</string>
     <string name="videopath_unreported_showed">Sent as HDR. Android reports %1$s, but your TV showed it in the TV check (%2$s).</string>
@@ -3145,7 +3145,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="guide_tone_mapped_sdr_server">"Tone-mapped to SDR by the server": your server converted it. Its reason says why: often HDR10 or Dolby Vision set to Server converts, or the display not reporting HDR.</string>
     <string name="guide_if_tv_can_show">If the TV can show HDR (check with the TV &amp; receiver check), set HDR10 and Dolby Vision to This device in Settings → Tools → Advanced playback settings.</string>
     <string name="guide_if_really_cannot_server">If it really cannot, the server's tone mapping needs to be on: an admin can check it in Server-side settings → Converting on the server.</string>
-    <string name="guide_sent_hdr_android_reports">"Sent as HDR. Android reports no HDR": Raven sent the HDR on, but Android says the display does not accept it, so the device may turn it into SDR itself (Fire TV does in Adaptive). If the picture looks dim, try Fire TV's Always HDR (Display &amp; Sounds → Display → Dynamic Range Settings). For real HDR, see the next section.</string>
+    <string name="guide_sent_hdr_android_reports">"Sent as HDR. Android reports no HDR": Raven sent the HDR on, but Android says the display does not accept it, so the device may turn it into SDR itself (Fire TV does in Adaptive). If the picture looks dim, try both Always HDR and turning HDR off on Fire TV (Display &amp; Sounds → Display → Dynamic Range Settings), and keep whichever looks better: some TVs accept HDR but show it darker than SDR. For real HDR, see the next section.</string>
     <string name="guide_tv_never_shows_hdr">The TV never shows HDR</string>
     <string name="guide_device_only_sends_hdr">The device only sends HDR when the TV, and any receiver or soundbar in between, tell it they can take it.</string>
     <string name="guide_receiver_turn_enhanced_k">On the receiver, turn on its enhanced 4K or HDR signal setting for that input (Denon: Video → 4K Signal Format → Enhanced).</string>
