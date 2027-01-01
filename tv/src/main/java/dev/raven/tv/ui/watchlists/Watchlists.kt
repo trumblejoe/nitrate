@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -52,6 +53,7 @@ import dev.raven.android.words.said
 import dev.raven.android.words.text
 import dev.raven.core.model.ImageKind
 import dev.raven.core.model.MediaItem
+import dev.raven.core.playlists.HeldCard
 import dev.raven.core.playlists.ShownTitle
 import dev.raven.core.playlists.Watchlist
 import dev.raven.core.playlists.WatchlistAction
@@ -86,16 +88,20 @@ fun WatchlistActionDialog(shown: ShownTitle, action: WatchlistAction, onDismiss:
     }
 }
 
-/** What a held card of Continue Watching and Next Up can do ([shown]), and the row's own Customize. */
+/** What a held card of Continue Watching and Next Up can do: its title's page, the watchlists, Manage for those who may, and the row's own Customize. */
 @Composable
-private fun WatchlistActionsDialog(shown: ShownTitle, onCustomize: (() -> Unit)?, onDismiss: () -> Unit) {
+private fun HeldCardDialog(container: AppContainer, held: HeldCard, onOpen: (MediaItem) -> Unit, onManage: (String) -> Unit, onCustomize: (() -> Unit)?, onDismiss: () -> Unit) {
     var chosen by remember { mutableStateOf<WatchlistAction?>(null) }
     val action = chosen
-    if (action != null) return WatchlistActionDialog(shown, action, onDismiss)
+    if (action != null && held.shown != null) return WatchlistActionDialog(held.shown!!, action, onDismiss)
+    val account by container.account.collectAsState()
+    val canManage by produceState(held.managed != null && account?.isAdmin == true, held, account) { value = held.managed?.let { container.canManageMetadata(it) } == true }
     val focus = remember { FocusRequester() }
     TvDialog(onDismiss) {
-        Heading(shown.title.name, null)
-        shown.actions.forEachIndexed { i, a -> Choice(shown.label(a).text(), null, if (i == 0) Modifier.focusRequester(focus) else Modifier) { chosen = a } }
+        Heading(held.title.name, null)
+        Choice(WatchlistWords.goToTitle.text(), null, Modifier.focusRequester(focus)) { onDismiss(); onOpen(held.page) }
+        held.shown?.let { s -> s.actions.forEach { a -> Choice(s.label(a).text(), null) { chosen = a } } }
+        if (canManage) held.managed?.let { id -> Choice(WatchlistWords.manage.text(), null) { onDismiss(); onManage(id) } }
         onCustomize?.let { c -> Choice(WatchlistWords.customize.text(), null) { onDismiss(); c() } }
         TakeFocus(focus)
     }
@@ -500,19 +506,19 @@ fun WatchlistScreen(container: AppContainer, listId: String, onPlay: (MediaItem)
     if (deleting) DeleteWatchlistDialog(container, list, { deleting = false }, onGone)
 }
 
-/** Gives Home the user's watchlists' names ([dev.raven.showviews.LocalWatchlistNames]); [onOpen] opens a list's page. */
+/** Gives Home the user's watchlists' names ([dev.raven.showviews.LocalWatchlistNames]); [onOpen] opens a list's page, [onOpenTitle] a held card's title's, [onManage] its Manage. */
 @Composable
-fun ProvideWatchlistNames(container: AppContainer, onOpen: (String) -> Unit, content: @Composable () -> Unit) {
+fun ProvideWatchlistNames(container: AppContainer, onOpen: (String) -> Unit, onOpenTitle: (MediaItem) -> Unit, onManage: (String) -> Unit, content: @Composable () -> Unit) {
     val lists by container.watchlists.lists.collectAsState()
     val chosen by container.watchlists.chosen.collectAsState()
-    var held by remember { mutableStateOf<Pair<ShownTitle, (() -> Unit)?>?>(null) }
+    var held by remember { mutableStateOf<Pair<HeldCard, (() -> Unit)?>?>(null) }
     var heldName by remember { mutableStateOf<HeldName?>(null) }
     val names = remember(lists, chosen) {
-        dev.raven.showviews.WatchlistNames(lists, chosen, container.watchlists::choose, hold = { item, customize -> Watchlists.shownOn(item, lists)?.let { held = it to customize } ?: customize?.invoke() },
+        dev.raven.showviews.WatchlistNames(lists, chosen, container.watchlists::choose, hold = { item, customize -> Watchlists.heldOn(item, lists)?.let { held = it to customize } ?: customize?.invoke() },
             holdName = { id, customize -> lists.firstOrNull { it.id == id }.let { if (it != null || id == null) heldName = HeldName(it, customize) } }, open = onOpen)
     }
     androidx.compose.runtime.CompositionLocalProvider(dev.raven.showviews.LocalWatchlistNames provides names) { content() }
-    held?.let { (shown, customize) -> WatchlistActionsDialog(shown, customize) { held = null } }
+    held?.let { (card, customize) -> HeldCardDialog(container, card, onOpenTitle, onManage, customize) { held = null } }
     heldName?.let { WatchlistNameDialog(container, it.list, it.customize, onOpen) { heldName = null } }
 }
 

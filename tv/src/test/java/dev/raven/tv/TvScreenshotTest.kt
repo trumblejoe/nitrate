@@ -202,8 +202,8 @@ class TvScreenshotTest {
         c.watchlists.choose(mornings.id)
     }
 
-    @Composable private fun HomeWithLists(c: AppContainer, opened: MutableList<String> = mutableListOf()) = WithMenu(c) {
-        dev.raven.tv.ui.watchlists.ProvideWatchlistNames(c, onOpen = { opened += it }) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
+    @Composable private fun HomeWithLists(c: AppContainer, opened: MutableList<String> = mutableListOf(), managed: MutableList<String> = mutableListOf()) = WithMenu(c) {
+        dev.raven.tv.ui.watchlists.ProvideWatchlistNames(c, onOpen = { opened += it }, onOpenTitle = { opened += it.id }, onManage = { managed += it }) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /** Continue Watching and Next Up with watchlists: their names above it, on the one last used; along them each shows its own, and OK opens its page. */
@@ -295,11 +295,34 @@ class TvScreenshotTest {
         check(server.marks.keys == setOf("s2e4", "s2e5")) { "only what differed: ${server.marks}" }
     }
 
-    /** OK held on a card of Continue Watching and Next Up: the watchlists' choices and the row's Customize. */
-    @Test fun watchlistCardHeld() = shoot("tv-watchlist-card-held", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome); twoWatchlists(c) }, act = {
+    /** OK held on a card of Continue Watching and Next Up: its title's page, the watchlists' choices, an admin's Manage and the row's Customize. */
+    @Test fun watchlistCardHeld() {
+        val opened = mutableListOf<String>()
+        val managed = mutableListOf<String>()
+        fun hold() = compose.onRoot().performKeyInput { keyDown(androidx.compose.ui.input.key.Key.DirectionCenter); advanceEventTime(1_200); keyUp(androidx.compose.ui.input.key.Key.DirectionCenter) }
+        shoot("tv-watchlist-card-held", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome); twoWatchlists(c); c.refreshAccount() }, act = {
+            settleUntil("Home") { shows("Saturday mornings") }
+            hold()
+            settleUntil("on a list: all three, and the rest") { listOf("Go to title", "Add to watchlist", "Move to another list", "Remove from watchlist", "Manage", "Customize this row").all { shows(it) } }
+            settleUntil("on the first") { focusedHasText("Go to title") }
+        }) { c -> HomeWithLists(c, opened, managed) }
+        ok("Go to title")
+        settleUntil("the show's page, not the episode's") { opened == listOf("series-1") && !shows("Go to title") }
+        hold()
+        settleUntil("again") { shows("Manage") }
+        ok("Manage")
+        settleUntil("the show's Manage") { managed == listOf("series-1") }
+    }
+
+    /** Someone who may edit films only isn't offered Manage on a show. */
+    @Test fun heldCardWithoutManage() = shoot("tv-watchlist-card-held-editor", setup = { c ->
+        (c.server as dev.raven.testing.FakeServer).signInAsEditor()
+        c.displaySettings.savePrefs("user-1", rowsHome); twoWatchlists(c); c.refreshAccount()
+    }, act = {
         settleUntil("Home") { shows("Saturday mornings") }
         compose.onRoot().performKeyInput { keyDown(androidx.compose.ui.input.key.Key.DirectionCenter); advanceEventTime(1_200); keyUp(androidx.compose.ui.input.key.Key.DirectionCenter) }
-        settleUntil("on a list: all three, and Customize") { shows("Add to watchlist") && shows("Move to another list") && shows("Remove from watchlist") && shows("Customize this row") }
+        settleUntil("its choices") { shows("Go to title") && shows("Customize this row") }
+        settle(500); check(!shows("Manage")) { "not theirs to edit" }
     }) { c -> HomeWithLists(c) }
 
     /** Every list in its order, first at the top. */
@@ -4828,7 +4851,7 @@ class TvScreenshotTest {
     }) { c ->
         val art = androidx.compose.runtime.remember { busyArt() }
         val server = androidx.compose.runtime.remember { object : dev.raven.core.MediaServer by c.server { override fun backdropUrl(item: MediaItem): String? = art } }
-        WithMenu(c) { dev.raven.tv.ui.watchlists.ProvideWatchlistNames(c, onOpen = {}) { HomeScreen(server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
+        WithMenu(c) { dev.raven.tv.ui.watchlists.ProvideWatchlistNames(c, onOpen = {}, onOpenTitle = {}, onManage = {}) { HomeScreen(server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
     }
     @Test fun brightFullArtCentre() = brightHome("full-art-centre", dev.raven.core.pages.PageArrangement.FULL_ART, dev.raven.core.pages.CaptionCorner.BOTTOM_CENTRE)
     @Test fun brightRows() = brightHome("rows", dev.raven.core.pages.PageArrangement.ROWS, dev.raven.core.pages.CaptionCorner.BOTTOM_LEFT)

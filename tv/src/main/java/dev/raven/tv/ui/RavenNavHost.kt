@@ -383,7 +383,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
             )
         }
         composable<HomeRoute> {
-            dev.raven.tv.ui.watchlists.ProvideWatchlistNames(container, onOpen = { nav.navigate(WatchlistRoute(it)) }) {
+            dev.raven.tv.ui.watchlists.ProvideWatchlistNames(container, onOpen = { nav.navigate(WatchlistRoute(it)) }, onOpenTitle = { nav.openItem(it) }, onManage = { nav.navigate(ManageItemRoute(it)) }) {
             dev.raven.tv.ui.partners.TogetherHost(container, togetherRowOn, onPlay = { item -> gate.play(item) }, onOpenShow = { id, group -> nav.openDetails(DetailsRoute(id, group = group)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }) {
             HomeScreen(
                 repository = container.server,
@@ -561,7 +561,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
             val pagePrefs = dev.raven.core.pages.PageLooks.forPage(dev.raven.tv.ui.components.LocalDisplayPrefs.current, dev.raven.core.pages.PageKeys.custom(route.pageId))
             dev.raven.tv.ui.home.MainMenu(dev.raven.core.pages.MenuStops.page(route.pageId), overlay = pagePrefs.tvArrangement.fullArt) { insets ->
                 // The Watching together row works here too (its invites, start card and choices), as on Home.
-        dev.raven.tv.ui.watchlists.ProvideWatchlistNames(container, onOpen = { nav.navigate(WatchlistRoute(it)) }) {
+        dev.raven.tv.ui.watchlists.ProvideWatchlistNames(container, onOpen = { nav.navigate(WatchlistRoute(it)) }, onOpenTitle = { nav.openItem(it) }, onManage = { nav.navigate(ManageItemRoute(it)) }) {
                 dev.raven.tv.ui.partners.TogetherHost(container, togetherRowOn, onPlay = { item -> gate.play(item) }, onOpenShow = { id, group -> nav.openDetails(DetailsRoute(id, group = group)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }) {
                     val stop = dev.raven.core.pages.MenuStops.page(route.pageId)
                     CustomPageScreen(container, route.pageId, route.editNow, onOpen = nav::openItem, onPlay = { item -> gate.play(item) }, onDeleted = { nav.popBackStack() }, insets = insets,
@@ -788,7 +788,7 @@ fun RavenNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Muta
             // Library pages are laid out like Home unless set otherwise; full art has the menu over it.
             val libraryFullArt = dev.raven.core.pages.PageLooks.forPage(prefs, dev.raven.core.pages.PageKeys.library(libraryId)).tvArrangement.fullArt
             dev.raven.tv.ui.home.MainMenu(dev.raven.core.pages.MenuStops.library(libraryId), overlay = libraryFullArt) { insets ->
-        dev.raven.tv.ui.watchlists.ProvideWatchlistNames(container, onOpen = { nav.navigate(WatchlistRoute(it)) }) {
+        dev.raven.tv.ui.watchlists.ProvideWatchlistNames(container, onOpen = { nav.navigate(WatchlistRoute(it)) }, onOpenTitle = { nav.openItem(it) }, onManage = { nav.navigate(ManageItemRoute(it)) }) {
                 dev.raven.tv.ui.partners.TogetherHost(container, togetherRowOn, onPlay = { item -> gate.play(item) }, onOpenShow = { id, group -> nav.openDetails(DetailsRoute(id, group = group)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }) {
                 LibraryScreen(
                     // Asked inside the frame: a layout being tried in Customize is only known there.

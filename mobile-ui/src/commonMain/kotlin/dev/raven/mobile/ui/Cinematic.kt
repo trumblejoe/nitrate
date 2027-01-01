@@ -259,10 +259,15 @@ fun HoverPlay(hovered: Boolean, item: dev.raven.core.model.MediaItem, onPlay: ()
     }
 }
 
-/** A card's press: [onClick], and holding it offers the "Watching together" choices when [actions] carries them. */
+/** What holding a card of the user's own Continue Watching and Next Up offers, whichever style draws the row; null: another row. */
+val LocalHoldOwn = androidx.compose.runtime.compositionLocalOf<((dev.raven.core.model.MediaItem) -> Unit)?> { null }
+
+/** A card's press: [onClick], and holding it offers the "Watching together" choices when [actions] carries them, else [holdOwn]'s. */
 @Composable
-fun Modifier.cardPress(actions: AppActions, item: dev.raven.core.model.MediaItem, onClick: () -> Unit): Modifier =
-    pressable(onClick, onLongClick = actions.cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } })
+fun Modifier.cardPress(
+    actions: AppActions, item: dev.raven.core.model.MediaItem, holdOwn: ((dev.raven.core.model.MediaItem) -> Unit)? = LocalHoldOwn.current, onClick: () -> Unit,
+): Modifier =
+    pressable(onClick, onLongClick = actions.cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } } ?: holdOwn?.let { h -> { h(item) } })
 
 // ---- Floating glass navigation ----
 

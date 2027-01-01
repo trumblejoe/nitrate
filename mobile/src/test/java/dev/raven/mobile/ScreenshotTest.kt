@@ -3751,11 +3751,11 @@ class ScreenshotTest {
             override suspend fun controllableSessions() = fake.controllableSessions().map { it.copy(nowPlaying = playing) }
         }
         shoot("phone-watchlist-card-held", wholeScreen = true, server = server, setup = { c ->
-            used = c; c.displaySettings.savePrefs("user-1", DisplayPrefs(mobileHome = dev.raven.core.pages.MobileHome.ARTWORK_ROWS)); c.watchlists.create("Evenings")
+            used = c; c.displaySettings.savePrefs("user-1", DisplayPrefs(mobileHome = dev.raven.core.pages.MobileHome.ARTWORK_ROWS)); c.watchlists.create("Evenings"); c.refreshAccount()
         }, act = {
             settleUntil("Home") { shows("The Night Reel") }
             compose.onAllNodesWithText("The Night Reel").onFirst().performTouchInput { longClick() }
-            settleUntil("what it can do") { shows("Add to watchlist") && shows("Move to watchlist") && !shows("Remove from watchlist") }
+            settleUntil("what it can do") { shows("Go to title") && shows("Manage") && shows("Add to watchlist") && shows("Move to watchlist") && !shows("Remove from watchlist") }
         }) { MainScreen(it) {} }
         val evenings = used.watchlists.lists.value.single()
         fun own(at: Long) = dev.raven.core.model.MediaItem("s2e4", "Four", dev.raven.core.model.ItemKind.EPISODE, seriesId = "series-1", user = dev.raven.core.model.UserState(positionMs = 5_000, lastPlayedMs = at))

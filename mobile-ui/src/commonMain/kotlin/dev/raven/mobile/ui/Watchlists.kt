@@ -38,6 +38,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -59,6 +60,7 @@ import dev.raven.android.playlists.WatchlistStep
 import dev.raven.android.words.said
 import dev.raven.android.words.text
 import dev.raven.core.model.ImageKind
+import dev.raven.core.playlists.HeldCard
 import dev.raven.core.playlists.ShownTitle
 import dev.raven.core.playlists.Watchlist
 import dev.raven.core.playlists.WatchlistAction
@@ -84,17 +86,21 @@ fun WatchlistActionSheet(actions: AppActions, shown: ShownTitle, action: Watchli
     }
 }
 
-/** What [shown] can do: a held card of Continue Watching and Next Up. */
+/** What a [held] card of Continue Watching and Next Up can do: its title's page, the watchlists, and Manage for those who may. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WatchlistActionsSheet(actions: AppActions, shown: ShownTitle, onDismiss: () -> Unit) {
+private fun HeldCardSheet(actions: AppActions, held: HeldCard, onDismiss: () -> Unit) {
     var chosen by remember { mutableStateOf<WatchlistAction?>(null) }
     val action = chosen
-    if (action != null) return WatchlistActionSheet(actions, shown, action, onDismiss)
+    if (action != null && held.shown != null) return WatchlistActionSheet(actions, held.shown!!, action, onDismiss)
+    val account by actions.container.account.collectAsState()
+    val canManage by produceState(held.managed != null && account?.isAdmin == true, held, account) { value = held.managed?.let { actions.container.canManageMetadata(it) } == true }
     RavenSheet(onDismiss) {
         Column(Modifier.padding(bottom = 24.dp)) {
-            Heading(shown.title.name, null)
-            shown.actions.forEach { a -> ListChoice(shown.label(a).text(), null) { chosen = a } }
+            Heading(held.title.name, null)
+            ListChoice(WatchlistWords.goToTitle.text(), null) { onDismiss(); actions.open(held.page) }
+            held.shown?.let { s -> s.actions.forEach { a -> ListChoice(s.label(a).text(), null) { chosen = a } } }
+            if (canManage) held.managed?.let { id -> ListChoice(WatchlistWords.manage.text(), null) { onDismiss(); actions.nav.navigate(ManageItemRoute(id)) } }
         }
     }
 }
@@ -466,12 +472,12 @@ fun ProvideWatchlistNames(actions: AppActions, content: @Composable () -> Unit) 
     val book = actions.container.watchlists
     val lists by book.lists.collectAsState()
     val chosen by book.chosen.collectAsState()
-    var held by remember { mutableStateOf<ShownTitle?>(null) }
+    var held by remember { mutableStateOf<HeldCard?>(null) }
     var heldName by remember { mutableStateOf<HeldName?>(null) }
-    val names = remember(lists, chosen, actions) { dev.raven.showviews.WatchlistNames(lists, chosen, book::choose, hold = { item, _ -> held = Watchlists.shownOn(item, lists) },
+    val names = remember(lists, chosen, actions) { dev.raven.showviews.WatchlistNames(lists, chosen, book::choose, hold = { item, _ -> held = Watchlists.heldOn(item, lists) },
         holdName = { id, _ -> lists.firstOrNull { it.id == id }.let { if (it != null || id == null) heldName = HeldName(it) } }) { actions.nav.navigate(WatchlistRoute(it)) } }
     androidx.compose.runtime.CompositionLocalProvider(dev.raven.showviews.LocalWatchlistNames provides names) { content() }
-    held?.let { WatchlistActionsSheet(actions, it) { held = null } }
+    held?.let { HeldCardSheet(actions, it) { held = null } }
     heldName?.let { WatchlistNameSheet(actions, it.list) { heldName = null } }
 }
 

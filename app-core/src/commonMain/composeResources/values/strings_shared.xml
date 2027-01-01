@@ -4620,6 +4620,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="watchlist_move">Move to watchlist</string>
     <string name="watchlist_move_on">Move to another list</string>
     <string name="watchlist_customize">Customize this row</string>
+    <string name="watchlist_go_to_title">Go to title</string>
+    <string name="watchlist_manage">Manage</string>
     <string name="watchlist_individual_about">Your own Continue Watching and Next Up</string>
     <string name="watchlist_moved">%1$s was moved to %2$s.</string>
     <string name="watchlist_which">Which progress should %1$s use?</string>

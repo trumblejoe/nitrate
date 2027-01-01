@@ -298,6 +298,10 @@ private class RowInView(private val list: androidx.compose.foundation.lazy.LazyL
 /** How wide a window must be before Home sets a title beside its rows. */
 internal val HERO_WIDTH = 1000.dp
 
+/** Holding one of [heroTitles], which all come from Continue Watching and Next Up: what holding its card there offers. */
+@Composable
+internal fun holdOwnTitles(): ((MediaItem) -> Unit)? = dev.raven.showviews.LocalWatchlistNames.current?.let { names -> { item -> names.hold(item, null) } }
+
 /** The titles to carry on with (what's under way, then what's next; each once, up to eight) and the row they came from. */
 internal fun heroTitles(rows: List<MediaRow>): List<Pair<MediaItem, MediaRow>> =
     rows.filter { it.key == dev.raven.core.rows.ContinueAndNext.KEY }
@@ -326,7 +330,7 @@ internal fun HomeHero(titles: List<Pair<MediaItem, MediaRow>>, rowActions: AppAc
             val actions = actionsFor(titles[page].second)
             val sharedKey = "hero-${item.id}"
             // The picture answers touch and the mouse; arrows (keyboard, the phone remote) go to its buttons.
-            Box(Modifier.fillMaxSize().focusProperties { canFocus = false }.cardPress(actions, item) { actions.open(item, sharedKey) }) {
+            Box(Modifier.fillMaxSize().focusProperties { canFocus = false }.cardPress(actions, item, holdOwnTitles()) { actions.open(item, sharedKey) }) {
                 AsyncImage(
                     server.fullShowcaseImage(item, portrait = true), contentDescription = null, contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().sharedArtwork(sharedKey).spoilerBlur(item),
@@ -461,7 +465,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     val outlined = LocalCustomize.current?.row?.key == row.key
     val outline = if (outlined) Modifier.padding(horizontal = 4.dp).border(3.dp, accentColor(), MaterialTheme.shapes.medium) else Modifier
     val keys = with(RowStyleKeys) { Modifier.hovered(display, onDisplay) }.then(outline)
-    androidx.compose.runtime.CompositionLocalProvider(LocalCardLine provides ::line, LocalInProgressLabels provides dev.raven.core.rows.ContinueAndNext.marks(row, LocalDisplayPrefs.current)) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalCardLine provides ::line, LocalHoldOwn provides holdOwn, LocalInProgressLabels provides dev.raven.core.rows.ContinueAndNext.marks(row, LocalDisplayPrefs.current)) {
         // Cards hidden: the whole screen, with its own header over the artwork.
         if (display.cardsHidden) {
             Box(keys) { androidx.compose.runtime.key(shownName) { FullShowcaseRow(row, display, actions, groupNames) } }

@@ -91,6 +91,12 @@ data class ShownTitle(val title: WatchlistTitle, val listId: String?, val own: B
     }
 }
 
+/** A held card of Continue Watching and Next Up: its [title], what the watchlists offer for it ([shown]; null: nothing, a group's or a rewatch's) and its [page]. */
+data class HeldCard(val title: WatchlistTitle, val shown: ShownTitle?, val page: MediaItem) {
+    /** Whose Manage is offered, to those who may; null: a playlist, which has none. */
+    val managed: String? get() = title.id.takeIf { title.kind != ItemKind.PLAYLIST }
+}
+
 /** The words of the watchlists' screens, the same in every app. */
 object WatchlistWords {
     val watchlists = words("watchlist_heading")
@@ -132,6 +138,8 @@ object WatchlistWords {
     /** More's and a held card's entry for moving a title: off Individual, or off the list it's shown in. */
     fun move(fromList: Boolean): Words = if (fromList) words("watchlist_move_on") else words("watchlist_move")
     val customize = words("watchlist_customize")
+    val goToTitle = words("watchlist_go_to_title")
+    val manage = words("watchlist_manage")
     val individual = dev.raven.core.partners.Viewing.INDIVIDUAL
     val individualAbout = words("watchlist_individual_about")
     fun movedTo(title: String, to: Any): Words = words("watchlist_moved", title, to)
@@ -184,6 +192,18 @@ object Watchlists {
         val id = PlaylistRuns.listOf(run)
         if (id != null) return lists.firstOrNull { it.id == id }?.titles?.firstOrNull { it.id == PlaylistRuns.playlist(run) }?.let { ShownTitle(it, id) }
         return if (PlaylistRuns.playlist(run) != run) null else ShownTitle(WatchlistTitle(run, ItemKind.PLAYLIST, card.playlistName.orEmpty()), null)
+    }
+
+    /** What holding [card] offers: its title's own page (a show's for an episode), viewed as the card is, with [shownOn]'s choices; null: it has no title. */
+    fun heldOn(card: MediaItem, lists: List<Watchlist>): HeldCard? {
+        val shown = shownOn(card, lists)
+        val run = card.playlistId
+        val title = shown?.title
+            ?: (if (card.opensPlaylist && run != null) WatchlistTitle(PlaylistRuns.playlist(run), ItemKind.PLAYLIST, card.playlistName.orEmpty()) else titleOf(card))
+            ?: return null
+        val page = if (card.opensPlaylist || title.id == card.id) card
+            else MediaItem(title.id, title.name, title.kind, playlistId = run?.takeIf(PlaylistRuns::isApart), watchGroupId = card.watchGroupId)
+        return HeldCard(title, shown, page)
     }
 
     /** [title] on [list], at its end; there already, only its time is new (started again: not watched from the list since). */

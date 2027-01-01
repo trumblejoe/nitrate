@@ -125,7 +125,7 @@ internal fun LargeTitle(titles: List<Pair<MediaItem, MediaRow>>, rowActions: App
             val sharedKey = "large-${item.id}"
             val current = i == pager.currentPage
             // The picture answers touch and the mouse; arrows (keyboard, the phone remote) go to its buttons.
-            Box(Modifier.fillMaxSize().focusProperties { canFocus = false }.cardPress(actions, item) { actions.open(item, sharedKey) }) {
+            Box(Modifier.fillMaxSize().focusProperties { canFocus = false }.cardPress(actions, item, holdOwnTitles()) { actions.open(item, sharedKey) }) {
                 Box(Modifier.fillMaxSize().fadeFootOf(22.dp)) {
                     AsyncImage(
                         server.largeTitleImage(item), contentDescription = null, contentScale = ContentScale.Crop,

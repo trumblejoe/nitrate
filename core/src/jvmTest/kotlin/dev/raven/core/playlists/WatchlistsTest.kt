@@ -199,4 +199,23 @@ class WatchlistsTest {
         assertNull(Watchlists.shownOn(card("e1", PlaylistRuns.rewatch("show")), emptyList()))
         assertNull(Watchlists.shownOn(episodes[0].copy(watchGroupId = "g"), emptyList()))
     }
+
+    @Test fun aHeldCardGoesToItsTitleAsTheCardIsViewed() {
+        fun held(c: MediaItem) = Watchlists.heldOn(c, listOf(mornings))!!
+        val own = held(episodes[0])
+        assertEquals(listOf("show", null, "show"), listOf(own.page.id, own.page.playlistId, own.managed), "an episode's show")
+        assertEquals(ItemKind.SERIES, own.page.kind)
+        // On a list, in a rewatch or in a group: that title's page, in it; only the list has choices of its own.
+        assertEquals(mornings.run(show), held(card("e1", mornings.run(show)).copy(seriesId = "show")).page.playlistId)
+        val again = held(card("e1", PlaylistRuns.rewatch("show")).copy(seriesId = "show"))
+        assertEquals(listOf("show", PlaylistRuns.rewatch("show"), null), listOf(again.page.id, again.page.playlistId, again.shown))
+        val group = held(episodes[0].copy(watchGroupId = "g"))
+        assertEquals(listOf("show", "g", null), listOf(group.page.id, group.page.watchGroupId, group.shown))
+        // A playlist's card opens the playlist at its entry, and has no Manage.
+        val playlist = card("e1", "order")
+        assertEquals(playlist to null, held(playlist).let { it.page to it.managed })
+        val film = MediaItem("m1", "Film", ItemKind.MOVIE)
+        assertEquals(film to "m1", held(film).let { it.page to it.managed })
+        assertNull(Watchlists.heldOn(MediaItem("song", "Song", ItemKind.AUDIO), emptyList()))
+    }
 }
